@@ -35,6 +35,7 @@ import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/re
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
@@ -201,6 +202,7 @@ function buildTrialJob() {
       notifications,
       billIssuer: buildBillIssuer({ switchableModules: ['scheduling'] }),
       billingStanding: buildBillingStanding(),
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       config: appConfig,
     }),
     priceTableRepository,

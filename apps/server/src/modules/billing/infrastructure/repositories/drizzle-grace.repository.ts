@@ -8,6 +8,7 @@ import {
   outboxMessage,
 } from '@church/db';
 import {
+  calendarDayBounds,
   fromDate,
   fromDateColumn,
   toDate,
@@ -29,10 +30,12 @@ import { alias } from 'drizzle-orm/pg-core';
 import type {
   GraceRepository,
   HasFailedAttemptNoticeSinceInput,
+  HasTurnOffNoticeOnInput,
   ListChurchesWithUnpaidDueInput,
   ListUnpaidDueInput,
   RecordDebtReminderInput,
   RecordGraceNoticeInput,
+  RecordLockAskedInput,
   UnpaidDueBills,
 } from '../../domain/contracts/infrastructure/grace.repository';
 import type { DrizzleGraceRepositoryInput } from './drizzle-grace.repository.types';
@@ -93,6 +96,7 @@ export class DrizzleGraceRepository implements GraceRepository {
         reminderSentAt: graceTimeline.reminderSentAt,
         lastNoticeSentAt: graceTimeline.lastNoticeSentAt,
         namedLockOn: graceTimeline.namedLockOn,
+        lockAskedAt: graceTimeline.lockAskedAt,
         timeZone: church.timezone,
         hasPaidModuleOn: exists(paidModulesOn).mapWith(Boolean),
       })
@@ -140,6 +144,8 @@ export class DrizzleGraceRepository implements GraceRepository {
                 fromDate({ date: row.lastNoticeSentAt }),
               namedLockOn:
                 row.namedLockOn && fromDateColumn({ date: row.namedLockOn }),
+              lockAskedAt:
+                row.lockAskedAt && fromDate({ date: row.lockAskedAt }),
             }
           : null,
       })),
@@ -193,6 +199,49 @@ export class DrizzleGraceRepository implements GraceRepository {
       )
       .limit(1);
     return found !== undefined;
+  }
+
+  async hasTurnOffNoticeOn({
+    churchId,
+    day,
+    timeZone,
+    tx,
+  }: HasTurnOffNoticeOnInput): Promise<boolean> {
+    const { start, end } = calendarDayBounds({ day, timeZone });
+    const appliedAt = sql`(${outboxMessage.payload}->'data'->>'appliedAt')::timestamptz`;
+    const [found] = await getClient({ db: this.db, tx })
+      .select({ id: outboxMessage.id })
+      .from(outboxMessage)
+      .where(
+        and(
+          // The Church first: the outbox's index on it narrows the read.
+          eq(outboxMessage.churchId, churchId),
+          eq(outboxMessage.kind, 'notification'),
+          sql`${outboxMessage.payload}->>'kind' = 'module_turned_off'`,
+          sql`${appliedAt} >= ${toDate({ instant: start })}::timestamptz`,
+          sql`${appliedAt} < ${toDate({ instant: end })}::timestamptz`,
+        ),
+      )
+      .limit(1);
+    return found !== undefined;
+  }
+
+  async recordLockAsked({
+    billId,
+    startsOn,
+    at,
+    tx,
+  }: RecordLockAskedInput): Promise<void> {
+    // The last notice wrote the row: only a timeline that named a Lock date gets here.
+    await getClient({ db: this.db, tx })
+      .update(graceTimeline)
+      .set({ lockAskedAt: toDate({ instant: at }) })
+      .where(
+        and(
+          eq(graceTimeline.billId, billId),
+          eq(graceTimeline.startsOn, toDateColumn({ day: startsOn })),
+        ),
+      );
   }
 
   async recordGraceNotice({

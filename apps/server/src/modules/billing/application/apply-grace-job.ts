@@ -1,4 +1,4 @@
-import { firstOfMonth, now, today } from '@lunalabs/time';
+import { compareCalendarDays, firstOfMonth, now, today } from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
 import type {
   ApplyGraceJobDependencies,
@@ -41,9 +41,10 @@ const NOTHING_SENT: SentGraceInstants = {
  * Finance, and the billing email, of an overdue Bill on its notice days, and
  * a Church with nothing to lock of its debt on the 1st. Each Church runs in
  * one transaction under its lock, so two runs never send one notice twice,
- * and each notice commits with its timeline record. It stops before asking
- * for the Lock, which ticket #1809 adds. A Church that fails keeps its
- * notices for the next run, and the run then fails with the first error.
+ * and each notice commits with its timeline record. Once the Lock date has
+ * come, it asks Core to lock the Church, once per timeline, recorded in the
+ * same transaction. A Church that fails keeps its notices for the next run,
+ * and the run then fails with the first error.
  */
 export class ApplyGraceJob implements TimedJob {
   readonly name = 'billing.apply-grace';
@@ -51,6 +52,7 @@ export class ApplyGraceJob implements TimedJob {
   private readonly graceRepository: ApplyGraceJobDependencies['graceRepository'];
   private readonly platformSettingsRepository: ApplyGraceJobDependencies['platformSettingsRepository'];
   private readonly churchAccessRepository: ApplyGraceJobDependencies['churchAccessRepository'];
+  private readonly moduleLockCommands: ApplyGraceJobDependencies['moduleLockCommands'];
   private readonly moneyNotices: ApplyGraceJobDependencies['moneyNotices'];
   private readonly unitOfWork: UnitOfWork;
   private readonly logError: LogError;
@@ -59,6 +61,7 @@ export class ApplyGraceJob implements TimedJob {
     graceRepository,
     platformSettingsRepository,
     churchAccessRepository,
+    moduleLockCommands,
     moneyNotices,
     unitOfWork,
     policy,
@@ -67,6 +70,7 @@ export class ApplyGraceJob implements TimedJob {
     this.graceRepository = graceRepository;
     this.platformSettingsRepository = platformSettingsRepository;
     this.churchAccessRepository = churchAccessRepository;
+    this.moduleLockCommands = moduleLockCommands;
     this.moneyNotices = moneyNotices;
     this.unitOfWork = unitOfWork;
     this.intervalMs = policy.applyGraceIntervalMs;
@@ -181,9 +185,23 @@ export class ApplyGraceJob implements TimedJob {
     });
     const noticedToday = Object.values(sent).includes(churchToday);
     const stage = dueGraceStageOf({ dates, today: churchToday, sent });
-    if (!stage) return { overdue: true, noticedToday };
     const { billId, hasPayer } = bill;
     const record = { billId, startsOn: start.startsOn, at, tx };
+    if (!stage) {
+      // O2: only a timeline whose last notice went out, never on that day.
+      const lockDue =
+        current !== null &&
+        current.lastNoticeSentAt !== null &&
+        current.lockAskedAt === null &&
+        !noticedToday &&
+        !nothingToLock &&
+        compareCalendarDays({ left: dates.lockOn, right: churchToday }) <= 0;
+      if (lockDue) {
+        await this.moduleLockCommands.requestLock({ churchId, at, tx });
+        await this.graceRepository.recordLockAsked(record);
+      }
+      return { overdue: true, noticedToday };
+    }
     if (
       stage === 'first' &&
       !start.isReopened &&
@@ -229,20 +247,31 @@ export class ApplyGraceJob implements TimedJob {
   /**
    * The 1st's debt reminder, once per month, to a Church with nothing to lock
    * and an overdue Bill. A missed 1st skips the month. A Module whose
-   * automatic turn-off waits is still on, so none goes while one waits.
+   * automatic turn-off waits is still on, so none goes while one waits, and
+   * none goes on the day a turn-off applied; the next 1st sends it.
    */
   private async remindOfDebt({
     churchId,
     at,
+    timeZone,
     today: churchToday,
     nothingToLock,
     overdue,
     tx,
   }: RemindOfDebtInput): Promise<void> {
-    // shortcut: "never on the day an automatic turn-off applied" is #1809's, which
-    // builds that turn-off and the record of it; Core keeps no such day yet.
     if (!nothingToLock || overdue.length === 0) return;
     if (firstOfMonth({ day: churchToday }) !== churchToday) return;
+    // Never on a day a Module was turned off, automatically or as asked: its bell says so.
+    if (
+      await this.graceRepository.hasTurnOffNoticeOn({
+        churchId,
+        day: churchToday,
+        timeZone,
+        tx,
+      })
+    ) {
+      return;
+    }
     const written = await this.graceRepository.recordDebtReminder({
       churchId,
       month: churchToday,

@@ -8,6 +8,7 @@ import type {
   UnpaidDueBill,
 } from '@/modules/billing/domain/contracts/infrastructure/grace.repository';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { ModuleLockCommands } from '@/modules/core/domain/contracts/application/church-module-manager';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -19,7 +20,9 @@ export interface ApplyGraceJobDependencies {
     | 'listChurchesWithUnpaidDue'
     | 'listUnpaidDue'
     | 'hasFailedAttemptNoticeSince'
+    | 'hasTurnOffNoticeOn'
     | 'recordGraceNotice'
+    | 'recordLockAsked'
     | 'recordDebtReminder'
   >;
   platformSettingsRepository: Pick<
@@ -27,6 +30,8 @@ export interface ApplyGraceJobDependencies {
     'findBillingGracePeriodDays'
   >;
   churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
+  /** Core asks the Lock of every paid Module that is on (spec #1552, section 6). */
+  moduleLockCommands: Pick<ModuleLockCommands, 'requestLock'>;
   moneyNotices: Pick<
     IBillMoneyNotices,
     'tellGraceNotice' | 'tellDebtStillOwed'

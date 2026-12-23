@@ -53,6 +53,7 @@ export type Managers = Pick<
   | 'billingProfileManager'
   | 'billIssuer'
   | 'billingStanding'
+  | 'billSettler'
   | 'ownershipTransferManager'
   | 'ministryMembershipManager'
 >;

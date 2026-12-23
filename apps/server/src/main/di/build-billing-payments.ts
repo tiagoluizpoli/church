@@ -28,6 +28,8 @@ export function buildBillingPayments({
   repositories,
   services,
   notifications,
+  billSettler,
+  moduleLockCommands,
   logError,
 }: BuildBillingPaymentsInput): BillingPayments {
   const {
@@ -58,6 +60,8 @@ export function buildBillingPayments({
   const paymentApplier = new PaymentApplier({
     paymentProvider,
     chargeRepository,
+    churchAccessRepository,
+    billSettler,
     unitOfWork,
     errorReporter,
     moneyNotices,
@@ -152,6 +156,7 @@ export function buildBillingPayments({
         graceRepository,
         platformSettingsRepository,
         churchAccessRepository,
+        moduleLockCommands,
         moneyNotices,
         unitOfWork,
         policy,

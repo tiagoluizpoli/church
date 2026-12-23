@@ -17,6 +17,8 @@ export interface StoredGraceTimeline {
   reminderSentAt: Instant | null;
   lastNoticeSentAt: Instant | null;
   namedLockOn: CalendarDay | null;
+  /** When `billing.apply-grace` asked Core for the Lock; once per timeline. */
+  lockAskedAt: Instant | null;
 }
 
 /** An unpaid Bill as the overdue rule reads it, instants not yet made days. */
@@ -60,6 +62,23 @@ export interface HasFailedAttemptNoticeSinceInput {
   tx: TransactionContext;
 }
 
+export interface HasTurnOffNoticeOnInput {
+  churchId: ChurchId;
+  /** A day in the Church's time zone. */
+  day: CalendarDay;
+  timeZone: string;
+  tx: TransactionContext;
+}
+
+export interface RecordLockAskedInput {
+  billId: string;
+  /** The timeline whose Lock it was: a reopened Bill gets a new one. */
+  startsOn: CalendarDay;
+  at: Instant;
+  /** The Lock's own transaction: both commit, or neither. */
+  tx: TransactionContext;
+}
+
 /** The notice that went out; the last one keeps the Lock date it named. */
 export type SentGraceNotice =
   | { stage: 'first' | 'reminder' }
@@ -97,6 +116,14 @@ export interface GraceRepository {
   hasFailedAttemptNoticeSince(
     input: HasFailedAttemptNoticeSinceInput,
   ): Promise<boolean>;
+  /**
+   * Whether a "Module turned off" notice of the Church was queued for a
+   * turn-off that applied on `day`, requested or automatic: the 1st's debt
+   * reminder never goes that day (spec #1552, section 6).
+   */
+  hasTurnOffNoticeOn(input: HasTurnOffNoticeOnInput): Promise<boolean>;
+  /** Writes when the Lock was asked on the timeline its last notice wrote. */
+  recordLockAsked(input: RecordLockAskedInput): Promise<void>;
   /** Writes when the notice went out on the Bill's timeline, creating the row. */
   recordGraceNotice(input: RecordGraceNoticeInput): Promise<void>;
   /** True when the month's row was written now; false when one already went. */

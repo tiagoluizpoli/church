@@ -176,6 +176,25 @@ export interface DebtStillOwedEmail extends BillingMoneyEmailBase {
   actionUrl: string;
 }
 
+/** The Billing Lock applied: the paid Modules are read-only until the Bills are paid. */
+export interface BillingLockAppliedEmail extends BillingEmailBase {
+  kind: 'billing.lock-applied';
+  lockedAt: Instant;
+  churchTimezone: string;
+  actionUrl: string;
+}
+
+/** A locked paid Module was turned off at the month's start. */
+export interface ModuleTurnedOffAutomaticallyEmail extends BillingEmailBase {
+  kind: 'billing.module-turned-off-automatically';
+  module: string;
+  appliedAt: Instant;
+  churchTimezone: string;
+  /** Whole reais a month it no longer charges; null with no price in effect. */
+  priceReais: number | null;
+  actionUrl: string;
+}
+
 export type BillingEmailPayload =
   | TrialEndingEmail
   | MemberRangeApproachingEmail
@@ -190,4 +209,6 @@ export type BillingEmailPayload =
   | PaymentMethodOnFileEmail
   | BillOverdueEmail
   | BillReopenedEmail
-  | DebtStillOwedEmail;
+  | DebtStillOwedEmail
+  | BillingLockAppliedEmail
+  | ModuleTurnedOffAutomaticallyEmail;

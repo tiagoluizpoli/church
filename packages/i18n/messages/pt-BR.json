@@ -3200,5 +3200,15 @@
   "notification_bill_reopened_body": "O pagamento de {amount} foi devolvido ou contestado, então a fatura precisa ser paga de novo.",
   "notification_debt_still_owed_title": "Ainda há uma fatura em aberto",
   "notification_debt_still_owed_body": "A igreja ainda deve {amount}.",
-  "email_bill_overdue_link_in_issued_email": "O link para pagar está no e-mail que enviamos quando a fatura foi emitida."
+  "email_bill_overdue_link_in_issued_email": "O link para pagar está no e-mail que enviamos quando a fatura foi emitida.",
+  "notification_billing_lock_applied_title": "Os módulos pagos ficaram só para leitura",
+  "notification_billing_lock_applied_body": "Desde {when}, dá para ver tudo nos módulos pagos, mas não alterar.",
+  "notification_billing_lock_applied_pay": "Eles voltam ao normal assim que as faturas atrasadas forem pagas.",
+  "notification_billing_lock_applied_manager": "O Proprietário e o Financeiro da igreja já foram avisados.",
+  "notification_billing_unlocked_title": "Os módulos pagos voltaram ao normal.",
+  "notification_billing_unlocked_body": "Já dá para alterar tudo de novo.",
+  "notification_module_turned_off_automatically_title": "Desligado automaticamente: {moduleName}",
+  "notification_module_turned_off_automatically_body": "O módulo estava só para leitura e foi desligado em {when}.",
+  "notification_module_turned_off_automatically_pay": "Para ligá-lo de novo, primeiro pague as faturas atrasadas.",
+  "next_bill_locked_note": "{module} fica fora da fatura se ainda estiver só para leitura no dia 1º."
 }

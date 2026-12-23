@@ -54,6 +54,7 @@ would do. `--reason` is required, as on every changing command.
 - **A command that says "Run it again":** nothing was written, or the Bill
   changed meanwhile; run the same command again. If the provider keeps
   failing, wait; the daily reconciliation catches a cancel our side missed.
-  When it says "Not waived" with a cause, the charge is already cancelled at
-  the provider: fix the cause (a missing price, for one), then run it again.
+  When it says "Not waived" with a cause, the charge is already cancelled and
+  the Bill gets a new one: fix the cause (a missing price, for one), then run
+  it again, with or without that new charge.
 - **Paid twice:** refund the extra payment by hand in Asaas.

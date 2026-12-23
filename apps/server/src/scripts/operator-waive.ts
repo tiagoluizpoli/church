@@ -93,7 +93,7 @@ function answerOf({ outcome, month }: AnswerOfInput): string {
       );
     case 'not-waived-after-cancel':
       throw new Error(
-        `Not waived: the charge is cancelled at the provider, the Bill is unchanged. Run it again once the cause is fixed.\nCause: ${outcome.cause}`,
+        `Not waived: the charge is cancelled, and the Bill stays unpaid and gets a new charge. Run it again once the cause is fixed.\nCause: ${outcome.cause}`,
       );
   }
 }

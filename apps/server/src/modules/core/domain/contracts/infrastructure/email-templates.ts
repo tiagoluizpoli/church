@@ -4,6 +4,7 @@ import type {
   EmailIdentity,
 } from '@/modules/core/domain/contracts/infrastructure/email-layout';
 import type {
+  AccountDeletedEmail,
   ChainedInvitationEmail,
   ChurchBootstrapInvitationEmail,
   ChurchOfferMinistryFacts,
@@ -103,6 +104,12 @@ export interface MinistryLeaderLevelChangedContentInput {
 
 export interface PasswordResetContentInput {
   payload: PasswordResetEmail;
+  locale: EmailLocale;
+  appName: string;
+}
+
+export interface AccountDeletedContentInput {
+  payload: AccountDeletedEmail;
   locale: EmailLocale;
   appName: string;
 }

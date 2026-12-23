@@ -32,7 +32,9 @@ export type RefusalCode =
   | 'ACCESS_ROLE_NOT_GRANTABLE'
   | 'OWNERSHIP_RECEIVER_INVALID'
   | 'OWNERSHIP_TRANSFER_PENDING'
-  | 'OWNERSHIP_TRANSFER_NOT_PENDING';
+  | 'OWNERSHIP_TRANSFER_NOT_PENDING'
+  | 'ACCOUNT_DELETION_REFUSED'
+  | 'ACCOUNT_DELETION_TRY_AGAIN';
 
 /** Core's domain codes that become an HTTP response. */
 export type CoreDomainCode =

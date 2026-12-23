@@ -335,11 +335,15 @@ export const identityAudit = pgTable('identity_audit', {
   actorId: text('actor_id').references(() => user.id, {
     onDelete: 'restrict',
   }),
+  /** The actor's name, written only by their Account deletion and kept for a year. */
+  actorName: text('actor_name'),
   action: identityAuditActionEnum('action').notNull(),
   /** The User the act was done to, when not the actor; null on older actions. */
   subjectId: text('subject_id').references(() => user.id, {
     onDelete: 'restrict',
   }),
+  /** The subject's name, written only by their Account deletion and kept for a year. */
+  subjectName: text('subject_name'),
   details: jsonb('details').$type<IdentityAuditDetails>(),
   reason: text('reason'),
   correlationId: text('correlation_id').notNull(),
@@ -367,6 +371,8 @@ export const securityLog = pgTable('security_log', {
   actorId: text('actor_id').references(() => user.id, {
     onDelete: 'restrict',
   }),
+  /** The actor's name, written only by their Account deletion and kept for a year. */
+  actorName: text('actor_name'),
   event: securityLogEventEnum('event').notNull(),
   correlationId: text('correlation_id').notNull(),
   timestamp: timestamp('timestamp', { withTimezone: true, mode: 'date' })

@@ -32,6 +32,8 @@ export const appConfigSchema = z.object({
     maxAttempts: positiveInt,
   }),
   passwordReset: z.object({ ttlMs: positiveInt }),
+  /** Where a person writes about their data; the Account deletion screen and email name it. */
+  privacyEmail: z.email(),
   /** Invitation links: limits follow the person, not the network (#1583). */
   redemptionRateLimit: z.object({
     /** Per invitation and action, or per account once signed in. */
@@ -214,6 +216,8 @@ export const appConfig = appConfigSchema.parse({
     maxAttempts: 5,
   },
   passwordReset: { ttlMs: HOUR_MS },
+  // shortcut: a placeholder address; the real one comes with the platform domain (#1371), before launch.
+  privacyEmail: 'privacidade@church.local',
   redemptionRateLimit: {
     perPerson: { windowMs: MINUTE_MS, maxRequests: 30 },
     perIp: { windowMs: MINUTE_MS, maxRequests: 1_000 },

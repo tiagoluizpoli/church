@@ -2,6 +2,7 @@ import type { BuildControllersInput } from './build-controllers.types';
 import { inboxKinds } from './notification-kinds';
 import { permissionCatalog } from './permission-catalog';
 import { NextBillController } from '@/modules/billing/api/controllers/next-bill-controller';
+import { AccountController } from '@/modules/core/api/controllers/account-controller';
 import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
 import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
 import { ChurchInvitationRedemptionController } from '@/modules/core/api/controllers/church-invitation-redemption-controller';
@@ -54,6 +55,7 @@ export function buildControllers({
     sectorManager,
     redemptionManager,
     volunteerTransferManager,
+    accountDeletionManager,
     cycleManager,
     planningEventManager,
     volunteerHomeManager,
@@ -291,6 +293,7 @@ export function buildControllers({
       sessionGateway,
       config,
     }),
+    new AccountController({ accountDeletionManager, sessionGateway, config }),
     new RedemptionDebugController({ redemptionManager }),
     new PublicChurchProfileController({
       publicChurchProfileManager,

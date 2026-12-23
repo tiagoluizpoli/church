@@ -52,6 +52,14 @@ describe('appConfigSchema', () => {
     ).toBe(false);
   });
 
+  it('requires a privacy email and refuses one that is not an address', () => {
+    const { privacyEmail: _, ...withoutPrivacyEmail } = appConfig;
+    expect(appConfigSchema.safeParse(withoutPrivacyEmail).success).toBe(false);
+    expect(
+      appConfigSchema.safeParse({ ...appConfig, privacyEmail: 'nope' }).success,
+    ).toBe(false);
+  });
+
   it('refuses a zero or negative TTL', () => {
     const zero = { ...appConfig, churchInvitation: { ttlMs: 0 } };
     const negative = { ...appConfig, churchInvitation: { ttlMs: -1 } };

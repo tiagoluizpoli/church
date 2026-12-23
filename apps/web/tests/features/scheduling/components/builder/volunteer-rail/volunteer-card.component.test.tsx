@@ -12,8 +12,8 @@ import {
 } from 'vitest';
 import { VolunteerCard } from '@/features/scheduling/components/builder/volunteer-rail/volunteer-card';
 import type { VolunteerPoolItem } from '@/features/scheduling/hooks/use-volunteer-pool';
+import { BROKEN_IMAGE_URL, stubImageLoading } from '@/tests/setup/fake-image';
 import { renderWithProviders } from '@/tests/setup/render';
-import { BROKEN_IMAGE, stubImages } from '@/tests/setup/stub-images';
 import type { AssigneeMembership } from '@/utils/format-assignee-role-label';
 
 beforeEachLocale(() => overwriteGetLocale(() => 'en'));
@@ -313,9 +313,9 @@ describe('VolunteerCard (T048)', () => {
 
 describe('VolunteerCard photo', () => {
   const PHOTO = 'https://storage.test/ana.webp';
-  const BROKEN = `https://storage.test/${BROKEN_IMAGE}.webp`;
+  const BROKEN = BROKEN_IMAGE_URL;
 
-  beforeEach(() => stubImages());
+  beforeEach(() => stubImageLoading({ broken: [BROKEN_IMAGE_URL] }));
   afterEach(() => vi.unstubAllGlobals());
 
   it.each([

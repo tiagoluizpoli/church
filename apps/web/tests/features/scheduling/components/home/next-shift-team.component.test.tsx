@@ -2,8 +2,8 @@ import { overwriteGetLocale } from '@church/i18n/runtime';
 import { act, screen, waitFor } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { NextShiftTeam } from '@/features/scheduling/components/home/next-shift-team';
+import { BROKEN_IMAGE_URL, stubImageLoading } from '@/tests/setup/fake-image';
 import { renderWithProviders } from '@/tests/setup/render';
-import { BROKEN_IMAGE, stubImages } from '@/tests/setup/stub-images';
 
 const api = vi.hoisted(() => ({ getAssignmentDetail: vi.fn() }));
 vi.mock('@/utils/api-instances', () => ({ volunteerApi: api }));
@@ -44,7 +44,7 @@ async function faces(container: HTMLElement) {
 beforeEach(() => {
   overwriteGetLocale(() => 'en');
   localStorage.clear();
-  stubImages();
+  stubImageLoading({ broken: [BROKEN_IMAGE_URL] });
 });
 
 afterEach(() => {
@@ -77,7 +77,7 @@ describe('NextShiftTeam faces', () => {
       person({ name: 'Ana Lima' }),
       person({
         name: 'Bruno Costa',
-        photoUrl: `https://storage.test/${BROKEN_IMAGE}.webp`,
+        photoUrl: BROKEN_IMAGE_URL,
       }),
     ]);
 

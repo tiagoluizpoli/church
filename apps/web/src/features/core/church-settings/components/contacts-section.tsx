@@ -30,8 +30,8 @@ import {
 import { Switch } from '@/components/ui/switch';
 import type { ContactType } from '@/features/core/church-settings/church-settings-form.types';
 import { GroupField } from '@/features/core/church-settings/components/group-field';
-import { useControlSizes } from '@/features/core/church-settings/use-control-sizes';
 import { cn } from '@/lib/utils';
+import { useControlSizes } from '@/shared/hooks/use-control-sizes';
 
 const CONTACT_TYPES: ContactType[] = ['mobile', 'landline', 'email'];
 

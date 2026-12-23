@@ -3,7 +3,12 @@ import { db } from '@church/db';
 import { env } from '@church/env/server';
 import { PruneSentOutboxJob } from '@lunalabs/notifications';
 import { type TimedJob, TimedWorkRunner } from '@lunalabs/timed-work';
+import {
+  buildPaymentProvider,
+  selectBillingProvider,
+} from './billing-provider';
 import { buildAuth } from './build-auth';
+import { buildBillingPayments } from './build-billing-payments';
 import { buildControllers } from './build-controllers';
 import { buildManagers } from './build-managers';
 import { buildRepositories } from './build-repositories';
@@ -12,6 +17,7 @@ import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
+import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { ClearExpiredLogNamesJob } from '@/modules/core/application/clear-expired-log-names-job';
@@ -31,22 +37,50 @@ export function createCompositionRoot(
       undoWindowSeconds: env.UNDO_WINDOW_SECONDS,
     });
   const database = overrides.db ?? db;
+  // Checked before anything else is built: a wrong BILLING_PROVIDER stops startup.
+  const billingProvider = selectBillingProvider({
+    setting: env.BILLING_PROVIDER,
+    environment: env.CHURCH_ENVIRONMENT,
+    asaas: {
+      apiKey: env.ASAAS_API_KEY,
+      webhookToken: env.ASAAS_WEBHOOK_TOKEN,
+    },
+  });
+  const paymentProvider =
+    overrides.paymentProvider !== undefined
+      ? overrides.paymentProvider
+      : buildPaymentProvider({ choice: billingProvider, database });
 
   const repositories = buildRepositories({ config, database, overrides });
   const services = buildServices({ overrides });
   const auth = buildAuth({ database, repositories, overrides });
+  // No provider, no Bills: `off` issues nothing and settles no month.
+  const issuesBills = paymentProvider !== null;
   const managers = buildManagers({
     config,
     overrides,
     repositories,
     services,
     auth,
+    paymentProvider,
   });
+  const billingPayments =
+    paymentProvider &&
+    buildBillingPayments({
+      config,
+      paymentProvider,
+      repositories,
+      services,
+      notifications: managers.billingNotifications,
+      // Built before the app: the line goes to stderr, as the auth mailer's.
+      logError: (message) => console.error(message),
+    });
   const controllers = buildControllers({
     config,
     managers,
     services,
     auth,
+    billingPayments,
   });
 
   // Every job Timed work runs: adding one is one entry here. These are Core's
@@ -61,6 +95,8 @@ export function createCompositionRoot(
     billingAudienceRepository,
     priceTableRepository,
     termsRepository,
+    billRepository,
+    churchAccessRepository,
     unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
@@ -94,6 +130,15 @@ export function createCompositionRoot(
       unitOfWork,
       policy: config.billing,
     }),
+    new IssueBillsJob({
+      billRepository,
+      churchAccessRepository,
+      billIssuer: managers.billIssuer,
+      unitOfWork,
+      issuesBills,
+      policy: config.billing,
+    }),
+    ...(billingPayments?.jobs ?? []),
     new ClearExpiredLogNamesJob({
       logs: [
         new DrizzleExpiredLogNameRepository({ db: database }),
@@ -122,6 +167,12 @@ export function createCompositionRoot(
     },
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
+    paymentProvider,
+    paymentWebhook: billingPayments && {
+      recorder: billingPayments.paymentHintRecorder,
+      settings: config.billing.paymentWebhook,
+    },
+    churchDeletionBilling: managers.churchDeletionBilling,
     sessionGateway: services.sessionGateway,
     operatorAccountDeletion: managers.accountDeletionManager,
     locale: {

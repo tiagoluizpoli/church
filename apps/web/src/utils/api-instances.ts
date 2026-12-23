@@ -1,6 +1,7 @@
 import { getAccount } from '@/infrastructure/api/account';
 import { getActiveChurch } from '@/infrastructure/api/active-church';
 import { getAssign } from '@/infrastructure/api/assign';
+import { getBilling } from '@/infrastructure/api/billing';
 import { getCallerCapabilities } from '@/infrastructure/api/caller-capabilities';
 import { getChurchSettings } from '@/infrastructure/api/church-settings';
 import { getExport } from '@/infrastructure/api/export';
@@ -38,4 +39,5 @@ export const setupApi = getSetup();
 export const churchSettingsApi = getChurchSettings();
 export const publicChurchProfileApi = getPublicChurchProfile();
 export const exportApi = getExport();
+export const billingApi = getBilling();
 export const accountApi = getAccount();

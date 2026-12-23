@@ -32,6 +32,7 @@ describe('notification kinds', () => {
     expect([...NOTIFICATION_KIND_OPTIONS].sort()).toEqual([
       'availability_opened',
       'availability_reminder',
+      'bill_issued',
       'cycle_ready_to_prepare',
       'event_cancelled',
       'event_changed',
@@ -45,6 +46,11 @@ describe('notification kinds', () => {
       'ownership_transfer_cancelled',
       'ownership_transfer_completed',
       'ownership_transfer_started',
+      'payment_attempt_failed',
+      'payment_confirmed',
+      'payment_method_on_file',
+      'payment_method_stopped',
+      'pix_automatic_unavailable',
       'price_change',
       'schedule_published',
       'schedule_updated',
@@ -180,7 +186,7 @@ describe('the API order the composition root writes out', () => {
     );
   });
 
-  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing six', () => {
+  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing nine', () => {
     const [invitation, ...rest] = NOTIFICATION_KIND_OPTIONS;
 
     expect(invitation).toBe('ministry_invitation');
@@ -198,6 +204,12 @@ describe('the API order the composition root writes out', () => {
       'member_range_crossed',
       'price_change',
       'terms_version',
+      'bill_issued',
+      'payment_confirmed',
+      'payment_attempt_failed',
+      'pix_automatic_unavailable',
+      'payment_method_stopped',
+      'payment_method_on_file',
     ]);
   });
 

@@ -18,6 +18,13 @@ export const env = createEnv({
     CHURCH_ENVIRONMENT: z
       .enum(['local', 'development', 'staging', 'production'])
       .default('local'),
+    /** Who takes payments (spec #1551): off issues nothing. Never inferred
+     * from a key; unset is refused in a deployed environment and is the fake
+     * locally and in tests (the server's startup selection decides). */
+    BILLING_PROVIDER: z.enum(['off', 'fake', 'asaas']).optional(),
+    /** Asaas's API key and webhook token; required by `asaas` at startup. */
+    ASAAS_API_KEY: z.string().optional(),
+    ASAAS_WEBHOOK_TOKEN: z.string().optional(),
     SMTP_HOST: z.string().default('localhost'),
     SMTP_PORT: z.coerce.number().int().min(1).default(1025),
     SMTP_SECURE: z.stringbool().default(false),

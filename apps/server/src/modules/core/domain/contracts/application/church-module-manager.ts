@@ -1,8 +1,9 @@
 import type { AppConfig } from '@church/app-config';
-import type { CalendarDay } from '@lunalabs/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { ChurchModule, ModuleTurnOff } from '../../entities/church-module';
+import type { ModulesChangeRefusalReason } from '../../services/modules/modules-change-clearance.types';
 import type { IAuthorityManager } from './authority-manager';
 import type {
   ChurchTermsView,
@@ -18,6 +19,7 @@ import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/inf
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
 import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
+import type { ModulesChangeClearance } from '@/modules/core/domain/services/modules/modules-change-clearance.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -86,6 +88,8 @@ export type UpdateChurchModulesOutcome =
   | { kind: 'not-switchable' }
   /** Billing refused to turn `module` on: nothing changed. */
   | { kind: 'refused'; module: string; reason: TurnOnRefusalReason }
+  /** This month's Bill couldn't be issued first: nothing changed. */
+  | { kind: 'bill-not-issued'; reason: ModulesChangeRefusalReason }
   | { kind: 'applied'; view: ChurchModulesView };
 
 export interface CancelModuleTurnOffRequest extends ChurchModuleRequest {
@@ -96,7 +100,20 @@ export type CancelModuleTurnOffOutcome =
   | { kind: 'forbidden' }
   | { kind: 'not-switchable' }
   | { kind: 'not-pending' }
+  /** This month's Bill couldn't be issued first: the turn-off still waits. */
+  | { kind: 'bill-not-issued'; reason: ModulesChangeRefusalReason }
   | { kind: 'applied' };
+
+export interface ClearBeforeChangeInput {
+  churchId: ChurchId;
+  at: Instant;
+  tx: TransactionContext;
+}
+
+/** Billing's answer to "before this Church's Modules change", as Core keeps it. */
+export type ModulesChangeClearanceAnswer =
+  | { kind: 'cleared'; clearance: ModulesChangeClearance }
+  | { kind: 'refused'; reason: ModulesChangeRefusalReason };
 
 export interface ApplyModuleTurnOffsInput {
   churchId: ChurchId;

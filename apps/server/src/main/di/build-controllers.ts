@@ -1,7 +1,11 @@
 import type { BuildControllersInput } from './build-controllers.types';
 import { inboxKinds } from './notification-kinds';
 import { permissionCatalog } from './permission-catalog';
+import { BillPaymentController } from '@/modules/billing/api/controllers/bill-payment-controller';
+import { BillingController } from '@/modules/billing/api/controllers/billing-controller';
+import { BillingProfileController } from '@/modules/billing/api/controllers/billing-profile-controller';
 import { NextBillController } from '@/modules/billing/api/controllers/next-bill-controller';
+import { PixAutomaticController } from '@/modules/billing/api/controllers/pix-automatic-controller';
 import { AccountController } from '@/modules/core/api/controllers/account-controller';
 import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
 import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
@@ -87,10 +91,13 @@ export function buildControllers({
     ownershipTransferManager,
     churchModuleManager,
     nextBillPreviewer,
+    billingReader,
+    billingProfileManager,
     ministryMembershipManager,
   },
   services: { webShell, sessionGateway },
   auth: { authorityGuard, activeChurchResolver },
+  billingPayments,
 }: BuildControllersInput): FastifyController[] {
   const memberNotifications = memberNotificationSchemas({ inboxKinds });
   return [
@@ -144,6 +151,30 @@ export function buildControllers({
     }),
     new NextBillController({
       nextBillPreviewer,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new BillingController({
+      billingReader,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new BillPaymentController({
+      billPaymentReader: billingPayments?.billPaymentReader ?? null,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new BillingProfileController({
+      billingProfileManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new PixAutomaticController({
+      pixAutomaticManager: billingPayments?.pixAutomaticManager ?? null,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

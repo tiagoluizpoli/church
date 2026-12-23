@@ -1,14 +1,25 @@
 import { m } from '@church/i18n/messages';
-import { formatCalendarDay, today } from '@lunalabs/time';
+import { formatCalendarDay, formatMonthYear, today } from '@lunalabs/time';
 import type { BillingEmailPayload } from '../../domain/contracts/infrastructure/billing-email-sender';
 import type {
+  BillIssuedContentInput,
+  BillingCentavosInput,
   BillingGreetingInput,
   BillingModuleNameInput,
   BillingModulePricesInput,
   BillingPriceInput,
   BillingRangeInput,
+  LastAttemptFailedBodyInput,
   MemberRangeApproachingContentInput,
   MemberRangeCrossedContentInput,
+  MoneyEmailActionInput,
+  MoneyEmailFrame,
+  MoneyEmailFrameInput,
+  PaymentAttemptFailedContentInput,
+  PaymentConfirmedContentInput,
+  PaymentMethodOnFileContentInput,
+  PaymentMethodStoppedContentInput,
+  PixAutomaticUnavailableContentInput,
   PriceChangeContentInput,
   TermsVersionContentInput,
   TrialEndingContentInput,
@@ -23,6 +34,14 @@ export const billingEmailTemplates: EmailTemplates<BillingEmailPayload> = {
   'billing.member-range-crossed': { content: rangeCrossedContent },
   'billing.price-change': { content: priceChangeContent },
   'billing.terms-version': { content: termsVersionContent },
+  'billing.bill-issued': { content: billIssuedContent },
+  'billing.payment-confirmed': { content: paymentConfirmedContent },
+  'billing.payment-attempt-failed': { content: paymentAttemptFailedContent },
+  'billing.pix-automatic-unavailable': {
+    content: pixAutomaticUnavailableContent,
+  },
+  'billing.payment-method-stopped': { content: paymentMethodStoppedContent },
+  'billing.payment-method-on-file': { content: paymentMethodOnFileContent },
 };
 
 /** A paid Module's name as Módulos shows it; its prefix for one this build doesn't know. */
@@ -256,5 +275,217 @@ function termsVersionContent({
         : m.notification_terms_effective_body({}, options),
     ],
     footer: m.email_footer_terms({ churchName: payload.churchName }, options),
+  };
+}
+
+/** An amount to the centavo, as Faturamento shows it. */
+export function billingCentavos({
+  centavos,
+  locale,
+}: BillingCentavosInput): string {
+  return new Intl.NumberFormat(locale, {
+    style: 'currency',
+    currency: 'BRL',
+  }).format(centavos / 100);
+}
+
+/**
+ * The Owner and Finance are greeted by name as billing contacts; the Billing
+ * Profile's email, no member's, gets the Transactional greeting and footer.
+ */
+function moneyEmailFrame({
+  payload,
+  locale,
+}: MoneyEmailFrameInput): MoneyEmailFrame {
+  const options = { locale };
+  const { churchName } = payload;
+  return payload.toBillingEmail
+    ? {
+        greeting: m.email_greeting_transactional({}, options),
+        footer: m.email_footer_billing_email({ churchName }, options),
+      }
+    : {
+        greeting: greetingOf({ ...payload, locale }),
+        footer: m.email_footer_billing({ churchName }, options),
+      };
+}
+
+/** A Bill was issued: the amount and due day, then the link, or why it isn't here. */
+function billIssuedContent({
+  payload,
+  locale,
+}: BillIssuedContentInput): EmailContent {
+  const options = { locale };
+  const { link } = payload;
+  const subject = m.notification_bill_issued_title(
+    { month: formatMonthYear({ day: payload.month, locale }) },
+    options,
+  );
+  const amount = m.notification_bill_issued_body(
+    {
+      amount: billingCentavos({ centavos: payload.amountCentavos, locale }),
+      date: formatCalendarDay({ day: payload.dueOn }),
+    },
+    options,
+  );
+  const waiting =
+    link === 'no-profile'
+      ? m.notification_bill_issued_no_profile({}, options)
+      : m.notification_bill_issued_link_later({}, options);
+  return {
+    subject,
+    ...moneyEmailFrame({ payload, locale }),
+    heading: subject,
+    facts: link === 'ready' ? [amount] : [amount, waiting],
+    ...moneyEmailAction({ payload, locale }),
+  };
+}
+
+/**
+ * The button: the provider's page for the Billing Profile's email, which may
+ * have no login; Faturamento for the Owner and Finance; none without a URL.
+ */
+function moneyEmailAction({
+  payload,
+  locale,
+}: MoneyEmailActionInput): Pick<EmailContent, 'action'> {
+  const { actionUrl } = payload;
+  if (actionUrl === null) {
+    return {};
+  }
+  const label = payload.toBillingEmail
+    ? m.email_action_pay_bill({}, { locale })
+    : m.email_action_open_billing({}, { locale });
+  return { action: { label, url: actionUrl } };
+}
+
+/** A Bill became paid: what was received, and on which day. */
+function paymentConfirmedContent({
+  payload,
+  locale,
+}: PaymentConfirmedContentInput): EmailContent {
+  const options = { locale };
+  const subject = m.notification_payment_confirmed_title(
+    { month: formatMonthYear({ day: payload.month, locale }) },
+    options,
+  );
+  return {
+    subject,
+    ...moneyEmailFrame({ payload, locale }),
+    heading: subject,
+    facts: [
+      m.notification_payment_confirmed_body(
+        {
+          amount: billingCentavos({ centavos: payload.amountCentavos, locale }),
+          date: formatCalendarDay({ day: payload.paidOn }),
+        },
+        options,
+      ),
+    ],
+  };
+}
+
+/** A payment attempt failed: when, and the next one, or that none is left. */
+function paymentAttemptFailedContent({
+  payload,
+  locale,
+}: PaymentAttemptFailedContentInput): EmailContent {
+  const options = { locale };
+  const { nextAttemptOn } = payload;
+  const subject = m.notification_payment_attempt_failed_title({}, options);
+  const amount = billingCentavos({ centavos: payload.amountCentavos, locale });
+  const date = formatCalendarDay({ day: payload.attemptedOn });
+  return {
+    subject,
+    ...moneyEmailFrame({ payload, locale }),
+    heading: subject,
+    facts: [
+      nextAttemptOn === null
+        ? lastAttemptFailedBody({ payload, amount, date, locale })
+        : m.notification_payment_attempt_failed_body(
+            {
+              amount,
+              date,
+              nextDate: formatCalendarDay({ day: nextAttemptOn }),
+            },
+            options,
+          ),
+    ],
+    ...moneyEmailAction({ payload, locale }),
+  };
+}
+
+/** No attempt left: members pay in Faturamento; the billing email by its button. */
+function lastAttemptFailedBody({
+  payload,
+  amount,
+  date,
+  locale,
+}: LastAttemptFailedBodyInput): string {
+  return payload.toBillingEmail
+    ? m.notification_payment_attempt_failed_body_last_email(
+        { amount, date },
+        { locale },
+      )
+    : m.notification_payment_attempt_failed_body_last(
+        { amount, date },
+        { locale },
+      );
+}
+/** Pix Automático can't pay this month's Bill, to the Owner and Finance. */
+function pixAutomaticUnavailableContent({
+  payload,
+  locale,
+}: PixAutomaticUnavailableContentInput): EmailContent {
+  const options = { locale };
+  const subject = m.notification_pix_automatic_unavailable_title({}, options);
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [
+      m.notification_pix_automatic_unavailable_body(
+        { date: formatCalendarDay({ day: payload.dueOn }) },
+        options,
+      ),
+    ],
+    footer: m.email_footer_billing({ churchName: payload.churchName }, options),
+  };
+}
+
+/** The method on file stopped working, to the Owner and Finance. */
+function paymentMethodStoppedContent({
+  payload,
+  locale,
+}: PaymentMethodStoppedContentInput): EmailContent {
+  const options = { locale };
+  const subject = m.notification_payment_method_stopped_title({}, options);
+  const reasons = {
+    revoked: m.notification_payment_method_stopped_body_revoked,
+    expired: m.notification_payment_method_stopped_body_expired,
+    refused: m.notification_payment_method_stopped_body_refused,
+  } as const;
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [reasons[payload.reason]({}, options)],
+    footer: m.email_footer_billing({ churchName: payload.churchName }, options),
+  };
+}
+
+/** To the new Owner: a method is on file, and they can replace it. */
+function paymentMethodOnFileContent({
+  payload,
+  locale,
+}: PaymentMethodOnFileContentInput): EmailContent {
+  const options = { locale };
+  const subject = m.notification_payment_method_on_file_title({}, options);
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [m.notification_payment_method_on_file_body({}, options)],
+    footer: m.email_footer_billing({ churchName: payload.churchName }, options),
   };
 }

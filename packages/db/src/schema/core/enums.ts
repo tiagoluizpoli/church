@@ -73,6 +73,7 @@ export const identityAuditActionEnum = pgEnum('identity_audit_action', [
   'ministry_membership_ended',
   'ministry_membership_added',
   'ministry_membership_add_undone',
+  'billing_profile_saved',
 ]);
 
 /**

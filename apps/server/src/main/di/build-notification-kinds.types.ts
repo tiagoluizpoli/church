@@ -1,4 +1,6 @@
 import type { AppConfig } from '@church/app-config';
+import type { BillingPermissionQuestion } from '@/modules/billing/domain/permissions/billing-access';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { EmailPreparer } from '@/modules/core/domain/contracts/infrastructure/email-sender';
@@ -24,4 +26,9 @@ export interface BuildNotificationKindsInput {
   emailPreparer: EmailPreparer;
   /** Base URL of the web app, for deep links in emails. */
   webBaseUrl: string;
+  /** Billing's notices reach only who may still see the bills. */
+  authorityManager: Pick<
+    IAuthorityManager<BillingPermissionQuestion>,
+    'decidePermission'
+  >;
 }

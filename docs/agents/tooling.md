@@ -40,6 +40,7 @@ and task ordering.
 | List-order guard (list queries end in an `ORDER BY` whose last key is an id; no client-side `.sort()`/`.toSorted()`, shrinking baseline) | `bun run validate:list-order` (`-- <path>…` for files) |
 | Boundary guard (a file's folder decides what it may import; a file outside the known folders fails) | `bun run validate:boundaries` |
 | Access-reads guard (who is Church admin and who leads a Ministry is asked only through the shared conditions) | `bun run validate:access-reads` (`-- <path>…` for files) |
+| Module-writes guard (a Church's Modules change only through the repository's cleared saves; its time zone never changes) | `bun run validate:module-writes` (`-- <path>…` for files) |
 | Migration rollback guard (each migration after 0093 declares `-- rollback-compatible:` or `-- rollback-incompatible:`) | `bun run validate:migration-rollback` |
 | No-migration guard (`drizzle-kit generate` against the committed migrations writes nothing) | `bun run validate:no-migration` |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
@@ -551,6 +552,31 @@ subquery. Never write one as a raw fragment: in a select from one table, drizzle
 drops the table names of columns in the select list, and `user_id = user_id`
 makes everyone an admin. `bun run lint` and every `validate:affected` run the
 guard, with no baseline and no suppression comment.
+
+## Module-writes guard
+
+`bun run validate:module-writes` (`tooling/validation/module-writes-guard.ts`)
+keeps ADR-0029's rule that a Bill is issued before any change to a Church's
+Modules. Core asks Billing (`IModuleSwitchBilling.beforeModulesChange`), mints
+a clearance only when Billing answers ready, and the Module repository's saves
+refuse a call without one, for the same Church and the same transaction. The
+guard checks `apps/server/src/` and every `packages/*/src/` except the table
+definitions, and refuses:
+
+- an insert, update or delete of `church_module` outside
+  `DrizzleChurchModuleRepository.saveOn` and `.write`: under any name, an
+  alias, or in raw SQL. Reads pass.
+- a change of `church.timezone`: an `.update(church).set({ timezone })`, an
+  upsert's `set`, or raw SQL. Creating a Church with its time zone passes. No
+  feature changes it today; one that does needs its own issue-first question,
+  because a month's first instant moves with it.
+- `clearModulesChange` used anywhere but
+  `DbChurchModuleManager.clearBeforeChange`.
+
+If a named method is renamed, the guard fails until its list is updated. Seeds
+and tests write Module history directly and are not checked. Like the
+access-reads guard it reads one file at a time, so a table re-exported under a
+new name, or a clearance handed on from the manager, stays with review.
 
 ## Boundary guard
 
@@ -1776,6 +1802,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | The schema generates no migration beyond the committed ones | Backend, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:no-migration`, part of `lint` and `validate:affected` ([#1643](https://github.com/tiagoluizpoli/church/issues/1643)) |
 | Modules depend one way: paid ↛ paid, paid → Core → Supporting; only the composition root sees every Module | ADR-0022, ADR-0024 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries`, part of `lint` and `validate:affected` ([#1644](https://github.com/tiagoluizpoli/church/issues/1644)), by folder since [#1706](https://github.com/tiagoluizpoli/church/issues/1706), with no baseline |
 | Who is Church admin and who leads a Ministry is asked only through the shared conditions | Spec [#1543](https://github.com/tiagoluizpoli/church/issues/1543) | Mechanical | Validation guard | Enforced: `bun run validate:access-reads`, part of `lint` and `validate:affected` ([#1713](https://github.com/tiagoluizpoli/church/issues/1713)) |
+| A Bill is issued before any change to a Church's Modules | ADR-0029, spec [#1551](https://github.com/tiagoluizpoli/church/issues/1551) | Mechanical | Validation guard and a proof value | Enforced: `bun run validate:module-writes`, part of `lint` and `validate:affected` ([#1787](https://github.com/tiagoluizpoli/church/issues/1787)), and the repository's clearance check at run time; a new path that changes Modules without calling the manager stays with review |
 | Supporting Modules import no app or church code | ADR-0022 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `reusable` kind: every Supporting Module is a `libs/` package) |
 | `@lunalabs/building-blocks` imports nothing; libraries import no Module | Constitution, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `building-blocks` and `library` kinds) |
 | List filters, search and counts are applied in SQL, not in memory | Backend | Judgement | — | Review: an in-memory filter has many shapes |

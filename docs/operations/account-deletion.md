@@ -27,7 +27,8 @@ every operator command. Without `--confirm`, or with one that is not the User
 ID, nothing changes. A Church whose only member is the person is deleted only
 when `--delete-churches` names it. A Church named there that has another member
 by the time the deletion runs (someone accepted an invitation in between) is
-refused, and nothing changes: preview again.
+refused, and nothing changes: preview again. A deadlock error means nothing was
+deleted (the deletion is one transaction), and the command can be run again.
 
 ## Answering a request by email
 
@@ -64,10 +65,17 @@ service there included. Nobody else's account goes.
 **Bills stay.** The Church's Bills with an amount are kept, hidden and only for
 the books, until the accountant says how long (owner, 2026-12-22). The Church's
 name and its payer's data (name, CPF or CNPJ, email, address) remain on those
-kept Bills. No row carries the deleted Church's ID any more, but those Bills
-still name it. The preview says so every time. Say so to the person when they
-ask what is left. (#1551 builds the kept Bills; until then this command
-touches no Billing table.)
+kept Bills. No row carries the deleted Church's ID any more once
+`billing.clean-provider` has run (until then its clean-up row holds it), but
+those Bills still name it. The preview says so every time. Say so to the person when they
+ask what is left. The rest of the Church's Billing goes in the same
+transaction: its R$ 0 Bills, Billed months, payment hints, Billing Profile,
+provider customer and Pix Automático authorization. After the commit,
+`billing.clean-provider` cancels the authorization and deletes every customer
+the payment provider holds for the Church, found there by the Church's ID,
+even one our side never stored, retrying a failure (#1850). With a payment
+provider configured, that clean-up is queued for every Church deleted whole,
+also one never billed.
 
 The Church's logo files are removed from storage after the commit, replaced
 ones too. If that fails, the deletion stands and the command says so, as below.

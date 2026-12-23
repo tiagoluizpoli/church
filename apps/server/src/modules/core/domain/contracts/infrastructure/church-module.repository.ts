@@ -2,6 +2,7 @@ import type { Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { ChurchModule } from '../../entities/church-module';
+import type { ModulesChangeClearance } from '@/modules/core/domain/services/modules/modules-change-clearance.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ListChurchModulesInput {
@@ -33,6 +34,8 @@ export interface SaveChurchModuleInput {
   /** Ties together the audit rows of one request or one run. */
   correlationId: string;
   at: Instant;
+  /** Billing's answer to "before this Church's Modules change", in this `tx`. */
+  clearance: ModulesChangeClearance;
   tx: TransactionContext;
 }
 
@@ -51,6 +54,9 @@ export interface SaveModuleTurnOffRequestInput extends SaveChurchModuleInput {
  * Each Church's Modules, as stored. Every save runs after
  * `ChurchAccessRepository.lockChurch` in its `tx`, on a state read after that
  * lock, and writes its one audit row, except a turn-off that names nobody.
+ * Every save requires the clearance of Billing's "before this Church's Modules
+ * change" for the Church in that `tx`, and these saves are the only writes of
+ * `church_module` (the module-writes guard, ADR-0029).
  */
 export interface ChurchModuleRepository {
   /** The Church's records, by Module; a Module with none is off. */

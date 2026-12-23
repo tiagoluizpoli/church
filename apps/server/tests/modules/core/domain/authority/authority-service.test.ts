@@ -41,6 +41,7 @@ function churchMembership({
 }: BuildChurchMembershipInput): ChurchMembershipFact {
   return {
     churchId: membershipChurchId,
+    memberId: 'member_1',
     accessRoles: accessLevel === 'admin' ? ['admin'] : [],
     modulesOn: ['scheduling'],
   };

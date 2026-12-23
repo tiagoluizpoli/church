@@ -1,0 +1,104 @@
+import type { AppConfig } from '@church/app-config';
+import type { CalendarDay } from '@lunalabs/time';
+import type {
+  BillRepository,
+  ChurchBillSummary,
+} from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
+import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
+import type { PaymentProviderName } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
+import type { BillStanding } from '@/modules/billing/domain/services/bill/bill-standing.types';
+import type { PixAutomaticState } from '@/modules/billing/domain/services/payment/pix-automatic-state.types';
+import type { RangeNotice } from '@/modules/billing/domain/services/pricing/range-notice.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
+
+/** A Church's Bill as Faturamento shows it. */
+export interface ChurchBillView
+  extends Omit<ChurchBillSummary, 'status' | 'hasPayer' | 'hasPayableCharge'> {
+  standing: BillStanding;
+  /** Pagar agora is offered. */
+  canPay: boolean;
+}
+
+/** How the Church pays: Pix or boleto each month, or Pix Automático while it is active. */
+export type BillingPaymentMethod = 'pix-or-boleto-monthly' | 'pix-automatic';
+
+export interface ReadBillingInput {
+  churchId: ChurchId;
+}
+
+/** Faturamento's top (spec #1551, section 12, `getBilling`). */
+export interface BillingOverview {
+  /** This month's Bill, in the Church's time zone; null without one. */
+  currentBill: ChurchBillView | null;
+  paymentMethod: BillingPaymentMethod;
+  /**
+   * Pix Automático's state; null while the deployment's setting is off or it
+   * has no payment provider.
+   */
+  pixAutomatic: PixAutomaticState | null;
+  /** Member Range alerts, only while a paid Module is on. */
+  alerts: RangeNotice[];
+}
+
+export interface ListBillsInput {
+  churchId: ChurchId;
+  limit: number;
+  /** The last month of the previous page; omitted for the first page. */
+  cursor?: CalendarDay;
+}
+
+/** Faturas anteriores: the Bills before this month, latest first. */
+export interface BillsPage {
+  bills: ChurchBillView[];
+  /** The month to pass as the next page's cursor; absent on the last page. */
+  nextCursor?: CalendarDay;
+}
+
+export interface ViewOfInput {
+  summary: ChurchBillSummary;
+  today: CalendarDay;
+}
+
+export interface PixAutomaticOfInput {
+  churchId: ChurchId;
+}
+
+export interface TodayOfInput {
+  churchId: ChurchId;
+}
+
+export interface AlertsOfInput {
+  churchId: ChurchId;
+  /** This month's 1st, in the Church's time zone. */
+  month: CalendarDay;
+}
+
+/** Faturamento's reads; it writes nothing and calls no provider. */
+export interface IBillingReader {
+  read(input: ReadBillingInput): Promise<BillingOverview>;
+  listBills(input: ListBillsInput): Promise<BillsPage>;
+}
+
+export interface BillingReaderDependencies {
+  churchRepository: Pick<ChurchRepository, 'getById'>;
+  billRepository: Pick<
+    BillRepository,
+    'findChurchBillOfMonth' | 'listChurchBills'
+  >;
+  memberCountRepository: Pick<MemberCountRepository, 'findHighest'>;
+  /** Which paid Modules are on: Range alerts show only with one. */
+  churchModuleRepository: Pick<ChurchModuleRepository, 'listOn'>;
+  pixAutomaticRepository: Pick<
+    PixAutomaticRepository,
+    'findLatestAuthorization'
+  >;
+  /** The deployment's payment provider; null when it has none. */
+  provider: PaymentProviderName | null;
+  policy: Pick<
+    AppConfig['billing'],
+    'rangeApproachingRatio' | 'pixAutomaticEnabled'
+  >;
+}

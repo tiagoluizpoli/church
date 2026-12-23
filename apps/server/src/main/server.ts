@@ -5,6 +5,7 @@ import { sql } from 'drizzle-orm';
 import { createCompositionRoot } from './di/composition-root';
 import { ElapsedCyclePoller } from './elapsed-cycle-poller';
 import { registerErrorReportTunnel } from './fastify/error-report-tunnel';
+import { registerPaymentWebhook } from './fastify/payment-webhook';
 import { registerReadiness } from './fastify/readiness';
 import { registerControllers } from './fastify/register-controllers';
 import { createFastify } from './fastify/setup';
@@ -47,6 +48,8 @@ async function start(): Promise<void> {
     environment: env.CHURCH_ENVIRONMENT,
     settings: root.errorReportTunnel,
   });
+
+  registerPaymentWebhook({ app, webhook: root.paymentWebhook });
 
   registerReadiness({
     app,

@@ -9,7 +9,12 @@ import type { BuildManagersInput, Managers } from './build-managers.types';
 import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds, notificationNamedFields } from './notification-kinds';
 import { SWITCHABLE_MODULES } from './switchable-modules';
+import { BillIssuer } from '@/modules/billing/application/bill-issuer';
+import { BillingChurchDeletion } from '@/modules/billing/application/billing-church-deletion';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
+import { BillingOwnershipTransfer } from '@/modules/billing/application/billing-ownership-transfer';
+import { BillingProfileManager } from '@/modules/billing/application/billing-profile-manager';
+import { BillingReader } from '@/modules/billing/application/billing-reader';
 import { NextBillPreviewer } from '@/modules/billing/application/next-bill-previewer';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
@@ -148,6 +153,11 @@ export function buildManagers({
     moduleTrialRepository,
     billingAudienceRepository,
     termsRepository,
+    billingProfileRepository,
+    pixAutomaticRepository,
+    churchLegalDetailsRepository,
+    billRepository,
+    providerCleanUpRepository,
     unitOfWork,
   },
   services: {
@@ -160,7 +170,9 @@ export function buildManagers({
     typstRenderer,
   },
   auth: { churchMembershipRepository, authorityManager, activeChurchResolver },
+  paymentProvider,
 }: BuildManagersInput): Managers {
+  const issuesBills = paymentProvider !== null;
   // One instance each, shared by every manager; each call runs in the caller's transaction.
   const assignmentLifecycle = new AssignmentLifecycle({
     assignmentRepository,
@@ -201,6 +213,22 @@ export function buildManagers({
       schemas: billingNotificationRequestDataSchemas,
       namedFields: notificationNamedFields,
     });
+  const switchableModules = overrides.switchableModules ?? SWITCHABLE_MODULES;
+  const billIssuer =
+    overrides.billIssuer ??
+    new BillIssuer({
+      churchRepository,
+      churchModuleRepository,
+      moduleTrialRepository,
+      memberCountRepository,
+      priceTableRepository,
+      billingProfileRepository,
+      billRepository,
+      errorReporter,
+      switchableModules,
+      issuesBills,
+      minimumChargeCents: paymentProvider?.minimumChargeCents() ?? 0,
+    });
   const moduleSwitchBilling =
     overrides.moduleSwitchBilling ??
     new BillingModuleSwitch({
@@ -211,6 +239,7 @@ export function buildManagers({
       termsRepository,
       billingAudienceRepository,
       notifications: billingNotifications,
+      billIssuer,
       config,
     });
   // Undoable actions hold their Notifications under it (`notifications`'
@@ -381,6 +410,7 @@ export function buildManagers({
   });
   const notificationKinds = buildNotificationKinds({
     config,
+    authorityManager,
     invitationRepository: ministryInvitationRepository,
     churchRepository,
     churchModuleRepository,
@@ -725,6 +755,16 @@ export function buildManagers({
       unitOfWork,
       notifications: coreNotifications,
       config,
+      // No provider, no authorization: nothing can be on file.
+      ...(paymentProvider
+        ? {
+            ownershipTransferBilling: new BillingOwnershipTransfer({
+              paymentProvider,
+              pixAutomaticRepository,
+              notifications: billingNotifications,
+            }),
+          }
+        : {}),
     });
   const accountDeletionShares =
     overrides.accountDeletionShares ??
@@ -742,6 +782,13 @@ export function buildManagers({
         notifications: coreNotifications,
       }),
     });
+  // The same step for the person's own deletion and the operator's command.
+  const churchDeletionBilling =
+    overrides.churchDeletionBilling ??
+    new BillingChurchDeletion({
+      providerCleanUpRepository,
+      provider: paymentProvider?.provider ?? null,
+    });
   const accountDeletionManager =
     overrides.accountDeletionManager ??
     new DbAccountDeletionManager({
@@ -750,6 +797,7 @@ export function buildManagers({
       churchAccessRepository,
       ownershipTransferManager,
       shares: accountDeletionShares,
+      churchDeletionBilling,
       identityGateway: redemptionIdentityGateway,
       emailSender,
       deletionLog: new ConsoleAccountDeletionLog(),
@@ -764,7 +812,6 @@ export function buildManagers({
       objectStorage,
       photoLog: new ConsoleAccountPhotoLog(),
     });
-  const switchableModules = SWITCHABLE_MODULES;
   const churchModuleManager =
     overrides.churchModuleManager ??
     new DbChurchModuleManager({
@@ -791,9 +838,32 @@ export function buildManagers({
       churchModuleRepository,
       moduleTrialRepository,
       priceTableRepository,
+      billRepository,
       moduleSwitchBilling,
       switchableModules,
+      errorReporter,
       config,
+    });
+  const billingReader =
+    overrides.billingReader ??
+    new BillingReader({
+      churchRepository,
+      billRepository,
+      memberCountRepository,
+      churchModuleRepository,
+      pixAutomaticRepository,
+      provider: paymentProvider?.provider ?? null,
+      policy: config.billing,
+    });
+  const billingProfileManager =
+    overrides.billingProfileManager ??
+    new BillingProfileManager({
+      billingProfileRepository,
+      churchLegalDetailsRepository,
+      billRepository,
+      churchAccessRepository,
+      authorityManager,
+      unitOfWork,
     });
   const peopleListManager =
     overrides.peopleListManager ??
@@ -872,6 +942,7 @@ export function buildManagers({
     volunteerTransferManager,
     accountDeletionShares,
     accountDeletionManager,
+    churchDeletionBilling,
     accountPhotoManager,
     outboxDrainer,
     elapsedCycleResolver,
@@ -906,8 +977,11 @@ export function buildManagers({
     ownershipTransferManager,
     churchModuleManager,
     nextBillPreviewer,
+    billingReader,
     moduleSwitchBilling,
     billingNotifications,
+    billingProfileManager,
+    billIssuer,
     ministryMembershipManager,
   };
 }

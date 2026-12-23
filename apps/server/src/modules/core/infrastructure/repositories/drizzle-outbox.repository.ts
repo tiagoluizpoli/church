@@ -34,6 +34,7 @@ import {
 import type { ChurchId } from '../../domain/branded-ids/church-id';
 import type { PreparedEmail } from '../../domain/contracts/infrastructure/email-sender';
 import type {
+  BillingTransactionalOutboxMessage,
   ChainedInvitationOutboxMessage,
   ChurchBootstrapOutboxMessage,
   EnqueueChurchNotificationInput,
@@ -348,6 +349,12 @@ function mapOutboxMessage(row: OutboxMessageRow): OutboxMessage {
         kind: row.kind,
         payload: row.payload as NotificationOutboxMessage['payload'],
         channelOutcomes: (row.channelOutcomes ?? {}) as ChannelOutcomes,
+      };
+    case 'billing.transactional':
+      return {
+        ...base,
+        kind: row.kind,
+        payload: row.payload as BillingTransactionalOutboxMessage['payload'],
       };
   }
 }

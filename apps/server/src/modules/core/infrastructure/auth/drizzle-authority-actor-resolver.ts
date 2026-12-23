@@ -129,6 +129,7 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
     const { db, churchId, userId } = input;
     const [row] = await db
       .select({
+        memberId: member.id,
         accessRoles: churchRolesHeld({ userId, churchId }),
         modulesOn: modulesOnIn({ churchId }),
       })
@@ -138,8 +139,8 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
       )
       .limit(1);
     if (!row) return null;
-    const { accessRoles, modulesOn } = row;
-    return { churchId, accessRoles, modulesOn };
+    const { memberId, accessRoles, modulesOn } = row;
+    return { churchId, memberId, accessRoles, modulesOn };
   }
 
   private async findOwnVolunteerId(

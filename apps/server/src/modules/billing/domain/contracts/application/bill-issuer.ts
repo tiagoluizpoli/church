@@ -1,0 +1,61 @@
+import type { CalendarDay, Instant } from '@lunalabs/time';
+import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
+import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
+import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
+import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
+import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
+import type { BillPriceMissingError } from '@/modules/billing/domain/errors/bill-price-missing-error';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
+import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+
+/** Asked under the Church lock, in the transaction that writes the Bill. */
+export interface IssueMissingBillInput {
+  churchId: ChurchId;
+  /** Now: the month it falls in, in the Church's time zone, is the one issued. */
+  at: Instant;
+  tx: TransactionContext;
+}
+
+export type IssueMissingBillOutcome =
+  /** The month has its Billed-month row, or needs none. */
+  | { kind: 'settled' }
+  /** A line's price is missing: nothing was written, and it was reported. */
+  | { kind: 'price-missing'; error: BillPriceMissingError };
+
+/**
+ * The one issuing step: the issue-first question and `billing.issue-bills`
+ * both go through it (spec #1551, section 4).
+ */
+export interface IBillIssuer {
+  /** Issues the Church's missing Bill for the month that has started, once. */
+  issueMissing(input: IssueMissingBillInput): Promise<IssueMissingBillOutcome>;
+}
+
+export interface BillIssuerDependencies {
+  churchRepository: ChurchRepository;
+  churchModuleRepository: Pick<ChurchModuleRepository, 'list'>;
+  moduleTrialRepository: ModuleTrialRepository;
+  memberCountRepository: MemberCountRepository;
+  priceTableRepository: PriceTableRepository;
+  billingProfileRepository: BillingProfileRepository;
+  billRepository: BillRepository;
+  errorReporter: ErrorReporter;
+  switchableModules: readonly string[];
+  /** False with `BILLING_PROVIDER=off`: nothing is issued, no month is settled. */
+  issuesBills: boolean;
+  /** The provider's smallest charge: a Bill below it is issued forgiven (N1). */
+  minimumChargeCents: number;
+}
+
+export interface ModuleStatesInput {
+  churchId: ChurchId;
+  tx: TransactionContext;
+}
+
+export interface MemberCountOfInput extends ModuleStatesInput {
+  /** The month before the Bill's: its highest count. */
+  lastMonth: CalendarDay;
+}

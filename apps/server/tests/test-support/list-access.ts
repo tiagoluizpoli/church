@@ -21,6 +21,7 @@ const accessOf = (
       activeChurchId,
       churchMembership: {
         churchId: activeChurchId,
+        memberId: 'member_1',
         accessRoles,
         modulesOn: ['scheduling'],
       },

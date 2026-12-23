@@ -33,7 +33,12 @@ const actorOf = (facts: Partial<AuthorityActor>): AuthorityActor => ({
   userId: UserId.from('ana-user'),
   volunteerId: ana,
   activeChurchId: churchId,
-  churchMembership: { churchId, accessRoles: [], modulesOn: SCHEDULING_ON },
+  churchMembership: {
+    churchId,
+    memberId: 'member_1',
+    accessRoles: [],
+    modulesOn: SCHEDULING_ON,
+  },
   ministryMemberships: [],
   ...facts,
 });
@@ -43,6 +48,7 @@ const CALLERS = {
     volunteerId: null,
     churchMembership: {
       churchId,
+      memberId: 'member_1',
       accessRoles: ['admin'],
       modulesOn: SCHEDULING_ON,
     },

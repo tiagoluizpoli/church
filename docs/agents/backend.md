@@ -169,7 +169,8 @@ on (`churchMembership.modulesOn`).
   `ModuleOffError`.
 - The capabilities answer lists the Modules that are on (`modulesOn`), so the
   browser can tell "off" from "not yours".
-- `DbChurchModuleManager` is the only writer after `createChurch`. Every change
+- `DbChurchModuleManager` is the only writer after `createChurch`, through the
+  repository's cleared saves. Every change
   takes the Church lock first (`ChurchAccessRepository.lockChurch`) and decides
   from what it reads after it: the state, the caller's permission and the time.
   Each writes its one `identity_audit` row in the same transaction, except a
@@ -189,6 +190,20 @@ on (`churchMembership.modulesOn`).
   asks again with the request's time) and `onTurnedOn` (after the Module is
   written on; a failure undoes the turn-on). Billing's first answers are yes,
   now and nothing.
+- **Issue first ([ADR-0029](../adr/0029-a-bill-is-issued-before-any-change-to-a-churchs-modules.md)).**
+  Before any write to a Church's Modules (a turn-on, a turn-off asked for,
+  cancelled or applied), the manager asks `beforeModulesChange` once per
+  request, under the lock and before `mayTurnOn`. Billing issues the missing
+  Bill of the month that has started and answers ready, or not ready with
+  `BILL_PRICE_MISSING`; then nothing is written and the route answers 409 (the
+  job leaves the turn-off waiting). Only on ready does
+  `DbChurchModuleManager.clearBeforeChange` mint a `ModulesChangeClearance`,
+  and every save of `ChurchModuleRepository` needs it, for the same Church and
+  transaction. `bun run validate:module-writes` refuses a write of
+  `church_module` anywhere else, a change of the Church's time zone, and a
+  clearance minted anywhere else. A new path that changes Modules goes through
+  the manager. The job `billing.issue-bills` runs the same issuing step for
+  every Church, whatever its Modules' state, like every billing job.
 - `RunningTimeBlockReader` (`IRunningTimeBlockReader`) answers whether any block
   of a Church runs at an instant, for whoever asks. A Module that Ministries
   serve names itself on `IServedModule.module` and answers their Prep and

@@ -8,6 +8,7 @@ export type RateLimitBucket =
   | 'public-church-page'
   | 'error-report'
   | 'volunteer-transfer-confirm'
+  | 'payment-webhook'
   | 'account-deletion'
   | 'account-photo-upload';
 

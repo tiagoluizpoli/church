@@ -232,6 +232,7 @@ async function bell({ sunday, userId }: BellInput) {
     volunteerId: null,
     churchMembership: {
       churchId: ChurchId.from(sunday.churchId),
+      memberId: 'member_1',
       accessRoles: [],
       modulesOn: ['scheduling'],
     },

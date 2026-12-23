@@ -112,9 +112,87 @@ export const moduleTurnedOffNotificationDataSchema = z.discriminatedUnion(
   ],
 );
 
+/** Which "Bill issued" it is: payable now, with no Billing Profile, or payable soon. */
+export const BILL_ISSUED_LINK_OPTIONS = [
+  'ready',
+  'no-profile',
+  'later',
+] as const;
+
+/**
+ * A Bill was issued (spec #1551 section 9): its amount and due day, once its
+ * charge exists; at once with no Billing Profile, with "adicione os dados de
+ * cobrança"; or, the provider down for `billing.billIssuedFallbackHours`,
+ * with "o pagamento ainda está sendo preparado". It opens Faturamento; only
+ * the Transactional email carries the provider's page.
+ */
+export const billIssuedNotificationDataSchema = z.object({
+  billId: z.uuid(),
+  /** The Bill's month, its 1st. */
+  month: calendarDaySchema,
+  amountCentavos: z.number().int().positive(),
+  dueOn: calendarDaySchema,
+  link: z.enum(BILL_ISSUED_LINK_OPTIONS),
+});
+
+/** A Bill became paid. */
+export const paymentConfirmedNotificationDataSchema = z.object({
+  billId: z.uuid(),
+  month: calendarDaySchema,
+  amountCentavos: z.number().int().positive(),
+  /** The day the payer paid. */
+  paidOn: calendarDaySchema,
+});
+
+/**
+ * A payment attempt failed: a Pix Automático attempt (#1792), a saved card
+ * later, with no new kind (Q12).
+ */
+export const paymentAttemptFailedNotificationDataSchema = z.object({
+  billId: z.uuid(),
+  amountCentavos: z.number().int().positive(),
+  attemptedOn: calendarDaySchema,
+  /** The next attempt's day; null when none is left. */
+  nextAttemptOn: calendarDaySchema.nullable(),
+});
+
+/** The payment methods a Church can keep on file: Pix Automático only in B3 (Q12). */
+export const PAYMENT_METHOD_OPTIONS = ['pix-automatic'] as const;
+
+/**
+ * Why a method on file stopped: the payer or their bank revoked the
+ * authorization, it expired, or the bank refused it.
+ */
+export const PAYMENT_METHOD_STOP_REASON_OPTIONS = [
+  'revoked',
+  'expired',
+  'refused',
+] as const;
+
+/**
+ * Pix Automático can't pay this month's Bill (spec #1551 section 8): nothing
+ * was scheduled two business days before its due day, so it is paid by Pix
+ * or boleto this time.
+ */
+export const pixAutomaticUnavailableNotificationDataSchema = z.object({
+  /** The Bill's due day. */
+  dueOn: calendarDaySchema,
+});
+
+/** The method on file stopped working: the Church is back to Pix or boleto each month. */
+export const paymentMethodStoppedNotificationDataSchema = z.object({
+  method: z.enum(PAYMENT_METHOD_OPTIONS),
+  reason: z.enum(PAYMENT_METHOD_STOP_REASON_OPTIONS),
+});
+
+/** The new Owner after a transfer: a method is on file, and they can replace it (#1305). */
+export const paymentMethodOnFileNotificationDataSchema = z.object({
+  method: z.enum(PAYMENT_METHOD_OPTIONS),
+});
+
 /**
  * Billing's inbox kinds: each kind's stored data, frozen at first delivery.
- * B3 (#1551) adds the money events here.
+ * B3 (#1551) adds the money events and Pix Automático's here.
  */
 export const billingNotificationKindDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
@@ -129,6 +207,18 @@ export const billingNotificationKindDataSchemas = {
   price_change: priceChangeNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   terms_version: termsVersionNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_issued: billIssuedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_confirmed: paymentConfirmedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_attempt_failed: paymentAttemptFailedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable: pixAutomaticUnavailableNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: paymentMethodStoppedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: paymentMethodOnFileNotificationDataSchema,
 } as const;
 
 export type BillingNotificationKind =
@@ -160,6 +250,18 @@ export const billingNotificationKindCategories: InboxKindCategories<
   price_change: 'billing',
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   terms_version: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_issued: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_confirmed: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_attempt_failed: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: 'billing',
 };
 
 /** A billing notice names no Ministry, so no Ministry filter ever shows it. */
@@ -182,6 +284,18 @@ export const billingNotificationMinistryIdReaders: InboxMinistryIdReaders<
   price_change: noMinistry,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   terms_version: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_issued: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_confirmed: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_attempt_failed: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: noMinistry,
 };
 
 /**
@@ -224,6 +338,31 @@ export const billingNotificationRequestDataSchemas = {
   terms_version: termsVersionNotificationDataSchema.extend(
     requiredChurchIdentitySchema.shape,
   ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_issued: billIssuedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_confirmed: paymentConfirmedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_attempt_failed: paymentAttemptFailedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable:
+    pixAutomaticUnavailableNotificationDataSchema.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: paymentMethodStoppedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: paymentMethodOnFileNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
 } as const satisfies ChurchScopedRequestSchemas<BillingNotificationKind>;
 
 export type BillingNotificationRequestSchemas =
@@ -257,6 +396,29 @@ export const billingNotificationDeliveryFactsSchemas = {
   terms_version: termsVersionNotificationDataSchema.extend(
     emailFactsSchema.shape,
   ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_issued: billIssuedNotificationDataSchema.extend(emailFactsSchema.shape),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_confirmed: paymentConfirmedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_attempt_failed: paymentAttemptFailedNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable:
+    pixAutomaticUnavailableNotificationDataSchema.extend(
+      emailFactsSchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: paymentMethodStoppedNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: paymentMethodOnFileNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
 } as const satisfies Record<BillingNotificationKind, z.ZodType>;
 
 export type TrialEndingDeliveryFacts = z.infer<
@@ -280,4 +442,27 @@ export type PriceChangeDeliveryFacts = z.infer<
 
 export type TermsVersionDeliveryFacts = z.infer<
   (typeof billingNotificationDeliveryFactsSchemas)['terms_version']
+>;
+
+export type BillIssuedDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['bill_issued']
+>;
+
+export type PaymentConfirmedDeliveryFacts =
+  BillingNotificationRequestDataOf<'payment_confirmed'>;
+
+export type PaymentAttemptFailedDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['payment_attempt_failed']
+>;
+
+export type PixAutomaticUnavailableDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['pix_automatic_unavailable']
+>;
+
+export type PaymentMethodStoppedDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['payment_method_stopped']
+>;
+
+export type PaymentMethodOnFileDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['payment_method_on_file']
 >;

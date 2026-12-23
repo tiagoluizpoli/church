@@ -56,7 +56,7 @@ export class CallerCapabilitiesController implements FastifyController {
           operationId: 'getCallerCapabilities',
           summary: 'Get caller capabilities for the Active Church',
           description:
-            'Return the current caller capacities in the Active Church. This is navigation data, not an authorization grant.',
+            'Return the current caller capacities in the Active Church. This is navigation data, not an authorization grant. `memberId` is the Church Member id of the caller, null without a Church Membership.',
           response: {
             200: this.responseSchema,
             ...authErrorResponses,

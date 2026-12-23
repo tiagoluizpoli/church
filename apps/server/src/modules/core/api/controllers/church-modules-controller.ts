@@ -92,7 +92,7 @@ export class ChurchModulesController implements FastifyController {
           operationId: 'updateChurchModules',
           summary: 'Turn Modules on or off in the Active Church',
           description:
-            "Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable, turning on a paid Module before the Terms of Use in effect are accepted is refused as `TERMS_NOT_ACCEPTED`, and turning on a Module with no price in effect for the Church's Member Range is refused as `MODULE_PRICE_MISSING`. `acceptedTermsVersion` accepts the Terms with the changes, all or none, and only from the Owner: anyone else's is ignored, as is a version not in effect. Only the Owner and Admins.",
+            "Applies every change or none, and answers as the read does. A turn-off applies at once unless a time block of the Church is running: then it waits until none is, or until its latest time, whichever comes first. Asking for what already is changes nothing, and asking for `on` doesn't cancel a turn-off that waits. A Module that doesn't exist or is always on is refused as not switchable, turning on a paid Module before the Terms of Use in effect are accepted is refused as `TERMS_NOT_ACCEPTED`, and turning on a Module with no price in effect for the Church's Member Range is refused as `MODULE_PRICE_MISSING`. A change that this month's Bill must be issued before, and can't be for a price missing on its 1st, is refused as `BILL_PRICE_MISSING`, and nothing changes. `acceptedTermsVersion` accepts the Terms with the changes, all or none, and only from the Owner: anyone else's is ignored, as is a version not in effect. Only the Owner and Admins.",
           body: updateChurchModulesBodySchema,
           response: {
             200: churchModulesResponseSchema,
@@ -117,7 +117,7 @@ export class ChurchModulesController implements FastifyController {
         if (outcome.kind === 'not-switchable') {
           throw new RefusalError({ code: 'MODULE_NOT_SWITCHABLE' });
         }
-        if (outcome.kind === 'refused') {
+        if (outcome.kind === 'refused' || outcome.kind === 'bill-not-issued') {
           throw new RefusalError({ code: outcome.reason });
         }
         return reply.send(outcome.view);
@@ -133,7 +133,7 @@ export class ChurchModulesController implements FastifyController {
           operationId: 'cancelModuleTurnOff',
           summary: 'Cancel the turn-off of a Module',
           description:
-            "Cancels a turn-off that waits for a running time block, at any moment before it applies: the Module stays on. With nothing waiting it is refused as not pending, and it never turns a Module on. A Module that doesn't exist or is always on is refused as not switchable. Only the Owner and Admins.",
+            "Cancels a turn-off that waits for a running time block, at any moment before it applies: the Module stays on. With nothing waiting it is refused as not pending, and it never turns a Module on. A Module that doesn't exist or is always on is refused as not switchable. When this month's Bill can't be issued first, for a price missing on its 1st, it is refused as `BILL_PRICE_MISSING` and the turn-off still waits. Only the Owner and Admins.",
           params: churchModuleParamsSchema,
           response: {
             204: z.null(),
@@ -159,6 +159,9 @@ export class ChurchModulesController implements FastifyController {
         }
         if (outcome.kind === 'not-pending') {
           throw new RefusalError({ code: 'MODULE_TURN_OFF_NOT_PENDING' });
+        }
+        if (outcome.kind === 'bill-not-issued') {
+          throw new RefusalError({ code: outcome.reason });
         }
         return reply.status(204).send(null);
       },

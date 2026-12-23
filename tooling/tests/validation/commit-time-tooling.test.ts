@@ -1,5 +1,11 @@
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
@@ -110,10 +116,12 @@ const ZERO_SHA = '0'.repeat(40);
 const SOME_SHA = 'a'.repeat(40);
 
 /** Runs the real pre-push job with git's ref lines on stdin and a fake `bun` that records its arguments. */
-function runPrePush(refLines: string[]) {
+function runPrePush(refLines: string[], { bunExit = 0 } = {}) {
   const [job] = lefthook['pre-push'].jobs;
   const fakeBun = join(sandbox, 'bun');
-  writeFileSync(fakeBun, '#!/bin/sh\necho "bun $*"\n', { mode: 0o755 });
+  writeFileSync(fakeBun, `#!/bin/sh\necho "bun $*"\nexit ${bunExit}\n`, {
+    mode: 0o755,
+  });
   const result = spawnSync('sh', ['-c', job?.run ?? ''], {
     cwd: sandbox,
     encoding: 'utf8',
@@ -163,6 +171,142 @@ describe('pre-push hook', () => {
 
   it('validates when git sends no ref lines', () => {
     expect(runPrePush([]).output).toBe('bun run validate:no-docker\n');
+  });
+});
+
+const SPEC_BASE = 'spec/9-billing';
+const TICKET = 'spec/9-t2-prices';
+const FULL_CHECK = 'bun run validate:no-docker\n';
+const TICKET_CHECK = `Ticket branch into ${SPEC_BASE}: lint and typecheck only. The PR's Develop Gate is the full check.
+bun run validate:affected -- --base origin/${SPEC_BASE} --lane push
+`;
+
+function git(...args: string[]) {
+  const result = spawnSync('git', args, { cwd: sandbox, encoding: 'utf8' });
+  if (result.status !== 0) throw new Error(result.stderr);
+}
+
+function markTicket({ base = SPEC_BASE, branch = TICKET } = {}) {
+  git('config', `branch.${branch}.ticketBase`, base);
+}
+
+/** An origin spec branch whose CI file has the given pull request branches. */
+function addSpecBranch({ branch = SPEC_BASE, ciBranches = "'spec/**'" } = {}) {
+  const workflows = join(sandbox, '.github/workflows');
+  mkdirSync(workflows, { recursive: true });
+  writeFileSync(join(workflows, 'ci.yml'), `branches: [${ciBranches}]\n`);
+  git('add', '.github');
+  git(
+    ...['-c', 'user.name=t', '-c', 'user.email=t@example.com'],
+    ...['commit', '--quiet', '--allow-empty', '-m', branch],
+  );
+  git('update-ref', `refs/remotes/origin/${branch}`, 'HEAD');
+}
+
+const pushOf = (branch: string) =>
+  `refs/heads/${branch} ${SOME_SHA} refs/heads/${branch} ${ZERO_SHA}`;
+
+describe('pre-push hook on ticket branches', () => {
+  beforeEach(() => {
+    git('init', '--quiet');
+    addSpecBranch();
+  });
+
+  it('runs only lint and typecheck when every ref is a ticket branch', () => {
+    markTicket();
+    markTicket({ branch: 'feat/1784-billing-profile' });
+
+    expect(
+      runPrePush([pushOf(TICKET), pushOf('feat/1784-billing-profile')]),
+    ).toEqual({ status: 0, output: TICKET_CHECK });
+  });
+
+  it('fails the push when the ticket check fails', () => {
+    markTicket();
+
+    expect(runPrePush([pushOf(TICKET)], { bunExit: 1 }).status).toBe(1);
+  });
+
+  it('fails the push when the whole check fails', () => {
+    expect(runPrePush([pushOf('feat')], { bunExit: 1 }).status).toBe(1);
+  });
+
+  it('validates a ticket pushed together with its spec branch, in either order', () => {
+    markTicket();
+    const refs = [pushOf(TICKET), pushOf(SPEC_BASE)];
+
+    expect(runPrePush(refs).output).toBe(FULL_CHECK);
+    expect(runPrePush(refs.toReversed()).output).toBe(FULL_CHECK);
+  });
+
+  it('validates tickets of two spec branches pushed together', () => {
+    addSpecBranch({ branch: 'spec/8-other' });
+    markTicket();
+    markTicket({ base: 'spec/8-other', branch: 'spec/8-t1-other' });
+
+    expect(runPrePush([pushOf(TICKET), pushOf('spec/8-t1-other')]).output).toBe(
+      FULL_CHECK,
+    );
+  });
+
+  it('validates a ticket-like name without the marker', () => {
+    expect(runPrePush([pushOf(TICKET)]).output).toBe(FULL_CHECK);
+  });
+
+  it.each([
+    SPEC_BASE,
+    'spec/9-review-fixes',
+    'develop-modules',
+    'develop',
+    'master',
+    'chore/tidy-hooks',
+  ])('validates %s even with the marker', (branch) => {
+    markTicket({ branch });
+
+    expect(runPrePush([pushOf(branch)]).output).toBe(FULL_CHECK);
+  });
+
+  it('judges the branch pushed to, not the local name', () => {
+    markTicket();
+    const intoSpec = `refs/heads/${TICKET} ${SOME_SHA} refs/heads/${SPEC_BASE} ${SOME_SHA}`;
+    const asTag = `refs/heads/${TICKET} ${SOME_SHA} refs/tags/${TICKET} ${ZERO_SHA}`;
+
+    expect(runPrePush([intoSpec]).output).toBe(FULL_CHECK);
+    expect(runPrePush([asTag]).output).toBe(FULL_CHECK);
+  });
+
+  it.each([
+    'develop-modules',
+    'origin/spec/9-billing',
+    'spec/',
+    'spec/9-gone',
+  ])('validates when the marker names %s', (base) => {
+    markTicket({ base });
+
+    expect(runPrePush([pushOf(TICKET)]).output).toBe(FULL_CHECK);
+  });
+
+  it('validates when CI does not run on PRs into the spec branch', () => {
+    addSpecBranch({ ciBranches: 'develop-modules' });
+    markTicket();
+
+    expect(runPrePush([pushOf(TICKET)]).output).toBe(FULL_CHECK);
+  });
+
+  it('validates when git cannot read the marker', () => {
+    markTicket();
+    writeFileSync(join(sandbox, '.git/config'), '[broken');
+
+    expect(runPrePush([pushOf(TICKET)]).output).toContain(FULL_CHECK);
+  });
+
+  it('still skips a push of deletions only', () => {
+    markTicket();
+
+    expect(
+      runPrePush([`(delete) ${ZERO_SHA} refs/heads/${TICKET} ${SOME_SHA}`])
+        .output,
+    ).toBe('Only branch deletions: nothing to validate.\n');
   });
 });
 

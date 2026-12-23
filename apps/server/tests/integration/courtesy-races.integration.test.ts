@@ -172,20 +172,26 @@ describe('two Courtesy changes at once', () => {
     expect(await courtesyPeriods()).toEqual([
       { until: '2027-07-31', noticeSent: false },
     ]);
-    expect(
-      (await courtesyActions()).map(({ kind, before, after }) => ({
-        kind,
-        before,
-        after,
-      })),
-    ).toEqual([
-      { kind: 'courtesy_granted', before: {}, after: { until: '2027-06-30' } },
-      {
-        kind: 'courtesy_granted',
-        before: { until: '2027-06-30' },
-        after: { until: '2027-07-31' },
-      },
-    ]);
+    // Both share one frozen instant, so their order in the log is not fixed:
+    // the exact pair, the second's before being the first's after.
+    const actions = (await courtesyActions()).map(
+      ({ kind, before, after }) => ({ kind, before, after }),
+    );
+    expect(actions).toHaveLength(2);
+    expect(actions).toEqual(
+      expect.arrayContaining([
+        {
+          kind: 'courtesy_granted',
+          before: {},
+          after: { until: '2027-06-30' },
+        },
+        {
+          kind: 'courtesy_granted',
+          before: { until: '2027-06-30' },
+          after: { until: '2027-07-31' },
+        },
+      ]),
+    );
   });
 });
 

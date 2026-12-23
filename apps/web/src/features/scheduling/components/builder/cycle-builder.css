@@ -120,7 +120,7 @@
     top: 0;
     align-self: start;
     width: calc(var(--spacing) * 95);
-    height: calc(100dvh - var(--app-topbar-h) - var(--workspace-pad-y) * 2);
+    height: var(--workspace-visible-h);
   }
   .builder-rail-list {
     flex: 1 1 0;

@@ -6,6 +6,7 @@ import {
   type BreadcrumbSegmentOverride,
 } from '@/components/app-shell';
 import { Pending } from '@/components/ui/pending';
+import { LockNotice } from '@/features/billing/components/lock-notice';
 import { RedemptionCard } from '@/features/core/invitations/components/redemption-card';
 import { NotificationBell } from '@/features/core/notifications/components/notification-bell';
 import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
@@ -60,6 +61,7 @@ export function InvitationFrame({
       <AppShell
         breadcrumbOverrides={breadcrumbOverrides}
         notificationBell={<NotificationBell />}
+        notice={<LockNotice />}
       >
         {centred ? (
           // Centred, not a WorkspacePage: an owner-approved exception for invitation screens.

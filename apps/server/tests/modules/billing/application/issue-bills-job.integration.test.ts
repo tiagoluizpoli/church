@@ -184,8 +184,9 @@ describe('case c: the server is down across midnight until 10:00 on 2/04', () =>
         await buildIssueBillsJob().run();
         await tick('2027-04-02 10:00');
       },
+      false,
     ],
-    ['modules.apply-turn-offs', () => tick('2027-04-02 10:00')],
+    ['modules.apply-turn-offs', () => tick('2027-04-02 10:00'), false],
     [
       'a person’s cancel at 10:00 on 2/04',
       async () => {
@@ -193,8 +194,9 @@ describe('case c: the server is down across midnight until 10:00 on 2/04', () =>
         expect((await cancelTurnOff()).statusCode).toBe(204);
         await tick('2027-04-02 10:00');
       },
+      true,
     ],
-  ])('issues the same Bill when %s runs first, due on 11/04', async (_, runFirst) => {
+  ])('issues the same Bill when %s runs first, due on 11/04', async (_, runFirst, isOn) => {
     await buildChargeableFromMarch15();
     await tick('2027-03-01 00:00');
     at('2027-03-20 12:00');
@@ -211,6 +213,7 @@ describe('case c: the server is down across midnight until 10:00 on 2/04', () =>
         '2027-04-11',
       ),
     );
+    expect((await stateOf(CHURCH))?.isOn).toBe(isOn);
   });
 });
 

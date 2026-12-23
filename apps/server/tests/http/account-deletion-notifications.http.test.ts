@@ -730,6 +730,36 @@ describe('who is told of the deletion', () => {
     expect(JSON.stringify(told)).toContain('estes turnos ficaram abertos');
   });
 
+  it('tells the Admins once where she was the last leader, after she came back to the Church', async () => {
+    const ownerId = (
+      await db.execute<{ id: string }>(
+        sql`select user_id as id from member where organization_id = ${CHURCH}`,
+      )
+    ).rows[0]?.id;
+    const { id: mariaId, cookie } = await maria();
+    // Alfa to another Church and back: her first profile here is retired.
+    await buildVolunteer({
+      db,
+      churchId: CHURCH,
+      userId: mariaId,
+      leftAt: parseInstant({ value: '2026-09-01T12:00:00Z' }),
+    });
+    const som = await buildMinistry({ db, churchId: CHURCH, name: 'Som' });
+    await serves({ userId: mariaId, ministryId: som.id, level: 'leader' });
+
+    const response = await requestDeletion({ app: server.app, cookie });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await digests()).toEqual([
+      {
+        kind: 'transfer_leaderless_ministry',
+        to: ownerId,
+        ministryId: som.id,
+        data: expect.objectContaining({ withdrawnAssignments: [] }),
+      },
+    ]);
+  });
+
   it('sends a transfer notice still waiting for her with "Conta excluída"', async () => {
     const { id: mariaId, cookie } = await maria();
     const leoId = await member({ name: 'Leo Barros' });

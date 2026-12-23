@@ -30,6 +30,9 @@ afterEach(() => {
   rmSync(root, { force: true, recursive: true });
 });
 
+/** Linux never hands out a pid this high, so a fake entry is never our own. */
+const PID_MAX_LIMIT = 4_194_304;
+
 /** A stand-in /proc entry: its command line and working directory. */
 const fakeProcess = ({
   argv,
@@ -40,9 +43,10 @@ const fakeProcess = ({
   cwd: string;
   pid: number;
 }) => {
-  mkdirSync(join(procDir, String(pid)));
-  writeFileSync(join(procDir, String(pid), 'cmdline'), `${argv.join('\0')}\0`);
-  symlinkSync(cwd, join(procDir, String(pid), 'cwd'));
+  const entry = join(procDir, String(PID_MAX_LIMIT + pid));
+  mkdirSync(entry);
+  writeFileSync(join(entry, 'cmdline'), `${argv.join('\0')}\0`);
+  symlinkSync(cwd, join(entry, 'cwd'));
 };
 
 const lockHeld = () =>

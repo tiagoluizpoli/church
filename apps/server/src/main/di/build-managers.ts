@@ -407,6 +407,7 @@ export function buildManagers({
   });
   const notificationKinds = buildNotificationKinds({
     config,
+    authorityManager,
     invitationRepository: ministryInvitationRepository,
     churchRepository,
     churchModuleRepository,
@@ -845,6 +846,7 @@ export function buildManagers({
       churchLegalDetailsRepository,
       billRepository,
       churchAccessRepository,
+      authorityManager,
       unitOfWork,
     });
   const peopleListManager =

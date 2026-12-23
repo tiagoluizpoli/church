@@ -155,7 +155,7 @@ export interface PaymentInstructions {
   pix: PixInstructions;
   /** Null for a Pix-only charge: a Pix Automático one, or its first payment. */
   boleto: BoletoInstructions | null;
-  /** The provider's page for card; null where the provider has none (the fake). */
+  /** The provider's page for card; null while the provider gives no page. */
   cardPageUrl: string | null;
 }
 

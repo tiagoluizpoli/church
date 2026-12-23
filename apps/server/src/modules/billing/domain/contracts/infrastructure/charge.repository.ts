@@ -59,6 +59,8 @@ export interface LockedBill {
   /** Null once the Church was deleted whole: the Bill stays for our books. */
   churchId: ChurchId | null;
   status: BillStatus;
+  /** The Bill's month, its 1st: an anomaly report names it. */
+  month: CalendarDay;
 }
 
 /**

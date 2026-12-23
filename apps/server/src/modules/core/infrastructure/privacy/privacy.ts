@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import type {
   AllowedHeadersInput,
+  IsAllowedTagInput,
   RedactUrlInput,
   ScrubEventInput,
 } from '../../domain/contracts/infrastructure/privacy';
@@ -102,6 +103,28 @@ const ALLOWED_TAGS: ReadonlySet<string> = new Set([
   'timed_job_error',
 ]);
 
+/** A provider's charge id: the fake's UUID, or Asaas's `pay_` and letters and digits. */
+const CHARGE_REFERENCE = z.union([
+  z.uuid(),
+  z.string().regex(/^pay_[A-Za-z0-9]{1,40}$/),
+]);
+
+// Billing's tags name a Bill for the Platform Operator: each is kept only in
+// its form, so no payer's data can pass under its name (ADR 0014).
+const CHECKED_TAGS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>(
+  [
+    ['billing_bill', z.uuid()],
+    ['billing_charge', CHARGE_REFERENCE],
+    ['billing_bill_month', z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-01$/)],
+    ['billing_anomaly', z.enum(['paid-twice', 'forgiven-bill-payment'])],
+  ],
+);
+
+function isAllowedTag({ name, value }: IsAllowedTagInput): boolean {
+  if (ALLOWED_TAGS.has(name)) return true;
+  return CHECKED_TAGS.get(name)?.safeParse(value).success ?? false;
+}
+
 // Zod drops unknown keys, so each schema is the allowlist: the exception
 // value, message, breadcrumbs, extra, frame vars, user email/IP/name, request
 // body, cookies and query string never pass.
@@ -172,7 +195,9 @@ export function scrubEvent({ event }: ScrubEventInput): ScrubbedEvent | null {
     ...rest,
     ...(tags && {
       tags: Object.fromEntries(
-        Object.entries(tags).filter(([name]) => ALLOWED_TAGS.has(name)),
+        Object.entries(tags).filter(([name, value]) =>
+          isAllowedTag({ name, value }),
+        ),
       ),
     }),
     ...(request && {

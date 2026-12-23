@@ -35,6 +35,11 @@ export class BillPaymentAnomalyError extends Error {
   }
 }
 
-/** The error report's tags naming the Bill and the charge, for the Platform Operator. */
+/**
+ * The error report's tags naming the Bill, the charge and the anomaly, for the
+ * Platform Operator; the Bill's month goes as `BILL_MONTH_TAG`. Core's privacy
+ * allowlist keeps each one only in its form (ADR 0014).
+ */
 export const BILL_TAG = 'billing_bill';
 export const CHARGE_TAG = 'billing_charge';
+export const ANOMALY_TAG = 'billing_anomaly';

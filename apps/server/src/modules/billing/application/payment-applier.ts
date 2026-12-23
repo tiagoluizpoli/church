@@ -14,10 +14,12 @@ import type {
 } from '../domain/contracts/infrastructure/charge.repository';
 import type { PaymentProviderName } from '../domain/contracts/infrastructure/payment-provider';
 import {
+  ANOMALY_TAG,
   BILL_TAG,
   BillPaymentAnomalyError,
   CHARGE_TAG,
 } from '../domain/errors/bill-payment-anomaly-error';
+import { BILL_MONTH_TAG } from '../domain/errors/bill-price-missing-error';
 import { chargePaymentOf } from '../domain/services/payment/charge-payment';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -113,7 +115,7 @@ export class PaymentApplier implements IPaymentApplier {
     if (!applied) return 'not-ours';
     const { bill, anomalies } = applied;
     for (const anomaly of anomalies) {
-      const { billId } = bill;
+      const { billId, month } = bill;
       const chargeReference = stored.reference;
       this.errorReporter.report({
         error: new BillPaymentAnomalyError({
@@ -122,7 +124,12 @@ export class PaymentApplier implements IPaymentApplier {
           chargeReference,
         }),
         churchId: bill.churchId ?? undefined,
-        tags: { [BILL_TAG]: billId, [CHARGE_TAG]: chargeReference },
+        tags: {
+          [BILL_TAG]: billId,
+          [CHARGE_TAG]: chargeReference,
+          [BILL_MONTH_TAG]: month,
+          [ANOMALY_TAG]: anomaly,
+        },
       });
     }
     return 'applied';

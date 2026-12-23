@@ -72,6 +72,11 @@ touches no Billing table.)
 The Church's logo files are removed from storage after the commit, replaced
 ones too. If that fails, the deletion stands and the command says so, as below.
 
+Every deletion, the page's and the command's, also removes the person's
+Account photo files after the commit: everything under
+`public/users/<User ID>/`. If that fails, the deletion stands and the command
+says so, as below.
+
 ## Removing logo files a failed removal left
 
 The command prints, and the server logs at warning level:
@@ -93,6 +98,68 @@ mc ls   church/church-production/public/churches/<Church ID>/   # nothing left
 
 Delete nothing outside that one Church's prefix. The daily volume backup keeps
 the files for up to 7 days more ([backups.md](backups.md#app-files-vps-rustfs)).
+
+## Removing photo files a failed removal left
+
+**After an account deletion.** The command prints, and the server logs at
+warning level for a deletion from the page too:
+
+```text
+[AccountDeletion] photo files left in storage {"userId":"<User ID>","errorName":"…"}
+Account photo files of <User ID> could not all be removed; the deletion stands. …
+```
+
+The account is already gone. Delete everything under that User's prefix,
+always with its ending slash and never with an empty User ID, so no other
+User's files are reached (`…/users/ab/` is not `…/users/abc/`):
+
+```sh
+mc ls   church/church-production/public/users/<User ID>/
+mc rm --recursive --force church/church-production/public/users/<User ID>/
+mc ls   church/church-production/public/users/<User ID>/   # nothing left
+```
+
+**After an upload or a removal.** The server logs:
+
+```text
+[AccountPhoto] photo file left in storage {"userId":"<User ID>","after":"<when>","errorName":"…"}
+```
+
+Its `after` says which clean-up it needs:
+
+| `after` | What happened | Clean-up |
+| --- | --- | --- |
+| `replaced` | A new photo was saved; the old file stayed | the living account's, below |
+| `removed` | The photo was removed; its file stayed | the living account's, below |
+| `save-failed` | The save failed; the file just written stayed | the living account's, below |
+| `user-gone` | The account was deleted during the upload; the file just written stayed | the whole prefix, as after an account deletion above |
+
+For `user-gone` first check that the account is gone (no `user` row with that
+ID), then delete everything under `public/users/<User ID>/` as above.
+
+The living account's clean-up: the person still has their account, so keep
+their current photo, whose key is the User's `image`. Delete every file under
+`public/users/<User ID>/photo/` except that one key; when `image` is empty,
+every file there goes. Their next upload or removal deletes only the file
+their `image` names, so nothing else ever removes a file left this way while
+the account lives.
+
+## Removing an inappropriate photo
+
+On a complaint, the Platform Operator removes a person's photo (there is no
+moderation screen; spec #1773, Out of Scope). Two steps, in this order:
+
+1. Delete the file under the person's prefix, as above:
+   `mc rm --recursive --force church/church-production/public/users/<User ID>/photo/`.
+   Everyone sees their initials from then on: a missing photo shows the
+   initials, and a browser that already showed it keeps its own copy for at
+   most a day (`private, max-age=86400`).
+2. Clear the key, so the server stops handing out the address, in the
+   environment's database:
+   `UPDATE "user" SET image = NULL WHERE id = '<User ID>';`
+
+Tell the person, and keep the complaint and the date on its issue. They can set
+another photo; repeat if needed.
 
 ## After a restore
 
@@ -118,7 +185,11 @@ the date, who deleted it and the Churches deleted with it:
    person had named, until the Church has its Owner again
    ([ownership-transfer.md](ownership-transfer.md)); then repeat the deletion.
    The person asked once already: do not ask them again.
-4. Keep the list of repeated deletions on the restore's incident issue.
+4. Each repeated deletion removes the person's photo files again too, as any
+   deletion does. If the app files were restored as well, check that
+   `public/users/<User ID>/` is empty for every repeated deletion, an account
+   that was not found included, and remove what is left as above.
+5. Keep the list of repeated deletions on the restore's incident issue.
 
 **Logs can expire first.** Loki keeps logs 30 days in production and staging
 and 7 days in development, but a pre-deployment backup can be up to 31 days old

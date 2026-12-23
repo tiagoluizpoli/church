@@ -7,7 +7,11 @@
 import type {
   DeleteAccount200,
   DeleteAccountBody,
-  GetAccountDeletion200
+  GetAccountDeletion200,
+  GetAccountPhoto200,
+  RemoveAccountPhoto200,
+  UploadAccountPhoto200,
+  UploadAccountPhotoBody
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -42,6 +46,49 @@ const deleteAccount = (
     },
       );
     }
-  return {getAccountDeletion,deleteAccount}};
+  /**
+ * The caller's own Account photo by its address, or null without one. Its address is public and can't be guessed (spec #1773, P1).
+ * @summary Read my Account photo
+ */
+const getAccountPhoto = (
+
+ ) => {
+      return apiClient<GetAccountPhoto200>(
+      {url: `/api/v1/account/photo`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * Replaces the caller's own Account photo, in every Church. PNG, JPEG or WebP by content, at most 5 MB, square, longest side at least 128 px; stored as one WebP of at most 256 px without metadata, and the previous file is deleted. At most 10 an hour.
+ * @summary Set my Account photo
+ */
+const uploadAccountPhoto = (
+    uploadAccountPhotoBody: UploadAccountPhotoBody,
+ ) => {const formData = new FormData();
+formData.append(`file`, uploadAccountPhotoBody.file);
+
+      return apiClient<UploadAccountPhoto200>(
+      {url: `/api/v1/account/photo`, method: 'PUT',
+      headers: {'Content-Type': 'multipart/form-data', },
+       data: formData
+    },
+      );
+    }
+  /**
+ * Takes the caller's own Account photo away and deletes its file; their initials show again. Never limited.
+ * @summary Remove my Account photo
+ */
+const removeAccountPhoto = (
+
+ ) => {
+      return apiClient<RemoveAccountPhoto200>(
+      {url: `/api/v1/account/photo`, method: 'DELETE'
+    },
+      );
+    }
+  return {getAccountDeletion,deleteAccount,getAccountPhoto,uploadAccountPhoto,removeAccountPhoto}};
 export type GetAccountDeletionResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAccount>['getAccountDeletion']>>>
 export type DeleteAccountResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAccount>['deleteAccount']>>>
+export type GetAccountPhotoResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAccount>['getAccountPhoto']>>>
+export type UploadAccountPhotoResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAccount>['uploadAccountPhoto']>>>
+export type RemoveAccountPhotoResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getAccount>['removeAccountPhoto']>>>

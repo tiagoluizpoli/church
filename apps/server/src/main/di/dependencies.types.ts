@@ -14,6 +14,7 @@ import type { PriceTableRepository } from '@/modules/billing/domain/contracts/in
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IAccountDeletionManager } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import type { IAccountDeletionShare } from '@/modules/core/domain/contracts/application/account-deletion-share';
+import type { IAccountPhotoManager } from '@/modules/core/domain/contracts/application/account-photo-manager';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contracts/application/active-church-selection-manager';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -46,6 +47,7 @@ import type { IUndoWindows } from '@/modules/core/domain/contracts/application/u
 import type { IVolunteerHomeManager } from '@/modules/core/domain/contracts/application/volunteer-home-manager';
 import type { IVolunteerTransferManager } from '@/modules/core/domain/contracts/application/volunteer-transfer-manager';
 import type { AccountDeletionRepository } from '@/modules/core/domain/contracts/infrastructure/account-deletion.repository';
+import type { AccountPhotoRepository } from '@/modules/core/domain/contracts/infrastructure/account-photo.repository';
 import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
 import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
 import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
@@ -175,6 +177,7 @@ export interface CompositionRootDependencies {
   ministryMembershipRepository: MinistryMembershipRepository;
   membershipSchedulingRepository: MembershipSchedulingRepository;
   accountDeletionRepository: AccountDeletionRepository;
+  accountPhotoRepository: AccountPhotoRepository;
   namedMessageRepository: NamedMessageRepository;
   schedulingAccountDeletionRepository: SchedulingAccountDeletionRepository;
   schedulingMinistryRepository: SchedulingMinistryRepository;
@@ -226,6 +229,7 @@ export interface CompositionRootDependencies {
   /** Every Module's share of an Account deletion, then the Supporting Modules', then Core's. */
   accountDeletionShares: IAccountDeletionShare[];
   accountDeletionManager: IAccountDeletionManager;
+  accountPhotoManager: IAccountPhotoManager;
   outboxDrainer: IOutboxDrainer;
   elapsedCycleResolver: IElapsedCycleResolver;
   /** The shared undo window (UI: Desfazer) every undoable action holds its

@@ -16,6 +16,7 @@ export type Managers = Pick<
   | 'volunteerTransferManager'
   | 'accountDeletionShares'
   | 'accountDeletionManager'
+  | 'accountPhotoManager'
   | 'outboxDrainer'
   | 'elapsedCycleResolver'
   | 'undoWindows'

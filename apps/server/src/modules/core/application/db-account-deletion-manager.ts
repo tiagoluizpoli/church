@@ -1,6 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import type { ObjectStorage } from '@lunalabs/file-storage';
 import { fromDate, nowAsDate } from '@lunalabs/time';
+import { accountPhotoPrefix } from '../domain/account-photo';
 import type { ChurchId } from '../domain/branded-ids/church-id';
 import { churchLogoPrefix } from '../domain/church-logo';
 import type {
@@ -20,6 +21,7 @@ import type {
   OperatorAccountDeletionPreview,
   OperatorDeleteAccountInput,
   OperatorDeleteAccountOutcome,
+  RemoveAccountPhotosInput,
   RemoveChurchFilesInput,
 } from '../domain/contracts/application/account-deletion-manager';
 import type {
@@ -183,6 +185,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       by: 'person',
       deletedChurchIds: [],
     });
+    await this.removeAccountPhotos({ userId });
     return { kind: 'deleted' };
   }
 
@@ -213,10 +216,12 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       userId,
       deletedChurchIds: outcome.deletedChurchIds,
     });
+    const photoRemovalFailed = await this.removeAccountPhotos({ userId });
     return {
       kind: 'deleted',
       deletedChurchIds: outcome.deletedChurchIds,
       logoRemovalFailures,
+      photoRemovalFailed,
     };
   }
 
@@ -392,5 +397,28 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       }
     }
     return failures;
+  }
+
+  /**
+   * After the commit, as the logo files: every file under the person's own
+   * prefix, an upload's that lost the race included. A failure is reported
+   * and the deletion stands; answers whether one happened.
+   */
+  private async removeAccountPhotos({
+    userId,
+  }: RemoveAccountPhotosInput): Promise<boolean> {
+    try {
+      const prefix = accountPhotoPrefix({ userId });
+      for (const key of await this.objectStorage.list({ prefix })) {
+        await this.objectStorage.delete({ key });
+      }
+      return false;
+    } catch (error) {
+      this.deletionLog.recordPhotoRemovalFailure({
+        userId,
+        errorName: error instanceof Error ? error.name : 'Error',
+      });
+      return true;
+    }
   }
 }

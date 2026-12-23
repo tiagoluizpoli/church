@@ -9,6 +9,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { DrizzleAccountDeletionRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-deletion.repository';
 import { DrizzleAccountPhotoRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-photo.repository';
 import { truncateAll } from '@/tests/integration/repositories/setup';
 import {
@@ -60,7 +61,11 @@ beforeEach(async () => {
   server.storage.objects.clear();
 });
 
+/** Lets a held lockUser go, so a failed test strands no transaction. */
+let releaseHeldLockUser = () => {};
+
 afterEach(() => {
+  releaseHeldLockUser();
   releasePausedCalls();
   vi.restoreAllMocks();
 });
@@ -88,6 +93,31 @@ async function heldFirst({ first, second }: HeldFirstInput) {
   await untilWaitingOrDone(secondReply);
   held.release();
   return Promise.all([firstReply, secondReply]);
+}
+
+/** pauseCall holds a call before it runs; this one holds lockUser after it locked. */
+function holdAfterLockUser() {
+  const prototype = DrizzleAccountDeletionRepository.prototype;
+  const original = prototype.lockUser;
+  let release = () => {};
+  const released = new Promise<void>((resolve) => {
+    release = resolve;
+  });
+  let reached = () => {};
+  const paused = new Promise<void>((resolve) => {
+    reached = resolve;
+  });
+  vi.spyOn(prototype, 'lockUser').mockImplementation(async function (
+    this: DrizzleAccountDeletionRepository,
+    input,
+  ) {
+    const locked = await original.call(this, input);
+    reached();
+    await released;
+    return locked;
+  });
+  releaseHeldLockUser = release;
+  return { paused, release };
 }
 
 function uploadAs(who: PhotoPerson, red: number) {
@@ -189,6 +219,24 @@ describe('the account deleted during an upload', () => {
 
     expect(uploaded.statusCode, uploaded.body).toBe(200);
     expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await storedKey(who.id)).toBeUndefined();
+    expect(await filesOf({ server, id: who.id })).toEqual([]);
+  });
+
+  it('the deletion holds the User row, the upload waits on it: 401, nothing left, no deadlock', async () => {
+    const { who, deleteAccount } = await twoSessions();
+    // Held just after it locked the User row, its transaction still open.
+    const locked = holdAfterLockUser();
+    const deleting = deleteAccount();
+    await locked.paused;
+    const upload = uploadAs(who, 30)();
+    await waitForLockWaiter();
+
+    locked.release();
+    const [deleted, uploaded] = await Promise.all([deleting, upload]);
+
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(uploaded.statusCode, uploaded.body).toBe(401);
     expect(await storedKey(who.id)).toBeUndefined();
     expect(await filesOf({ server, id: who.id })).toEqual([]);
   });

@@ -1,5 +1,6 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type {
+  AuthorizationInput,
   ChargeInput,
   PaymentProvider,
   ProviderCharge,
@@ -56,7 +57,23 @@ export type FakePaymentEventType =
   | 'partially-refunded'
   | 'chargeback-requested'
   | 'chargeback-lost'
-  | 'cancelled';
+  | 'cancelled'
+  | 'instruction-scheduled'
+  | 'instruction-refused';
+
+/** An event of a Pix Automático authorization, as its webhook carries it. */
+export interface FakeAuthorizationEvent {
+  eventId: string;
+  type: FakeAuthorizationEventType;
+  authorizationId: string;
+  at: Instant;
+}
+
+export type FakeAuthorizationEventType =
+  | 'authorization-activated'
+  | 'authorization-cancelled'
+  | 'authorization-expired'
+  | 'authorization-refused';
 
 /** The webhook body the fake's events travel in: the event id only. */
 export interface FakeWebhookRequest {
@@ -70,7 +87,8 @@ export interface FakeWebhookBody {
 /**
  * The fake provider, and what only a fake can do: be told what the payer or
  * the bank did. Each control writes the event a provider's webhook would
- * carry; a control on a charge in the wrong state is refused.
+ * carry; a control on a charge or authorization in the wrong state is
+ * refused. Paying a pending authorization's first charge activates it.
  */
 export interface FakePaymentProvider extends PaymentProvider {
   /** The payer paid, today or on the day given. */
@@ -91,4 +109,24 @@ export interface FakePaymentProvider extends PaymentProvider {
   listEnabledNotices(input: CustomerNoticesInput): Promise<string[]>;
   /** Every event of a charge, oldest first. */
   listEvents(input: ChargeInput): Promise<FakePaymentEvent[]>;
+  /** The payer's bank scheduled the Pix Automático charge's instruction. */
+  scheduleInstruction(input: ChargeInput): Promise<FakePaymentEvent>;
+  /** The payer's bank refused the scheduled attempt; the charge stays payable. */
+  refuseAttempt(input: ChargeInput): Promise<FakePaymentEvent>;
+  /** The payer cancelled the active authorization at their bank. */
+  revokeAuthorization(
+    input: AuthorizationInput,
+  ): Promise<FakeAuthorizationEvent>;
+  /** The active authorization ran out. */
+  expireAuthorization(
+    input: AuthorizationInput,
+  ): Promise<FakeAuthorizationEvent>;
+  /** The payer's bank never confirmed the pending authorization. */
+  refuseAuthorization(
+    input: AuthorizationInput,
+  ): Promise<FakeAuthorizationEvent>;
+  /** Every event of an authorization, oldest first. */
+  listAuthorizationEvents(
+    input: AuthorizationInput,
+  ): Promise<FakeAuthorizationEvent[]>;
 }

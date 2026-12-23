@@ -33,7 +33,7 @@ const billing = billingNotificationKindDataSchemas;
 /**
  * Every Module's inbox kinds, in the order the API publishes them: the
  * Ministry invitation, Scheduling's 11, Core's other three, Core's three
- * Ownership Transfer notices, then Billing's twelve. A kind a
+ * Ownership Transfer notices, then Billing's fifteen. A kind a
  * Module registers but this order leaves out fails type-checking.
  */
 export const notificationKindDataSchemas = {
@@ -91,6 +91,12 @@ export const notificationKindDataSchemas = {
   payment_confirmed: billing.payment_confirmed,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_attempt_failed: billing.payment_attempt_failed,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable: billing.pix_automatic_unavailable,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: billing.payment_method_stopped,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: billing.payment_method_on_file,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   bill_overdue: billing.bill_overdue,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case

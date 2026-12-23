@@ -124,6 +124,25 @@ export interface PaymentAttemptFailedEmail extends BillingMoneyEmailBase {
   actionUrl: string | null;
 }
 
+/** Pix Automático can't pay this month's Bill: Pix or boleto this time. */
+export interface PixAutomaticUnavailableEmail extends BillingEmailBase {
+  kind: 'billing.pix-automatic-unavailable';
+  dueOn: CalendarDay;
+}
+
+/** The method on file stopped working: back to Pix or boleto each month. */
+export interface PaymentMethodStoppedEmail extends BillingEmailBase {
+  kind: 'billing.payment-method-stopped';
+  method: 'pix-automatic';
+  reason: 'revoked' | 'expired' | 'refused';
+}
+
+/** To the new Owner: a method is on file, and they can replace it. */
+export interface PaymentMethodOnFileEmail extends BillingEmailBase {
+  kind: 'billing.payment-method-on-file';
+  method: 'pix-automatic';
+}
+
 /** What the Grace Period's emails say of the Bill (spec #1552, section 11). */
 interface GraceBillEmailBase extends BillingMoneyEmailBase {
   month: CalendarDay;
@@ -164,6 +183,9 @@ export type BillingEmailPayload =
   | BillIssuedEmail
   | PaymentConfirmedEmail
   | PaymentAttemptFailedEmail
+  | PixAutomaticUnavailableEmail
+  | PaymentMethodStoppedEmail
+  | PaymentMethodOnFileEmail
   | BillOverdueEmail
   | BillReopenedEmail
   | DebtStillOwedEmail;

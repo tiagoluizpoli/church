@@ -9,6 +9,9 @@ export type BillingNotificationKind =
   | 'bill_issued'
   | 'payment_confirmed'
   | 'payment_attempt_failed'
+  | 'pix_automatic_unavailable'
+  | 'payment_method_stopped'
+  | 'payment_method_on_file'
   | 'bill_overdue'
   | 'bill_reopened'
   | 'debt_still_owed';

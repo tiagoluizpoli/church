@@ -188,3 +188,35 @@ describe('billing config', () => {
     }
   });
 });
+
+describe('Pix Automático config', () => {
+  it('ships off, retrying a failed attempt 1, 3 and 6 days after its due day, checked hourly', () => {
+    expect(appConfig.billing.pixAutomaticEnabled).toBe(false);
+    expect(appConfig.billing.pixAutomaticRetryDays).toEqual([1, 3, 6]);
+    expect(appConfig.billing.checkPixAutomaticIntervalMs).toBe(60 * 60 * 1000);
+  });
+
+  it('refuses retry days that are none, more than three, past 7, out of order or repeated', () => {
+    for (const pixAutomaticRetryDays of [
+      [],
+      [1, 2, 3, 4],
+      [1, 3, 8],
+      [3, 1],
+      [1, 1],
+      [0, 3],
+      [1.5],
+    ]) {
+      const billing = { ...appConfig.billing, pixAutomaticRetryDays };
+      expect(appConfigSchema.safeParse({ ...appConfig, billing }).success).toBe(
+        false,
+      );
+    }
+  });
+
+  it('refuses a setting that is not a boolean', () => {
+    const billing = { ...appConfig.billing, pixAutomaticEnabled: 'on' };
+    expect(appConfigSchema.safeParse({ ...appConfig, billing }).success).toBe(
+      false,
+    );
+  });
+});

@@ -464,6 +464,33 @@ export const notificationKindCases: Record<
     ministryIds: [],
   },
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable: {
+    payload: {
+      kind: 'pix_automatic_unavailable',
+      data: { dueOn: parseCalendarDay({ value: '2027-05-10' }) },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: {
+    payload: {
+      kind: 'payment_method_stopped',
+      data: { method: 'pix-automatic', reason: 'revoked' },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: {
+    payload: {
+      kind: 'payment_method_on_file',
+      data: { method: 'pix-automatic' },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   bill_overdue: {
     payload: {
       kind: 'bill_overdue',

@@ -4,7 +4,8 @@ import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 /**
  * The payment seam (spec #1551 section 5): the one way Billing talks to a
  * payment provider. The fake and the Asaas adapter implement it, and both pass
- * the contract suite. Ticket 8a (#1792) adds the Pix Automático operations.
+ * the contract suite. Pix Automático's operations (section 8) are unproven
+ * against Asaas until ticket 12 (#1796).
  */
 
 /** Which provider a stored customer, charge or hint belongs to. */
@@ -47,6 +48,12 @@ export interface CreateChargeInput {
   amountCents: number;
   /** The provider due day. */
   dueDay: CalendarDay;
+  /**
+   * The active Pix Automático authorization the charge goes through: Pix
+   * only, settled by the payer's bank on the due day. Omitted for an
+   * ordinary charge, where the payer chooses Pix, boleto or card.
+   */
+  authorizationId?: ProviderAuthorizationId;
 }
 
 export interface ChargeInput {
@@ -146,7 +153,8 @@ export interface BoletoInstructions {
 /** How a payable charge is paid. Card is paid on the provider's page only. */
 export interface PaymentInstructions {
   pix: PixInstructions;
-  boleto: BoletoInstructions;
+  /** Null for a Pix-only charge: a Pix Automático one, or its first payment. */
+  boleto: BoletoInstructions | null;
   /** The provider's page for card; null where the provider has none (the fake). */
   cardPageUrl: string | null;
 }
@@ -225,6 +233,88 @@ export interface RefusedWebhook {
   reason: 'unauthentic' | 'malformed';
 }
 
+/** The provider's id for a Pix Automático authorization. */
+export type ProviderAuthorizationId = string;
+
+/**
+ * An authorization's state, normalized: pending until its first payment
+ * activates it, active, or ended (cancelled by either side, expired, or
+ * refused by the payer's bank).
+ */
+export type ProviderAuthorizationStatus =
+  | 'pending'
+  | 'active'
+  | 'cancelled'
+  | 'expired'
+  | 'refused';
+
+export interface ProviderAuthorization {
+  authorizationId: ProviderAuthorizationId;
+  customer: ProviderCustomerReference;
+  /** Our reference for it: the Church's id without hyphens. */
+  contractId: string;
+  status: ProviderAuthorizationStatus;
+}
+
+export interface CreateAuthorizationInput {
+  customer: ProviderCustomerReference;
+  /**
+   * The Church's id without hyphens, 32 characters (Asaas takes 35). A second
+   * create with it answers the pending or active authorization.
+   */
+  contractId: string;
+  /** The first payment's Bill: its id, the reference of its charge. */
+  reference: string;
+  amountCents: number;
+  /** The first month the authorization charges after its first payment. */
+  startDay: CalendarDay;
+}
+
+/**
+ * A new authorization (or the live one again) with its first payment: an
+ * immediate Pix QR code whose payment activates it. Monthly, its charges
+ * created by us, with no fixed value, retried three times in seven days.
+ */
+export interface CreatedAuthorization {
+  authorization: ProviderAuthorization;
+  /** The first payment's charge, with the Bill's id as its reference. */
+  firstCharge: ProviderCharge;
+  /** Its Pix QR code: paying it pays the Bill and activates the authorization. */
+  pix: PixInstructions;
+}
+
+export interface AuthorizationInput {
+  authorizationId: ProviderAuthorizationId;
+}
+
+/**
+ * A Pix Automático charge's payment instruction: what the payer's bank was
+ * told to settle. Awaiting until it is scheduled; refused when an attempt
+ * failed; done once settled; cancelled with its authorization or when the
+ * charge was paid another way.
+ */
+export type ProviderInstructionStatus =
+  | 'awaiting'
+  | 'scheduled'
+  | 'refused'
+  | 'cancelled'
+  | 'done';
+
+export interface ProviderInstruction {
+  status: ProviderInstructionStatus;
+  /** 0 for the attempt on the due day, then 1, 2 and 3 for each retry. */
+  attempt: number;
+  /** The day this attempt settles on. */
+  settlesOn: CalendarDay;
+}
+
+export interface RequestRetryInput {
+  /** A Pix Automático charge whose latest attempt was refused. */
+  chargeId: ProviderChargeId;
+  /** The day the payer's bank tries again; later than the provider's today. */
+  day: CalendarDay;
+}
+
 export interface PaymentProvider {
   /** Which provider this is: every row Billing keeps of it names it. */
   readonly provider: PaymentProviderName;
@@ -260,4 +350,34 @@ export interface PaymentProvider {
   parseWebhook(input: ParseWebhookInput): Promise<ParsedWebhook>;
   /** The smallest amount the provider takes (open decision N1). */
   minimumChargeCents(): number;
+  /**
+   * Creates a Pix Automático authorization with its first payment, for the
+   * Bill named by `reference`. Idempotent by `contractId` while pending or
+   * active, and the first charge by `reference` while live. Refuses an amount
+   * below the minimum and a customer it doesn't know.
+   */
+  createAuthorization(
+    input: CreateAuthorizationInput,
+  ): Promise<CreatedAuthorization>;
+  /** Null for an authorization the provider doesn't know. */
+  getAuthorization(
+    input: AuthorizationInput,
+  ): Promise<ProviderAuthorization | null>;
+  /**
+   * Cancels a pending or active authorization: no new charge goes through it
+   * and its scheduled instructions are cancelled. One already ended is left
+   * as it is, so a retried cancel does no harm. Refuses one it doesn't know.
+   */
+  cancelAuthorization(input: AuthorizationInput): Promise<void>;
+  /**
+   * The charge's latest payment instruction; null for a charge with none yet
+   * or one that isn't Pix Automático's.
+   */
+  getInstruction(input: ChargeInput): Promise<ProviderInstruction | null>;
+  /**
+   * Asks the payer's bank to try a refused attempt again on `day`, the same
+   * amount. Refuses a charge whose latest attempt wasn't refused, a fourth
+   * retry, and a day not after today or past seven days after the due day.
+   */
+  requestRetry(input: RequestRetryInput): Promise<void>;
 }

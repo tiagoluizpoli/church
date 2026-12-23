@@ -9,6 +9,9 @@ import type {
   MemberRangeCrossedEmail,
   PaymentAttemptFailedEmail,
   PaymentConfirmedEmail,
+  PaymentMethodOnFileEmail,
+  PaymentMethodStoppedEmail,
+  PixAutomaticUnavailableEmail,
   PriceChangeEmail,
   TermsVersionEmail,
   TrialEndingEmail,
@@ -108,6 +111,21 @@ export interface LastAttemptFailedBodyInput {
   payload: Pick<PaymentAttemptFailedEmail, 'toBillingEmail'>;
   amount: string;
   date: string;
+  locale: EmailLocale;
+}
+
+export interface PixAutomaticUnavailableContentInput {
+  payload: PixAutomaticUnavailableEmail;
+  locale: EmailLocale;
+}
+
+export interface PaymentMethodStoppedContentInput {
+  payload: PaymentMethodStoppedEmail;
+  locale: EmailLocale;
+}
+
+export interface PaymentMethodOnFileContentInput {
+  payload: PaymentMethodOnFileEmail;
   locale: EmailLocale;
 }
 

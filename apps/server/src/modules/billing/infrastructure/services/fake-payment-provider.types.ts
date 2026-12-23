@@ -1,5 +1,6 @@
-import type { fakeProviderCharge } from '@church/db';
+import type { fakeProviderAuthorization, fakeProviderCharge } from '@church/db';
 import type {
+  FakeAuthorizationEventType,
   FakePaymentEventType,
   FakePaymentPolicy,
 } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
@@ -40,4 +41,33 @@ export interface FakeCursor {
 
 export interface FakeIdInput {
   value: string;
+}
+
+export type FakeAuthorizationRow =
+  typeof fakeProviderAuthorization.$inferSelect;
+
+export type FakeAuthorizationStatus = FakeAuthorizationRow['status'];
+
+export type FakeInstructionStatus = NonNullable<
+  FakeChargeRow['instructionStatus']
+>;
+
+export interface FakeAuthorizationRowInput {
+  row: FakeAuthorizationRow;
+}
+
+export interface FakeAuthorizationTransitionInput {
+  authorizationId: string;
+  /** The states the authorization may be in for the change. */
+  from: FakeAuthorizationStatus[];
+  to: FakeAuthorizationStatus;
+  type: FakeAuthorizationEventType;
+}
+
+export interface FakeInstructionTransitionInput {
+  chargeId: string;
+  /** The states a payable charge's instruction may be in for the change. */
+  from: FakeInstructionStatus[];
+  set: FakeChargeUpdate;
+  type: FakePaymentEventType;
 }

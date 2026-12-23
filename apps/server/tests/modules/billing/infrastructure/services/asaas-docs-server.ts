@@ -22,6 +22,9 @@ import {
   refundExample,
 } from '@/tests/modules/billing/infrastructure/services/asaas-replies/payment.reply';
 import { paymentDeletedReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/payment-deleted.reply';
+import { pixAutomaticAuthorizationReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/pix-automatic-authorization.reply';
+import { pixAutomaticInstructionReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/pix-automatic-instruction.reply';
+import { pixAutomaticWebhookEventReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/pix-automatic-webhook-event.reply';
 import { pixQrCodeReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/pix-qr-code.reply';
 import { webhookReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/webhook.reply';
 import { webhookEventReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/webhook-event.reply';
@@ -33,6 +36,15 @@ export const DOCS_WEBHOOK_TOKEN = 'docs-replies-webhook-token';
 
 const PROVIDER_TIME_ZONE = 'America/Sao_Paulo';
 const PAYABLE = ['PENDING', 'OVERDUE'];
+const LIVE_AUTHORIZATION = ['CREATED', 'ACTIVE'];
+/** Banco Central's limit as Asaas states it: three retries. */
+const MAX_RETRIES = 3;
+const AUTHORIZATION_EVENTS: Record<string, string> = {
+  ACTIVE: 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED',
+  CANCELLED: 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED',
+  EXPIRED: 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_EXPIRED',
+  REFUSED: 'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_REFUSED',
+};
 
 /** A request as the simulated Asaas received it. */
 export interface RecordedRequest {
@@ -78,12 +90,39 @@ interface StoredPayment {
   paymentDate: CalendarDay | null;
   daysAfterDueDateToRegistrationCancellation: number | null;
   refunds: StoredRefund[];
+  billingType: string;
+  /** The Pix Automático authorization it goes through, or whose first payment it is. */
+  authorizationId: string | null;
 }
 
 interface StoredEvent {
   id: string;
   event: string;
   payment: string;
+}
+
+interface StoredAuthorization {
+  id: string;
+  customerId: string;
+  contractId: string;
+  startDate: string;
+  status: string;
+  /** The immediate QR code's payment: paying it activates the authorization. */
+  firstPayment: string;
+}
+
+interface StoredInstruction {
+  id: string;
+  paymentId: string;
+  status: string;
+  dueDate: string;
+  retryAttempt: number | null;
+}
+
+interface StoredAuthorizationEvent {
+  id: string;
+  event: string;
+  authorization: string;
 }
 
 export interface AsaasDocsServerOptions {
@@ -110,6 +149,9 @@ export class AsaasDocsServer {
   private readonly notifications = new Map<string, StoredNotification>();
   private readonly payments = new Map<string, StoredPayment>();
   private readonly events: StoredEvent[] = [];
+  private readonly authorizations = new Map<string, StoredAuthorization>();
+  private readonly instructions = new Map<string, StoredInstruction>();
+  private readonly authorizationEvents: StoredAuthorizationEvent[] = [];
   private readonly options: AsaasDocsServerOptions;
   private sequence = 0;
   /** The next create of a charge is stored, then its reply never arrives. */
@@ -192,6 +234,62 @@ export class AsaasDocsServer {
       payment,
       status === 'RECEIVED_IN_CASH' ? 'PAYMENT_RECEIVED' : `PAYMENT_${status}`,
     );
+    for (const instruction of this.instructionsOf(chargeId)) {
+      if (instruction.status === 'SCHEDULED') instruction.status = 'DONE';
+    }
+    const first = [...this.authorizations.values()].find(
+      (authorization) =>
+        authorization.firstPayment === chargeId &&
+        authorization.status === 'CREATED',
+    );
+    if (first) this.moveAuthorization(first, 'ACTIVE');
+  }
+
+  /** The payer's bank scheduled the Pix Automático charge's latest attempt. */
+  scheduleInstruction(chargeId: string): void {
+    const latest = this.latestInstruction(chargeId);
+    if (latest?.status !== 'AWAITING_REQUEST') {
+      throw new Error(`Charge ${chargeId} has no instruction awaiting`);
+    }
+    latest.status = 'SCHEDULED';
+  }
+
+  /** The payer's bank refused the scheduled attempt. */
+  refuseAttempt(chargeId: string): void {
+    const latest = this.latestInstruction(chargeId);
+    if (latest?.status !== 'SCHEDULED') {
+      throw new Error(`Charge ${chargeId} has no attempt scheduled`);
+    }
+    latest.status = 'REFUSED';
+  }
+
+  /** The payer or their bank ended the authorization. */
+  endAuthorization(authorizationId: string, status: string): void {
+    const authorization = this.authorizations.get(authorizationId);
+    if (!authorization || !LIVE_AUTHORIZATION.includes(authorization.status)) {
+      throw new Error(`No live authorization ${authorizationId}`);
+    }
+    this.moveAuthorization(authorization, status);
+  }
+
+  /** The webhook Asaas posted for the authorization's latest event. */
+  latestAuthorizationWebhook(authorizationId: string) {
+    const event = this.authorizationEvents
+      .filter(({ authorization }) => authorization === authorizationId)
+      .at(-1);
+    const authorization = this.authorizations.get(authorizationId);
+    if (!event || !authorization) {
+      throw new Error(`Asaas posted no event for ${authorizationId}`);
+    }
+    return {
+      headers: { 'asaas-access-token': DOCS_WEBHOOK_TOKEN },
+      body: {
+        ...pixAutomaticWebhookEventReply.body,
+        id: event.id,
+        event: event.event,
+        authorization: this.authorizationBody(authorization),
+      },
+    };
   }
 
   /** Money returned today; the whole of it unless a part is named. */
@@ -247,6 +345,9 @@ export class AsaasDocsServer {
   }
 
   private serve({ method, path, url, body }: ServeInput): Served | 'timeout' {
+    if (path.startsWith('/pix/automatic/')) {
+      return this.servePixAutomatic({ method, path, url, body });
+    }
     const [, collection, id, sub] = path.split('/');
     if (collection === 'customers') {
       if (method === 'POST' && !id) return this.createCustomer(body ?? {});
@@ -283,6 +384,12 @@ export class AsaasDocsServer {
       if (!payment) return { reply: notFoundReply };
       if (method === 'GET' && !sub)
         return { reply: paymentReply, body: this.paymentBody(payment) };
+      if (method === 'PUT' && !sub) {
+        if (typeof body?.externalReference === 'string') {
+          payment.externalReference = body.externalReference;
+        }
+        return { reply: paymentReply, body: this.paymentBody(payment) };
+      }
       if (method === 'DELETE' && !sub) {
         // Asaas removes a charge only while it waits for payment.
         if (!PAYABLE.includes(payment.status) || payment.deleted) {
@@ -298,6 +405,8 @@ export class AsaasDocsServer {
       if (method === 'GET' && sub === 'pixQrCode')
         return { reply: pixQrCodeReply };
       if (method === 'GET' && sub === 'identificationField') {
+        // A PIX payment has no boleto, so no line either.
+        if (payment.billingType === 'PIX') return { reply: badRequestReply };
         return { reply: identificationFieldReply };
       }
     }
@@ -315,6 +424,113 @@ export class AsaasDocsServer {
       };
     }
     throw new Error(`The simulated Asaas has no ${method} ${path}`);
+  }
+
+  private servePixAutomatic({ method, path, url, body }: ServeInput): Served {
+    const [, , , collection, id, sub] = path.split('/');
+    if (collection === 'authorizations') {
+      if (method === 'POST' && !id) return this.createAuthorization(body ?? {});
+      if (method === 'GET' && !id) {
+        const customerId = url.searchParams.get('customerId');
+        return this.page(
+          url,
+          [...this.authorizations.values()]
+            .filter((authorization) =>
+              customerId === null
+                ? true
+                : authorization.customerId === customerId,
+            )
+            .map((authorization) => this.authorizationBody(authorization)),
+        );
+      }
+      const authorization = id ? this.authorizations.get(id) : undefined;
+      if (!authorization) return { reply: notFoundReply };
+      if (method === 'GET') {
+        return {
+          reply: pixAutomaticAuthorizationReply,
+          body: this.authorizationBody(authorization),
+        };
+      }
+      if (method === 'DELETE') {
+        if (!LIVE_AUTHORIZATION.includes(authorization.status)) {
+          return { reply: badRequestReply };
+        }
+        this.moveAuthorization(authorization, 'CANCELLED');
+        return {
+          reply: pixAutomaticAuthorizationReply,
+          body: this.authorizationBody(authorization),
+        };
+      }
+    }
+    if (collection === 'paymentInstructions') {
+      if (method === 'GET' && !id) {
+        const paymentId = url.searchParams.get('paymentId');
+        return this.page(
+          url,
+          [...this.instructions.values()]
+            .filter((instruction) =>
+              paymentId === null ? true : instruction.paymentId === paymentId,
+            )
+            .map((instruction) => this.instructionBody(instruction)),
+        );
+      }
+      const refused = id ? this.instructions.get(id) : undefined;
+      if (method === 'POST' && sub === 'retries') {
+        if (!refused) return { reply: notFoundReply };
+        const attempt = refused.retryAttempt ?? 0;
+        if (refused.status !== 'REFUSED' || attempt >= MAX_RETRIES) {
+          return { reply: badRequestReply };
+        }
+        const retry: StoredInstruction = {
+          id: this.nextId('ins_'),
+          paymentId: refused.paymentId,
+          status: 'SCHEDULED',
+          dueDate: String(body?.dueDate),
+          retryAttempt: attempt + 1,
+        };
+        this.instructions.set(retry.id, retry);
+        return {
+          reply: pixAutomaticInstructionReply,
+          body: this.instructionBody(retry),
+        };
+      }
+    }
+    throw new Error(`The simulated Asaas has no ${method} ${path}`);
+  }
+
+  /** Its immediate QR code is a Pix payment of the customer's, with no reference. */
+  private createAuthorization(body: Record<string, unknown>): Served {
+    const customer =
+      typeof body.customerId === 'string'
+        ? this.customers.get(body.customerId)
+        : undefined;
+    const qrCode = body.immediateQrCode as Record<string, unknown> | undefined;
+    if (!customer || customer.deleted || typeof body.contractId !== 'string') {
+      return { reply: badRequestReply };
+    }
+    const id = this.nextId('aut_');
+    const first = this.storePayment({
+      customer: customer.id,
+      value: Number(qrCode?.originalValue),
+      dueDate: this.today(),
+      externalReference: null,
+      billingType: 'PIX',
+      authorizationId: id,
+      daysAfterDueDateToRegistrationCancellation: null,
+    });
+    const authorization: StoredAuthorization = {
+      id,
+      customerId: customer.id,
+      contractId: body.contractId,
+      startDate: String(body.startDate),
+      status: 'CREATED',
+      firstPayment: first.id,
+    };
+    this.authorizations.set(id, authorization);
+    return {
+      reply: pixAutomaticAuthorizationReply,
+      body: this.authorizationBody(authorization),
+    };
   }
 
   private createCustomer(body: Record<string, unknown>): Served | 'timeout' {
@@ -403,8 +619,17 @@ export class AsaasDocsServer {
         ? this.customers.get(body.customer)
         : undefined;
     if (!customer || customer.deleted) return { reply: badRequestReply };
-    const payment: StoredPayment = {
-      id: this.nextId('pay_'),
+    // A Pix Automático charge goes through an active authorization only,
+    // and its payer's bank is asked to schedule it.
+    const authorizationId =
+      typeof body.pixAutomaticAuthorizationId === 'string'
+        ? body.pixAutomaticAuthorizationId
+        : null;
+    if (authorizationId !== null) {
+      const authorization = this.authorizations.get(authorizationId);
+      if (authorization?.status !== 'ACTIVE') return { reply: badRequestReply };
+    }
+    const payment = this.storePayment({
       customer: customer.id,
       value: Number(body.value),
       dueDate: String(body.dueDate),
@@ -412,17 +637,24 @@ export class AsaasDocsServer {
         typeof body.externalReference === 'string'
           ? body.externalReference
           : null,
-      status: 'PENDING',
-      deleted: false,
-      paymentDate: null,
+      billingType:
+        typeof body.billingType === 'string' ? body.billingType : 'UNDEFINED',
+      authorizationId,
       daysAfterDueDateToRegistrationCancellation:
         typeof body.daysAfterDueDateToRegistrationCancellation === 'number'
           ? body.daysAfterDueDateToRegistrationCancellation
           : null,
-      refunds: [],
-    };
-    this.payments.set(payment.id, payment);
-    this.emit(payment, 'PAYMENT_CREATED');
+    });
+    if (authorizationId !== null) {
+      const instruction: StoredInstruction = {
+        id: this.nextId('ins_'),
+        paymentId: payment.id,
+        status: 'AWAITING_REQUEST',
+        dueDate: payment.dueDate,
+        retryAttempt: null,
+      };
+      this.instructions.set(instruction.id, instruction);
+    }
     if (this.timeOutNextCreate) {
       this.timeOutNextCreate = false;
       return 'timeout';
@@ -430,10 +662,37 @@ export class AsaasDocsServer {
     return { reply: paymentReply, body: this.paymentBody(payment) };
   }
 
+  private storePayment(
+    fields: Pick<
+      StoredPayment,
+      | 'customer'
+      | 'value'
+      | 'dueDate'
+      | 'externalReference'
+      | 'billingType'
+      | 'authorizationId'
+      | 'daysAfterDueDateToRegistrationCancellation'
+    >,
+  ): StoredPayment {
+    const payment: StoredPayment = {
+      ...fields,
+      id: this.nextId('pay_'),
+      status: 'PENDING',
+      deleted: false,
+      paymentDate: null,
+      refunds: [],
+    };
+    this.payments.set(payment.id, payment);
+    this.emit(payment, 'PAYMENT_CREATED');
+    return payment;
+  }
+
   /** Removed charges are left out, as Asaas's list does. */
   private listPayments(url: URL): Served {
     const reference = url.searchParams.get('externalReference');
     const status = url.searchParams.get('status');
+    const customer = url.searchParams.get('customer');
+    const billingType = url.searchParams.get('billingType');
     return this.page(
       url,
       [...this.payments.values()]
@@ -443,6 +702,11 @@ export class AsaasDocsServer {
             reference === null || payment.externalReference === reference,
         )
         .filter((payment) => status === null || payment.status === status)
+        .filter((payment) => customer === null || payment.customer === customer)
+        .filter(
+          (payment) =>
+            billingType === null || payment.billingType === billingType,
+        )
         .map((payment) => this.paymentBody(payment)),
     );
   }
@@ -495,7 +759,7 @@ export class AsaasDocsServer {
       ...paymentReply.body,
       id: payment.id,
       customer: payment.customer,
-      billingType: 'UNDEFINED',
+      billingType: payment.billingType,
       value: payment.value,
       dueDate: payment.dueDate,
       originalDueDate: payment.dueDate,
@@ -519,6 +783,64 @@ export class AsaasDocsServer {
               effectiveDate: `${refund.day} 10:19:06`,
             })),
     };
+  }
+
+  private authorizationBody(authorization: StoredAuthorization) {
+    return {
+      ...pixAutomaticAuthorizationReply.body,
+      id: authorization.id,
+      status: authorization.status,
+      contractId: authorization.contractId,
+      customerId: authorization.customerId,
+      startDate: authorization.startDate,
+    };
+  }
+
+  private instructionBody(instruction: StoredInstruction) {
+    return {
+      ...pixAutomaticInstructionReply.body,
+      id: instruction.id,
+      status: instruction.status,
+      dueDate: instruction.dueDate,
+      paymentId: instruction.paymentId,
+      retryAttempt: instruction.retryAttempt,
+    };
+  }
+
+  private instructionsOf(chargeId: string): StoredInstruction[] {
+    return [...this.instructions.values()].filter(
+      (instruction) => instruction.paymentId === chargeId,
+    );
+  }
+
+  private latestInstruction(chargeId: string): StoredInstruction | undefined {
+    return this.instructionsOf(chargeId).at(-1);
+  }
+
+  /** An end also cancels the attempts still to come. */
+  private moveAuthorization(
+    authorization: StoredAuthorization,
+    status: string,
+  ): void {
+    authorization.status = status;
+    if (status !== 'ACTIVE') {
+      for (const payment of this.payments.values()) {
+        if (payment.authorizationId !== authorization.id) continue;
+        for (const instruction of this.instructionsOf(payment.id)) {
+          if (['AWAITING_REQUEST', 'SCHEDULED'].includes(instruction.status)) {
+            instruction.status = 'CANCELLED';
+          }
+        }
+      }
+    }
+    const event = AUTHORIZATION_EVENTS[status];
+    if (event) {
+      this.authorizationEvents.push({
+        id: this.nextId('evt_'),
+        event,
+        authorization: authorization.id,
+      });
+    }
   }
 
   private payment(chargeId: string): StoredPayment {

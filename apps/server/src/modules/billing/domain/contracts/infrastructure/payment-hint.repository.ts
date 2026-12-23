@@ -1,6 +1,7 @@
 import type { Instant } from '@lunalabs/time';
 import type {
   PaymentHint,
+  PaymentHintTarget,
   PaymentProviderName,
 } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -8,7 +9,7 @@ import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 export interface StoreHintInput {
   provider: PaymentProviderName;
   hint: PaymentHint;
-  /** The Church of the charge, when the charge is ours; the hint goes with it. */
+  /** The Church of the charge or authorization, when it is ours; the hint goes with it. */
   churchId: ChurchId | null;
   receivedAt: Instant;
 }
@@ -32,10 +33,15 @@ export interface StoredHintCursor {
   id: string;
 }
 
-/** A charge's hint not yet applied. */
-export interface StoredChargeHint extends StoredHintCursor {
-  /** The provider's id for the charge to read again. */
-  chargeReference: string;
+export interface FindChurchOfAuthorizationInput {
+  provider: PaymentProviderName;
+  /** The provider's id for the Pix Automático authorization. */
+  reference: string;
+}
+
+/** A hint not yet applied: the charge or the authorization to read again. */
+export interface StoredPaymentHint extends StoredHintCursor {
+  target: PaymentHintTarget;
 }
 
 export interface MarkHintProcessedInput {
@@ -44,17 +50,21 @@ export interface MarkHintProcessedInput {
 }
 
 /**
- * Webhook hints (spec #1551 section 7): which charge to read again, never the
- * payload. One per provider event id.
+ * Webhook hints (spec #1551 section 7): which charge or Pix Automático
+ * authorization to read again, never the payload. One per provider event id.
  */
 export interface PaymentHintRepository {
   /** True when stored; false for an event id already stored, which stores nothing. */
   store(input: StoreHintInput): Promise<boolean>;
   /** The Church whose Bill the charge is of; null for a charge we don't have or a Bill with no Church. */
   findChurchOfCharge(input: FindChurchOfChargeInput): Promise<ChurchId | null>;
-  /** Charge hints not yet processed, oldest first. */
+  /** The Church of the Pix Automático authorization; null for one we don't have. */
+  findChurchOfAuthorization(
+    input: FindChurchOfAuthorizationInput,
+  ): Promise<ChurchId | null>;
+  /** Hints not yet processed, of charges and of authorizations, oldest first. */
   listUnprocessed(
     input: ListUnprocessedHintsInput,
-  ): Promise<StoredChargeHint[]>;
+  ): Promise<StoredPaymentHint[]>;
   markProcessed(input: MarkHintProcessedInput): Promise<void>;
 }

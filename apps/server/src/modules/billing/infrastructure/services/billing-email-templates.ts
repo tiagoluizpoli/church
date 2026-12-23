@@ -21,6 +21,9 @@ import type {
   MoneyEmailFrameInput,
   PaymentAttemptFailedContentInput,
   PaymentConfirmedContentInput,
+  PaymentMethodOnFileContentInput,
+  PaymentMethodStoppedContentInput,
+  PixAutomaticUnavailableContentInput,
   PriceChangeContentInput,
   TermsVersionContentInput,
   TrialEndingContentInput,
@@ -38,6 +41,11 @@ export const billingEmailTemplates: EmailTemplates<BillingEmailPayload> = {
   'billing.bill-issued': { content: billIssuedContent },
   'billing.payment-confirmed': { content: paymentConfirmedContent },
   'billing.payment-attempt-failed': { content: paymentAttemptFailedContent },
+  'billing.pix-automatic-unavailable': {
+    content: pixAutomaticUnavailableContent,
+  },
+  'billing.payment-method-stopped': { content: paymentMethodStoppedContent },
+  'billing.payment-method-on-file': { content: paymentMethodOnFileContent },
   'billing.bill-overdue': { content: billOverdueContent },
   'billing.bill-reopened': { content: billReopenedContent },
   'billing.debt-still-owed': { content: debtStillOwedContent },
@@ -430,6 +438,64 @@ function lastAttemptFailedBody({
         { amount, date },
         { locale },
       );
+}
+
+/** Pix Automático can't pay this month's Bill, to the Owner and Finance. */
+function pixAutomaticUnavailableContent({
+  payload,
+  locale,
+}: PixAutomaticUnavailableContentInput): EmailContent {
+  const options = { locale };
+  const subject = m.notification_pix_automatic_unavailable_title({}, options);
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [
+      m.notification_pix_automatic_unavailable_body(
+        { date: formatCalendarDay({ day: payload.dueOn }) },
+        options,
+      ),
+    ],
+    footer: m.email_footer_billing({ churchName: payload.churchName }, options),
+  };
+}
+
+/** The method on file stopped working, to the Owner and Finance. */
+function paymentMethodStoppedContent({
+  payload,
+  locale,
+}: PaymentMethodStoppedContentInput): EmailContent {
+  const options = { locale };
+  const subject = m.notification_payment_method_stopped_title({}, options);
+  const reasons = {
+    revoked: m.notification_payment_method_stopped_body_revoked,
+    expired: m.notification_payment_method_stopped_body_expired,
+    refused: m.notification_payment_method_stopped_body_refused,
+  } as const;
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [reasons[payload.reason]({}, options)],
+    footer: m.email_footer_billing({ churchName: payload.churchName }, options),
+  };
+}
+
+/** To the new Owner: a method is on file, and they can replace it. */
+function paymentMethodOnFileContent({
+  payload,
+  locale,
+}: PaymentMethodOnFileContentInput): EmailContent {
+  const options = { locale };
+  const subject = m.notification_payment_method_on_file_title({}, options);
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [m.notification_payment_method_on_file_body({}, options)],
+    footer: m.email_footer_billing({ churchName: payload.churchName }, options),
+  };
 }
 
 /** An overdue notice's subject, by its stage. */

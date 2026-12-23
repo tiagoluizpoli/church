@@ -50,6 +50,8 @@ export const asaasPaymentSchema = z.object({
   value: z.number(),
   dueDate: z.string(),
   status: z.string(),
+  /** `UNDEFINED` lets the payer choose; `PIX` (Pix Automático's) has no boleto. */
+  billingType: z.string().optional(),
   externalReference: z.string().nullish(),
   deleted: z.boolean().optional(),
   paymentDate: z.string().nullish(),
@@ -99,11 +101,72 @@ export const asaasErrorsSchema = z.object({
 
 /**
  * https://docs.asaas.com/docs/webhook-para-cobrancas (payload do evento): the
- * event id, its type and the charge. Pix Automático's events (ticket 8a) add
- * their own target.
+ * event id, its type and the charge.
  */
 export const asaasWebhookEventSchema = z.object({
   id: z.string().min(1),
   event: z.string().min(1),
   payment: z.object({ id: z.string().min(1) }),
+});
+
+/**
+ * https://docs.asaas.com/reference/recuperar-uma-unica-autorizacao-pix-automatico.
+ * The QR code's `payload` and `encodedImage` come with the create's reply
+ * (https://docs.asaas.com/reference/criar-uma-autorizacao-pix-automatico).
+ */
+export const asaasPixAutomaticAuthorizationSchema = z.object({
+  id: z.string().min(1),
+  status: z.string().min(1),
+  contractId: z.string(),
+  customerId: z.string().min(1),
+  payload: z.string().nullish(),
+  encodedImage: z.string().nullish(),
+});
+
+/** https://docs.asaas.com/reference/listar-autorizacoes-pix-automatico */
+export const asaasPixAutomaticAuthorizationListSchema = z.object({
+  hasMore: z.boolean(),
+  data: z.array(asaasPixAutomaticAuthorizationSchema),
+});
+
+/** https://docs.asaas.com/reference/recuperar-uma-unica-instrucao-de-pagamento-pix-automatico */
+export const asaasPixAutomaticInstructionSchema = z.object({
+  id: z.string().min(1),
+  status: z.string().min(1),
+  dueDate: z.string(),
+  paymentId: z.string().nullish(),
+  /** Absent for the first attempt, then 1 to 3. */
+  retryAttempt: z.number().int().nullish(),
+});
+
+/** https://docs.asaas.com/reference/listar-instrucoes-de-pagamento-pix-automatico */
+export const asaasPixAutomaticInstructionListSchema = z.object({
+  hasMore: z.boolean(),
+  data: z.array(asaasPixAutomaticInstructionSchema),
+});
+
+/**
+ * https://docs.asaas.com/docs/eventos-para-pix-autom%C3%A1tico: an
+ * authorization's event, its id and the authorization.
+ */
+export const asaasAuthorizationWebhookEventSchema = z.object({
+  id: z.string().min(1),
+  event: z.string().startsWith('PIX_AUTOMATIC_RECURRING_AUTHORIZATION_'),
+  authorization: z.object({ id: z.string().min(1) }),
+});
+
+/**
+ * https://docs.asaas.com/docs/eventos-para-pix-autom%C3%A1tico: a payment
+ * instruction's event, which names its charge. PROVISIONAL: the page's
+ * example shows no event id, so the instruction's id and status stand in
+ * for one until ticket 12 (#1796) sees a real delivery.
+ */
+export const asaasInstructionWebhookEventSchema = z.object({
+  id: z.string().min(1).optional(),
+  event: z.string().startsWith('PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_'),
+  paymentInstruction: z.object({
+    id: z.string().min(1),
+    status: z.string().min(1),
+    paymentId: z.string().min(1),
+  }),
 });

@@ -932,6 +932,13 @@
       "when": 1798005863878,
       "tag": "0132_sudden_bloodscream",
       "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1798008819389,
+      "tag": "0133_regular_stingray",
+      "breakpoints": true
     }
   ]
 }

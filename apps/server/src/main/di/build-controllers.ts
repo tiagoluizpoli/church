@@ -6,6 +6,7 @@ import { BillingController } from '@/modules/billing/api/controllers/billing-con
 import { BillingProfileController } from '@/modules/billing/api/controllers/billing-profile-controller';
 import { BillingStandingController } from '@/modules/billing/api/controllers/billing-standing-controller';
 import { NextBillController } from '@/modules/billing/api/controllers/next-bill-controller';
+import { PixAutomaticController } from '@/modules/billing/api/controllers/pix-automatic-controller';
 import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
 import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
 import { ChurchInvitationRedemptionController } from '@/modules/core/api/controllers/church-invitation-redemption-controller';
@@ -173,6 +174,12 @@ export function buildControllers({
     }),
     new BillingStandingController({
       billingStanding,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new PixAutomaticController({
+      pixAutomaticManager: billingPayments?.pixAutomaticManager ?? null,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

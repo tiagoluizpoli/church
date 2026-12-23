@@ -18,9 +18,15 @@ import {
   moduleTurnedOffNotificationDataSchema,
   type PaymentAttemptFailedDeliveryFacts,
   type PaymentConfirmedDeliveryFacts,
+  type PaymentMethodOnFileDeliveryFacts,
+  type PaymentMethodStoppedDeliveryFacts,
+  type PixAutomaticUnavailableDeliveryFacts,
   type PriceChangeDeliveryFacts,
   paymentAttemptFailedNotificationDataSchema,
   paymentConfirmedNotificationDataSchema,
+  paymentMethodOnFileNotificationDataSchema,
+  paymentMethodStoppedNotificationDataSchema,
+  pixAutomaticUnavailableNotificationDataSchema,
   priceChangeNotificationDataSchema,
   type TermsVersionDeliveryFacts,
   type TrialEndingDeliveryFacts,
@@ -350,6 +356,97 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
+    // Pix Automático's three (spec #1551 section 8): each a bell and an email.
+    const pixAutomaticUnavailable: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'pix_automatic_unavailable'>,
+      PixAutomaticUnavailableDeliveryFacts
+    > = {
+      kind: 'pix_automatic_unavailable',
+      dataSchema:
+        billingNotificationRequestDataSchemas.pix_automatic_unavailable,
+      factsSchema:
+        billingNotificationDeliveryFactsSchemas.pix_automatic_unavailable,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.pix-automatic-unavailable',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        dueOn: data.dueOn,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'pix_automatic_unavailable',
+        data: pixAutomaticUnavailableNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const paymentMethodStopped: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'payment_method_stopped'>,
+      PaymentMethodStoppedDeliveryFacts
+    > = {
+      kind: 'payment_method_stopped',
+      dataSchema: billingNotificationRequestDataSchemas.payment_method_stopped,
+      factsSchema:
+        billingNotificationDeliveryFactsSchemas.payment_method_stopped,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.payment-method-stopped',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        method: data.method,
+        reason: data.reason,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'payment_method_stopped',
+        data: paymentMethodStoppedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    // The new Owner's alone, after an Ownership Transfer.
+    const paymentMethodOnFile: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'payment_method_on_file'>,
+      PaymentMethodOnFileDeliveryFacts
+    > = {
+      kind: 'payment_method_on_file',
+      dataSchema: billingNotificationRequestDataSchemas.payment_method_on_file,
+      factsSchema:
+        billingNotificationDeliveryFactsSchemas.payment_method_on_file,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.payment-method-on-file',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        method: data.method,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'payment_method_on_file',
+        data: paymentMethodOnFileNotificationDataSchema.parse(data),
+      }),
+    };
+
     // The Grace Period's notices (spec #1552, section 11): bell and email.
     const billOverdue: NotificationKindHandler<
       ChurchRecipient,
@@ -460,6 +557,9 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       billIssued,
       paymentConfirmed,
       paymentAttemptFailed,
+      pixAutomaticUnavailable,
+      paymentMethodStopped,
+      paymentMethodOnFile,
       billOverdue,
       billReopened,
       debtStillOwed,

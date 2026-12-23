@@ -4,6 +4,7 @@ import {
   fakeProviderCustomer,
   organization,
   paymentHint,
+  pixAutomaticAuthorization,
   providerCleanUp,
   providerCustomer,
 } from '@church/db';
@@ -316,6 +317,53 @@ describe('a Church deleted whole: Billing’s step (#1545 W8, Q24)', () => {
     expect(
       (await fake.getCharge({ chargeId: arranged.mayCharge }))?.state,
     ).toEqual({ status: 'cancelled' });
+    expect(await cleanUps()).toEqual([]);
+  });
+
+  it('cancels its live Pix Automático authorization at the provider before deleting the customer', async () => {
+    const arranged = await arrange();
+    at('2027-05-02 10:00');
+    const { authorization } = await fake.createAuthorization({
+      customer: arranged.customer,
+      contractId: CHURCH.replaceAll('-', ''),
+      reference: 'b111c0de-1792-4000-8000-000000000001',
+      amountCents: 9900,
+      startDay: day('2027-06-01'),
+    });
+    await db.insert(pixAutomaticAuthorization).values({
+      churchId: CHURCH,
+      provider: 'fake',
+      reference: authorization.authorizationId,
+      state: 'pending',
+      createdAt: new Date('2027-05-02T13:00:00.000Z'),
+    });
+
+    await deleteChurchWhole('2027-05-03 10:00');
+
+    expect(await db.select().from(pixAutomaticAuthorization)).toEqual([]);
+    // Only the provider's references, the authorization's cancelled first.
+    expect(
+      (await cleanUps()).toSorted((left, right) =>
+        left.kind.localeCompare(right.kind),
+      ),
+    ).toEqual([
+      {
+        provider: 'fake',
+        kind: 'cancel-authorization',
+        reference: authorization.authorizationId,
+      },
+      {
+        provider: 'fake',
+        kind: 'delete-customer',
+        reference: arranged.customer,
+      },
+    ]);
+    await tick('2027-05-03 10:02');
+
+    expect((await fake.getAuthorization(authorization))?.status).toBe(
+      'cancelled',
+    );
+    expect(await fakeCustomerDeleted(arranged.customer)).toBe(true);
     expect(await cleanUps()).toEqual([]);
   });
 

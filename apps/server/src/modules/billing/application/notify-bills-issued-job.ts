@@ -1,5 +1,6 @@
 import type { TimedJob } from '@lunalabs/timed-work';
 import type { IBillMoneyNotices } from '../domain/contracts/application/bill-money-notices';
+import type { LogError } from '../domain/contracts/application/charge-failure-line';
 import type {
   EmailOneInput,
   NotifyBillsIssuedJobDependencies,
@@ -7,6 +8,7 @@ import type {
 } from '../domain/contracts/application/notify-bills-issued-job';
 import type { BillNoticeRepository } from '../domain/contracts/infrastructure/bill-notice.repository';
 import type { PaymentProvider } from '../domain/contracts/infrastructure/payment-provider';
+import { chargeFailureLine } from './charge-failure-line';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** How many Bills the job reads at a time; a run reads every batch. */
@@ -21,7 +23,7 @@ export const NOTIFY_BILLS_ISSUED_BATCH_SIZE = 20;
  * email, with the payable charge's provider page, read before its
  * transaction. A run reads every batch; a Bill whose page can't be read keeps
  * its email for the next run, and the run then fails with the first error,
- * so Timed work backs off and reports.
+ * so Timed work backs off and reports. Each Bill that fails writes its line.
  */
 export class NotifyBillsIssuedJob implements TimedJob {
   readonly name = 'billing.notify-bills-issued';
@@ -39,6 +41,7 @@ export class NotifyBillsIssuedJob implements TimedJob {
     'tellBillIssued' | 'emailBillIssued'
   >;
   private readonly unitOfWork: UnitOfWork;
+  private readonly logError: LogError;
 
   constructor({
     paymentProvider,
@@ -46,11 +49,13 @@ export class NotifyBillsIssuedJob implements TimedJob {
     moneyNotices,
     unitOfWork,
     policy,
+    logError,
   }: NotifyBillsIssuedJobDependencies) {
     this.paymentProvider = paymentProvider;
     this.billNoticeRepository = billNoticeRepository;
     this.moneyNotices = moneyNotices;
     this.unitOfWork = unitOfWork;
+    this.logError = logError;
     this.intervalMs = policy.notifyBillsIssuedIntervalMs;
   }
 
@@ -66,6 +71,15 @@ export class NotifyBillsIssuedJob implements TimedJob {
         try {
           await this.tellOne({ bill });
         } catch (error) {
+          const { billId, chargeReference } = bill;
+          this.logError(
+            chargeFailureLine({
+              job: this.name,
+              billId,
+              ...(chargeReference !== null && { chargeReference }),
+              error,
+            }),
+          );
           failures.push(error);
         }
       }

@@ -1411,8 +1411,8 @@ describe('accepting an invitation of the old Church while leaving it by Voluntee
     for (const send of requests) answers.push(await send());
     return answers;
   };
-  // Each stops where only its own insert needs the Church: the transfer after it
-  // retired the old profile, the acceptance after it read that profile as current.
+  // Both lock the old Church first (spec #1545 section 5), so each queues on it,
+  // in the order sent, before either reads or retires the old profile.
   const atOnce = ({ church }: { church: string }) => {
     const lock = `SELECT 1 FROM church WHERE id = '${church}' FOR UPDATE`;
     return async (requests: (() => Promise<LightMyRequestResponse>)[]) =>
@@ -1426,7 +1426,7 @@ describe('accepting an invitation of the old Church while leaving it by Voluntee
     const { transfer, accept, secondInB } = await bothOffers();
     const run =
       sent === 'at the same moment'
-        ? atOnce({ church: fixture.churchA.id })
+        ? atOnce({ church: fixture.churchB.id })
         : oneByOne;
 
     const [transferred, accepted] = await run([transfer, accept]);

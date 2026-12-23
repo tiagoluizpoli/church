@@ -2,17 +2,16 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { formatWeekdayShort, parseCalendarDay } from '@lunalabs/time';
 import { CheckIcon, XIcon } from 'lucide-react';
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import type { useDateStripDragScroll } from '../../../hooks/use-cycle-board-drag-scroll';
-import type { CycleBuilderEventSummary } from '../../../hooks/use-cycle-builder';
+import { type MouseEvent, useMemo, useRef, useState } from 'react';
 import { dateLabel } from '../../../utils/builder/cycle-builder-date.utils';
 import { staffingStatusClasses } from '../../../utils/builder/cycle-builder-staffing.utils';
+import type {
+  ChipKeyDownInput,
+  CycleBuilderDateStripProps,
+  DayStaffing,
+  DayStaffingInput,
+  ToggleInput,
+} from './cycle-builder-date-strip.types';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
@@ -21,36 +20,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-
-interface CycleBuilderDateStripProps {
-  /** Every selected day, including any the date filters currently hide. */
-  selectedDates: string[];
-  onSelectedDatesChange: (dates: string[]) => void;
-  /** The chips: the cycle's dates left after the "Mostrar" and date filters. */
-  dates: string[];
-  eventsForDate: Map<string, CycleBuilderEventSummary[]>;
-  dragScroll: ReturnType<typeof useDateStripDragScroll>;
-}
-
-interface DayStaffing {
-  percent: number;
-  hasRequirement: boolean;
-  eventCount: number;
-}
-
-interface DayStaffingInput {
-  events: CycleBuilderEventSummary[];
-}
-
-interface ChipKeyDownInput {
-  event: KeyboardEvent<HTMLButtonElement>;
-  date: string;
-}
-
-interface ToggleInput {
-  date: string;
-  range: boolean;
-}
 
 function dayStaffing({ events }: DayStaffingInput): DayStaffing {
   const required = events.reduce(

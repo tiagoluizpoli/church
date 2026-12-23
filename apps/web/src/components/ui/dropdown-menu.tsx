@@ -3,6 +3,13 @@
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { CheckIcon, ChevronRightIcon } from 'lucide-react';
 import type * as React from 'react';
+import type {
+  DropdownMenuCheckboxItemProps,
+  DropdownMenuItemProps,
+  DropdownMenuLabelProps,
+  DropdownMenuRadioItemProps,
+  DropdownMenuSubTriggerProps,
+} from './dropdown-menu.types';
 import { cn } from '@/lib/utils';
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
@@ -64,10 +71,6 @@ function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />;
 }
 
-type DropdownMenuLabelProps = MenuPrimitive.GroupLabel.Props & {
-  inset?: boolean;
-};
-
 function DropdownMenuLabel({
   className,
   inset,
@@ -85,11 +88,6 @@ function DropdownMenuLabel({
     />
   );
 }
-
-type DropdownMenuItemProps = MenuPrimitive.Item.Props & {
-  inset?: boolean;
-  variant?: 'default' | 'destructive';
-};
 
 function DropdownMenuItem({
   className,
@@ -114,10 +112,6 @@ function DropdownMenuItem({
 function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
   return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />;
 }
-
-type DropdownMenuSubTriggerProps = MenuPrimitive.SubmenuTrigger.Props & {
-  inset?: boolean;
-};
 
 function DropdownMenuSubTrigger({
   className,
@@ -165,10 +159,6 @@ function DropdownMenuSubContent({
   );
 }
 
-type DropdownMenuCheckboxItemProps = MenuPrimitive.CheckboxItem.Props & {
-  inset?: boolean;
-};
-
 function DropdownMenuCheckboxItem({
   className,
   children,
@@ -208,10 +198,6 @@ function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
     />
   );
 }
-
-type DropdownMenuRadioItemProps = MenuPrimitive.RadioItem.Props & {
-  inset?: boolean;
-};
 
 function DropdownMenuRadioItem({
   className,

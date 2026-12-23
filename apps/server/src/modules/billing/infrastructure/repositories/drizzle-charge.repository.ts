@@ -372,6 +372,7 @@ export class DrizzleChargeRepository implements ChargeRepository {
   async waiveBill({ billId, chargeId, tx }: WaiveBillInput): Promise<boolean> {
     const client = getClient({ db: this.db, tx });
     const charges = (...conditions: SQL[]) =>
+      // list-order: an EXISTS sub-select; no row is read out
       client
         .select({ id: charge.id })
         .from(charge)

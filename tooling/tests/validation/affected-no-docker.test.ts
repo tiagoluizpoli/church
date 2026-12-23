@@ -228,9 +228,11 @@ describe('no-docker unit tests picked by import graph', () => {
 
     expect(unitStepsOf(steps)).toEqual([
       wholeSuiteStep([
+        '@church/app-config',
         '@church/auth',
         '@church/config',
         '@church/db',
+        '@church/domain-rules',
         '@church/env',
         '@church/server',
         '@church/web',

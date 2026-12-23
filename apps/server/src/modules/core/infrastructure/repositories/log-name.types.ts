@@ -8,3 +8,14 @@ export interface LogNameInput {
   /** When the account is deleted. */
   at: Instant;
 }
+
+export interface YearAgoInput {
+  at: Instant;
+}
+
+export interface YearOldInput {
+  /** The log entry's own time. */
+  timestamp: AnyPgColumn;
+  /** When the yearly job runs. */
+  at: Instant;
+}

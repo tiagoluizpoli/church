@@ -1,0 +1,147 @@
+import {
+  keepPreviousData,
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
+import type {
+  NextBillQueryInput,
+  ProRatedAmounts,
+  UseBillPaymentInput,
+  UseNextBillInput,
+} from '@/features/billing/billing-queries.types';
+import type {
+  GetBillingProfile200,
+  SaveBillingProfileBody,
+} from '@/infrastructure/api/churchAPI.schemas';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { billingApi, churchSettingsApi } from '@/utils/api-instances';
+
+export const BILLING_PROFILE_KEY = ['billing-profile'] as const;
+/** Faturamento's current Bill and alerts. */
+export const BILLING_KEY = ['billing'] as const;
+/** Faturas anteriores, every page. */
+export const BILLS_KEY = ['bills'] as const;
+/** Pagar agora's instructions, per Bill. */
+export const BILL_PAYMENT_KEY = ['bill-payment'] as const;
+/** Every next-Bill preview, whatever changes it was asked with. */
+export const NEXT_BILL_KEY = ['next-bill'] as const;
+
+/** The one next-Bill preview read, for Módulos and Faturamento alike. */
+function nextBillQuery({ churchId, changes }: NextBillQueryInput) {
+  return {
+    queryKey: [...NEXT_BILL_KEY, churchId, changes],
+    queryFn: () => churchSettingsApi.previewNextBill({ changes }),
+    meta: { showsOwnError: true },
+  };
+}
+
+/** The Active Church's Billing Profile, or its prefill marked not saved. */
+export function useBillingProfile() {
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  return useQuery({
+    queryKey: [...BILLING_PROFILE_KEY, churchId],
+    queryFn: () => billingApi.getBillingProfile(),
+    meta: { showsOwnError: true },
+  });
+}
+
+/** This month's member count and Member Range, from the next Bill as the Modules stand. */
+export function useMemberRange() {
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  return useQuery({
+    ...nextBillQuery({ churchId, changes: [] }),
+    select: ({ memberCount, memberRange }) => ({ memberCount, memberRange }),
+  });
+}
+
+/**
+ * The next Bill as the Modules stand or as `changes` would leave them; the
+ * previous answer stays on screen while the next one is asked.
+ */
+export function useNextBill({ changes, enabled }: UseNextBillInput) {
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  return useQuery({
+    ...nextBillQuery({ churchId, changes }),
+    enabled,
+    placeholderData: keepPreviousData,
+  });
+}
+
+/** This month's pro-rated amount of each Module that `changes` turn on. */
+export function useProRatedAmounts({
+  changes,
+  enabled,
+}: UseNextBillInput): ProRatedAmounts {
+  const drafted = useNextBill({
+    changes,
+    enabled: enabled && changes.length > 0,
+  });
+  // Only an answer for these very changes: never the one left from before.
+  const proRated: ProRatedAmounts = {};
+  if (enabled && drafted.data && !drafted.isPlaceholderData) {
+    for (const line of drafted.data.lines) {
+      if (line.kind === 'pro-rated') {
+        proRated[line.module] = line.amountCentavos;
+      }
+    }
+  }
+  return proRated;
+}
+
+/** This month's Bill, the payment method and the Member Range alerts. */
+export function useBilling() {
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  return useQuery({
+    queryKey: [...BILLING_KEY, churchId],
+    queryFn: () => billingApi.getBilling(),
+    meta: { showsOwnError: true },
+  });
+}
+
+/** The Bills before this month, latest first, a page at a time from the server. */
+export function useBills() {
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  return useInfiniteQuery({
+    queryKey: [...BILLS_KEY, churchId],
+    queryFn: ({ pageParam }) =>
+      billingApi.listBills(pageParam ? { cursor: pageParam } : {}),
+    initialPageParam: undefined as string | undefined,
+    getNextPageParam: (lastPage) => lastPage.nextCursor,
+    meta: { showsOwnError: true },
+  });
+}
+
+/**
+ * Pagar agora's instructions, read each time the dialog opens: the server may
+ * replace a charge whose boleto ran out.
+ */
+export function useBillPayment({ billId }: UseBillPaymentInput) {
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  return useQuery({
+    queryKey: [...BILL_PAYMENT_KEY, churchId, billId],
+    queryFn: () => billingApi.getBillPayment(billId),
+    staleTime: 0,
+    gcTime: 0,
+    retry: false,
+    meta: { showsOwnError: true },
+  });
+}
+
+/** Saves the whole Billing Profile; the answer is the profile as now read. */
+export function useSaveBillingProfile() {
+  const queryClient = useQueryClient();
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  const queryKey = [...BILLING_PROFILE_KEY, churchId];
+  return useMutation({
+    mutationFn: (body: SaveBillingProfileBody) =>
+      billingApi.saveBillingProfile(body),
+    onSuccess: (answer) => {
+      queryClient.setQueryData<GetBillingProfile200>(queryKey, answer);
+      // A first save makes unpaid Bills with no payer payable (Q3).
+      void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
+      void queryClient.invalidateQueries({ queryKey: BILLS_KEY });
+    },
+  });
+}

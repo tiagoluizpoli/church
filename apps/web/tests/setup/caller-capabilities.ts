@@ -23,9 +23,16 @@ interface CallerCapabilitiesFixtureInput {
   rules?: GetCallerCapabilities200['rules'];
   /** Volunteer Scheduling is off in the Church: not listed, and none of its permissions sent. */
   schedulingOff?: boolean;
-  /** Sees the Church's bills, as the Owner and Finance do. */
+  /** Volunteer Scheduling is locked (read-only): on, none of its `change` permissions sent. */
+  schedulingLocked?: boolean;
+  /** Sees and changes the Church's bills, as the Owner and Finance do. */
   seesBills?: boolean;
+  /** The caller's own Church Member id; null without a Church Membership. */
+  memberId?: string | null;
 }
+
+/** The fixture caller's own Church Member id. */
+export const CALLER_MEMBER_ID = 'caller-member';
 
 /** What an Admin holds for the whole Church: every management permission but bills. */
 const ADMIN_HELD: HeldPermission[] = [
@@ -123,7 +130,10 @@ function fixtureRules({
     });
     for (const permission of ADMIN_HELD) hold(permission, { churchId });
   }
-  if (seesBills) hold('billing:bills.view', { churchId });
+  if (seesBills) {
+    hold('billing:bills.view', { churchId });
+    hold('billing:bills.change', { churchId });
+  }
   for (const ministryId of ministryIds) {
     for (const permission of LEADER_HELD) {
       hold(permission, { churchId, ministryId });
@@ -169,6 +179,19 @@ function withoutScheduling(
   };
 }
 
+/** The server leaves out the `change` permissions of a Module that is locked. */
+function withoutSchedulingChanges(
+  rules: GetCallerCapabilities200['rules'],
+): GetCallerCapabilities200['rules'] {
+  const isChange = (permission: string) =>
+    permission.startsWith('scheduling:') && permission.endsWith('.change');
+  return {
+    ...rules,
+    held: rules.held.filter(({ permission }) => !isChange(permission)),
+    own: rules.own.filter((permission) => !isChange(permission)),
+  };
+}
+
 /** A `getCallerCapabilities` response for one persona, defaulting to a plain Church Member. */
 export function callerCapabilitiesFixture({
   isChurchAdmin = false,
@@ -177,7 +200,9 @@ export function callerCapabilitiesFixture({
   churchId = DEFAULT_CHURCH_ID,
   rules,
   schedulingOff = false,
+  schedulingLocked = false,
   seesBills = false,
+  memberId = CALLER_MEMBER_ID,
 }: CallerCapabilitiesFixtureInput = {}): GetCallerCapabilities200 {
   const ministryIds = Array.from(
     { length: ledMinistries },
@@ -194,8 +219,22 @@ export function callerCapabilitiesFixture({
     });
   return {
     churchId,
+    memberId,
     modulesOn: schedulingOff ? [] : ['scheduling'],
-    rules: schedulingOff ? withoutScheduling(sent) : sent,
+    moduleLocks: schedulingOff
+      ? []
+      : [
+          {
+            module: 'scheduling',
+            locked: schedulingLocked,
+            lockWaiting: false,
+          },
+        ],
+    rules: schedulingOff
+      ? withoutScheduling(sent)
+      : schedulingLocked
+        ? withoutSchedulingChanges(sent)
+        : sent,
   };
 }
 
@@ -213,6 +252,7 @@ interface CallerCapabilitiesStateInput {
   hasVolunteerMembership?: boolean;
   isResolving?: boolean;
   schedulingOff?: boolean;
+  seesBills?: boolean;
 }
 
 /**
@@ -225,12 +265,14 @@ export function callerCapabilitiesState({
   hasVolunteerMembership = false,
   isResolving = false,
   schedulingOff = false,
+  seesBills = false,
 }: CallerCapabilitiesStateInput = {}): CallerCapabilitiesState {
   const answer = callerCapabilitiesFixture({
     isChurchAdmin,
     ledMinistries: leadsMinistries ? 1 : 0,
     hasVolunteerMembership,
     schedulingOff,
+    seesBills,
   });
   return {
     isResolving,

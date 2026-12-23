@@ -32,7 +32,13 @@ describe('notification kinds', () => {
     expect([...NOTIFICATION_KIND_OPTIONS].sort()).toEqual([
       'availability_opened',
       'availability_reminder',
+      'bill_issued',
+      'bill_overdue',
+      'bill_reopened',
+      'billing_lock_applied',
+      'billing_unlocked',
       'cycle_ready_to_prepare',
+      'debt_still_owed',
       'event_cancelled',
       'event_changed',
       'member_range_approaching',
@@ -45,6 +51,11 @@ describe('notification kinds', () => {
       'ownership_transfer_cancelled',
       'ownership_transfer_completed',
       'ownership_transfer_started',
+      'payment_attempt_failed',
+      'payment_confirmed',
+      'payment_method_on_file',
+      'payment_method_stopped',
+      'pix_automatic_unavailable',
       'price_change',
       'schedule_published',
       'schedule_updated',
@@ -166,7 +177,7 @@ describe('the API order the composition root writes out', () => {
     );
   });
 
-  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing six', () => {
+  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing seventeen', () => {
     const [invitation, ...rest] = NOTIFICATION_KIND_OPTIONS;
 
     expect(invitation).toBe('ministry_invitation');
@@ -184,6 +195,17 @@ describe('the API order the composition root writes out', () => {
       'member_range_crossed',
       'price_change',
       'terms_version',
+      'bill_issued',
+      'payment_confirmed',
+      'payment_attempt_failed',
+      'pix_automatic_unavailable',
+      'payment_method_stopped',
+      'payment_method_on_file',
+      'bill_overdue',
+      'bill_reopened',
+      'debt_still_owed',
+      'billing_lock_applied',
+      'billing_unlocked',
     ]);
   });
 
@@ -236,5 +258,44 @@ describe('the turn-off bell as queued (spec #1550, section 8)', () => {
           .success,
       ).toBe(false);
     }
+  });
+});
+
+describe('the automatic turn-off and the Lock as queued (spec #1552)', () => {
+  const queued = {
+    module: 'scheduling',
+    appliedAt: '2027-02-01T04:30:00.000Z',
+    churchTimezone: 'America/Sao_Paulo',
+    churchLogoUrl: null,
+    churchAccent: null,
+  };
+
+  it('keeps an automatic turn-off’s reason, and leaves a requested one without', () => {
+    const schema = billingNotificationRequestDataSchemas.module_turned_off;
+    const automatic = { ...queued, audience: 'manager', reason: 'automatic' };
+
+    expect(schema.parse(automatic)).toMatchObject({ reason: 'automatic' });
+    expect(schema.parse({ ...queued, audience: 'manager' })).not.toHaveProperty(
+      'reason',
+    );
+    expect(
+      schema.safeParse({ ...queued, audience: 'manager', reason: 'requested' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('refuses a Lock bell for nobody in particular', () => {
+    const schema = billingNotificationRequestDataSchemas.billing_lock_applied;
+    const lock = {
+      lockedAt: '2027-01-25T03:00:00.000Z',
+      churchTimezone: 'America/Sao_Paulo',
+      churchLogoUrl: null,
+      churchAccent: null,
+    };
+
+    expect(schema.safeParse({ ...lock, audience: 'billing' }).success).toBe(
+      true,
+    );
+    expect(schema.safeParse(lock).success).toBe(false);
   });
 });

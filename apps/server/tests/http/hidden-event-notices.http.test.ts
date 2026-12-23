@@ -49,6 +49,7 @@ import {
   CHURCH_OCTOBER_1_NOON,
   seedOpenSunday,
 } from '@/tests/test-support/cancellation-fixture';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { schedulingInboxPage } from '@/tests/test-support/inbox-page-rewording';
@@ -230,11 +231,12 @@ async function bell({ sunday, userId }: BellInput) {
     userId: UserId.from(userId),
     activeChurchId: ChurchId.from(sunday.churchId),
     volunteerId: null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId: ChurchId.from(sunday.churchId),
+      memberId: 'member_1',
       accessRoles: [],
       modulesOn: ['scheduling'],
-    },
+    }),
     ministryMemberships: [],
   });
   const response = await app.inject({

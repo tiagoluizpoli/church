@@ -1,0 +1,470 @@
+import {
+  bill,
+  billedMonth,
+  fakeProviderCustomer,
+  organization,
+  paymentHint,
+  pixAutomaticAuthorization,
+  providerCleanUp,
+  providerCustomer,
+} from '@church/db';
+import {
+  fromDateColumn,
+  parseCalendarDay,
+  resetClock,
+  setTestClock,
+} from '@lunalabs/time';
+import { and, asc, eq } from 'drizzle-orm';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
+import { isOverdue } from '@/modules/billing/domain/services/grace/overdue';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
+import {
+  testDb as db,
+  truncateAll,
+} from '@/tests/integration/repositories/setup';
+import { RecordingErrorReporter } from '@/tests/test-support/bill-issuer';
+import {
+  buildBillChurch,
+  buildPrices,
+  runTimedWorkAt,
+  saoPaulo,
+  setHighestCount,
+} from '@/tests/test-support/bills';
+import {
+  billStateOf,
+  buildTestFake,
+  chargesOf,
+  historyOf,
+  SteerableProvider,
+  saveBillingProfile,
+} from '@/tests/test-support/payments';
+import {
+  startUserHeaderApp,
+  type UserHeaderApp,
+} from '@/tests/test-support/user-header-app';
+
+// April and May 2027 are whole months at 151–500's R$ 99: 9900 centavos each.
+// February's forgiven Bill is written as N1 leaves one: a single day at R$ 99
+// of a 28-day month, floor((2·9900·1 + 28) / (2·28)) = 354 centavos, below
+// the fake's R$ 5,00. January's is R$ 0.
+
+const day = (value: string) => parseCalendarDay({ value });
+
+const CHURCH = 'd5555555-1789-4555-8555-555555555555';
+const SLUG = 'deleted-whole';
+const OTHER = 'e6666666-1789-4666-8666-666666666666';
+const OTHER_SLUG = 'still-here';
+
+const fake = buildTestFake();
+const steerable = new SteerableProvider(fake);
+const reporter = new RecordingErrorReporter();
+const unitOfWork = new DrizzleUnitOfWork({ db });
+let server: UserHeaderApp;
+
+const at = (wallClock: string) =>
+  setTestClock({ instant: saoPaulo(wallClock) });
+const tick = (wallClock: string) => runTimedWorkAt(server, saoPaulo(wallClock));
+const deliver = (eventId: string) =>
+  server.app.inject({
+    method: 'POST',
+    url: '/webhooks/payments/asaas',
+    payload: { eventId },
+  });
+
+async function billIdOf(month: string): Promise<string> {
+  // list-order: a lookup by the unique (church, month)
+  const [row] = await db
+    .select({ id: bill.id })
+    .from(bill)
+    .where(and(eq(bill.churchId, CHURCH), eq(bill.month, new Date(month))));
+  if (!row) throw new Error(`No Bill of ${month}`);
+  return row.id;
+}
+
+interface SettledBillInput {
+  month: string;
+  status: 'nothing-to-pay' | 'forgiven';
+  totalCentavos: number;
+}
+
+/** A Bill settled with its Billed month, as issuing leaves it. */
+async function settledBill({
+  month,
+  status,
+  totalCentavos,
+}: SettledBillInput): Promise<string> {
+  const [row] = await db
+    .insert(bill)
+    .values({
+      churchId: CHURCH,
+      month: new Date(month),
+      issuedAt: new Date(`${month}T03:00:00.000Z`),
+      dueOn: new Date(`${month.slice(0, 8)}10`),
+      memberCount: 212,
+      memberRange: 2,
+      memberRangeFrom: 151,
+      memberRangeUpTo: 500,
+      totalCentavos,
+      churchName: SLUG,
+      status,
+      forgivenReason: status === 'forgiven' ? 'below_minimum' : null,
+    })
+    .returning({ id: bill.id });
+  if (!row) throw new Error(`No Bill of ${month}`);
+  await db.insert(billedMonth).values({
+    churchId: CHURCH,
+    month: new Date(month),
+    billId: row.id,
+    settledAt: new Date(`${month}T03:00:00.000Z`),
+  });
+  return row.id;
+}
+
+interface Arranged {
+  january: string;
+  february: string;
+  april: string;
+  aprilCharge: string;
+  may: string;
+  mayCharge: string;
+  customer: string;
+}
+
+/**
+ * January's R$ 0 and February's forgiven Bill, April's paid through its
+ * hint, May's unpaid with its payable charge.
+ */
+async function arrange(): Promise<Arranged> {
+  await buildBillChurch({
+    id: CHURCH,
+    slug: SLUG,
+    trialStartDay: day('2026-01-01'),
+  });
+  await buildBillChurch({
+    id: OTHER,
+    slug: OTHER_SLUG,
+    trialStartDay: day('2026-01-01'),
+  });
+  // A Bill counts the month before's members: March's prices April's Bill.
+  for (const month of [
+    day('2027-03-01'),
+    day('2027-04-01'),
+    day('2027-05-01'),
+  ]) {
+    await setHighestCount({ churchId: CHURCH, month, count: 212 });
+    await setHighestCount({ churchId: OTHER, month, count: 212 });
+  }
+  const january = await settledBill({
+    month: '2027-01-01',
+    status: 'nothing-to-pay',
+    totalCentavos: 0,
+  });
+  const february = await settledBill({
+    month: '2027-02-01',
+    status: 'forgiven',
+    totalCentavos: 354,
+  });
+  at('2027-03-20 10:00');
+  await saveBillingProfile({ server, as: `${SLUG}-owner`, church: CHURCH });
+  await tick('2027-04-01 00:05');
+  await tick('2027-04-01 00:07');
+  const april = await billIdOf('2027-04-01');
+  const [aprilCharge] = await chargesOf(april);
+  at('2027-04-05 10:00');
+  await deliver(
+    (await fake.confirm({ chargeId: aprilCharge?.reference ?? '' })).eventId,
+  );
+  await tick('2027-04-05 10:02');
+  await tick('2027-05-01 00:05');
+  await tick('2027-05-01 00:07');
+  const may = await billIdOf('2027-05-01');
+  const [mayCharge] = await chargesOf(may);
+  // list-order: one customer row per Church and provider (primary key)
+  const [customer] = await db
+    .select({ reference: providerCustomer.reference })
+    .from(providerCustomer)
+    .where(eq(providerCustomer.churchId, CHURCH));
+  return {
+    january,
+    february,
+    april,
+    aprilCharge: aprilCharge?.reference ?? '',
+    may,
+    mayCharge: mayCharge?.reference ?? '',
+    customer: customer?.reference ?? '',
+  };
+}
+
+/** #1545's whole-Church deletion: Billing's step, then the Church, in one transaction. */
+async function deleteChurchWhole(wallClock: string) {
+  at(wallClock);
+  await unitOfWork.run(async (tx) => {
+    await server.root.churchDeletionBilling.beforeChurchDeleted({
+      churchId: ChurchId.from(CHURCH),
+      tx,
+    });
+    await getClient({ db, tx })
+      .delete(organization)
+      .where(eq(organization.id, CHURCH));
+  });
+}
+
+const cleanUps = () =>
+  db
+    .select({
+      provider: providerCleanUp.provider,
+      kind: providerCleanUp.kind,
+      reference: providerCleanUp.reference,
+    })
+    .from(providerCleanUp)
+    .orderBy(asc(providerCleanUp.id));
+
+async function fakeCustomerDeleted(customer: string) {
+  // list-order: a lookup by primary key
+  const [row] = await db
+    .select({ deletedAt: fakeProviderCustomer.deletedAt })
+    .from(fakeProviderCustomer)
+    .where(eq(fakeProviderCustomer.id, customer));
+  return row?.deletedAt !== null && row?.deletedAt !== undefined;
+}
+
+beforeAll(async () => {
+  server = await startUserHeaderApp({
+    errorReporter: reporter,
+    paymentProvider: steerable.provider,
+  });
+});
+
+afterAll(async () => {
+  await server.app.close();
+});
+
+beforeEach(async () => {
+  await truncateAll();
+  await buildPrices();
+  reporter.reports.length = 0;
+  steerable.release('deleteCustomer');
+});
+
+afterEach(() => {
+  resetClock();
+});
+
+describe('a Church deleted whole: Billing’s step (#1545 W8, Q24)', () => {
+  it('drops its R$ 0 Bills, Billed months, hints and customer row, keeping the Bills with an amount', async () => {
+    const arranged = await arrange();
+    expect(
+      await db
+        .select({ id: paymentHint.id })
+        .from(paymentHint)
+        .where(eq(paymentHint.churchId, CHURCH)),
+    ).toHaveLength(1);
+
+    await deleteChurchWhole('2027-05-03 10:00');
+
+    expect(await billStateOf(arranged.january)).toBeUndefined();
+    for (const kept of [arranged.february, arranged.april, arranged.may]) {
+      // list-order: a lookup by primary key
+      const [row] = await db
+        .select({ churchId: bill.churchId })
+        .from(bill)
+        .where(eq(bill.id, kept));
+      expect(row).toEqual({ churchId: null });
+    }
+    expect(await billStateOf(arranged.february)).toMatchObject({
+      status: 'forgiven',
+    });
+    expect(await billStateOf(arranged.april)).toMatchObject({
+      status: 'paid',
+      paidOn: '2027-04-05',
+    });
+    expect(
+      await db
+        .select()
+        .from(billedMonth)
+        .where(eq(billedMonth.churchId, CHURCH)),
+    ).toEqual([]);
+    expect(await db.select().from(paymentHint)).toEqual([]);
+    expect(await db.select().from(providerCustomer)).toEqual([]);
+    // Only the provider's reference: no name, no document.
+    expect(await cleanUps()).toEqual([
+      {
+        provider: 'fake',
+        kind: 'delete-customer',
+        reference: arranged.customer,
+      },
+    ]);
+  });
+
+  it('deletes the customer at the provider after the commit, which cancels its payable charge', async () => {
+    const arranged = await arrange();
+    await deleteChurchWhole('2027-05-03 10:00');
+    expect(await fakeCustomerDeleted(arranged.customer)).toBe(false);
+
+    await tick('2027-05-03 10:02');
+
+    expect(await fakeCustomerDeleted(arranged.customer)).toBe(true);
+    expect(
+      (await fake.getCharge({ chargeId: arranged.mayCharge }))?.state,
+    ).toEqual({ status: 'cancelled' });
+    expect(await cleanUps()).toEqual([]);
+  });
+
+  it('cancels its live Pix Automático authorization at the provider before deleting the customer', async () => {
+    const arranged = await arrange();
+    at('2027-05-02 10:00');
+    const { authorization } = await fake.createAuthorization({
+      customer: arranged.customer,
+      contractId: CHURCH.replaceAll('-', ''),
+      reference: 'b111c0de-1792-4000-8000-000000000001',
+      amountCents: 9900,
+      startDay: day('2027-06-01'),
+    });
+    await db.insert(pixAutomaticAuthorization).values({
+      churchId: CHURCH,
+      provider: 'fake',
+      reference: authorization.authorizationId,
+      state: 'pending',
+      createdAt: new Date('2027-05-02T13:00:00.000Z'),
+    });
+
+    await deleteChurchWhole('2027-05-03 10:00');
+
+    expect(await db.select().from(pixAutomaticAuthorization)).toEqual([]);
+    // Only the provider's references, the authorization's cancelled first.
+    expect(
+      (await cleanUps()).toSorted((left, right) =>
+        left.kind.localeCompare(right.kind),
+      ),
+    ).toEqual([
+      {
+        provider: 'fake',
+        kind: 'cancel-authorization',
+        reference: authorization.authorizationId,
+      },
+      {
+        provider: 'fake',
+        kind: 'delete-customer',
+        reference: arranged.customer,
+      },
+    ]);
+    await tick('2027-05-03 10:02');
+
+    expect((await fake.getAuthorization(authorization))?.status).toBe(
+      'cancelled',
+    );
+    expect(await fakeCustomerDeleted(arranged.customer)).toBe(true);
+    expect(await cleanUps()).toEqual([]);
+  });
+
+  it('retries a failed delete with backoff and reports the 5th failure once', async () => {
+    const arranged = await arrange();
+    steerable.steer('deleteCustomer', async () => {
+      throw new Error('The provider is down.');
+    });
+    await deleteChurchWhole('2027-05-03 10:00');
+    const reports = () =>
+      reporter.reports.filter(
+        ({ tags }) => tags?.timed_job === 'billing.clean-provider',
+      );
+
+    for (const wallClock of ['10:02', '10:04', '10:06', '10:08']) {
+      await tick(`2027-05-03 ${wallClock}`);
+    }
+    expect(reports()).toEqual([]);
+    await tick('2027-05-03 10:10');
+    expect(reports()).toHaveLength(1);
+    await tick('2027-05-03 10:12');
+    expect(reports()).toHaveLength(1);
+    expect(await cleanUps()).toHaveLength(1);
+
+    steerable.release('deleteCustomer');
+    await tick('2027-05-03 10:14');
+    expect(await cleanUps()).toEqual([]);
+    expect(await fakeCustomerDeleted(arranged.customer)).toBe(true);
+  });
+
+  it('never charges a kept Bill with no Church, nor shows it in any Church’s reads', async () => {
+    const arranged = await arrange();
+    await deleteChurchWhole('2027-05-03 10:00');
+    await tick('2027-05-03 10:02');
+    // The daily reconciliation, past 10:02, reads May's charge again.
+    await tick('2027-05-04 10:05');
+
+    expect(await chargesOf(arranged.may)).toEqual([
+      { reference: arranged.mayCharge, state: 'cancelled' },
+    ]);
+    const response = await server.call({
+      as: `${OTHER_SLUG}-owner`,
+      church: OTHER,
+      method: 'GET',
+      path: `/billing/bills/${arranged.may}/payment`,
+    });
+    expect(response.statusCode).toBe(404);
+  });
+
+  it('still records a refund that arrives later on a kept paid Bill', async () => {
+    const arranged = await arrange();
+    await deleteChurchWhole('2027-05-03 10:00');
+    at('2027-05-10 10:00');
+    await deliver(
+      (await fake.refund({ chargeId: arranged.aprilCharge })).eventId,
+    );
+
+    await tick('2027-05-10 10:02');
+
+    expect((await historyOf(arranged.april)).at(-1)).toEqual({
+      reference: arranged.aprilCharge,
+      kind: 'refunded',
+      amountCentavos: 9900,
+      happenedOn: '2027-05-10',
+    });
+  });
+
+  it('leaves a refunded Bill of a deleted Church unpaid, with no Church, and never overdue', async () => {
+    const arranged = await arrange();
+    await deleteChurchWhole('2027-05-03 10:00');
+    at('2027-05-10 10:00');
+    await deliver(
+      (await fake.refund({ chargeId: arranged.aprilCharge })).eventId,
+    );
+    await tick('2027-05-10 10:02');
+
+    // list-order: a lookup by primary key
+    const [row] = await db
+      .select({
+        status: bill.status,
+        churchId: bill.churchId,
+        dueOn: bill.dueOn,
+        backToUnpaidAt: bill.backToUnpaidAt,
+      })
+      .from(bill)
+      .where(eq(bill.id, arranged.april));
+    if (!row) throw new Error("April's Bill is kept");
+    expect(row).toMatchObject({ status: 'unpaid', churchId: null });
+    expect(row.backToUnpaidAt).not.toBeNull();
+    expect(
+      isOverdue({
+        bill: {
+          status: 'unpaid',
+          hasChurch: row.churchId !== null,
+          dueOn: fromDateColumn({ date: row.dueOn }),
+          hadPayerOnDueDay: true,
+          firstChargeOn: day('2027-04-01'),
+          reopenedOn: day('2027-05-10'),
+        },
+        today: day('2027-12-31'),
+      }),
+    ).toBe(false);
+  });
+});

@@ -539,6 +539,11 @@ export function buildValidationSteps({
       command: 'bun',
       label: 'access-reads',
     });
+    checkLane.push({
+      args: ['run', 'validate:module-writes'],
+      command: 'bun',
+      label: 'module-writes',
+    });
     // Always run: generating the document at both ends costs seconds, and no
     // changed-path rule can prove a change leaves it alone. The Develop Gate
     // runs it here too; it skips itself for PRs into branches other than
@@ -604,6 +609,7 @@ export function buildValidationSteps({
       'no-migration',
       'boundaries',
       'access-reads',
+      'module-writes',
       'openapi-unchanged',
       'typecheck',
       'bundle-budget',

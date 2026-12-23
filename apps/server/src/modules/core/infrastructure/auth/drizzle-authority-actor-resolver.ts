@@ -6,7 +6,7 @@ import {
   ministryMembershipRole,
   volunteer,
 } from '@church/db';
-import { and, asc, eq, inArray, type SQL, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, type SQL, sql } from 'drizzle-orm';
 import { QueryBuilder } from 'drizzle-orm/pg-core';
 import type {
   AuthorityActor,
@@ -55,6 +55,40 @@ export function selectModulesOn({ churchId }: ModulesOnInput) {
  */
 export function modulesOnIn(input: ModulesOnInput): SQL<string[]> {
   return sql<string[]>`array${selectModulesOn(input)}`;
+}
+
+/**
+ * The Church's Modules that are locked, and those with a Lock waiting, by name,
+ * each as a complete `array(select …)` beside `modulesOnIn`: the read stays one
+ * statement (spec #1552).
+ */
+function modulesLockedIn({ churchId }: ModulesOnInput) {
+  // list-order: the module is the primary key within one Church, and the order is total.
+  const locked = queryBuilder
+    .select({ module: churchModule.module })
+    .from(churchModule)
+    .where(
+      and(
+        eq(churchModule.churchId, churchId),
+        isNotNull(churchModule.lockedSince),
+      ),
+    )
+    .orderBy(asc(churchModule.module));
+  // list-order: the module is the primary key within one Church, and the order is total.
+  const waiting = queryBuilder
+    .select({ module: churchModule.module })
+    .from(churchModule)
+    .where(
+      and(
+        eq(churchModule.churchId, churchId),
+        isNotNull(churchModule.lockRequestedAt),
+      ),
+    )
+    .orderBy(asc(churchModule.module));
+  return {
+    modulesLocked: sql<string[]>`array${locked}`,
+    modulesLockWaiting: sql<string[]>`array${waiting}`,
+  };
 }
 
 /** Collect junction-table rows into a `membershipId -> row` lookup. */
@@ -129,8 +163,10 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
     const { db, churchId, userId } = input;
     const [row] = await db
       .select({
+        memberId: member.id,
         accessRoles: churchRolesHeld({ userId, churchId }),
         modulesOn: modulesOnIn({ churchId }),
+        ...modulesLockedIn({ churchId }),
       })
       .from(member)
       .where(
@@ -138,8 +174,16 @@ export class DrizzleAuthorityActorResolver implements AuthorityActorRepository {
       )
       .limit(1);
     if (!row) return null;
-    const { accessRoles, modulesOn } = row;
-    return { churchId, accessRoles, modulesOn };
+    const { memberId, accessRoles, modulesOn } = row;
+    const { modulesLocked, modulesLockWaiting } = row;
+    return {
+      churchId,
+      memberId,
+      accessRoles,
+      modulesOn,
+      modulesLocked,
+      modulesLockWaiting,
+    };
   }
 
   private async findOwnVolunteerId(

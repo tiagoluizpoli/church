@@ -14,6 +14,7 @@ import type {
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IChurchRecipients } from '@/modules/core/domain/contracts/application/church-recipients';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
 import type { Church } from '@/modules/core/domain/entities/church';
 import type { Cycle } from '@/modules/core/domain/entities/cycle';
@@ -46,6 +47,8 @@ export interface SchedulingCalendarChangeDependencies {
   assignmentRepository: AssignmentRepository;
   unavailableShiftRepository: UnavailableShiftRepository;
   assignmentLifecycle: IAssignmentLifecycle;
+  /** Scheduling's own state, read inside `guardOpen`. */
+  churchModuleRepository: ChurchModuleRepository;
 }
 
 export interface EnqueueEventAddedInput extends EventAddedInput {

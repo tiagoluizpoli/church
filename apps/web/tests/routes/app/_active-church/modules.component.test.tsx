@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  GetBillingProfile200,
   GetChurchModules200,
   PreviewNextBill200,
   PreviewNextBillBody,
@@ -41,6 +42,7 @@ const MODULES = `${API}/church-settings/modules`;
 const MINUTE_MS = 60_000;
 /** Held by a running block alone, as during the Trial. */
 const WAITING = {
+  kind: 'requested' as const,
   requestedAt: '2026-12-19T22:00:00.000Z',
   appliesNotBefore: '2026-12-19T22:00:00.000Z',
   latestAt: '2026-12-20T22:00:00.000Z',
@@ -110,11 +112,38 @@ const answer = (): GetChurchModules200 => ({
   modules: [{ module: 'scheduling', ...stored }],
   openCycles,
   terms,
+  turnOnBlocked: false,
 });
 
+/** The Billing Profile as `getBillingProfile` answers; saved unless a test says. */
+const SAVED_PROFILE: GetBillingProfile200 = {
+  saved: true,
+  paidModuleOn: true,
+  savedAt: '2026-12-20T13:00:00.000Z',
+  legalName: 'Igreja Semente',
+  documentType: 'cnpj',
+  document: '11222333000181',
+  email: 'tesouraria@semente.test',
+  address: {
+    street: 'Avenida Brasil',
+    number: 's/n',
+    complement: null,
+    bairro: 'Jardim',
+    city: 'Campinas',
+    uf: 'SP',
+    cep: '13020000',
+  },
+};
+let billingProfile: GetBillingProfile200;
+let profileReads: number;
+
 beforeEach(() => {
+  billingProfile = SAVED_PROFILE;
+  profileReads = 0;
   stored = {
     isOn: true,
+    locked: false,
+    lockWaiting: false,
     turningOff: null,
     listPriceReais: 99,
     trial: null,
@@ -180,6 +209,10 @@ beforeEach(() => {
       else if (running) stored.turningOff ??= WAITING;
       else stored.isOn = false;
       return HttpResponse.json(answer());
+    }),
+    http.get(`${API}/billing/profile`, () => {
+      profileReads += 1;
+      return HttpResponse.json(billingProfile);
     }),
     http.post(`${MODULES}/next-bill`, async ({ request }) => {
       const body = (await request.json()) as PreviewNextBillBody;
@@ -881,6 +914,7 @@ describe('a turn-off that waits', () => {
       instant: parseInstant({ value: '2026-12-22T02:30:00.000Z' }),
     });
     stored.turningOff = {
+      kind: 'requested',
       requestedAt: '2026-12-21T15:00:00.000Z',
       // 00:00 on 01/01 in São Paulo.
       appliesNotBefore: '2027-01-01T03:00:00.000Z',
@@ -906,6 +940,7 @@ describe('a turn-off that waits', () => {
       instant: parseInstant({ value: '2027-01-01T04:00:00.000Z' }),
     });
     stored.turningOff = {
+      kind: 'requested',
       requestedAt: '2026-12-21T15:00:00.000Z',
       appliesNotBefore: '2027-01-01T03:00:00.000Z',
       latestAt: '2027-01-02T03:00:00.000Z',
@@ -1113,5 +1148,135 @@ describe('the next Bill', () => {
       ),
     ).toBeVisible();
     expect(total(region)).toHaveTextContent('TotalNada a pagar');
+  });
+
+  it('says a locked Module stays off the Bill while it is read-only', async () => {
+    caller = OWNER;
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, () =>
+        HttpResponse.json({
+          ...billFor({ changes: [] }),
+          lines: [],
+          notes: [{ module: 'scheduling', locked: true }],
+          totalCentavos: 0,
+        }),
+      ),
+    );
+    open();
+
+    const region = await panel();
+    expect(
+      await within(region).findByText(
+        'Escala de voluntários fica fora da fatura se ainda estiver só para leitura no dia 1º.',
+      ),
+    ).toBeVisible();
+    expect(total(region)).toHaveTextContent('TotalNada a pagar');
+  });
+
+  it('is asked again once a save lands, as the Modules now stand', async () => {
+    caller = OWNER;
+    open();
+    const region = await panel();
+    await waitFor(() =>
+      expect(total(region)).toHaveTextContent('TotalR$ 99,00'),
+    );
+
+    await flip();
+    await userEvent.click(button(CONFIRM_ONE));
+
+    await waitFor(() =>
+      expect(total(region)).toHaveTextContent('TotalNada a pagar'),
+    );
+    // Without the read after the save, the Bill as it stood would show again.
+    expect(region.querySelector('s')).toBeNull();
+  });
+
+  it('is asked again once a cancelled turn-off settles, even a failed one', async () => {
+    caller = OWNER;
+    stored.turningOff = WAITING;
+    mswServer.use(
+      http.delete(`${MODULES}/scheduling/turn-off`, () =>
+        HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 500 }),
+      ),
+    );
+    open();
+    await panel();
+    await waitFor(() => expect(previews).toEqual([{ changes: [] }]));
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cancelar desligamento' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível cancelar. Tente novamente.',
+    );
+    await waitFor(() =>
+      expect(previews).toEqual([{ changes: [] }, { changes: [] }]),
+    );
+  });
+});
+
+describe('the missing billing details alert', () => {
+  const ALERT = 'Adicione os dados de cobrança';
+  const UNSAVED: GetBillingProfile200 = {
+    ...SAVED_PROFILE,
+    saved: false,
+    savedAt: null,
+  };
+
+  it('asks who sees the bills for the Billing Profile while a paid Module is on and none is saved', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    billingProfile = UNSAVED;
+    open();
+
+    expect(
+      await screen.findByRole('status', { name: ALERT }),
+    ).toHaveTextContent(m.billing_profile_alert_description());
+  });
+
+  it('is not there for an Admin without bills, and nothing asks for the profile', async () => {
+    billingProfile = UNSAVED;
+    open();
+
+    expect(await theSwitch()).toBeChecked();
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+    expect(profileReads).toBe(0);
+  });
+
+  it('is not there while no paid Module is on', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    billingProfile = { ...UNSAVED, paidModuleOn: false };
+    open();
+    expect(await theSwitch()).toBeInTheDocument();
+    await waitFor(() => expect(profileReads).toBe(1));
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+  });
+
+  it('appears with no reload once the paid Module is turned on', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    stored.isOn = false;
+    mswServer.use(
+      http.get(`${API}/billing/profile`, () => {
+        profileReads += 1;
+        return HttpResponse.json({ ...UNSAVED, paidModuleOn: stored.isOn });
+      }),
+    );
+    open();
+    expect(await theSwitch()).not.toBeChecked();
+    await waitFor(() => expect(profileReads).toBe(1));
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+
+    await flip();
+    await userEvent.click(button(CONFIRM_ONE));
+
+    expect(await screen.findByRole('status', { name: ALERT })).toBeVisible();
+  });
+
+  it('is not there once the profile is saved', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    open();
+    expect(await theSwitch()).toBeInTheDocument();
+    await waitFor(() => expect(profileReads).toBe(1));
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
   });
 });

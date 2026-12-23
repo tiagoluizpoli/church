@@ -1,8 +1,9 @@
 import type { AppConfig } from '@church/app-config';
-import type { CalendarDay } from '@lunalabs/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { ChurchModule, ModuleTurnOff } from '../../entities/church-module';
+import type { ModulesChangeRefusalReason } from '../../services/modules/modules-change-clearance.types';
 import type { IAuthorityManager } from './authority-manager';
 import type {
   ChurchTermsView,
@@ -18,6 +19,7 @@ import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/inf
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
 import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
+import type { ModulesChangeClearance } from '@/modules/core/domain/services/modules/modules-change-clearance.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -27,14 +29,22 @@ export interface GetChurchModulesInput {
   actorId: UserId;
 }
 
+/** A waiting turn-off as its Church's Admins read it. */
+export interface ChurchModuleTurnOffView
+  extends Pick<ModuleTurnOff, 'kind' | 'requestedAt' | 'appliesNotBefore'> {
+  /** As stored, or, before a look found it due, its earliest plus the cap. */
+  latestAt: Instant;
+}
+
 /** One Module as its Church's Admins read it. */
 export interface ChurchModuleView
   extends Pick<ChurchModule, 'module' | 'isOn'>,
     Pick<ModuleTrialView, 'trial' | 'chargeableFrom'> {
-  turningOff: Pick<
-    ModuleTurnOff,
-    'requestedAt' | 'appliesNotBefore' | 'latestAt'
-  > | null;
+  turningOff: ChurchModuleTurnOffView | null;
+  /** Read-only now (spec #1552). */
+  locked: boolean;
+  /** A Lock waits for a running time block. */
+  lockWaiting: boolean;
   listPriceReais: ModuleListPrice['priceReais'];
 }
 
@@ -59,6 +69,8 @@ export interface ChurchModulesView {
   openCycles: OpenCycleView[];
   /** Null with no version in effect: then no paid Module turns on. */
   terms: ChurchModulesTermsView | null;
+  /** Billing's neutral answer: no Module may be turned on now (#1552). */
+  turnOnBlocked: boolean;
 }
 
 export interface ModuleChange {
@@ -84,8 +96,17 @@ export interface UpdateChurchModulesRequest extends ChurchModuleRequest {
 export type UpdateChurchModulesOutcome =
   | { kind: 'forbidden' }
   | { kind: 'not-switchable' }
-  /** Billing refused to turn `module` on: nothing changed. */
-  | { kind: 'refused'; module: string; reason: TurnOnRefusalReason }
+  /**
+   * Billing refused to turn `module` on: nothing changed. An overdue Bill is
+   * `MODULE_TURN_ON_BLOCKED` to a caller who may not see the Church's billing.
+   */
+  | {
+      kind: 'refused';
+      module: string;
+      reason: TurnOnRefusalReason | 'MODULE_TURN_ON_BLOCKED';
+    }
+  /** This month's Bill couldn't be issued first: nothing changed. */
+  | { kind: 'bill-not-issued'; reason: ModulesChangeRefusalReason }
   | { kind: 'applied'; view: ChurchModulesView };
 
 export interface CancelModuleTurnOffRequest extends ChurchModuleRequest {
@@ -96,7 +117,22 @@ export type CancelModuleTurnOffOutcome =
   | { kind: 'forbidden' }
   | { kind: 'not-switchable' }
   | { kind: 'not-pending' }
+  /** Billing's turn-off: never cancelled here; the words depend on the caller. */
+  | { kind: 'automatic'; maySeeBilling: boolean }
+  /** This month's Bill couldn't be issued first: the turn-off still waits. */
+  | { kind: 'bill-not-issued'; reason: ModulesChangeRefusalReason }
   | { kind: 'applied' };
+
+export interface ClearBeforeChangeInput {
+  churchId: ChurchId;
+  at: Instant;
+  tx: TransactionContext;
+}
+
+/** Billing's answer to "before this Church's Modules change", as Core keeps it. */
+export type ModulesChangeClearanceAnswer =
+  | { kind: 'cleared'; clearance: ModulesChangeClearance }
+  | { kind: 'refused'; reason: ModulesChangeRefusalReason };
 
 export interface ApplyModuleTurnOffsInput {
   churchId: ChurchId;
@@ -108,8 +144,40 @@ export interface ReadChurchModulesInput extends GetChurchModulesInput {
 }
 
 export interface FindMaxTurnOffWaitInput
-  extends Pick<UpdateChurchModulesRequest, 'logError'> {
+  extends Partial<Pick<UpdateChurchModulesRequest, 'logError'>> {
+  /** Omitted for a read outside any change. */
+  tx?: TransactionContext;
+}
+
+/**
+ * Billing's commands (spec #1552). Each runs in Billing's own transaction,
+ * which may already hold the Church lock, takes that lock and asks "before this
+ * Church's Modules change" as every change does.
+ */
+interface BillingCommandInput {
+  churchId: ChurchId;
+  /** The asking run's instant. */
+  at: Instant;
   tx: TransactionContext;
+}
+
+export type RequestLockInput = BillingCommandInput;
+
+export type UnlockInput = BillingCommandInput;
+
+export interface UnlockAnswer {
+  /** Whether any of its Modules was locked, not just waiting for the Lock. */
+  hadLock: boolean;
+}
+
+export interface TurnOffAutomaticallyInput extends BillingCommandInput {
+  /** The paid Modules to turn off. */
+  modules: readonly string[];
+}
+
+export interface AskAutomaticTurnOffsInput extends TurnOffAutomaticallyInput {
+  /** The change's clearance: the issue-first question was asked. */
+  clearance: ModulesChangeClearance;
 }
 
 export interface MayChangeModulesInput extends ChurchModuleRequest {
@@ -132,12 +200,35 @@ export interface IChurchModuleManager {
     input: CancelModuleTurnOffRequest,
   ): Promise<CancelModuleTurnOffOutcome>;
   /**
-   * Applies the Church's waiting turn-offs, in one transaction: each one whose
-   * latest time has passed, and all of them when no time block is running. Does
-   * nothing with none waiting.
+   * Applies the Church's waiting turn-offs and Locks, in one transaction: each
+   * one whose latest time has passed, and all of them when no time block is
+   * running. A due turn-off with no latest time gets it here, once: the run's
+   * time plus the longest wait. A Lock never applies over a turn-off that
+   * applies or an automatic one that waits. Does nothing with none waiting.
    */
   applyTurnOffs(input: ApplyModuleTurnOffsInput): Promise<void>;
+  /**
+   * Asks a Lock on every Module of the Church that is on, the cap counted from
+   * `at`. One locked or already waiting is left as it is.
+   */
+  requestLock(input: RequestLockInput): Promise<void>;
+  /**
+   * Clears the Lock, the waiting Lock and the automatic turn-off of every
+   * Module. A requested turn-off stays; a Module that is off stays off.
+   */
+  unlock(input: UnlockInput): Promise<UnlockAnswer>;
+  /**
+   * An automatic turn-off of each Module named that is on, applying from `at`.
+   * One with a turn-off already waiting keeps it.
+   */
+  turnOffAutomatically(input: TurnOffAutomaticallyInput): Promise<void>;
 }
+
+/** What Billing may ask of Core's Module switch (ADR-0022). */
+export type ModuleLockCommands = Pick<
+  IChurchModuleManager,
+  'requestLock' | 'unlock' | 'turnOffAutomatically'
+>;
 
 export interface DbChurchModuleManagerDependencies {
   authorityManager: IAuthorityManager;

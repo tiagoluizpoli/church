@@ -4,6 +4,7 @@ import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import type { AuthorityActor } from '@/modules/core/domain/authority/types';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 
 /**
  * The real gatekeeper over the caller Active Church resolution put on the
@@ -32,7 +33,12 @@ export function servingActor({
     userId,
     volunteerId,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: [], modulesOn: ['scheduling'] },
+    churchMembership: churchMembershipFact({
+      churchId,
+      memberId: 'member_1',
+      accessRoles: [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: [
       {
         churchId,

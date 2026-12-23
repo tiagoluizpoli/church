@@ -84,6 +84,8 @@ describe("the list price for the Church's Member Range", () => {
           module: 'scheduling',
           isOn: true,
           turningOff: null,
+          locked: false,
+          lockWaiting: false,
           listPriceReais: 50,
           ...SEEDED_TRIAL,
         },
@@ -96,6 +98,7 @@ describe("the list price for the Church's Member Range", () => {
         mayAccept: as === 'olga',
         announced: null,
       },
+      turnOnBlocked: false,
     });
   });
 

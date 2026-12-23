@@ -1,0 +1,81 @@
+import { calendarDaySchema, instantSchema } from '@lunalabs/time';
+import { z } from 'zod';
+import { withDefaultPageLimit } from '@/shared/api/dtos/page-limit.dto';
+
+/** A year of Bills a page; a page is never asked larger than four years. */
+export const BILLS_PAGE_SIZE = 12;
+export const BILLS_MAX_PAGE_SIZE = 48;
+
+const memberRangeSchema = z.object({
+  from: z.number().int(),
+  /** Null for the last Range, which has no upper boundary. */
+  upTo: z.number().int().nullable(),
+});
+
+export const billSchema = z.object({
+  id: z.uuid(),
+  /** The month's 1st, in the Church's time zone. */
+  month: calendarDaySchema,
+  issuedAt: instantSchema,
+  dueOn: calendarDaySchema,
+  totalCentavos: z.number().int(),
+  /**
+   * `open` (Em aberto), `overdue` (unpaid, past its due day), `paid`,
+   * `nothing-to-pay` (R$ 0 or forgiven) or `no-payer` (unpaid, with no
+   * Billing Profile at issue).
+   */
+  standing: z.enum(['open', 'overdue', 'paid', 'nothing-to-pay', 'no-payer']),
+  /** Why a forgiven Bill has nothing to pay; null for any other. */
+  forgivenReason: z.enum(['below_minimum', 'waived']).nullable(),
+  /** Pagar agora: unpaid, with a payable charge; never R$ 0 or forgiven. */
+  canPay: z.boolean(),
+  lines: z.array(
+    z.object({
+      module: z.string(),
+      kind: z.enum(['full', 'pro-rated']),
+      firstDay: calendarDaySchema,
+      lastDay: calendarDaySchema,
+      days: z.number().int(),
+      /** Per month, in whole reais. */
+      unitPriceReais: z.number().int(),
+      amountCentavos: z.number().int(),
+    }),
+  ),
+});
+
+export const billingResponseSchema = z.object({
+  /** This month's Bill, in the Church's time zone; null without one. */
+  currentBill: billSchema.nullable(),
+  /** Pix or boleto each month. */
+  paymentMethod: z.enum(['pix-or-boleto-monthly']),
+  /** Member Range alerts, only while a paid Module is on. */
+  alerts: z.array(
+    z.discriminatedUnion('kind', [
+      z.object({
+        kind: z.literal('approaching'),
+        /** The Range the count would move into. */
+        nextRange: memberRangeSchema,
+      }),
+      z.object({
+        kind: z.literal('crossed'),
+        memberRange: memberRangeSchema,
+        /** Last month's Range. */
+        previousRange: memberRangeSchema,
+      }),
+    ]),
+  ),
+});
+
+export const listBillsQuerystringSchema = withDefaultPageLimit({
+  querystring: z.object({
+    /** The `nextCursor` of the page before. */
+    cursor: calendarDaySchema.optional(),
+  }),
+  maxPageSize: BILLS_MAX_PAGE_SIZE,
+  pageSize: BILLS_PAGE_SIZE,
+});
+
+export const billsPageResponseSchema = z.object({
+  bills: z.array(billSchema),
+  nextCursor: calendarDaySchema.optional(),
+});

@@ -1,13 +1,24 @@
-import { compareInstants, now } from '@lunalabs/time';
+import {
+  addCalendarMonths,
+  compareInstants,
+  firstOfMonth,
+  now,
+  today,
+} from '@lunalabs/time';
 import type {
   INextBillPreviewer,
   NextBillPreviewerDependencies,
   PreviewNextBillInput,
   PreviewNextBillOutcome,
 } from '../domain/contracts/application/next-bill-previewer';
+import type { BillRepository } from '../domain/contracts/infrastructure/bill.repository';
 import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
-import { nextBillOf } from '../domain/services/bill/next-bill';
+import {
+  BILL_MONTH_TAG,
+  BillPriceMissingError,
+} from '../domain/errors/bill-price-missing-error';
+import { lockedFromOf, nextBillOf } from '../domain/services/bill/next-bill';
 import type { NextBillModule } from '../domain/services/bill/next-bill.types';
 import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
 import {
@@ -17,6 +28,7 @@ import {
 import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
+import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 
 /**
  * The next Bill for `previewNextBill`. Proposed changes are applied in memory
@@ -28,8 +40,10 @@ export class NextBillPreviewer implements INextBillPreviewer {
   private readonly churchModuleRepository: ChurchModuleRepository;
   private readonly moduleTrialRepository: ModuleTrialRepository;
   private readonly priceTableRepository: PriceTableRepository;
+  private readonly billRepository: Pick<BillRepository, 'findBilledMonth'>;
   private readonly moduleSwitchBilling: IModuleSwitchBilling;
   private readonly switchableModules: readonly string[];
+  private readonly errorReporter: ErrorReporter;
   private readonly trialDays: number;
 
   constructor({
@@ -37,16 +51,20 @@ export class NextBillPreviewer implements INextBillPreviewer {
     churchModuleRepository,
     moduleTrialRepository,
     priceTableRepository,
+    billRepository,
     moduleSwitchBilling,
     switchableModules,
+    errorReporter,
     config,
   }: NextBillPreviewerDependencies) {
     this.churchRepository = churchRepository;
     this.churchModuleRepository = churchModuleRepository;
     this.moduleTrialRepository = moduleTrialRepository;
     this.priceTableRepository = priceTableRepository;
+    this.billRepository = billRepository;
     this.moduleSwitchBilling = moduleSwitchBilling;
     this.switchableModules = switchableModules;
+    this.errorReporter = errorReporter;
     this.trialDays = config.billing.trialDays;
   }
 
@@ -70,12 +88,18 @@ export class NextBillPreviewer implements INextBillPreviewer {
       at,
     });
     const prices = await this.priceTableRepository.listPrices({ modules });
+    const thisMonth = firstOfMonth({ day: today({ instant: at, timeZone }) });
+    const billedThisMonth = await this.billRepository.findBilledMonth({
+      churchId,
+      month: thisMonth,
+    });
     const states = modules.map((module): NextBillModule => {
       const state = stored.find((row) => row.module === module);
       const trial = trials.find((row) => row.module === module);
       const isOn = state?.isOn ?? false;
       const offAppliesNotBefore = state?.turningOff?.appliesNotBefore ?? null;
       const chargeableFrom = trial?.chargeableFrom ?? null;
+      const lockedFrom = lockedFromOf({ state });
       const change = changes.find((row) => row.module === module);
       if (change?.isOn && !isOn) {
         const { trialDays } = this;
@@ -83,6 +107,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
           module,
           isOn: true,
           offAppliesNotBefore: null,
+          lockedFrom: null,
           chargeableFrom: trial
             ? chargeableFromOnTurnOn({ trial, at, timeZone })
             : trialDaysOf({ startedAt: at, timeZone, trialDays })
@@ -107,18 +132,40 @@ export class NextBillPreviewer implements INextBillPreviewer {
             isOn: false,
             offAppliesNotBefore: null,
             chargeableFrom,
+            lockedFrom: null,
           };
-        return { module, isOn, offAppliesNotBefore: earliest, chargeableFrom };
+        return {
+          module,
+          isOn,
+          offAppliesNotBefore: earliest,
+          chargeableFrom,
+          lockedFrom,
+        };
       }
-      return { module, isOn, offAppliesNotBefore, chargeableFrom };
+      // A locked Module shows no line and the note: the same calculation as the 1st's.
+      return { module, isOn, offAppliesNotBefore, chargeableFrom, lockedFrom };
     });
-    const bill = nextBillOf({
-      at,
-      timeZone,
-      memberCount,
-      modules: states,
-      prices,
-    });
-    return { kind: 'previewed', bill };
+    try {
+      const bill = nextBillOf({
+        at,
+        timeZone,
+        memberCount,
+        modules: states,
+        prices,
+        billedThisMonth,
+      });
+      return { kind: 'previewed', bill };
+    } catch (error) {
+      if (!(error instanceof BillPriceMissingError)) throw error;
+      // The previewed Bill is next month's: the Platform Operator adds its price.
+      this.errorReporter.report({
+        error,
+        churchId,
+        tags: {
+          [BILL_MONTH_TAG]: addCalendarMonths({ day: thisMonth, months: 1 }),
+        },
+      });
+      return { kind: 'price-missing' };
+    }
   }
 }

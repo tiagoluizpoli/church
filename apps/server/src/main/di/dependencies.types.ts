@@ -6,11 +6,25 @@ import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
+import type { IBillSettler } from '@/modules/billing/domain/contracts/application/bill-settler';
+import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
+import type { IBillingReader } from '@/modules/billing/domain/contracts/application/billing-reader';
+import type { IBillingStanding } from '@/modules/billing/domain/contracts/application/billing-standing';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
+import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
+import type { BillNoticeRepository } from '@/modules/billing/domain/contracts/infrastructure/bill-notice.repository';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
+import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
+import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
+import type { GraceRepository } from '@/modules/billing/domain/contracts/infrastructure/grace.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
+import type { PaymentHintRepository } from '@/modules/billing/domain/contracts/infrastructure/payment-hint.repository';
+import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
+import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contracts/infrastructure/provider-clean-up.repository';
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contracts/application/active-church-selection-manager';
@@ -48,6 +62,7 @@ import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infra
 import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
+import type { ChurchLegalDetailsRepository } from '@/modules/core/domain/contracts/infrastructure/church-legal-details.repository';
 import type { ChurchMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/church-membership.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { ChurchProgrammeRepository } from '@/modules/core/domain/contracts/infrastructure/church-programme.repository';
@@ -120,6 +135,8 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 export interface CompositionRootDependencies {
   config: AppConfig;
   db: typeof db;
+  /** The paid Modules a Church switches; a test adds a made-up second one. */
+  switchableModules: readonly string[];
   // Repositories
   eventRepository: EventRepository;
   eventTemplateRepository: EventTemplateRepository;
@@ -175,6 +192,15 @@ export interface CompositionRootDependencies {
   billingAudienceRepository: BillingAudienceRepository;
   termsRepository: TermsRepository;
   memberCountRepository: MemberCountRepository;
+  billingProfileRepository: BillingProfileRepository;
+  churchLegalDetailsRepository: ChurchLegalDetailsRepository;
+  billRepository: BillRepository;
+  chargeRepository: ChargeRepository;
+  paymentHintRepository: PaymentHintRepository;
+  pixAutomaticRepository: PixAutomaticRepository;
+  providerCleanUpRepository: ProviderCleanUpRepository;
+  graceRepository: GraceRepository;
+  billNoticeRepository: BillNoticeRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;
@@ -239,12 +265,22 @@ export interface CompositionRootDependencies {
   churchAccessManager: IChurchAccessManager;
   churchModuleManager: IChurchModuleManager;
   nextBillPreviewer: INextBillPreviewer;
+  billingReader: IBillingReader;
   /** Billing's answers to the Module switch, and its list prices. */
   moduleSwitchBilling: IModuleSwitchBilling;
   billingNotifications: IChurchNotifications<BillingNotificationRequestSchemas>;
+  billingProfileManager: IBillingProfileManager;
+  /** The one issuing step: the issue-first question and `billing.issue-bills`. */
+  billIssuer: IBillIssuer;
+  /** The overdue rule: the turn-on refusal and `getBillingStanding` (#1552). */
+  billingStanding: IBillingStanding;
+  /** The settle step: the one path that unlocks a Church (#1552). */
+  billSettler: IBillSettler;
   ownershipTransferManager: IOwnershipTransferManager;
   churchSettingsManager: IChurchSettingsManager;
   publicChurchProfileManager: IPublicChurchProfileManager;
   publicEventManager: IPublicEventManager;
   ministryMembershipManager: IMinistryMembershipManager;
+  /** The payment seam BILLING_PROVIDER selects; null when it is off. */
+  paymentProvider: PaymentProvider | null;
 }

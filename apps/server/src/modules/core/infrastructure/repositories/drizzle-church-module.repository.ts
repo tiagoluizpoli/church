@@ -1,6 +1,6 @@
 import { churchModule, identityAudit } from '@church/db';
 import { fromDate, toDate } from '@lunalabs/time';
-import { and, asc, eq, isNotNull, min, sql } from 'drizzle-orm';
+import { and, asc, eq, isNotNull, isNull, min, or, sql } from 'drizzle-orm';
 import { ChurchId } from '../../domain/branded-ids/church-id';
 import { UserId } from '../../domain/branded-ids/user-id';
 import type {
@@ -9,10 +9,13 @@ import type {
   ListChurchesTurningOffInput,
   ListChurchModulesInput,
   SaveChurchModuleInput,
+  SaveModuleLatestInput,
   SaveModuleOffInput,
+  SaveModuleStateInput,
   SaveModuleTurnOffRequestInput,
 } from '../../domain/contracts/infrastructure/church-module.repository';
 import type { ChurchModule } from '../../domain/entities/church-module';
+import { assertModulesChangeCleared } from '../../domain/services/modules/modules-change-clearance';
 import { selectModulesOn } from '../auth/drizzle-authority-actor-resolver';
 import type {
   ChurchModuleRow,
@@ -24,13 +27,24 @@ import type {
 import { getClient } from './helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
-/** Nothing waits: every state but a turn-off asked for. */
-const NOT_WAITING = {
+/** No turn-off waits; the kind goes back to its default, unread until one does. */
+const NOT_TURNING_OFF = {
   offRequestedAt: null,
   offAppliesNotBefore: null,
   offLatestAt: null,
   offRequestedById: null,
+  offKind: 'requested' as const,
 };
+
+/** Not locked, and no Lock waits. */
+const NOT_LOCKED = {
+  lockedSince: null,
+  lockRequestedAt: null,
+  lockLatestAt: null,
+};
+
+/** Nothing waits and nothing is locked: a Module turned on or off. */
+const NOTHING_WAITS = { ...NOT_TURNING_OFF, ...NOT_LOCKED };
 
 function toEntity({
   module,
@@ -39,22 +53,41 @@ function toEntity({
   offAppliesNotBefore,
   offLatestAt,
   offRequestedById,
+  offKind,
+  lockedSince,
+  lockRequestedAt,
+  lockLatestAt,
 }: ChurchModuleRow): ChurchModule {
-  // Set together: `church_module_off_waiting_check`. One the previous
-  // application asked for has no month's end to wait for.
+  // One the previous application asked for has no month's end to wait for,
+  // and the column's default kind, `requested`.
   const appliesNotBefore = offAppliesNotBefore ?? offRequestedAt;
   const turningOff =
-    offRequestedAt && offLatestAt && appliesNotBefore
+    offRequestedAt && appliesNotBefore
       ? {
+          kind: offKind,
           requestedAt: fromDate({ date: offRequestedAt }),
           appliesNotBefore: fromDate({ date: appliesNotBefore }),
-          latestAt: fromDate({ date: offLatestAt }),
+          latestAt: offLatestAt && fromDate({ date: offLatestAt }),
           requestedById: offRequestedById
             ? UserId.from(offRequestedById)
             : null,
         }
       : null;
-  return { module, isOn, turningOff };
+  // Set together: `church_module_lock_check`.
+  const lockWaiting =
+    lockRequestedAt && lockLatestAt
+      ? {
+          requestedAt: fromDate({ date: lockRequestedAt }),
+          latestAt: fromDate({ date: lockLatestAt }),
+        }
+      : null;
+  return {
+    module,
+    isOn,
+    turningOff,
+    lockedSince: lockedSince && fromDate({ date: lockedSince }),
+    lockWaiting,
+  };
 }
 
 /**
@@ -93,11 +126,22 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
     limit,
     after,
   }: ListChurchesTurningOffInput): Promise<ChurchTurningOff[]> {
-    const { churchId, offLatestAt, offRequestedAt, offAppliesNotBefore } =
-      churchModule;
-    const firstLatestAt = min(offLatestAt);
-    // One waiting for the month's end isn't locked for nothing until then.
-    const mayApply = sql`bool_or(${offAppliesNotBefore} is null or ${offAppliesNotBefore} <= ${toDate({ instant: at })})`;
+    const {
+      churchId,
+      offLatestAt,
+      offRequestedAt,
+      offAppliesNotBefore,
+      lockRequestedAt,
+      lockLatestAt,
+    } = churchModule;
+    // A turn-off no look found due yet falls due at its earliest; `least`
+    // passes over a null.
+    const firstLatestAt = min(
+      sql`least(coalesce(${offLatestAt}, ${offAppliesNotBefore}, ${offRequestedAt}), ${lockLatestAt})`,
+    );
+    // One waiting for the month's end isn't locked for nothing until then; a
+    // waiting Lock is due when asked.
+    const mayApply = sql`bool_or(${lockRequestedAt} is not null or (${offRequestedAt} is not null and (${offAppliesNotBefore} is null or ${offAppliesNotBefore} <= ${toDate({ instant: at })})))`;
     // As text: a Date would drop what the column keeps below a millisecond, and
     // the next batch would start with the last one again.
     const past =
@@ -107,7 +151,7 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
     const rows = await this.db
       .select({ churchId, firstLatestAt: sql<string>`${firstLatestAt}::text` })
       .from(churchModule)
-      .where(isNotNull(offRequestedAt))
+      .where(or(isNotNull(offRequestedAt), isNotNull(lockRequestedAt)))
       .groupBy(churchId)
       .having(and(mayApply, past))
       .orderBy(asc(firstLatestAt), asc(churchId))
@@ -119,11 +163,12 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
   }
 
   async saveOn(change: SaveChurchModuleInput): Promise<void> {
-    const { churchId, module, at, tx } = change;
+    const { churchId, module, at, clearance, tx } = change;
+    assertModulesChangeCleared({ clearance, churchId, tx });
     const on = {
       isOn: true,
       changedAt: toDate({ instant: at }),
-      ...NOT_WAITING,
+      ...NOTHING_WAITS,
     };
     await getClient({ db: this.db, tx })
       .insert(churchModule)
@@ -140,7 +185,7 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
     const changedAt = toDate({ instant: change.at });
     await this.write({
       change,
-      values: { isOn: false, changedAt, ...NOT_WAITING },
+      values: { isOn: false, changedAt, ...NOTHING_WAITS },
     });
     if (!actorId) return;
     await this.writeAudit({
@@ -160,24 +205,100 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
       values: {
         offRequestedAt: toDate({ instant: at }),
         offAppliesNotBefore: toDate({ instant: appliesNotBefore }),
-        offLatestAt: toDate({ instant: latestAt }),
+        offLatestAt: latestAt && toDate({ instant: latestAt }),
         offRequestedById: actorId,
+        offKind: 'requested',
       },
     });
     const action = 'module_turn_off_requested';
-    const facts = { appliesNotBefore, latestAt };
+    const facts = { appliesNotBefore, ...(latestAt && { latestAt }) };
     await this.writeAudit({ change, action, facts });
   }
 
   async saveTurnOffCancellation(change: SaveChurchModuleInput): Promise<void> {
-    await this.write({ change, values: NOT_WAITING });
+    await this.write({ change, values: NOT_TURNING_OFF });
     await this.writeAudit({ change, action: 'module_turn_off_cancelled' });
   }
 
+  async saveTurnOffLatest({
+    latestAt,
+    ...change
+  }: SaveModuleLatestInput): Promise<void> {
+    await this.write({
+      change,
+      values: { offLatestAt: toDate({ instant: latestAt }) },
+      when: and(
+        isNotNull(churchModule.offRequestedAt),
+        isNull(churchModule.offLatestAt),
+      ),
+    });
+  }
+
+  async saveAutomaticTurnOffRequest({
+    latestAt,
+    ...change
+  }: SaveModuleLatestInput): Promise<void> {
+    const at = toDate({ instant: change.at });
+    await this.write({
+      change,
+      values: {
+        offRequestedAt: at,
+        offAppliesNotBefore: at,
+        offLatestAt: toDate({ instant: latestAt }),
+        offRequestedById: null,
+        offKind: 'automatic',
+      },
+      when: and(
+        eq(churchModule.isOn, true),
+        isNull(churchModule.offRequestedAt),
+      ),
+    });
+  }
+
+  async saveLockRequest({
+    latestAt,
+    ...change
+  }: SaveModuleLatestInput): Promise<void> {
+    await this.write({
+      change,
+      values: {
+        lockRequestedAt: toDate({ instant: change.at }),
+        lockLatestAt: toDate({ instant: latestAt }),
+      },
+      when: and(
+        eq(churchModule.isOn, true),
+        isNull(churchModule.lockedSince),
+        isNull(churchModule.lockRequestedAt),
+      ),
+    });
+  }
+
+  async saveLocked(change: SaveModuleStateInput): Promise<void> {
+    await this.write({
+      change,
+      values: {
+        ...NOT_LOCKED,
+        lockedSince: toDate({ instant: change.at }),
+      },
+      when: eq(churchModule.isOn, true),
+    });
+  }
+
+  async saveUnlocked(change: SaveModuleStateInput): Promise<void> {
+    await this.write({ change, values: NOT_LOCKED });
+    await this.write({
+      change,
+      values: NOT_TURNING_OFF,
+      when: eq(churchModule.offKind, 'automatic'),
+    });
+  }
+
   private async write({
-    change: { churchId, module, tx },
+    change: { churchId, module, clearance, tx },
     values,
+    when,
   }: WriteChurchModuleInput): Promise<void> {
+    assertModulesChangeCleared({ clearance, churchId, tx });
     await getClient({ db: this.db, tx })
       .update(churchModule)
       .set(values)
@@ -185,6 +306,7 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
         and(
           eq(churchModule.churchId, churchId),
           eq(churchModule.module, module),
+          when,
         ),
       );
   }

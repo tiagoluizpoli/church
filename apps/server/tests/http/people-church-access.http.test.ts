@@ -23,7 +23,9 @@ import {
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
 import { PeopleController } from '@/modules/core/api/controllers/people-controller';
+import { callerCapabilitiesSchema } from '@/modules/core/api/dtos/caller-capabilities.dto';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbChurchAccessManager } from '@/modules/core/application/db-church-access-manager';
 import { DbPeopleListManager } from '@/modules/core/application/db-people-list-manager';
@@ -112,10 +114,22 @@ beforeAll(async () => {
       people: { pageSize: 20, maxPageSize: 50, answersMaxPageSize: 200 },
     },
   });
+  // Where a Finance-only holder, who opens no person page, learns their own id.
+  const capabilities = new CallerCapabilitiesController({
+    activeChurchResolver: activeChurchResolver as never,
+    sessionGateway: testSessionGateway(),
+    authorityGuard: new AuthorityGuard({ manager: authorityManager }),
+    responseSchema: callerCapabilitiesSchema({
+      permissions: permissionCatalog.permissions,
+    }),
+  });
   await app.register(
     async (instance) => {
       instance.register(controller.registerRoutes.bind(controller), {
         prefix: controller.prefix,
+      });
+      instance.register(capabilities.registerRoutes.bind(capabilities), {
+        prefix: capabilities.prefix,
       });
     },
     { prefix: '/api/v1' },
@@ -1029,6 +1043,47 @@ describe('giving, taking away and dropping an Access Role', () => {
       expect(await audits()).toMatchObject([
         { actorId: as, subjectId: as, action: 'access_role_revoked' },
       ]);
+    });
+
+    it("lets a Finance-only holder drop Financeiro by the id their capabilities name, and the Owner's People list loses the badge", async () => {
+      const capabilitiesOf = async (as: string) =>
+        (
+          await app.inject({
+            method: 'GET',
+            url: '/api/v1/caller-capabilities',
+            ...headersOf({ as, target: '' }),
+          })
+        ).json();
+      const billing = (answer: { rules: { held: { permission: string }[] } }) =>
+        answer.rules.held
+          .map(({ permission }) => permission)
+          .filter((permission) => permission.startsWith('billing:'));
+      const before = await capabilitiesOf('fin');
+      expect(before.memberId).toBe(memberId('fin'));
+      expect(billing(before).sort()).toEqual([
+        'billing:bills.change',
+        'billing:bills.view',
+      ]);
+
+      const res = await revoke({
+        as: 'fin',
+        target: before.memberId,
+        role: 'finance',
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json().changed).toBe(true);
+      expect(billing(await capabilitiesOf('fin'))).toEqual([]);
+      const people = await app.inject({
+        method: 'GET',
+        url: '/api/v1/people',
+        ...headersOf({ as: 'olga', target: '' }),
+      });
+      expect(
+        people
+          .json()
+          .items.find(({ id }: { id: string }) => id === memberId('fin')),
+      ).toMatchObject({ isFinance: false });
     });
 
     it('never lets the Owner drop Owner', async () => {

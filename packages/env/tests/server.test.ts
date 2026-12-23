@@ -234,3 +234,28 @@ describe('server env: elapsed Cycle poll', () => {
     ).toContain('ELAPSED_CYCLE_POLL_INTERVAL_MS');
   });
 });
+
+describe('server env: billing provider', () => {
+  it('leaves BILLING_PROVIDER unset for the startup selection to decide', async () => {
+    const env = await parse({});
+    expect(env.BILLING_PROVIDER).toBeUndefined();
+    expect(env.ASAAS_API_KEY).toBeUndefined();
+    expect(env.ASAAS_WEBHOOK_TOKEN).toBeUndefined();
+  });
+
+  it.each([
+    'off',
+    'fake',
+    'asaas',
+  ])('accepts BILLING_PROVIDER=%s', async (provider) => {
+    expect((await parse({ BILLING_PROVIDER: provider })).BILLING_PROVIDER).toBe(
+      provider,
+    );
+  });
+
+  it('rejects an unknown BILLING_PROVIDER', async () => {
+    expect(await invalidIssues({ BILLING_PROVIDER: 'stripe' })).toContain(
+      'BILLING_PROVIDER',
+    );
+  });
+});

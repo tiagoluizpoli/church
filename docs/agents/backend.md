@@ -163,13 +163,29 @@ on (`churchMembership.modulesOn`).
   filters and the rules in the capabilities answer, and refuses `MODULE_OFF`
   after the Church Membership checks and before the permission and the record.
   Roles and grants are never touched.
+- A locked Module (spec #1552, `locked_since`) is on and read-only. The same
+  gate, after `MODULE_OFF`, refuses each of its `change` permissions as
+  `MODULE_LOCKED` (the declaration's `kind`) and leaves them out of access;
+  its `read` permissions stay. Every `is_on` reader treats it as on: never
+  read `locked_since` to hide anything. The caller's lock facts
+  (`modulesLocked`, `modulesLockWaiting`) are read in the same membership
+  statement; the capabilities answer sends them as `moduleLocks`.
+- Three Scheduling places read `locked_since` to refuse or drop, never to
+  hide: `guardOpen` refuses `openCycle` with `MODULE_LOCKED` (read inside
+  Open's transaction; Open's advisory lock does not exclude the Lock's Church
+  row lock, so an Open already past the guard finishes); an archive with a
+  Configuração padrão use answers 409 `SCHEDULING_READ_ONLY` with every
+  blocker and removes nothing; and `KINDS_DROPPED_WHILE_LOCKED` names the
+  Notification kinds that need the Module on and unlocked when sent. Every
+  other kind needs it on, locked or not.
 - Every guard in `api/auth/permission-access.ts` answers 403 `MODULE_OFF`
-  through `refusalOf`, also where it would answer 404. An application class
-  that turns a refusal into an error of its own passes `MODULE_OFF` on as
-  `ModuleOffError`.
+  through `refusalOf`, also where it would answer 404, and `MODULE_LOCKED`
+  the same way. An application class that turns a refusal into an error of its
+  own passes them on as `ModuleOffError` and `ModuleLockedError`.
 - The capabilities answer lists the Modules that are on (`modulesOn`), so the
   browser can tell "off" from "not yours".
-- `DbChurchModuleManager` is the only writer after `createChurch`. Every change
+- `DbChurchModuleManager` is the only writer after `createChurch`, through the
+  repository's cleared saves. Every change
   takes the Church lock first (`ChurchAccessRepository.lockChurch`) and decides
   from what it reads after it: the state, the caller's permission and the time.
   Each writes its one `identity_audit` row in the same transaction, except a
@@ -178,7 +194,16 @@ on (`churchMembership.modulesOn`).
   turn-off that waits.
 - A turn-off waits while a time block of the Church is running, at most
   [the platform's longest wait](../operations/module-turn-off.md); the timed job
-  `modules.apply-turn-offs` applies it.
+  `modules.apply-turn-offs` applies it. Its latest time is set once, by whoever
+  first finds it due (the request, Billing's command, or the job's first due
+  run, with a conditional write under the Church lock), and never moved.
+- Billing drives a Lock and an automatic turn-off through Core's commands
+  (`ModuleLockCommands`: `requestLock`, `unlock`, `turnOffAutomatically`),
+  in Billing's own transaction, which may already hold the Church lock. They
+  write through the repository with a clearance and no actor, so no audit row.
+  The job applies a waiting Lock as it applies a turn-off, never over one, and
+  tells Billing once per change (`onTurnOffApplied` with its kind,
+  `onLockApplied`). An automatic turn-off clears the Lock when it applies.
 - The switch asks Billing through `IModuleSwitchBilling`, which Billing
   implements (`BillingModuleSwitch`) and the composition root injects; Core
   imports nothing from Billing. Every question is asked under the Church lock,
@@ -189,6 +214,20 @@ on (`churchMembership.modulesOn`).
   asks again with the request's time) and `onTurnedOn` (after the Module is
   written on; a failure undoes the turn-on). Billing's first answers are yes,
   now and nothing.
+- **Issue first ([ADR-0029](../adr/0029-a-bill-is-issued-before-any-change-to-a-churchs-modules.md)).**
+  Before any write to a Church's Modules (a turn-on, a turn-off asked for,
+  cancelled or applied), the manager asks `beforeModulesChange` once per
+  request, under the lock and before `mayTurnOn`. Billing issues the missing
+  Bill of the month that has started and answers ready, or not ready with
+  `BILL_PRICE_MISSING`; then nothing is written and the route answers 409 (the
+  job leaves the turn-off waiting). Only on ready does
+  `DbChurchModuleManager.clearBeforeChange` mint a `ModulesChangeClearance`,
+  and every save of `ChurchModuleRepository` needs it, for the same Church and
+  transaction. `bun run validate:module-writes` refuses a write of
+  `church_module` anywhere else, a change of the Church's time zone, and a
+  clearance minted anywhere else. A new path that changes Modules goes through
+  the manager. The job `billing.issue-bills` runs the same issuing step for
+  every Church, whatever its Modules' state, like every billing job.
 - `RunningTimeBlockReader` (`IRunningTimeBlockReader`) answers whether any block
   of a Church runs at an instant, for whoever asks. A Module that Ministries
   serve names itself on `IServedModule.module` and answers their Prep and

@@ -3,9 +3,11 @@ import type {
   churchModule,
   identityAudit,
 } from '@church/db';
+import type { SQL } from 'drizzle-orm';
 import type {
   SaveChurchModuleInput,
   SaveModuleOffInput,
+  SaveModuleStateInput,
 } from '../../domain/contracts/infrastructure/church-module.repository';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -18,8 +20,10 @@ export type ChurchModuleRow = typeof churchModule.$inferSelect;
 export type ModuleOnRow = Pick<ChurchModuleRow, 'module'>;
 
 export interface WriteChurchModuleInput {
-  change: SaveModuleOffInput;
+  change: SaveModuleOffInput | SaveModuleStateInput;
   values: Partial<ChurchModuleRow>;
+  /** Writes only a row that also meets this; none written is no error. */
+  when?: SQL;
 }
 
 export interface WriteChurchModuleAuditInput {

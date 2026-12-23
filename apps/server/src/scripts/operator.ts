@@ -18,8 +18,21 @@ import {
   type ProvisionChurchResult,
   provisionChurch,
 } from './provision-church';
+import { registerPaymentWebhook } from './register-payment-webhook';
 import { setPrice } from './set-price';
+import { SIMULATED_PAYMENT_EVENTS, simulatePayment } from './simulate-payment';
+import {
+  buildAsaasClient,
+  buildFakePaymentProvider,
+  selectBillingProvider,
+} from '@/main/di/billing-provider';
+import type { BillingProviderSetting } from '@/main/di/billing-provider.types';
+import { PaymentHintRecorder } from '@/modules/billing/application/payment-hint-recorder';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
+import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
+import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
+import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
+import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 
@@ -34,6 +47,8 @@ const USAGE = [
   '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>] --reason <why>',
   '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant> --reason <why>',
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant> --reason <why>',
+  `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}> [--paid-on <yyyy-MM-dd> with confirm] [--on <yyyy-MM-dd> with refund]`,
+  '  operator register-payment-webhook --environment <env> --base-url <https server address> --alert-email <email>',
   '',
   'Run setup-identity first: every other command refuses until it has run.',
   `--reason: why, up to ${REASON_MAX_LENGTH} characters, kept for good. Never a name, CPF, CNPJ or contact.`,
@@ -46,6 +61,31 @@ export interface RunOperatorCommandInput {
   connected: ConnectedEnvironment;
   /** The price and Terms commands: they write and queue their Notifications together. */
   billing: IBillingAnnouncements;
+  /** The BILLING_PROVIDER this process runs with; simulate-payment needs the fake. Unset is not the fake. */
+  paymentProvider?: OperatorPaymentProvider;
+  /** Set only when BILLING_PROVIDER=asaas; unset refuses register-payment-webhook. */
+  asaas?: OperatorAsaas;
+}
+
+export type OperatorPaymentProvider =
+  | OperatorPaymentProviderWithoutFake
+  | OperatorPaymentProviderFake;
+
+export interface OperatorPaymentProviderWithoutFake {
+  provider: Exclude<BillingProviderSetting, 'fake'>;
+}
+
+export interface OperatorPaymentProviderFake {
+  provider: 'fake';
+  fake: FakePaymentProvider;
+  /** Stores the fake event's hint, as the webhook route would. */
+  recorder: IPaymentHintRecorder;
+}
+
+/** BILLING_PROVIDER=asaas with its secrets: register-payment-webhook needs it. */
+export interface OperatorAsaas {
+  client: AsaasApi;
+  webhookToken: string;
 }
 
 interface ParseFlagsInput {
@@ -130,6 +170,8 @@ export async function runOperatorCommand({
   argv,
   connected,
   billing,
+  paymentProvider,
+  asaas,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
   const [command, ...rest] = argv;
   const flags = parseFlags({ argv: rest });
@@ -207,6 +249,56 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'simulate-payment') {
+    const [requested, church, month, event] = requireFlags({
+      flags,
+      names: ['environment', 'church', 'month', 'event'],
+    }) as [string, string, string, string];
+    assertTarget({ requested, connected });
+    if (paymentProvider?.provider !== 'fake') {
+      throw new Error(
+        `simulate-payment runs only with BILLING_PROVIDER=fake, not ${paymentProvider?.provider ?? 'unset'}.`,
+      );
+    }
+    const { chargeId, event: emitted } = await simulatePayment({
+      db,
+      fake: paymentProvider.fake,
+      recorder: paymentProvider.recorder,
+      church,
+      month,
+      event,
+      paidOn: flags.get('paid-on'),
+      on: flags.get('on'),
+    });
+    console.log(
+      `Simulated ${event} on charge ${chargeId}: event ${emitted.eventId} (${emitted.type}), its hint stored for billing.process-payment-events.`,
+    );
+    return undefined;
+  }
+
+  if (command === 'register-payment-webhook') {
+    const [requested, baseUrl, alertEmail] = requireFlags({
+      flags,
+      names: ['environment', 'base-url', 'alert-email'],
+    }) as [string, string, string];
+    assertTarget({ requested, connected });
+    if (!asaas) {
+      throw new Error(
+        'register-payment-webhook runs only with BILLING_PROVIDER=asaas and its secrets.',
+      );
+    }
+    const webhook = await registerPaymentWebhook({
+      client: asaas.client,
+      webhookToken: asaas.webhookToken,
+      baseUrl,
+      alertEmail,
+    });
+    console.log(
+      `Payment webhook ${webhook.id} registered for ${webhook.url} (${webhook.sendType}).`,
+    );
+    return undefined;
+  }
+
   throw new Error(`Unknown command "${command ?? ''}".\n${USAGE}`);
 }
 
@@ -232,6 +324,7 @@ async function ensurePlatformOperatorExisting({
 if (import.meta.main) {
   const { env } = await import('@church/env/server');
   const db = createDb();
+  const argv = process.argv.slice(2);
   const objectStorage = new S3ObjectStorage({
     endpoint: env.S3_ENDPOINT,
     region: env.S3_REGION,
@@ -247,19 +340,61 @@ if (import.meta.main) {
       objectStorage,
     }),
   });
+  // Only simulate-payment needs it: the other commands run whatever it is set to.
+  let paymentProvider: OperatorPaymentProvider | undefined;
+  if (argv[0] === 'simulate-payment') {
+    const { provider } = selectBillingProvider({
+      setting: env.BILLING_PROVIDER,
+      environment: env.CHURCH_ENVIRONMENT,
+      asaas: {
+        apiKey: env.ASAAS_API_KEY,
+        webhookToken: env.ASAAS_WEBHOOK_TOKEN,
+      },
+    });
+    if (provider === 'fake') {
+      const fake = buildFakePaymentProvider({ database: db });
+      const recorder = new PaymentHintRecorder({
+        paymentProvider: fake,
+        paymentHintRepository: new DrizzlePaymentHintRepository({ db }),
+      });
+      paymentProvider = { provider, fake, recorder };
+    } else {
+      paymentProvider = { provider };
+    }
+  }
+  let asaas: OperatorAsaas | undefined;
+  if (argv[0] === 'register-payment-webhook') {
+    const choice = selectBillingProvider({
+      setting: env.BILLING_PROVIDER,
+      environment: env.CHURCH_ENVIRONMENT,
+      asaas: {
+        apiKey: env.ASAAS_API_KEY,
+        webhookToken: env.ASAAS_WEBHOOK_TOKEN,
+      },
+    });
+    asaas =
+      choice.provider === 'asaas'
+        ? {
+            client: buildAsaasClient(choice),
+            webhookToken: choice.webhookToken,
+          }
+        : undefined;
+  }
   db.execute<{ database: string; role: string }>(
     sql.raw(CONNECTED_IDENTITY_QUERY),
   )
     .then(({ rows: [identity] }) =>
       runOperatorCommand({
         db,
-        argv: process.argv.slice(2),
+        argv,
         billing,
         connected: {
           environment: env.CHURCH_ENVIRONMENT,
           database: identity?.database ?? '',
           role: identity?.role ?? '',
         },
+        paymentProvider,
+        asaas,
       }),
     )
     .then(() => process.exit(0))

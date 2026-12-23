@@ -9,6 +9,7 @@ import type {
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 
 /** Volunteer Scheduling on, as in every new Church. */
 const SCHEDULING_ON = ['scheduling'];
@@ -22,11 +23,12 @@ function adminActor(): AuthorityActor {
     userId,
     volunteerId: null,
     activeChurchId: churchId,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId,
+      memberId: 'member_1',
       accessRoles: ['admin'],
       modulesOn: ['scheduling'],
-    },
+    }),
     ministryMemberships: [],
   };
 }
@@ -36,7 +38,12 @@ function memberActor(): AuthorityActor {
     userId,
     volunteerId: null,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: [], modulesOn: ['scheduling'] },
+    churchMembership: churchMembershipFact({
+      churchId,
+      memberId: 'member_1',
+      accessRoles: [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: [],
   };
 }
@@ -46,7 +53,12 @@ function ministryLeaderActor(): AuthorityActor {
     userId,
     volunteerId: 'vol_1' as never,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: [], modulesOn: ['scheduling'] },
+    churchMembership: churchMembershipFact({
+      churchId,
+      memberId: 'member_1',
+      accessRoles: [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: [
       {
         churchId,
@@ -399,11 +411,12 @@ describe('DbAuthorityManager', () => {
       const access = await manager.resolveAccess({ churchId, userId });
       return access.conditionsFor({ permission: 'core:people.view' });
     };
-    const stale = {
+    const stale = churchMembershipFact({
       churchId: otherChurchId,
+      memberId: 'member_1',
       accessRoles: ['admin'],
       modulesOn: ['scheduling'],
-    };
+    });
 
     expect(await heldBy(adminActor())).toEqual([{ churchId }]);
     expect(await heldBy(ministryLeaderActor())).toEqual([
@@ -491,11 +504,12 @@ describe('DbAuthorityManager', () => {
     const leader = ministryLeaderActor();
     actorRepository.resolveActor.mockResolvedValue({
       ...leader,
-      churchMembership: {
+      churchMembership: churchMembershipFact({
         churchId,
+        memberId: 'mem_1',
         accessRoles: ['admin'],
         modulesOn: ['scheduling'],
-      },
+      }),
       ministryMemberships: [
         ...leader.ministryMemberships,
         ...leader.ministryMemberships,
@@ -512,7 +526,14 @@ describe('DbAuthorityManager', () => {
       churchId,
       userId,
     });
-    expect(capabilities).toEqual({ churchId, modulesOn: SCHEDULING_ON });
+    expect(capabilities).toEqual({
+      churchId,
+      memberId: 'mem_1',
+      modulesOn: SCHEDULING_ON,
+      moduleLocks: [
+        { module: 'scheduling', locked: false, lockWaiting: false },
+      ],
+    });
     expect(namesIn(rules)).toEqual({
       held: [ADMIN_STATED, ...CORE_GRANTS],
       own: [...MEMBER_OWN, 'core:own-dashboard.view'],
@@ -580,16 +601,23 @@ describe('DbAuthorityManager', () => {
       ...overrides,
     });
     const cases: Array<
-      [string, Partial<AuthorityActor>, RuleNames, readonly string[]]
+      [
+        string,
+        Partial<AuthorityActor>,
+        RuleNames,
+        readonly string[],
+        string | null,
+      ]
     > = [
       [
         'admin who serves (no leadership) keeps serving',
         {
-          churchMembership: {
+          churchMembership: churchMembershipFact({
             churchId,
+            memberId: 'member_1',
             accessRoles: ['admin'],
             modulesOn: ['scheduling'],
-          },
+          }),
           volunteerId,
           ministryMemberships: [membership({ ministryId: servedId })],
         },
@@ -598,6 +626,7 @@ describe('DbAuthorityManager', () => {
           own: [...MEMBER_OWN, 'core:own-dashboard.view'],
         },
         SCHEDULING_ON,
+        'member_1',
       ],
       [
         'leader with Roles',
@@ -615,18 +644,21 @@ describe('DbAuthorityManager', () => {
           own: [...MEMBER_OWN, 'core:own-dashboard.view'],
         },
         SCHEDULING_ON,
+        'member_1',
       ],
       [
         'Volunteer only',
         { volunteerId, ministryMemberships: [membership()] },
         { held: [], own: [...MEMBER_OWN, 'core:own-dashboard.view'] },
         SCHEDULING_ON,
+        'member_1',
       ],
       [
         'orphan Volunteer profile (no active Ministry Membership)',
         { volunteerId, ministryMemberships: [] },
         { held: [], own: MEMBER_OWN },
         SCHEDULING_ON,
+        'member_1',
       ],
       [
         'Ministry Membership from another Church is excluded',
@@ -638,6 +670,7 @@ describe('DbAuthorityManager', () => {
         },
         { held: [], own: MEMBER_OWN },
         SCHEDULING_ON,
+        'member_1',
       ],
       [
         'missing Church Membership grants nothing',
@@ -648,24 +681,29 @@ describe('DbAuthorityManager', () => {
         },
         NOTHING,
         [],
+        null,
       ],
       [
         'stale Church Membership grants nothing',
         {
-          churchMembership: {
+          churchMembership: churchMembershipFact({
             churchId: otherChurchId,
+            memberId: 'member_1',
             accessRoles: ['admin'],
             modulesOn: ['scheduling'],
-          },
+          }),
           volunteerId,
           ministryMemberships: [membership({ accessLevel: 'leader' })],
         },
         NOTHING,
         [],
+        null,
       ],
     ];
 
-    it.each(cases)('%s', async (_name, actor, ruleNames, modulesOn) => {
+    it.each(
+      cases,
+    )('%s', async (_name, actor, ruleNames, modulesOn, memberId) => {
       actorRepository.resolveActor.mockResolvedValue({
         ...memberActor(),
         ...actor,
@@ -673,9 +711,48 @@ describe('DbAuthorityManager', () => {
       ministryRepository.getById.mockResolvedValue({ name: 'Worship' });
       const { rules, ...capabilities } =
         await createManager().resolveCallerCapabilities({ churchId, userId });
-      expect(capabilities).toEqual({ churchId, modulesOn });
+      expect(capabilities).toEqual({
+        churchId,
+        memberId,
+        modulesOn,
+        // Nothing in these rows is locked: each Module that is on reads as unlocked.
+        moduleLocks: modulesOn.map((module) => ({
+          module,
+          locked: false,
+          lockWaiting: false,
+        })),
+      });
       expect(namesIn(rules)).toEqual(ruleNames);
       expect(rules.scopeId).toBe(churchId);
+    });
+
+    it("names the caller's own Church Member id, and none from a membership of another Church", async () => {
+      const manager = createManager();
+      const own = churchMembershipFact({
+        churchId,
+        accessRoles: [],
+        memberId: 'mem_1',
+        modulesOn: [],
+      });
+      actorRepository.resolveActor.mockResolvedValueOnce({
+        ...memberActor(),
+        churchMembership: own,
+      });
+      const mine = await manager.resolveCallerCapabilities({
+        churchId,
+        userId,
+      });
+      expect(mine.memberId).toBe('mem_1');
+
+      actorRepository.resolveActor.mockResolvedValueOnce({
+        ...memberActor(),
+        churchMembership: { ...own, churchId: 'church_other' as never },
+      });
+      const stale = await manager.resolveCallerCapabilities({
+        churchId,
+        userId,
+      });
+      expect(stale.memberId).toBeNull();
     });
   });
 
@@ -711,11 +788,12 @@ describe('DbAuthorityManager', () => {
     actorRepository.resolveActor.mockResolvedValueOnce({
       ...ministryLeaderActor(),
       activeChurchId: otherChurchId,
-      churchMembership: {
+      churchMembership: churchMembershipFact({
         churchId: otherChurchId,
+        memberId: 'member_1',
         accessRoles: [],
         modulesOn: ['scheduling'],
-      },
+      }),
     });
     await expect(
       manager.decidePermission({

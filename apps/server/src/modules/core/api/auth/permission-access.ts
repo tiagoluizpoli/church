@@ -2,9 +2,10 @@
  * The permission guards every Module's controllers share. Each one is an assertion: it
  * returns when the caller may go on and throws a `RefusalError` the global error
  * handler answers. The order is fixed here: 403 `MODULE_OFF` to any member
- * when the permission's Module is off in the Active Church, before the
- * permission and the record are looked at, also where the route would answer
- * 404; then 403 when the caller holds the permission nowhere, then 404 for an
+ * when the permission's Module is off in the Active Church, then 403
+ * `MODULE_LOCKED` for a `change` permission of a Module that is locked there,
+ * before the permission and the record are looked at, also where the route
+ * would answer 404; then 403 when the caller holds the permission nowhere, then 404 for an
  * object they may not reach, indistinguishable from a missing one.
  */
 import type { MinistryId } from '../../domain/branded-ids/ministry-id';
@@ -29,13 +30,17 @@ import type {
 } from './permission-access.types';
 import { RefusalError } from '@/shared/api/utils/refusal-error';
 
-/** What a refused decision answers: `MODULE_OFF` whatever the route would say. */
+/**
+ * What a refused decision answers: `MODULE_OFF` or `MODULE_LOCKED` whatever the
+ * route would say.
+ */
 export function refusalOf({
   decision,
   otherwise,
 }: RefusalOfInput): RefusalError {
-  const moduleOff = !decision.allowed && decision.reason === 'MODULE_OFF';
-  return new RefusalError({ code: moduleOff ? 'MODULE_OFF' : otherwise });
+  const reason = decision.allowed ? null : decision.reason;
+  const isModuleState = reason === 'MODULE_OFF' || reason === 'MODULE_LOCKED';
+  return new RefusalError({ code: isModuleState ? reason : otherwise });
 }
 
 /** 403 for a caller who may not do this to this record. */

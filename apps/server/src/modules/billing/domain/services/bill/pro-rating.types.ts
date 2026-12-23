@@ -5,10 +5,12 @@ export interface ProRateInput {
   priceReais: number;
   /** The day it costs money from: it is charged too. */
   from: CalendarDay;
+  /** The last day charged, in `from`'s month; absent, the month's last day. */
+  through?: CalendarDay;
 }
 
 export interface ProRated {
-  /** From `from` to the month's last day, both included. */
+  /** From `from` to `through` or the month's last day, both included. */
   days: number;
   amountCentavos: number;
 }

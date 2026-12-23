@@ -510,12 +510,14 @@ describe('builder eligibility contract', () => {
         volunteerName: 'Free Volunteer',
         qualifiedRoleIds: [seed.targetRoleId],
         ministryAccessLevel: 'volunteer',
+        photoUrl: null,
       },
       {
         volunteerId: seed.doubleBookedVolunteerId,
         volunteerName: 'Double Booked',
         qualifiedRoleIds: [seed.targetRoleId],
         ministryAccessLevel: 'volunteer',
+        photoUrl: null,
       },
     ]);
     for (const shiftId of [seed.targetShiftId, laterShift.id]) {

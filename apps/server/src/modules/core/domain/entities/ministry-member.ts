@@ -55,6 +55,8 @@ export interface MinistryCandidate {
   isSelf: boolean;
   /** Holds an active Volunteer profile in another Church, which is never named. */
   volunteersInAnotherChurch: boolean;
+  /** The Account photo's address; null without one. */
+  photoUrl: string | null;
 }
 
 export interface MinistryCandidatesPage {

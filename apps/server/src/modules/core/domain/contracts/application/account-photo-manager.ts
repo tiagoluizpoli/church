@@ -45,10 +45,6 @@ export interface SavePhotoKeyInput extends AccountPhotoOwnerInput {
   key: string | null;
 }
 
-export interface PhotoUrlInput extends AccountPhotoOwnerInput {
-  key: string | null;
-}
-
 export interface RemovePhotoFileInput extends AccountPhotoOwnerInput {
   key: string;
   after: AccountPhotoRemovalFailure['after'];

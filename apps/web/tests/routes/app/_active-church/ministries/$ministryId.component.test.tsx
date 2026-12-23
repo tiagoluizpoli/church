@@ -3,13 +3,14 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { invitationListQueryKey } from '@/features/core/invitations/invitation-queries';
 import type { GetCallerCapabilities200 } from '@/infrastructure/api/churchAPI.schemas';
 import { DEFAULT_CHURCH_ID } from '@/tests/setup/active-church';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
+import { BROKEN_IMAGE, stubImages } from '@/tests/setup/stub-images';
 
 const getCallerCapabilities = vi.fn();
 const listMinistries = vi.fn();
@@ -220,6 +221,7 @@ interface CandidateRow {
   email: string;
   isSelf: boolean;
   volunteersInAnotherChurch: boolean;
+  photoUrl: string | null;
 }
 
 function candidate(
@@ -229,6 +231,7 @@ function candidate(
     email: `${overrides.id}@church.test`,
     isSelf: false,
     volunteersInAnotherChurch: false,
+    photoUrl: null,
     ...overrides,
   };
 }
@@ -1507,6 +1510,93 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
 
   beforeEach(() => {
     listMinistryRoles.mockResolvedValue({ roles: ROLES });
+  });
+
+  it('shows each candidate’s photo in the list, and initials without one or when it fails', async () => {
+    stubImages();
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    asAdmin();
+    listMinistryAddCandidates.mockResolvedValue(
+      candidatesPage({
+        items: [
+          candidate({
+            id: 'm-carla',
+            name: 'Carla Dias',
+            photoUrl: 'https://storage.test/carla.webp',
+          }),
+          candidate({ id: 'm-eva', name: 'Eva Faria' }),
+          candidate({
+            id: 'm-gil',
+            name: 'Gil Horta',
+            photoUrl: `https://storage.test/${BROKEN_IMAGE}.webp`,
+          }),
+        ],
+      }),
+    );
+    const { dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    const rowOf = (name: RegExp) =>
+      within(list).getByRole('radio', { name }).closest('label') as HTMLElement;
+
+    await waitFor(() =>
+      expect(rowOf(/Carla Dias/).querySelector('img')).toHaveAttribute(
+        'src',
+        'https://storage.test/carla.webp',
+      ),
+    );
+    expect(rowOf(/Carla Dias/).querySelector('img')).toHaveAttribute('alt', '');
+    expect(
+      rowOf(/Carla Dias/).querySelector('[data-slot="avatar"]'),
+    ).toHaveClass('rounded-full');
+    expect(within(rowOf(/Carla Dias/)).queryByText('CD')).toBeNull();
+    for (const [name, initials] of [
+      [/Eva Faria/, 'EF'],
+      [/Gil Horta/, 'GH'],
+    ] as const) {
+      expect(within(rowOf(name)).getByText(initials)).toBeInTheDocument();
+      expect(rowOf(name).querySelector('img')).toBeNull();
+    }
+  });
+
+  it('keeps the picked person’s photo on the phone card', async () => {
+    stubImages();
+    const desktop = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      ...desktop(query),
+      matches: false,
+    })) as typeof window.matchMedia;
+    onTestFinished(() => {
+      window.matchMedia = desktop;
+      vi.unstubAllGlobals();
+    });
+    asAdmin();
+    listMinistryAddCandidates.mockResolvedValue(
+      candidatesPage({
+        items: [
+          candidate({
+            id: 'm-carla',
+            name: 'Carla Dias',
+            photoUrl: 'https://storage.test/carla.webp',
+          }),
+        ],
+      }),
+    );
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+
+    // The list gave way to the card, so this image is the card's own.
+    expect(list).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(dialog.querySelector('img')).toHaveAttribute(
+        'src',
+        'https://storage.test/carla.webp',
+      ),
+    );
+    expect(dialog.querySelector('img')).toHaveAttribute('alt', '');
   });
 
   it('adds a picked Church Member at volunteer level with a Role, then refreshes the list and counts', async () => {

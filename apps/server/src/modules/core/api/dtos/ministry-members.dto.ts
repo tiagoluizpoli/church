@@ -129,6 +129,7 @@ export const ministryCandidatesResponseSchema = z.object({
       isSelf: z.boolean(),
       /** Holds an active Volunteer profile in another Church, never named: cannot be added. */
       volunteersInAnotherChurch: z.boolean(),
+      photoUrl: z.string().nullable(),
     }),
   ),
   nextCursor: z.string().optional(),

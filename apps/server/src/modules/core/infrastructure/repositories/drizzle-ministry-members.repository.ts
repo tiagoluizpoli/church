@@ -23,14 +23,15 @@ import {
   type SQL,
   sql,
 } from 'drizzle-orm';
+import type { UserId } from '../../domain/branded-ids/user-id';
 import type {
   ListMinistryCandidatesInput,
   ListMinistryMembersInput,
   MinistryMembersRepository,
+  StoredMinistryCandidatesPage,
   SummarizeMinistryInput,
 } from '../../domain/contracts/infrastructure/ministry-members.repository';
 import type {
-  MinistryCandidatesPage,
   MinistryMembersCounts,
   MinistryMembersPage,
   MinistrySummaryCounts,
@@ -233,7 +234,9 @@ export class DrizzleMinistryMembersRepository
     search,
     cursor,
     limit,
-  }: ListMinistryCandidatesInput): Promise<MinistryCandidatesPage | undefined> {
+  }: ListMinistryCandidatesInput): Promise<
+    StoredMinistryCandidatesPage | undefined
+  > {
     if (!(await this.isLive({ churchId, ministryId }))) return undefined;
     const client = getClient({ db: this.db });
     const candidate = this.candidateConditions({ churchId, ministryId });
@@ -244,6 +247,7 @@ export class DrizzleMinistryMembersRepository
         userId: churchMember.userId,
         name: user.name,
         email: user.email,
+        photoKey: user.image,
         volunteersInAnotherChurch: exists(
           client
             .select({ one: sql`1` })
@@ -282,6 +286,7 @@ export class DrizzleMinistryMembersRepository
     return {
       items: page.map(({ userId, ...row }) => ({
         ...row,
+        userId: userId as UserId,
         isSelf: userId === callerId,
       })),
       nextCursor,

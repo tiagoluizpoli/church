@@ -14,6 +14,10 @@ _Avoid_: Individual, account, user (for the human)
 A Person removing themselves from the whole platform. What belongs to them is deleted; what is a Church's record, such as past Assignments, Arrivals, Check-ins and Calls, is kept with them shown as "Conta excluída", and log entries keep their name until they are a year old. It takes effect at once after they confirm, and Children of a Family left with no Guardian are deleted with it. An Owner must hand ownership on first, and a Guardian with an open Check-in must wait for check-out. A Church whose only member is the Owner deleting their account is deleted with it, by the Platform Operator. Signing up again later makes a new Person.
 _Avoid_: Account closure, deactivation, leaving (for a Church)
 
+**Account photo** (pt-BR: Foto):
+A picture a Person sets for themselves on "Minha conta", shown in place of their initials in every Church they belong to. It is deleted with their Account deletion.
+_Avoid_: avatar (that is the circle that shows it), profile photo (it isn't part of a Volunteer profile, which belongs to one Church)
+
 **User**:
 A Person's login identity: what authenticates and signs in. It is never shown on screen.
 _Avoid_: Account, Person (for the login), member

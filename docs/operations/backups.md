@@ -77,10 +77,11 @@ How long deleted data can stay in a backup at most:
 | --- | --- |
 | pre-deployment/reset, every environment | 30 days, plus up to a day for the lifecycle rule |
 | `production/scheduled` (daily, keep 5) | 5 days |
-| app files volume (daily, keep 7) | 7 days: a deleted Church's logo files |
+| app files volume (daily, keep 7) | 7 days: a deleted Church's logo files, a deleted or replaced Account photo |
 
 After a restore, deletions made since the backup was taken come back; repeat
-them from the log ([account-deletion.md](account-deletion.md#after-a-restore)).
+them from the log ([account-deletion.md](account-deletion.md#after-a-restore)),
+which removes their Account photo files again too.
 The logs keep 30 days (7 in development), a day less than a pre-deployment
 backup may live; that runbook says what to do about it.
 
@@ -192,7 +193,7 @@ touches a running environment.
 
 ### App files (VPS RustFS)
 
-Uploaded files (Church logos) live in the VPS RustFS buckets
+Uploaded files (Church logos and Account photos) live in the VPS RustFS buckets
 `church-{development,staging,production}`, all on the `rustfs-data` volume of
 the Dokploy compose `Shared/rustfs`. A Dokploy **Volume Backup** on that
 compose, *rustfs-data (app files)*, archives the whole volume:

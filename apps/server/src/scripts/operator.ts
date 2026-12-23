@@ -8,12 +8,16 @@ import {
   CONNECTED_IDENTITY_QUERY,
   type ConnectedEnvironment,
 } from './connected-environment';
+import { courtesyCommand } from './courtesy';
 import {
   ensurePlatformOperator,
   PLATFORM_OPERATOR_EMAIL,
   type PlatformOperator,
 } from './ensure-platform-operator';
-import { buildOperatorBilling } from './operator-billing';
+import {
+  buildOperatorBilling,
+  buildOperatorCourtesy,
+} from './operator-billing';
 import {
   type ProvisionChurchResult,
   provisionChurch,
@@ -29,6 +33,7 @@ import {
 import type { BillingProviderSetting } from '@/main/di/billing-provider.types';
 import { PaymentHintRecorder } from '@/modules/billing/application/payment-hint-recorder';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
+import type { IBillingCourtesy } from '@/modules/billing/domain/contracts/application/billing-courtesy';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
 import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
@@ -49,6 +54,8 @@ const USAGE = [
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant> --reason <why>',
   `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}> [--paid-on <yyyy-MM-dd> with confirm] [--on <yyyy-MM-dd> with refund]`,
   '  operator register-payment-webhook --environment <env> --base-url <https server address> --alert-email <email>',
+  '  operator grant-courtesy --environment <env> --church <slug> [--until <YYYY-MM-DD>] --reason <why> [--confirm]',
+  '  operator end-courtesy --environment <env> --church <slug> [--on <YYYY-MM-DD>] --reason <why> [--confirm]',
   '',
   'Run setup-identity first: every other command refuses until it has run.',
   `--reason: why, up to ${REASON_MAX_LENGTH} characters, kept for good. Never a name, CPF, CNPJ or contact.`,
@@ -61,6 +68,8 @@ export interface RunOperatorCommandInput {
   connected: ConnectedEnvironment;
   /** The price and Terms commands: they write and queue their Notifications together. */
   billing: IBillingAnnouncements;
+  /** The Courtesy commands; built on `db` when left out. */
+  courtesy?: IBillingCourtesy;
   /** The BILLING_PROVIDER this process runs with; simulate-payment needs the fake. Unset is not the fake. */
   paymentProvider?: OperatorPaymentProvider;
   /** Set only when BILLING_PROVIDER=asaas; unset refuses register-payment-webhook. */
@@ -170,6 +179,7 @@ export async function runOperatorCommand({
   argv,
   connected,
   billing,
+  courtesy = buildOperatorCourtesy({ db }),
   paymentProvider,
   asaas,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
@@ -299,7 +309,52 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'grant-courtesy' || command === 'end-courtesy') {
+    const dayFlag = command === 'grant-courtesy' ? 'until' : 'on';
+    assertCourtesyDayFlag({ rest, dayFlag });
+    const [requested, church] = requireFlags({
+      flags,
+      names: ['environment', 'church'],
+    }) as [string, string];
+    const reason = reasonOf({ flags });
+    assertTarget({ requested, connected });
+    const operator = await ensurePlatformOperatorExisting({ db });
+    const lines = await courtesyCommand({
+      courtesy,
+      command,
+      church,
+      day: flags.get(dayFlag),
+      operatorId: operator.id,
+      reason,
+      // A bare flag: parseFlags reads only flags with a value.
+      confirm: rest.includes('--confirm'),
+    });
+    for (const line of lines) console.log(line);
+    return undefined;
+  }
+
   throw new Error(`Unknown command "${command ?? ''}".\n${USAGE}`);
+}
+
+interface AssertCourtesyDayFlagInput {
+  rest: string[];
+  dayFlag: 'until' | 'on';
+}
+
+/**
+ * The day flag must have a value, and the other command's flag is refused:
+ * parseFlags would drop either, granting or ending with a day nobody chose.
+ */
+function assertCourtesyDayFlag({ rest, dayFlag }: AssertCourtesyDayFlagInput) {
+  const otherFlag = dayFlag === 'until' ? 'on' : 'until';
+  if (rest.includes(`--${otherFlag}`)) {
+    throw new Error(`--${otherFlag} is not a flag of this command.\n${USAGE}`);
+  }
+  const index = rest.indexOf(`--${dayFlag}`);
+  const value = rest[index + 1];
+  if (index !== -1 && (value === undefined || value.startsWith('--'))) {
+    throw new Error(`--${dayFlag} needs a day as YYYY-MM-DD.\n${USAGE}`);
+  }
 }
 
 interface EnsurePlatformOperatorExistingInput {

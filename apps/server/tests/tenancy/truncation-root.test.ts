@@ -19,6 +19,7 @@ import {
   churchModule,
   churchSlugHistory,
   churchSocialLink,
+  courtesyPeriod,
   createChurch,
   cycle,
   debtReminder,
@@ -374,6 +375,12 @@ async function seedEveryTenantedTable(): Promise<void> {
     startedAt: new Date('2026-06-01T12:00:00Z'),
     lastDay: new Date('2026-06-30T00:00:00Z'),
     chargeableFrom: new Date('2026-07-01T00:00:00Z'),
+  });
+
+  await testDb.insert(courtesyPeriod).values({
+    churchId: IDS.church,
+    startedAt: new Date('2026-06-01T12:00:00Z'),
+    until: new Date('2026-08-31T00:00:00Z'),
   });
 
   await testDb.insert(memberCount).values({

@@ -13,6 +13,8 @@ import {
   billingUnlockedNotificationDataSchema,
   billOverdueNotificationDataSchema,
   billReopenedNotificationDataSchema,
+  type CourtesyEndingDeliveryFacts,
+  courtesyEndingNotificationDataSchema,
   type DebtStillOwedDeliveryFacts,
   debtStillOwedNotificationDataSchema,
   type MemberRangeApproachingDeliveryFacts,
@@ -149,6 +151,37 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       inbox: ({ data }) => ({
         kind: 'module_turned_off',
         data: moduleTurnedOffNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const courtesyEnding: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'courtesy_ending'>,
+      CourtesyEndingDeliveryFacts
+    > = {
+      kind: 'courtesy_ending',
+      dataSchema: billingNotificationRequestDataSchemas.courtesy_ending,
+      factsSchema: billingNotificationDeliveryFactsSchemas.courtesy_ending,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.courtesy-ending',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        until: data.until,
+        firstBillOn: data.firstBillOn,
+        modules: data.modules,
+        hasBillingProfile: data.hasBillingProfile,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'courtesy_ending',
+        data: courtesyEndingNotificationDataSchema.parse(data),
       }),
     };
 
@@ -648,6 +681,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
 
     return [
       trialEnding,
+      courtesyEnding,
       moduleTurnedOff,
       rangeApproaching,
       rangeCrossed,

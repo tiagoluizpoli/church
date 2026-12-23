@@ -49,6 +49,8 @@ export const billingProfileResponseSchema = z.object({
   saved: z.boolean(),
   /** Whether a paid Module is on in the Church: with nothing saved, Faturamento asks for the Billing Profile. */
   paidModuleOn: z.boolean(),
+  /** True with nothing saved while a Courtesy waits for its ending notice: the missing-profile alert waits too. */
+  courtesyHidesAlert: z.boolean(),
   /** When it was last saved; null while not saved. */
   savedAt: instantSchema.nullable(),
   legalName: z.string().nullable(),

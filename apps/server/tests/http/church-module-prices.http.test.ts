@@ -88,6 +88,7 @@ describe("the list price for the Church's Member Range", () => {
           lockWaiting: false,
           listPriceReais: 50,
           ...SEEDED_TRIAL,
+          free: null,
         },
       ],
       openCycles: [],

@@ -32,6 +32,8 @@ export interface SendRangeNoticesInput {
   /** The month counted: its 1st, in the Church's time zone. */
   month: CalendarDay;
   saved: SavedCount;
+  /** The run's instant: a Courtesy in force then may hold the notices. */
+  at: Instant;
   tx: TransactionContext;
 }
 

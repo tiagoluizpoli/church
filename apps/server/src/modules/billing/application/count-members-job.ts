@@ -13,6 +13,7 @@ import type {
   MemberCountRepository,
 } from '../domain/contracts/infrastructure/member-count.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
+import { waitsForEndingNotice } from '../domain/services/courtesy/courtesy';
 import {
   isMemberCountDue,
   memberCountMonthOf,
@@ -93,7 +94,7 @@ export class CountMembersJob implements TimedJob {
               countedAt: at,
               tx,
             });
-            await this.sendRangeNotices({ state, month, saved, tx });
+            await this.sendRangeNotices({ state, month, saved, at, tx });
           });
         } catch (error) {
           failures.push(error);
@@ -109,11 +110,15 @@ export class CountMembersJob implements TimedJob {
    * a Church paying nothing has no Range to be told of.
    */
   private async sendRangeNotices({
-    state: { churchId, timeZone },
+    state: { churchId, timeZone, courtesyPeriods },
     month,
     saved,
+    at,
     tx,
   }: SendRangeNoticesInput): Promise<void> {
+    // Until a Courtesy's ending notice went out, nothing is sent or marked (spec #1554, section 6).
+    const periods = courtesyPeriods;
+    if (waitsForEndingNotice({ periods, at, timeZone })) return;
     const modules = await this.churchModuleRepository.listOn({ churchId, tx });
     if (modules.length === 0) return;
     const repository = this.memberCountRepository;

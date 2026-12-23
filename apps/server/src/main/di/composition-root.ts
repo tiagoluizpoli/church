@@ -19,6 +19,7 @@ import { buildServerConfig } from './server-config';
 import { BillingChurchDeletion } from '@/modules/billing/application/billing-church-deletion';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
+import { NotifyCourtesyEndingJob } from '@/modules/billing/application/notify-courtesy-ending-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
@@ -92,6 +93,8 @@ export function createCompositionRoot(
     churchModuleRepository,
     memberCountRepository,
     moduleTrialRepository,
+    courtesyRepository,
+    billingProfileRepository,
     billingAudienceRepository,
     priceTableRepository,
     termsRepository,
@@ -127,6 +130,17 @@ export function createCompositionRoot(
       termsRepository,
       listPrices: managers.moduleSwitchBilling,
       priceTableRepository,
+      notifications: managers.billingNotifications,
+      unitOfWork,
+      policy: config.billing,
+    }),
+    new NotifyCourtesyEndingJob({
+      courtesyRepository,
+      churchModuleRepository,
+      listPrices: managers.moduleSwitchBilling,
+      priceTableRepository,
+      billingProfileRepository,
+      billingAudienceRepository,
       notifications: managers.billingNotifications,
       unitOfWork,
       policy: config.billing,

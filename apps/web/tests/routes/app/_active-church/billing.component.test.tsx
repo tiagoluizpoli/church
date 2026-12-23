@@ -48,6 +48,7 @@ const PROFILE = `${API}/billing/profile`;
 const PREFILL: GetBillingProfile200 = {
   saved: false,
   paidModuleOn: true,
+  courtesyHidesAlert: false,
   savedAt: null,
   legalName: 'Igreja Semente do Brasil',
   documentType: 'cnpj',
@@ -158,6 +159,7 @@ beforeEach(() => {
     currentBill: bill(),
     paymentMethod: 'pix-or-boleto-monthly',
     alerts: [],
+    courtesy: null,
   };
   pastPages = { '': { bills: [] } };
   payment = PAYMENT;
@@ -304,6 +306,14 @@ describe('Dados de cobrança', () => {
 
   it('asks for nothing while no paid Module is on', async () => {
     profile = { ...PREFILL, paidModuleOn: false };
+    open();
+
+    expect(within(await panel()).getByText('Ainda não salvos')).toBeVisible();
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+  });
+
+  it('asks for nothing while a Courtesy waits for its ending notice', async () => {
+    profile = { ...PREFILL, courtesyHidesAlert: true };
     open();
 
     expect(within(await panel()).getByText('Ainda não salvos')).toBeVisible();

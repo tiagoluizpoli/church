@@ -64,6 +64,15 @@ export const billingResponseSchema = z.object({
       }),
     ]),
   ),
+  /** The Courtesy in force now: no Bill for a month it is in force on the 1st; null with none. */
+  courtesy: z
+    .object({
+      /** Its last day, in the Church's time zone; null is open-ended. */
+      until: calendarDaySchema.nullable(),
+      /** Its ending notice went out, 30 days before its last day. */
+      endingNoticeSent: z.boolean(),
+    })
+    .nullable(),
 });
 
 export const listBillsQuerystringSchema = withDefaultPageLimit({

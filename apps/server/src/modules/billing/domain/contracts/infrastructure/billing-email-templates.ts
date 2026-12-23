@@ -5,6 +5,7 @@ import type {
   BillingLockAppliedEmail,
   BillOverdueEmail,
   BillReopenedEmail,
+  CourtesyEndingEmail,
   DebtStillOwedEmail,
   MemberRangeApproachingEmail,
   MemberRangeCrossedEmail,
@@ -19,6 +20,11 @@ import type {
   TrialEndingEmail,
 } from './billing-email-sender';
 import type { EmailLocale } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+
+export interface CourtesyEndingContentInput {
+  payload: CourtesyEndingEmail;
+  locale: EmailLocale;
+}
 
 export interface TrialEndingContentInput {
   payload: TrialEndingEmail;

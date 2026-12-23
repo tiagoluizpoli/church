@@ -1,6 +1,6 @@
 import type { AppConfig } from '@church/app-config';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
-import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
+import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { NextBill } from '@/modules/billing/domain/services/bill/next-bill.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -22,6 +22,8 @@ export interface PreviewNextBillInput {
 
 export type PreviewNextBillOutcome =
   | { kind: 'previewed'; bill: NextBill }
+  /** Next month gets no Bill: a Courtesy is in force at its first instant. */
+  | { kind: 'no-bill'; bill: NextBill }
   | { kind: 'not-switchable' }
   /** A line's price is missing on the next Bill's 1st: no line is invented. */
   | { kind: 'price-missing' };
@@ -35,7 +37,8 @@ export interface INextBillPreviewer {
 export interface NextBillPreviewerDependencies {
   churchRepository: ChurchRepository;
   churchModuleRepository: ChurchModuleRepository;
-  moduleTrialRepository: ModuleTrialRepository;
+  /** The Church's Courtesy periods and Trials. */
+  courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   priceTableRepository: PriceTableRepository;
   /** This month's Billed-month row: the days its Bill covers. */
   billRepository: Pick<BillRepository, 'findBilledMonth'>;

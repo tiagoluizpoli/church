@@ -65,4 +65,9 @@ export const nextBillResponseSchema = z.object({
     ]),
   ),
   totalCentavos: z.number().int(),
+  /**
+   * `courtesy`: that month gets no Bill, because a Courtesy is in force at its
+   * first instant; no line, no note, nothing to pay. Left out for every other Bill.
+   */
+  noBillReason: z.enum(['courtesy']).optional(),
 });

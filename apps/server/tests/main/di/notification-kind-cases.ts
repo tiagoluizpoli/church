@@ -559,5 +559,18 @@ export const notificationKindCases: Record<
     },
     category: 'billing',
     ministryIds: [],
+  }, // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  courtesy_ending: {
+    payload: {
+      kind: 'courtesy_ending',
+      data: {
+        until: parseCalendarDay({ value: '2027-06-30' }),
+        firstBillOn: parseCalendarDay({ value: '2027-07-01' }),
+        modules: [{ module: 'scheduling', priceReais: 99 }],
+        hasBillingProfile: true,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
   },
 };

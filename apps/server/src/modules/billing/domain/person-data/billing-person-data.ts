@@ -54,6 +54,8 @@ export const BILLING_PERSON_DATA: PersonDataDeclaration = {
     },
     { table: 'bill_line', mark: 'stays' },
     { table: 'billed_month', mark: 'stays' },
+    // A Courtesy's days and notice mark: no person data (spec #1554).
+    { table: 'courtesy_period', mark: 'stays' },
     { table: 'payment_history', mark: 'stays' },
     { table: 'provider_customer', mark: 'stays' },
     { table: 'charge', mark: 'stays' },

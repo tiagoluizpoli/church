@@ -16,7 +16,8 @@ export type BillingNotificationKind =
   | 'bill_reopened'
   | 'debt_still_owed'
   | 'billing_lock_applied'
-  | 'billing_unlocked';
+  | 'billing_unlocked'
+  | 'courtesy_ending';
 
 /** What a late Bill's notice says next. */
 export interface GraceLinesInput {

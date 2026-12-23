@@ -17,8 +17,8 @@ import type {
 } from '../domain/contracts/application/bill-issuer';
 import type { BillRepository } from '../domain/contracts/infrastructure/bill.repository';
 import type { BillingProfileRepository } from '../domain/contracts/infrastructure/billing-profile.repository';
+import type { CourtesyRepository } from '../domain/contracts/infrastructure/courtesy.repository';
 import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
-import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import {
   BILL_MONTH_TAG,
@@ -30,6 +30,7 @@ import type {
   NextBill,
   NextBillModule,
 } from '../domain/services/bill/next-bill.types';
+import { getsBill } from '../domain/services/courtesy/courtesy';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
@@ -47,12 +48,14 @@ const SETTLED: IssueMissingBillOutcome = { kind: 'settled' };
  * Billed-month row is never recalculated. Every change of the Church's
  * Modules asks this first, so whatever runs first issues the same Bill. A
  * Module locked then, or whose Lock waits, is answered back: the caller asks
- * Core to turn it off automatically (spec #1552, section 8).
+ * Core to turn it off automatically (spec #1552, section 8). A month a
+ * Courtesy leaves without a Bill gets its row with no Bill and needs no
+ * price, and the month after counts it as covered (spec #1554, section 4).
  */
 export class BillIssuer implements IBillIssuer {
   private readonly churchRepository: ChurchRepository;
   private readonly churchModuleRepository: Pick<ChurchModuleRepository, 'list'>;
-  private readonly moduleTrialRepository: ModuleTrialRepository;
+  private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly memberCountRepository: MemberCountRepository;
   private readonly priceTableRepository: PriceTableRepository;
   private readonly billingProfileRepository: BillingProfileRepository;
@@ -65,7 +68,7 @@ export class BillIssuer implements IBillIssuer {
   constructor({
     churchRepository,
     churchModuleRepository,
-    moduleTrialRepository,
+    courtesyRepository,
     memberCountRepository,
     priceTableRepository,
     billingProfileRepository,
@@ -77,7 +80,7 @@ export class BillIssuer implements IBillIssuer {
   }: BillIssuerDependencies) {
     this.churchRepository = churchRepository;
     this.churchModuleRepository = churchModuleRepository;
-    this.moduleTrialRepository = moduleTrialRepository;
+    this.courtesyRepository = courtesyRepository;
     this.memberCountRepository = memberCountRepository;
     this.priceTableRepository = priceTableRepository;
     this.billingProfileRepository = billingProfileRepository;
@@ -107,21 +110,44 @@ export class BillIssuer implements IBillIssuer {
     if (await repository.findBilledMonth({ churchId, month, tx })) {
       return SETTLED;
     }
+    // Read under the caller's Church lock, as every Courtesy change is made.
+    const { periods, trials } = await this.courtesyRepository.findFacts({
+      churchId,
+      tx,
+    });
+    const modules = await this.moduleStatesOf({ churchId, trials, tx });
+    const asOf = addMilliseconds({
+      instant: monthStart,
+      milliseconds: -BEFORE_THE_FIRST_MS,
+    });
+    if (!getsBill({ periods, month, timeZone })) {
+      // Locked Modules still go off on the 1st, as for any Church (spec #1552, section 8).
+      const lockedModules = modules.flatMap(({ module, isOn, lockedFrom }) =>
+        isOn &&
+        lockedFrom !== null &&
+        compareInstants({ left: lockedFrom, right: asOf }) <= 0
+          ? [module]
+          : [],
+      );
+      await repository.saveBilledMonth({
+        churchId,
+        month,
+        bill: null,
+        settledAt: at,
+        tx,
+      });
+      return { kind: 'issued', lockedModules };
+    }
     const lastMonth = addCalendarMonths({ day: month, months: -1 });
     const billedThisMonth = await repository.findBilledMonth({
       churchId,
       month: lastMonth,
       tx,
     });
-    const modules = await this.moduleStatesOf({ churchId, tx });
     const memberCount = await this.memberCountOf({ churchId, lastMonth, tx });
     const prices = await this.priceTableRepository.listPrices({
       modules: this.switchableModules,
       tx,
-    });
-    const asOf = addMilliseconds({
-      instant: monthStart,
-      milliseconds: -BEFORE_THE_FIRST_MS,
     });
     let calculated: NextBill;
     try {
@@ -132,6 +158,7 @@ export class BillIssuer implements IBillIssuer {
         modules,
         prices,
         billedThisMonth,
+        thisMonthFree: !getsBill({ periods, month: lastMonth, timeZone }),
       });
     } catch (error) {
       if (!(error instanceof BillPriceMissingError)) throw error;
@@ -175,10 +202,10 @@ export class BillIssuer implements IBillIssuer {
   /** Each paid Module as stored: on, its waiting turn-off and its charging. */
   private async moduleStatesOf({
     churchId,
+    trials,
     tx,
   }: ModuleStatesInput): Promise<NextBillModule[]> {
     const stored = await this.churchModuleRepository.list({ churchId, tx });
-    const trials = await this.moduleTrialRepository.list({ churchId, tx });
     return this.switchableModules.map((module) => {
       const state = stored.find((row) => row.module === module);
       const trial = trials.find((row) => row.module === module);

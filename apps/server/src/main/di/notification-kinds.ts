@@ -107,6 +107,8 @@ export const notificationKindDataSchemas = {
   billing_lock_applied: billing.billing_lock_applied,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   billing_unlocked: billing.billing_unlocked,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  courtesy_ending: billing.courtesy_ending,
 } as const satisfies Record<
   keyof typeof core | keyof typeof scheduling | keyof typeof billing,
   z.ZodType

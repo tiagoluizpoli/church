@@ -119,6 +119,7 @@ const answer = (): GetChurchModules200 => ({
 const SAVED_PROFILE: GetBillingProfile200 = {
   saved: true,
   paidModuleOn: true,
+  courtesyHidesAlert: false,
   savedAt: '2026-12-20T13:00:00.000Z',
   legalName: 'Igreja Semente',
   documentType: 'cnpj',
@@ -148,6 +149,7 @@ beforeEach(() => {
     listPriceReais: 99,
     trial: null,
     chargeableFrom: null,
+    free: null,
   };
   range = { memberCount: 212, memberRange: { from: 151, upTo: 500 } };
   openCycles = OPEN_CYCLES;

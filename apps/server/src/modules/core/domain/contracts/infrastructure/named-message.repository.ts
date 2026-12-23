@@ -55,6 +55,7 @@ export interface NamedMessageRepository {
   /**
    * The invitation emails about an invitation they sent, locked, in ID order:
    * each names its sender through the invitation, read while it still does.
+   * A Church offer comes only while being sent, as it may not be prepared yet.
    */
   lockInvitationEmails(input: LockNamedInput): Promise<NamedMessage[]>;
   saveMessage(input: SaveNamedMessageInput): Promise<void>;

@@ -78,24 +78,29 @@ export class NotificationsAccountDeletionShare
     });
     // The messages first: an inbox row is written under its message's lock.
     const named = await this.namedMessages.lockMessages({ userId, tx });
-    const invitationEmails = await this.namedMessages.lockInvitationEmails({
-      userId,
-      tx,
-    });
+    const namedIds = new Set(named.map(({ id }) => id));
+    // A message both find is cleaned once, from its own record.
+    const invitationEmails = (
+      await this.namedMessages.lockInvitationEmails({ userId, tx })
+    ).filter(({ id }) => !namedIds.has(id));
     const found = [
       ...named.map((message) => ({
         message,
         entries: message.namedPeople.filter((entry) => entry.userId === userId),
       })),
       // A Ministry invitation's email, named through the invitation they sent,
-      // never by a record of their own. A Church offer's records its senders.
+      // never by a record of their own. A Church offer found here is one being
+      // sent and not yet prepared: nothing to clean, only handed back.
       ...invitationEmails.map((message) => ({
         message,
-        entries: resolveNamedPeople({
-          declared: this.namedFields,
-          kind: message.kind,
-          named: { inviter: userId },
-        }),
+        entries:
+          message.kind === 'invitation.chained'
+            ? resolveNamedPeople({
+                declared: this.namedFields,
+                kind: message.kind,
+                named: { inviter: userId },
+              })
+            : [],
       })),
     ];
     for (const { message, entries } of found) {

@@ -4,7 +4,7 @@ import {
   outboxInvitationSubject,
   outboxMessage,
 } from '@church/db';
-import { and, asc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { PreparedEmail } from '../../domain/contracts/infrastructure/email-sender';
 import type {
   LockNamedInput,
@@ -49,16 +49,32 @@ export class DrizzleNamedMessageRepository implements NamedMessageRepository {
     const theirs = eq(ministryInvitation.inviterId, userId);
     const subject = outboxInvitationSubject(outboxMessage.payload);
     return this.lock({
-      // A Church Invitation's one email lists every Ministry's offer; it records
-      // each sender's entries when prepared, so `lockMessages` finds it.
-      where: and(
-        eq(outboxMessage.kind, 'invitation.chained'),
-        inArray(
-          subject,
-          db
-            .select({ id: sql<string>`${ministryInvitation.id}::text` })
-            .from(ministryInvitation)
-            .where(theirs),
+      where: or(
+        and(
+          eq(outboxMessage.kind, 'invitation.chained'),
+          inArray(
+            subject,
+            db
+              .select({ id: sql<string>`${ministryInvitation.id}::text` })
+              .from(ministryInvitation)
+              .where(theirs),
+          ),
+        ),
+        // A Church Invitation's one email lists every Ministry's offer and
+        // records each sender's entries when prepared, so `lockMessages` finds
+        // it then. One being sent may hold what a worker read before: handed back.
+        and(
+          eq(outboxMessage.kind, 'invitation.church-bootstrap'),
+          eq(outboxMessage.status, 'processing'),
+          inArray(
+            subject,
+            db
+              .select({ id: ministryInvitation.churchInvitationId })
+              .from(ministryInvitation)
+              .where(
+                and(theirs, isNotNull(ministryInvitation.churchInvitationId)),
+              ),
+          ),
         ),
       ),
       tx,

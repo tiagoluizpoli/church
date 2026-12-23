@@ -278,6 +278,18 @@ export type SchedulingNotificationKind =
 export type SchedulingNotificationDataOf<K extends SchedulingNotificationKind> =
   z.infer<(typeof schedulingNotificationKindDataSchemas)[K]>;
 
+/**
+ * The kinds that ask for something the Lock refuses: dropped, not delayed,
+ * while Scheduling is locked (spec #1552). Every other kind tells people about
+ * what stands, so it still goes out, a swap request queued before the Lock too.
+ */
+export const KINDS_DROPPED_WHILE_LOCKED: ReadonlySet<string> =
+  new Set<SchedulingNotificationKind>([
+    'cycle_ready_to_prepare',
+    'availability_opened',
+    'availability_reminder',
+  ]);
+
 /** A Scheduling kind with its matching data, so `data` can never disagree with `kind`. */
 export type SchedulingNotificationPayload = {
   [K in SchedulingNotificationKind]: {

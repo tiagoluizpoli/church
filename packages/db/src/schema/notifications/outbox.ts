@@ -74,6 +74,11 @@ export const outboxMessage = pgTable(
     channelOutcomes: jsonb('channel_outcomes'),
     /** When the drainer last claimed the row; a stale `processing` row is reclaimed. */
     claimedAt: timestamp('claimed_at', { withTimezone: true, mode: 'date' }),
+    /**
+     * The current claim's own token, new on every claim and cleared when a
+     * change hands the row back: a write under any other claim does nothing.
+     */
+    claimToken: uuid('claim_token'),
     /** Groups the held rows of one undoable action (UI: Desfazer): due at its
      * window's end, and removed while still pending when it is undone. Null
      * on every row that is not held. */

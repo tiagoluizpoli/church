@@ -82,6 +82,8 @@ export class DrizzleNamedMessageRepository implements NamedMessageRepository {
         ...(handBackUntil && {
           status: 'pending' as const,
           scheduledFor: handBackUntil,
+          // The old worker's claim ends: none of its writes land (R10).
+          claimToken: null,
         }),
       })
       .where(eq(outboxMessage.id, id));

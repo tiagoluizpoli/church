@@ -15,6 +15,12 @@ export const NOTIFICATION_MESSAGE_KIND = 'notification';
 
 export interface OutboxMessageBase<TEmail extends DeliverableEmail> {
   id: string;
+  /**
+   * This claim's own token. Every write of the claimed row carries it, and
+   * does nothing once the claim is gone: reclaimed, or handed back by a
+   * change that rewrote the row (spec #1545, R10).
+   */
+  claimToken: string;
   /** The scope (tenant) the row was queued in. */
   scopeId: string;
   status: OutboxMessageStatus;
@@ -92,6 +98,8 @@ export interface ClaimPendingOutboxMessagesInput<TTx> {
 
 export interface MarkOutboxMessageSentInput<TTx> {
   id: string;
+  /** The claim the write is made under. */
+  claimToken: string;
   providerMessageId?: string;
   sentAt: Date;
   /** A `notification` row's settled sinks, persisted with its completion. */
@@ -101,6 +109,8 @@ export interface MarkOutboxMessageSentInput<TTx> {
 
 export interface MarkOutboxMessageFailedInput<TTx> {
   id: string;
+  /** The claim the write is made under. */
+  claimToken: string;
   lastError: string;
   attempts: number;
   /** `pending` to retry later (with `scheduledFor` bumped), `failed` when terminal. */
@@ -113,6 +123,8 @@ export interface MarkOutboxMessageFailedInput<TTx> {
 
 export interface RecordOutboxEmailPreparedInput<TTx, TEmail> {
   id: string;
+  /** The claim the write is made under. */
+  claimToken: string;
   email: TEmail;
   idempotencyKey: string;
   firstAttemptAt: Instant;
@@ -134,6 +146,8 @@ export interface RecordOutboxEmailDestinationConfirmedInput<TTx> {
 
 export interface RecordOutboxDeliveryFactsInput<TTx> {
   id: string;
+  /** The claim the write is made under. */
+  claimToken: string;
   /** Loaded by the row's own kind handler. */
   facts: unknown;
   tx: TTx;

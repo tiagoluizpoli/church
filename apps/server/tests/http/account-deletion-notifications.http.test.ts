@@ -2,15 +2,25 @@ import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
 import { notification, outboxMessage, user } from '@church/db';
 import {
+  addMilliseconds,
   parseCalendarDay,
   parseInstant,
   setTestClock,
   toDate,
 } from '@lunalabs/time';
 import { asc, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { CoreNotificationKinds } from '@/modules/core/application/core-notification-kinds';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
@@ -275,6 +285,155 @@ describe('a notice to someone else that names her', () => {
       .where(eq(notification.userId, anaId));
     expect(told).toHaveLength(3);
     expect(JSON.stringify(told)).not.toContain(MARIA);
+  });
+});
+
+describe('a worker was sending a notice naming her (R10)', () => {
+  let restore = () => true;
+  afterEach(() => {
+    restore();
+  });
+
+  /** Opens when `open` is called: a worker paused mid-send. */
+  function gate() {
+    let open = () => {};
+    const opened = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return { open, opened };
+  }
+
+  /**
+   * Each drainer's read of the notice's facts, in claim order: `before`
+   * reads them before pausing (what it holds is stale once she is deleted),
+   * `after` pauses first and then reads.
+   */
+  function pauseFactReads(reads: { when: 'before' | 'after' }[]) {
+    const original = Reflect.get(
+      CoreNotificationKinds.prototype,
+      'loadMinistryRemovedFacts',
+    ) as (this: CoreNotificationKinds, input: unknown) => Promise<unknown>;
+    const steps = reads.map((read) => ({
+      ...read,
+      reached: gate(),
+      go: gate(),
+    }));
+    let call = 0;
+    // A private method: the kind's handlers call it on the prototype's instance.
+    Reflect.set(
+      CoreNotificationKinds.prototype,
+      'loadMinistryRemovedFacts',
+      async function (this: CoreNotificationKinds, input: unknown) {
+        const step = steps[call++];
+        if (!step) return original.call(this, input);
+        if (step.when === 'before') {
+          const facts = await original.call(this, input);
+          step.reached.open();
+          await step.go.opened;
+          return facts;
+        }
+        step.reached.open();
+        await step.go.opened;
+        return original.call(this, input);
+      },
+    );
+    restore = () =>
+      Reflect.set(
+        CoreNotificationKinds.prototype,
+        'loadMinistryRemovedFacts',
+        original,
+      );
+    return steps;
+  }
+
+  async function removalOfAna() {
+    const { id: mariaId, cookie } = await maria();
+    const anaId = await member({ name: 'Ana Ribeiro' });
+    const ministry = await buildMinistry({
+      db,
+      churchId: CHURCH,
+      name: 'Louvor',
+    });
+    await queueRemoval({
+      ministryId: ministry.id,
+      membershipId: randomUUID(),
+      to: anaId,
+      actorId: mariaId,
+    });
+    return { mariaId, anaId, cookie };
+  }
+
+  /** Past the hand-back's wait, so the cleaned notice is due again. */
+  const afterHandBack = () =>
+    setTestClock({
+      instant: addMilliseconds({
+        instant: NOW,
+        milliseconds: appConfig.outbox.processingLeaseMs + 60_000,
+      }),
+    });
+
+  const inboxOf = (userId: string) =>
+    db.select().from(notification).where(eq(notification.userId, userId));
+
+  it('sends the cleaned notice when the worker finds her gone after the hand-back', async () => {
+    const { anaId, cookie } = await removalOfAna();
+    const [first] = pauseFactReads([{ when: 'after' }]);
+    if (!first) throw new Error('one paused read');
+    const sending = server.root.outboxDrainer.drainOnce({ limit: 50 });
+    await first.reached.opened;
+
+    const response = await requestDeletion({ app: server.app, cookie });
+    expect(response.statusCode, response.body).toBe(200);
+    first.go.open();
+    await sending;
+
+    const [handedBack] = await outboxRows();
+    expect(handedBack?.status).toBe('pending');
+    afterHandBack();
+    await drain();
+    const inbox = await inboxOf(anaId);
+    expect(inbox).toEqual([
+      expect.objectContaining({
+        data: expect.objectContaining({ actorName: DELETED }),
+      }),
+    ]);
+    expect(JSON.stringify(inbox)).not.toContain(MARIA);
+    expect((await outboxRows())[0]?.status).toBe('sent');
+  });
+
+  it('refuses what a worker read before, once another worker reclaimed the notice', async () => {
+    const { mariaId, anaId, cookie } = await removalOfAna();
+    const [first, second] = pauseFactReads([
+      { when: 'before' },
+      { when: 'after' },
+    ]);
+    if (!first || !second) throw new Error('two paused reads');
+    const stale = server.root.outboxDrainer.drainOnce({ limit: 50 });
+    await first.reached.opened;
+    const response = await requestDeletion({ app: server.app, cookie });
+    expect(response.statusCode, response.body).toBe(200);
+    afterHandBack();
+    const reclaiming = server.root.outboxDrainer.drainOnce({ limit: 50 });
+    await second.reached.opened;
+
+    first.go.open();
+    await stale;
+    second.go.open();
+    expect(await reclaiming).toEqual({ claimed: 1, sent: 1, failed: 0 });
+
+    const inbox = await inboxOf(anaId);
+    const rows = await outboxRows();
+    for (const text of [JSON.stringify(rows), JSON.stringify(inbox)]) {
+      expect(text).not.toContain(MARIA);
+      expect(text).not.toContain(WORDS);
+      expect(text).not.toContain(mariaId);
+    }
+    expect(inbox).toEqual([
+      expect.objectContaining({
+        data: expect.objectContaining({ actorName: DELETED }),
+      }),
+    ]);
+    expect(rows[0]?.status).toBe('sent');
   });
 });
 

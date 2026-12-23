@@ -52,11 +52,16 @@ import type { TransactionContext } from '@/shared/domain/contracts/infrastructur
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /**
- * A row a drainer claimed and still holds. An account deletion that cleans a
- * row being sent hands it back as pending, so what the drainer read before
- * (a name, a prepared email) is never written back (spec #1545, section 8).
+ * A row this claim still holds. An account deletion that cleans a row being
+ * sent hands it back as pending and drops its claim, and a later worker's
+ * claim has a new token, so what the first worker read before (a name, a
+ * prepared email) is never written back (spec #1545, section 8, R10).
  */
-const isBeingSent = eq(outboxMessage.status, 'processing');
+const heldBy = (claimToken: string) =>
+  and(
+    eq(outboxMessage.status, 'processing'),
+    eq(outboxMessage.claimToken, claimToken),
+  );
 
 export class DrizzleOutboxRepository implements OutboxRepository {
   constructor({ db }: DrizzleOutboxRepositoryInput) {
@@ -100,6 +105,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       .set({
         status: 'processing',
         claimedAt: now,
+        claimToken: sql`gen_random_uuid()`,
         // A reclaimed row counts the lost attempt, so a poison row ends.
         attempts: sql`CASE WHEN ${outboxMessage.status} = 'processing' THEN ${outboxMessage.attempts} + 1 ELSE ${outboxMessage.attempts} END`,
       })
@@ -115,11 +121,13 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   async markSent(
     input: MarkOutboxMessageSentInput<TransactionContext>,
   ): Promise<void> {
-    const { id, providerMessageId, sentAt, channelOutcomes, tx } = input;
+    const { id, claimToken, providerMessageId, sentAt, channelOutcomes, tx } =
+      input;
     await getClient({ db: this.db, tx })
       .update(outboxMessage)
       .set({ status: 'sent', providerMessageId, sentAt, channelOutcomes })
-      .where(eq(outboxMessage.id, id));
+      // A handed-back row stays pending, so its cleaned copy is still sent.
+      .where(and(eq(outboxMessage.id, id), heldBy(claimToken)));
   }
 
   async markFailed(
@@ -127,6 +135,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   ): Promise<void> {
     const {
       id,
+      claimToken,
       lastError,
       attempts,
       status,
@@ -139,13 +148,13 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       .set({ status, attempts, lastError, scheduledFor, channelOutcomes })
       // A message an account deletion handed back keeps its new retry, so a
       // refused attempt never counts toward the last one (spec #1545).
-      .where(and(eq(outboxMessage.id, id), isBeingSent));
+      .where(and(eq(outboxMessage.id, id), heldBy(claimToken)));
   }
 
   async recordEmailPrepared(
     input: RecordOutboxEmailPreparedInput<TransactionContext, PreparedEmail>,
   ): Promise<OutboxEmailDelivery> {
-    const { id, email, idempotencyKey, firstAttemptAt, tx } = input;
+    const { id, claimToken, email, idempotencyKey, firstAttemptAt, tx } = input;
     const { namedPeople, ...request } = email;
     const [row] = await getClient({ db: this.db, tx })
       .update(outboxMessage)
@@ -157,7 +166,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
         emailIdempotencyKey: idempotencyKey,
         emailFirstAttemptAt: toDate({ instant: firstAttemptAt }),
       })
-      .where(and(eq(outboxMessage.id, id), isBeingSent))
+      .where(and(eq(outboxMessage.id, id), heldBy(claimToken)))
       .returning();
     const delivery = row && mapEmailDelivery(row);
     if (!delivery) throw new Error(`Outbox message ${id} was not prepared`);
@@ -181,13 +190,13 @@ export class DrizzleOutboxRepository implements OutboxRepository {
   async recordDeliveryFacts(
     input: RecordOutboxDeliveryFactsInput<TransactionContext>,
   ): Promise<void> {
-    const { id, facts, tx } = input;
+    const { id, claimToken, facts, tx } = input;
     const recorded = await getClient({ db: this.db, tx })
       .update(outboxMessage)
       .set({
         payload: sql`${outboxMessage.payload} || ${JSON.stringify({ facts })}::jsonb`,
       })
-      .where(and(eq(outboxMessage.id, id), isBeingSent))
+      .where(and(eq(outboxMessage.id, id), heldBy(claimToken)))
       .returning({ id: outboxMessage.id });
     if (recorded.length === 0) {
       throw new Error(`Outbox message ${id} is no longer being sent`);
@@ -304,8 +313,11 @@ export class DrizzleOutboxRepository implements OutboxRepository {
  * a single cast over the whole object.
  */
 function mapOutboxMessage(row: OutboxMessageRow): OutboxMessage {
+  if (!row.claimToken)
+    throw new Error(`Outbox message ${row.id} is not claimed`);
   const base = {
     id: row.id,
+    claimToken: row.claimToken,
     scopeId: row.churchId as ChurchId,
     status: row.status,
     attempts: row.attempts,

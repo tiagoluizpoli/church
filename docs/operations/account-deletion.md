@@ -119,18 +119,30 @@ mc rm --recursive --force church/church-production/public/users/<User ID>/
 mc ls   church/church-production/public/users/<User ID>/   # nothing left
 ```
 
-**After a replace or a removal.** The server logs, and the person's save
-stood:
+**After an upload or a removal.** The server logs:
 
 ```text
-[AccountPhoto] photo file left in storage {"userId":"<User ID>","after":"replaced","errorName":"…"}
+[AccountPhoto] photo file left in storage {"userId":"<User ID>","after":"<when>","errorName":"…"}
 ```
 
-The person still has an account, so keep their current photo: its key is the
-User's `image`. List the prefix and delete every file under
-`public/users/<User ID>/photo/` except that one key. Their next replace or
-removal deletes only the file their `image` names, so nothing else would ever
-remove a file left this way while the account lives.
+Its `after` says which clean-up it needs:
+
+| `after` | What happened | Clean-up |
+| --- | --- | --- |
+| `replaced` | A new photo was saved; the old file stayed | the living account's, below |
+| `removed` | The photo was removed; its file stayed | the living account's, below |
+| `save-failed` | The save failed; the file just written stayed | the living account's, below |
+| `user-gone` | The account was deleted during the upload; the file just written stayed | the whole prefix, as after an account deletion above |
+
+For `user-gone` first check that the account is gone (no `user` row with that
+ID), then delete everything under `public/users/<User ID>/` as above.
+
+The living account's clean-up: the person still has their account, so keep
+their current photo, whose key is the User's `image`. Delete every file under
+`public/users/<User ID>/photo/` except that one key; when `image` is empty,
+every file there goes. Their next upload or removal deletes only the file
+their `image` names, so nothing else ever removes a file left this way while
+the account lives.
 
 ## Removing an inappropriate photo
 

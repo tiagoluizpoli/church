@@ -76,6 +76,9 @@ describe('Caller capabilities controller', () => {
       churchId: '11111111-1111-4111-8111-111111111111',
       memberId: 'member-1',
       modulesOn: ['scheduling'],
+      moduleLocks: [
+        { module: 'scheduling', locked: false, lockWaiting: false },
+      ],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',
@@ -99,6 +102,9 @@ describe('Caller capabilities controller', () => {
       churchId: '11111111-1111-4111-8111-111111111111',
       memberId: 'member-1',
       modulesOn: ['scheduling'],
+      moduleLocks: [
+        { module: 'scheduling', locked: false, lockWaiting: false },
+      ],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',
@@ -122,6 +128,9 @@ describe('Caller capabilities controller', () => {
       churchId: '11111111-1111-4111-8111-111111111111',
       memberId: 'member-1',
       modulesOn: ['scheduling'],
+      moduleLocks: [
+        { module: 'scheduling', locked: false, lockWaiting: false },
+      ],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',
@@ -140,6 +149,9 @@ describe('Caller capabilities controller', () => {
       churchId: '11111111-1111-4111-8111-111111111111',
       memberId: 'member-1',
       modulesOn: ['scheduling'],
+      moduleLocks: [
+        { module: 'scheduling', locked: false, lockWaiting: false },
+      ],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',
@@ -154,6 +166,9 @@ describe('Caller capabilities controller', () => {
       churchId: '11111111-1111-4111-8111-111111111111',
       memberId: 'member-1',
       modulesOn: ['scheduling'],
+      moduleLocks: [
+        { module: 'scheduling', locked: false, lockWaiting: false },
+      ],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',
@@ -182,6 +197,9 @@ describe('Caller capabilities controller', () => {
       churchId: '11111111-1111-4111-8111-111111111111',
       memberId: 'member-1',
       modulesOn: ['scheduling'],
+      moduleLocks: [
+        { module: 'scheduling', locked: false, lockWaiting: false },
+      ],
       rules: {
         version: 1,
         scopeId: '11111111-1111-4111-8111-111111111111',

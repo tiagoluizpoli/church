@@ -2,12 +2,15 @@ import type { TimedJob } from '@lunalabs/timed-work';
 import type { Repositories } from './build-repositories.types';
 import type { Services } from './build-services.types';
 import type { CompositionRootDependencies } from './dependencies.types';
+import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IBillCharger } from '@/modules/billing/domain/contracts/application/bill-charger';
+import type { IBillMoneyNotices } from '@/modules/billing/domain/contracts/application/bill-money-notices';
 import type { IBillPaymentReader } from '@/modules/billing/domain/contracts/application/bill-payment-reader';
 import type { LogError } from '@/modules/billing/domain/contracts/application/charge-failure-line';
 import type { IPaymentApplier } from '@/modules/billing/domain/contracts/application/payment-applier';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 
 export interface BuildBillingPaymentsInput {
   config: Pick<CompositionRootDependencies['config'], 'billing'>;
@@ -18,21 +21,28 @@ export interface BuildBillingPaymentsInput {
     | 'chargeRepository'
     | 'paymentHintRepository'
     | 'providerCleanUpRepository'
+    | 'billNoticeRepository'
+    | 'billingAudienceRepository'
+    | 'churchRepository'
     | 'unitOfWork'
   >;
-  services: Pick<Services, 'errorReporter'>;
+  services: Pick<Services, 'errorReporter' | 'objectStorage'>;
+  /** Billing's enqueue, for the money-event Notifications. */
+  notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   /** The charging jobs' line for each Bill that fails. */
   logError: LogError;
 }
 
 /** Charging Bills and learning their payments (spec #1551 sections 6 and 7). */
 export interface BillingPayments {
+  /** The money-event Notifications; #1792 raises "payment attempt failed" through it. */
+  moneyNotices: IBillMoneyNotices;
   paymentApplier: IPaymentApplier;
   billCharger: IBillCharger;
   /** `getBillPayment`. */
   billPaymentReader: IBillPaymentReader;
   /** The webhook route and the operator's `simulate-payment`. */
   paymentHintRecorder: IPaymentHintRecorder;
-  /** `billing.create-charges`, `.process-payment-events`, `.reconcile-payments`, `.clean-provider`. */
+  /** `billing.create-charges`, `.process-payment-events`, `.reconcile-payments`, `.clean-provider`, `.notify-bills-issued`. */
   jobs: TimedJob[];
 }

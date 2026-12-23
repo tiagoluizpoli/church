@@ -130,6 +130,10 @@ export const appConfigSchema = z.object({
     reconcileReversalDays: positiveInt,
     /** How often the `billing.clean-provider` timed job removes a deleted Church's customers. */
     cleanProviderIntervalMs: positiveInt,
+    /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
+    notifyBillsIssuedIntervalMs: positiveInt,
+    /** Hours after issue with no charge before "Bill issued" goes without the link. */
+    billIssuedFallbackHours: positiveInt,
     /** The payment provider's webhook (spec #1551 section 7), outside `/api/v1`. */
     paymentWebhook: z.object({
       path: z.string().startsWith('/'),
@@ -276,6 +280,8 @@ export const appConfig = appConfigSchema.parse({
     reconcileIntervalMs: DAY_MS,
     reconcileReversalDays: 180,
     cleanProviderIntervalMs: MINUTE_MS,
+    notifyBillsIssuedIntervalMs: MINUTE_MS,
+    billIssuedFallbackHours: 6,
     paymentWebhook: {
       path: '/webhooks/payments/asaas',
       windowMs: MINUTE_MS,

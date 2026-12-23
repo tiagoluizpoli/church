@@ -5,4 +5,7 @@ export type BillingNotificationKind =
   | 'member_range_approaching'
   | 'member_range_crossed'
   | 'price_change'
-  | 'terms_version';
+  | 'terms_version'
+  | 'bill_issued'
+  | 'payment_confirmed'
+  | 'payment_attempt_failed';

@@ -89,6 +89,9 @@ function targetQuery(row: InboxRow, userId: string, churchId: string) {
     case 'member_range_crossed':
     case 'price_change':
     case 'terms_version':
+    case 'bill_issued':
+    case 'payment_confirmed':
+    case 'payment_attempt_failed':
       return sql`select false as ok`;
     // No recipe seeds one (spec #1544); were one seeded, it names its transfer.
     case 'ownership_transfer_started':

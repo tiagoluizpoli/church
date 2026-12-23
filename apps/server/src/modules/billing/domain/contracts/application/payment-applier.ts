@@ -1,3 +1,4 @@
+import type { IBillMoneyNotices } from '@/modules/billing/domain/contracts/application/bill-money-notices';
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
 import type {
   PaymentProvider,
@@ -28,6 +29,8 @@ export interface PaymentApplierDependencies {
   chargeRepository: ChargeRepository;
   unitOfWork: UnitOfWork;
   errorReporter: ErrorReporter;
+  /** "Payment confirmed", queued in the transaction that marks the Bill paid. */
+  moneyNotices: Pick<IBillMoneyNotices, 'tellPaymentConfirmed'>;
 }
 
 export interface StoredChargeOfInput {

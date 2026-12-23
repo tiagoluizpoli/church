@@ -134,6 +134,7 @@ export function chargesHarness() {
       'createCharge',
       'cancelCharge',
       'getCharge',
+      'getPaymentInstructions',
     ] as const) {
       steerable.release(method);
     }

@@ -10,6 +10,7 @@ import type { IBillIssuer } from '@/modules/billing/domain/contracts/application
 import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
+import type { BillNoticeRepository } from '@/modules/billing/domain/contracts/infrastructure/bill-notice.repository';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
@@ -192,6 +193,7 @@ export interface CompositionRootDependencies {
   chargeRepository: ChargeRepository;
   paymentHintRepository: PaymentHintRepository;
   providerCleanUpRepository: ProviderCleanUpRepository;
+  billNoticeRepository: BillNoticeRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;

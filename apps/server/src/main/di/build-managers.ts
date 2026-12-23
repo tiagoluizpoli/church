@@ -336,6 +336,7 @@ export function buildManagers({
     overrides.redemptionManager ??
     new DbRedemptionManager({
       churchRepository,
+      churchAccessRepository,
       identityGateway: redemptionIdentityGateway,
       invitationRepository: ministryInvitationRepository,
       invitationVerificationCodeManager,
@@ -353,6 +354,7 @@ export function buildManagers({
     overrides.volunteerTransferManager ??
     new DbVolunteerTransferManager({
       churchRepository,
+      churchAccessRepository,
       identityGateway: redemptionIdentityGateway,
       invitationRepository: ministryInvitationRepository,
       notifications: coreNotifications,

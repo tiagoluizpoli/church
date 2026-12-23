@@ -36,6 +36,7 @@ import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
@@ -131,6 +132,7 @@ beforeEach(async () => {
     createTransactionAuth: createServerAuth,
   });
   const redemptionManager = new DbRedemptionManager({
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
     churchRepository,
     identityGateway,
     invitationRepository: ministryInvitationRepository,
@@ -143,6 +145,7 @@ beforeEach(async () => {
     membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   const volunteerTransferManager = new DbVolunteerTransferManager({
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
     churchModuleRepository: new DrizzleChurchModuleRepository({ db: testDb }),
     churchRepository,
     identityGateway,
@@ -1408,8 +1411,8 @@ describe('accepting an invitation of the old Church while leaving it by Voluntee
     for (const send of requests) answers.push(await send());
     return answers;
   };
-  // Each stops where only its own insert needs the Church: the transfer after it
-  // retired the old profile, the acceptance after it read that profile as current.
+  // Both lock the old Church first (spec #1545 section 5), so each queues on it,
+  // in the order sent, before either reads or retires the old profile.
   const atOnce = ({ church }: { church: string }) => {
     const lock = `SELECT 1 FROM church WHERE id = '${church}' FOR UPDATE`;
     return async (requests: (() => Promise<LightMyRequestResponse>)[]) =>
@@ -1423,7 +1426,7 @@ describe('accepting an invitation of the old Church while leaving it by Voluntee
     const { transfer, accept, secondInB } = await bothOffers();
     const run =
       sent === 'at the same moment'
-        ? atOnce({ church: fixture.churchA.id })
+        ? atOnce({ church: fixture.churchB.id })
         : oneByOne;
 
     const [transferred, accepted] = await run([transfer, accept]);

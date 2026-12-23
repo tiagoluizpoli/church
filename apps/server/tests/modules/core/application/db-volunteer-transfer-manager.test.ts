@@ -246,7 +246,9 @@ function createHarness(overrides: HarnessOverrides = {}) {
     enqueue: vi.fn().mockResolvedValue(undefined),
   };
 
+  const lockChurch = vi.fn().mockResolvedValue(undefined);
   const manager = new DbVolunteerTransferManager({
+    churchAccessRepository: { lockChurch },
     churchRepository,
     identityGateway,
     invitationRepository,
@@ -267,6 +269,7 @@ function createHarness(overrides: HarnessOverrides = {}) {
 
   return {
     manager,
+    lockChurch,
     membershipChange,
     identityGateway,
     notifications,
@@ -411,6 +414,30 @@ describe('DbVolunteerTransferManager', () => {
           correlationId: IDEMPOTENCY_KEY,
         }),
       );
+    });
+
+    it('locks both Churches first, in ID order, as an Account deletion does', async () => {
+      const {
+        manager,
+        lockChurch,
+        membershipChange,
+        volunteerTransferRepository,
+      } = createHarness();
+
+      await manager.confirmTransfer(confirmInput);
+
+      expect(lockChurch.mock.calls).toEqual([
+        [{ churchId: DESTINATION_CHURCH_ID, tx: TX }],
+        [{ churchId: SOURCE_CHURCH_ID, tx: TX }],
+      ]);
+      const lastChurchLock = Math.max(...lockChurch.mock.invocationCallOrder);
+      const [firstModuleLock = 0] =
+        membershipChange.lock.mock.invocationCallOrder;
+      const [transfer = 0] = vi.mocked(
+        volunteerTransferRepository.executeTransfer,
+      ).mock.invocationCallOrder;
+      expect(lastChurchLock).toBeLessThan(firstModuleLock);
+      expect(lastChurchLock).toBeLessThan(transfer);
     });
 
     it("enqueues each digest to its selected Users in the transfer's own transaction", async () => {

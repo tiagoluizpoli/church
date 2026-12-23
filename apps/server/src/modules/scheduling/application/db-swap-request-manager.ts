@@ -181,6 +181,18 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     // One transaction: the Assignment row stays locked from its validation to the
     // insert, so a concurrent removal waits and the raise then reads it as gone.
     await this.unitOfWork.run(async (tx) => {
+      // Its Schedule first, as an Account deletion locks it before the User
+      // row: otherwise each waits for the other's row (spec #1545 section 4).
+      const { participationId: scheduleId } = await this.assignmentRepo.getById(
+        { churchId, assignmentId, tx },
+      );
+      if (scheduleId) {
+        await this.participationRepo.lockById({
+          churchId,
+          participationId: scheduleId,
+          tx,
+        });
+      }
       const assignment = await this.assignmentRepo.getById({
         churchId,
         assignmentId,

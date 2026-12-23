@@ -3,6 +3,13 @@
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { CheckIcon, ChevronRightIcon } from 'lucide-react';
 import type * as React from 'react';
+import type {
+  DropdownMenuCheckboxItemProps,
+  DropdownMenuItemProps,
+  DropdownMenuLabelProps,
+  DropdownMenuRadioItemProps,
+  DropdownMenuSubTriggerProps,
+} from './dropdown-menu.types';
 import { cn } from '@/lib/utils';
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
@@ -64,10 +71,6 @@ function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />;
 }
 
-type DropdownMenuLabelProps = MenuPrimitive.GroupLabel.Props & {
-  inset?: boolean;
-};
-
 function DropdownMenuLabel({
   className,
   inset,
@@ -85,11 +88,6 @@ function DropdownMenuLabel({
     />
   );
 }
-
-type DropdownMenuItemProps = MenuPrimitive.Item.Props & {
-  inset?: boolean;
-  variant?: 'default' | 'destructive';
-};
 
 function DropdownMenuItem({
   className,
@@ -114,10 +112,6 @@ function DropdownMenuItem({
 function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
   return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />;
 }
-
-type DropdownMenuSubTriggerProps = MenuPrimitive.SubmenuTrigger.Props & {
-  inset?: boolean;
-};
 
 function DropdownMenuSubTrigger({
   className,
@@ -153,7 +147,7 @@ function DropdownMenuSubContent({
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
       className={cn(
-        'radius-floating data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 w-auto min-w-[96px] bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-closed:animate-out data-open:animate-in',
+        'radius-floating data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 w-auto min-w-24 bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-closed:animate-out data-open:animate-in',
         className,
       )}
       align={align}
@@ -164,10 +158,6 @@ function DropdownMenuSubContent({
     />
   );
 }
-
-type DropdownMenuCheckboxItemProps = MenuPrimitive.CheckboxItem.Props & {
-  inset?: boolean;
-};
 
 function DropdownMenuCheckboxItem({
   className,
@@ -208,10 +198,6 @@ function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
     />
   );
 }
-
-type DropdownMenuRadioItemProps = MenuPrimitive.RadioItem.Props & {
-  inset?: boolean;
-};
 
 function DropdownMenuRadioItem({
   className,

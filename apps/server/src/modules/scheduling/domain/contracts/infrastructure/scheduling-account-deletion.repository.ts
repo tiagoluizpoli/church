@@ -21,6 +21,11 @@ export interface EraseSchedulingLinksInput {
   tx: TransactionContext;
 }
 
+export interface SchedulingChurchInput {
+  churchId: ChurchId;
+  tx: TransactionContext;
+}
+
 export interface DeletedPersonVolunteer {
   churchId: ChurchId;
   volunteerId: VolunteerId;
@@ -48,4 +53,13 @@ export interface SchedulingAccountDeletionRepository {
    * that would put them back or names them. The rest goes with the User row.
    */
   eraseLinks(input: EraseSchedulingLinksInput): Promise<void>;
+  /**
+   * W8: every Assignment of a Church deleted whole. An Assignment refuses the
+   * deletion of its Volunteer (RESTRICT), and both cascade from the Church.
+   * Postgres fires a row's foreign-key triggers by name, which carries each
+   * constraint's OID as text: the test database's order takes Assignments
+   * first, but a database restored or migrated otherwise need not. So they
+   * go first here.
+   */
+  deleteChurchAssignments(input: SchedulingChurchInput): Promise<void>;
 }

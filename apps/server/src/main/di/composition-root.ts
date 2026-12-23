@@ -123,6 +123,7 @@ export function createCompositionRoot(
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
     sessionGateway: services.sessionGateway,
+    operatorAccountDeletion: managers.accountDeletionManager,
     locale: {
       localeCookieName: config.localeCookieName,
       defaultLocale: config.defaultLocale,

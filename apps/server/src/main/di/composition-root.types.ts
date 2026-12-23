@@ -2,6 +2,7 @@ import type { AppConfig } from '@church/app-config';
 import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type { ITimedWorkRunner } from '@lunalabs/timed-work';
 import type { LocaleSettings } from '../fastify/setup.types';
+import type { OperatorAccountDeletion } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import type { IElapsedCycleResolver } from '@/modules/core/domain/contracts/application/elapsed-cycle-resolver';
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
@@ -18,6 +19,8 @@ export interface CompositionRoot {
   errorReporter: ErrorReporter;
   /** The error handler's session re-check, for a request whose account went. */
   sessionGateway: Pick<SessionGateway, 'lookup'>;
+  /** The Platform Operator's command deletes an account with the server's own deletion. */
+  operatorAccountDeletion: OperatorAccountDeletion;
 }
 
 /** Timed work's runner and how often its loop looks for due jobs. */

@@ -12,6 +12,7 @@ import type {
   DeletedPersonVolunteer,
   EraseSchedulingLinksInput,
   SchedulingAccountDeletionRepository,
+  SchedulingChurchInput,
   SchedulingDeletionPersonInput,
 } from '../../domain/contracts/infrastructure/scheduling-account-deletion.repository';
 import type { DrizzleSchedulingAccountDeletionRepositoryInput } from './drizzle-scheduling-account-deletion.repository.types';
@@ -133,5 +134,14 @@ export class DrizzleSchedulingAccountDeletionRepository
         actorName: logName({ timestamp: assignmentAudit.timestamp, name, at }),
       })
       .where(eq(assignmentAudit.actorId, userId));
+  }
+
+  async deleteChurchAssignments({
+    churchId,
+    tx,
+  }: SchedulingChurchInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .delete(assignment)
+      .where(eq(assignment.churchId, churchId));
   }
 }

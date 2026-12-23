@@ -20,6 +20,11 @@ export interface AccountDeletionChurchesInput {
   tx: TransactionContext;
 }
 
+export interface DeleteWholeChurchInput {
+  churchId: ChurchId;
+  tx: TransactionContext;
+}
+
 export interface AccountDeletionChurchNamesInput {
   churchIds: ChurchId[];
   tx?: TransactionContext;
@@ -101,6 +106,13 @@ export interface AccountDeletionRepository {
   listChurchesWithoutOwner(
     input: AccountDeletionChurchesInput,
   ): Promise<ChurchId[]>;
+  /**
+   * W8: the Church whose only member goes, deleted whole as the database
+   * deletes a Church: its row and everything that belongs to it, former
+   * members' retired profiles and past service included. After every
+   * share's `deleteChurch`, which takes what the cascade cannot.
+   */
+  deleteChurch(input: DeleteWholeChurchInput): Promise<void>;
   /** The last step: what still cascades goes with it, what refuses fails the deletion. */
   deleteUser(input: AccountDeletionUserTxInput): Promise<void>;
 }

@@ -454,10 +454,18 @@ describe('builder read', () => {
     }
     const url = `/api/v1/assign/cycles/${cycle.id}/builder?ministryId=${seed.ministryAId}`;
     const before = (await app.inject({ method: 'GET', url })).json();
-    const assignmentsOf = (board: typeof before) =>
-      board.events[0].eventTimeBlocks[0].shifts[0].assignments;
-    // The board orders a Shift's places by ID: empty the one it shows first.
-    const gone = assignmentsOf(before)[0].id as string;
+    const shiftOf = (board: typeof before) =>
+      board.events[0].eventTimeBlocks[0].shifts[0];
+    const assignmentsOf = (board: typeof before) => shiftOf(board).assignments;
+    // Ana and Bruno tie on answer, last service and one place each, so the
+    // name ranks Ana first. A place a deleted account holds is nobody's
+    // workload: emptying the place of the one ranked first lowers their
+    // workload below the other's and keeps the ranking (and the roster that
+    // follows it); emptying the other's would rightly reorder both.
+    const firstRanked = shiftOf(before).eligibleVolunteers[0].volunteerId;
+    const gone = assignmentsOf(before).find(
+      (placed: typeof before) => placed.volunteerId === firstRanked,
+    ).id as string;
 
     await db
       .update(assignment)
@@ -484,10 +492,9 @@ describe('builder read', () => {
         })),
       })),
     });
-    expect(assignmentsOf(after)[0]).toMatchObject({
-      id: gone,
-      volunteerId: null,
-    });
+    expect(
+      assignmentsOf(after).find((placed: typeof before) => placed.id === gone),
+    ).toMatchObject({ volunteerId: null });
   });
 
   it('preserves signed-out, non-manager and other-Ministry leader access decisions', async () => {

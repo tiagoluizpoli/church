@@ -12,6 +12,11 @@ merges into. The base fallback, the worktree pre-switch hook, `hosts:check`,
 `wrapper:cleanup` and each clone's `wt` default branch name it; the landing PR
 changes them back.
 
+Claude sessions start with every `.mcp.json` server off (`.claude/settings.json`).
+`.claude/settings.local.json` cannot switch one back on, since a rejection beats
+any approval; start that session with `--mcp-config`, naming the server:
+`claude --mcp-config "$(jq -c '{mcpServers:{context7:.mcpServers.context7}}' .mcp.json)"`.
+
 Run commands from the repository root through existing Bun scripts. Do not
 invoke package tools directly: root scripts carry required environment, filters,
 and task ordering.

@@ -209,6 +209,8 @@ docker compose exec server bun run operator provision-church --environment stagi
   `set-price`, `announce-terms`): at most 500 characters, kept for good in the
   Operator Action log with who, when and what. Never write a name, CPF, CNPJ
   or contact in it ([runbook](../docs/operations/billing-operator.md)).
+- `operator billing-status --environment <env>` prints one row per Church and
+  writes nothing ([runbook](../docs/operations/billing-operator.md#billing-status)).
 - `provision-church` reuses Church provisioning: one Church and one pending
   ChurchAdmin invitation. Nobody is created with a password; the invited admin
   redeems the printed `/invitations/church/<id>` link through normal

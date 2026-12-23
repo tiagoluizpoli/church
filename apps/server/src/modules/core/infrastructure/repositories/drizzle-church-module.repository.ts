@@ -90,6 +90,9 @@ function toEntity({
   };
 }
 
+/** A stored row as the Module's state, for a report that reads many Churches. */
+export { toEntity as churchModuleOf };
+
 /**
  * Each Church's Modules, every change audited in `identity_audit` but a
  * turn-off the job applies for an asker whose User is gone.

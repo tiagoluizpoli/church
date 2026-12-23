@@ -134,6 +134,6 @@ function previewOf({ preview, month }: PreviewOfInput): string {
   ].join('\n');
 }
 
-function reais(centavos: number): string {
+export function reais(centavos: number): string {
   return `R$ ${(centavos / 100).toFixed(2)}`;
 }

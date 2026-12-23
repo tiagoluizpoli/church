@@ -3,6 +3,7 @@ import { appConfig } from '@church/app-config';
 import {
   accessGrant,
   assignment,
+  church,
   invitation as churchInvitation,
   member,
   user,
@@ -142,6 +143,11 @@ describe('GET and POST /api/v1/account/deletion', () => {
       name: 'Marta Leme',
       churches: [{ churchId: CHURCH_A, accessLevel: 'member' }],
     });
+    // The screen shows each withdrawn Shift in its own Church's time zone.
+    await db
+      .update(church)
+      .set({ timezone: 'America/Sao_Paulo' })
+      .where(eq(church.id, CHURCH_A));
 
     const response = await readDeletion({ app: server.app, ...person });
 
@@ -152,6 +158,7 @@ describe('GET and POST /api/v1/account/deletion', () => {
         {
           churchId: CHURCH_A,
           churchName: 'Igreja Alfa',
+          timezone: 'America/Sao_Paulo',
           endedMinistries: [],
           leaderlessMinistries: [],
           withdrawnAssignments: [],

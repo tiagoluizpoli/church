@@ -34067,6 +34067,8 @@ paths:
                           type: string
                         churchName:
                           type: string
+                        timezone:
+                          type: string
                         endedMinistries:
                           type: array
                           items:
@@ -34096,6 +34098,7 @@ paths:
                       required:
                         - churchId
                         - churchName
+                        - timezone
                         - endedMinistries
                         - leaderlessMinistries
                         - withdrawnAssignments

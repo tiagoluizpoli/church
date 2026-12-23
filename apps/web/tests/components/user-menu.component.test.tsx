@@ -113,7 +113,7 @@ describe('UserMenu (F8)', () => {
     expect(screen.getByText('ana@example.com')).toBeVisible();
   });
 
-  it('renders exactly one menu item — Sign Out — with no Church/Local Time control', async () => {
+  it('renders two menu items — My account, then Sign Out — with no Church/Local Time control', async () => {
     answerSession({ name: 'Ana Church Admin', email: 'ana@example.com' });
 
     renderUserMenu();
@@ -127,10 +127,31 @@ describe('UserMenu (F8)', () => {
 
     const menuItems = await screen.findAllByRole('menuitem');
     expect(menuItems.map((item) => item.textContent)).toEqual([
+      m.account_page_title(),
       m.user_menu_sign_out(),
     ]);
     expect(
       screen.queryByRole('menuitem', { name: /Church Time|Local Time/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens My account from its menu item, for everyone, with no delete button in the menu', async () => {
+    answerSession({ name: 'Vera Volunteer', email: 'vera@example.com' });
+
+    renderUserMenu();
+
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.user_menu_account_label({ name: 'Vera Volunteer' }),
+      }),
+    );
+
+    expect(
+      await screen.findByRole('menuitem', { name: m.account_page_title() }),
+    ).toHaveAttribute('href', '/app/account');
+    expect(
+      screen.queryByRole('menuitem', { name: m.account_delete_title() }),
     ).not.toBeInTheDocument();
   });
 

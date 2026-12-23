@@ -114,11 +114,12 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     const names = await this.repository.listChurchNames({ churchIds });
     return {
       refusals: await this.nameRefusals({ refusals }),
-      churches: names.map(({ churchId, name }) => {
+      churches: names.map(({ churchId, name, timezone }) => {
         const own = parts.filter((part) => part.churchId === churchId);
         return {
           churchId,
           churchName: name,
+          timezone,
           endedMinistries: own.flatMap((part) => part.endedMinistries ?? []),
           leaderlessMinistries: own.flatMap(
             (part) => part.leaderlessMinistries ?? [],
@@ -142,7 +143,11 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     return {
       refusals: refusals.filter((refusal) => !isSoleMemberRefusal(refusal)),
       deletedChurches: churches
-        .map(({ churchId, churchName }) => ({ churchId, name: churchName }))
+        .map(({ churchId, churchName, timezone }) => ({
+          churchId,
+          name: churchName,
+          timezone,
+        }))
         .filter(deleted),
       churches: churches.filter(
         (church) => !deletedChurchIds.includes(church.churchId),

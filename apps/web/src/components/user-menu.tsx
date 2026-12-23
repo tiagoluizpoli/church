@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
+import { UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -68,6 +69,13 @@ export default function UserMenu() {
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-0"
+            render={<Link to="/app/account" />}
+          >
+            <UserRound />
+            {m.account_page_title()}
+          </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
             onClick={() => signOut({ to: '/' })}

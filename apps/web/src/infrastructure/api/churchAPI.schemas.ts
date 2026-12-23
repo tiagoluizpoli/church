@@ -14456,6 +14456,143 @@ export type ConfirmVolunteerTransfer503 = {
   message: string;
 };
 
+export type GetAccountDeletion200RefusalsItem = {
+  module: string;
+  reason: string;
+  /** @nullable */
+  churchId: string | null;
+  /** @nullable */
+  churchName: string | null;
+};
+
+export type GetAccountDeletion200ChurchesItemWithdrawnAssignmentsItem = {
+  eventName: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  eventTimeBlockStart: string;
+  roleName: string;
+};
+
+export type GetAccountDeletion200ChurchesItem = {
+  churchId: string;
+  churchName: string;
+  timezone: string;
+  endedMinistries: string[];
+  leaderlessMinistries: string[];
+  withdrawnAssignments: GetAccountDeletion200ChurchesItemWithdrawnAssignmentsItem[];
+};
+
+export type GetAccountDeletion200 = {
+  refusals: GetAccountDeletion200RefusalsItem[];
+  churches: GetAccountDeletion200ChurchesItem[];
+  privacyEmail: string;
+};
+
+export type GetAccountDeletion401Error = typeof GetAccountDeletion401Error[keyof typeof GetAccountDeletion401Error];
+
+
+export const GetAccountDeletion401Error = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+} as const;
+
+export type GetAccountDeletion401 = {
+  error: GetAccountDeletion401Error;
+  message: string;
+};
+
+export type GetAccountDeletion503Error = typeof GetAccountDeletion503Error[keyof typeof GetAccountDeletion503Error];
+
+
+export const GetAccountDeletion503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetAccountDeletion503 = {
+  error: GetAccountDeletion503Error;
+  message: string;
+};
+
+export type DeleteAccountBody = {
+  /** @minLength 8 */
+  password: string;
+};
+
+export type DeleteAccount200 = {
+  kind: 'deleted';
+} | {
+  kind: 'password-mismatch';
+};
+
+export type DeleteAccount401Error = typeof DeleteAccount401Error[keyof typeof DeleteAccount401Error];
+
+
+export const DeleteAccount401Error = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+} as const;
+
+export type DeleteAccount401 = {
+  error: DeleteAccount401Error;
+  message: string;
+};
+
+export type DeleteAccount403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type DeleteAccount409 = {
+  error: 'ACCOUNT_DELETION_REFUSED';
+  message: string;
+  refusals: ({
+  module: string;
+  reason: string;
+  /** @nullable */
+  churchId: string | null;
+  /** @nullable */
+  churchName: string | null;
+})[];
+} | {
+  error: 'ACCOUNT_DELETION_TRY_AGAIN';
+  message: string;
+};
+
+export type DeleteAccount422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type DeleteAccount429Error = typeof DeleteAccount429Error[keyof typeof DeleteAccount429Error];
+
+
+export const DeleteAccount429Error = {
+  RATE_LIMITED: 'RATE_LIMITED',
+} as const;
+
+export type DeleteAccount429 = {
+  error: DeleteAccount429Error;
+  message: string;
+};
+
+export type DeleteAccount503Error = typeof DeleteAccount503Error[keyof typeof DeleteAccount503Error];
+
+
+export const DeleteAccount503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type DeleteAccount503 = {
+  error: DeleteAccount503Error;
+  message: string;
+};
+
 export type GetPublicChurchProfile200ContactGroupsItemContactsItemKind = typeof GetPublicChurchProfile200ContactGroupsItemContactsItemKind[keyof typeof GetPublicChurchProfile200ContactGroupsItemContactsItemKind];
 
 

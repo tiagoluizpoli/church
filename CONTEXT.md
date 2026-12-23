@@ -11,8 +11,12 @@ A human the Church knows. Capacities stack on a Person: they log in as a User, b
 _Avoid_: Individual, account, user (for the human)
 
 **Account deletion** (pt-BR: Excluir minha conta):
-A Person removing themselves from the whole platform. What belongs to them is deleted; what is a Church's record, such as past Assignments, Arrivals, Check-ins and Calls, is kept with them shown as "Conta excluída", and log entries keep their name until they are a year old. It takes effect at once after they confirm, and Children of a Family left with no Guardian are deleted with it. An Owner must hand ownership on first, and a Guardian with an open Check-in must wait for check-out. Signing up again later makes a new Person.
+A Person removing themselves from the whole platform. What belongs to them is deleted; what is a Church's record, such as past Assignments, Arrivals, Check-ins and Calls, is kept with them shown as "Conta excluída", and log entries keep their name until they are a year old. It takes effect at once after they confirm, and Children of a Family left with no Guardian are deleted with it. An Owner must hand ownership on first, and a Guardian with an open Check-in must wait for check-out. A Church whose only member is the Owner deleting their account is deleted with it, by the Platform Operator. Signing up again later makes a new Person.
 _Avoid_: Account closure, deactivation, leaving (for a Church)
+
+**Account photo** (pt-BR: Foto):
+A picture a Person sets for themselves on "Minha conta", shown in place of their initials in every Church they belong to. It is deleted with their Account deletion.
+_Avoid_: avatar (that is the circle that shows it), profile photo (it isn't part of a Volunteer profile, which belongs to one Church)
 
 **User**:
 A Person's login identity: what authenticates and signs in. It is never shown on screen.
@@ -235,7 +239,7 @@ A Church Member who participates in one or more Ministries and may serve in one 
 _Avoid_: User, member, worker
 
 **Retired Volunteer Profile**:
-The Volunteer profile a Person held in a Church they have transferred away from. It is never deleted and never re-attributed to another Church: it keeps its original Church and carries the Assignments, Ministry Memberships, and AvailabilityCheck history served under it, so past service always reads as service to the Church it was given to. It grants no participation — a retired profile receives no Assignments and answers no AvailabilityCheck. A Person may hold many retired profiles but only one active one.
+The Volunteer profile a Person held in a Church they have transferred away from. It is never deleted, except by Account deletion (its Person's, or its Church's when the Church is deleted with its only member), and never re-attributed to another Church: it keeps its original Church and carries the Assignments, Ministry Memberships, and AvailabilityCheck history served under it, so past service always reads as service to the Church it was given to. It grants no participation — a retired profile receives no Assignments and answers no AvailabilityCheck. A Person may hold many retired profiles but only one active one.
 _Avoid_: Inactive volunteer, archived volunteer, old profile
 
 **Volunteer Transfer** (pt-BR: Transferência de voluntário):

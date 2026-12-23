@@ -1,4 +1,5 @@
 import { appConfig } from '@church/app-config';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
 import { DbOwnershipTransferManager } from '@/modules/core/application/db-ownership-transfer-manager';
@@ -38,6 +39,7 @@ export function testOwnershipTransferManager({
         objectStorage: new InMemoryObjectStorage(),
       }),
       schemas: coreNotificationRequestDataSchemas,
+      namedFields: notificationNamedFields,
     }),
     config: appConfig,
   });

@@ -19,8 +19,10 @@ backup on that environment's PostgreSQL service:
 | staging | pre-deployment/reset | `staging/pre-deployment` | disabled | 5 |
 | production | pre-deployment/reset | `production/pre-deployment` | disabled | 5 |
 | production | scheduled | `production/scheduled` | enabled, daily (e.g. `0 3 * * *`) | 5 |
+| modules | pre-deployment/reset | `modules/pre-deployment` | disabled | 5 |
 
-Development and staging have no scheduled cadence. Every backup's
+Development, staging and modules have no scheduled cadence. Modules is
+`develop-modules`' deploy target until the #1534 landing removes it. Every backup's
 **Database** is that environment's own database: `church_development`,
 `church_staging` or `church_production`, each owned by the role of the same
 name (see [deployment/README.md](../../deployment/README.md)). Pre-deployment and reset
@@ -45,6 +47,51 @@ counts as one of the five until five newer backups push it out. A failed
 backup already stops the deployment or reset that requested it, so the
 failure is visible when it happens.
 
+### Thirty days for pre-deployment and reset backups (W7)
+
+A deleted account, or a Church deleted whole, must not live on in a backup
+for long (spec #1545, W7). Keep latest alone cannot promise that: an
+environment that is seldom deployed keeps its five pre-deployment backups for
+months. So every pre-deployment or reset backup is also removed once it is
+**30 days** old, in every environment that keeps one (development, staging,
+production and modules). Dokploy has no age limit, so the backup bucket does it:
+
+- The bucket carries an S3 lifecycle rule that expires objects after 30 days
+  under each `<postgres app name>/<environment>/pre-deployment/` prefix,
+  one rule per prefix. No rule covers `production/scheduled`: the daily pool
+  stays as it was, five days of backups.
+- The rule runs about once a day, so a backup may outlast its 30 days by up to
+  a day. `backup:check` refuses a pre-deployment pool that still holds a backup
+  older than 31 days, read from its file name, and refuses a file whose name is
+  not Dokploy's timestamp, since its age cannot be told.
+- A pre-deployment pool may now hold fewer than five backups, or none: after 30
+  days without a deployment or reset, the environment has **no** pre-deployment
+  backup. Nothing adds one in its place. `check` passes and says so. Take one
+  with `backup:create` before any deployment or reset, as always. Production
+  still has its daily pool. Development, staging and modules have no other
+  database backup, so for them this is a real gap, reported with #1778.
+
+How long deleted data can stay in a backup at most:
+
+| Backup | Longest stay |
+| --- | --- |
+| pre-deployment/reset, every environment | 30 days, plus up to a day for the lifecycle rule |
+| `production/scheduled` (daily, keep 5) | 5 days |
+| app files volume (daily, keep 7) | 7 days: a deleted Church's logo files, a deleted or replaced Account photo |
+
+After a restore, deletions made since the backup was taken come back; repeat
+them from the log ([account-deletion.md](account-deletion.md#after-a-restore)).
+After any restore, of files, database or both, delete every Account photo
+file no User's `image` names before access is reopened (step 5 there).
+Each deletion's log line must be kept **32 days**: the oldest restorable
+backup's 31 days and the replay's hour of overlap. The logs keep only 30 days
+(7 in development), so the deletion register keeps the lines, exported every
+week ([account-deletion.md](account-deletion.md#after-a-restore)).
+
+`check` sees a missing lifecycle rule only once a backup has outlived it: a new
+environment without the rule passes for its first month. Check the rule itself
+when you set the bucket up (step 3 below).
+
 The commands still refuse Dokploy older than 0.30.0, because older versions
 never clean up a failed backup's partial object. Never put other `*.sql.gz`
 files in these folders. Never change an existing backup's prefix without
@@ -61,7 +108,10 @@ Verify each of these on the real hosts. Do not assume any of them:
    from the VPS host, where the Dokploy backup container runs).
 3. **S3 storage** on the homelab, for example MinIO or Garage: one bucket for
    Church backups, plus an access key limited to that bucket. Keep the
-   endpoint private to the tailnet.
+   endpoint private to the tailnet. Add the lifecycle rules of
+   [thirty days](#thirty-days-for-pre-deployment-and-reset-backups-w7), one
+   per pre-deployment prefix, and check them with the storage's own tool
+   (for example `mc ilm rule ls` or `aws s3api get-bucket-lifecycle-configuration`).
 4. **Dokploy destination** on each Dokploy instance: provider, the tailnet
    endpoint URL, bucket, region, access key and secret key. Run **Test
    connection** before you continue.
@@ -100,10 +150,13 @@ Both commands verify the following before they start anything:
 - that its schedule is disabled. `check` also requires production's enabled
   daily scheduled pool, and refuses a scheduled pool anywhere else.
 
-`check` also lists each pool through Dokploy (`backup.listBackupFiles`) and
-refuses a pool that holds fewer than five backups. A new environment's check
-therefore passes only once each pool holds five, and a failing check after
-that means backups need attention.
+`check` also lists each pool through Dokploy (`backup.listBackupFiles`). It
+refuses a scheduled pool that holds fewer than five backups: a new production
+check therefore passes only once that pool holds five, and a failing check
+after that means backups need attention. It refuses a pre-deployment pool that
+holds a backup past its 30 days (see
+[thirty days](#thirty-days-for-pre-deployment-and-reset-backups-w7)); such a
+pool may hold fewer than five, or none.
 
 `create` exits 0 only when Dokploy's synchronous
 `backup.manualBackupPostgres` call returns success. That happens after the
@@ -143,7 +196,7 @@ touches a running environment.
 
 ### App files (VPS RustFS)
 
-Uploaded files (Church logos) live in the VPS RustFS buckets
+Uploaded files (Church logos and Account photos) live in the VPS RustFS buckets
 `church-{development,staging,production}`, all on the `rustfs-data` volume of
 the Dokploy compose `Shared/rustfs`. A Dokploy **Volume Backup** on that
 compose, *rustfs-data (app files)*, archives the whole volume:
@@ -177,6 +230,16 @@ Include the app files in the exercise, also in isolation:
 Restoring over the live volume means stopping `Shared/rustfs`, restoring the
 archive (Dokploy volume backup **Restore**), and starting it again. Logos
 uploaded after the archive are lost; their database keys then 404.
+
+A restore of the volume, with or without the database, also brings back the
+logos of every Church deleted with an account after the archive was written.
+Before access is reopened, remove the logo prefix of each Church ID in the
+`[AccountDeletion] deleted` lines from one hour before the archive's timestamp,
+also when the User lookup finds no account
+([account-deletion.md](account-deletion.md#after-a-restore), step 4).
+It brings back Account photos too: of deleted accounts, and ones living Users
+removed or replaced after the archive. Before access is reopened, delete
+every file under `public/users/` that no User's `image` names (step 5 there).
 
 The dumps carry no owners or grants (`--no-owner --no-acl`). Restoring over a
 real environment database therefore restores as that environment's role
@@ -224,7 +287,9 @@ window with the Church before starting.
    or with `--role=church_<environment>` (see above), never another
    environment's database or dump. Then rerun
    `db:provision:environment <environment>` to reapply ownership and the
-   CONNECT restriction.
+   CONNECT restriction. Before step 6 starts the compose again, follow
+   [after a restore](account-deletion.md#after-a-restore): its step 5 deletes
+   the Account photo files no User's `image` names.
 6. **Match the application to the restored schema.** Compare
    `drizzle.__drizzle_migrations` with the journals of verified revisions.
    Start the compose only with images whose migrations are all in the

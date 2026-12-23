@@ -23,6 +23,7 @@ export * from './core/todo';
 export * from './core/usually-serves';
 export * from './email/runtime-configuration';
 export * from './notifications/enums';
+export * from './notifications/named-people';
 export * from './notifications/notifications';
 export * from './notifications/outbox';
 export * from './permissions/access-grants';

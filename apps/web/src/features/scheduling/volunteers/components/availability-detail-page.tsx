@@ -47,7 +47,7 @@ function AvailabilityAnswerView({
         {m.availability_detail_back()}
       </Link>
       <AvailabilityDetailHeader answer={answer} />
-      {answer.restored ? (
+      {answer.restored && !answer.readOnly ? (
         <div
           role="status"
           className="surface-subtle flex flex-wrap items-center justify-between gap-3 px-4 py-2 text-sm"

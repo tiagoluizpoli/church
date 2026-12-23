@@ -3,6 +3,7 @@ import { outboxMessage, runtimeConfiguration } from '@church/db';
 import { millisecondsBetween, toDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, expect } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { BillSettler } from '@/modules/billing/application/bill-settler';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
@@ -86,6 +87,7 @@ export function buildLockingSide({
       outboxRepository: new DrizzleOutboxRepository({ db }),
       churchIdentity: nullChurchIdentity,
       schemas: billingNotificationRequestDataSchemas,
+      namedFields: notificationNamedFields,
     }),
     billIssuer,
     billingStanding: buildBillingStanding(),
@@ -135,6 +137,7 @@ export function buildLockingSide({
         outboxRepository: new DrizzleOutboxRepository({ db }),
         churchIdentity: nullChurchIdentity,
         schemas: billingNotificationRequestDataSchemas,
+        namedFields: notificationNamedFields,
       }),
     }),
     issueBills: buildIssueBillsJob({

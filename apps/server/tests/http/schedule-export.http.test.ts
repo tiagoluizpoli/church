@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
 import {
+  assignment,
   church,
   cycle,
   event,
@@ -203,6 +204,14 @@ function readData(request: ExportRequest & { query?: string } = {}) {
     method: 'GET',
     url: `${exportUrl('data', request)}${request.query ?? ''}`,
   });
+}
+
+/** Carla Dias deleted their account: those places keep no Volunteer (spec #1545). */
+async function emptyCarlasLink() {
+  await db
+    .update(assignment)
+    .set({ volunteerId: null })
+    .where(eq(assignment.volunteerId, fixture.carlaId));
 }
 
 async function renameUsers(names: Record<string, string>) {
@@ -669,6 +678,57 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/data', () => {
     });
   });
 
+  describe('with a place whose Person deleted their account', () => {
+    const DELETED = { name: null, role: 'Professor', deletedAccount: true };
+
+    /** The tree with each of Carla Dias's places (Berçário, Professor) unnamed. */
+    function withCarlaDeleted(tree: unknown): unknown {
+      return JSON.parse(
+        JSON.stringify(tree).replaceAll(
+          JSON.stringify({ name: 'Carla Dias', role: 'Professor' }),
+          JSON.stringify(DELETED),
+        ),
+      );
+    }
+
+    beforeEach(async () => {
+      await emptyCarlasLink();
+    });
+
+    it('keeps the place filled, in the same order, with no name', async () => {
+      const body = (await readData()).json();
+
+      expect(body.parts[0].groups[0].events).toEqual(
+        withCarlaDeleted(OCTOBER_EVENTS),
+      );
+      expect(body.parts[0].services).toEqual(
+        withCarlaDeleted(OCTOBER_SERVICES),
+      );
+      expect(body.duplicateNames).toEqual([['Ana Souza', 'Ána  Souza']]);
+    });
+
+    it('counts it filled on a draft, opening no spot for it', async () => {
+      await db
+        .update(ministryParticipation)
+        .set({ state: 'assigning' })
+        .where(inArray(ministryParticipation.id, fixture.participationIds));
+
+      const body = (await readData()).json();
+
+      expect(
+        body.parts[0].groups[0].events[0].timeBlocks[0].shifts[0].sectors[0],
+      ).toEqual({
+        name: BERCARIO,
+        paletteIndex: 1,
+        people: [
+          { name: 'Ana Souza', role: 'Auxiliar' },
+          { name: null, role: 'Auxiliar' },
+          DELETED,
+        ],
+      });
+    });
+  });
+
   it('is no draft once any Event of the Cycle was published, and shows no empty spots', async () => {
     const [published, ...rest] = fixture.participationIds;
     await db
@@ -868,6 +928,21 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     );
     expect(draft).toContain('• Vaga');
     expect(single).toContain('Berçário Professor');
+  });
+
+  it('prints a place whose Person deleted their account as Conta excluída, in the locale', async () => {
+    await emptyCarlasLink();
+
+    const pt = poppler('pdftotext', await readPdf()).replace(/\s+/g, ' ');
+    const en = poppler('pdftotext', await readPdf({ locale: 'en' })).replace(
+      /\s+/g,
+      ' ',
+    );
+
+    expect(pt).toContain('• Conta excluída');
+    expect(pt).not.toContain('Carla Dias');
+    expect(pt).not.toContain('• Vaga');
+    expect(en).toContain('• Deleted account');
   });
 
   it('says once in the header that everyone serves as the one Role in the one Sector, in every layout', async () => {

@@ -10,7 +10,6 @@ export function RangeAlerts({ alerts }: RangeAlertsProps) {
     <Alert
       key={alert.kind}
       role="status"
-      className="radius-surface"
       data-testid={`range-alert-${alert.kind}`}
     >
       <Users aria-hidden />

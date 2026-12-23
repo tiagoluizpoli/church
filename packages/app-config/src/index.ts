@@ -32,6 +32,15 @@ export const appConfigSchema = z.object({
     maxAttempts: positiveInt,
   }),
   passwordReset: z.object({ ttlMs: positiveInt }),
+  /** Where a person writes about their data; the Account deletion screen and email name it. */
+  privacyEmail: z.email(),
+  /** The names an Account deletion leaves in the logs, kept for a year (spec #1545). */
+  logNames: z.object({
+    /** How often the `logs.clear-expired-names` timed job runs. */
+    clearIntervalMs: positiveInt,
+    /** How many entries of one log a statement clears; a run clears every batch. */
+    clearBatchSize: positiveInt,
+  }),
   /** Invitation links: limits follow the person, not the network (#1583). */
   redemptionRateLimit: z.object({
     /** Per invitation and action, or per account once signed in. */
@@ -41,6 +50,11 @@ export const appConfigSchema = z.object({
   }),
   /** Volunteer Transfer reviews and confirms, per signed-in account. */
   volunteerTransferRateLimit: z.object({
+    windowMs: positiveInt,
+    maxRequests: positiveInt,
+  }),
+  /** Account photo uploads, per signed-in account; removing is never limited (#1773). */
+  accountPhotoUploadRateLimit: z.object({
     windowMs: positiveInt,
     maxRequests: positiveInt,
   }),
@@ -130,7 +144,11 @@ export const appConfigSchema = z.object({
     reconcileIntervalMs: positiveInt,
     /** How far back reconciliation lists refunded and charged-back charges, in days. */
     reconcileReversalDays: positiveInt,
-    /** How often the `billing.clean-provider` timed job removes a deleted Church's customers. */
+    /**
+     * How often the `billing.clean-provider` timed job makes the provider calls
+     * owed: a deleted Church's customers and authorization, and the charges
+     * no Bill keeps.
+     */
     cleanProviderIntervalMs: positiveInt,
     /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
     notifyBillsIssuedIntervalMs: positiveInt,
@@ -262,11 +280,15 @@ export const appConfig = appConfigSchema.parse({
     maxAttempts: 5,
   },
   passwordReset: { ttlMs: HOUR_MS },
+  // shortcut: a placeholder address; the real one comes with the platform domain (#1371), before launch.
+  privacyEmail: 'privacidade@church.local',
+  logNames: { clearIntervalMs: DAY_MS, clearBatchSize: 500 },
   redemptionRateLimit: {
     perPerson: { windowMs: MINUTE_MS, maxRequests: 30 },
     perIp: { windowMs: MINUTE_MS, maxRequests: 1_000 },
   },
   volunteerTransferRateLimit: { windowMs: MINUTE_MS, maxRequests: 30 },
+  accountPhotoUploadRateLimit: { windowMs: HOUR_MS, maxRequests: 10 },
   publicProfileRateLimit: { windowMs: MINUTE_MS, maxRequests: 60 },
   errorReportTunnel: {
     path: '/api/error-reports',

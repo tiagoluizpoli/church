@@ -101,6 +101,26 @@ describe('test 1: nothing is left without an answer (spec #1545)', () => {
       ).toEqual([`made_up.user_id: marked ${mark}, cascades from user`]);
     });
 
+    it.each([
+      'anonymise',
+      'log',
+    ] as const)('a column marked %s that cannot be empty', async (mark) => {
+      const catalog = await withPlantedTable({
+        ddl: 'create table made_up (id uuid primary key, user_id text not null references "user"(id))',
+      });
+
+      expect(
+        findUnanswered({
+          catalog,
+          declarations: withMadeUp({
+            tables: [
+              { table: 'made_up', mark, columns: { [mark]: ['user_id'] } },
+            ],
+          }),
+        }),
+      ).toEqual([`made_up.user_id: marked ${mark}, cannot be empty`]);
+    });
+
     it('a mark that names a column or a table that does not exist', async () => {
       const catalog = await readCatalog({ db: testDb });
 

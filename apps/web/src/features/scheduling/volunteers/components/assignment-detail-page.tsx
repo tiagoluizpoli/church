@@ -52,6 +52,7 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { useSchedulingLocked } from '@/features/scheduling/hooks/use-scheduling-locked';
 import { arrivalLabel } from '@/features/scheduling/utils/arrival-label';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -254,6 +255,7 @@ function SwapBanner({
 
 function SwapStatus({ detail, timeZone }: SwapStatusProps) {
   const { swapRequest, leaderName: leader } = detail;
+  const isLocked = useSchedulingLocked();
   if (!swapRequest || swapRequest.status === 'withdrawn') return null;
   const {
     status,
@@ -290,7 +292,7 @@ function SwapStatus({ detail, timeZone }: SwapStatusProps) {
           </blockquote>
         ) : null}
         {/* Read-only once a cover took them off; while it can be undone it reads as sent. */}
-        {detail.leftSchedule ? null : (
+        {detail.leftSchedule || isLocked ? null : (
           <div className="pt-1">
             <SwapWithdrawButton assignmentId={detail.assignmentId} />
           </div>
@@ -429,8 +431,10 @@ function AssignmentView({
   const { churchTimezone: timeZone } = useTimezone();
   const [swapOpen, setSwapOpen] = useState(false);
   const timing = shiftTiming(detail);
-  // A Swap request is for upcoming Assignments without one already open.
+  const isLocked = useSchedulingLocked();
+  // A Swap request is for upcoming Assignments without one already open; none under the Lock.
   const canSwap =
+    !isLocked &&
     timing === 'upcoming' &&
     !detail.leftSchedule &&
     detail.swapRequest?.status !== 'open';

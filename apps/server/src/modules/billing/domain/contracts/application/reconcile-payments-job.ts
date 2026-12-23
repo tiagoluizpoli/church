@@ -11,7 +11,7 @@ export interface ReconcilePaymentsJobDependencies {
   paymentProvider: PaymentProvider;
   chargeRepository: Pick<
     ChargeRepository,
-    'listPayableCharges' | 'listChargeableBills'
+    'listPayableCharges' | 'listChargeableBills' | 'listCancelledCharges'
   >;
   billCharger: IBillCharger;
   paymentApplier: IPaymentApplier;

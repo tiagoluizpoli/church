@@ -20,7 +20,7 @@ export function registerSink<
   const { name, enabled, lookup, templates, sink } = registration;
   return {
     name,
-    async attempt({ to, kind, data, deliveryId }) {
+    async attempt({ to, kind, data, deliveryId, claimToken }) {
       if (!enabled) return { status: 'skipped', reason: `${name} is disabled` };
       const template = templates[kind];
       if (!template) {
@@ -40,6 +40,7 @@ export function registerSink<
         to,
         address,
         deliveryId,
+        claimToken,
         render: () => template({ data, address }),
       });
     },

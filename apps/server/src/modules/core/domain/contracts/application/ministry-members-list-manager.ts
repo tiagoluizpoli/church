@@ -1,4 +1,5 @@
 import type { AppConfig } from '@church/app-config';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { UserId } from '../../branded-ids/user-id';
@@ -53,5 +54,6 @@ export interface IMinistryMembersListManager {
 
 export interface DbMinistryMembersListManagerDependencies {
   ministryMembersRepository: MinistryMembersRepository;
+  objectStorage: Pick<ObjectStorage, 'publicUrl'>;
   config: Pick<AppConfig, 'people'>;
 }

@@ -1,12 +1,17 @@
 import { m } from '@church/i18n/messages';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import UserMenu from '@/components/user-menu';
 import { authClient } from '@/lib/auth-client';
-import { getCachedSession } from '@/shared/utils/entry-gate-cache';
+import {
+  getCachedSession,
+  SESSION_QUERY_KEY,
+} from '@/shared/utils/entry-gate-cache';
+import { stubImageLoading } from '@/tests/setup/fake-image';
+import { accountApi } from '@/utils/api-instances';
 
 vi.mock('@tanstack/react-router', () => ({
   Link: ({ children, to, ...props }: { children: ReactNode; to: string }) => (
@@ -24,9 +29,15 @@ vi.mock('@/lib/auth-client', () => ({
   },
 }));
 
+vi.mock('@/utils/api-instances', () => ({
+  accountApi: { getAccountPhoto: vi.fn() },
+}));
+
 const mockedGetSession = vi.mocked(authClient.getSession);
+const mockedGetAccountPhoto = vi.mocked(accountApi.getAccountPhoto);
 
 interface SessionUser {
+  id?: string;
   name: string;
   email: string;
 }
@@ -54,8 +65,13 @@ function entryGateClient(queryClient: QueryClient) {
 }
 
 describe('UserMenu (F8)', () => {
+  beforeEach(() => {
+    mockedGetAccountPhoto.mockResolvedValue({ photoUrl: null });
+  });
+
   afterEach(() => {
     vi.clearAllMocks();
+    vi.unstubAllGlobals();
   });
 
   it('reads the session the entry gate already holds, without asking the server again', async () => {
@@ -113,7 +129,7 @@ describe('UserMenu (F8)', () => {
     expect(screen.getByText('ana@example.com')).toBeVisible();
   });
 
-  it('renders exactly one menu item — Sign Out — with no Church/Local Time control', async () => {
+  it('renders two menu items — My account, then Sign Out — with no Church/Local Time control', async () => {
     answerSession({ name: 'Ana Church Admin', email: 'ana@example.com' });
 
     renderUserMenu();
@@ -127,10 +143,31 @@ describe('UserMenu (F8)', () => {
 
     const menuItems = await screen.findAllByRole('menuitem');
     expect(menuItems.map((item) => item.textContent)).toEqual([
+      m.account_page_title(),
       m.user_menu_sign_out(),
     ]);
     expect(
       screen.queryByRole('menuitem', { name: /Church Time|Local Time/ }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('opens My account from its menu item, for everyone, with no delete button in the menu', async () => {
+    answerSession({ name: 'Vera Volunteer', email: 'vera@example.com' });
+
+    renderUserMenu();
+
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.user_menu_account_label({ name: 'Vera Volunteer' }),
+      }),
+    );
+
+    expect(
+      await screen.findByRole('menuitem', { name: m.account_page_title() }),
+    ).toHaveAttribute('href', '/app/account');
+    expect(
+      screen.queryByRole('menuitem', { name: m.account_delete_title() }),
     ).not.toBeInTheDocument();
   });
 
@@ -154,5 +191,106 @@ describe('UserMenu (F8)', () => {
         expect.objectContaining({ fetchOptions: expect.anything() }),
       ),
     );
+  });
+
+  describe('the Account photo (#1803)', () => {
+    const ANA = { id: 'user-ana', name: 'Ana Admin', email: 'ana@example.com' };
+    const BRUNO = {
+      id: 'user-bruno',
+      name: 'Bruno Braga',
+      email: 'bruno@example.com',
+    };
+    const ANA_PHOTO = 'https://storage.test/public/users/user-ana/photo/a.webp';
+
+    function trigger(name: string) {
+      return screen.findByRole('button', {
+        name: m.user_menu_account_label({ name }),
+      });
+    }
+
+    it('shows the photo instead of the initials, with empty alt text, in the rounded square', async () => {
+      stubImageLoading({ width: 256, height: 256 });
+      answerSession(ANA);
+      mockedGetAccountPhoto.mockResolvedValue({ photoUrl: ANA_PHOTO });
+
+      renderUserMenu();
+
+      const button = await trigger(ANA.name);
+      await waitFor(() =>
+        expect(button.querySelector('img')).toHaveAttribute('src', ANA_PHOTO),
+      );
+      const photo = button.querySelector('img');
+      expect(photo).toHaveAttribute('alt', '');
+      expect(photo).toHaveClass('rounded-md');
+      expect(button.querySelector('[data-slot="avatar"]')).toHaveClass(
+        'size-9',
+        'rounded-md',
+      );
+      expect(button).not.toHaveTextContent('AA');
+    });
+
+    it('shows the initials when there is no photo', async () => {
+      stubImageLoading({ width: 256, height: 256 });
+      answerSession(ANA);
+
+      renderUserMenu();
+
+      const button = await trigger(ANA.name);
+      await waitFor(() => expect(mockedGetAccountPhoto).toHaveBeenCalled());
+      expect(button).toHaveTextContent('AA');
+      expect(button.querySelector('img')).toBeNull();
+    });
+
+    it('falls back to the initials when the photo fails to load', async () => {
+      const { failed } = stubImageLoading({
+        width: 256,
+        height: 256,
+        broken: [ANA_PHOTO],
+      });
+      answerSession(ANA);
+      mockedGetAccountPhoto.mockResolvedValue({ photoUrl: ANA_PHOTO });
+
+      renderUserMenu();
+
+      const button = await trigger(ANA.name);
+      await waitFor(() => expect(failed).toContain(ANA_PHOTO));
+      expect(button).toHaveTextContent('AA');
+      expect(button.querySelector('img')).toBeNull();
+    });
+
+    it("on a shared device, B signs in after A and never sees A's photo", async () => {
+      stubImageLoading({ width: 256, height: 256 });
+      const queryClient = new QueryClient();
+      answerSession(ANA);
+      mockedGetAccountPhoto.mockResolvedValueOnce({ photoUrl: ANA_PHOTO });
+      renderUserMenu(queryClient);
+      const anaButton = await trigger(ANA.name);
+      await waitFor(() =>
+        expect(anaButton.querySelector('img')).toHaveAttribute(
+          'src',
+          ANA_PHOTO,
+        ),
+      );
+
+      // A signs out and B signs in on the same tab. Even with A's answer still
+      // in the cache, and B's own read not back yet, B's menu shows B.
+      let answerBruno: (answer: { photoUrl: null }) => void = () => {};
+      mockedGetAccountPhoto.mockReturnValueOnce(
+        new Promise((resolve) => {
+          answerBruno = resolve;
+        }),
+      );
+      answerSession(BRUNO);
+      await act(() =>
+        queryClient.invalidateQueries({ queryKey: SESSION_QUERY_KEY }),
+      );
+
+      const brunoButton = await trigger(BRUNO.name);
+      expect(brunoButton).toHaveTextContent('BB');
+      expect(brunoButton.querySelector('img')).toBeNull();
+      await act(async () => answerBruno({ photoUrl: null }));
+      expect(brunoButton).toHaveTextContent('BB');
+      expect(document.querySelector(`img[src="${ANA_PHOTO}"]`)).toBeNull();
+    });
   });
 });

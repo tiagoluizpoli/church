@@ -223,7 +223,11 @@ describe('the order of an Assignment’s detail', () => {
     ] as const) {
       const { roster } = await detailOf({ schedule, person });
       expect(roster.map(({ people }) => people)).toEqual([
-        READ_ORDER.map((name, index) => ({ name, isYou: index === at })),
+        READ_ORDER.map((name, index) => ({
+          name,
+          isYou: index === at,
+          photoUrl: null,
+        })),
       ]);
     }
   });

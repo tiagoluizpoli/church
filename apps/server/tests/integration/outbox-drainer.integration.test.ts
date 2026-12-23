@@ -53,6 +53,7 @@ import type {
 import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
 import { UndoWindowClosedError } from '@/modules/core/domain/errors/undo-window-closed';
 import type { CoreNotificationRequestSchemas } from '@/modules/core/domain/notification-kinds';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleNotificationRepository } from '@/modules/core/infrastructure/repositories/drizzle-notification.repository';
 import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
@@ -813,6 +814,7 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
     transferNotifications: IChurchNotifications<CoreNotificationRequestSchemas> = notifications,
   ): DbVolunteerTransferManager {
     return new DbVolunteerTransferManager({
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
       churchModuleRepository: new DrizzleChurchModuleRepository({ db: testDb }),
       churchRepository,
       identityGateway,

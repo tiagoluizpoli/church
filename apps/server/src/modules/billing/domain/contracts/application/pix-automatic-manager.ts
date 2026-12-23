@@ -7,14 +7,15 @@ import type { ChargeRepository } from '@/modules/billing/domain/contracts/infras
 import type {
   PaymentProvider,
   PixInstructions,
-  ProviderAuthorizationStatus,
 } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type {
   PixAutomaticRepository,
   StoredAuthorization,
 } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
+import type { EndedAuthorizationState } from '@/modules/billing/domain/services/payment/pix-automatic-state.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface StartPixAutomaticInput {
@@ -95,12 +96,14 @@ export interface PixAutomaticManagerDependencies {
   paymentApplier: IPaymentApplier;
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   unitOfWork: UnitOfWork;
+  /** A first payment the provider answered for another customer or amount is reported. */
+  errorReporter: ErrorReporter;
   policy: Pick<AppConfig['billing'], 'pixAutomaticEnabled'>;
 }
 
 export interface EndAuthorizationInput {
   authorization: StoredAuthorization;
-  state: Exclude<ProviderAuthorizationStatus, 'pending' | 'active'>;
+  state: EndedAuthorizationState;
   /** False for our own cancel: the person asked for it. */
   tell: boolean;
 }

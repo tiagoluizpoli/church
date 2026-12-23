@@ -45,6 +45,7 @@ import {
   SwapRequestUnpublishedError,
 } from '../domain/errors/swap-request';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IChurchRecipients } from '@/modules/core/domain/contracts/application/church-recipients';
@@ -145,7 +146,9 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     userId,
     ownerVolunteerId,
     tx,
-  }: AssertOwnAssignmentInput): Promise<void> {
+  }: AssertOwnAssignmentInput): Promise<VolunteerId> {
+    // A place a deleted account holds is nobody's own.
+    if (ownerVolunteerId === null) throw new AssignmentAccessDeniedError();
     const decision = await this.authorityManager.decidePermission({
       churchId,
       userId,
@@ -156,7 +159,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
       scope: 'object',
       tx,
     });
-    if (decision.allowed) return;
+    if (decision.allowed) return ownerVolunteerId;
     // Turned off or locked since the request began: its refusal, not a hidden
     // Assignment.
     if (decision.reason === 'MODULE_OFF') throw new ModuleOffError();
@@ -181,17 +184,30 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     // One transaction: the Assignment row stays locked from its validation to the
     // insert, so a concurrent removal waits and the raise then reads it as gone.
     await this.unitOfWork.run(async (tx) => {
+      // Its Schedule first, as an Account deletion locks it before the User
+      // row: otherwise each waits for the other's row (spec #1545 section 4).
+      const { participationId: scheduleId } = await this.assignmentRepo.getById(
+        { churchId, assignmentId, tx },
+      );
+      if (scheduleId) {
+        await this.participationRepo.lockById({
+          churchId,
+          participationId: scheduleId,
+          tx,
+        });
+      }
       const assignment = await this.assignmentRepo.getById({
         churchId,
         assignmentId,
         tx,
         forUpdate: true,
       });
-      const { volunteerId, shiftId, participationId } = assignment;
-      await this.assertOwnAssignment({
+      const { shiftId, participationId } = assignment;
+      // Refuses a place a deleted account holds: it is nobody's own.
+      const volunteerId = await this.assertOwnAssignment({
         churchId,
         userId,
-        ownerVolunteerId: volunteerId,
+        ownerVolunteerId: assignment.volunteerId,
         tx,
       });
       const published = assignment.status === 'pending';
@@ -274,6 +290,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
           },
           note: swapRequest.note,
         },
+        named: { requester: userId },
       });
     });
     return {
@@ -400,6 +417,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
           },
           reply: trimmed,
         },
+        named: { leader: userId },
         hold: window,
       });
     });
@@ -440,11 +458,14 @@ export class DbSwapRequestManager implements ISwapRequestManager {
         tx,
       });
       if (!cover) throw new SwapRequestNotOpenError();
+      const { volunteerId: requesterVolunteerId } = assignment;
+      // A deleted account's requests go with it, so none is open on its place.
+      if (requesterVolunteerId === null) throw new SwapRequestNotOpenError();
       const told = await this.scheduleBaseline.findTold({
         churchId,
         ministryId,
         cycleId: cover.spot.cycleId,
-        volunteerId: assignment.volunteerId,
+        volunteerId: requesterVolunteerId,
         assignmentId: assignment.id,
         tx,
       });
@@ -485,7 +506,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
               shiftId: shift.id,
               roleId: assignment.roleId,
               shiftRequirementId: assignment.shiftRequirementId,
-              volunteerId: assignment.volunteerId,
+              volunteerId: requesterVolunteerId,
               assignedAt: assignment.assignedAt,
               assignedBy: assignment.assignedBy,
             },
@@ -752,7 +773,8 @@ export class DbSwapRequestManager implements ISwapRequestManager {
         told,
       });
     }
-    if (replacement) {
+    // A replacement whose Person deleted their account has nobody to tell.
+    if (replacement?.volunteerId) {
       await this.scheduleBaseline.recordTold({
         ...schedule,
         volunteerId: replacement.volunteerId,

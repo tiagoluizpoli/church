@@ -155,7 +155,7 @@ export interface PaymentInstructions {
   pix: PixInstructions;
   /** Null for a Pix-only charge: a Pix Automático one, or its first payment. */
   boleto: BoletoInstructions | null;
-  /** The provider's page for card; null where the provider has none (the fake). */
+  /** The provider's page for card; null while the provider gives no page. */
   cardPageUrl: string | null;
 }
 
@@ -186,6 +186,10 @@ export interface ChangedChargesPage {
 
 export interface DeleteCustomerInput {
   customer: ProviderCustomerReference;
+}
+
+export interface FindChurchCustomersInput {
+  churchId: ChurchId;
 }
 
 /** Request headers as the HTTP layer hands them over. */
@@ -346,6 +350,13 @@ export interface PaymentProvider {
    * retried after a lost reply (#1789) does no harm.
    */
   deleteCustomer(input: DeleteCustomerInput): Promise<void>;
+  /**
+   * The Church's customers not deleted, found by our reference for them, the
+   * Church's id: one whose create we never stored is found too.
+   */
+  findChurchCustomers(
+    input: FindChurchCustomersInput,
+  ): Promise<ProviderCustomerReference[]>;
   /** Checks the webhook is authentic and names what to read again. */
   parseWebhook(input: ParseWebhookInput): Promise<ParsedWebhook>;
   /** The smallest amount the provider takes (open decision N1). */

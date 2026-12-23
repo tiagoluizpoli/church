@@ -539,11 +539,25 @@ export interface BuildAssignmentInput {
   assignedBy?: string;
 }
 
+/** A seeded Assignment: held by the Person its input names, never a deleted account's place. */
+export type SeededHeldAssignment = SeededAssignment & { volunteerId: string };
+
+interface HeldByPersonInput {
+  row: SeededAssignment;
+}
+
+function heldByPerson({ row }: HeldByPersonInput): SeededHeldAssignment {
+  const { volunteerId } = row;
+  if (volunteerId === null)
+    throw new Error(`Assignment ${row.id} was seeded without a Person`);
+  return { ...row, volunteerId };
+}
+
 export async function buildAssignment({
   db,
   churchId,
   ...seed
-}: BuildAssignmentInput): Promise<SeededAssignment> {
+}: BuildAssignmentInput): Promise<SeededHeldAssignment> {
   const [seeded] = await buildAssignments({
     db,
     churchId,
@@ -573,7 +587,7 @@ export async function buildAssignments({
   db,
   churchId,
   assignments,
-}: BuildAssignmentsInput): Promise<SeededAssignment[]> {
+}: BuildAssignmentsInput): Promise<SeededHeldAssignment[]> {
   if (assignments.length === 0) return [];
   for (const seed of assignments) {
     if (!seed.shiftRequirementId)
@@ -627,11 +641,12 @@ export async function buildAssignments({
       assignedBy: seed.assignedBy,
     };
   });
-  return requireInsertedRows({
+  const inserted = requireInsertedRows({
     rows: await db.insert(assignment).values(rows).returning(),
     expected: rows.length,
     description: 'Assignments',
   });
+  return inserted.map((row) => heldByPerson({ row }));
 }
 
 export type SeededAssignmentAudit = typeof assignmentAudit.$inferSelect;
@@ -720,7 +735,7 @@ export interface BuildAssignedShiftInput {
 export interface BuiltAssignedShift {
   eventTimeBlock: SeededEventTimeBlock;
   shift: SeededShift;
-  assignment: SeededAssignment;
+  assignment: SeededHeldAssignment;
 }
 
 /**

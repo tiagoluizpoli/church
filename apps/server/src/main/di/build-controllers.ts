@@ -7,6 +7,7 @@ import { BillingProfileController } from '@/modules/billing/api/controllers/bill
 import { BillingStandingController } from '@/modules/billing/api/controllers/billing-standing-controller';
 import { NextBillController } from '@/modules/billing/api/controllers/next-bill-controller';
 import { PixAutomaticController } from '@/modules/billing/api/controllers/pix-automatic-controller';
+import { AccountController } from '@/modules/core/api/controllers/account-controller';
 import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
 import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
 import { ChurchInvitationRedemptionController } from '@/modules/core/api/controllers/church-invitation-redemption-controller';
@@ -59,6 +60,8 @@ export function buildControllers({
     sectorManager,
     redemptionManager,
     volunteerTransferManager,
+    accountDeletionManager,
+    accountPhotoManager,
     cycleManager,
     planningEventManager,
     volunteerHomeManager,
@@ -327,6 +330,12 @@ export function buildControllers({
     }),
     new VolunteerTransferController({
       volunteerTransferManager,
+      sessionGateway,
+      config,
+    }),
+    new AccountController({
+      accountDeletionManager,
+      accountPhotoManager,
       sessionGateway,
       config,
     }),

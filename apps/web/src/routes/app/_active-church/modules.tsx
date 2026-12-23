@@ -9,8 +9,10 @@ import {
   useProRatedAmounts,
 } from '@/features/billing/billing-queries';
 import { MissingProfileAlert } from '@/features/billing/components/missing-profile-alert';
+import { ModulesOverdueAlert } from '@/features/billing/components/modules-overdue-alert';
 import { NextBillPanel } from '@/features/billing/components/next-bill-panel';
 import { RangeChips } from '@/features/billing/components/range-chips';
+import { useChurchModules } from '@/features/core/church-settings/church-modules-queries';
 import {
   ChurchModulesPage,
   moduleName,
@@ -50,6 +52,7 @@ function ModulesWithNextBill() {
   });
   const [changes, setChanges] = useState<ModuleChange[]>([]);
   const proRated = useProRatedAmounts({ changes, enabled: seesBills });
+  const modules = useChurchModules();
 
   return (
     <ChurchModulesPage
@@ -60,7 +63,12 @@ function ModulesWithNextBill() {
           <NextBillPanel changes={changes} nameOf={moduleName} />
         ) : null
       }
-      billingAlert={seesBills ? <MissingProfileAlert /> : null}
+      billingAlert={
+        <>
+          <ModulesOverdueAlert turnOnBlocked={modules.data?.turnOnBlocked} />
+          {seesBills ? <MissingProfileAlert linksToBilling /> : null}
+        </>
+      }
       renderRange={(range) => <RangeChips {...range} testIdPrefix="modules" />}
       onModulesChanged={() => {
         // The alert, Fatura atual and past Bills follow the Modules too.

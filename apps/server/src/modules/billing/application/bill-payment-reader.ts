@@ -85,8 +85,9 @@ export class BillPaymentReader implements IBillPaymentReader {
         error instanceof PaymentProviderError &&
         error.refusal === 'not-payable';
       if (!notPayable) throw error;
+      const readAt = now();
       const read = await provider.getCharge({ chargeId });
-      if (read) await this.paymentApplier.apply({ charge: read });
+      if (read) await this.paymentApplier.apply({ charge: read, readAt });
       return null;
     }
   }

@@ -6,7 +6,10 @@ export function summarizeCancellationImpact({
   assignments,
   ministries,
 }: SummarizeCancellationImpactInput): EventCancellationImpact {
-  const published = assignments.filter((row) => row.published);
+  // Only the Volunteers N9 tells count: a Person who deleted their account is told nothing.
+  const published = assignments.filter(
+    (row) => row.published && row.volunteerId !== null,
+  );
   const toldIn = (ministryId: MinistryId) =>
     new Set(
       published

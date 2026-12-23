@@ -458,8 +458,9 @@ describe('operator waive (spec #1554 table A)', () => {
     expect(await lockLines()).toEqual(LOCK_BELLS);
   });
 
-  it('the commit failing after the cancel: exit 1 naming the cancel and the cause; our row still payable, create-charges creates nothing, and the run again cancels again and commits', async () => {
-    const { billId, chargeId } = await chargedMarch();
+  /** March charged, then a Waiver whose commit fails after the cancel. */
+  async function waiverFailedAfterCancel() {
+    const charged = await chargedMarch();
     at('2027-03-03 10:00');
     vi.spyOn(
       DrizzleOperatorActionRepository.prototype,
@@ -471,22 +472,28 @@ describe('operator waive (spec #1554 table A)', () => {
     expect(
       await waiveRefusal({ waiver: waiver(), church: SLUG, month: MARCH }),
     ).toBe(
-      'Not waived: the charge is cancelled at the provider, the Bill is unchanged. Run it again once the cause is fixed.\nCause: Planted: the record cannot be written.',
+      'Not waived: the charge is cancelled, and the Bill stays unpaid and gets a new charge. Run it again once the cause is fixed.\nCause: Planted: the record cannot be written.',
     );
-    expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+    expect(
+      (await fake.getCharge({ chargeId: charged.chargeId }))?.state,
+    ).toEqual({
       status: 'cancelled',
     });
-    expect(await chargesOf(billId)).toEqual([
-      { reference: chargeId, state: 'payable' },
+    expect(await chargesOf(charged.billId)).toEqual([
+      { reference: charged.chargeId, state: 'cancelled' },
     ]);
-    expect(await waiverStateOf(billId)).toEqual(UNPAID);
+    expect(await waiverStateOf(charged.billId)).toEqual(UNPAID);
     expect(await waiverActions()).toEqual([]);
     expect(await waivedBells()).toEqual([]);
+    return charged;
+  }
+
+  it('the commit failing after the cancel: exit 1 naming the cancel and the cause; our row cancelled, create-charges charges the Bill again, and the run again cancels that charge and commits', async () => {
+    const { billId, chargeId } = await waiverFailedAfterCancel();
 
     await createCharges.run();
-    expect(await chargesOf(billId)).toEqual([
-      { reference: chargeId, state: 'payable' },
-    ]);
+    const [, again] = await chargesOf(billId);
+    expect(again?.state).toBe('payable');
 
     let output = '';
     const calls = await providerCallsOf(async () => {
@@ -494,7 +501,25 @@ describe('operator waive (spec #1554 table A)', () => {
     });
 
     expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
-    expect(calls).toEqual([`cancel ${chargeId}`]);
+    expect(calls).toEqual([`cancel ${again?.reference}`]);
+    expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
+    expect(await chargesOf(billId)).toEqual([
+      { reference: chargeId, state: 'cancelled' },
+      { reference: again?.reference, state: 'cancelled' },
+    ]);
+    expect(await waiverActions()).toHaveLength(1);
+  });
+
+  it('the commit failing after the cancel, run again before create-charges: no provider call, the Bill waived with no charge', async () => {
+    const { billId, chargeId } = await waiverFailedAfterCancel();
+
+    let output = '';
+    const calls = await providerCallsOf(async () => {
+      output = await waive();
+    });
+
+    expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(calls).toEqual([]);
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await chargesOf(billId)).toEqual([
       { reference: chargeId, state: 'cancelled' },
@@ -625,10 +650,10 @@ describe('operator waive (spec #1554 table A)', () => {
     // December reopened: its refunded charge, and the one charged again on
     // 10/01. The Waiver cancelled that one at the provider before the commit.
     expect(refusal).toBe(
-      "Not waived: the charge is cancelled at the provider, the Bill is unchanged. Run it again once the cause is fixed.\nCause: The Church's Modules can't change now: BILL_PRICE_MISSING.",
+      "Not waived: the charge is cancelled, and the Bill stays unpaid and gets a new charge. Run it again once the cause is fixed.\nCause: The Church's Modules can't change now: BILL_PRICE_MISSING.",
     );
     const [refunded, again] = await chargesOf(billId);
-    expect([refunded?.state, again?.state]).toEqual(['refunded', 'payable']);
+    expect([refunded?.state, again?.state]).toEqual(['refunded', 'cancelled']);
     expect(
       (await fake.getCharge({ chargeId: again?.reference ?? '' }))?.state,
     ).toEqual({ status: 'cancelled' });

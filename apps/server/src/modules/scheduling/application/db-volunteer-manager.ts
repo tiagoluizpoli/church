@@ -1,4 +1,5 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import {
   compareCalendarDays,
   compareInstants,
@@ -70,6 +71,7 @@ import {
   expandWholeDayShiftIds,
   resolveShiftAvailability,
 } from '../domain/services/scheduling/unavailable-shifts';
+import { accountPhotoUrl } from '@/modules/core/application/account-photo-url';
 import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -133,7 +135,11 @@ function inVolunteerOrder({
 }: InVolunteerOrderInput): Assignment[] {
   const read = new Set(volunteers.map(({ id }) => id));
   return [
-    ...assignments.filter(({ volunteerId }) => !read.has(volunteerId)),
+    // Places with no name read first: a deleted account (spec #1545) or a
+    // Volunteer not read.
+    ...assignments.filter(
+      ({ volunteerId }) => volunteerId === null || !read.has(volunteerId),
+    ),
     ...volunteers.flatMap(({ id }) =>
       assignments.filter(({ volunteerId }) => volunteerId === id),
     ),
@@ -207,6 +213,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     'decidePermission'
   >;
   private readonly unitOfWork: UnitOfWork;
+  private readonly objectStorage: Pick<ObjectStorage, 'publicUrl'>;
 
   constructor({
     volunteerRepo,
@@ -223,6 +230,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     churchRepo,
     authorityManager,
     unitOfWork,
+    objectStorage,
   }: DbVolunteerManagerDependencies) {
     this.volunteerRepo = volunteerRepo;
     this.assignmentRepo = assignmentRepo;
@@ -238,6 +246,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     this.authorityManager = authorityManager;
     this.availabilityCheckRepo = availabilityCheckRepo;
     this.unitOfWork = unitOfWork;
+    this.objectStorage = objectStorage;
   }
 
   async getPublishedSchedule(
@@ -552,8 +561,14 @@ export class DbVolunteerManager implements IVolunteerManager {
     );
     const assignments = eventData.flatMap((item) => item.assignments);
     const volunteerIds = [
-      ...new Set(assignments.map((item) => item.volunteerId)),
+      ...new Set(
+        assignments.flatMap(({ volunteerId: id }) => (id ? [id] : [])),
+      ),
     ];
+    // Each place a deleted account fills counts as one person: nobody can tell two apart.
+    const deletedAccountPlaces = assignments.filter(
+      ({ volunteerId: id }) => id === null,
+    ).length;
     const volunteers = await this.volunteerRepo.listByIds({
       churchId,
       ids: volunteerIds,
@@ -614,11 +629,14 @@ export class DbVolunteerManager implements IVolunteerManager {
               volunteers,
             }).map((assignment) => {
               const isYou = assignment.volunteerId === volunteerId;
+              // Null: the place is filled by a Person who deleted their account.
+              const volunteerDisplayName =
+                assignment.volunteerId === null
+                  ? null
+                  : volunteerNames.get(assignment.volunteerId as string);
               return {
                 ...place,
-                volunteerDisplayName: volunteerNames.get(
-                  assignment.volunteerId as string,
-                ),
+                volunteerDisplayName,
                 isYou,
                 // Only the caller's own place links to its Assignment.
                 ...(isYou ? { assignmentId: assignment.id as string } : null),
@@ -680,7 +698,7 @@ export class DbVolunteerManager implements IVolunteerManager {
           .filter(({ isYou }) => isYou).length,
         events: events.length,
         openPlaces,
-        people: volunteerIds.length,
+        people: volunteerIds.length + deletedAccountPlaces,
       },
     };
   }
@@ -703,6 +721,10 @@ export class DbVolunteerManager implements IVolunteerManager {
       : await this.findCoveredSpot({ churchId, assignmentId, userId });
     if (!assignment && !coveredSpot) throw notFound();
     // Self-service only (ADR-0009): the caller must be the Assignment's own Volunteer.
+    // A place a deleted account holds (spec #1545) is nobody's own.
+    if (assignment && assignment.volunteerId === null) {
+      throw new AssignmentAccessDeniedError();
+    }
     const ownerVolunteerId = assignment?.volunteerId ?? volunteerId;
     const decision = await this.authorityManager.decidePermission({
       churchId,
@@ -781,7 +803,10 @@ export class DbVolunteerManager implements IVolunteerManager {
       isPublishedStatus(item.status),
     );
     const personIds = [
-      ...new Set([...leaderIds, ...published.map((i) => i.volunteerId)]),
+      ...new Set([
+        ...leaderIds,
+        ...published.flatMap(({ volunteerId: id }) => (id ? [id] : [])),
+      ]),
     ];
     const people = await this.volunteerRepo.listByIds({
       churchId,
@@ -789,6 +814,22 @@ export class DbVolunteerManager implements IVolunteerManager {
     });
     const namesById = new Map(
       people.map((person) => [person.id as string, person.name]),
+    );
+    // Photos only where Home shows this team: the reader still on a Shift yet to end (P1).
+    const showsPhotos =
+      !coveredSpot &&
+      compareInstants({ left: shift.endTime, right: nowInstant() }) > 0;
+    const photoUrlsById = new Map(
+      people.map(({ id, userId: personUserId, photoKey }) => [
+        id as string,
+        showsPhotos
+          ? accountPhotoUrl({
+              objectStorage: this.objectStorage,
+              userId: personUserId,
+              key: photoKey,
+            })
+          : null,
+      ]),
     );
     const roleNames = new Map(
       roles.map((role) => [role.id as string, role.name]),
@@ -811,8 +852,13 @@ export class DbVolunteerManager implements IVolunteerManager {
             assignments: bound,
             volunteers: people,
           }).map((item) => ({
-            name: namesById.get(item.volunteerId as string) ?? '',
+            // Null: a Person who deleted their account still fills the place.
+            name:
+              item.volunteerId === null
+                ? null
+                : (namesById.get(item.volunteerId as string) ?? ''),
             isYou: item.volunteerId === volunteerId,
+            photoUrl: photoUrlsById.get(item.volunteerId as string) ?? null,
           })),
           openCount,
         };

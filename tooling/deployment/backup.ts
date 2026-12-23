@@ -1,4 +1,9 @@
 import { parseArgs } from 'node:util';
+// Not the @lunalabs/time index: only its dependency-free files, as other tooling does.
+import { millisecondsBetween } from '../../libs/time/src/arithmetic';
+import { type Instant, parseInstant } from '../../libs/time/src/brands';
+import { now as currentInstant } from '../../libs/time/src/now';
+import { DAY_MS } from '../../libs/time/src/utc-calendar';
 
 /**
  * Operator command over Dokploy's native PostgreSQL backups (#880).
@@ -6,13 +11,16 @@ import { parseArgs } from 'node:util';
  *   create --environment=<env> --database=<db>  run the environment's
  *     pre-deployment/reset backup and exit 0 only once Dokploy confirms it.
  *   check  --environment=<env> --database=<db>  verify the environment's backup
- *     configuration (production also needs its daily scheduled backup) and
- *     that each pool holds its five backups.
+ *     configuration (production also needs its daily scheduled backup), that
+ *     the scheduled pool holds its five backups and that the pre-deployment
+ *     pool holds none past its 30 days.
  *
  * Retention is Dokploy's Keep latest, set to five on every pool: after each
  * successful backup Dokploy deletes all but the newest five, and a failed
- * backup deletes its own partial upload. Each pool gets its own Dokploy
- * backup with prefix
+ * backup deletes its own partial upload. A pre-deployment or reset backup
+ * also goes after 30 days (W7, spec #1545): the destination bucket's
+ * lifecycle rule expires it, and `check` refuses one that is still there a
+ * day later. Each pool gets its own Dokploy backup with prefix
  * `<environment>/<pool>`, which this command verifies before anything runs.
  * See docs/operations/backups.md.
  */
@@ -29,6 +37,13 @@ type Environment = (typeof ENVIRONMENTS)[number];
 type Pool = 'pre-deployment' | 'scheduled';
 
 const RETAINED_BACKUPS_PER_POOL = 5;
+/** W7: a pre-deployment or reset backup is removed once it is this old. */
+const PRE_DEPLOYMENT_MAX_AGE_DAYS = 30;
+/** A bucket lifecycle rule runs about once a day, so an expired backup may last a day more. */
+const LIFECYCLE_GRACE_DAYS = 1;
+/** Dokploy names a backup by its start: `2026-11-01T03:00:00.000Z.sql.gz`, or with dashes. */
+const BACKUP_FILE_NAME =
+  /^(\d{4}-\d{2}-\d{2})T(\d{2})[-:](\d{2})[-:](\d{2})[-.](\d{3})Z\.sql\.gz$/;
 const MINIMUM_DOKPLOY_VERSION = [0, 30, 0];
 const DAILY_CRON = /^\d{1,2} \d{1,2} \* \* \*$/;
 // Dokploy runs the backup inside the request, so allow a long dump.
@@ -90,7 +105,7 @@ interface VerifyBackupInput {
   backupId: string;
   target: Target;
   pool: Pool;
-  /** check: the pool must already hold its five backups. */
+  /** check: list the pool and verify what it holds. */
   requireRetained: boolean;
 }
 
@@ -222,6 +237,26 @@ interface VerifyRetainedInput {
   pool: Pool;
 }
 
+interface BackupFileAgeInput {
+  name: string;
+  now: Instant;
+}
+
+/** A backup's age in days, read from its name; a name that isn't Dokploy's fails closed. */
+function backupAgeDays({ name, now }: BackupFileAgeInput): number {
+  const match = BACKUP_FILE_NAME.exec(name);
+  if (!match) {
+    throw new BackupFailure(
+      `The pool holds "${name}", which is not a Dokploy backup name; its age cannot be told.`,
+    );
+  }
+  const [, day, hours, minutes, seconds, millis] = match;
+  const takenAt = parseInstant({
+    value: `${day}T${hours}:${minutes}:${seconds}.${millis}Z`,
+  });
+  return millisecondsBetween({ start: takenAt, end: now }) / DAY_MS;
+}
+
 // Lists the pool's folder the way Dokploy's restore view does.
 async function verifyRetained(input: VerifyRetainedInput): Promise<void> {
   const { dokploy, backup, pool } = input;
@@ -236,15 +271,40 @@ async function verifyRetained(input: VerifyRetainedInput): Promise<void> {
     timeoutMs: READ_REQUEST_TIMEOUT_MS,
     reference: `backup ${backup.backupId}`,
   })) as DokployFile[];
-  const held = files.filter(
+  const backups = files.filter(
     (file) => !file.IsDir && file.Name.endsWith('.sql.gz'),
-  ).length;
-  if (held < RETAINED_BACKUPS_PER_POOL) {
+  );
+  const held = backups.length;
+  if (pool === 'scheduled') {
+    if (held < RETAINED_BACKUPS_PER_POOL) {
+      throw new BackupFailure(
+        `The ${pool} pool holds ${held} backup(s), fewer than ${RETAINED_BACKUPS_PER_POOL}; take backups until it does.`,
+      );
+    }
+    console.log(`✔ ${pool} pool holds ${held} backups.`);
+    return;
+  }
+  // W7: no deletion may outlive a pre-deployment backup by more than 30 days.
+  const now = currentInstant();
+  const limit = PRE_DEPLOYMENT_MAX_AGE_DAYS + LIFECYCLE_GRACE_DAYS;
+  const expired = backups.filter(
+    (file) => backupAgeDays({ name: file.Name, now }) > limit,
+  );
+  if (expired.length > 0) {
     throw new BackupFailure(
-      `The ${pool} pool holds ${held} backup(s), fewer than ${RETAINED_BACKUPS_PER_POOL}; take backups until it does.`,
+      `The ${pool} pool holds ${expired.length} backup(s) older than ${PRE_DEPLOYMENT_MAX_AGE_DAYS} days; ` +
+        "the bucket's lifecycle rule must remove them (docs/operations/backups.md).",
     );
   }
-  console.log(`✔ ${pool} pool holds ${held} backups.`);
+  if (held === 0) {
+    console.log(
+      `⚠ ${pool} pool holds no backup: none was taken in the last ${PRE_DEPLOYMENT_MAX_AGE_DAYS} days.`,
+    );
+    return;
+  }
+  console.log(
+    `✔ ${pool} pool holds ${held} backup(s), none older than ${PRE_DEPLOYMENT_MAX_AGE_DAYS} days.`,
+  );
 }
 
 function requiredEnv(name: string): string {

@@ -69,7 +69,8 @@ const ministryRowSchema = z.object({
   sectorName: z.string(),
   roleName: z.string(),
   cancelled: z.boolean().default(false),
-  volunteerDisplayName: z.string().optional(),
+  // Null: a Person who deleted their account fills the place. Absent: open.
+  volunteerDisplayName: z.string().nullable().optional(),
   // Absent from a copy cached before rows said whose they are.
   isYou: z.boolean().default(false),
   assignmentId: z.string().optional(),
@@ -129,7 +130,15 @@ export const cachedAssignmentDetailSchema = z.object({
     z.object({
       sectorName: z.string(),
       roleName: z.string(),
-      people: z.array(z.object({ name: z.string(), isYou: z.boolean() })),
+      // A null name: a Person who deleted their account fills the place.
+      people: z.array(
+        z.object({
+          name: z.string().nullable(),
+          isYou: z.boolean(),
+          // Absent in copies stored before the field existed.
+          photoUrl: z.string().nullable().default(null),
+        }),
+      ),
       openCount: z.number(),
     }),
   ),

@@ -10,11 +10,13 @@ import type {
 } from '../domain/contracts/application/billing-profile-manager';
 import type { BillRepository } from '../domain/contracts/infrastructure/bill.repository';
 import type { BillingProfileRepository } from '../domain/contracts/infrastructure/billing-profile.repository';
+import type { BillingPermissionQuestion } from '../domain/permissions/billing-access';
 import { waitsForEndingNotice } from '../domain/services/courtesy/courtesy';
 import {
   isValidBillingDocument,
   normaliseBillingDocument,
 } from '../domain/services/profile/billing-document';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ChurchLegalDetailsRepository } from '@/modules/core/domain/contracts/infrastructure/church-legal-details.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -24,7 +26,9 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
  * answers a prefill from Core's Church Legal Profile and Main Address. Only a
  * save writes it. A save also makes it the payer of every unpaid Bill that
  * never had one (Q3, decided by the owner on 2026-12-22); a Bill that had a
- * payer keeps it, and no due day moves.
+ * payer keeps it, and no due day moves. Who may save it is decided again under
+ * the Church lock, as access changes take it: a revocation committed while
+ * the save waited wins.
  */
 export class BillingProfileManager implements IBillingProfileManager {
   private readonly billingProfileRepository: BillingProfileRepository;
@@ -35,6 +39,10 @@ export class BillingProfileManager implements IBillingProfileManager {
     'lockChurch'
   >;
   private readonly billSettler: BillingProfileManagerDependencies['billSettler'];
+  private readonly authorityManager: Pick<
+    IAuthorityManager<BillingPermissionQuestion>,
+    'decidePermission'
+  >;
   private readonly unitOfWork: UnitOfWork;
 
   constructor({
@@ -43,6 +51,7 @@ export class BillingProfileManager implements IBillingProfileManager {
     billRepository,
     churchAccessRepository,
     billSettler,
+    authorityManager,
     unitOfWork,
   }: BillingProfileManagerDependencies) {
     this.billingProfileRepository = billingProfileRepository;
@@ -50,6 +59,7 @@ export class BillingProfileManager implements IBillingProfileManager {
     this.billRepository = billRepository;
     this.churchAccessRepository = churchAccessRepository;
     this.billSettler = billSettler;
+    this.authorityManager = authorityManager;
     this.unitOfWork = unitOfWork;
   }
 
@@ -92,9 +102,17 @@ export class BillingProfileManager implements IBillingProfileManager {
       return { kind: 'document-invalid' };
     }
     const stored = { ...profile, document };
-    const at = now();
-    await this.unitOfWork.run(async (tx) => {
+    return this.unitOfWork.run<SaveBillingProfileOutcome>(async (tx) => {
       await this.churchAccessRepository.lockChurch({ churchId, tx });
+      const { allowed } = await this.authorityManager.decidePermission({
+        churchId,
+        userId: actorId,
+        question: { permission: 'billing:bills.change', record: { churchId } },
+        tx,
+      });
+      if (!allowed) return { kind: 'forbidden' };
+      // Read under the Church's lock: a save waiting past midnight attaches the payer then.
+      const at = now();
       await this.billingProfileRepository.save({
         churchId,
         profile: stored,
@@ -111,12 +129,12 @@ export class BillingProfileManager implements IBillingProfileManager {
       });
       // Asked after every change to the Church's Bills: does nothing while one is overdue.
       await this.billSettler.settle({ churchId, tx });
+      return {
+        kind: 'saved',
+        read: { saved: true, savedAt: at, profile: stored },
+        // A saved profile has no alert to hide.
+        courtesyHidesAlert: false,
+      };
     });
-    return {
-      kind: 'saved',
-      // A saved profile has no alert to hide.
-      read: { saved: true, savedAt: at, profile: stored },
-      courtesyHidesAlert: false,
-    };
   }
 }

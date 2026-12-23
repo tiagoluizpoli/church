@@ -12,8 +12,8 @@ Period is one setting for the whole platform: no Church can change it.
   broken number, text, `null`) also means 15. Each read with one logs
   `[Billing] billing_grace_period_days is not a whole number of days from 15 to 60; using 15`
   at error level, with the server's other errors (the value itself is never
-  logged). It is read only when a Church has an overdue Bill, so the error
-  shows up only then.
+  logged). The `billing.apply-grace` job reads it on every run, so a bad value
+  is logged on every run, with or without an overdue Bill.
 - The Lock day is the Grace Period's start plus the setting. A Lock day already
   named in a last notice never moves earlier: lowering the setting changes only
   Bills whose last notice was not sent yet, and raising it can still move a named

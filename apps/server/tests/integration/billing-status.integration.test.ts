@@ -14,6 +14,7 @@ import {
 import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { ProviderChargeState } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
@@ -163,6 +164,7 @@ async function secondCharge(billId: string): Promise<string> {
     kind: 'ordinary',
     state: 'cancelled',
     createdAt: dateAt('2027-03-01 00:02'),
+    stateReadAt: dateAt('2027-03-01 00:02'),
   });
   return reference;
 }
@@ -192,6 +194,7 @@ async function learn({
       dueDay: day('2027-03-10'),
       state,
     },
+    readAt: saoPaulo(on),
   });
   at(READ_AT);
 }
@@ -477,6 +480,7 @@ describe('the near flag', () => {
         outboxRepository: new DrizzleOutboxRepository({ db }),
         churchIdentity: nullChurchIdentity,
         schemas: billingNotificationRequestDataSchemas,
+        namedFields: notificationNamedFields,
       }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
       policy: appConfig.billing,

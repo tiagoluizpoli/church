@@ -87,6 +87,7 @@ describe('useCallerCapabilities', () => {
     expect(result.current).toEqual({
       isResolving: false,
       isError: false,
+      moduleLocks: [],
       retry: expect.any(Function),
       access: expect.any(RulesAccess),
       rulesKey: expect.any(String),

@@ -36,6 +36,7 @@ import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type { IServedModule } from '@/modules/core/domain/contracts/application/served-module';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
@@ -103,6 +104,7 @@ beforeAll(async () => {
         db,
         config: appConfig,
       }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
       unitOfWork,
       sectorRepo: new DrizzleSectorRepository({ db }),
       roleRepo: new DrizzleRoleRepository({ db }),

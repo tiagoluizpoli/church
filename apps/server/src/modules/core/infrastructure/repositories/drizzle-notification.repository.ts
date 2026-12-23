@@ -1,4 +1,4 @@
-import { notification } from '@church/db';
+import { notification, outboxMessage, user } from '@church/db';
 import {
   type CountUnreadNotificationsInput,
   type CreateNotificationInput,
@@ -65,33 +65,65 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     payload,
     tags,
     sourceOutboxId,
+    claimToken,
     createdAt,
     tx,
   }: CreateNotificationInput<NotificationPayload, TransactionContext>) {
-    const client = getClient({ db: this.db, tx });
-    const [inserted] = await client
-      .insert(notification)
-      .values({
-        userId: recipientId,
-        churchId: scopeId,
-        kind: payload.kind,
-        data: payload.data,
-        // The package's tags are the Ministries the notice names.
-        ministryIds: tags,
-        sourceOutboxId,
-        createdAt,
-      })
-      .onConflictDoNothing({ target: notification.sourceOutboxId })
-      .returning();
-    const row =
-      inserted ??
-      // list-order: one notification per source outbox message (unique)
-      (
+    const row = await getClient({ db: this.db, tx }).transaction(
+      async (client) => {
+        // The recipient before the message, the order an account deletion
+        // takes them in, so deleting the recipient never deadlocks with this.
+        // list-order: one User by primary key
         await client
-          .select()
-          .from(notification)
-          .where(eq(notification.sourceOutboxId, sourceOutboxId))
-      )[0];
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.id, recipientId))
+          .for('key share');
+        // Held until the insert commits: an account deletion cleaning the
+        // message waits, or has already handed it back (spec #1545).
+        // list-order: one outbox message by primary key
+        const [source] = await client
+          .select({
+            status: outboxMessage.status,
+            claimToken: outboxMessage.claimToken,
+            namedPeople: outboxMessage.namedPeople,
+          })
+          .from(outboxMessage)
+          .where(eq(outboxMessage.id, sourceOutboxId))
+          .for('share');
+        if (
+          source &&
+          (source.status !== 'processing' || source.claimToken !== claimToken)
+        ) {
+          throw new Error(`Outbox message ${sourceOutboxId} is not being sent`);
+        }
+        const [inserted] = await client
+          .insert(notification)
+          .values({
+            userId: recipientId,
+            churchId: scopeId,
+            kind: payload.kind,
+            data: payload.data,
+            // The package's tags are the Ministries the notice names.
+            ministryIds: tags,
+            namedPeople: source?.namedPeople ?? [],
+            sourceOutboxId,
+            createdAt,
+          })
+          .onConflictDoNothing({ target: notification.sourceOutboxId })
+          .returning();
+        return (
+          inserted ??
+          // list-order: one notification per source outbox message (unique)
+          (
+            await client
+              .select()
+              .from(notification)
+              .where(eq(notification.sourceOutboxId, sourceOutboxId))
+          )[0]
+        );
+      },
+    );
     if (!row) throw new Error('Notification insert failed');
     return mapNotification({ row, inboxKinds: this.inboxKinds });
   }

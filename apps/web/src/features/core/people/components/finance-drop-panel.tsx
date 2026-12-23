@@ -28,10 +28,7 @@ export function FinanceDropPanel() {
   const { allows } = CHURCH_ROLES[role];
 
   return (
-    <section
-      aria-labelledby={titleId}
-      className="surface-panel max-w-3xl space-y-4 p-4"
-    >
+    <section aria-labelledby={titleId} className="surface-panel space-y-4 p-4">
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <h2 id={titleId} className="font-semibold text-lg">
@@ -39,7 +36,11 @@ export function FinanceDropPanel() {
           </h2>
           <p className="text-muted-foreground text-sm">{allows()}</p>
         </div>
-        <Button variant="outline" onClick={() => setOpen(true)}>
+        <Button
+          variant="outline"
+          className="min-h-11 md:min-h-0"
+          onClick={() => setOpen(true)}
+        >
           {m.person_access_drop()}
         </Button>
       </div>

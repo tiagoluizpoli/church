@@ -1,5 +1,6 @@
 import { now } from '@lunalabs/time';
 import type { BillingChurchDeletionDependencies } from '../domain/contracts/application/billing-church-deletion';
+import type { PaymentProviderName } from '../domain/contracts/infrastructure/payment-provider';
 import type { ProviderCleanUpRepository } from '../domain/contracts/infrastructure/provider-clean-up.repository';
 import type {
   BeforeChurchDeletedInput,
@@ -17,11 +18,14 @@ export class BillingChurchDeletion implements IChurchDeletionBilling {
     ProviderCleanUpRepository,
     'deleteChurchBilling'
   >;
+  private readonly provider: PaymentProviderName | null;
 
   constructor({
     providerCleanUpRepository,
+    provider,
   }: BillingChurchDeletionDependencies) {
     this.providerCleanUpRepository = providerCleanUpRepository;
+    this.provider = provider;
   }
 
   async beforeChurchDeleted({
@@ -30,6 +34,7 @@ export class BillingChurchDeletion implements IChurchDeletionBilling {
   }: BeforeChurchDeletedInput): Promise<void> {
     await this.providerCleanUpRepository.deleteChurchBilling({
       churchId,
+      provider: this.provider,
       at: now(),
       tx,
     });

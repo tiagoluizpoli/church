@@ -8,6 +8,7 @@ import {
   type InboxMinistryIdReaders,
   requiredChurchIdentitySchema,
 } from '@/modules/core/domain/notification-kinds';
+import type { NamedFieldsByKind } from '@/modules/core/domain/services/notifications/named-people.types';
 
 /** Availability opened (initial Ask) and the reminder share their facts. */
 export const availabilityNotificationDataSchema = z.object({
@@ -648,3 +649,25 @@ export const schedulingNotificationDeliveryFactsSchemas = {
     .extend(emailFactsSchema.shape)
     .extend({ actionUrl: z.string() }),
 } as const satisfies Record<SchedulingNotificationKind, z.ZodType>;
+
+/**
+ * Who each Scheduling kind names, and where (spec #1545, section 8). All are
+ * frozen when queued, so the fields are the same in its data, its facts and
+ * its prepared email. `swap_request_placed` never names who it replaces.
+ */
+export const schedulingNotificationNamedFields = {
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request: { requester: { names: ['volunteerName'], words: ['note'] } },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_answered: {
+    leader: { names: ['leaderName'], words: ['reply'] },
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_covered: {
+    leader: { names: ['leaderName'], words: ['message'] },
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  swap_request_placed: { leader: { words: ['message'] } },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  event_changed: { admin: { names: ['adminName'] } },
+} as const satisfies NamedFieldsByKind;

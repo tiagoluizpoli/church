@@ -47,7 +47,7 @@ export class BillWaiver implements IBillWaiver {
     const payable = await chargeRepository.findPayableCharge({
       billId: bill.id,
     });
-    const { provider, billCharger } = this.deps;
+    const { provider, paymentApplier } = this.deps;
     if (payable && (provider === 'off' || payable.provider !== provider)) {
       return {
         kind: 'other-provider',
@@ -61,11 +61,12 @@ export class BillWaiver implements IBillWaiver {
         preview: await this.previewOf({ church, bill, payable }),
       };
     }
-    if (payable && billCharger) {
+    if (payable && paymentApplier) {
       let cancelled: boolean;
       try {
-        cancelled = await billCharger.cancelAtProvider({
-          chargeId: payable.reference,
+        // Marks our row cancelled in its own transaction, before the commit.
+        cancelled = await paymentApplier.cancel({
+          reference: payable.reference,
         });
       } catch (error) {
         return { kind: 'provider-failed', cause: causeOf(error) };
@@ -75,7 +76,7 @@ export class BillWaiver implements IBillWaiver {
     try {
       return await this.commit({ input, church, bill, payable });
     } catch (error) {
-      // Our charge row still says payable: running it again cancels again.
+      // Our charge row says cancelled: create-charges makes the Bill a new one.
       return payable
         ? { kind: 'not-waived-after-cancel', cause: causeOf(error) }
         : { kind: 'not-waived', cause: causeOf(error) };
@@ -145,14 +146,6 @@ export class BillWaiver implements IBillWaiver {
       });
       if (!waived) return this.lostRaceOf({ locked, church, tx });
       const at = now();
-      if (payable) {
-        await chargeRepository.setChargeState({
-          chargeId: payable.id,
-          state: 'cancelled',
-          at,
-          tx,
-        });
-      }
       await operatorActions.record({
         at,
         operatorId: input.operatorId,

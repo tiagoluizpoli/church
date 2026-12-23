@@ -1,44 +1,24 @@
-import type {
-  CycleBuilderAssignment,
-  CycleBuilderEligibleVolunteerSummary,
-  CycleBuilderShiftSummary,
-} from '../../hooks/use-cycle-builder';
 import { isActiveAssignment } from '../scheduling-rules';
 import { answerStateRank } from './cycle-builder-answer-state.utils';
 import { lastServedMillis } from './cycle-builder-date.utils';
 import { shiftRoleFitForEligibleVolunteer } from './cycle-builder-fit.utils';
-
-interface CountWorkloadInput {
-  assignments: CycleBuilderAssignment[];
-}
+import type {
+  CountWorkloadInput,
+  LastServedAtInput,
+  RankVolunteersForShiftRoleInput,
+  ShiftRoleRanking,
+} from './cycle-builder-ranking.utils.types';
 
 /** Active assignments per volunteer across the whole cycle (FR-017). */
 export function countWorkload({
   assignments,
 }: CountWorkloadInput): Map<string, number> {
   const workload = new Map<string, number>();
-  for (const assignment of assignments)
-    if (isActiveAssignment({ status: assignment.status }))
-      workload.set(
-        assignment.volunteerId,
-        (workload.get(assignment.volunteerId) ?? 0) + 1,
-      );
+  // A deleted account's place (spec #1545) is nobody's workload.
+  for (const { status, volunteerId } of assignments)
+    if (isActiveAssignment({ status }) && volunteerId)
+      workload.set(volunteerId, (workload.get(volunteerId) ?? 0) + 1);
   return workload;
-}
-
-interface RankVolunteersForShiftRoleInput {
-  shift: CycleBuilderShiftSummary;
-  roleId: string;
-  assignments: CycleBuilderAssignment[];
-}
-
-export interface ShiftRoleRanking {
-  ids: string[];
-  idealVolunteerId?: string;
-}
-
-interface LastServedAtInput {
-  volunteer: CycleBuilderEligibleVolunteerSummary;
 }
 
 const lastServedAt = ({ volunteer }: LastServedAtInput): number =>
@@ -54,8 +34,9 @@ export function rankVolunteersForShiftRole({
   const assignedVolunteerIds = new Set(
     shift.assignments
       .filter((assignment) => isActiveAssignment({ status: assignment.status }))
-      .map((assignment) => assignment.volunteerId),
+      .flatMap(({ volunteerId }) => (volunteerId ? [volunteerId] : [])),
   );
+  // list-order: ranks by the Cycle's workload, counted from the board's optimistic assignments
   const ranked = shift.eligibleVolunteers
     .filter(
       (volunteer) =>

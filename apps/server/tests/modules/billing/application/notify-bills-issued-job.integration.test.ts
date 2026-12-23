@@ -114,8 +114,12 @@ const providerDown = () =>
     throw new Error('The provider is down.');
   });
 
-/** The provider's page of a charge, as Asaas has one (the fake has none). */
+/** The provider's page of a charge, as Asaas has one. */
 const pageOf = (reference: string) => `https://pay.example.test/${reference}`;
+
+/** The fake's own page of an ordinary charge. */
+const fakePageOf = (reference: string) =>
+  `https://payments.fake.invalid/charges/${reference}`;
 
 /**
  * The provider answers each charge with its page; `beforeAnswer` runs first,
@@ -155,6 +159,7 @@ describe('billing.notify-bills-issued', () => {
     for (const wallClock of ['00:20', '00:40', '01:10']) {
       await tick(`2027-04-01 ${wallClock}`);
     }
+    const [stored] = await chargesOf(billId);
     expect(await chargesOf(billId)).toHaveLength(1);
 
     const notice = {
@@ -175,7 +180,7 @@ describe('billing.notify-bills-issued', () => {
         })),
         {
           to: TRANSACTIONAL_BILL_ISSUED,
-          data: { ...notice, paymentUrl: null },
+          data: { ...notice, paymentUrl: fakePageOf(stored?.reference ?? '') },
         },
       ].toSorted((a, b) => a.to.localeCompare(b.to)),
     );
@@ -251,6 +256,23 @@ describe('billing.notify-bills-issued', () => {
     const { chargeId } = await chargedAprilWithFinance();
     await tick('2027-04-01 00:09');
 
+    expect(await billIssuedPages()).toEqual([pageOf(chargeId)]);
+  });
+
+  it('keeps the Transactional email while the payable charge has no page, and sends it once it has one', async () => {
+    steerable.steer('getPaymentInstructions', async (input) => ({
+      ...(await fake.getPaymentInstructions(input)),
+      cardPageUrl: null,
+    }));
+    const { chargeId } = await chargedAprilWithFinance();
+    await tick('2027-04-01 00:09');
+    await tick('2027-04-01 00:20');
+
+    // The Owner and Finance don't wait for it.
+    expect(await addressees()).toEqual(toOwnerAndFinance('bill_issued'));
+
+    steerPages();
+    await tick('2027-04-01 00:40');
     expect(await billIssuedPages()).toEqual([pageOf(chargeId)]);
   });
 

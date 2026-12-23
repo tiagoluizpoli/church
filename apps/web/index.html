@@ -382,11 +382,13 @@
         } catch {}
 
         // Each AuthShell route in the state a fresh load shows; any other state
-        // (the password-changed notice, an expired reset link) skips the shell.
+        // (a notice: password changed or account deleted; an expired reset link)
+        // skips the shell.
         const path = location.pathname.replace(/(.)\/$/, "$1");
         const route =
           path === "/login"
-            ? search.get("notice") !== "password-changed" && "login"
+            ? !["password-changed", "account-deleted"].includes(search.get("notice")) &&
+              "login"
             : path === "/forgot-password"
               ? "forgot-password"
               : path === "/reset-password" && search.get("token") && !search.get("error")

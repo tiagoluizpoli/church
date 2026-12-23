@@ -269,9 +269,8 @@ describe('race 1: a payment applied between the cancel and the commit', () => {
   });
 });
 
-// Protections: order 1, the update's charge condition (no payable charge but
-// the one cancelled); with it dropped, the Bill is forgiven with the
-// replacement Y payable. Order 2 with the create in flight, chargeBill's
+// Protections: order 1, the update's charge condition (no payable charge at
+// all); with it dropped, the Bill is forgiven with the replacement Y payable. Order 2 with the create in flight, chargeBill's
 // `owed` re-check; with it dropped, Y stays payable on a forgiven Bill.
 describe('race 2: getBillPayment replaces an expired charge in the gap', () => {
   /** 2027-04-10 + 365 days, through 29/02/2028: the boleto's last day is 2028-04-09. */
@@ -451,8 +450,8 @@ describe('race 3: create-charges waiting for the provider (March issued Mon 01/0
 });
 
 // Protection: the update's status condition alone, then the re-read under the
-// Bill's lock: the first Waiver leaves the charge cancelled, which the charge
-// condition lets through. With it dropped, two Operator Actions and two bells
+// Bill's lock: the first Waiver's cancel leaves the charge cancelled, so the
+// second reads no charge, which the charge condition lets through. With it dropped, two Operator Actions and two bells
 // each, with a charge or without.
 describe('race 4: two Waivers at once', () => {
   for (const [order, first, second] of [
@@ -480,7 +479,8 @@ describe('race 4: two Waivers at once', () => {
         waived('2027-03-01'),
         { kind: 'already-waived', on: '2027-03-03' },
       ]);
-      expect(cancels).toEqual([chargeId, chargeId]);
+      // The first's cancel marks our row before it waits: the second reads no charge.
+      expect(cancels).toEqual([chargeId]);
       expect((await waiverActions()).map(({ reason }) => reason)).toEqual([
         first,
       ]);
@@ -519,10 +519,10 @@ describe('race 4: two Waivers at once', () => {
 });
 
 // Protection: the update's second charge condition, the cancelled charge
-// still payable or cancelled. A cancel webhook applied first leaves it
-// cancelled, which waives in one run; paid and refunded whole in the gap it is
-// `refunded`: with that part dropped, the Bill is forgiven after the money
-// moved.
+// still cancelled. A cancel webhook applied first leaves it cancelled, which
+// waives in one run; paid and refunded whole between the cancel and the commit
+// it is `refunded`: with that part dropped, the Bill is forgiven after the
+// money moved.
 describe('the cancelled charge changing in the gap', () => {
   it('the cancel webhook applied before the commit: waived in one run, one record, one bell each, and create-charges adds no charge', async () => {
     const { billId, chargeId } = await chargedMarch();
@@ -554,24 +554,31 @@ describe('the cancelled charge changing in the gap', () => {
     expect(await queued('bill_waived')).toHaveLength(2);
   });
 
-  it('paid and refunded whole in the gap: "changed meanwhile", the charge stays refunded, nothing written; the run again waives with no provider call', async () => {
+  it('paid and refunded whole between the cancel and the commit: "changed meanwhile", the charge stays refunded, nothing written; the run again waives with no provider call', async () => {
     const { billId, chargeId } = await chargedMarch();
     at('2027-03-03 10:00');
-    steerable.steer('cancelCharge', async (input) => {
-      const answer = await fake.cancelCharge(input);
-      const cleared = await fake.clearCancelledBoleto({
-        chargeId,
-        paidOn: day('2027-03-02'),
-      });
-      const refunded = await fake.refund({ chargeId });
-      for (const { eventId } of [cleared, refunded]) {
-        expect((await deliver(eventId)).statusCode).toBe(200);
-      }
-      await side.processPaymentEvents.run();
-      return answer;
+    // The commit's first step: the cancel and its row are done by then.
+    const committing = pauseCall(
+      DrizzleChurchAccessRepository.prototype,
+      'lockChurch',
+    );
+    const waiving = waive('2027-03-01');
+    await committing.paused;
+    expect(await chargesOf(billId)).toEqual([
+      { reference: chargeId, state: 'cancelled' },
+    ]);
+    const cleared = await fake.clearCancelledBoleto({
+      chargeId,
+      paidOn: day('2027-03-02'),
     });
+    const refunded = await fake.refund({ chargeId });
+    for (const { eventId } of [cleared, refunded]) {
+      expect((await deliver(eventId)).statusCode).toBe(200);
+    }
+    await side.processPaymentEvents.run();
+    committing.release();
 
-    expect(await waive('2027-03-01')).toEqual({ kind: 'changed-meanwhile' });
+    expect(await waiving).toEqual({ kind: 'changed-meanwhile' });
 
     expect(await waiverStateOf(billId)).toEqual({
       status: 'unpaid',

@@ -1,6 +1,6 @@
 {
-  "id": "56402795-c11c-4624-b83e-9d2df8253ea5",
-  "prevId": "39029e4e-0c86-4196-98ab-2c4a2bfa0d66",
+  "id": "8e1f249d-3ed7-4901-a6ad-3ffe01c2c9d0",
+  "prevId": "d92cc79e-72e3-44aa-b439-ac2a247de9ce",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -575,6 +575,19 @@
           "primaryKey": false,
           "notNull": true
         },
+        "authorization_id": {
+          "name": "authorization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "failed_attempts": {
+          "name": "failed_attempts",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
         "state": {
           "name": "state",
           "type": "text",
@@ -592,6 +605,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "state_read_at": {
+          "name": "state_read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
@@ -625,6 +644,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "charge_authorization_id_pix_automatic_authorization_id_fk": {
+          "name": "charge_authorization_id_pix_automatic_authorization_id_fk",
+          "tableFrom": "charge",
+          "tableTo": "pix_automatic_authorization",
+          "columnsFrom": [
+            "authorization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "set null",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -647,6 +679,14 @@
         "charge_kind_check": {
           "name": "charge_kind_check",
           "value": "\"charge\".\"kind\" in ('ordinary', 'pix-automatic')"
+        },
+        "charge_authorization_kind_check": {
+          "name": "charge_authorization_kind_check",
+          "value": "\"charge\".\"authorization_id\" is null or \"charge\".\"kind\" = 'pix-automatic'"
+        },
+        "charge_failed_attempts_check": {
+          "name": "charge_failed_attempts_check",
+          "value": "\"charge\".\"failed_attempts\" >= 0"
         },
         "charge_state_check": {
           "name": "charge_state_check",
@@ -770,6 +810,203 @@
       },
       "isRLSEnabled": false
     },
+    "public.pix_automatic_authorization": {
+      "name": "pix_automatic_authorization",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "church_id": {
+          "name": "church_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider": {
+          "name": "provider",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reference": {
+          "name": "reference",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "state": {
+          "name": "state",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "activated_at": {
+          "name": "activated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ended_at": {
+          "name": "ended_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "pix_automatic_authorization_one_live_per_church_idx": {
+          "name": "pix_automatic_authorization_one_live_per_church_idx",
+          "columns": [
+            {
+              "expression": "church_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"pix_automatic_authorization\".\"state\" in ('pending', 'active')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "pix_automatic_authorization_church_id_church_id_fk": {
+          "name": "pix_automatic_authorization_church_id_church_id_fk",
+          "tableFrom": "pix_automatic_authorization",
+          "tableTo": "church",
+          "columnsFrom": [
+            "church_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "pix_automatic_authorization_reference_unique": {
+          "name": "pix_automatic_authorization_reference_unique",
+          "nullsNotDistinct": false,
+          "columns": [
+            "provider",
+            "reference"
+          ]
+        }
+      },
+      "policies": {},
+      "checkConstraints": {
+        "pix_automatic_authorization_provider_check": {
+          "name": "pix_automatic_authorization_provider_check",
+          "value": "\"pix_automatic_authorization\".\"provider\" in ('fake', 'asaas')"
+        },
+        "pix_automatic_authorization_state_check": {
+          "name": "pix_automatic_authorization_state_check",
+          "value": "\"pix_automatic_authorization\".\"state\" in ('pending', 'active', 'cancelled', 'expired', 'refused', 'revoked')"
+        },
+        "pix_automatic_authorization_ended_check": {
+          "name": "pix_automatic_authorization_ended_check",
+          "value": "(\"pix_automatic_authorization\".\"ended_at\" is null) = (\"pix_automatic_authorization\".\"state\" in ('pending', 'active'))"
+        }
+      },
+      "isRLSEnabled": false
+    },
+    "public.fake_provider_authorization": {
+      "name": "fake_provider_authorization",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "customer_id": {
+          "name": "customer_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "contract_id": {
+          "name": "contract_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "first_charge_id": {
+          "name": "first_charge_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "fake_provider_authorization_live_contract_idx": {
+          "name": "fake_provider_authorization_live_contract_idx",
+          "columns": [
+            {
+              "expression": "contract_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "where": "\"fake_provider_authorization\".\"status\" in ('created', 'active')",
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "fake_provider_authorization_customer_id_fake_provider_customer_id_fk": {
+          "name": "fake_provider_authorization_customer_id_fake_provider_customer_id_fk",
+          "tableFrom": "fake_provider_authorization",
+          "tableTo": "fake_provider_customer",
+          "columnsFrom": [
+            "customer_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
+      "isRLSEnabled": false
+    },
     "public.fake_provider_charge": {
       "name": "fake_provider_charge",
       "schema": "",
@@ -842,6 +1079,31 @@
           "primaryKey": false,
           "notNull": false
         },
+        "authorization_id": {
+          "name": "authorization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "instruction_status": {
+          "name": "instruction_status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "instruction_attempt": {
+          "name": "instruction_attempt",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "instruction_due_day": {
+          "name": "instruction_due_day",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -902,6 +1164,19 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "fake_provider_charge_authorization_id_fake_provider_authorization_id_fk": {
+          "name": "fake_provider_charge_authorization_id_fake_provider_authorization_id_fk",
+          "tableFrom": "fake_provider_charge",
+          "tableTo": "fake_provider_authorization",
+          "columnsFrom": [
+            "authorization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
@@ -915,6 +1190,10 @@
         "fake_provider_charge_refunded_check": {
           "name": "fake_provider_charge_refunded_check",
           "value": "\"fake_provider_charge\".\"refunded_cents\" between 0 and \"fake_provider_charge\".\"amount_cents\""
+        },
+        "fake_provider_charge_instruction_check": {
+          "name": "fake_provider_charge_instruction_check",
+          "value": "(\"fake_provider_charge\".\"authorization_id\" is null) = (\"fake_provider_charge\".\"instruction_status\" is null)"
         }
       },
       "isRLSEnabled": false
@@ -996,7 +1275,13 @@
           "name": "charge_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "authorization_id": {
+          "name": "authorization_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
         },
         "type": {
           "name": "type",
@@ -1041,6 +1326,21 @@
           "concurrently": false,
           "method": "btree",
           "with": {}
+        },
+        "fake_provider_event_authorization_idx": {
+          "name": "fake_provider_event_authorization_idx",
+          "columns": [
+            {
+              "expression": "authorization_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
         }
       },
       "foreignKeys": {
@@ -1056,12 +1356,30 @@
           ],
           "onDelete": "cascade",
           "onUpdate": "no action"
+        },
+        "fake_provider_event_authorization_id_fake_provider_authorization_id_fk": {
+          "name": "fake_provider_event_authorization_id_fake_provider_authorization_id_fk",
+          "tableFrom": "fake_provider_event",
+          "tableTo": "fake_provider_authorization",
+          "columnsFrom": [
+            "authorization_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
         }
       },
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "policies": {},
-      "checkConstraints": {},
+      "checkConstraints": {
+        "fake_provider_event_target_check": {
+          "name": "fake_provider_event_target_check",
+          "value": "num_nonnulls(\"fake_provider_event\".\"charge_id\", \"fake_provider_event\".\"authorization_id\") = 1"
+        }
+      },
       "isRLSEnabled": false
     },
     "public.member_count": {
@@ -1397,7 +1715,7 @@
         },
         "provider_clean_up_kind_check": {
           "name": "provider_clean_up_kind_check",
-          "value": "\"provider_clean_up\".\"kind\" in ('delete-customer')"
+          "value": "\"provider_clean_up\".\"kind\" in ('delete-church-customers', 'cancel-authorization', 'cancel-charge')"
         }
       },
       "isRLSEnabled": false
@@ -4979,7 +5297,13 @@
           "name": "actor_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "actor_name": {
+          "name": "actor_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "action": {
           "name": "action",
@@ -4990,6 +5314,12 @@
         },
         "subject_id": {
           "name": "subject_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject_name": {
+          "name": "subject_name",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -5240,7 +5570,7 @@
           "name": "inviter_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "expires_at": {
           "name": "expires_at",
@@ -5443,9 +5773,9 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "ministry_invitation_exactly_one_addressee_check": {
-          "name": "ministry_invitation_exactly_one_addressee_check",
-          "value": "(\"ministry_invitation\".\"invitee_user_id\" IS NOT NULL) <> (\"ministry_invitation\".\"church_invitation_id\" IS NOT NULL)"
+        "ministry_invitation_one_addressee_check": {
+          "name": "ministry_invitation_one_addressee_check",
+          "value": "NOT (\"ministry_invitation\".\"invitee_user_id\" IS NOT NULL AND \"ministry_invitation\".\"church_invitation_id\" IS NOT NULL) AND (\"ministry_invitation\".\"status\" <> 'pending' OR \"ministry_invitation\".\"invitee_user_id\" IS NOT NULL OR \"ministry_invitation\".\"church_invitation_id\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -5582,6 +5912,12 @@
         },
         "actor_id": {
           "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_name": {
+          "name": "actor_name",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -5894,7 +6230,7 @@
           "name": "inviter_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "accepted_at": {
           "name": "accepted_at",
@@ -6484,6 +6820,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "named_people": {
+          "name": "named_people",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "read_at": {
           "name": "read_at",
           "type": "timestamp (3) with time zone",
@@ -6582,6 +6925,22 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "notification_named_people_idx": {
+          "name": "notification_named_people_idx",
+          "columns": [
+            {
+              "expression": "named_people",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "jsonb_path_ops"
             }
           ],
           "isUnique": false,
@@ -6748,11 +7107,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "claim_token": {
+          "name": "claim_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "undo_key": {
           "name": "undo_key",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "named_people": {
+          "name": "named_people",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "created_at": {
           "name": "created_at",
@@ -6816,6 +7188,22 @@
           "where": "\"outbox_message\".\"undo_key\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
+          "with": {}
+        },
+        "outbox_message_named_people_idx": {
+          "name": "outbox_message_named_people_idx",
+          "columns": [
+            {
+              "expression": "named_people",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "jsonb_path_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
           "with": {}
         },
         "outbox_message_invitation_subject_idx": {
@@ -7044,13 +7432,13 @@
           "name": "requested_by_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "receiver_id": {
           "name": "receiver_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "requested_at": {
           "name": "requested_at",
@@ -7217,7 +7605,7 @@
           "name": "volunteer_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "role_id": {
           "name": "role_id",
@@ -7465,7 +7853,13 @@
           "name": "actor_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "actor_name": {
+          "name": "actor_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "action": {
           "name": "action",

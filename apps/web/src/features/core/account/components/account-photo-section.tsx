@@ -40,8 +40,7 @@ export function AccountPhotoSection({
   const { data } = query;
   const { upload, remove } = useAccountPhotoChanges(userId);
   const photoUrl = data?.photoUrl ?? null;
-  // Unknown until read: "Adicionar foto" would hide a photo others still see.
-  const busy = checking || upload.isPending || remove.isPending || !data;
+  const busy = checking || upload.isPending || remove.isPending;
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -106,7 +105,8 @@ export function AccountPhotoSection({
                 disabled={query.isFetching}
                 onRetry={() => query.refetch()}
               />
-            ) : (
+            ) : !data ? null : (
+              // Unknown until read: adding would hide a photo others still see.
               <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"

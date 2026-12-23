@@ -196,7 +196,7 @@ export function ImageCropStage({
           />
         ) : null}
         {layout && round ? (
-          // The whole square is saved, and some places show its corners: outline it.
+          // The whole square is saved, and some places show its corners: mark its edge.
           <div
             data-testid={`${testIdPrefix}-square`}
             className="pointer-events-none absolute border border-foreground/60"

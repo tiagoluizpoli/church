@@ -359,6 +359,21 @@ describe('a change of person in another tab (#1773 B2)', () => {
 });
 
 describe('a photo that could not be read (#1773 T6)', () => {
+  it('offers neither add nor remove while the photo is still being read', async () => {
+    api.getAccountPhoto.mockReturnValue(new Promise(() => {}));
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { name: m.account_photo_title() }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: m.account_photo_add() }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: m.account_photo_remove() }),
+    ).not.toBeInTheDocument();
+  });
+
   it('offers neither add nor remove, only a retry, until the photo is known', async () => {
     const user = userEvent.setup();
     // Every read fails until the retry: the menu mounts after the section and may read again.

@@ -5640,10 +5640,19 @@ export type GetChurchModules200MemberRange = {
   upTo: number | null;
 };
 
+export type GetChurchModules200ModulesItemTurningOffKind = typeof GetChurchModules200ModulesItemTurningOffKind[keyof typeof GetChurchModules200ModulesItemTurningOffKind];
+
+
+export const GetChurchModules200ModulesItemTurningOffKind = {
+  requested: 'requested',
+  automatic: 'automatic',
+} as const;
+
 /**
  * @nullable
  */
 export type GetChurchModules200ModulesItemTurningOff = {
+  kind: GetChurchModules200ModulesItemTurningOffKind;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   requestedAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -5667,6 +5676,8 @@ export type GetChurchModules200ModulesItem = {
   isOn: boolean;
   /** @nullable */
   turningOff: GetChurchModules200ModulesItemTurningOff;
+  locked: boolean;
+  lockWaiting: boolean;
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991
@@ -5719,6 +5730,7 @@ export type GetChurchModules200 = {
   openCycles: GetChurchModules200OpenCyclesItem[];
   /** @nullable */
   terms: GetChurchModules200Terms;
+  turnOnBlocked: boolean;
 };
 
 export type GetChurchModules401 = {
@@ -5787,10 +5799,19 @@ export type UpdateChurchModules200MemberRange = {
   upTo: number | null;
 };
 
+export type UpdateChurchModules200ModulesItemTurningOffKind = typeof UpdateChurchModules200ModulesItemTurningOffKind[keyof typeof UpdateChurchModules200ModulesItemTurningOffKind];
+
+
+export const UpdateChurchModules200ModulesItemTurningOffKind = {
+  requested: 'requested',
+  automatic: 'automatic',
+} as const;
+
 /**
  * @nullable
  */
 export type UpdateChurchModules200ModulesItemTurningOff = {
+  kind: UpdateChurchModules200ModulesItemTurningOffKind;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   requestedAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -5814,6 +5835,8 @@ export type UpdateChurchModules200ModulesItem = {
   isOn: boolean;
   /** @nullable */
   turningOff: UpdateChurchModules200ModulesItemTurningOff;
+  locked: boolean;
+  lockWaiting: boolean;
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991
@@ -5866,6 +5889,7 @@ export type UpdateChurchModules200 = {
   openCycles: UpdateChurchModules200OpenCyclesItem[];
   /** @nullable */
   terms: UpdateChurchModules200Terms;
+  turnOnBlocked: boolean;
 };
 
 export type UpdateChurchModules401 = {
@@ -6762,6 +6786,72 @@ export const SaveBillingProfile503Error = {
 
 export type SaveBillingProfile503 = {
   error: SaveBillingProfile503Error;
+  message: string;
+};
+
+export type GetBillingStanding200OverdueBillsItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  billId: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  month: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  amountCentavos: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  dueOn: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  daysLate: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  firstNoticeOn: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  reminderOn: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  lastNoticeOn: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  lockOn: string;
+};
+
+export type GetBillingStanding200 = {
+  overdueBills: GetBillingStanding200OverdueBillsItem[];
+  nothingToLock: boolean;
+};
+
+export type GetBillingStanding401 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillingStanding403 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillingStanding409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetBillingStanding503Error = typeof GetBillingStanding503Error[keyof typeof GetBillingStanding503Error];
+
+
+export const GetBillingStanding503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetBillingStanding503 = {
+  error: GetBillingStanding503Error;
   message: string;
 };
 
@@ -11901,6 +11991,12 @@ export type SaveEventGroups503 = {
   message: string;
 };
 
+export type GetCallerCapabilities200ModuleLocksItem = {
+  module: string;
+  locked: boolean;
+  lockWaiting: boolean;
+};
+
 export type GetCallerCapabilities200RulesVersion = typeof GetCallerCapabilities200RulesVersion[keyof typeof GetCallerCapabilities200RulesVersion];
 
 
@@ -11986,6 +12082,7 @@ export type GetCallerCapabilities200 = {
      */
   memberId: string | null;
   readonly modulesOn: readonly string[];
+  moduleLocks: GetCallerCapabilities200ModuleLocksItem[];
   rules: GetCallerCapabilities200Rules;
 };
 

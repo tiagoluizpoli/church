@@ -573,6 +573,18 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
     return event;
   }
 
+  async clearCancelledBoleto({
+    chargeId,
+    paidOn: day = providerToday(),
+  }: ConfirmChargeInput): Promise<FakePaymentEvent> {
+    return await this.transition({
+      chargeId,
+      from: ['cancelled'],
+      set: { status: 'paid', paidOn: toDateColumn({ day }) },
+      type: 'confirmed',
+    });
+  }
+
   async decline({ chargeId }: ChargeInput): Promise<FakePaymentEvent> {
     return await this.transition({
       chargeId,

@@ -3,6 +3,7 @@ export type PaymentProviderRefusal =
   | 'below-minimum'
   | 'unknown-customer'
   | 'unknown-charge'
+  | 'unknown-authorization'
   | 'not-payable'
   | 'notices-still-on'
   | 'wrong-state'

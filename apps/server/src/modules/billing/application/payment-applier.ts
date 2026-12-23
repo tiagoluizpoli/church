@@ -1,5 +1,6 @@
 import { now, today } from '@lunalabs/time';
 import { z } from 'zod';
+import type { IBillMoneyNotices } from '../domain/contracts/application/bill-money-notices';
 import type {
   ApplyChargeInput,
   ApplyChargeOutcome,
@@ -30,7 +31,8 @@ const UUID = z.uuid();
  * Applies a charge's state, read again from the provider, to its Bill (spec
  * #1551 sections 6 and 7), under the Bill's lock: its payment history, its
  * status and the charge's state, in one transaction. A charge our side lost
- * is found by its reference, the Bill's id, and kept. A Bill paid twice, or
+ * is found by its reference, the Bill's id, and kept. A Bill left paid by the
+ * apply queues its "payment confirmed" in that transaction. A Bill paid twice, or
  * money on a Bill that owes nothing, is reported after the commit. A Bill
  * whose Church was deleted is still applied: its refund is recorded on it.
  */
@@ -39,17 +41,23 @@ export class PaymentApplier implements IPaymentApplier {
   private readonly chargeRepository: ChargeRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly errorReporter: ErrorReporter;
+  private readonly moneyNotices: Pick<
+    IBillMoneyNotices,
+    'tellPaymentConfirmed'
+  >;
 
   constructor({
     paymentProvider,
     chargeRepository,
     unitOfWork,
     errorReporter,
+    moneyNotices,
   }: PaymentApplierDependencies) {
     this.provider = paymentProvider.provider;
     this.chargeRepository = chargeRepository;
     this.unitOfWork = unitOfWork;
     this.errorReporter = errorReporter;
+    this.moneyNotices = moneyNotices;
   }
 
   async apply({ charge }: ApplyChargeInput): Promise<ApplyChargeOutcome> {
@@ -93,6 +101,12 @@ export class PaymentApplier implements IPaymentApplier {
         } else {
           await repository.reopenBill({ billId, at: learntAt, tx });
         }
+      }
+      // Paid then refunded before we learnt of either: the Bill isn't paid, so no notice.
+      const last = payment.changes.at(-1);
+      if (last?.kind === 'paid') {
+        const { paidOn } = last;
+        await this.moneyNotices.tellPaymentConfirmed({ billId, paidOn, tx });
       }
       return { bill, anomalies: payment.anomalies };
     });

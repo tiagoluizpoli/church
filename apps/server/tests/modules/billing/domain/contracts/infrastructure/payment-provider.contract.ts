@@ -1,14 +1,18 @@
 import {
   addCalendarDays,
+  addCalendarMonths,
   type CalendarDay,
   compareCalendarDays,
   compareInstants,
+  firstOfMonth,
   now,
 } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import type { CustomerNoticesInput } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
 import type {
+  AuthorizationInput,
   ChargeInput,
+  CreatedAuthorization,
   ParseWebhookInput,
   PaymentProvider,
   ProviderCharge,
@@ -37,6 +41,16 @@ export interface PaymentProviderContractSubject {
   forgedWebhook(): ParseWebhookInput;
   /** Today in the provider's calendar. */
   today(): CalendarDay;
+  /** The payer's bank schedules the Pix Automático charge's payment. */
+  scheduleInstruction(input: ChargeInput): Promise<void>;
+  /** The payer's bank refuses the scheduled attempt. */
+  refuseAttempt(input: ChargeInput): Promise<void>;
+  /** The payer revokes the active authorization at their bank. */
+  revokeAuthorization(input: AuthorizationInput): Promise<void>;
+  /** The webhook the provider sent for the authorization's latest event. */
+  latestAuthorizationWebhook(
+    input: AuthorizationInput,
+  ): Promise<ParseWebhookInput>;
 }
 
 export interface ContractRun {
@@ -49,6 +63,8 @@ const PAYER = { name: 'Igreja Contrato', document: '11222333000181' };
 const BILL = 'b111c0de-0000-4000-8000-000000000001';
 const OTHER_BILL = 'b111c0de-0000-4000-8000-000000000002';
 const UNKNOWN_ID = 'deadbeef-0000-4000-8000-000000000000';
+/** The Church's id without hyphens, as Billing sends it. */
+const CONTRACT_ID = CHURCH.replaceAll('-', '');
 
 interface RefusalInput {
   call: Promise<unknown>;
@@ -286,10 +302,14 @@ export function describePaymentProviderContract({
         });
         expect(pix.copyPaste).not.toBe('');
         expect(pix.qrImagePngBase64).not.toBe('');
-        expect(boleto.line).not.toBe('');
+        expect(boleto?.line).not.toBe('');
         expect(
-          compareCalendarDays({ left: boleto.validUntil, right: dueDay }),
+          compareCalendarDays({
+            left: boleto?.validUntil ?? dueDay,
+            right: dueDay,
+          }),
         ).toBeGreaterThanOrEqual(0);
+        expect(boleto).not.toBeNull();
       });
 
       it('refuses them for a paid charge', async () => {
@@ -421,6 +441,238 @@ export function describePaymentProviderContract({
           outcome: 'refused',
           reason: 'unauthentic',
         });
+      });
+    });
+
+    describe('Pix Automático authorization', () => {
+      let owner: string;
+
+      beforeEach(async () => {
+        owner = await customer();
+      });
+
+      async function authorize(): Promise<CreatedAuthorization> {
+        return await provider.createAuthorization({
+          customer: owner,
+          contractId: CONTRACT_ID,
+          reference: BILL,
+          amountCents: provider.minimumChargeCents(),
+          startDay: addCalendarMonths({
+            day: firstOfMonth({ day: subject.today() }),
+            months: 1,
+          }),
+        });
+      }
+
+      /** Paid first payment: the authorization is active. */
+      async function activate(): Promise<CreatedAuthorization> {
+        const created = await authorize();
+        await subject.pay({ chargeId: created.firstCharge.chargeId });
+        return created;
+      }
+
+      async function chargeThrough(
+        authorizationId: string,
+      ): Promise<ProviderCharge> {
+        return await provider.createCharge({
+          customer: owner,
+          reference: OTHER_BILL,
+          amountCents: provider.minimumChargeCents(),
+          dueDay,
+          authorizationId,
+        });
+      }
+
+      it('creates a pending authorization whose first payment is the Bill, with its Pix QR code', async () => {
+        const created = await authorize();
+
+        expect(created.authorization).toMatchObject({
+          customer: owner,
+          contractId: CONTRACT_ID,
+          status: 'pending',
+        });
+        expect(created.firstCharge).toMatchObject({
+          reference: BILL,
+          amountCents: provider.minimumChargeCents(),
+          state: { status: 'payable' },
+        });
+        expect(created.pix.copyPaste).not.toBe('');
+        expect(created.pix.qrImagePngBase64).not.toBe('');
+        expect(
+          await provider.getAuthorization({
+            authorizationId: created.authorization.authorizationId,
+          }),
+        ).toEqual(created.authorization);
+      });
+
+      it('answers the pending authorization and its first payment again for the same contract', async () => {
+        const first = await authorize();
+        const again = await authorize();
+
+        expect(again.authorization.authorizationId).toBe(
+          first.authorization.authorizationId,
+        );
+        expect(again.firstCharge.chargeId).toBe(first.firstCharge.chargeId);
+      });
+
+      it('activates the authorization once its first payment is paid', async () => {
+        const { authorization, firstCharge } = await activate();
+
+        expect((await provider.getAuthorization(authorization))?.status).toBe(
+          'active',
+        );
+        expect(
+          (await provider.getCharge({ chargeId: firstCharge.chargeId }))?.state
+            .status,
+        ).toBe('paid');
+      });
+
+      it('refuses an authorization below the minimum', async () => {
+        expect(
+          await refusalOf({
+            call: provider.createAuthorization({
+              customer: owner,
+              contractId: CONTRACT_ID,
+              reference: BILL,
+              amountCents: provider.minimumChargeCents() - 1,
+              startDay: addCalendarMonths({
+                day: firstOfMonth({ day: subject.today() }),
+                months: 1,
+              }),
+            }),
+          }),
+        ).toBe('below-minimum');
+      });
+
+      it('charges through an active authorization only', async () => {
+        const pending = await authorize();
+        expect(
+          await refusalOf({
+            call: chargeThrough(pending.authorization.authorizationId),
+          }),
+        ).toBe('wrong-state');
+        await subject.pay({ chargeId: pending.firstCharge.chargeId });
+
+        const monthly = await chargeThrough(
+          pending.authorization.authorizationId,
+        );
+
+        expect(monthly).toMatchObject({
+          reference: OTHER_BILL,
+          dueDay,
+          state: { status: 'payable' },
+        });
+        expect(await refusalOf({ call: chargeThrough(UNKNOWN_ID) })).toBe(
+          'unknown-authorization',
+        );
+      });
+
+      it('answers null for an authorization it does not know', async () => {
+        expect(
+          await provider.getAuthorization({ authorizationId: UNKNOWN_ID }),
+        ).toBeNull();
+      });
+
+      it('cancels a live authorization, a second cancel doing no harm', async () => {
+        const { authorization } = await activate();
+
+        await provider.cancelAuthorization(authorization);
+        await expect(
+          provider.cancelAuthorization(authorization),
+        ).resolves.toBeUndefined();
+
+        expect((await provider.getAuthorization(authorization))?.status).toBe(
+          'cancelled',
+        );
+        expect(
+          await refusalOf({
+            call: provider.cancelAuthorization({ authorizationId: UNKNOWN_ID }),
+          }),
+        ).toBe('unknown-authorization');
+      });
+
+      it('ends an authorization the payer revoked, its webhook naming it', async () => {
+        const { authorization } = await activate();
+
+        await subject.revokeAuthorization(authorization);
+        const webhook = await subject.latestAuthorizationWebhook(authorization);
+
+        expect((await provider.getAuthorization(authorization))?.status).toBe(
+          'cancelled',
+        );
+        expect(await provider.parseWebhook(webhook)).toMatchObject({
+          outcome: 'hint',
+          hint: {
+            target: {
+              kind: 'authorization',
+              authorizationId: authorization.authorizationId,
+            },
+          },
+        });
+      });
+
+      it('follows a monthly charge’s attempts and retries a refused one', async () => {
+        const { authorization } = await activate();
+        const monthly = await chargeThrough(authorization.authorizationId);
+        const chargeId = monthly.chargeId;
+        const retryDay = addCalendarDays({ day: dueDay, days: 1 });
+
+        expect(await provider.getInstruction({ chargeId })).toMatchObject({
+          status: 'awaiting',
+          attempt: 0,
+        });
+        expect(
+          await refusalOf({
+            call: provider.requestRetry({ chargeId, day: retryDay }),
+          }),
+        ).toBe('wrong-state');
+        await subject.scheduleInstruction({ chargeId });
+        expect(await provider.getInstruction({ chargeId })).toEqual({
+          status: 'scheduled',
+          attempt: 0,
+          settlesOn: dueDay,
+        });
+        await subject.refuseAttempt({ chargeId });
+        expect((await provider.getInstruction({ chargeId }))?.status).toBe(
+          'refused',
+        );
+        expect(
+          await refusalOf({
+            call: provider.requestRetry({ chargeId, day: subject.today() }),
+          }),
+        ).toBe('invalid-request');
+
+        await provider.requestRetry({ chargeId, day: retryDay });
+
+        expect(await provider.getInstruction({ chargeId })).toEqual({
+          status: 'scheduled',
+          attempt: 1,
+          settlesOn: retryDay,
+        });
+      });
+
+      it('gives Pix only for a Pix Automático charge and for the first payment', async () => {
+        const { authorization, firstCharge } = await authorize();
+        const first = await provider.getPaymentInstructions({
+          chargeId: firstCharge.chargeId,
+        });
+        await subject.pay({ chargeId: firstCharge.chargeId });
+        const monthly = await chargeThrough(authorization.authorizationId);
+
+        const instructions = await provider.getPaymentInstructions({
+          chargeId: monthly.chargeId,
+        });
+
+        expect(first.boleto).toBeNull();
+        expect(first.pix.copyPaste).not.toBe('');
+        expect(instructions.boleto).toBeNull();
+        expect(instructions.pix.copyPaste).not.toBe('');
+      });
+
+      it('answers no instruction for an ordinary charge', async () => {
+        const { chargeId } = await charge();
+
+        expect(await provider.getInstruction({ chargeId })).toBeNull();
       });
     });
 

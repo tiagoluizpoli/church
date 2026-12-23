@@ -161,6 +161,24 @@ const trialEnding: GetNotifications200ItemsItem = {
   createdAt: '2026-12-03T11:00:00.000Z',
 };
 
+/** A money event of April's Bill (spec #1551 section 9). */
+const moneyEvent = (
+  kind: 'bill_issued' | 'payment_confirmed' | 'payment_attempt_failed',
+  data: Record<string, unknown>,
+  id: string = kind,
+): GetNotifications200ItemsItem =>
+  ({
+    id,
+    kind,
+    category: 'billing',
+    data: {
+      billId: 'b1791000-0000-4000-8000-000000000001',
+      amountCentavos: 9900,
+      ...data,
+    },
+    createdAt: '2026-12-03T11:00:00.000Z',
+  }) as GetNotifications200ItemsItem;
+
 /** The turn-off bell, as each audience reads it: an Admin's carries no amount. */
 const turnedOff = (
   audience: 'billing' | 'manager',
@@ -228,6 +246,30 @@ const termsAnnounced: GetNotifications200ItemsItem = {
     moment: 'announced',
   },
   createdAt: '2026-12-03T07:00:00.000Z',
+};
+
+const pixAutomaticUnavailable: GetNotifications200ItemsItem = {
+  id: 'pix-automatic-unavailable',
+  kind: 'pix_automatic_unavailable',
+  category: 'billing',
+  data: { dueOn: '2027-05-10' },
+  createdAt: '2027-05-06T12:00:00.000Z',
+};
+
+const paymentMethodStopped: GetNotifications200ItemsItem = {
+  id: 'payment-method-stopped',
+  kind: 'payment_method_stopped',
+  category: 'billing',
+  data: { method: 'pix-automatic', reason: 'expired' },
+  createdAt: '2027-05-05T12:00:00.000Z',
+};
+
+const paymentMethodOnFile: GetNotifications200ItemsItem = {
+  id: 'payment-method-on-file',
+  kind: 'payment_method_on_file',
+  category: 'billing',
+  data: { method: 'pix-automatic' },
+  createdAt: '2027-05-04T12:00:00.000Z',
 };
 
 const page = (
@@ -1021,6 +1063,94 @@ describe('Notifications page', () => {
       expect(
         await desktopRow('Nova versão dos Termos de uso: 2'),
       ).toHaveTextContent('Ela vale a partir de 20/01/2027.');
+    });
+
+    it('words the money events: the Bill issued, its payment and a failed attempt', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      const issued = { month: '2027-04-01', dueOn: '2027-04-10' };
+      getNotifications.mockResolvedValue(
+        page([
+          moneyEvent('bill_issued', { ...issued, link: 'no-profile' }),
+          moneyEvent('payment_confirmed', {
+            month: '2027-04-01',
+            paidOn: '2027-04-05',
+          }),
+          moneyEvent('payment_attempt_failed', {
+            attemptedOn: '2027-04-10',
+            nextAttemptOn: '2027-04-13',
+          }),
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('Fatura de Abril 2027 emitida'),
+      ).toHaveTextContent(
+        'Valor de R$ 99,00, com vencimento em 10/04/2027. Para pagar, adicione os dados de cobrança em Faturamento.',
+      );
+      expect(
+        await desktopRow('Pagamento da fatura de Abril 2027 confirmado'),
+      ).toHaveTextContent('Recebemos R$ 99,00, pagos em 05/04/2027.');
+      expect(
+        await desktopRow('Não conseguimos cobrar a fatura'),
+      ).toHaveTextContent(
+        'A cobrança de R$ 99,00 em 10/04/2027 não foi paga. Vamos tentar de novo em 13/04/2027.',
+      );
+    });
+
+    it('opens Faturamento from a money event', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([
+          moneyEvent('payment_confirmed', {
+            month: '2027-04-01',
+            paidOn: '2027-04-05',
+          }),
+        ]),
+      );
+      const { router } = renderPage();
+
+      const title = 'Pagamento da fatura de Abril 2027 confirmado';
+      await userEvent.click(
+        within(await desktopRow(title)).getByRole('button', {
+          name: m.row_actions_view_label({ name: title }),
+        }),
+      );
+
+      expect(markNotificationRead).toHaveBeenCalledWith('payment_confirmed');
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/app/billing'),
+      );
+    });
+
+    it('words the Pix Automático notices from their data', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([
+          pixAutomaticUnavailable,
+          paymentMethodStopped,
+          paymentMethodOnFile,
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('O Pix Automático não vai pagar a fatura deste mês'),
+      ).toHaveTextContent(
+        'Pague a fatura com vencimento em 10/05/2027 por Pix ou boleto em Faturamento.',
+      );
+      expect(
+        await desktopRow('O Pix Automático parou de funcionar'),
+      ).toHaveTextContent('A autorização expirou.');
+      expect(
+        await desktopRow('Há uma forma de pagamento cadastrada'),
+      ).toHaveTextContent('configurado antes de você se tornar o Responsável');
     });
 
     it('has no control to mute it', async () => {

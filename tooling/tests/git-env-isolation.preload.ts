@@ -12,6 +12,9 @@ for (const key of Object.keys(process.env)) {
 process.env.GIT_CONFIG_GLOBAL = '/dev/null';
 process.env.GIT_CONFIG_NOSYSTEM = '1';
 
+// varlock and turbo send telemetry over the network; no test waits on it.
+process.env.DO_NOT_TRACK = '1';
+
 const withEnv = (options: unknown) => {
   const object = typeof options === 'object' && options !== null ? options : {};
   // After the spread, so an explicit `env: undefined` still gets process.env.

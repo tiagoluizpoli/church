@@ -4,6 +4,7 @@ import type {
 } from './build-repositories.types';
 import { inboxKinds } from './notification-kinds';
 import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
+import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
 import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
@@ -11,6 +12,7 @@ import { DrizzleGraceRepository } from '@/modules/billing/infrastructure/reposit
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
+import { DrizzlePixAutomaticRepository } from '@/modules/billing/infrastructure/repositories/drizzle-pix-automatic.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleProviderCleanUpRepository } from '@/modules/billing/infrastructure/repositories/drizzle-provider-clean-up.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
@@ -221,11 +223,17 @@ export function buildRepositories({
   const paymentHintRepository =
     overrides.paymentHintRepository ??
     new DrizzlePaymentHintRepository({ db: database });
+  const pixAutomaticRepository =
+    overrides.pixAutomaticRepository ??
+    new DrizzlePixAutomaticRepository({ db: database });
   const providerCleanUpRepository =
     overrides.providerCleanUpRepository ??
     new DrizzleProviderCleanUpRepository({ db: database });
   const graceRepository =
     overrides.graceRepository ?? new DrizzleGraceRepository({ db: database });
+  const billNoticeRepository =
+    overrides.billNoticeRepository ??
+    new DrizzleBillNoticeRepository({ db: database });
   const churchLegalDetailsRepository =
     overrides.churchLegalDetailsRepository ??
     new DrizzleChurchLegalDetailsRepository({ db: database });
@@ -309,8 +317,10 @@ export function buildRepositories({
     billRepository,
     chargeRepository,
     paymentHintRepository,
+    pixAutomaticRepository,
     providerCleanUpRepository,
     graceRepository,
+    billNoticeRepository,
     churchLegalDetailsRepository,
     unitOfWork,
   };

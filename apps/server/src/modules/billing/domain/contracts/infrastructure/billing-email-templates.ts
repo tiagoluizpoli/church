@@ -1,8 +1,14 @@
 import type {
+  BillIssuedEmail,
   BillingEmailModulePrice,
   BillingEmailRange,
   MemberRangeApproachingEmail,
   MemberRangeCrossedEmail,
+  PaymentAttemptFailedEmail,
+  PaymentConfirmedEmail,
+  PaymentMethodOnFileEmail,
+  PaymentMethodStoppedEmail,
+  PixAutomaticUnavailableEmail,
   PriceChangeEmail,
   TermsVersionEmail,
   TrialEndingEmail,
@@ -56,5 +62,66 @@ export interface BillingModulePricesInput {
 
 export interface BillingGreetingInput {
   recipientFirstName: string;
+  locale: EmailLocale;
+}
+
+export interface BillIssuedContentInput {
+  payload: BillIssuedEmail;
+  locale: EmailLocale;
+}
+
+export interface PaymentConfirmedContentInput {
+  payload: PaymentConfirmedEmail;
+  locale: EmailLocale;
+}
+
+export interface PaymentAttemptFailedContentInput {
+  payload: PaymentAttemptFailedEmail;
+  locale: EmailLocale;
+}
+
+export interface BillingCentavosInput {
+  centavos: number;
+  locale: EmailLocale;
+}
+
+export interface MoneyEmailFrameInput {
+  payload: Pick<
+    BillIssuedEmail,
+    'recipientFirstName' | 'churchName' | 'toBillingEmail'
+  >;
+  locale: EmailLocale;
+}
+
+/** The greeting and footer a money-event email has, by whom it goes to. */
+export interface MoneyEmailFrame {
+  greeting: string;
+  footer: string;
+}
+
+export interface MoneyEmailActionInput {
+  payload: Pick<BillIssuedEmail, 'actionUrl' | 'toBillingEmail'>;
+  locale: EmailLocale;
+}
+
+export interface LastAttemptFailedBodyInput {
+  payload: Pick<PaymentAttemptFailedEmail, 'toBillingEmail'>;
+  amount: string;
+  date: string;
+  locale: EmailLocale;
+}
+
+export interface PixAutomaticUnavailableContentInput {
+  payload: PixAutomaticUnavailableEmail;
+  locale: EmailLocale;
+}
+
+export interface PaymentMethodStoppedContentInput {
+  payload: PaymentMethodStoppedEmail;
+  locale: EmailLocale;
+}
+
+export interface PaymentMethodOnFileContentInput {
+  payload: PaymentMethodOnFileEmail;
   locale: EmailLocale;
 }

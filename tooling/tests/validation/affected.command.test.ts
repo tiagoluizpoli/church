@@ -1,4 +1,5 @@
 import {
+  chmodSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -6,7 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { dirname, join, resolve } from 'node:path';
+import { delimiter, dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 
 /**
@@ -22,6 +23,7 @@ const REPO_ROOT = resolve(import.meta.dir, '../../..');
 const SCRIPT_PATH = join(REPO_ROOT, 'tooling/validation/affected.ts');
 
 let repoDir: string;
+let binDir: string;
 
 function git(args: string[]): void {
   const result = Bun.spawnSync(['git', ...args], {
@@ -60,6 +62,7 @@ interface RunAffectedResult {
 function runAffected({ args = [] }: RunAffectedInput = {}): RunAffectedResult {
   const result = Bun.spawnSync(['bun', SCRIPT_PATH, '--dry-run', ...args], {
     cwd: repoDir,
+    env: { ...process.env, PATH: `${binDir}${delimiter}${process.env.PATH}` },
     stderr: 'pipe',
     stdout: 'pipe',
   });
@@ -75,6 +78,11 @@ function runAffected({ args = [] }: RunAffectedInput = {}): RunAffectedResult {
 }
 
 beforeEach(() => {
+  // An acknowledgement trailer asks `gh` for an open PR: answer "none" here,
+  // so no test waits on the real CLI.
+  binDir = mkdtempSync(join(tmpdir(), 'affected-command-bin-'));
+  writeFileSync(join(binDir, 'gh'), '#!/bin/sh\nexit 1\n');
+  chmodSync(join(binDir, 'gh'), 0o755);
   repoDir = mkdtempSync(join(tmpdir(), 'affected-command-test-'));
   git(['init', '--quiet', '-b', 'develop-modules']);
   git(['config', 'user.email', 'test@example.com']);
@@ -86,6 +94,7 @@ beforeEach(() => {
 
 afterEach(() => {
   rmSync(repoDir, { recursive: true, force: true });
+  rmSync(binDir, { recursive: true, force: true });
 });
 
 describe('affected.ts --dry-run against a temporary Git history', () => {

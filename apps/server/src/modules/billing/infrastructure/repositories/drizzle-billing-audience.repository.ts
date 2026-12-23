@@ -1,8 +1,9 @@
-import { church, churchModule, member } from '@church/db';
+import { church, churchModule, member, user } from '@church/db';
 import { and, asc, eq, exists, gt, inArray, sql } from 'drizzle-orm';
 import type {
   AnnouncedChurch,
   BillingAudienceRepository,
+  IsBillingContactEmailInput,
   ListBillingContactsInput,
   ListChurchesInput,
 } from '../../domain/contracts/infrastructure/billing-audience.repository';
@@ -37,6 +38,31 @@ export class DrizzleBillingAudienceRepository
 
   listOwners({ churchId, tx }: ListBillingContactsInput): Promise<UserId[]> {
     return this.listHolders({ churchId, tx, roles: ['owner'] });
+  }
+
+  async isBillingContactEmail({
+    churchId,
+    email,
+    tx,
+  }: IsBillingContactEmailInput): Promise<boolean> {
+    // list-order: an existence test, whose one row is never ordered
+    const [row] = await getClient({ db: this.db, tx })
+      .select({ one: sql`1` })
+      .from(member)
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(
+        and(
+          eq(member.organizationId, churchId),
+          sql`lower(${user.email}) = lower(${email})`,
+          holdsChurchRole({
+            userId: member.userId,
+            churchId,
+            roles: BILLING_CONTACT_ROLES,
+          }),
+        ),
+      )
+      .limit(1);
+    return row !== undefined;
   }
 
   async listChurches({

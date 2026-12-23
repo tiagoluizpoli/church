@@ -5,6 +5,8 @@ import type {
 } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface BillingPageProps {
+  /** A Module's name on screen. */
+  nameOf: (module: string) => string;
   /** Panels from other features, which the route places at the foot of the page. */
   children?: ReactNode;
 }

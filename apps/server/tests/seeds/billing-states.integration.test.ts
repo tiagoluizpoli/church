@@ -1,5 +1,8 @@
 import {
   account,
+  bill,
+  billedMonth,
+  billingProfile,
   churchModule,
   invitation,
   member,
@@ -102,6 +105,9 @@ const ROW_TABLES = {
   moduleTrial,
   termsAcceptance,
   memberCount,
+  bill,
+  billedMonth,
+  billingProfile,
 };
 
 async function rowCounts() {
@@ -236,7 +242,55 @@ describe('billing-states seed recipe', () => {
       }),
     });
 
-    expect(await statesOf(seeded)).toEqual(expected);
+    // The three Churches with a Bill use Scheduling as Igreja Já Paga does.
+    const { costingMoney } = expected;
+    expect(await statesOf(seeded)).toEqual({
+      ...expected,
+      billUnpaid: costingMoney,
+      billPaid: costingMoney,
+      billNoPayer: costingMoney,
+    });
+  });
+
+  it('gives three Churches this month’s Bill: unpaid, paid and with no payer', async () => {
+    // 12:00 on 20/01/2027 in São Paulo: issued that day, due nine days on.
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-20T15:00:00.000Z' }),
+    });
+    const seeded = await runSeedRecipe({
+      db: testDb,
+      recipe: createBillingStatesRecipe({}),
+    });
+
+    const current: Record<string, unknown> = {};
+    for (const key of ['billUnpaid', 'billPaid', 'billNoPayer'] as const) {
+      const { church, owner } = seeded.churches[key];
+      const res = await server.call({
+        as: owner.userId,
+        church: church.id,
+        method: 'GET',
+        path: '/billing',
+      });
+      expect(res.statusCode).toBe(200);
+      const { currentBill } = res.json();
+      current[key] = {
+        month: currentBill.month,
+        dueOn: currentBill.dueOn,
+        totalCentavos: currentBill.totalCentavos,
+        standing: currentBill.standing,
+      };
+    }
+
+    const issued = {
+      month: '2027-01-01',
+      dueOn: '2027-01-29',
+      totalCentavos: 5000,
+    };
+    expect(current).toEqual({
+      billUnpaid: { ...issued, standing: 'open' },
+      billPaid: { ...issued, standing: 'paid' },
+      billNoPayer: { ...issued, standing: 'no-payer' },
+    });
   });
 
   it('gives each Church an Owner who can sign in', async () => {

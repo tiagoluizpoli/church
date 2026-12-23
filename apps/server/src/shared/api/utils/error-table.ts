@@ -44,6 +44,14 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_module_turn_on_blocked,
   },
+  PIX_AUTOMATIC_OFF: {
+    status: 409,
+    message: m.error_pix_automatic_off,
+  },
+  PIX_AUTOMATIC_ACTIVE: {
+    status: 409,
+    message: m.error_pix_automatic_active,
+  },
   DOCUMENT_INVALID: { status: 422, message: m.error_document_invalid },
   NOT_FOUND: { status: 404, message: m.error_not_found },
   ACTIVE_CHURCH_SELECTION_REQUIRED: {

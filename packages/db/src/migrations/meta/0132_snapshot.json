@@ -1,5 +1,5 @@
 {
-  "id": "12ccbd08-7bab-4280-955e-3a09ecf1e640",
+  "id": "56402795-c11c-4624-b83e-9d2df8253ea5",
   "prevId": "39029e4e-0c86-4196-98ab-2c4a2bfa0d66",
   "version": "7",
   "dialect": "postgresql",
@@ -282,6 +282,18 @@
         "forgiven_reason": {
           "name": "forgiven_reason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "issued_told_at": {
+          "name": "issued_told_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "issued_emailed_at": {
+          "name": "issued_emailed_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         }
@@ -2804,32 +2816,6 @@
           "type": "text",
           "primaryKey": false,
           "notNull": false
-        },
-        "off_kind": {
-          "name": "off_kind",
-          "type": "module_turn_off_kind",
-          "typeSchema": "public",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'requested'"
-        },
-        "locked_since": {
-          "name": "locked_since",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lock_requested_at": {
-          "name": "lock_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "lock_latest_at": {
-          "name": "lock_latest_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
         }
       },
       "indexes": {
@@ -2863,34 +2849,6 @@
           ],
           "isUnique": false,
           "where": "\"church_module\".\"off_requested_at\" is not null",
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        },
-        "church_module_lock_waiting_idx": {
-          "name": "church_module_lock_waiting_idx",
-          "columns": [
-            {
-              "expression": "lock_latest_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "church_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "module",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "where": "\"church_module\".\"lock_requested_at\" is not null",
           "concurrently": false,
           "method": "btree",
           "with": {}
@@ -2938,11 +2896,7 @@
       "checkConstraints": {
         "church_module_off_waiting_check": {
           "name": "church_module_off_waiting_check",
-          "value": "(\"church_module\".\"off_kind\" <> 'automatic' or \"church_module\".\"off_requested_at\" is not null) and (\"church_module\".\"off_latest_at\" is null or \"church_module\".\"off_requested_at\" is not null) and (\"church_module\".\"off_requested_at\" is null or \"church_module\".\"is_on\") and (\"church_module\".\"off_applies_not_before\" is null or \"church_module\".\"off_latest_at\" is null or \"church_module\".\"off_applies_not_before\" <= \"church_module\".\"off_latest_at\")"
-        },
-        "church_module_lock_check": {
-          "name": "church_module_lock_check",
-          "value": "(\"church_module\".\"lock_requested_at\" is null) = (\"church_module\".\"lock_latest_at\" is null) and ((\"church_module\".\"locked_since\" is null and \"church_module\".\"lock_requested_at\" is null) or (\"church_module\".\"is_on\" and (\"church_module\".\"locked_since\" is null or \"church_module\".\"lock_requested_at\" is null)))"
+          "value": "(\"church_module\".\"off_requested_at\" is null) = (\"church_module\".\"off_latest_at\" is null) and (\"church_module\".\"off_requested_at\" is null or \"church_module\".\"is_on\") and (\"church_module\".\"off_applies_not_before\" is null or \"church_module\".\"off_latest_at\" is null or \"church_module\".\"off_applies_not_before\" <= \"church_module\".\"off_latest_at\")"
         }
       },
       "isRLSEnabled": false
@@ -9601,14 +9555,6 @@
         "canceled"
       ]
     },
-    "public.module_turn_off_kind": {
-      "name": "module_turn_off_kind",
-      "schema": "public",
-      "values": [
-        "requested",
-        "automatic"
-      ]
-    },
     "public.security_log_event": {
       "name": "security_log_event",
       "schema": "public",
@@ -9649,7 +9595,8 @@
       "values": [
         "invitation.chained",
         "invitation.church-bootstrap",
-        "notification"
+        "notification",
+        "billing.transactional"
       ]
     },
     "public.outbox_message_status": {

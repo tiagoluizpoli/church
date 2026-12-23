@@ -60,8 +60,10 @@ export type Repositories = Pick<
   | 'billRepository'
   | 'chargeRepository'
   | 'paymentHintRepository'
+  | 'pixAutomaticRepository'
   | 'providerCleanUpRepository'
   | 'graceRepository'
+  | 'billNoticeRepository'
   | 'unitOfWork'
 >;
 

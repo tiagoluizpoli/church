@@ -4,7 +4,10 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  GetBilling200,
   GetBillingProfile200,
+  GetBillPayment200,
+  ListBills200,
   PreviewNextBill200,
   RevokeAccessRoleBody,
   SaveBillingProfileBody,
@@ -80,6 +83,51 @@ const BILL: PreviewNextBill200 = {
   totalCentavos: 0,
 };
 
+type Bill = ListBills200['bills'][number];
+
+/** November 2026's Bill: a whole month of Volunteer Scheduling, due on the 10th. */
+const bill = (overrides: Partial<Bill> = {}): Bill => ({
+  id: '6f1b6a52-6a3e-4f4e-9b8c-3d2a1e0f1790',
+  month: '2026-11-01',
+  issuedAt: '2026-11-01T03:00:00.000Z',
+  dueOn: '2026-11-10',
+  totalCentavos: 9900,
+  standing: 'open',
+  forgivenReason: null,
+  canPay: true,
+  lines: [
+    {
+      module: 'scheduling',
+      kind: 'full',
+      firstDay: '2026-11-01',
+      lastDay: '2026-11-30',
+      days: 30,
+      unitPriceReais: 99,
+      amountCentavos: 9900,
+    },
+  ],
+  ...overrides,
+});
+
+const BOLETO = {
+  line: '34191.79001 01043.510047 91020.150008 1 90020000009900',
+  pdfUrl: 'https://sandbox.asaas.com/b/pdf/1790',
+  validUntil: '2027-11-10',
+};
+
+const PAYMENT: GetBillPayment200 = {
+  billId: bill().id,
+  totalCentavos: 9900,
+  pix: { copyPaste: 'PIX-COPIA-E-COLA-1790', qrImagePngBase64: 'iVBORw0KGgo=' },
+  boleto: BOLETO,
+  cardPageUrl: 'https://sandbox.asaas.com/i/1790',
+};
+
+let billing: GetBilling200;
+/** Faturas anteriores' pages, by the cursor they are asked with ('' for the first). */
+let pastPages: Record<string, ListBills200>;
+let payment: GetBillPayment200;
+let paymentReads: string[];
 let profile: GetBillingProfile200;
 let caller: NonNullable<Parameters<typeof callerCapabilitiesFixture>[0]>;
 /** The server refuses Faturamento's reads to whoever doesn't see the bills. */
@@ -93,8 +141,27 @@ let profileReads: number;
 /** Each `revokeAccessRole`: whose role, and which. */
 let drops: { memberId: string; body: RevokeAccessRoleBody }[];
 let capabilityReads: number;
+/** Reads of getBilling and listBills: what a closed Pagar agora dialog refreshes. */
+let billingReads: number;
+let pastReads: number;
+/** The payment read's answer; set to a refusal to answer the next read with it. */
+let paymentRefusal: { status: number; error: string } | null;
 
 beforeEach(() => {
+  // November 5th in São Paulo: the fixture Bill (due on the 10th) isn't past due yet.
+  vi.useFakeTimers({ toFake: ['Date'] });
+  vi.setSystemTime(new Date('2026-11-05T15:00:00.000Z'));
+  billingReads = 0;
+  pastReads = 0;
+  paymentRefusal = null;
+  billing = {
+    currentBill: bill(),
+    paymentMethod: 'pix-or-boleto-monthly',
+    alerts: [],
+  };
+  pastPages = { '': { bills: [] } };
+  payment = PAYMENT;
+  paymentReads = [];
   profile = PREFILL;
   caller = { seesBills: true };
   saves = [];
@@ -135,6 +202,26 @@ beforeEach(() => {
     http.post(`${API}/church-settings/modules/next-bill`, () =>
       caller.seesBills ? HttpResponse.json(BILL) : FORBIDDEN(),
     ),
+    http.get(`${API}/billing`, () => {
+      billingReads += 1;
+      return caller.seesBills ? HttpResponse.json(billing) : FORBIDDEN();
+    }),
+    http.get(`${API}/billing/bills`, ({ request }) => {
+      if (!caller.seesBills) return FORBIDDEN();
+      pastReads += 1;
+      const cursor = new URL(request.url).searchParams.get('cursor') ?? '';
+      return HttpResponse.json(pastPages[cursor]);
+    }),
+    http.get(`${API}/billing/bills/:billId/payment`, ({ params }) => {
+      paymentReads.push(String(params.billId));
+      if (paymentRefusal) {
+        return HttpResponse.json(
+          { error: paymentRefusal.error, message: 'do servidor' },
+          { status: paymentRefusal.status },
+        );
+      }
+      return HttpResponse.json(payment);
+    }),
     http.get(PROFILE, () => {
       profileReads += 1;
       return caller.seesBills ? HttpResponse.json(profile) : FORBIDDEN();
@@ -161,6 +248,7 @@ beforeEach(() => {
 
 afterEach(() => {
   queryClient.clear();
+  vi.useRealTimers();
 });
 
 const open = () => renderRoute({ initialPath: '/app/billing', queryClient });
@@ -401,5 +489,451 @@ describe('Seu perfil Financeiro', () => {
     );
     expect(held('billing-profile')).toEqual([]);
     expect(held('next-bill')).toEqual([]);
+  });
+});
+
+describe('Fatura atual', () => {
+  const current = () =>
+    screen.findByRole('region', { name: m.billing_current_title() });
+
+  it('shows the total, month, issued and due days and lines, with Pagar agora', async () => {
+    open();
+
+    const region = await current();
+    expect(region).toHaveTextContent(
+      'Novembro 2026 · Emitida em 01/11 · vence em 10/11',
+    );
+    expect(region).toHaveTextContent(
+      'Escala de voluntáriosNovembro 2026, mês inteiroR$ 99,00',
+    );
+    expect(region).toHaveTextContent('TotalR$ 99,00');
+    expect(within(region).getByTestId('bill-standing')).toHaveTextContent(
+      'Em aberto',
+    );
+    expect(
+      within(region).getByRole('button', { name: 'Pagar agora' }),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ['overdue', true, 'Vencida'],
+    ['paid', false, 'Paga'],
+    ['no-payer', false, 'Sem dados de cobrança'],
+  ] as const)('reads %s as "%s"', async (standing, canPay, label) => {
+    billing = { ...billing, currentBill: bill({ standing, canPay }) };
+    open();
+
+    const region = await current();
+    expect(within(region).getByTestId('bill-standing')).toHaveTextContent(
+      label,
+    );
+    expect(
+      within(region).queryByRole('button', { name: 'Pagar agora' }) !== null,
+    ).toBe(canPay);
+  });
+
+  it('asks for the billing details on a Bill with no payer', async () => {
+    billing = {
+      ...billing,
+      currentBill: bill({ standing: 'no-payer', canPay: false }),
+    };
+    open();
+
+    const region = await current();
+    expect(within(region).getByTestId('bill-standing')).toHaveTextContent(
+      'Sem dados de cobrança',
+    );
+    expect(region).toHaveTextContent(
+      'Adicione os dados de cobrança para pagar.',
+    );
+  });
+
+  it('reads Nada a pagar on a R$ 0 Bill and on a forgiven one, with its reason, never offering Pagar agora', async () => {
+    billing = {
+      ...billing,
+      currentBill: bill({
+        standing: 'nothing-to-pay',
+        forgivenReason: 'below_minimum',
+        totalCentavos: 450,
+        canPay: false,
+      }),
+    };
+    open();
+
+    const region = await current();
+    expect(within(region).getByTestId('bill-standing')).toHaveTextContent(
+      'Nada a pagar',
+    );
+    expect(region).toHaveTextContent(
+      'Nada a pagar: abaixo do valor mínimo de cobrança.',
+    );
+    expect(
+      within(region).queryByRole('button', { name: 'Pagar agora' }),
+    ).toBeNull();
+  });
+
+  it('says there is no bill this month in one line', async () => {
+    billing = { ...billing, currentBill: null };
+    open();
+
+    const region = await current();
+    expect(region).toHaveTextContent('Fatura atualNão há fatura neste mês.');
+    expect(within(region).queryByRole('button')).toBeNull();
+  });
+
+  it('reads venceu em once the due day is over, and vence em on the due day itself', async () => {
+    vi.setSystemTime(new Date('2026-11-10T15:00:00.000Z'));
+    const first = open();
+    expect(await current()).toHaveTextContent(
+      'Emitida em 01/11 · vence em 10/11',
+    );
+    first.unmount();
+    queryClient.clear();
+
+    vi.setSystemTime(new Date('2026-11-11T15:00:00.000Z'));
+    billing = { ...billing, currentBill: bill({ standing: 'overdue' }) };
+    open();
+    expect(await current()).toHaveTextContent(
+      'Emitida em 01/11 · venceu em 10/11',
+    );
+  });
+
+  it.each([
+    ['open', true],
+    ['overdue', true],
+    ['paid', false],
+    ['no-payer', false],
+  ] as const)('on a %s Bill that cannot be paid yet, says the payment is being prepared: %s', async (standing, says) => {
+    billing = { ...billing, currentBill: bill({ standing, canPay: false }) };
+    open();
+
+    const region = await current();
+    expect(
+      region.textContent?.includes(
+        'O pagamento está sendo preparado. Tente de novo em alguns minutos.',
+      ),
+    ).toBe(says);
+    expect(
+      within(region).queryByRole('button', { name: 'Pagar agora' }),
+    ).toBeNull();
+  });
+});
+
+describe('the Pagar agora dialog', () => {
+  const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
+    await user.click(
+      within(
+        await screen.findByRole('region', { name: m.billing_current_title() }),
+      ).getByRole('button', { name: 'Pagar agora' }),
+    );
+    return screen.findByRole('dialog');
+  };
+
+  it('gives the amount and due day, Pix with its QR, the boleto line and the card page', async () => {
+    const user = userEvent.setup();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    Object.defineProperty(navigator, 'clipboard', {
+      value: { writeText },
+      configurable: true,
+    });
+    open();
+
+    await user.click(
+      within(
+        await screen.findByRole('region', { name: m.billing_current_title() }),
+      ).getByRole('button', { name: 'Pagar agora' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Pagar a fatura de Novembro 2026',
+    });
+    expect(dialog).toHaveTextContent('R$ 99,00 · vence em 10/11');
+    expect(
+      await within(dialog).findByRole('img', { name: 'QR code do Pix' }),
+    ).toHaveAttribute('src', 'data:image/png;base64,iVBORw0KGgo=');
+    expect(within(dialog).getByTestId('boleto-line')).toHaveTextContent(
+      BOLETO.line,
+    );
+    // Shown as text too, to select by hand where the copy button can't write.
+    expect(dialog).toHaveTextContent(
+      'Código Pix copia e colaPIX-COPIA-E-COLA-1790',
+    );
+    expect(
+      within(dialog).getByRole('link', { name: 'Baixar boleto' }),
+    ).toHaveAttribute('href', BOLETO.pdfUrl);
+    expect(
+      within(dialog).getByRole('link', { name: 'Pagar com cartão' }),
+    ).toHaveAttribute('href', PAYMENT.cardPageUrl);
+
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Copiar Pix copia e cola' }),
+    );
+    expect(writeText).toHaveBeenCalledWith('PIX-COPIA-E-COLA-1790');
+    expect(await screen.findByText('Pix copia e cola copiado.')).toBeVisible();
+    expect(paymentReads).toEqual([bill().id]);
+  });
+
+  it('shows no Baixar boleto nor Pagar com cartão when the provider gives neither', async () => {
+    const user = userEvent.setup();
+    payment = {
+      ...PAYMENT,
+      boleto: { ...BOLETO, pdfUrl: null },
+      cardPageUrl: null,
+    };
+    open();
+
+    await user.click(
+      within(
+        await screen.findByRole('region', { name: m.billing_current_title() }),
+      ).getByRole('button', { name: 'Pagar agora' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(await within(dialog).findByTestId('boleto-line')).toBeVisible();
+    expect(within(dialog).queryByRole('link')).toBeNull();
+  });
+
+  it('shows no boleto part for a Pix Automático charge, which is Pix only', async () => {
+    const user = userEvent.setup();
+    payment = { ...PAYMENT, boleto: null };
+    open();
+
+    const dialog = await openDialog(user);
+    expect(
+      await within(dialog).findByRole('img', { name: 'QR code do Pix' }),
+    ).toBeVisible();
+    expect(
+      within(dialog).queryByRole('heading', { name: 'Boleto' }),
+    ).toBeNull();
+    expect(within(dialog).queryByTestId('boleto-line')).toBeNull();
+    expect(
+      within(dialog).queryByRole('link', { name: 'Baixar boleto' }),
+    ).toBeNull();
+    expect(
+      within(dialog).getByRole('link', { name: 'Pagar com cartão' }),
+    ).toHaveAttribute('href', PAYMENT.cardPageUrl);
+  });
+
+  it('reads venceu em on an overdue Bill', async () => {
+    vi.setSystemTime(new Date('2026-11-11T15:00:00.000Z'));
+    billing = { ...billing, currentBill: bill({ standing: 'overdue' }) };
+    open();
+
+    expect(await openDialog(userEvent.setup())).toHaveTextContent(
+      'R$ 99,00 · venceu em 10/11',
+    );
+  });
+
+  it('drops the codes for the server’s message once a read answers that the Bill cannot be paid', async () => {
+    open();
+    const dialog = await openDialog(userEvent.setup());
+    expect(await within(dialog).findByTestId('pix-code')).toBeVisible();
+
+    // Back from the bank app: the Bill is paid now.
+    paymentRefusal = { status: 409, error: 'BILL_NOT_PAYABLE' };
+    await queryClient.refetchQueries({ queryKey: ['bill-payment'] });
+
+    expect(await within(dialog).findByText('do servidor')).toBeVisible();
+    expect(within(dialog).queryByTestId('pix-code')).toBeNull();
+    expect(within(dialog).queryByTestId('boleto-line')).toBeNull();
+    expect(within(dialog).queryByRole('img')).toBeNull();
+  });
+
+  it('keeps the codes when a later read fails for any other reason', async () => {
+    open();
+    const dialog = await openDialog(userEvent.setup());
+    expect(await within(dialog).findByTestId('pix-code')).toBeVisible();
+
+    paymentRefusal = { status: 500, error: 'INTERNAL_SERVER_ERROR' };
+    await queryClient.refetchQueries({ queryKey: ['bill-payment'] });
+
+    await waitFor(() => expect(paymentReads).toHaveLength(2));
+    expect(within(dialog).getByTestId('pix-code')).toHaveTextContent(
+      'PIX-COPIA-E-COLA-1790',
+    );
+    expect(within(dialog).getByTestId('boleto-line')).toBeVisible();
+  });
+
+  it('reads Fatura atual and Faturas anteriores again once closed', async () => {
+    const user = userEvent.setup();
+    open();
+    const dialog = await openDialog(user);
+    await within(dialog).findByTestId('pix-code');
+    const before = { billingReads, pastReads };
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => {
+      expect(billingReads).toBe(before.billingReads + 1);
+      expect(pastReads).toBe(before.pastReads + 1);
+    });
+  });
+});
+
+describe('alerts, payment method and the next Bill', () => {
+  it('alerts that the count nears the next Member Range', async () => {
+    billing = {
+      ...billing,
+      alerts: [{ kind: 'approaching', nextRange: { from: 151, upTo: 500 } }],
+    };
+    open();
+
+    expect(
+      await screen.findByTestId('range-alert-approaching'),
+    ).toHaveTextContent(
+      'A igreja está perto da próxima faixa de membrosCom mais alguns membros, a próxima fatura passa para a faixa de 151 a 500 membros.',
+    );
+  });
+
+  it('alerts that the count moved into another Member Range', async () => {
+    billing = {
+      ...billing,
+      alerts: [
+        {
+          kind: 'crossed',
+          memberRange: { from: 151, upTo: 500 },
+          previousRange: { from: 0, upTo: 150 },
+        },
+      ],
+    };
+    open();
+
+    expect(await screen.findByTestId('range-alert-crossed')).toHaveTextContent(
+      'A igreja mudou de faixaNeste mês a igreja está na faixa de 151 a 500 membros; no mês passado estava na faixa até 150 membros.',
+    );
+  });
+
+  it('shows no Member Range alert while nothing needs attention', async () => {
+    open();
+
+    await screen.findByRole('region', { name: m.billing_current_title() });
+    expect(screen.queryByTestId('range-alert-approaching')).toBeNull();
+    expect(screen.queryByTestId('range-alert-crossed')).toBeNull();
+  });
+
+  it('says how the Church pays', async () => {
+    open();
+
+    expect(await screen.findByTestId('payment-method')).toHaveTextContent(
+      'Forma de pagamentoPix ou boleto a cada mês: você paga cada fatura pelo Pix ou boleto até o dia 10.',
+    );
+  });
+
+  it('shows the next Bill, which can still change until the 1st', async () => {
+    open();
+
+    expect(
+      await screen.findByRole('region', { name: 'Próxima fatura' }),
+    ).toHaveTextContent('A faixa ainda pode mudar até o dia 1º.');
+  });
+});
+
+describe('Faturas anteriores', () => {
+  const table = () =>
+    screen.findByRole('grid', { name: m.billing_past_title() });
+
+  it('lists the server’s pages in its order, with Pagar agora in the ⋯ menu only of a Bill that can be paid', async () => {
+    const user = userEvent.setup();
+    pastPages = {
+      '': {
+        bills: [
+          bill({
+            id: 'b0000000-0000-4000-8000-000000000010',
+            month: '2026-10-01',
+            dueOn: '2026-10-10',
+            standing: 'overdue',
+          }),
+          bill({
+            id: 'b0000000-0000-4000-8000-000000000009',
+            month: '2026-09-01',
+            standing: 'paid',
+            canPay: false,
+          }),
+        ],
+        nextCursor: '2026-09-01',
+      },
+      '2026-09-01': {
+        bills: [
+          bill({
+            id: 'b0000000-0000-4000-8000-000000000008',
+            month: '2026-08-01',
+            standing: 'no-payer',
+            canPay: false,
+          }),
+        ],
+      },
+    };
+    open();
+
+    const grid = await table();
+    const rows = () => within(grid).getAllByRole('row').slice(1);
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]).toHaveTextContent(
+      'Outubro 2026Escala de voluntáriosR$ 99,00Vencida',
+    );
+    expect(rows()[1]).toHaveTextContent(
+      'Setembro 2026Escala de voluntáriosR$ 99,00Paga',
+    );
+    expect(within(rows()[1] as HTMLElement).queryByRole('button')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
+    await waitFor(() => expect(rows()).toHaveLength(3));
+    expect(rows()[2]).toHaveTextContent(
+      'Agosto 2026Escala de voluntáriosR$ 99,00Sem dados de cobrança',
+    );
+    expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull();
+
+    await user.click(
+      within(rows()[0] as HTMLElement).getByRole('button', {
+        name: 'Ações de Outubro 2026',
+      }),
+    );
+    await user.click(
+      await screen.findByRole('menuitem', { name: 'Pagar agora' }),
+    );
+    await screen.findByRole('dialog', {
+      name: 'Pagar a fatura de Outubro 2026',
+    });
+    await waitFor(() =>
+      expect(paymentReads).toEqual(['b0000000-0000-4000-8000-000000000010']),
+    );
+  });
+
+  it('says there is none yet', async () => {
+    open();
+
+    const region = await screen.findByRole('region', {
+      name: m.billing_past_title(),
+    });
+    expect(
+      await within(region).findByText('Nenhuma fatura anterior.'),
+    ).toBeVisible();
+  });
+});
+
+describe('the Dados de cobrança dialog', () => {
+  it('says only who the details identify while nothing is saved', async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(
+      within(await panel()).getByRole('button', { name: 'Editar' }),
+    );
+    await waitForDialogFocus();
+    expect(
+      screen.getByRole('dialog', { name: 'Dados de cobrança' }),
+    ).toHaveAccessibleDescription('Identificam quem paga as faturas.');
+  });
+
+  it('adds that a change applies from the next Bill once a profile is saved', async () => {
+    const user = userEvent.setup();
+    profile = SAVED;
+    open();
+    await user.click(
+      within(await panel()).getByRole('button', { name: 'Editar' }),
+    );
+    await waitForDialogFocus();
+    expect(
+      screen.getByRole('dialog', { name: 'Dados de cobrança' }),
+    ).toHaveAccessibleDescription(
+      'Identificam quem paga as faturas. Uma mudança vale a partir da próxima fatura.',
+    );
   });
 });

@@ -2,9 +2,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
 import {
+  BILLING_KEY,
+  BILLING_PROFILE_KEY,
+  BILLS_KEY,
   NEXT_BILL_KEY,
   useProRatedAmounts,
 } from '@/features/billing/billing-queries';
+import { MissingProfileAlert } from '@/features/billing/components/missing-profile-alert';
 import { NextBillPanel } from '@/features/billing/components/next-bill-panel';
 import { RangeChips } from '@/features/billing/components/range-chips';
 import {
@@ -56,10 +60,19 @@ function ModulesWithNextBill() {
           <NextBillPanel changes={changes} nameOf={moduleName} />
         ) : null
       }
+      billingAlert={seesBills ? <MissingProfileAlert /> : null}
       renderRange={(range) => <RangeChips {...range} testIdPrefix="modules" />}
-      onModulesChanged={() =>
-        void queryClient.invalidateQueries({ queryKey: NEXT_BILL_KEY })
-      }
+      onModulesChanged={() => {
+        // The alert, Fatura atual and past Bills follow the Modules too.
+        for (const queryKey of [
+          NEXT_BILL_KEY,
+          BILLING_PROFILE_KEY,
+          BILLING_KEY,
+          BILLS_KEY,
+        ]) {
+          void queryClient.invalidateQueries({ queryKey });
+        }
+      }}
     />
   );
 }

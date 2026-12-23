@@ -28,6 +28,7 @@ import {
   eventTemplate,
   eventTimeBlock,
   eventTimeBlockMove,
+  fakeProviderAuthorization,
   fakeProviderCharge,
   fakeProviderCustomer,
   fakeProviderEvent,
@@ -50,6 +51,7 @@ import {
   ownershipTransfer,
   paymentHint,
   paymentHistory,
+  pixAutomaticAuthorization,
   priceTable,
   providerCleanUp,
   providerCustomer,
@@ -123,6 +125,7 @@ const IDS = {
   fakeProviderCharge: 'aaaaaaa1-0000-4000-8000-000000000015',
   bill: 'aaaaaaa1-0000-4000-8000-000000000016',
   charge: 'aaaaaaa1-0000-4000-8000-000000000017',
+  fakeProviderAuthorization: 'aaaaaaa1-0000-4000-8000-000000000018',
 } as const;
 
 interface TableRowCount {
@@ -448,6 +451,22 @@ async function seedEveryTenantedTable(): Promise<void> {
   await testDb.insert(fakeProviderEvent).values({
     chargeId: IDS.fakeProviderCharge,
     type: 'declined',
+    createdAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(fakeProviderAuthorization).values({
+    id: IDS.fakeProviderAuthorization,
+    customerId: IDS.fakeProviderCustomer,
+    contractId: IDS.church.replaceAll('-', ''),
+    status: 'created',
+    firstChargeId: IDS.fakeProviderCharge,
+  });
+
+  await testDb.insert(pixAutomaticAuthorization).values({
+    churchId: IDS.church,
+    provider: 'fake',
+    reference: IDS.fakeProviderAuthorization,
+    state: 'pending',
     createdAt: new Date('2026-06-01T12:00:00Z'),
   });
 

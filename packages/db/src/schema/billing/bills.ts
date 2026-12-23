@@ -103,6 +103,19 @@ export const bill = pgTable(
       mode: 'date',
     }),
     forgivenReason: text('forgiven_reason', { enum: BILL_FORGIVEN_REASONS }),
+    /** When the Owner and Finance were told it was issued (spec #1551 section 9). */
+    issuedToldAt: timestamp('issued_told_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /**
+     * When its "Bill issued" Transactional email was queued for the Billing
+     * Profile's email, or skipped as an Owner's or Finance member's.
+     */
+    issuedEmailedAt: timestamp('issued_emailed_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
   },
   (table) => [
     unique('bill_church_month_unique').on(table.churchId, table.month),
@@ -193,6 +206,71 @@ export const PAYMENT_PROVIDERS = ['fake', 'asaas'] as const;
 
 export const CHARGE_KINDS = ['ordinary', 'pix-automatic'] as const;
 
+/**
+ * A Pix Automático authorization's state as the provider last told it:
+ * pending until its first payment activates it, then active until it ends.
+ */
+export const PIX_AUTOMATIC_AUTHORIZATION_STATES = [
+  'pending',
+  'active',
+  'cancelled',
+  'expired',
+  'refused',
+] as const;
+
+/**
+ * A Church's Pix Automático authorization at the provider (spec #1551
+ * section 8). At most one is pending or active per Church; an ended one is
+ * kept with when it ended. It holds only the provider's reference.
+ */
+export const pixAutomaticAuthorization = pgTable(
+  'pix_automatic_authorization',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    churchId: uuid('church_id')
+      .notNull()
+      .references(() => church.id, { onDelete: 'cascade' }),
+    provider: text('provider', { enum: PAYMENT_PROVIDERS }).notNull(),
+    /** The provider's id for the authorization. */
+    reference: text('reference').notNull(),
+    state: text('state', {
+      enum: PIX_AUTOMATIC_AUTHORIZATION_STATES,
+    }).notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+    /** When we learnt its first payment activated it. */
+    activatedAt: timestamp('activated_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /** When we learnt it was cancelled, expired or refused. */
+    endedAt: timestamp('ended_at', { withTimezone: true, mode: 'date' }),
+  },
+  (table) => [
+    unique('pix_automatic_authorization_reference_unique').on(
+      table.provider,
+      table.reference,
+    ),
+    uniqueIndex('pix_automatic_authorization_one_live_per_church_idx')
+      .on(table.churchId)
+      .where(sql`${table.state} in ('pending', 'active')`),
+    check(
+      'pix_automatic_authorization_provider_check',
+      sql`${table.provider} in ('fake', 'asaas')`,
+    ),
+    check(
+      'pix_automatic_authorization_state_check',
+      sql`${table.state} in ('pending', 'active', 'cancelled', 'expired', 'refused')`,
+    ),
+    check(
+      'pix_automatic_authorization_ended_check',
+      sql`(${table.endedAt} is null) = (${table.state} in ('pending', 'active'))`,
+    ),
+  ],
+);
+
 /** A charge's state as the provider last told it (the port's normalized states). */
 export const CHARGE_STATES = [
   'payable',
@@ -219,6 +297,16 @@ export const charge = pgTable(
     /** The provider's id for the charge. */
     reference: text('reference').notNull(),
     kind: text('kind', { enum: CHARGE_KINDS }).notNull(),
+    /**
+     * The Pix Automático authorization a Pix Automático charge goes through;
+     * cleared when the Church is deleted whole, while its Bill stays (Q24).
+     */
+    authorizationId: uuid('authorization_id').references(
+      () => pixAutomaticAuthorization.id,
+      { onDelete: 'set null' },
+    ),
+    /** How many of its Pix Automático attempts we learnt failed, each told once. */
+    failedAttempts: integer('failed_attempts').notNull().default(0),
     state: text('state', { enum: CHARGE_STATES }).notNull(),
     createdAt: timestamp('created_at', {
       withTimezone: true,
@@ -240,6 +328,11 @@ export const charge = pgTable(
       'charge_kind_check',
       sql`${table.kind} in ('ordinary', 'pix-automatic')`,
     ),
+    check(
+      'charge_authorization_kind_check',
+      sql`${table.authorizationId} is null or ${table.kind} = 'pix-automatic'`,
+    ),
+    check('charge_failed_attempts_check', sql`${table.failedAttempts} >= 0`),
     check(
       'charge_state_check',
       sql`${table.state} in ('payable', 'paid', 'refunded', 'chargeback-requested', 'chargeback-lost', 'cancelled')`,

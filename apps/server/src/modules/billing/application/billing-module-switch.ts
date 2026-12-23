@@ -1,5 +1,8 @@
 import type { Instant } from '@lunalabs/time';
-import type { BillingNotificationRequestSchemas } from '../domain/billing-notification-kinds';
+import {
+  type BillingNotificationRequestSchemas,
+  RETENTION_WARNING_KINDS,
+} from '../domain/billing-notification-kinds';
 import type { IBillIssuer } from '../domain/contracts/application/bill-issuer';
 import type {
   BillingModuleSwitchDependencies,
@@ -37,6 +40,7 @@ import type {
   MayTurnOnInput,
   ModuleSwitchBillingInput,
   ModuleTrialView,
+  QueueRetentionWarningInput,
   TurnOffAppliedInput,
 } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -320,6 +324,37 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
       kind: 'module_turned_off',
       to: managers.map((userId) => ({ userId, churchId })),
       data: { ...notice, audience: 'manager' },
+    });
+  }
+
+  /**
+   * The overdue line is in the warning only while a Bill is overdue: turning
+   * the Module on again needs it paid first.
+   */
+  async queueRetentionWarning({
+    churchId,
+    module,
+    warning,
+    offSince,
+    deletionOn,
+    at,
+    tx,
+  }: QueueRetentionWarningInput): Promise<void> {
+    const billingContacts =
+      await this.billingAudienceRepository.listBillingContacts({
+        churchId,
+        tx,
+      });
+    const hasOverdueBill = await this.billingStanding.hasOverdueBill({
+      churchId,
+      at,
+      tx,
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: RETENTION_WARNING_KINDS[warning],
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: { module, offSince, deletionOn, hasOverdueBill },
     });
   }
 

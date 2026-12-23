@@ -1,4 +1,5 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
+import type { RetentionWarning } from '@/modules/core/domain/entities/church-module';
 
 /** Billing's email payloads: the facts its kind handlers freeze for each kind. */
 
@@ -84,6 +85,15 @@ export interface TermsVersionEmail extends BillingEmailBase {
   moment: 'announced' | 'effective';
 }
 
+/** An off Module's data is deleted on a day: 30 days before, then 7 (spec #1555). */
+export interface ModuleDataDeletionEmail extends BillingEmailBase {
+  kind: 'billing.module-data-deletion';
+  module: string;
+  warning: RetentionWarning;
+  deletionOn: CalendarDay;
+  hasOverdueBill: boolean;
+}
+
 /**
  * A money-event email (spec #1551 section 9): to the Owner and Finance, or as
  * the Transactional email to the Billing Profile's email, which no User may own.
@@ -145,6 +155,7 @@ export interface PaymentMethodOnFileEmail extends BillingEmailBase {
 
 export type BillingEmailPayload =
   | TrialEndingEmail
+  | ModuleDataDeletionEmail
   | MemberRangeApproachingEmail
   | MemberRangeCrossedEmail
   | PriceChangeEmail

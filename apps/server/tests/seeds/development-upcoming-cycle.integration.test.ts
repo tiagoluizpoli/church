@@ -89,6 +89,8 @@ function targetQuery(row: InboxRow, userId: string, churchId: string) {
     case 'member_range_crossed':
     case 'price_change':
     case 'terms_version':
+    case 'module_data_deletion_soon':
+    case 'module_data_deletion_week':
     case 'bill_issued':
     case 'payment_confirmed':
     case 'payment_attempt_failed':
@@ -227,8 +229,8 @@ describe('development upcoming Cycle step', () => {
       order by n.created_at, n.id`);
 
     // Every kind no recipe seeds is left out: the Ownership Transfer three
-    // (spec #1544) and Billing's twelve notices (specs #1550, #1551), so development
-    // seeds don't change. One of them turning up here fails too.
+    // (spec #1544) and Billing's fourteen notices (specs #1550, #1551, #1555), so
+    // development seeds don't change. One of them turning up here fails too.
     const unseededKinds: NotificationKind[] = [
       'ownership_transfer_started',
       'ownership_transfer_completed',
@@ -239,6 +241,8 @@ describe('development upcoming Cycle step', () => {
       'member_range_crossed',
       'price_change',
       'terms_version',
+      'module_data_deletion_soon',
+      'module_data_deletion_week',
       'bill_issued',
       'payment_confirmed',
       'payment_attempt_failed',

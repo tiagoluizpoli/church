@@ -248,6 +248,33 @@ const termsAnnounced: GetNotifications200ItemsItem = {
   createdAt: '2026-12-03T07:00:00.000Z',
 };
 
+/** Spec #1555's retention warnings, the second with an overdue Bill. */
+const dataDeletionSoon: GetNotifications200ItemsItem = {
+  id: 'data-deletion-soon',
+  kind: 'module_data_deletion_soon',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    offSince: '2027-03-01T03:00:00.000Z',
+    deletionOn: '2028-03-02',
+    hasOverdueBill: false,
+  },
+  createdAt: '2028-01-31T03:00:00.000Z',
+};
+
+const dataDeletionWeek: GetNotifications200ItemsItem = {
+  id: 'data-deletion-week',
+  kind: 'module_data_deletion_week',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    offSince: '2027-03-01T03:00:00.000Z',
+    deletionOn: '2028-03-02',
+    hasOverdueBill: true,
+  },
+  createdAt: '2028-02-24T03:00:00.000Z',
+};
+
 const pixAutomaticUnavailable: GetNotifications200ItemsItem = {
   id: 'pix-automatic-unavailable',
   kind: 'pix_automatic_unavailable',
@@ -1151,6 +1178,46 @@ describe('Notifications page', () => {
       expect(
         await desktopRow('Há uma forma de pagamento cadastrada'),
       ).toHaveTextContent('configurado antes de você se tornar o Responsável');
+    });
+
+    it('words the two data deletion warnings, the overdue line only with an overdue Bill', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([dataDeletionSoon, dataDeletionWeek]),
+      );
+      renderPage();
+
+      const soon = await desktopRow(
+        'Os dados de Escala de voluntários serão apagados em 02/03/2028',
+      );
+      expect(soon).toHaveTextContent(
+        'O módulo Escala de voluntários está desligado. Para manter os dados, o Responsável ou um administrador pode ligar o módulo de novo em Módulos antes dessa data.',
+      );
+      expect(soon).not.toHaveTextContent('fatura em atraso');
+      await userEvent.click(
+        within(soon).getByRole('button', {
+          name: m.notification_details_expand(),
+        }),
+      );
+      expect(
+        await within(await table()).findByText(
+          'Serão apagados: as escalas e o histórico de quem serviu, a disponibilidade, os pedidos de troca e seus motivos, as configurações padrão, os grupos de eventos, os tempos de preparo e encerramento e os avisos antigos da escala.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        await within(await table()).findByText(
+          'Continuam: ministérios, pessoas, funções, setores, eventos e ciclos.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        await desktopRow(
+          'Último aviso: os dados de Escala de voluntários serão apagados em 02/03/2028',
+        ),
+      ).toHaveTextContent(
+        'Há uma fatura em atraso: pague a fatura em atraso para poder ligar o módulo.',
+      );
     });
 
     it('has no control to mute it', async () => {

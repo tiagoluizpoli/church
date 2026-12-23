@@ -12,6 +12,7 @@ import type {
   LastAttemptFailedBodyInput,
   MemberRangeApproachingContentInput,
   MemberRangeCrossedContentInput,
+  ModuleDataDeletionContentInput,
   MoneyEmailActionInput,
   MoneyEmailFrame,
   MoneyEmailFrameInput,
@@ -34,6 +35,7 @@ export const billingEmailTemplates: EmailTemplates<BillingEmailPayload> = {
   'billing.member-range-crossed': { content: rangeCrossedContent },
   'billing.price-change': { content: priceChangeContent },
   'billing.terms-version': { content: termsVersionContent },
+  'billing.module-data-deletion': { content: moduleDataDeletionContent },
   'billing.bill-issued': { content: billIssuedContent },
   'billing.payment-confirmed': { content: paymentConfirmedContent },
   'billing.payment-attempt-failed': { content: paymentAttemptFailedContent },
@@ -92,6 +94,51 @@ function trialEndingContent({
             { price: billingPrice({ priceReais, locale }) },
             options,
           ),
+    ],
+    footer: m.email_footer_billing({ churchName }, options),
+  };
+}
+
+/** What goes with an off Module's data and what stays: Scheduling's own, or all of it. */
+function moduleDataWhatGoes({
+  module,
+  locale,
+}: BillingModuleNameInput): string[] {
+  const options = { locale };
+  return module === 'scheduling'
+    ? [
+        m.notification_module_data_deletion_what_goes_scheduling({}, options),
+        m.notification_module_data_deletion_what_stays_scheduling({}, options),
+      ]
+    : [m.notification_module_data_deletion_what_goes_other({}, options)];
+}
+
+function moduleDataDeletionContent({
+  payload,
+  locale,
+}: ModuleDataDeletionContentInput): EmailContent {
+  const options = { locale };
+  const { churchName, module, warning, deletionOn, hasOverdueBill } = payload;
+  const moduleName = billingModuleName({ module, locale });
+  const words = { moduleName, date: formatCalendarDay({ day: deletionOn }) };
+  const subject =
+    warning === 'first'
+      ? m.notification_module_data_deletion_soon_title(words, options)
+      : m.notification_module_data_deletion_week_title(words, options);
+  const firstName = payload.recipientFirstName.trim();
+  const overdue = hasOverdueBill
+    ? [m.notification_module_data_deletion_overdue({}, options)]
+    : [];
+  return {
+    subject,
+    greeting: firstName
+      ? m.email_greeting_notification({ firstName }, options)
+      : m.email_greeting_transactional({}, options),
+    heading: subject,
+    facts: [
+      m.notification_module_data_deletion_body({ moduleName }, options),
+      ...moduleDataWhatGoes({ module, locale }),
+      ...overdue,
     ],
     footer: m.email_footer_billing({ churchName }, options),
   };

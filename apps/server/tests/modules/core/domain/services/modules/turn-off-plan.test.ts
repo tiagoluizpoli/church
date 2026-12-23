@@ -17,9 +17,19 @@ const on = (
 ): ChurchModule => ({
   module,
   isOn: true,
+  changedAt: AT,
   turningOff: null,
   lockedSince: null,
   lockWaiting: null,
+  dataDeletedAt: null,
+  retention: {
+    from: null,
+    deletionOn: null,
+    firstQueuedAt: null,
+    lastQueuedAt: null,
+    firstWarnedAt: null,
+    lastWarnedAt: null,
+  },
   ...state,
 });
 

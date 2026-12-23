@@ -8,6 +8,7 @@ import type {
   EmailRecipientAddress as PackageEmailRecipientAddress,
   PreparedMessageEmail as PackagePreparedMessageEmail,
 } from '@lunalabs/notifications';
+import type { Instant } from '@lunalabs/time';
 import type { Notification } from '../../entities/notification';
 import type {
   NotificationPayload,
@@ -18,6 +19,7 @@ import type {
   EmailPayload,
   PreparedEmail,
 } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export type {
   EmailMessageSubject,
@@ -57,10 +59,23 @@ export interface NotificationKindHandler<
     input: NotificationTemplateInput<TFacts, InboxAddress>,
   ): NotificationPayload;
   /**
+   * The recipient's inbox row was stored: in the same transaction, so a failure
+   * undoes the row and the outbox tries again. A replay asks again, so it
+   * must be safe to run twice.
+   */
+  onInboxStored?(input: InboxStoredInput): Promise<void>;
+  /**
    * The kind's stored notices on a loaded inbox page as they read now, one
    * per notice in the same order; absent, they read as stored.
    */
   rewordInbox?(input: RewordInboxInput<TRecipient>): Promise<Notification[]>;
+}
+
+export interface InboxStoredInput {
+  notification: Notification;
+  /** When it was stored, by the app's clock. */
+  at: Instant;
+  tx: TransactionContext;
 }
 
 export interface RewordInboxInput<TRecipient> {

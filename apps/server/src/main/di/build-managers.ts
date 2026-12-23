@@ -7,6 +7,7 @@ import { buildChurchNotifier } from './build-church-notifier';
 import type { BuildManagersInput, Managers } from './build-managers.types';
 import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds } from './notification-kinds';
+import { RETENTION_SHARES } from './retention-shares';
 import { SWITCHABLE_MODULES } from './switchable-modules';
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
@@ -416,6 +417,7 @@ export function buildManagers({
     }),
     emailPreparer: emailSender,
     webBaseUrl: env.CORS_ORIGIN,
+    billingAudienceRepository,
   });
   const outboxDrainer =
     overrides.outboxDrainer ??
@@ -769,6 +771,7 @@ export function buildManagers({
       unitOfWork,
       billing: moduleSwitchBilling,
       switchableModules,
+      retentionShares: RETENTION_SHARES,
       config,
     });
   const nextBillPreviewer =

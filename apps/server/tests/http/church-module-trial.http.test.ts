@@ -22,6 +22,7 @@ import {
   CHURCH,
   moduleCalls,
   modulesOnWithoutTrial,
+  NO_DATA_RETENTION,
   NOW,
   neverTurnedOn,
   SEEDED_TRIAL,
@@ -70,6 +71,7 @@ const scheduling = async (answer: Promise<{ json(): unknown }>) => {
 /** Started at `NOW`: the same days as the seed builder's. */
 const FIRST_TRIAL = {
   ...SEEDED_TRIAL,
+  ...NO_DATA_RETENTION,
   trial: { ...SEEDED_TRIAL.trial, startedAt: NOW },
 };
 
@@ -84,6 +86,7 @@ describe("a paid Module's Trial", () => {
       listPriceReais: 50,
       trial: null,
       chargeableFrom: null,
+      ...NO_DATA_RETENTION,
     });
   });
 

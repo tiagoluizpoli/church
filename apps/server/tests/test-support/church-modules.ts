@@ -44,6 +44,22 @@ export const SEEDED_TRIAL = {
   chargeableFrom: '2026-12-01',
 };
 
+/** What `getChurchModules` says of a Module's data before any warning (spec #1555). */
+export const NO_DATA_RETENTION = {
+  dataRetention: { periodMonths: 12, toldDeletionOn: null, deletedOn: null },
+};
+
+/** The retention columns of a `church_module` row no warning has touched. */
+export const NO_RETENTION_MARKS = {
+  retentionFrom: null,
+  retentionDeletionOn: null,
+  retentionFirstQueuedAt: null,
+  retentionLastQueuedAt: null,
+  retentionFirstWarnedAt: null,
+  retentionLastWarnedAt: null,
+  dataDeletedAt: null,
+};
+
 export const after = (ms: number): Instant =>
   addMilliseconds({ instant: NOW, milliseconds: ms });
 export const dateAfter = (ms: number): Date => toDate({ instant: after(ms) });

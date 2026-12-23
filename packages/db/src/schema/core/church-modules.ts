@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   boolean,
   check,
+  date,
   index,
   pgTable,
   primaryKey,
@@ -73,6 +74,39 @@ export const churchModule = pgTable(
     }),
     /** The latest time the waiting Lock applies, set with `lock_requested_at`. */
     lockLatestAt: timestamp('lock_latest_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /**
+     * Written only by the retention job (spec #1555): the `changed_at` the
+     * warnings below were stored for; any other value means none were.
+     */
+    retentionFrom: timestamp('retention_from', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /** The deletion day by the period, set with the first warning. */
+    retentionDeletionOn: date('retention_deletion_on', { mode: 'string' }),
+    /** When each warning was queued: never queued twice for one time off. */
+    retentionFirstQueuedAt: timestamp('retention_first_queued_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    retentionLastQueuedAt: timestamp('retention_last_queued_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /** When each warning counted: the Owner's bell stored in the inbox. */
+    retentionFirstWarnedAt: timestamp('retention_first_warned_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    retentionLastWarnedAt: timestamp('retention_last_warned_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /** When the data was deleted; later than `changed_at`: for this time off. */
+    dataDeletedAt: timestamp('data_deleted_at', {
       withTimezone: true,
       mode: 'date',
     }),

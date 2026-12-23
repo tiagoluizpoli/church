@@ -8,6 +8,7 @@ import type {
   SaveChurchModuleInput,
   SaveModuleOffInput,
   SaveModuleStateInput,
+  SaveRetentionMarkInput,
 } from '../../domain/contracts/infrastructure/church-module.repository';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -26,6 +27,12 @@ export interface WriteChurchModuleInput {
   when?: SQL;
 }
 
+export interface WriteRetentionInput {
+  mark: SaveRetentionMarkInput;
+  values: Partial<ChurchModuleRow>;
+  when?: SQL;
+}
+
 export interface WriteChurchModuleAuditInput {
   change: SaveChurchModuleInput;
   action: Extract<
@@ -34,4 +41,8 @@ export interface WriteChurchModuleAuditInput {
   >;
   /** Facts of this step beside the Module. */
   facts?: Pick<ChurchModuleChangedDetails, 'appliesNotBefore' | 'latestAt'>;
+}
+
+export interface InstantOfInput {
+  date: Date | null;
 }

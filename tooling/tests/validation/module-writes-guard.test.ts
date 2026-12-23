@@ -28,7 +28,7 @@ export function planted() {
 `;
 
 const MODULE_FIX =
-  'only DrizzleChurchModuleRepository.saveOn and DrizzleChurchModuleRepository.write may, with a clearance (ADR-0029)';
+  'only DrizzleChurchModuleRepository.saveOn, DrizzleChurchModuleRepository.write, DrizzleChurchModuleRepository.writeRetention may, with a clearance but for the retention marks (ADR-0029)';
 const TIME_ZONE_FIX = 'it is set once, when the Church is created (ADR-0029)';
 const MINT_FIX =
   'only DbChurchModuleManager.clearBeforeChange may, after Billing answered ready (ADR-0029)';
@@ -99,17 +99,21 @@ describe('module writes guard', () => {
     ).toEqual([]);
   });
 
-  it('lets the repository write in its two writing methods only', () => {
+  it('lets the repository write in its three writing methods only', () => {
     const source = (method: string) =>
       `import { churchModule } from '@church/db';
 export class DrizzleChurchModuleRepository {
   async ${method}() { return tx.update(churchModule).set(row); }
   async saveOn() {}
   async write() {}
+  async writeRetention() {}
 }
 `;
     expect(check({ path: REPOSITORY, source: source('saveOn') })).toEqual([]);
     expect(check({ path: REPOSITORY, source: source('write') })).toEqual([]);
+    expect(
+      check({ path: REPOSITORY, source: source('writeRetention') }),
+    ).toEqual([]);
     expect(check({ path: REPOSITORY, source: source('saveOff') })).toEqual([
       `${REPOSITORY}:3: DrizzleChurchModuleRepository.saveOff writes church_module; ${MODULE_FIX}`,
     ]);
@@ -186,6 +190,7 @@ export const sneak = () => clearModulesChange({ churchId, tx });`,
         path: REPOSITORY,
         source: `export class DrizzleChurchModuleRepository {
   async write() {}
+  async writeRetention() {}
 }
 `,
       }),

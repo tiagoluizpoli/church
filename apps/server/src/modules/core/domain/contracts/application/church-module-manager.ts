@@ -5,6 +5,7 @@ import type { UserId } from '../../branded-ids/user-id';
 import type { ChurchModule, ModuleTurnOff } from '../../entities/church-module';
 import type { ModulesChangeRefusalReason } from '../../services/modules/modules-change-clearance.types';
 import type { IAuthorityManager } from './authority-manager';
+import type { ModuleRetentionShare } from './module-retention-share';
 import type {
   ChurchTermsView,
   IModuleSwitchBilling,
@@ -20,6 +21,7 @@ import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/inf
 import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
 import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
 import type { ModulesChangeClearance } from '@/modules/core/domain/services/modules/modules-change-clearance.types';
+import type { RetentionView } from '@/modules/core/domain/services/retention/retention-rule.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -46,6 +48,11 @@ export interface ChurchModuleView
   /** A Lock waits for a running time block. */
   lockWaiting: boolean;
   listPriceReais: ModuleListPrice['priceReais'];
+  /**
+   * How long its data is kept while off, and when it goes (spec #1555); null
+   * for a Module with no retention share.
+   */
+  dataRetention: RetentionView | null;
 }
 
 export interface OpenCycleView {
@@ -238,5 +245,7 @@ export interface DbChurchModuleManagerDependencies {
   billing: IModuleSwitchBilling;
   /** The Modules a Church turns on or off; the others are always on. */
   switchableModules: readonly string[];
+  /** The Modules whose data is counted towards deletion while off. */
+  retentionShares: readonly ModuleRetentionShare[];
   config: Pick<AppConfig, 'moduleTurnOff'>;
 }

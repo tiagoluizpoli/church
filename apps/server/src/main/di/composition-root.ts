@@ -15,6 +15,7 @@ import { buildRepositories } from './build-repositories';
 import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
+import { RETENTION_SHARES } from './retention-shares';
 import { buildServerConfig } from './server-config';
 import { BillingChurchDeletion } from '@/modules/billing/application/billing-church-deletion';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
@@ -22,6 +23,7 @@ import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
+import { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
 
 export type { CompositionRootDependencies } from './dependencies.types';
 
@@ -96,6 +98,7 @@ export function createCompositionRoot(
     billRepository,
     churchAccessRepository,
     providerCleanUpRepository,
+    platformSettingsRepository,
     unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
@@ -109,6 +112,17 @@ export function createCompositionRoot(
       churchModuleRepository,
       churchModuleManager: managers.churchModuleManager,
       policy: config.moduleTurnOff,
+    }),
+    new RetainOffModuleDataJob({
+      churchModuleRepository,
+      churchAccessRepository,
+      platformSettingsRepository,
+      billing: managers.moduleSwitchBilling,
+      shares: RETENTION_SHARES,
+      unitOfWork,
+      policy: config.moduleRetention,
+      logInfo: (message) => console.info(message),
+      logError: (message) => console.error(message),
     }),
     new CountMembersJob({
       memberCountRepository,

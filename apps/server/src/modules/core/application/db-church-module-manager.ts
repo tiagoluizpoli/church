@@ -27,6 +27,7 @@ import type {
   UpdateChurchModulesOutcome,
   UpdateChurchModulesRequest,
 } from '../domain/contracts/application/church-module-manager';
+import type { ModuleRetentionShare } from '../domain/contracts/application/module-retention-share';
 import type { IModuleSwitchBilling } from '../domain/contracts/application/module-switch-billing';
 import type { IRunningTimeBlockReader } from '../domain/contracts/application/running-time-block-reader';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
@@ -43,6 +44,8 @@ import {
   isIdle,
   planRun,
 } from '../domain/services/modules/turn-off-plan';
+import { retentionViewOf } from '../domain/services/retention/retention-rule';
+import { parseRetentionMonths } from '../domain/services/retention/retention-settings';
 import {
   HOUR_MS,
   MAX_WAIT_HOURS,
@@ -67,6 +70,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
   private readonly unitOfWork: UnitOfWork;
   private readonly billing: IModuleSwitchBilling;
   private readonly switchableModules: readonly string[];
+  private readonly retentionShares: readonly ModuleRetentionShare[];
   private readonly defaultMaxWaitHours: number;
   private readonly applyLockWaitMs: number;
 
@@ -81,6 +85,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
     unitOfWork,
     billing,
     switchableModules,
+    retentionShares,
     config,
   }: DbChurchModuleManagerDependencies) {
     this.authorityManager = authorityManager;
@@ -93,6 +98,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
     this.platformSettingsRepository = platformSettingsRepository;
     this.runningTimeBlockReader = runningTimeBlockReader;
     this.switchableModules = switchableModules;
+    this.retentionShares = retentionShares;
     const { defaultMaxWaitHours, applyLockWaitMs } = config.moduleTurnOff;
     this.defaultMaxWaitHours = defaultMaxWaitHours;
     this.applyLockWaitMs = applyLockWaitMs;
@@ -466,6 +472,13 @@ export class DbChurchModuleManager implements IChurchModuleManager {
     const terms = await this.billing.findTerms({ churchId, at: now(), tx });
     const mayAccept = await this.isOwner({ churchId, actorId, tx });
     const waitMs = await this.findMaxTurnOffWaitMs({ tx });
+    // An unusable value reads as the default; the job reports it.
+    const storedMonths =
+      await this.platformSettingsRepository.findModuleRetentionMonths({ tx });
+    const { months: retentionMonths } = parseRetentionMonths({
+      stored: storedMonths,
+    });
+    const retained = this.retentionShares.map((share) => share.module);
     const turnOnBlocked = await this.billing.isTurnOnBlocked({
       churchId,
       at: now(),
@@ -498,6 +511,13 @@ export class DbChurchModuleManager implements IChurchModuleManager {
           listPriceReais: prices[index]?.priceReais ?? null,
           trial: trials[index]?.trial ?? null,
           chargeableFrom: trials[index]?.chargeableFrom ?? null,
+          dataRetention: retentionViewOf({
+            hasShare: retained.includes(module),
+            record: state ?? null,
+            months: retentionMonths,
+            timeZone,
+            at: now(),
+          }),
         };
       }),
       openCycles: openCycles.map(({ name, endDate }) => ({ name, endDate })),

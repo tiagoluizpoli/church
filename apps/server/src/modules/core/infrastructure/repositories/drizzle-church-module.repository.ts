@@ -1,6 +1,22 @@
-import { churchModule, identityAudit } from '@church/db';
-import { fromDate, toDate } from '@lunalabs/time';
-import { and, asc, eq, isNotNull, isNull, min, or, sql } from 'drizzle-orm';
+import { church, churchModule, identityAudit } from '@church/db';
+import {
+  fromDate,
+  type Instant,
+  parseCalendarDay,
+  toDate,
+} from '@lunalabs/time';
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  isNotNull,
+  isNull,
+  min,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { ChurchId } from '../../domain/branded-ids/church-id';
 import { UserId } from '../../domain/branded-ids/user-id';
 import type {
@@ -8,11 +24,16 @@ import type {
   ChurchTurningOff,
   ListChurchesTurningOffInput,
   ListChurchModulesInput,
+  ListModulesOffInput,
+  OffModuleRecord,
   SaveChurchModuleInput,
   SaveModuleLatestInput,
   SaveModuleOffInput,
   SaveModuleStateInput,
   SaveModuleTurnOffRequestInput,
+  SaveRetentionMarkInput,
+  SaveRetentionWarningCountedInput,
+  SaveRetentionWarningQueuedInput,
 } from '../../domain/contracts/infrastructure/church-module.repository';
 import type { ChurchModule } from '../../domain/entities/church-module';
 import { assertModulesChangeCleared } from '../../domain/services/modules/modules-change-clearance';
@@ -20,9 +41,11 @@ import { selectModulesOn } from '../auth/drizzle-authority-actor-resolver';
 import type {
   ChurchModuleRow,
   DrizzleChurchModuleRepositoryInput,
+  InstantOfInput,
   ModuleOnRow,
   WriteChurchModuleAuditInput,
   WriteChurchModuleInput,
+  WriteRetentionInput,
 } from './drizzle-church-module.repository.types';
 import { getClient } from './helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
@@ -49,6 +72,14 @@ const NOTHING_WAITS = { ...NOT_TURNING_OFF, ...NOT_LOCKED };
 function toEntity({
   module,
   isOn,
+  changedAt,
+  dataDeletedAt,
+  retentionFrom,
+  retentionDeletionOn,
+  retentionFirstQueuedAt,
+  retentionLastQueuedAt,
+  retentionFirstWarnedAt,
+  retentionLastWarnedAt,
   offRequestedAt,
   offAppliesNotBefore,
   offLatestAt,
@@ -84,10 +115,36 @@ function toEntity({
   return {
     module,
     isOn,
+    changedAt: fromDate({ date: changedAt }),
     turningOff,
-    lockedSince: lockedSince && fromDate({ date: lockedSince }),
+    lockedSince: instantOf({ date: lockedSince }),
     lockWaiting,
+    dataDeletedAt: instantOf({ date: dataDeletedAt }),
+    retention: {
+      from: instantOf({ date: retentionFrom }),
+      deletionOn: retentionDeletionOn
+        ? parseCalendarDay({ value: retentionDeletionOn })
+        : null,
+      firstQueuedAt: instantOf({ date: retentionFirstQueuedAt }),
+      lastQueuedAt: instantOf({ date: retentionLastQueuedAt }),
+      firstWarnedAt: instantOf({ date: retentionFirstWarnedAt }),
+      lastWarnedAt: instantOf({ date: retentionLastWarnedAt }),
+    },
   };
+}
+
+/** No retention warning stored: the marks start again. */
+const NO_RETENTION_MARKS = {
+  retentionFrom: null,
+  retentionDeletionOn: null,
+  retentionFirstQueuedAt: null,
+  retentionLastQueuedAt: null,
+  retentionFirstWarnedAt: null,
+  retentionLastWarnedAt: null,
+};
+
+function instantOf({ date }: InstantOfInput): Instant | null {
+  return date && fromDate({ date });
 }
 
 /**
@@ -160,6 +217,114 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
       ...row,
       churchId: ChurchId.from(row.churchId),
     }));
+  }
+
+  async listOff({
+    limit,
+    after,
+  }: ListModulesOffInput): Promise<OffModuleRecord[]> {
+    const { churchId, module, isOn } = churchModule;
+    const past =
+      after &&
+      or(
+        gt(churchId, after.churchId),
+        and(eq(churchId, after.churchId), gt(module, after.module)),
+      );
+    // list-order: the Church and the Module are the primary key
+    const rows = await this.db
+      .select({ row: churchModule, timeZone: church.timezone })
+      .from(churchModule)
+      .innerJoin(church, eq(church.id, churchId))
+      .where(and(eq(isOn, false), past))
+      .orderBy(asc(churchId), asc(module))
+      .limit(limit);
+    return rows.map(({ row, timeZone }) => ({
+      churchId: ChurchId.from(row.churchId),
+      module: row.module,
+      timeZone,
+      record: toEntity(row),
+    }));
+  }
+
+  async saveRetentionWarningQueued({
+    warning,
+    deletionOn,
+    at,
+    ...mark
+  }: SaveRetentionWarningQueuedInput): Promise<boolean> {
+    const queuedAt = toDate({ instant: at });
+    const offSince = toDate({ instant: mark.offSince });
+    const {
+      retentionFrom,
+      retentionFirstQueuedAt,
+      retentionFirstWarnedAt,
+      retentionLastQueuedAt,
+    } = churchModule;
+    if (warning === 'first') {
+      // Marks stored for an earlier time off start again.
+      return this.writeRetention({
+        mark,
+        values: {
+          ...NO_RETENTION_MARKS,
+          retentionFrom: offSince,
+          retentionDeletionOn: deletionOn,
+          retentionFirstQueuedAt: queuedAt,
+        },
+        when: or(
+          isNull(retentionFrom),
+          ne(retentionFrom, offSince),
+          isNull(retentionFirstQueuedAt),
+        ),
+      });
+    }
+    return this.writeRetention({
+      mark,
+      values: { retentionLastQueuedAt: queuedAt },
+      when: and(
+        eq(retentionFrom, offSince),
+        isNotNull(retentionFirstWarnedAt),
+        isNull(retentionLastQueuedAt),
+      ),
+    });
+  }
+
+  async saveRetentionWarningCounted({
+    warning,
+    at,
+    ...mark
+  }: SaveRetentionWarningCountedInput): Promise<void> {
+    const offSince = toDate({ instant: mark.offSince });
+    const warnedAt = toDate({ instant: at });
+    const {
+      retentionFrom,
+      retentionFirstQueuedAt,
+      retentionFirstWarnedAt,
+      retentionLastQueuedAt,
+      retentionLastWarnedAt,
+    } = churchModule;
+    const isFirst = warning === 'first';
+    await this.writeRetention({
+      mark,
+      values: isFirst
+        ? { retentionFirstWarnedAt: warnedAt }
+        : { retentionLastWarnedAt: warnedAt },
+      when: and(
+        eq(retentionFrom, offSince),
+        isNotNull(isFirst ? retentionFirstQueuedAt : retentionLastQueuedAt),
+        isNull(isFirst ? retentionFirstWarnedAt : retentionLastWarnedAt),
+      ),
+    });
+  }
+
+  async saveRetentionWarningsDropped(
+    mark: SaveRetentionMarkInput,
+  ): Promise<void> {
+    const offSince = toDate({ instant: mark.offSince });
+    await this.writeRetention({
+      mark,
+      values: NO_RETENTION_MARKS,
+      when: eq(churchModule.retentionFrom, offSince),
+    });
   }
 
   async saveOn(change: SaveChurchModuleInput): Promise<void> {
@@ -309,6 +474,31 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
           when,
         ),
       );
+  }
+
+  /**
+   * Only on a Module still off since `offSince`: a turn-on moves `changed_at`,
+   * so nothing is marked for a time off that ended.
+   */
+  private async writeRetention({
+    mark: { churchId, module, offSince, tx },
+    values,
+    when,
+  }: WriteRetentionInput): Promise<boolean> {
+    const written = await getClient({ db: this.db, tx })
+      .update(churchModule)
+      .set(values)
+      .where(
+        and(
+          eq(churchModule.churchId, churchId),
+          eq(churchModule.module, module),
+          eq(churchModule.isOn, false),
+          eq(churchModule.changedAt, toDate({ instant: offSince })),
+          when,
+        ),
+      )
+      .returning({ module: churchModule.module });
+    return written.length > 0;
   }
 
   private async writeAudit({

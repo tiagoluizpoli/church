@@ -1,4 +1,5 @@
 import type { AppConfig } from '@church/app-config';
+import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { EmailPreparer } from '@/modules/core/domain/contracts/infrastructure/email-sender';
@@ -24,4 +25,6 @@ export interface BuildNotificationKindsInput {
   emailPreparer: EmailPreparer;
   /** Base URL of the web app, for deep links in emails. */
   webBaseUrl: string;
+  /** Whose stored bell counts a retention warning (spec #1555). */
+  billingAudienceRepository: BillingAudienceRepository;
 }

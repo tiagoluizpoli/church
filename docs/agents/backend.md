@@ -184,8 +184,9 @@ on (`churchMembership.modulesOn`).
   own passes them on as `ModuleOffError` and `ModuleLockedError`.
 - The capabilities answer lists the Modules that are on (`modulesOn`), so the
   browser can tell "off" from "not yours".
-- `DbChurchModuleManager` is the only writer after `createChurch`, through the
-  repository's cleared saves. Every change
+- `DbChurchModuleManager` is the only writer of a Module's state after
+  `createChurch`, through the repository's cleared saves; the retention job
+  writes only its marks, through `writeRetention`, with no clearance. Every change
   takes the Church lock first (`ChurchAccessRepository.lockChurch`) and decides
   from what it reads after it: the state, the caller's permission and the time.
   Each writes its one `identity_audit` row in the same transaction, except a
@@ -197,6 +198,17 @@ on (`churchMembership.modulesOn`).
   `modules.apply-turn-offs` applies it. Its latest time is set once, by whoever
   first finds it due (the request, Billing's command, or the job's first due
   run, with a conditional write under the Church lock), and never moved.
+- An off Module's data is kept for the retention period, then deleted
+  ([runbook](../operations/module-data-retention.md), spec #1555). One rule,
+  `decideRetention`, gives the dates and what is due; `modules.retain-off-data`
+  asks it before and again under the Church lock, writes only the retention
+  marks (`writeRetention`, the one write of `church_module` that needs no
+  clearance), and has Billing queue the warnings through
+  `IModuleSwitchBilling.queueRetentionWarning`. A warning counts when the
+  Owner's bell is stored: the kind's `onInboxStored` answer runs in the bell's
+  transaction and must be safe to run twice. A Module takes part through a
+  `ModuleRetentionShare` and a `retention` mark on each table it declares;
+  test 1 fails on a switchable Module's table without one.
 - Billing drives a Lock and an automatic turn-off through Core's commands
   (`ModuleLockCommands`: `requestLock`, `unlock`, `turnOffAutomatically`),
   in Billing's own transaction, which may already hold the Church lock. They
@@ -223,7 +235,7 @@ on (`churchMembership.modulesOn`).
   job leaves the turn-off waiting). Only on ready does
   `DbChurchModuleManager.clearBeforeChange` mint a `ModulesChangeClearance`,
   and every save of `ChurchModuleRepository` needs it, for the same Church and
-  transaction. `bun run validate:module-writes` refuses a write of
+  transaction, but for the retention marks, which change no Module. `bun run validate:module-writes` refuses a write of
   `church_module` anywhere else, a change of the Church's time zone, and a
   clearance minted anywhere else. A new path that changes Modules goes through
   the manager. The job `billing.issue-bills` runs the same issuing step for
@@ -341,14 +353,17 @@ doc comment has them in general words):
   next one starts.
 - **Small batches.** Ten minutes is the limit for every job. A job that can
   grow with the number of Churches works in small batches and leaves the rest
-  for its next run. Two exceptions read batch after batch in one run. Applying
+  for its next run. Three exceptions read batch after batch in one run. Applying
   Modules' turn-offs: one that still waits for a running block stays in the
-  list, and must not hide those behind it. And completing due Ownership
+  list, and must not hide those behind it. Completing due Ownership
   Transfers. A transfer whose time has come may not wait for
   a later run, and each has its own transaction, because "a failing one never
   blocks another Church's" (spec
-  [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). Without a
-  reason like that, leave the rest for the next run.
+  [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). And counting
+  off Modules' data towards deletion (`modules.retain-off-data`, spec #1555): a
+  warning due today must not wait for a later run, and an off Module that
+  waits stays in the list. Without a reason like that, leave the rest for the
+  next run.
 - **Check again.** It reads the current state when it runs, and does nothing
   if it isn't needed.
 - **Module state.** Timed work never checks it; the job does. A paid Module's

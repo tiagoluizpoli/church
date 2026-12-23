@@ -27,6 +27,7 @@ import type {
   AccountDeletionRefusal,
   IAccountDeletionShare,
 } from '../domain/contracts/application/account-deletion-share';
+import type { IChurchDeletionBilling } from '../domain/contracts/application/church-deletion-billing';
 import type { IOwnershipTransferManager } from '../domain/contracts/application/ownership-transfer-manager';
 import type {
   AccountDeletionChurchName,
@@ -64,6 +65,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     'cancelForDepartedReceiver'
   >;
   private readonly shares: IAccountDeletionShare[];
+  private readonly churchDeletionBilling: IChurchDeletionBilling;
   private readonly identityGateway: Pick<
     RedemptionIdentityGateway,
     'verifyPassword'
@@ -80,6 +82,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     churchAccessRepository,
     ownershipTransferManager,
     shares,
+    churchDeletionBilling,
     identityGateway,
     emailSender,
     deletionLog,
@@ -91,6 +94,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     this.churchAccessRepository = churchAccessRepository;
     this.ownershipTransferManager = ownershipTransferManager;
     this.shares = shares;
+    this.churchDeletionBilling = churchDeletionBilling;
     this.identityGateway = identityGateway;
     this.emailSender = emailSender;
     this.deletionLog = deletionLog;
@@ -270,9 +274,9 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       }
 
       for (const churchId of deletedChurchIds) {
-        // TODO(#1551): ask Billing first, in this transaction and before the
-        // Church row goes, so the Church's Bills stay (owner, item 23):
-        // IChurchDeletionBilling.beforeChurchDeleted({ churchId, tx }).
+        // Billing first, in this transaction and before the Church row goes,
+        // so the Church's Bills with an amount stay (owner, item 23; Q24).
+        await this.churchDeletionBilling.beforeChurchDeleted({ churchId, tx });
         for (const share of this.shares) {
           await share.deleteChurch?.({ churchId, tx });
         }

@@ -16,7 +16,6 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
-import { BillingChurchDeletion } from '@/modules/billing/application/billing-church-deletion';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
@@ -98,7 +97,6 @@ export function createCompositionRoot(
     termsRepository,
     billRepository,
     churchAccessRepository,
-    providerCleanUpRepository,
     unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
@@ -174,9 +172,7 @@ export function createCompositionRoot(
       recorder: billingPayments.paymentHintRecorder,
       settings: config.billing.paymentWebhook,
     },
-    churchDeletionBilling: new BillingChurchDeletion({
-      providerCleanUpRepository,
-    }),
+    churchDeletionBilling: managers.churchDeletionBilling,
     sessionGateway: services.sessionGateway,
     operatorAccountDeletion: managers.accountDeletionManager,
     locale: {

@@ -7,6 +7,7 @@ import type {
   AccountDeletionRefusal,
   IAccountDeletionShare,
 } from './account-deletion-share';
+import type { IChurchDeletionBilling } from './church-deletion-billing';
 import type { IOwnershipTransferManager } from './ownership-transfer-manager';
 import type {
   AccountDeletionChurchName,
@@ -126,6 +127,8 @@ export interface DbAccountDeletionManagerDependencies {
   >;
   /** Every Module's share, then the Supporting Modules', then Core's. */
   shares: IAccountDeletionShare[];
+  /** Asked first for each Church deleted whole, in the deletion's transaction (W8, Q24). */
+  churchDeletionBilling: IChurchDeletionBilling;
   identityGateway: Pick<RedemptionIdentityGateway, 'verifyPassword'>;
   emailSender: Pick<EmailSender, 'send'>;
   deletionLog: AccountDeletionLog;

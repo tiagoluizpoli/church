@@ -1,4 +1,4 @@
-import { churchModule, user } from '@church/db';
+import { bill, billingProfile, churchModule, user } from '@church/db';
 import { setTestClock } from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -50,12 +50,17 @@ const { columns: columnMarks, tables: tableMarks } = readMarks();
 /**
  * Text people type that stays with the Church or its plans, though it may
  * name her (W4), each with the value of hers it holds in test 2. Every text
- * column marked "stays" is here or in `NOT_TYPED`, and the Church's contacts
- * and addresses, which link to nobody, are here too.
+ * column marked "stays" is here, in `DOCUMENT_TEXT` or in `NOT_TYPED`,
+ * and the Church's contacts and addresses, which link to nobody, are here too.
  */
 const RETAINED_TEXT: Record<string, 'name' | 'email'> = {
   'assignment.reason': 'name',
   'assignment_audit.reason': 'name',
+  'bill.church_name': 'name',
+  'bill.payer_email': 'email',
+  'bill.payer_legal_name': 'name',
+  'billing_profile.email': 'email',
+  'billing_profile.legal_name': 'name',
   'church_address.complement': 'name',
   'church_address.label': 'name',
   'church_contact.description': 'name',
@@ -64,6 +69,13 @@ const RETAINED_TEXT: Record<string, 'name' | 'email'> = {
   'swap_request.placed_message': 'name',
   'swap_request.reply': 'name',
 };
+
+/**
+ * Typed text that stays and can hold neither her name nor her email: a payer's
+ * CPF or CNPJ, on the Billing Profile and a Bill's payer snapshot (spec #1551).
+ * It may be hers, paying under her own CPF, and stays as the rest of the payer.
+ */
+const DOCUMENT_TEXT = ['bill.payer_document', 'billing_profile.document'];
 
 /** Text columns marked "stays" that hold a code, an ID or a state, never typed text. */
 const NOT_TYPED = new Set([
@@ -204,6 +216,54 @@ async function search(person: DeletablePerson): Promise<Found> {
   return found;
 }
 
+/**
+ * Her Church's Billing Profile and a Bill with her as the payer: a treasurer
+ * may pay under her own name and CPF (spec #1551, story 4). Neither row links
+ * to her, so her deletion leaves both, as the "stays" mark says.
+ */
+async function seedHerAsPayer(person: DeletablePerson): Promise<void> {
+  const payer = {
+    legalName: person.name,
+    documentType: 'cpf',
+    document: '52998224725',
+    email: person.email,
+    street: 'Rua das Flores',
+    number: '120',
+    complement: null,
+    bairro: 'Centro',
+    city: 'Campinas',
+    uf: 'SP',
+    cep: '13010001',
+  };
+  await testDb
+    .insert(billingProfile)
+    .values({ churchId: person.churchId, ...payer, savedAt: new Date() });
+  await testDb.insert(bill).values({
+    churchId: person.churchId,
+    month: new Date('2026-11-01'),
+    issuedAt: new Date('2026-11-01T03:00:00.000Z'),
+    dueOn: new Date('2026-11-10'),
+    memberCount: 212,
+    memberRange: 2,
+    memberRangeFrom: 151,
+    memberRangeUpTo: 500,
+    totalCentavos: 9900,
+    churchName: `Comunidade de ${person.name}`,
+    status: 'unpaid',
+    payerLegalName: payer.legalName,
+    payerDocumentType: payer.documentType,
+    payerDocument: payer.document,
+    payerEmail: payer.email,
+    payerStreet: payer.street,
+    payerNumber: payer.number,
+    payerComplement: payer.complement,
+    payerBairro: payer.bairro,
+    payerCity: payer.city,
+    payerUf: payer.uf,
+    payerCep: payer.cep,
+  });
+}
+
 let server: AccountDeletionApp;
 
 beforeAll(async () => {
@@ -225,6 +285,7 @@ describe.each([
 ])('deleting an account with Scheduling $scheduling', ({ isOn }) => {
   it('leaves only the log names and the "stays" columns', async () => {
     const person = await seedDeletablePerson();
+    await seedHerAsPayer(person);
     await testDb
       .update(churchModule)
       .set({ isOn })
@@ -235,11 +296,14 @@ describe.each([
     await signIn({ app: server.app, email: person.email });
     expect(await findUnfilled(person)).toEqual([]);
     expect(await typedStayingText()).toEqual(
-      Object.keys(RETAINED_TEXT).filter(
-        (key) =>
-          !key.startsWith('church_address.') &&
-          !key.startsWith('church_contact.'),
-      ),
+      [
+        ...Object.keys(RETAINED_TEXT).filter(
+          (key) =>
+            !key.startsWith('church_address.') &&
+            !key.startsWith('church_contact.'),
+        ),
+        ...DOCUMENT_TEXT,
+      ].toSorted(),
     );
     expect(await findUnwitnessed(person)).toEqual([]);
 

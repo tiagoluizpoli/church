@@ -30,6 +30,7 @@ import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contra
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { IChurchAccessManager } from '@/modules/core/domain/contracts/application/church-access-manager';
+import type { IChurchDeletionBilling } from '@/modules/core/domain/contracts/application/church-deletion-billing';
 import type { IChurchModuleManager } from '@/modules/core/domain/contracts/application/church-module-manager';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IChurchSettingsManager } from '@/modules/core/domain/contracts/application/church-settings-manager';
@@ -248,6 +249,8 @@ export interface CompositionRootDependencies {
   /** Every Module's share of an Account deletion, then the Supporting Modules', then Core's. */
   accountDeletionShares: IAccountDeletionShare[];
   accountDeletionManager: IAccountDeletionManager;
+  /** Billing's step in a whole Church's deletion (#1545 W8), in its transaction. */
+  churchDeletionBilling: IChurchDeletionBilling;
   outboxDrainer: IOutboxDrainer;
   elapsedCycleResolver: IElapsedCycleResolver;
   /** The shared undo window (UI: Desfazer) every undoable action holds its

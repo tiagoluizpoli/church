@@ -10,6 +10,7 @@ import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds, notificationNamedFields } from './notification-kinds';
 import { SWITCHABLE_MODULES } from './switchable-modules';
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
+import { BillingChurchDeletion } from '@/modules/billing/application/billing-church-deletion';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { BillingOwnershipTransfer } from '@/modules/billing/application/billing-ownership-transfer';
 import { BillingProfileManager } from '@/modules/billing/application/billing-profile-manager';
@@ -153,6 +154,7 @@ export function buildManagers({
     pixAutomaticRepository,
     churchLegalDetailsRepository,
     billRepository,
+    providerCleanUpRepository,
     unitOfWork,
   },
   services: {
@@ -774,6 +776,10 @@ export function buildManagers({
         notifications: coreNotifications,
       }),
     });
+  // The same step for the person's own deletion and the operator's command.
+  const churchDeletionBilling =
+    overrides.churchDeletionBilling ??
+    new BillingChurchDeletion({ providerCleanUpRepository });
   const accountDeletionManager =
     overrides.accountDeletionManager ??
     new DbAccountDeletionManager({
@@ -782,6 +788,7 @@ export function buildManagers({
       churchAccessRepository,
       ownershipTransferManager,
       shares: accountDeletionShares,
+      churchDeletionBilling,
       identityGateway: redemptionIdentityGateway,
       emailSender,
       deletionLog: new ConsoleAccountDeletionLog(),
@@ -913,6 +920,7 @@ export function buildManagers({
     volunteerTransferManager,
     accountDeletionShares,
     accountDeletionManager,
+    churchDeletionBilling,
     outboxDrainer,
     elapsedCycleResolver,
     undoWindows,

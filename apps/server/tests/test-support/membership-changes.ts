@@ -5,6 +5,7 @@ import type { IChurchNotifications } from '@/modules/core/domain/contracts/appli
 import type { IMinistryMembershipChange } from '@/modules/core/domain/contracts/application/ministry-membership-change';
 import type { ExecuteVolunteerTransferInput } from '@/modules/core/domain/contracts/infrastructure/volunteer-transfer.repository';
 import type { WithdrawnMinistryAssignments } from '@/modules/core/domain/membership-change-facts';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { SchedulingMinistryMembershipChange } from '@/modules/scheduling/application/scheduling-ministry-membership-change';
 import type { SchedulingNotificationRequestSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { DrizzleMembershipSchedulingRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-membership-scheduling.repository';
@@ -34,6 +35,7 @@ export function buildDrizzleMembershipChanges({
       availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications,
       repository: new DrizzleMembershipSchedulingRepository({ db }),
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
     }),
   ];
 }

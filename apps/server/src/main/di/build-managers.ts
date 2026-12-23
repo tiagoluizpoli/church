@@ -378,6 +378,7 @@ export function buildManagers({
       availabilityOpener,
       notifications: schedulingNotifications,
       repository: membershipSchedulingRepository,
+      churchModuleRepository,
     }),
   ];
   const redemptionManager =

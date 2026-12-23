@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
 import {
   availabilityCheck,
+  churchModule,
   identityAudit,
   invitation,
   member,
@@ -1040,6 +1041,38 @@ describe('POST /ministries/:ministryId/members while a Schedule asks for availab
       openChecks: [
         { cycleId: march.id, cycleName: 'Março', checkId: check?.id },
       ],
+      publishedSchedules: [{ cycleId: november.id, cycleName: 'Novembro' }],
+    });
+  });
+
+  it('under the Lock opens the check but asks for no answer: only the published Schedule is named (spec #1552)', async () => {
+    const { cycle: march } = await schedule();
+    const november = await publishedSchedule(
+      'Novembro',
+      '2026-11-01',
+      '2026-11-29',
+    );
+    // Locked as the job applies a Lock: on, read-only since now.
+    await db
+      .update(churchModule)
+      .set({ lockedSince: new Date() })
+      .where(
+        and(
+          eq(churchModule.churchId, CHURCH_A),
+          eq(churchModule.module, 'scheduling'),
+        ),
+      );
+
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    expect(res.statusCode).toBe(201);
+    expect(await checksOf(res.json().membershipId)).toMatchObject([
+      { cycleId: march.id, state: 'pending', withdrawnAt: null },
+    ]);
+    expect(addedData()).toEqual({
+      membershipId: res.json().membershipId,
+      ministryId: f.worship,
+      actorId: 'lea',
       publishedSchedules: [{ cycleId: november.id, cycleName: 'Novembro' }],
     });
   });

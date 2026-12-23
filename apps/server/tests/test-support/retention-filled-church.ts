@@ -16,6 +16,7 @@ import {
   outboxMessage,
   scheduleLastTold,
   swapRequest,
+  user,
   volunteerTransfer,
 } from '@church/db';
 import {
@@ -189,6 +190,8 @@ export interface FilledChurch {
   user(key: string): string;
   /** The names, emails and ids of the Church's own people (not the shared one), for test 3's search. */
   markers: Map<string, string>;
+  /** A planted row's part B code from its id, e.g. `codeOf(id('P3'))` is `P3`. */
+  codeOf(rowId: string): string | undefined;
 }
 
 /** Plants part B's Church. Ids are derived from the Church and the code. */
@@ -198,9 +201,16 @@ export async function plantFilledChurch({
   isOff,
   transferTo,
 }: PlantFilledChurchInput): Promise<FilledChurch> {
-  const id = (code: string) =>
-    deriveSeedId({ kind: 'retention-filled', parentIds: [churchId, code] });
-  const user = (key: string) =>
+  const codes = new Map<string, string>();
+  const id = (code: string) => {
+    const rowId = deriveSeedId({
+      kind: 'retention-filled',
+      parentIds: [churchId, code],
+    });
+    codes.set(rowId, code);
+    return rowId;
+  };
+  const userOf = (key: string) =>
     key === 'v1' ? SHARED_VOLUNTEER_USER : `ret-${slug}-${key}`;
   const markers = new Map<string, string>();
   const inChurch = { db, churchId };
@@ -212,9 +222,13 @@ export async function plantFilledChurch({
     slug,
     timezone: 'America/Sao_Paulo',
   });
-  if (!transferTo) {
-    // The shared volunteer is built with the first Church planted.
-    const shared = SHARED_VOLUNTEER_USER;
+  const shared = SHARED_VOLUNTEER_USER;
+  const [isShared] = await db
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.id, shared));
+  // The shared volunteer is built with the first Church planted.
+  if (!isShared) {
     await buildUser({
       db,
       id: shared,
@@ -223,7 +237,7 @@ export async function plantFilledChurch({
     });
   }
   for (const key of ['v1', ...USER_KEYS]) {
-    const userId = user(key);
+    const userId = userOf(key);
     if (key !== 'v1') {
       const name = `Pessoa ${slug} ${key}`;
       await buildUser({
@@ -250,7 +264,9 @@ export async function plantFilledChurch({
     ['fin', 'finance'],
     ['ldr', 'admin'],
   ] as const) {
-    await db.insert(accessGrant).values({ churchId, userId: user(key), role });
+    await db
+      .insert(accessGrant)
+      .values({ churchId, userId: userOf(key), role });
   }
 
   // Volunteers, Ministries, Roles, Sectors, Memberships.
@@ -262,7 +278,7 @@ export async function plantFilledChurch({
     await buildVolunteer({
       ...inChurch,
       id: id(code),
-      userId: user(key),
+      userId: userOf(key),
       leftAt: code === 'V3' ? instant('2027-12-01T12:00:00Z') : undefined,
     });
     markers.set(id(code), `${code}'s id`);
@@ -426,14 +442,14 @@ export async function plantFilledChurch({
       volunteerId: id(volunteer),
       roleId: id('R1'),
       status,
-      assignedBy: user('ldr'),
+      assignedBy: userOf('ldr'),
     });
   }
   await buildAssignmentAudit({
     ...inChurch,
     id: id('AA1'),
     assignmentId: id('A1'),
-    actorId: user('ldr'),
+    actorId: userOf('ldr'),
     action: 'created',
     occurredAt: instant('2028-02-10T12:00:00Z'),
   });
@@ -441,7 +457,7 @@ export async function plantFilledChurch({
     ...inChurch,
     id: id('AA2'),
     assignmentId: id('A3'),
-    actorId: user('ldr'),
+    actorId: userOf('ldr'),
     action: 'deleted',
     occurredAt: instant('2028-02-11T12:00:00Z'),
   });
@@ -455,7 +471,7 @@ export async function plantFilledChurch({
       { volunteerId: id('V1'), shiftId: id('S3') },
       { volunteerId: id('V2'), shiftId: id('S3') },
     ],
-    appliedBy: user('ldr'),
+    appliedBy: userOf('ldr'),
     appliedAt: date('2028-02-10T12:00:00Z'),
   });
   await db.insert(scheduleLastTold).values({
@@ -502,7 +518,7 @@ export async function plantFilledChurch({
       assignmentId: id('A2'),
       status: 'open',
       note: `Pessoa ${slug} v2 viaja`,
-      raisedBy: user('v2'),
+      raisedBy: userOf('v2'),
       shiftId: id('S3'),
     },
     {
@@ -511,8 +527,8 @@ export async function plantFilledChurch({
       churchId,
       assignmentId: id('A1'),
       status: 'covered',
-      raisedBy: user('v1'),
-      closedBy: user('ldr'),
+      raisedBy: userOf('v1'),
+      closedBy: userOf('ldr'),
       closedAt: date('2028-02-12T12:00:00Z'),
       replacementAssignmentId: id('A3'),
     },
@@ -545,7 +561,7 @@ export async function plantFilledChurch({
 
   // Notifications and their outbox rows.
   for (const [code, kind, notice, status, key] of OUTBOX) {
-    const to = { userId: user(key), churchId };
+    const to = { userId: userOf(key), churchId };
     await db.insert(outboxMessage).values({
       id: id(code),
       churchId,
@@ -560,7 +576,7 @@ export async function plantFilledChurch({
       ...(status === 'sent' && { sentAt: date('2028-02-20T12:00:01Z') }),
       ...(status === 'failed' && {
         lastError: 'planted',
-        emailRequest: { to: `${user(key)}@retention.test` },
+        emailRequest: { to: `${userOf(key)}@retention.test` },
       }),
     });
   }
@@ -568,7 +584,7 @@ export async function plantFilledChurch({
     const [, , , , key] = OUTBOX.find(([outbox]) => outbox === source) ?? [];
     await db.insert(notification).values({
       id: id(code),
-      userId: user(key ?? 'own'),
+      userId: userOf(key ?? 'own'),
       churchId,
       kind,
       data:
@@ -585,8 +601,8 @@ export async function plantFilledChurch({
     {
       id: id('IA1'),
       churchId,
-      actorId: user('ldr'),
-      subjectId: user('v2'),
+      actorId: userOf('ldr'),
+      subjectId: userOf('v2'),
       action: 'ministry_membership_ended',
       details: {
         churchMembershipId: id('CM-v2'),
@@ -602,7 +618,7 @@ export async function plantFilledChurch({
     {
       id: id('IA2'),
       churchId,
-      actorId: user('own'),
+      actorId: userOf('own'),
       action: 'module_turned_off',
       details: { module: 'scheduling' },
       correlationId: id('corr-IA2'),
@@ -616,20 +632,20 @@ export async function plantFilledChurch({
       db,
       id: id('CM-v3-there'),
       churchId: destination,
-      userId: user('v3'),
+      userId: userOf('v3'),
       accessLevel: 'member',
     });
     await buildVolunteer({
       db,
       churchId: destination,
       id: arrived,
-      userId: user('v3'),
+      userId: userOf('v3'),
     });
     const invitation = await buildMinistryInvitation({
       db,
       churchId: destination,
       ministryId: transferTo.id('M1'),
-      inviteeUserId: user('v3'),
+      inviteeUserId: userOf('v3'),
       inviterId: transferTo.user('own'),
       status: 'accepted',
       acceptedAt: date('2027-12-01T12:00:00Z'),
@@ -637,7 +653,7 @@ export async function plantFilledChurch({
     });
     await db.insert(volunteerTransfer).values({
       id: id('VT1'),
-      userId: user('v3'),
+      userId: userOf('v3'),
       sourceChurchId: churchId,
       destinationChurchId: destination,
       sourceVolunteerId: id('V3'),
@@ -697,5 +713,11 @@ export async function plantFilledChurch({
         ),
       );
   }
-  return { churchId, id, user, markers };
+  return {
+    churchId,
+    id,
+    user: userOf,
+    markers,
+    codeOf: (rowId) => codes.get(rowId),
+  };
 }

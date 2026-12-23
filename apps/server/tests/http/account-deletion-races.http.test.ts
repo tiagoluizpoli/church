@@ -1459,6 +1459,7 @@ describe('the only member uploads a logo while the operator deletes her Church (
     kind: 'deleted',
     deletedChurchIds: [CHURCH_A],
     logoRemovalFailures: [],
+    photoRemovalFailed: false,
   };
 
   async function logoFiles(): Promise<string[]> {

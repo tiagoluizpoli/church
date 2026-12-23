@@ -3,6 +3,7 @@ import {
   addCalendarMonths,
   type CalendarDay,
   calendarDayBounds,
+  compareCalendarDays,
   compareInstants,
   firstOfMonth,
   today,
@@ -11,6 +12,7 @@ import type {
   CourtesyDayInput,
   CourtesyInForceAtInput,
   CourtesyPeriod,
+  EarliestCourtesyEndInput,
   GetsBillInput,
   TrialUsedByCourtesy,
   TrialUsedByCourtesyInput,
@@ -52,9 +54,29 @@ export function getsBill({ periods, month, timeZone }: GetsBillInput): boolean {
   return courtesyInForceAt({ periods, at: start, timeZone }) === null;
 }
 
-/** The earliest end a change made on `day` may set. */
-export function earliestCourtesyEnd({ day }: CourtesyDayInput): CalendarDay {
-  return addCalendarDays({ day, days: COURTESY_NOTICE_DAYS });
+/**
+ * The earliest end a change made on `day` may set: 30 days ahead, and no
+ * sooner than the first 1st at 00:00 the period holds, since a period holding
+ * none could not free a month. Only a start after 00:00 on the 1st of a 31-day
+ * month makes that the later one: 01/03 10:00 gives 01/04, not 31/03.
+ */
+export function earliestCourtesyEnd({
+  day,
+  startedAt,
+  timeZone,
+}: EarliestCourtesyEndInput): CalendarDay {
+  const noticed = addCalendarDays({ day, days: COURTESY_NOTICE_DAYS });
+  const startMonth = firstOfMonth({
+    day: today({ instant: startedAt, timeZone }),
+  });
+  const { start } = calendarDayBounds({ day: startMonth, timeZone });
+  const firstHeld =
+    compareInstants({ left: start, right: startedAt }) === 0
+      ? startMonth
+      : addCalendarMonths({ day: startMonth, months: 1 });
+  return compareCalendarDays({ left: firstHeld, right: noticed }) > 0
+    ? firstHeld
+    : noticed;
 }
 
 /** The 1st the Bills come back on, for a Courtesy whose last day is `day`. */

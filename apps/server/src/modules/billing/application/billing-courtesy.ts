@@ -118,7 +118,11 @@ export class BillingCourtesy implements IBillingCourtesy {
       const today = todayOf({ instant: at, timeZone });
       const running = courtesyInForceAt({ periods, at, timeZone });
       const decision = decide({
-        earliest: earliestCourtesyEnd({ day: today }),
+        earliest: earliestCourtesyEnd({
+          day: today,
+          startedAt: running?.startedAt ?? at,
+          timeZone,
+        }),
         running,
       });
       if (decision.kind !== 'change') return decision;

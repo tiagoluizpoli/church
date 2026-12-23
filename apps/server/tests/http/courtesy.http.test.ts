@@ -486,6 +486,50 @@ describe("a Courtesy's end", () => {
     expect(await courtesyActions()).toEqual([]);
   });
 
+  // Started Mon 01/03 10:00, after the month's first instant: 31/03 would
+  // hold no 1st at 00:00, so the earliest end is the next 1st.
+  it('granted on Mon 01/03 at 10:00: refuses ending on 31/03, accepts 01/04', async () => {
+    await buildPaying();
+    at('2027-03-01 10:00');
+    await expect(grant('2027-03-31')).rejects.toThrow(
+      'Earliest end: 2027-04-01',
+    );
+    expect(await periods()).toEqual([]);
+    expect(await courtesyActions()).toEqual([]);
+
+    await grant('2027-04-01');
+    expect(await periods()).toEqual([
+      { until: '2027-04-01', noticeSent: false },
+    ]);
+  });
+
+  it('granted open-ended on Mon 01/03 at 10:00 and ended that day with no day: ends 01/04', async () => {
+    await buildPaying();
+    at('2027-03-01 10:00');
+    await grant();
+
+    expect(await end()).toContain(
+      'Courtesy of cortesia now ends on 2027-04-01.',
+    );
+    expect(await periods()).toEqual([
+      { until: '2027-04-01', noticeSent: false },
+    ]);
+  });
+
+  it('running since February and ended on Mon 01/03 with no day: still ends 31/03', async () => {
+    await buildChurchAt('2026-01-01');
+    at('2027-02-10 10:00');
+    await grant();
+    at('2027-03-01 10:00');
+
+    expect(await end()).toContain(
+      'Courtesy of cortesia now ends on 2027-03-31.',
+    );
+    expect(await periods()).toEqual([
+      { until: '2027-03-31', noticeSent: false },
+    ]);
+  });
+
   it('ends at the earliest end with no day, and sends the ending notice that day', async () => {
     await buildPaying();
     at('2027-04-20 10:00');

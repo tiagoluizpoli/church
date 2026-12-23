@@ -82,7 +82,28 @@ describe('whether a month gets a Bill', () => {
 
 describe("a Courtesy's days", () => {
   it('ends no earlier than 30 days after the change', () => {
-    expect(earliestCourtesyEnd({ day: day('2027-05-10') })).toBe('2027-06-09');
+    expect(
+      earliestCourtesyEnd({
+        day: day('2027-05-10'),
+        startedAt: instant('2027-05-10T13:00:00.000Z'),
+        timeZone: SAO_PAULO,
+      }),
+    ).toBe('2027-06-09');
+  });
+
+  it.each([
+    // 01/03 10:00 São Paulo is after the month's first instant: 31/03 holds no 1st.
+    ['started 01/03 10:00', '2027-04-01', '2027-03-01T13:00:00.000Z'],
+    ['started 01/03 00:00', '2027-03-31', '2027-03-01T03:00:00.000Z'],
+    ['running since 10/02', '2027-03-31', '2027-02-10T13:00:00.000Z'],
+  ])('changed on 01/03, %s: earliest end %s', (_case, earliest, startedAt) => {
+    expect(
+      earliestCourtesyEnd({
+        day: day('2027-03-01'),
+        startedAt: instant(startedAt),
+        timeZone: SAO_PAULO,
+      }),
+    ).toBe(earliest);
   });
 
   it.each([

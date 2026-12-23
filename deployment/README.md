@@ -204,9 +204,11 @@ docker compose exec server bun run operator provision-church --environment stagi
   environment, is refused before a write.
 - `setup-identity` is idempotent. It creates the Platform Operator User with
   no credentials, password or Church Membership. `provision-church`,
-  `set-price` and `announce-terms` refuse until it has run.
+  `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy` and `waive`
+  refuse until it has run.
 - `--reason` is required on every changing command (`provision-church`,
-  `set-price`, `announce-terms`): at most 500 characters, kept for good in the
+  `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy`, `waive`):
+  at most 500 characters, kept for good in the
   Operator Action log with who, when and what. Never write a name, CPF, CNPJ
   or contact in it ([runbook](../docs/operations/billing-operator.md)).
 - `operator billing-status --environment <env>` prints one row per Church and

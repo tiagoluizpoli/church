@@ -9,6 +9,7 @@ import { BillingProfilePanel } from './billing-profile-panel';
 import { CurrentBillPanel } from './current-bill-panel';
 import { MissingProfileAlert } from './missing-profile-alert';
 import { NextBillPanel } from './next-bill-panel';
+import { OverdueSection } from './overdue-section';
 import { PastBillsPanel } from './past-bills-panel';
 import { PaymentMethodPanel } from './payment-method-panel';
 import { RangeAlerts } from './range-alerts';
@@ -53,6 +54,7 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
           <RangeChips {...range.data} testIdPrefix="billing" />
         ) : null}
       </WorkspaceIntroPanel>
+      <OverdueSection />
       <MissingProfileAlert />
       {billing.data ? <RangeAlerts alerts={billing.data.alerts} /> : null}
       <div className={COLUMNS}>

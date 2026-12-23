@@ -42,6 +42,10 @@ import {
   invalidateRoleReads,
   useMinistryRoles,
 } from '@/shared/queries/role-queries';
+import {
+  requestErrorCode,
+  requestErrorMessage,
+} from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
 
 /** The Ministry's active Role registry, for ChurchAdmins and its leaders. */
@@ -223,6 +227,8 @@ function ArchiveRoleDialog({
   const [pending, setPending] = useState(false);
   const [blockers, setBlockers] = useState<ArchiveBlocker[]>();
   const [removable, setRemovable] = useState<RemovableArchiveUse[]>();
+  // Set when the Lock refused it: nothing to change first, so the server's sentence heads the list.
+  const [lockedMessage, setLockedMessage] = useState<string>();
   const className = useArchiveDialogClass({ blockers, removable });
   const [failed, setFailed] = useState(false);
 
@@ -242,6 +248,8 @@ function ArchiveRoleDialog({
       const found = toRemove ? undefined : archiveBlockersOf({ error });
       setRemovable(toRemove);
       setBlockers(found);
+      const isLocked = requestErrorCode({ error }) === 'SCHEDULING_READ_ONLY';
+      setLockedMessage(isLocked ? requestErrorMessage(error) : undefined);
       setFailed(!toRemove && !found);
     } finally {
       setPending(false);
@@ -270,7 +278,7 @@ function ArchiveRoleDialog({
         {blockers ? (
           <ArchiveBlockerList
             item="role"
-            heading={m.ministry_roles_archive_blocked()}
+            heading={lockedMessage ?? m.ministry_roles_archive_blocked()}
             blockers={blockers}
           />
         ) : null}

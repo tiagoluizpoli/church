@@ -6,6 +6,8 @@ import {
   type BreadcrumbSegmentOverride,
 } from '@/components/app-shell';
 import { Pending } from '@/components/ui/pending';
+import { LockNotice } from '@/features/billing/components/lock-notice';
+import { OverduePayProvider } from '@/features/billing/components/overdue-pay-button';
 import { RedemptionCard } from '@/features/core/invitations/components/redemption-card';
 import { NotificationBell } from '@/features/core/notifications/components/notification-bell';
 import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
@@ -57,19 +59,22 @@ export function InvitationFrame({
       churchTimezone={churchTimezone}
       userId={userId}
     >
-      <AppShell
-        breadcrumbOverrides={breadcrumbOverrides}
-        notificationBell={<NotificationBell />}
-      >
-        {centred ? (
-          // Centred, not a WorkspacePage: an owner-approved exception for invitation screens.
-          <div className="mx-auto w-full max-w-xl space-y-5 p-4 md:p-8">
-            {children}
-          </div>
-        ) : (
-          children
-        )}
-      </AppShell>
+      <OverduePayProvider>
+        <AppShell
+          breadcrumbOverrides={breadcrumbOverrides}
+          notificationBell={<NotificationBell />}
+          notice={<LockNotice />}
+        >
+          {centred ? (
+            // Centred, not a WorkspacePage: an owner-approved exception for invitation screens.
+            <div className="mx-auto w-full max-w-xl space-y-5 p-4 md:p-8">
+              {children}
+            </div>
+          ) : (
+            children
+          )}
+        </AppShell>
+      </OverduePayProvider>
     </ActiveChurchProviders>
   );
 }

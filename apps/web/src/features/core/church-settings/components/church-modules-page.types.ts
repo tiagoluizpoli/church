@@ -40,6 +40,7 @@ export interface ModulesListProps {
   modules: ChurchModule[];
   openCycles: OpenCycle[];
   terms: ChurchTerms;
+  turnOnBlocked: boolean;
   /** The Terms alert's "the Owner must accept" sentence, which explains a waiting Confirm. */
   ownerNeededId: string;
   /** Told each time the unsaved switches change. */
@@ -86,6 +87,8 @@ export interface ModuleRowProps {
   notice: ModuleNotice | undefined;
   /** In centavos, shown only to who may see the Church's bills. */
   proRatedCentavos: number | undefined;
+  /** While a Bill is overdue no off Module can be turned on. */
+  turnOnBlocked: boolean;
   onFlip: () => void;
   onNotice: (notice: ModuleNotice | undefined) => void;
   onModulesChanged: () => void;

@@ -1,24 +1,29 @@
 /**
  * Four Churches in the billing states a 30-day Trial hides (spec #1550,
  * section 11), and three with this month's Bill unpaid, paid and with no
- * payer (spec #1551), each with its own Owner. Every identity is fictional and every
- * identifier fixed, so a reload replaces the same graph.
+ * payer (spec #1551), and four that are late: overdue, waiting for the Lock,
+ * locked, and with nothing to lock (spec #1552). Each has its own Owner. Every
+ * identity is fictional and every identifier fixed, so a reload replaces the
+ * same graph.
  */
-const church = (n: number, slug: string, name: string, owner: string) => ({
-  church: {
-    id: `b111ca00-0000-4000-8000-00000000000${n}`,
-    name,
-    slug,
-    timezone: 'America/Sao_Paulo',
-    adminInvitationId: `b111ca00-0000-4000-8000-00000000040${n}`,
-  },
-  owner: {
-    userId: `b111ca00-0000-4000-8000-00000000100${n}`,
-    name: owner,
-    email: `${owner.toLowerCase().replace(' ', '.')}@${slug}.test`,
-    churchMembershipId: `b111ca00-0000-4000-8000-00000000400${n}`,
-  },
-});
+const church = (n: number, slug: string, name: string, owner: string) => {
+  const nn = String(n).padStart(2, '0');
+  return {
+    church: {
+      id: `b111ca00-0000-4000-8000-0000000000${nn}`,
+      name,
+      slug,
+      timezone: 'America/Sao_Paulo',
+      adminInvitationId: `b111ca00-0000-4000-8000-0000000004${nn}`,
+    },
+    owner: {
+      userId: `b111ca00-0000-4000-8000-0000000010${nn}`,
+      name: owner,
+      email: `${owner.toLowerCase().replace(' ', '.')}@${slug}.test`,
+      churchMembershipId: `b111ca00-0000-4000-8000-0000000040${nn}`,
+    },
+  };
+};
 
 export const BILLING_STATES_BLUEPRINT = {
   trialEndingSoon: church(
@@ -58,6 +63,25 @@ export const BILLING_STATES_BLUEPRINT = {
     'Igreja Sem Pagador',
     'Clara Dias',
   ),
+  graceOverdue: church(
+    8,
+    'igreja-fatura-atrasada',
+    'Igreja Fatura Atrasada',
+    'Helena Castro',
+  ),
+  graceWaiting: church(
+    9,
+    'igreja-aguardando-bloqueio',
+    'Igreja Aguardando Bloqueio',
+    'Bruno Teixeira',
+  ),
+  graceLocked: church(10, 'igreja-bloqueada', 'Igreja Bloqueada', 'Ines Moura'),
+  graceNothingToLock: church(
+    11,
+    'igreja-nada-a-bloquear',
+    'Igreja Nada a Bloquear',
+    'Davi Rocha',
+  ),
 } as const;
 
 /** This month's Bill of each Church that has one, by a fixed id. */
@@ -65,4 +89,31 @@ export const BILLING_STATES_BILLS = {
   billUnpaid: { id: 'b111ca00-0000-4000-8000-000000008005', status: 'unpaid' },
   billPaid: { id: 'b111ca00-0000-4000-8000-000000008006', status: 'paid' },
   billNoPayer: { id: 'b111ca00-0000-4000-8000-000000008007', status: 'unpaid' },
+} as const;
+
+/**
+ * Each late Church's one unpaid Bill. `dueDaysAgo` places it in the Grace
+ * Period, so the dates stay true whenever the seed loads.
+ */
+export const BILLING_STATES_LATE_BILLS = {
+  graceOverdue: {
+    id: 'b111ca00-0000-4000-8000-000000008008',
+    dueDaysAgo: 8,
+    hasPayer: true,
+  },
+  graceWaiting: {
+    id: 'b111ca00-0000-4000-8000-000000008009',
+    dueDaysAgo: 16,
+    hasPayer: true,
+  },
+  graceLocked: {
+    id: 'b111ca00-0000-4000-8000-000000008010',
+    dueDaysAgo: 20,
+    hasPayer: true,
+  },
+  graceNothingToLock: {
+    id: 'b111ca00-0000-4000-8000-000000008011',
+    dueDaysAgo: 8,
+    hasPayer: false,
+  },
 } as const;

@@ -1,0 +1,220 @@
+import { m } from '@church/i18n/messages';
+import { useState } from 'react';
+import { toast } from 'sonner';
+import { useSaveBillingProfile } from '../billing-queries';
+import type {
+  BillingProfileDialogProps,
+  BillingProfileDraft,
+} from './billing-profile.types';
+import { bodyOf, draftOf } from './billing-profile-form';
+import { IconInputField } from '@/components/icon-input-field';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
+import { Button } from '@/components/ui/button';
+import { Label } from '@/components/ui/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/components/ui/select';
+import { SaveBillingProfileBodyAddressUf } from '@/infrastructure/api/churchAPI.schemas';
+import {
+  requestErrorCode,
+  requestErrorMessage,
+} from '@/shared/utils/request-error-message';
+
+const UFS = Object.values(SaveBillingProfileBodyAddressUf);
+const DOCUMENT_TYPES = [
+  { value: 'cnpj', label: () => m.billing_profile_cnpj() },
+  { value: 'cpf', label: () => m.billing_profile_cpf() },
+] as const;
+
+/** The Billing Profile's edit dialog: two columns on a desktop. */
+export function BillingProfileDialog({
+  profile,
+  onClose,
+}: BillingProfileDialogProps) {
+  const [draft, setDraft] = useState(() => draftOf({ profile }));
+  const [documentRefused, setDocumentRefused] = useState(false);
+  const save = useSaveBillingProfile();
+  const body = bodyOf({ draft });
+  const set = (fields: Partial<BillingProfileDraft>) => {
+    setDraft((current) => ({ ...current, ...fields }));
+    if ('document' in fields || 'documentType' in fields) {
+      setDocumentRefused(false);
+    }
+  };
+  const submit = () => {
+    if (!body) return;
+    save.mutate(body, {
+      onSuccess: () => {
+        toast.success(m.billing_profile_saved_toast());
+        onClose();
+      },
+      onError: (error) => {
+        if (requestErrorCode({ error }) === 'DOCUMENT_INVALID') {
+          setDocumentRefused(true);
+          return;
+        }
+        toast.error(requestErrorMessage(error));
+      },
+    });
+  };
+  const typeLabel = DOCUMENT_TYPES.find(
+    ({ value }) => value === draft.documentType,
+  )?.label;
+
+  return (
+    <ResponsiveFormSurface
+      open
+      medium
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      closeDisabled={save.isPending}
+      title={m.billing_profile_title()}
+      // Until a first save, it also reaches unpaid Bills with no payer (Q3).
+      description={
+        profile.saved
+          ? m.billing_profile_dialog_description()
+          : m.billing_profile_dialog_description_unsaved()
+      }
+      footer={
+        <>
+          <Button variant="ghost" onClick={onClose} disabled={save.isPending}>
+            {m.church_settings_address_cancel()}
+          </Button>
+          <Button disabled={!body || save.isPending} onClick={submit}>
+            {m.billing_profile_save()}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 pt-2 sm:grid-cols-2 md:pt-0">
+        <div className="sm:col-span-2">
+          <IconInputField
+            label={m.billing_profile_legal_name()}
+            value={draft.legalName}
+            autoComplete="organization"
+            onChange={(event) => set({ legalName: event.target.value })}
+          />
+        </div>
+        <div className="space-y-1.5">
+          <Label className="font-medium text-sm">
+            {m.billing_profile_document_type()}
+          </Label>
+          <Select
+            value={draft.documentType}
+            onValueChange={(value) =>
+              set({
+                documentType: value === 'cpf' || value === 'cnpj' ? value : '',
+              })
+            }
+          >
+            <SelectTrigger
+              aria-label={m.billing_profile_document_type()}
+              className="w-full"
+            >
+              <SelectValue
+                placeholder={m.billing_profile_document_type_placeholder()}
+              >
+                {typeLabel?.()}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {DOCUMENT_TYPES.map(({ value, label }) => (
+                <SelectItem key={value} value={value}>
+                  {label()}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <IconInputField
+          label={typeLabel?.() ?? m.billing_profile_document()}
+          value={draft.document}
+          error={
+            documentRefused ? m.billing_profile_document_invalid() : undefined
+          }
+          autoCapitalize="characters"
+          onChange={(event) => set({ document: event.target.value })}
+        />
+        <div className="sm:col-span-2">
+          <IconInputField
+            label={m.billing_profile_email()}
+            hint={m.billing_profile_email_hint()}
+            type="email"
+            value={draft.email}
+            autoComplete="email"
+            onChange={(event) => set({ email: event.target.value })}
+          />
+        </div>
+        <div className="sm:col-span-2">
+          <IconInputField
+            label={m.church_settings_address_street()}
+            value={draft.street}
+            autoComplete="address-line1"
+            onChange={(event) => set({ street: event.target.value })}
+          />
+        </div>
+        <IconInputField
+          label={m.church_settings_address_number()}
+          value={draft.number}
+          onChange={(event) => set({ number: event.target.value })}
+        />
+        <IconInputField
+          label={m.church_settings_address_complement()}
+          hint={m.church_settings_address_optional()}
+          value={draft.complement}
+          onChange={(event) => set({ complement: event.target.value })}
+        />
+        <IconInputField
+          label={m.church_settings_address_bairro()}
+          value={draft.bairro}
+          onChange={(event) => set({ bairro: event.target.value })}
+        />
+        <IconInputField
+          label={m.church_settings_address_city()}
+          value={draft.city}
+          autoComplete="address-level2"
+          onChange={(event) => set({ city: event.target.value })}
+        />
+        <div className="space-y-1.5">
+          <Label className="font-medium text-sm">
+            {m.church_settings_address_uf()}
+          </Label>
+          <Select
+            value={draft.uf}
+            onValueChange={(uf) =>
+              set({ uf: UFS.find((known) => known === uf) ?? '' })
+            }
+          >
+            <SelectTrigger
+              aria-label={m.church_settings_address_uf()}
+              className="w-full"
+            >
+              <SelectValue
+                placeholder={m.church_settings_address_uf_placeholder()}
+              >
+                {draft.uf || undefined}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {UFS.map((uf) => (
+                <SelectItem key={uf} value={uf}>
+                  {uf}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <IconInputField
+          label={m.church_settings_address_cep()}
+          value={draft.cep}
+          inputMode="numeric"
+          autoComplete="postal-code"
+          onChange={(event) => set({ cep: event.target.value })}
+        />
+      </div>
+    </ResponsiveFormSurface>
+  );
+}

@@ -29,6 +29,9 @@ const removedSingleRemainUserId = UserId.from(
 const removedNoneRemainUserId = UserId.from(
   'active-resolver-removed-none-remain',
 );
+const singleMemberId = 'active-resolver-single-member';
+const dualMemberInBId = 'active-resolver-dual-member-b';
+const removedSingleRemainMemberId = 'active-resolver-removed-single-member';
 
 // Roots at `organization`/`user`: see the note on `truncateAll` in
 // `tests/integration/repositories/setup.ts`.
@@ -87,6 +90,7 @@ async function seed(): Promise<void> {
     db: testDb,
     churchId: churchAId,
     userId: singleMemberUserId,
+    id: singleMemberId,
     accessLevel: 'member',
   });
   await buildChurchMembership({
@@ -99,6 +103,7 @@ async function seed(): Promise<void> {
     db: testDb,
     churchId: churchBId,
     userId: dualMemberUserId,
+    id: dualMemberInBId,
     accessLevel: 'admin',
   });
   // strandedUserId deliberately gets no Church Membership row.
@@ -107,6 +112,7 @@ async function seed(): Promise<void> {
     db: testDb,
     churchId: churchBId,
     userId: removedSingleRemainUserId,
+    id: removedSingleRemainMemberId,
     accessLevel: 'member',
   });
   // removedSingleRemainUserId deliberately gets no Membership row in churchA —
@@ -151,8 +157,11 @@ describe('DbActiveChurchResolver (integration, real repeatable-read transaction)
         activeChurchId: churchAId,
         churchMembership: {
           churchId: churchAId,
+          memberId: singleMemberId,
           accessRoles: [],
           modulesOn: ['scheduling'],
+          modulesLocked: [],
+          modulesLockWaiting: [],
         },
         ministryMemberships: [],
       },
@@ -211,8 +220,11 @@ describe('DbActiveChurchResolver (integration, real repeatable-read transaction)
         activeChurchId: churchBId,
         churchMembership: {
           churchId: churchBId,
+          memberId: dualMemberInBId,
           accessRoles: ['owner'],
           modulesOn: ['scheduling'],
+          modulesLocked: [],
+          modulesLockWaiting: [],
         },
         ministryMemberships: [],
       },
@@ -249,8 +261,11 @@ describe('DbActiveChurchResolver (integration, real repeatable-read transaction)
         activeChurchId: churchBId,
         churchMembership: {
           churchId: churchBId,
+          memberId: removedSingleRemainMemberId,
           accessRoles: [],
           modulesOn: ['scheduling'],
+          modulesLocked: [],
+          modulesLockWaiting: [],
         },
         ministryMemberships: [],
       },

@@ -1,6 +1,8 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
+import type { ModuleTurnOffKind } from '../../entities/church-module';
+import type { ModulesChangeRefusalReason } from '../../services/modules/modules-change-clearance.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 /** Asked inside the change's transaction, after the Church lock is taken. */
@@ -12,20 +14,62 @@ export interface ModuleSwitchBillingInput {
   tx: TransactionContext;
 }
 
+/** A waiting turn-off that applied, and who it was for. */
+export interface TurnOffAppliedInput extends ModuleSwitchBillingInput {
+  kind: ModuleTurnOffKind;
+}
+
+/** Asked inside a request's transaction, or outside any. */
+export interface MaySeeBillingInput {
+  churchId: ChurchId;
+  /** The caller. */
+  actorId: UserId;
+  tx?: TransactionContext;
+}
+
 export interface MayTurnOnInput extends ModuleSwitchBillingInput {
   /** The Terms version the Owner accepts with the change; never another's. */
   acceptedTermsVersion?: string;
 }
 
-/**
- * Why a Module may not be turned on now; it is the refusal's code. Billing
- * adds overdue later.
- */
-export type TurnOnRefusalReason = 'TERMS_NOT_ACCEPTED' | 'MODULE_PRICE_MISSING';
+/** Why a Module may not be turned on now; it is the refusal's code. */
+export type TurnOnRefusalReason =
+  | 'TERMS_NOT_ACCEPTED'
+  | 'MODULE_PRICE_MISSING'
+  | 'BILL_OVERDUE';
+
+/** Asked for the Modules screen, inside a change's transaction or outside any. */
+export interface IsTurnOnBlockedInput {
+  churchId: ChurchId;
+  at: Instant;
+  tx?: TransactionContext;
+}
 
 export type MayTurnOnAnswer =
   | { allowed: true }
   | { allowed: false; reason: TurnOnRefusalReason };
+
+/**
+ * Asked inside the change's transaction, after the Church lock is taken,
+ * before every write of the Church's Modules or its time zone.
+ */
+export interface BeforeModulesChangeInput {
+  churchId: ChurchId;
+  /** The change's instant. */
+  at: Instant;
+  tx: TransactionContext;
+}
+
+export type BeforeModulesChangeAnswer =
+  | {
+      ready: true;
+      /**
+       * Paid Modules Billing asks Core to turn off automatically, from now,
+       * before the change; absent or empty, none (spec #1552, section 8).
+       */
+      turnOffAutomatically?: readonly string[];
+    }
+  | { ready: false; reason: ModulesChangeRefusalReason };
 
 /** Asked for the Modules screen, inside a change's transaction or outside any. */
 export interface FindListPricesInput {
@@ -109,6 +153,17 @@ export interface AcceptTermsInput {
  * asks Billing, which implements it, so Core imports nothing from Billing.
  */
 export interface IModuleSwitchBilling {
+  /**
+   * Before this Church's Modules or time zone change: Billing issues the
+   * Church's missing Bill for the month that has started, as of its first
+   * instant minus one, from the state as it still stands (spec #1551, section
+   * 4). Not ready stops the change: once it went through, the state that Bill
+   * needed would be gone. Ready may name Modules to turn off automatically:
+   * Core asks those turn-offs first, under the same clearance.
+   */
+  beforeModulesChange(
+    input: BeforeModulesChangeInput,
+  ): Promise<BeforeModulesChangeAnswer>;
   /** The Church's member count, its Member Range and each Module's list price. */
   findListPrices(input: FindListPricesInput): Promise<ListPrices>;
   /** Each Module's Trial and the day it costs money from, in the same order. */
@@ -116,10 +171,16 @@ export interface IModuleSwitchBilling {
   /** The Terms in effect and whether the Church accepted them; null with none. */
   findTerms(input: FindTermsInput): Promise<ChurchTermsView | null>;
   /**
-   * Whether this Church may turn this Module on now: only with the Terms in
-   * effect accepted, before or with this change.
+   * Whether this Church may turn this Module on now: never while a Bill is
+   * overdue, and only with the Terms in effect accepted, before or with this
+   * change.
    */
   mayTurnOn(input: MayTurnOnInput): Promise<MayTurnOnAnswer>;
+  /**
+   * Whether no Module of this Church may be turned on now, whatever its Terms
+   * and price: while a Bill is overdue (#1552). It names no reason.
+   */
+  isTurnOnBlocked(input: IsTurnOnBlockedInput): Promise<boolean>;
   /**
    * The Owner accepts the Terms, in the change's transaction. A version that
    * isn't the one in effect, or one already accepted, changes nothing.
@@ -135,7 +196,18 @@ export interface IModuleSwitchBilling {
   /**
    * A turn-off that waited (for the month's end, or for a running block) was
    * applied: in the same transaction. One applied in its request is never
-   * told: the person just did it. `at` is when it applied.
+   * told: the person just did it. `at` is when it applied; `kind`, whether a
+   * person asked for it or Billing did.
    */
-  onTurnOffApplied(input: ModuleSwitchBillingInput): Promise<void>;
+  onTurnOffApplied(input: TurnOffAppliedInput): Promise<void>;
+  /**
+   * A waiting Lock was applied: in the same transaction, once per Module it
+   * locked. One cleared by a turn-off applying with it is never told.
+   */
+  onLockApplied(input: ModuleSwitchBillingInput): Promise<void>;
+  /**
+   * May this caller see the Church's billing? Core picks the words of an answer
+   * by it and never says why.
+   */
+  maySeeBilling(input: MaySeeBillingInput): Promise<boolean>;
 }

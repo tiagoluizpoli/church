@@ -17,6 +17,10 @@ export interface ListChurchesInput {
   tx?: TransactionContext;
 }
 
+export interface IsBillingContactEmailInput extends ListBillingContactsInput {
+  email: string;
+}
+
 /** A Church a billing announcement may concern. */
 export interface AnnouncedChurch {
   churchId: ChurchId;
@@ -29,6 +33,8 @@ export interface BillingAudienceRepository {
   listBillingContacts(input: ListBillingContactsInput): Promise<UserId[]>;
   /** The Church's Owner, the only one told of the Terms: one id, or none. */
   listOwners(input: ListBillingContactsInput): Promise<UserId[]>;
+  /** Whether the address is the Owner's or a Finance member's, in any case. */
+  isBillingContactEmail(input: IsBillingContactEmailInput): Promise<boolean>;
   /** The Churches, by id; with `modules`, only those with any of them on. */
   listChurches(input: ListChurchesInput): Promise<AnnouncedChurch[]>;
 }

@@ -1,3 +1,4 @@
+import { appConfig } from '@church/app-config';
 import { db } from '@church/db';
 import { env } from '@church/env/server';
 import { fromDate, today } from '@lunalabs/time';
@@ -6,6 +7,7 @@ import type pg from 'pg';
 import { type PersonaSessions, signInPersonas } from './personas';
 import { createCompositionRoot } from '@/main/di/composition-root';
 import { emailTemplates } from '@/main/di/email-templates';
+import { buildServerConfig } from '@/main/di/server-config';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
 import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
@@ -17,6 +19,21 @@ import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
+
+const relaxedLimit = {
+  ...appConfig.redemptionRateLimit.perPerson,
+  maxRequests: 1_000,
+};
+
+/**
+ * Each redemption row calls one Invitation once per persona and run (on, off,
+ * locked), past the per-Invitation limit within its window. The matrix tests
+ * who may call, not throttling (redemption-public-decline covers 429).
+ */
+const MATRIX_REDEMPTION_LIMIT = {
+  perPerson: relaxedLimit,
+  perIp: relaxedLimit,
+};
 
 /** What every row group runs against: one seeded graph, one app. */
 export interface MatrixWorld {
@@ -52,6 +69,10 @@ export async function buildMatrixWorld(): Promise<MatrixWorld> {
   await phases.upcoming({ seeded });
 
   const root = createCompositionRoot({
+    config: buildServerConfig({
+      config: { ...appConfig, redemptionRateLimit: MATRIX_REDEMPTION_LIMIT },
+      undoWindowSeconds: env.UNDO_WINDOW_SECONDS,
+    }),
     objectStorage,
     emailSender: new CaptureEmailSender({
       appName: 'Church',

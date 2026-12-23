@@ -3,14 +3,23 @@ import type {
   Repositories,
 } from './build-repositories.types';
 import { inboxKinds } from './notification-kinds';
+import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
+import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
+import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
+import { DrizzleGraceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-grace.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
+import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
+import { DrizzlePixAutomaticRepository } from '@/modules/billing/infrastructure/repositories/drizzle-pix-automatic.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
+import { DrizzleProviderCleanUpRepository } from '@/modules/billing/infrastructure/repositories/drizzle-provider-clean-up.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchLegalDetailsRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-legal-details.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleChurchProgrammeRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-programme.repository';
 import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
@@ -204,6 +213,30 @@ export function buildRepositories({
   const billingAudienceRepository =
     overrides.billingAudienceRepository ??
     new DrizzleBillingAudienceRepository({ db: database });
+  const billingProfileRepository =
+    overrides.billingProfileRepository ??
+    new DrizzleBillingProfileRepository({ db: database });
+  const billRepository =
+    overrides.billRepository ?? new DrizzleBillRepository({ db: database });
+  const chargeRepository =
+    overrides.chargeRepository ?? new DrizzleChargeRepository({ db: database });
+  const paymentHintRepository =
+    overrides.paymentHintRepository ??
+    new DrizzlePaymentHintRepository({ db: database });
+  const pixAutomaticRepository =
+    overrides.pixAutomaticRepository ??
+    new DrizzlePixAutomaticRepository({ db: database });
+  const providerCleanUpRepository =
+    overrides.providerCleanUpRepository ??
+    new DrizzleProviderCleanUpRepository({ db: database });
+  const graceRepository =
+    overrides.graceRepository ?? new DrizzleGraceRepository({ db: database });
+  const billNoticeRepository =
+    overrides.billNoticeRepository ??
+    new DrizzleBillNoticeRepository({ db: database });
+  const churchLegalDetailsRepository =
+    overrides.churchLegalDetailsRepository ??
+    new DrizzleChurchLegalDetailsRepository({ db: database });
   const ministryMembershipRepository =
     overrides.ministryMembershipRepository ??
     new DrizzleMinistryMembershipRepository({ db: database });
@@ -280,6 +313,15 @@ export function buildRepositories({
     billingAudienceRepository,
     termsRepository,
     memberCountRepository,
+    billingProfileRepository,
+    billRepository,
+    chargeRepository,
+    paymentHintRepository,
+    pixAutomaticRepository,
+    providerCleanUpRepository,
+    graceRepository,
+    billNoticeRepository,
+    churchLegalDetailsRepository,
     unitOfWork,
   };
 }

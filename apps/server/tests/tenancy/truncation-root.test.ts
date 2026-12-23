@@ -7,6 +7,11 @@ import {
   assignmentProposalApplication,
   availabilityAsk,
   availabilityCheck,
+  bill,
+  billedMonth,
+  billingProfile,
+  billLine,
+  charge,
   churchAddress,
   churchContact,
   churchContactGroup,
@@ -16,12 +21,18 @@ import {
   churchSocialLink,
   createChurch,
   cycle,
+  debtReminder,
   event,
   eventGroup,
   eventGroupTemplate,
   eventTemplate,
   eventTimeBlock,
   eventTimeBlockMove,
+  fakeProviderAuthorization,
+  fakeProviderCharge,
+  fakeProviderCustomer,
+  fakeProviderEvent,
+  graceTimeline,
   identityAudit,
   invitation,
   invitationVerificationCode,
@@ -38,7 +49,12 @@ import {
   notification,
   outboxMessage,
   ownershipTransfer,
+  paymentHint,
+  paymentHistory,
+  pixAutomaticAuthorization,
   priceTable,
+  providerCleanUp,
+  providerCustomer,
   role,
   runtimeConfiguration,
   scheduleLastTold,
@@ -111,6 +127,11 @@ const IDS = {
   outboxMessage: 'aaaaaaa1-0000-4000-8000-000000000011',
   sector: 'aaaaaaa1-0000-4000-8000-000000000012',
   eventGroup: 'aaaaaaa1-0000-4000-8000-000000000013',
+  fakeProviderCustomer: 'aaaaaaa1-0000-4000-8000-000000000014',
+  fakeProviderCharge: 'aaaaaaa1-0000-4000-8000-000000000015',
+  bill: 'aaaaaaa1-0000-4000-8000-000000000016',
+  charge: 'aaaaaaa1-0000-4000-8000-000000000017',
+  fakeProviderAuthorization: 'aaaaaaa1-0000-4000-8000-000000000018',
 } as const;
 
 interface TableRowCount {
@@ -362,6 +383,21 @@ async function seedEveryTenantedTable(): Promise<void> {
     countedAt: new Date('2026-06-01T12:00:00Z'),
   });
 
+  await testDb.insert(billingProfile).values({
+    churchId: IDS.church,
+    legalName: 'Igreja Truncada',
+    documentType: 'cnpj',
+    document: '12ABC34501DE35',
+    email: 'tesouraria@truncada.test',
+    street: 'Rua Um',
+    number: '1',
+    bairro: 'Centro',
+    city: 'Campinas',
+    uf: 'SP',
+    cep: '13010001',
+    savedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
   await testDb.insert(churchModule).values({
     churchId: IDS.church,
     module: 'scheduling',
@@ -399,6 +435,45 @@ async function seedEveryTenantedTable(): Promise<void> {
   await testDb.insert(timedJob).values({
     name: 'truncation-root.job',
     lastSuccessAt: new Date('2030-01-01T00:00:00Z'),
+  });
+
+  await testDb.insert(fakeProviderCustomer).values({
+    id: IDS.fakeProviderCustomer,
+    churchId: IDS.church,
+    enabledNotices: [],
+  });
+
+  await testDb.insert(fakeProviderCharge).values({
+    id: IDS.fakeProviderCharge,
+    customerId: IDS.fakeProviderCustomer,
+    reference: 'truncation-root-bill',
+    amountCents: 500,
+    dueDay: new Date('2026-06-10T00:00:00Z'),
+    boletoValidUntil: new Date('2027-06-10T00:00:00Z'),
+    status: 'payable',
+    changedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(fakeProviderEvent).values({
+    chargeId: IDS.fakeProviderCharge,
+    type: 'declined',
+    createdAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(fakeProviderAuthorization).values({
+    id: IDS.fakeProviderAuthorization,
+    customerId: IDS.fakeProviderCustomer,
+    contractId: IDS.church.replaceAll('-', ''),
+    status: 'created',
+    firstChargeId: IDS.fakeProviderCharge,
+  });
+
+  await testDb.insert(pixAutomaticAuthorization).values({
+    churchId: IDS.church,
+    provider: 'fake',
+    reference: IDS.fakeProviderAuthorization,
+    state: 'pending',
+    createdAt: new Date('2026-06-01T12:00:00Z'),
   });
 
   await testDb.insert(cycle).values({
@@ -653,6 +728,83 @@ async function seedEveryTenantedTable(): Promise<void> {
       tx: asTxContext(new DrizzleTransactionContext({ tx })),
     }),
   );
+  await testDb.insert(bill).values({
+    id: IDS.bill,
+    churchId: IDS.church,
+    month: new Date('2026-06-01T00:00:00Z'),
+    issuedAt: new Date('2026-06-01T03:00:00Z'),
+    dueOn: new Date('2026-06-10T00:00:00Z'),
+    memberCount: 1,
+    memberRange: 1,
+    memberRangeFrom: 1,
+    memberRangeUpTo: 100,
+    totalCentavos: 9900,
+    churchName: 'Truncation Root Church',
+    status: 'unpaid',
+  });
+  await testDb.insert(billLine).values({
+    billId: IDS.bill,
+    module: 'scheduling',
+    kind: 'full',
+    firstDay: new Date('2026-06-01T00:00:00Z'),
+    lastDay: new Date('2026-06-30T00:00:00Z'),
+    days: 30,
+    unitPriceReais: 99,
+    amountCentavos: 9900,
+  });
+  await testDb.insert(billedMonth).values({
+    churchId: IDS.church,
+    month: new Date('2026-06-01T00:00:00Z'),
+    billId: IDS.bill,
+    settledAt: new Date('2026-06-01T03:00:00Z'),
+  });
+  await testDb.insert(charge).values({
+    id: IDS.charge,
+    billId: IDS.bill,
+    provider: 'fake',
+    reference: IDS.fakeProviderCharge,
+    kind: 'ordinary',
+    state: 'paid',
+    createdAt: new Date('2026-06-01T03:05:00Z'),
+  });
+  await testDb.insert(paymentHistory).values({
+    billId: IDS.bill,
+    chargeId: IDS.charge,
+    kind: 'paid',
+    amountCentavos: 9900,
+    happenedOn: new Date('2026-06-05T00:00:00Z'),
+    learntAt: new Date('2026-06-05T12:00:00Z'),
+  });
+  await testDb.insert(providerCustomer).values({
+    churchId: IDS.church,
+    provider: 'fake',
+    reference: IDS.fakeProviderCustomer,
+    noticesCheckedAt: new Date('2026-06-01T03:05:00Z'),
+  });
+  await testDb.insert(paymentHint).values({
+    provider: 'fake',
+    eventId: 'truncation-root-event',
+    type: 'confirmed',
+    chargeReference: IDS.fakeProviderCharge,
+    churchId: IDS.church,
+    receivedAt: new Date('2026-06-05T12:00:00Z'),
+  });
+  // No foreign key: it outlives the Church whose customer it deletes.
+  await testDb.insert(providerCleanUp).values({
+    provider: 'fake',
+    kind: 'delete-customer',
+    reference: 'truncation-root-deleted-customer',
+    requestedAt: new Date('2026-06-06T12:00:00Z'),
+  });
+  await testDb.insert(graceTimeline).values({
+    billId: IDS.bill,
+    startsOn: new Date('2026-06-10T00:00:00Z'),
+  });
+  await testDb.insert(debtReminder).values({
+    churchId: IDS.church,
+    month: new Date('2026-07-01T00:00:00Z'),
+    sentAt: new Date('2026-07-05T12:00:00Z'),
+  });
 }
 
 describe('truncateAll roots at organization and user', () => {

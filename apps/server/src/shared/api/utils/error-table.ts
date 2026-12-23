@@ -6,6 +6,7 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
   UNAUTHORIZED: { status: 401, message: m.error_unauthorized },
   FORBIDDEN: { status: 403, message: m.error_forbidden },
   MODULE_OFF: { status: 403, message: m.error_module_off },
+  MODULE_LOCKED: { status: 403, message: m.error_module_locked },
   MODULE_NOT_SWITCHABLE: {
     status: 422,
     message: m.error_module_not_switchable,
@@ -13,6 +14,12 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
   MODULE_TURN_OFF_NOT_PENDING: {
     status: 409,
     message: m.error_module_turn_off_not_pending,
+  },
+  // Without a word about money: the controller words it for one who may see
+  // the Church's billing.
+  MODULE_TURN_OFF_AUTOMATIC: {
+    status: 409,
+    message: m.error_module_turn_off_automatic,
   },
   TERMS_NOT_ACCEPTED: {
     status: 409,
@@ -22,6 +29,30 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_module_price_missing,
   },
+  BILL_PRICE_MISSING: {
+    status: 409,
+    message: m.error_bill_price_missing,
+  },
+  BILL_NOT_PAYABLE: {
+    status: 409,
+    message: m.error_bill_not_payable,
+  },
+  // A turn-on refused while a Bill is overdue: BILL_OVERDUE only to who may see
+  // billing; MODULE_TURN_ON_BLOCKED, without a word about money, to the others.
+  BILL_OVERDUE: { status: 409, message: m.error_bill_overdue },
+  MODULE_TURN_ON_BLOCKED: {
+    status: 409,
+    message: m.error_module_turn_on_blocked,
+  },
+  PIX_AUTOMATIC_OFF: {
+    status: 409,
+    message: m.error_pix_automatic_off,
+  },
+  PIX_AUTOMATIC_ACTIVE: {
+    status: 409,
+    message: m.error_pix_automatic_active,
+  },
+  DOCUMENT_INVALID: { status: 422, message: m.error_document_invalid },
   NOT_FOUND: { status: 404, message: m.error_not_found },
   ACTIVE_CHURCH_SELECTION_REQUIRED: {
     status: 409,

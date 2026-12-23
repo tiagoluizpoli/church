@@ -372,7 +372,7 @@ export function SchedulesListPage({
                   {[0, 1, 2].map((row) => (
                     <Skeleton
                       key={row}
-                      className="h-20 w-full md:mt-px md:h-[48px]"
+                      className="h-20 w-full md:mt-px md:h-12"
                     />
                   ))}
                 </Pending>

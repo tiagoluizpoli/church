@@ -118,6 +118,52 @@ export const appConfigSchema = z.object({
     memberCountIntervalMs: positiveInt,
     /** The share of a Member Range's upper boundary whose reach sends the approaching notice. */
     rangeApproachingRatio: z.number().gt(0).lt(1),
+    /** How often the `billing.issue-bills` timed job issues the month's Bills. */
+    issueBillsIntervalMs: positiveInt,
+    /** How often the `billing.create-charges` timed job charges unpaid Bills. */
+    createChargesIntervalMs: positiveInt,
+    /** How often the `billing.process-payment-events` timed job applies webhook hints. */
+    processPaymentEventsIntervalMs: positiveInt,
+    /** How often the `billing.reconcile-payments` timed job reads every charge again. */
+    reconcileIntervalMs: positiveInt,
+    /** How far back reconciliation lists refunded and charged-back charges, in days. */
+    reconcileReversalDays: positiveInt,
+    /** How often the `billing.clean-provider` timed job removes a deleted Church's customers. */
+    cleanProviderIntervalMs: positiveInt,
+    /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
+    notifyBillsIssuedIntervalMs: positiveInt,
+    /** How often the `billing.apply-grace` timed job sends the Grace Period notices. */
+    applyGraceIntervalMs: positiveInt,
+    /** Hours after issue with no charge before "Bill issued" goes without the link. */
+    billIssuedFallbackHours: positiveInt,
+    /**
+     * Pix Automático (spec #1551 section 8), per deployment. Off everywhere:
+     * it may not be turned on before ticket 12 (#1796) proves it on the
+     * Asaas sandbox. While off, `startPixAutomatic` and `cancelPixAutomatic`
+     * are refused and every charge is an ordinary one.
+     */
+    pixAutomaticEnabled: z.boolean(),
+    /**
+     * The days after a Pix Automático charge's due day its failed attempt is
+     * tried again: at most three, within the 7 days Banco Central allows
+     * (Asaas's `ALLOW_THREE_IN_SEVEN_DAYS`).
+     */
+    pixAutomaticRetryDays: z
+      .array(z.number().int().min(1).max(7))
+      .min(1)
+      .max(3)
+      .refine(
+        (days) => days.every((day, index) => day > (days[index - 1] ?? 0)),
+        { message: 'retry days go up' },
+      ),
+    /** How often the `billing.check-pix-automatic` timed job reads Pix Automático charges again. */
+    checkPixAutomaticIntervalMs: positiveInt,
+    /** The payment provider's webhook (spec #1551 section 7), outside `/api/v1`. */
+    paymentWebhook: z.object({
+      path: z.string().startsWith('/'),
+      windowMs: positiveInt,
+      maxRequests: positiveInt,
+    }),
   }),
   /** The Owner handing the Church on (spec #1544). */
   ownershipTransfer: z.object({
@@ -252,6 +298,23 @@ export const appConfig = appConfigSchema.parse({
     trialNoticeIntervalMs: HOUR_MS,
     memberCountIntervalMs: 6 * HOUR_MS,
     rangeApproachingRatio: 0.9,
+    issueBillsIntervalMs: 15 * MINUTE_MS,
+    createChargesIntervalMs: MINUTE_MS,
+    processPaymentEventsIntervalMs: MINUTE_MS,
+    reconcileIntervalMs: DAY_MS,
+    reconcileReversalDays: 180,
+    cleanProviderIntervalMs: MINUTE_MS,
+    notifyBillsIssuedIntervalMs: MINUTE_MS,
+    applyGraceIntervalMs: MINUTE_MS,
+    billIssuedFallbackHours: 6,
+    pixAutomaticEnabled: false,
+    pixAutomaticRetryDays: [1, 3, 6],
+    checkPixAutomaticIntervalMs: HOUR_MS,
+    paymentWebhook: {
+      path: '/webhooks/payments/asaas',
+      windowMs: MINUTE_MS,
+      maxRequests: 600,
+    },
   },
   ownershipTransfer: {
     defaultWaitHours: 24,

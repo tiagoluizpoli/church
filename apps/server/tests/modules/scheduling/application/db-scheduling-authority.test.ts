@@ -8,6 +8,7 @@ import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { DbSchedulingAuthority } from '@/modules/scheduling/application/db-scheduling-authority';
 import type { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
 import type { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 
 const churchId = 'chu_home' as ChurchId;
 const ministryId = 'min_worship' as MinistryId;
@@ -18,7 +19,12 @@ function memberActor(): AuthorityActor {
     userId,
     volunteerId: null,
     activeChurchId: churchId,
-    churchMembership: { churchId, accessRoles: [], modulesOn: ['scheduling'] },
+    churchMembership: churchMembershipFact({
+      churchId,
+      memberId: 'member_1',
+      accessRoles: [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: [],
   };
 }
@@ -81,11 +87,12 @@ it('is refused even to an admin by a gatekeeper that knows only Core', async () 
   });
   actorRepository.resolveActor.mockResolvedValue({
     ...memberActor(),
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId,
+      memberId: 'member_1',
       accessRoles: ['admin'],
       modulesOn: ['scheduling'],
-    },
+    }),
   });
   ministryRepository.resolveShiftMinistry.mockResolvedValue(ministryId);
   const input = {

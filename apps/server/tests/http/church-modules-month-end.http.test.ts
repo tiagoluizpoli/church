@@ -24,6 +24,7 @@ import {
   auditsOf,
   buildBlock,
   buildModuleChurches,
+  DAY_MS,
   expectAuditTellsTheState,
   HOUR_MS,
   holdChurchLock,
@@ -58,11 +59,25 @@ const fromNow = (instant: Instant, milliseconds = 0) =>
   millisecondsBetween({ start: NOW, end: at(instant, milliseconds) });
 
 const PRICED = { listPriceReais: 50, ...SEEDED_TRIAL };
-const ON = { module: 'scheduling', isOn: true, turningOff: null, ...PRICED };
-const OFF = { module: 'scheduling', isOn: false, turningOff: null, ...PRICED };
+const UNLOCKED = { locked: false, lockWaiting: false };
+const ON = {
+  module: 'scheduling',
+  isOn: true,
+  turningOff: null,
+  ...UNLOCKED,
+  ...PRICED,
+};
+const OFF = {
+  module: 'scheduling',
+  isOn: false,
+  turningOff: null,
+  ...UNLOCKED,
+  ...PRICED,
+};
 const WAITING = {
   ...ON,
   turningOff: {
+    kind: 'requested',
     requestedAt: PAST_TRIAL,
     appliesNotBefore: MONTH_END,
     latestAt: LATEST,
@@ -74,6 +89,9 @@ const runTimedWorkAt = async (instant: Instant) => {
   setTestClock({ instant });
   await server.root.timedWork.runner.runDue({ logError: () => {} });
 };
+
+const latestShown = async () =>
+  (await read()).json().modules[0].turningOff?.latestAt;
 
 const jobRow = async () =>
   (await db.select().from(timedJob)).find(
@@ -113,18 +131,15 @@ describe('turning off a Module past its Trial', () => {
       isOn: true,
       offRequestedAt: toDate({ instant: PAST_TRIAL }),
       offAppliesNotBefore: toDate({ instant: MONTH_END }),
-      offLatestAt: toDate({ instant: LATEST }),
+      // Not due yet: the job's first due run sets it; the view plans it.
+      offLatestAt: null,
       offRequestedById: 'ada',
     });
     expect(await auditsOf()).toEqual([
       expect.objectContaining({
         actorId: 'ada',
         action: 'module_turn_off_requested',
-        details: {
-          module: 'scheduling',
-          appliesNotBefore: MONTH_END,
-          latestAt: LATEST,
-        },
+        details: { module: 'scheduling', appliesNotBefore: MONTH_END },
         timestamp: toDate({ instant: PAST_TRIAL }),
       }),
     ]);
@@ -201,16 +216,46 @@ describe('the turn-offs job, with one waiting for the month’s end', () => {
     expect((await stateOf())?.isOn).toBe(false);
   });
 
-  it('applies at its latest time with a block still running', async () => {
+  it('applies at its latest time with a block still running, its first due run on time', async () => {
     await buildBlock({
       start: fromNow(MONTH_END, -HOUR_MS),
       end: fromNow(LATEST, HOUR_MS),
     });
 
+    await runTimedWorkAt(MONTH_END);
+    expect(await stateOf()).toMatchObject({
+      isOn: true,
+      offLatestAt: toDate({ instant: LATEST }),
+    });
     await runTimedWorkAt(at(LATEST, -MINUTE_MS));
     expect((await stateOf())?.isOn).toBe(true);
 
     await runTimedWorkAt(LATEST);
+    expect((await stateOf())?.isOn).toBe(false);
+  });
+
+  it('gets its latest time from the first due run, late after the server was down, and keeps it', async () => {
+    const late = at(MONTH_END, 15 * DAY_MS);
+    const latest = at(late, DAY_MS);
+    await buildBlock({
+      start: fromNow(late, -HOUR_MS),
+      end: fromNow(latest, HOUR_MS),
+    });
+
+    await runTimedWorkAt(late);
+    expect(await stateOf()).toMatchObject({
+      isOn: true,
+      offLatestAt: toDate({ instant: latest }),
+    });
+    expect(await latestShown()).toBe(latest);
+
+    // Later runs move nothing, the block still running.
+    await runTimedWorkAt(at(late, HOUR_MS));
+    expect((await stateOf())?.offLatestAt).toEqual(toDate({ instant: latest }));
+
+    await runTimedWorkAt(at(latest, -MINUTE_MS));
+    expect((await stateOf())?.isOn).toBe(true);
+    await runTimedWorkAt(latest);
     expect((await stateOf())?.isOn).toBe(false);
   });
 

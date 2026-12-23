@@ -103,19 +103,23 @@ The Access Role of the Billing Module that lets a Church Member see prices and b
 _Avoid_: Billing admin, treasurer
 
 **Bill** (pt-BR: Fatura):
-What a Church owes for one calendar month of its paid Modules, issued at the start of that month and paid in advance: one line per paid Module at its price for the Church's Member Range, plus the pro-rated part of any Module that became chargeable during the previous month.
+What a Church owes for one calendar month of its paid Modules, issued at the start of that month and paid in advance: one line per paid Module at its price for the Church's Member Range, plus the pro-rated part of any Module that became chargeable during the previous month. It is due on the 10th, or nine days after it is issued if that is later.
 _Avoid_: Invoice, charge, subscription
 
 **Trial** (pt-BR: Período de teste):
 The first 30 days of a paid Module in a Church, at no charge, once per Module per Church. It starts when the Module is first turned on, keeps running if the Module is turned off, and then the Module becomes paid unless it is turned off: it is charged from the next day, pro-rated.
 _Avoid_: Free period, demo
 
+**Overdue** (pt-BR: Em atraso):
+An unpaid Bill from 00:00 in the Church's time zone on the day after its clearing time: the due day, moved to Monday when it falls on a weekend, plus two business days (Monday to Friday, no holidays) for a payment made on time to reach us. A Bill reopened by a refund or a lost chargeback is overdue from the day we learn of it. It is never stored: Billing works it out, and a Bill of a deleted Church is never overdue.
+_Avoid_: Late, past due, delinquent
+
 **Grace Period** (pt-BR: Carência):
-The days after a Bill's due date during which an unpaid Church keeps full use of its paid Modules while being reminded to pay, before the Billing Lock.
+The days after a Bill's due date during which an unpaid Church keeps full use of its paid Modules while being reminded to pay, before the Billing Lock. It lasts 15 days unless the Platform Operator sets 15 to 60, and starts on the latest of the due day, the day its first charge was created (only for a payer it had by its due day; one saved later never moves it) and the day it was reopened, the due day winning a tie.
 _Avoid_: Tolerance, overdue window
 
 **Billing Profile** (pt-BR: Dados de cobrança):
-Who a Church's Bills are made out to: a legal name, a CPF or CNPJ of any person or organisation, a billing email and an address, prefilled from the Church Legal Profile and Main Address. Only the Owner and Finance see or change it, and a change reaches only the next Bill; an issued Bill keeps the payer it was made out to. The same CPF or CNPJ may pay for several Churches, each with its own Bill. A Bill issued without one cannot be paid.
+Who a Church's Bills are made out to: a legal name, a CPF or CNPJ of any person or organisation, a billing email and an address, prefilled from the Church Legal Profile and Main Address. Only the Owner and Finance see or change it, and a change reaches only the next Bill; an issued Bill keeps the payer it was made out to. The same CPF or CNPJ may pay for several Churches, each with its own Bill. A Bill issued without one can't be paid until one is saved.
 _Avoid_: Customer, payer, fiscal data
 
 **Terms of Use** (pt-BR: Termos de uso):
@@ -135,7 +139,7 @@ A record of one change the Platform Operator made, to a Church or to the platfor
 _Avoid_: Admin log, operator note
 
 **Billing Lock** (pt-BR: Bloqueio por inadimplência):
-The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid. An unpaid Bill stays owed until it is paid or the Platform Operator waives it; turning Modules off does not cancel it, and no paid Module can be turned on while it lasts. Read-only means nothing new is started or changed, while what is already there can be seen and exported and a child already checked in can always go home. It never starts during a Running time block: it waits until none is running, for at most a day unless the Platform Operator sets another limit.
+The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid. An unpaid Bill stays owed until it is paid or the Platform Operator waives it; turning Modules off does not cancel it, and no paid Module can be turned on while it lasts. Read-only means nothing new is started or changed, while what is already there can be seen and exported and a child already checked in can always go home. It never starts during a Running time block: it waits until none is running, for at most a day unless the Platform Operator sets another limit. A Church is never locked unless its last notice went out at least 3 days before: the Lock is asked only on the Lock date that notice named, and a last notice sent late moves it.
 _Avoid_: Suspension, block, cancellation
 
 **Module Setup** (pt-BR: Configuração do módulo):

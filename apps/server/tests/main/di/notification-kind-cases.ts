@@ -19,6 +19,7 @@ export const MEDIA_ID = '5a000000-0000-4000-8000-000000000003';
 const CYCLE_ID = '5c000000-0000-4000-8000-000000000001';
 const EVENT_ID = '5e000000-0000-4000-8000-000000000001';
 const TIMEZONE = 'America/Sao_Paulo';
+const BILL_ID = 'b1791000-0000-4000-8000-000000000001';
 
 const shift = {
   eventTitle: 'Culto',
@@ -414,6 +415,146 @@ export const notificationKindCases: Record<
         effectiveFrom: parseInstant({ value: '2027-01-20T03:00:00.000Z' }),
         churchTimezone: TIMEZONE,
         moment: 'announced',
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_issued: {
+    payload: {
+      kind: 'bill_issued',
+      data: {
+        billId: BILL_ID,
+        month: parseCalendarDay({ value: '2027-04-01' }),
+        amountCentavos: 9900,
+        dueOn: parseCalendarDay({ value: '2027-04-10' }),
+        link: 'ready',
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_confirmed: {
+    payload: {
+      kind: 'payment_confirmed',
+      data: {
+        billId: BILL_ID,
+        month: parseCalendarDay({ value: '2027-04-01' }),
+        amountCentavos: 9900,
+        paidOn: parseCalendarDay({ value: '2027-04-05' }),
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_attempt_failed: {
+    payload: {
+      kind: 'payment_attempt_failed',
+      data: {
+        billId: BILL_ID,
+        amountCentavos: 9900,
+        attemptedOn: parseCalendarDay({ value: '2027-04-10' }),
+        nextAttemptOn: parseCalendarDay({ value: '2027-04-13' }),
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable: {
+    payload: {
+      kind: 'pix_automatic_unavailable',
+      data: { dueOn: parseCalendarDay({ value: '2027-05-10' }) },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: {
+    payload: {
+      kind: 'payment_method_stopped',
+      data: { method: 'pix-automatic', reason: 'revoked' },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: {
+    payload: {
+      kind: 'payment_method_on_file',
+      data: { method: 'pix-automatic' },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: {
+    payload: {
+      kind: 'bill_overdue',
+      data: {
+        billId: BILL_ID,
+        month: parseCalendarDay({ value: '2027-01-01' }),
+        amountCentavos: 9900,
+        nothingToLock: false,
+        hasPayer: true,
+        dueOn: parseCalendarDay({ value: '2027-01-10' }),
+        stage: 'last',
+        lockOn: parseCalendarDay({ value: '2027-01-25' }),
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: {
+    payload: {
+      kind: 'bill_reopened',
+      data: {
+        billId: BILL_ID,
+        month: parseCalendarDay({ value: '2027-01-01' }),
+        amountCentavos: 9900,
+        nothingToLock: false,
+        hasPayer: true,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: {
+    payload: {
+      kind: 'debt_still_owed',
+      data: {
+        month: parseCalendarDay({ value: '2027-03-01' }),
+        amountCentavos: 9900,
+        hasPayer: true,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: {
+    payload: {
+      kind: 'billing_lock_applied',
+      data: {
+        audience: 'manager',
+        lockedAt: parseInstant({ value: '2027-01-25T03:00:00.000Z' }),
+        churchTimezone: TIMEZONE,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: {
+    payload: {
+      kind: 'billing_unlocked',
+      data: {
+        unlockedAt: parseInstant({ value: '2027-01-26T13:00:00.000Z' }),
       },
     },
     category: 'billing',

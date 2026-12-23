@@ -10,6 +10,7 @@ import {
   type OutsideEventReference,
 } from '@/modules/core/domain/errors/event-outside-cycle';
 import { InvalidCycleEventsError } from '@/modules/core/domain/errors/invalid-cycle-events';
+import { ItemUsedWhileLockedError } from '@/modules/core/domain/errors/item-used-while-locked';
 import { MinistryInUseError } from '@/modules/core/domain/errors/ministry-in-use';
 import {
   type ConflictingCycleReference,
@@ -68,7 +69,8 @@ export function archiveBlockers(
 ): ArchiveBlocker[] | undefined {
   return error instanceof SectorInUseError ||
     error instanceof RoleInUseError ||
-    error instanceof MinistryInUseError
+    error instanceof MinistryInUseError ||
+    error instanceof ItemUsedWhileLockedError
     ? error.blockers
     : undefined;
 }

@@ -15,6 +15,7 @@ import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-
 const EMAIL_DELIVERY_MODE_CODE = 'email_delivery_mode';
 const OWNERSHIP_TRANSFER_WAIT_CODE = 'ownership_transfer_wait';
 const MODULE_TURN_OFF_MAX_WAIT_CODE = 'module_turn_off_max_wait';
+const BILLING_GRACE_PERIOD_DAYS_CODE = 'billing_grace_period_days';
 
 /** Freezes the current mode into an outbox insert, in that same statement. */
 export const currentEmailDeliveryMode = sql`(SELECT ${runtimeConfiguration.value} FROM ${runtimeConfiguration} WHERE ${runtimeConfiguration.code} = ${EMAIL_DELIVERY_MODE_CODE})`;
@@ -43,6 +44,12 @@ export class DrizzleRuntimeConfigurationRepository
 
   findModuleTurnOffMaxWait(input: FindPlatformSettingInput): Promise<unknown> {
     return this.findRaw({ ...input, code: MODULE_TURN_OFF_MAX_WAIT_CODE });
+  }
+
+  findBillingGracePeriodDays(
+    input: FindPlatformSettingInput,
+  ): Promise<unknown> {
+    return this.findRaw({ ...input, code: BILLING_GRACE_PERIOD_DAYS_CODE });
   }
 
   private async findRaw({ code, tx }: FindRawSettingInput): Promise<unknown> {

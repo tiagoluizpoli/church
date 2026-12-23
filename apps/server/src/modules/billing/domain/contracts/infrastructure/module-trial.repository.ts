@@ -64,7 +64,7 @@ export interface MarkTrialNoticeSentInput extends ModuleTrialKey {
 /** One row per Church and Module, never started again. */
 export interface ModuleTrialRepository {
   list(input: ListModuleTrialsInput): Promise<ModuleTrial[]>;
-  /** The Trials ending in these days whose Module is on, by key. */
+  /** The Trials ending in these days whose Module is on and not locked, by key. */
   listNoticeStates(
     input: ListTrialNoticeStatesInput,
   ): Promise<TrialNoticeState[]>;

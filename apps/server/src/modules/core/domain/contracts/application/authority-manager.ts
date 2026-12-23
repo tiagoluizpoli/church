@@ -116,14 +116,31 @@ export interface ListSchedulingChurchIdsInput {
 
 export interface ResolveCallerCapabilitiesInput extends AuthorityCaller {}
 
+/** One Module that is on: whether it is locked, and whether a Lock waits. */
+export interface ModuleLockFact {
+  module: string;
+  locked: boolean;
+  lockWaiting: boolean;
+}
+
 /** Navigation data only; protected resources still ask AuthorityService. */
 export interface CallerCapabilitiesProjection {
   churchId: ChurchId;
+  /**
+   * The caller's own Church Member id, for dropping their own Access Role where
+   * they can't open their own person page; null without a Church Membership.
+   */
+  memberId: string | null;
   /**
    * The Church's Modules that are on, by name, so the browser can tell "off"
    * from "not yours". Core and Billing are always on and never listed.
    */
   modulesOn: ModulesOn;
+  /**
+   * Each Module that is on, whether it is locked (read-only) and whether a Lock
+   * waits: Core's facts, nothing about why (spec #1552).
+   */
+  moduleLocks: ModuleLockFact[];
   /** What the caller may do in this Church, finished, for the browser to ask. */
   rules: PermissionRules;
 }

@@ -174,6 +174,7 @@ interface PersonaInput {
   hasVolunteerMembership?: boolean;
   isResolving?: boolean;
   schedulingOff?: boolean;
+  seesBills?: boolean;
 }
 
 function asPersona({
@@ -182,6 +183,7 @@ function asPersona({
   hasVolunteerMembership = false,
   isResolving = false,
   schedulingOff = false,
+  seesBills = false,
 }: PersonaInput = {}) {
   mockedUseCallerCapabilities.mockReturnValue(
     callerCapabilitiesState({
@@ -190,6 +192,7 @@ function asPersona({
       hasVolunteerMembership,
       isResolving,
       schedulingOff,
+      seesBills,
     }),
   );
 }
@@ -203,6 +206,8 @@ const CHURCH_LEADER = [m.nav_ministries(), m.nav_people()];
 const CHURCH_ADMIN = [m.nav_church_identity(), ...CHURCH_LEADER];
 // The Owner and Admins only, and last in Igreja.
 const MODULES = m.nav_modules();
+// The Owner and Finance only, just before Módulos.
+const BILLING = m.nav_billing();
 const ADMIN_MANAGE = [
   m.nav_event_templates(),
   m.nav_cycles(),
@@ -303,6 +308,22 @@ const PERSONAS: {
       ...under([MODULE, MANAGEMENT], ADMIN_MANAGE),
     ],
     headings: HEADINGS,
+  },
+  {
+    name: 'Owner',
+    persona: { isChurchAdmin: true, seesBills: true },
+    outline: [
+      HOME,
+      ...under([CHURCH], [...CHURCH_ADMIN, BILLING, MODULES]),
+      ...under([MODULE], ADMIN_MANAGE),
+    ],
+    headings: [CHURCH, MODULE],
+  },
+  {
+    name: 'Finance only',
+    persona: { seesBills: true },
+    outline: [HOME, ...under([CHURCH], [BILLING])],
+    headings: [CHURCH],
   },
 ];
 

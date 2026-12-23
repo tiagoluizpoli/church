@@ -75,7 +75,9 @@ describe('useCallerCapabilities', () => {
   it('exposes the server projection once resolved', async () => {
     mockedGetCallerCapabilities.mockResolvedValue({
       churchId: CHURCH_ID,
+      memberId: 'member-1',
       modulesOn: ['scheduling'],
+      moduleLocks: [],
       rules: { version: 1, scopeId: CHURCH_ID, held: [], own: [] },
     });
 
@@ -89,6 +91,7 @@ describe('useCallerCapabilities', () => {
       access: expect.any(RulesAccess),
       rulesKey: expect.any(String),
       modulesOn: ['scheduling'],
+      memberId: 'member-1',
     });
   });
 

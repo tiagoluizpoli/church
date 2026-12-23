@@ -1,3 +1,4 @@
+-- rollback-incompatible: two tightened checks the previous application can violate: cancelling an automatic turn-off breaks church_module_off_waiting_check, and turning a locked Module off breaks church_module_lock_check.
 CREATE TYPE "public"."module_turn_off_kind" AS ENUM('requested', 'automatic');--> statement-breakpoint
 ALTER TABLE "church_module" DROP CONSTRAINT "church_module_off_waiting_check";--> statement-breakpoint
 ALTER TABLE "church_module" ADD COLUMN "off_kind" "module_turn_off_kind" DEFAULT 'requested' NOT NULL;--> statement-breakpoint

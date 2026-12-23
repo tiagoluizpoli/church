@@ -99,8 +99,9 @@ export class SchedulingCalendarChange implements ICalendarChange {
    * Under the Lock nothing new is started (spec #1552): read here, inside
    * Open's transaction, because the input carries no Module state. Open's
    * advisory lock does not exclude the Lock's Church row lock, so an Open
-   * already past this guard finishes. Off, it opens. No staffing row records its origin, so none can be proven
-   * provisional: a Draft that already holds any is refused untouched.
+   * already past this guard finishes. With Scheduling off, it opens.
+   * No staffing row records its origin, so none can be proven provisional:
+   * a Draft that already holds any is refused untouched.
    */
   async guardOpen({
     churchId,

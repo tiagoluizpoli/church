@@ -13,6 +13,7 @@ import {
 } from 'vitest';
 import { createFastify } from '@/main/fastify/setup';
 import { Assignment } from '@/modules/scheduling/domain/entities/assignment';
+import { AssignmentAudit } from '@/modules/scheduling/domain/entities/assignment-audit';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -644,6 +645,40 @@ describe('Assign routes', () => {
     expect(denied.json()).toEqual({
       error: 'FORBIDDEN',
       message: m.error_forbidden(),
+    });
+  });
+
+  it('GET /api/v1/assign/cycles/:id/audit (auditPanel on) answers a null actor for one who deleted their account', async () => {
+    const occurredAt = parseInstant({ value: '2026-02-01T00:00:00.000Z' });
+    assignmentManager.listAuditLogForCycle.mockResolvedValue([
+      new AssignmentAudit({
+        props: {
+          churchId: '11111111-1111-4111-8111-111111111111',
+          assignmentId: 'a1',
+          actorId: null,
+          action: 'created',
+          occurredAt,
+        },
+        id: 'aud1',
+      }),
+    ]);
+
+    const response = await parkedOnApp.inject({
+      method: 'GET',
+      url: '/api/v1/assign/cycles/11111111-1111-1111-8111-111111111111/audit?ministryId=22222222-2222-2222-8222-222222222222',
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      items: [
+        {
+          id: 'aud1',
+          assignmentId: 'a1',
+          actorId: null,
+          action: 'created',
+          timestamp: '2026-02-01T00:00:00.000Z',
+        },
+      ],
     });
   });
 

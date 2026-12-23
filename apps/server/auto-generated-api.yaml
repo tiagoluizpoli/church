@@ -23192,6 +23192,7 @@ paths:
                                           shiftId:
                                             type: string
                                           volunteerId:
+                                            nullable: true
                                             type: string
                                           roleId:
                                             type: string
@@ -23495,6 +23496,7 @@ paths:
                         assignmentId:
                           type: string
                         actorId:
+                          nullable: true
                           type: string
                         action:
                           type: string
@@ -24717,6 +24719,7 @@ paths:
                       shiftId:
                         type: string
                       volunteerId:
+                        nullable: true
                         type: string
                       roleId:
                         type: string
@@ -25104,6 +25107,7 @@ paths:
                   shiftId:
                     type: string
                   volunteerId:
+                    nullable: true
                     type: string
                   roleId:
                     type: string
@@ -25301,6 +25305,7 @@ paths:
                   shiftId:
                     type: string
                   volunteerId:
+                    nullable: true
                     type: string
                   roleId:
                     type: string
@@ -25898,6 +25903,10 @@ paths:
                                                               type: string
                                                             role:
                                                               type: string
+                                                            deletedAccount:
+                                                              type: boolean
+                                                              enum:
+                                                                - true
                                                           required:
                                                             - name
                                                             - role
@@ -25994,6 +26003,10 @@ paths:
                                                   type: string
                                                 role:
                                                   type: string
+                                                deletedAccount:
+                                                  type: boolean
+                                                  enum:
+                                                    - true
                                               required:
                                                 - name
                                                 - role
@@ -27440,6 +27453,7 @@ paths:
                                 churchTimezone:
                                   type: string
                                 inviterName:
+                                  nullable: true
                                   type: string
                                 ministryAccessLevel:
                                   type: string
@@ -30537,8 +30551,10 @@ paths:
                           type: object
                           properties:
                             id:
+                              nullable: true
                               type: string
                             name:
+                              nullable: true
                               type: string
                           required:
                             - id
@@ -30572,8 +30588,10 @@ paths:
                               type: object
                               properties:
                                 id:
+                                  nullable: true
                                   type: string
                                 name:
+                                  nullable: true
                                   type: string
                               required:
                                 - id
@@ -30889,8 +30907,10 @@ paths:
                     type: object
                     properties:
                       id:
+                        nullable: true
                         type: string
                       name:
+                        nullable: true
                         type: string
                     required:
                       - id
@@ -30926,8 +30946,10 @@ paths:
                         type: object
                         properties:
                           id:
+                            nullable: true
                             type: string
                           name:
+                            nullable: true
                             type: string
                         required:
                           - id
@@ -34820,6 +34842,7 @@ paths:
                               items:
                                 type: string
                             inviterName:
+                              nullable: true
                               type: string
                             expiresAt:
                               type: string
@@ -34863,6 +34886,7 @@ paths:
                       churchTimeZone:
                         type: string
                       inviterName:
+                        nullable: true
                         type: string
                       ministryName:
                         type: string
@@ -35718,6 +35742,340 @@ paths:
                       - error
                       - message
                     additionalProperties: {}
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "429":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - RATE_LIMITED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+  /api/v1/account/deletion:
+    get:
+      operationId: getAccountDeletion
+      summary: Read what deleting my account does
+      tags:
+        - account
+      description: "What deleting the caller's account would do in each of their
+        Churches, and what stops it now: a Church they own, the Platform
+        Operator's account, or a Module's refusal."
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  refusals:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        module:
+                          type: string
+                        reason:
+                          type: string
+                        churchId:
+                          nullable: true
+                          type: string
+                        churchName:
+                          nullable: true
+                          type: string
+                      required:
+                        - module
+                        - reason
+                        - churchId
+                        - churchName
+                      additionalProperties: false
+                  churches:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        churchId:
+                          type: string
+                        churchName:
+                          type: string
+                        timezone:
+                          type: string
+                        endedMinistries:
+                          type: array
+                          items:
+                            type: string
+                        leaderlessMinistries:
+                          type: array
+                          items:
+                            type: string
+                        withdrawnAssignments:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              assignmentId:
+                                type: string
+                              eventName:
+                                type: string
+                              shiftStart:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              roleName:
+                                type: string
+                            required:
+                              - assignmentId
+                              - eventName
+                              - shiftStart
+                              - roleName
+                            additionalProperties: false
+                      required:
+                        - churchId
+                        - churchName
+                        - timezone
+                        - endedMinistries
+                        - leaderlessMinistries
+                        - withdrawnAssignments
+                      additionalProperties: false
+                  privacyEmail:
+                    type: string
+                required:
+                  - refusals
+                  - churches
+                  - privacyEmail
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - UNAUTHORIZED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+    post:
+      operationId: deleteAccount
+      summary: Delete my account
+      tags:
+        - account
+      description: Deletes the caller's account after checking their password.
+        Refused, naming the Churches, while they own one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+                  minLength: 8
+              required:
+                - password
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      kind:
+                        type: string
+                        enum:
+                          - deleted
+                    required:
+                      - kind
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      kind:
+                        type: string
+                        enum:
+                          - password-mismatch
+                    required:
+                      - kind
+                    additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - UNAUTHORIZED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - FORBIDDEN
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACCOUNT_DELETION_REFUSED
+                      message:
+                        type: string
+                      refusals:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            module:
+                              type: string
+                            reason:
+                              type: string
+                            churchId:
+                              nullable: true
+                              type: string
+                            churchName:
+                              nullable: true
+                              type: string
+                          required:
+                            - module
+                            - reason
+                            - churchId
+                            - churchName
+                          additionalProperties: false
+                    required:
+                      - error
+                      - message
+                      - refusals
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACCOUNT_DELETION_TRY_AGAIN
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
         "422":
           description: Default Response
           content:
@@ -36742,6 +37100,7 @@ paths:
                                 churchTimezone:
                                   type: string
                                 inviterName:
+                                  nullable: true
                                   type: string
                                 ministryAccessLevel:
                                   type: string
@@ -39472,6 +39831,7 @@ paths:
                             type: object
                             properties:
                               name:
+                                nullable: true
                                 type: string
                               isYou:
                                 type: boolean
@@ -39800,6 +40160,7 @@ paths:
                               cancelled:
                                 type: boolean
                               volunteerDisplayName:
+                                nullable: true
                                 type: string
                               isYou:
                                 type: boolean
@@ -41510,6 +41871,7 @@ paths:
                               assignmentId:
                                 type: string
                               volunteerName:
+                                nullable: true
                                 type: string
                               eventTitle:
                                 type: string
@@ -41540,6 +41902,7 @@ paths:
                                 type: object
                                 properties:
                                   name:
+                                    nullable: true
                                     type: string
                                   isMine:
                                     type: boolean
@@ -41776,8 +42139,10 @@ paths:
                     format: date-time
                     pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                   coveredBy:
+                    nullable: true
                     type: string
                   resolvedBy:
+                    nullable: true
                     type: string
                   resolvedAt:
                     type: string

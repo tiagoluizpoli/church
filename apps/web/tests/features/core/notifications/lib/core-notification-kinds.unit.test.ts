@@ -1,3 +1,4 @@
+import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -218,5 +219,40 @@ describe('the Igreja category', () => {
 
     expect(church.label()).toBe('Igreja');
     expect(church.tone).toBe('church');
+  });
+});
+
+describe('the Ministry invitation from a sender who deleted their account', () => {
+  it('names the sender Conta excluída in its title and summary', () => {
+    const item = {
+      id: '11111111-1111-4111-8111-111111111111',
+      kind: 'ministry_invitation',
+      category: 'ministries',
+      createdAt: '2026-12-20T12:00:00.000Z',
+      data: {
+        ministryInvitationId: '51000000-0000-4000-8000-000000000001',
+        ministryId: '22222222-2222-4222-8222-222222222222',
+        ministryName: 'Kids',
+        churchName: 'Igreja Graça',
+        churchLogoUrl: null,
+        churchAccent: null,
+        churchTimezone: 'America/Sao_Paulo',
+        inviterName: null,
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Recepção'],
+        expiresAt: '2026-12-31T12:00:00.000Z',
+      },
+    } as GetNotifications200ItemsItem;
+
+    const { title, summary } = renderNotification({ item, catalog });
+    const names = {
+      inviterName: m.person_deleted_account(),
+      ministryName: 'Kids',
+      churchName: 'Igreja Graça',
+    };
+
+    expect(title).toBe(m.email_invitation_serve_title(names));
+    expect(summary).toBe(m.email_invitation_serve_body_inviter(names));
+    expect(`${title} ${summary}`).not.toContain('null');
   });
 });

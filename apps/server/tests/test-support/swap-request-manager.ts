@@ -1,4 +1,5 @@
 import { appConfig } from '@church/app-config';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
@@ -48,6 +49,7 @@ export function buildDrizzleSwapRequestManager({
       schemas: schedulingNotificationRequestDataSchemas,
       churchIdentity: nullChurchIdentity,
       outboxRepository,
+      namedFields: notificationNamedFields,
     });
   return new DbSwapRequestManager({
     swapRequestRepo: new DrizzleSwapRequestRepository({ db }),

@@ -22,20 +22,23 @@ export interface CreateAssignmentAuditInput {
   correlationId?: string;
 }
 
-/** Enriched audit entry returned by listByEvent (with joined display fields). */
+/**
+ * Enriched audit entry returned by listByEvent (with joined display fields).
+ * A Person who deleted their account leaves the id and name null (spec #1545).
+ */
 export interface AssignmentAuditLogEntry {
   id: string;
   assignmentId: string;
-  volunteerId: string;
-  volunteerName: string;
+  volunteerId: string | null;
+  volunteerName: string | null;
   eventTimeBlockId: string;
   eventTimeBlockLabel: string;
   roleId: string;
   roleName: string;
   action: AssignmentAuditAction;
   reason: string | null;
-  actorId: string;
-  actorName: string;
+  actorId: string | null;
+  actorName: string | null;
   timestamp: Date;
 }
 

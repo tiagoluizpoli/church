@@ -73,6 +73,13 @@ export interface CycleBuilderAssignmentDetails {
   membership?: AssigneeMembership;
 }
 
+export interface AssignmentDetailsOfInput {
+  /** Null: the Person who held the place deleted their account. */
+  volunteerId: string | null;
+  volunteerNames: Map<string, string>;
+  volunteerMemberships: Map<string, AssigneeMembership>;
+}
+
 export interface PeopleNeededShift {
   requirements: CycleBuilderRequirementSummary[];
 }

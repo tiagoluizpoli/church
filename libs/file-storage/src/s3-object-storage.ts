@@ -2,12 +2,14 @@ import {
   DeleteObjectCommand,
   GetObjectCommand,
   HeadObjectCommand,
+  ListObjectsV2Command,
   NoSuchKey,
   NotFound,
   PutObjectCommand,
   type S3Client,
 } from '@aws-sdk/client-s3';
 import type {
+  ListObjectsInput,
   ObjectKeyInput,
   ObjectStorage,
   PutObjectInput,
@@ -67,6 +69,28 @@ export class S3ObjectStorage implements ObjectStorage {
       if (error instanceof NotFound) return false;
       throw error;
     }
+  }
+
+  async list({ prefix }: ListObjectsInput): Promise<string[]> {
+    const keys: string[] = [];
+    let continuationToken: string | undefined;
+    do {
+      const page = await this.client.send(
+        new ListObjectsV2Command({
+          Bucket: this.bucket,
+          Prefix: prefix,
+          ContinuationToken: continuationToken,
+        }),
+      );
+      for (const { Key } of page.Contents ?? []) {
+        if (Key) keys.push(Key);
+      }
+      continuationToken = page.IsTruncated
+        ? page.NextContinuationToken
+        : undefined;
+    } while (continuationToken);
+    // S3 lists in UTF-8 binary order; sorted here so every host answers alike.
+    return keys.sort();
   }
 
   publicUrl(input: ObjectKeyInput): string {

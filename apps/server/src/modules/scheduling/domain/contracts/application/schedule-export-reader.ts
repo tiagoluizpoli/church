@@ -40,10 +40,16 @@ export interface ReadScheduleExportInput {
 /** How people's names read: as registered, or first and last word. */
 export type ScheduleExportNames = 'full' | 'short';
 
-/** A person serving, or an empty spot (`name: null`, drafts only). */
+/**
+ * A person serving, or an empty spot (`name: null`, drafts only). With
+ * `deletedAccount` the spot is filled by a Person who deleted their account
+ * (spec #1545): no name, read "Conta excluída".
+ */
 export interface ScheduleExportPerson {
   name: string | null;
   role: string;
+  /** Present only for a Person who deleted their account. */
+  deletedAccount?: true;
 }
 
 export interface ScheduleExportSector {

@@ -32,9 +32,10 @@ export const assignment = pgTable(
     shiftId: uuid('shift_id')
       .notNull()
       .references(() => shift.id, { onDelete: 'cascade' }),
-    volunteerId: uuid('volunteer_id')
-      .notNull()
-      .references(() => volunteer.id, { onDelete: 'restrict' }),
+    /** Empty once the Volunteer's Person deletes their account (spec #1545): the row stays. */
+    volunteerId: uuid('volunteer_id').references(() => volunteer.id, {
+      onDelete: 'restrict',
+    }),
     roleId: uuid('role_id')
       .notNull()
       .references(() => role.id, { onDelete: 'cascade' }),
@@ -106,9 +107,12 @@ export const assignmentAudit = pgTable('assignment_audit', {
     .references(() => church.id, { onDelete: 'cascade' }),
   /** No foreign key: the audit outlives a hard-deleted Assignment it names. */
   assignmentId: uuid('assignment_id').notNull(),
-  actorId: text('actor_id')
-    .notNull()
-    .references(() => user.id, { onDelete: 'restrict' }),
+  /** Empty once the actor deletes their account (spec #1545). */
+  actorId: text('actor_id').references(() => user.id, {
+    onDelete: 'restrict',
+  }),
+  /** The actor's name, written only by their Account deletion and kept for a year. */
+  actorName: text('actor_name'),
   action: auditActionEnum('action').notNull(),
   reason: text('reason'),
   /**

@@ -49,6 +49,7 @@ import type { InvitationListAccess } from '../../domain/permissions/core-access'
 import { projectInvitationEmailDelivery } from '../../domain/services/invitations/invitation-email-delivery';
 import type {
   ChurchStatus,
+  ClosureAudit,
   ClosuresInput,
   CountScopeInput,
   DecorateInput,
@@ -414,10 +415,7 @@ export class DrizzleInvitationListRepository
   }: ClosuresInput): Promise<Map<string, InvitationClosure>> {
     const closed = rows.filter((row) => row.closureFacts.status !== 'pending');
     const ministryClosed = closed.filter((row) => row.kind === 'ministry');
-    const audits = new Map<
-      string,
-      { actorId: string; at: Date; reason: string | null }
-    >();
+    const audits = new Map<string, ClosureAudit>();
     if (ministryClosed.length > 0) {
       const auditRows = await getClient({ db: this.db })
         .select({
@@ -458,7 +456,7 @@ export class DrizzleInvitationListRepository
     const actorIds = new Set<string>();
     for (const row of closed) {
       const audit = row.kind === 'ministry' ? audits.get(row.id) : undefined;
-      const id = audit?.actorId ?? row.closureFacts.actorId;
+      const id = audit ? audit.actorId : row.closureFacts.actorId;
       if (id) actorIds.add(id);
     }
     const names = new Map<string, string>();
@@ -474,12 +472,20 @@ export class DrizzleInvitationListRepository
     const result = new Map<string, InvitationClosure>();
     for (const row of closed) {
       const audit = row.kind === 'ministry' ? audits.get(row.id) : undefined;
-      const actorId = audit?.actorId ?? row.closureFacts.actorId;
+      // The audit row is the word when it exists: never another user's stamp.
+      const actorId = audit ? audit.actorId : row.closureFacts.actorId;
       const at = audit?.at ?? row.closureFacts.at;
       const actorName = actorId ? names.get(actorId) : undefined;
+      // An audit row always named its actor: an empty one is a Person who
+      // deleted their account (spec #1545).
+      const deletedActor = audit !== undefined && actorId === null;
       result.set(`${row.kind}:${row.id}`, {
         actor:
-          actorId && actorName ? { id: actorId, name: actorName } : undefined,
+          actorId && actorName
+            ? { id: actorId, name: actorName }
+            : deletedActor
+              ? { id: null, name: null }
+              : undefined,
         at: at ?? undefined,
         reason: audit?.reason ?? row.closureFacts.reason,
       });
@@ -526,8 +532,8 @@ export class DrizzleInvitationListRepository
         churchStatus: sql<string | null>`${churchInvitation.status}`.as(
           'church_status',
         ),
-        inviterId: sql<string>`${inviter.id}`.as('inviter_id'),
-        inviterName: sql<string>`${inviter.name}`.as('inviter_name'),
+        inviterId: sql<string | null>`${inviter.id}`.as('inviter_id'),
+        inviterName: sql<string | null>`${inviter.name}`.as('inviter_name'),
         createdAt: sql<Date>`${ministryInvitation.createdAt}`
           .mapWith(ministryInvitation.createdAt)
           .as('created_at'),
@@ -559,7 +565,8 @@ export class DrizzleInvitationListRepository
       })
       .from(ministryInvitation)
       .innerJoin(ministry, eq(ministry.id, ministryInvitation.ministryId))
-      .innerJoin(inviter, eq(inviter.id, ministryInvitation.inviterId))
+      // Left: an offer whose sender deleted their account stays (spec #1545).
+      .leftJoin(inviter, eq(inviter.id, ministryInvitation.inviterId))
       .leftJoin(invitee, eq(invitee.id, ministryInvitation.inviteeUserId))
       .leftJoin(
         churchInvitation,
@@ -616,8 +623,8 @@ export class DrizzleInvitationListRepository
           'offered_access_role',
         ),
         churchStatus: sql<string | null>`NULL::text`.as('church_status'),
-        inviterId: sql<string>`${inviter.id}`.as('inviter_id'),
-        inviterName: sql<string>`${inviter.name}`.as('inviter_name'),
+        inviterId: sql<string | null>`${inviter.id}`.as('inviter_id'),
+        inviterName: sql<string | null>`${inviter.name}`.as('inviter_name'),
         createdAt: sql<Date>`${churchInvitation.createdAt}`
           .mapWith(churchInvitation.createdAt)
           .as('created_at'),
@@ -645,7 +652,8 @@ export class DrizzleInvitationListRepository
         }),
       })
       .from(churchInvitation)
-      .innerJoin(inviter, eq(inviter.id, churchInvitation.inviterId))
+      // Left: a grant whose sender deleted their account stays (spec #1545).
+      .leftJoin(inviter, eq(inviter.id, churchInvitation.inviterId))
       .where(
         and(
           wantsChurchRows ? undefined : sql`false`,

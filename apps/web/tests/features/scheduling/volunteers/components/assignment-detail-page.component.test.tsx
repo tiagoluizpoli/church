@@ -113,6 +113,32 @@ describe('AssignmentDetailPage', () => {
     expect(screen.getByText('Joao P.')).not.toHaveAttribute('aria-current');
   });
 
+  it('seats a teammate who deleted their account as Conta excluída, muted, not open', async () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const [group] = DETAIL.roster;
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      roster: [
+        {
+          ...group,
+          people: [
+            { name: 'Maria L.', isYou: true },
+            { name: null, isYou: false },
+          ],
+        },
+      ],
+    });
+    renderPage();
+
+    const name = await screen.findByText('Conta excluída');
+    expect(name).toHaveClass('text-muted-foreground');
+    expect(name.closest('a')).toBeNull();
+    expect(screen.queryByText('Joao P.')).toBeNull();
+    // The same one open spot: the deleted account's place stays filled.
+    expect(screen.getByText('1 vaga em aberto')).toBeInTheDocument();
+    expect(screen.queryByText('2 vagas em aberto')).toBeNull();
+  });
+
   it('counts several open spots once and lists a group with nobody yet', async () => {
     api.getAssignmentDetail.mockResolvedValue({
       ...DETAIL,

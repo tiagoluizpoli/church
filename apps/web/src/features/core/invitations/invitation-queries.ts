@@ -4,6 +4,7 @@ import {
   useQuery,
 } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
+import { addresseeOf } from './components/invitation-parts';
 import type {
   ChurchKeyInput,
   InvitationKeyInput,
@@ -78,7 +79,10 @@ export function useInvitationBreadcrumbs({
     { segment: invitationKind, label: null },
     {
       segment: invitationId,
-      label: invitation.isError ? null : (invitation.data?.email ?? null),
+      label:
+        invitation.isError || !invitation.data
+          ? null
+          : addresseeOf(invitation.data),
     },
   ];
 }

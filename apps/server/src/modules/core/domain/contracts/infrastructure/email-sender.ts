@@ -108,6 +108,17 @@ export interface PasswordResetEmail {
   linkLifetime: EmailDuration;
 }
 
+/**
+ * The last email of an Account deletion, sent directly after the commit as
+ * the password reset is, so the address is stored nowhere (spec #1545).
+ */
+export interface AccountDeletedEmail {
+  kind: 'auth.account-deleted';
+  to: string;
+  /** Where a person writes about their data. */
+  privacyEmail: string;
+}
+
 /** A pending Ministry half retained by an admin Church offer, as its T1 names it. */
 export interface ChurchOfferMinistryFacts {
   ministryName: string;
@@ -274,6 +285,7 @@ export type CoreEmailPayload =
   | MinistryInvitationEmail
   | VerificationCodeEmail
   | PasswordResetEmail
+  | AccountDeletedEmail
   | ChurchBootstrapInvitationEmail
   | TransferMinistryDigestEmail
   | TransferLeaderlessMinistryEmail

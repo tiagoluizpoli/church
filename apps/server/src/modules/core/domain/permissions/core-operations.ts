@@ -140,6 +140,8 @@ export const coreOperations: OperationDeclarations<CorePermission> = {
   declineMinistryInvitation: { noPermission: 'outside-any-church' },
   getVolunteerTransferPreview: { noPermission: 'outside-any-church' },
   confirmVolunteerTransfer: { noPermission: 'outside-any-church' },
+  getAccountDeletion: { noPermission: 'outside-any-church' },
+  deleteAccount: { noPermission: 'outside-any-church' },
 
   getCallerCapabilities: { noPermission: 'own-capabilities' },
 

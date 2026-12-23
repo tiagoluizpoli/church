@@ -26,7 +26,10 @@ import type {
 } from '../../domain/contracts/infrastructure/membership-scheduling.repository';
 import { ACTIVE_ASSIGNMENT_STATUSES } from '../../domain/entities/assignment';
 import type { UpcomingMembershipAssignment } from '../../domain/upcoming-membership-assignments';
-import type { DrizzleMembershipSchedulingRepositoryInput } from './drizzle-membership-scheduling.repository.types';
+import type {
+  CutStartInput,
+  DrizzleMembershipSchedulingRepositoryInput,
+} from './drizzle-membership-scheduling.repository.types';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   TransferredEndPreviewAssignment,
@@ -37,6 +40,11 @@ import {
   withChurchIsolation,
 } from '@/modules/core/infrastructure/repositories/helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+
+/** The start an Assignment's "future" is read from: its event time block's or its Shift's. */
+function cutStart({ cut }: CutStartInput) {
+  return cut === 'shift-start' ? shift.startTime : eventTimeBlock.startTime;
+}
 
 export class DrizzleMembershipSchedulingRepository
   implements MembershipSchedulingRepository
@@ -178,14 +186,15 @@ export class DrizzleMembershipSchedulingRepository
     volunteerId,
     actorId,
     correlationId,
+    reason,
+    cut,
     withdrawnAt,
     tx,
   }: WithdrawTransferredAssignmentsInput): Promise<
     WithdrawnMinistryAssignments[]
   > {
     const db = getClient({ db: this.db, tx });
-    // The cut is the event time block start, not the shift or the event date (§8.4).
-    const reason = `Volunteer Transfer ${correlationId}`;
+    const startsAt = cutStart({ cut });
     // list-order: ids feed the cancellation and the per-Ministry order of first appearance
     const futureAssignments = await db
       .select({
@@ -203,7 +212,7 @@ export class DrizzleMembershipSchedulingRepository
         and(
           eq(assignment.volunteerId, volunteerId),
           inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
-          gt(eventTimeBlock.startTime, withdrawnAt),
+          gt(startsAt, withdrawnAt),
         ),
       );
     const withdrawnAssignmentIds = futureAssignments.map(({ id }) => id);
@@ -302,6 +311,7 @@ export class DrizzleMembershipSchedulingRepository
 
   listTransferredEndPreview({
     volunteerId,
+    cut,
     at,
   }: ListTransferredEndPreviewInput): Promise<
     TransferredEndPreviewAssignment[]
@@ -321,9 +331,14 @@ export class DrizzleMembershipSchedulingRepository
         and(
           eq(assignment.volunteerId, volunteerId),
           inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
-          gt(eventTimeBlock.startTime, at),
+          gt(cutStart({ cut }), at),
         ),
       )
-      .orderBy(asc(eventTimeBlock.startTime), asc(eventTimeBlock.id));
+      .orderBy(
+        asc(eventTimeBlock.startTime),
+        asc(eventTimeBlock.id),
+        asc(shift.startTime),
+        asc(assignment.id),
+      );
   }
 }

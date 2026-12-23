@@ -111,6 +111,8 @@ export const assignmentAudit = pgTable('assignment_audit', {
   actorId: text('actor_id').references(() => user.id, {
     onDelete: 'restrict',
   }),
+  /** The actor's name, written only by their Account deletion and kept for a year. */
+  actorName: text('actor_name'),
   action: auditActionEnum('action').notNull(),
   reason: text('reason'),
   /**

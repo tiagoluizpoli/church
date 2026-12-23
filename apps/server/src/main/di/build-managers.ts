@@ -3,6 +3,7 @@ import {
   InboxNotificationManager,
   OutboxDrainer,
 } from '@lunalabs/notifications';
+import { buildAccountDeletionShares } from './account-deletion-shares';
 import { buildChurchNotifier } from './build-church-notifier';
 import type { BuildManagersInput, Managers } from './build-managers.types';
 import { buildNotificationKinds } from './build-notification-kinds';
@@ -14,6 +15,7 @@ import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/
 import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
+import { DbAccountDeletionManager } from '@/modules/core/application/db-account-deletion-manager';
 import { DbActiveChurchSelectionManager } from '@/modules/core/application/db-active-church-selection-manager';
 import { DbChurchAccessManager } from '@/modules/core/application/db-church-access-manager';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
@@ -45,6 +47,7 @@ import { UndoWindows } from '@/modules/core/application/undo-windows';
 import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
 import { coreGrantedChurchRoles } from '@/modules/core/domain/permissions/core-permissions';
 import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { ConsoleAccountDeletionLog } from '@/modules/core/infrastructure/services/console-account-deletion-log';
 import { ConsoleRedemptionFailureLog } from '@/modules/core/infrastructure/services/console-redemption-failure-log';
 import {
   AssignmentFactsReader,
@@ -132,6 +135,8 @@ export function buildManagers({
     platformSettingsRepository,
     ministryMembershipRepository,
     membershipSchedulingRepository,
+    accountDeletionRepository,
+    schedulingAccountDeletionRepository,
     schedulingMinistryRepository,
     priceTableRepository,
     memberCountRepository,
@@ -707,6 +712,28 @@ export function buildManagers({
       notifications: coreNotifications,
       config,
     });
+  const accountDeletionShares =
+    overrides.accountDeletionShares ??
+    buildAccountDeletionShares({
+      accountDeletionRepository,
+      cycleRepository,
+      ministryParticipationRepository,
+      membershipSchedulingRepository,
+      schedulingAccountDeletionRepository,
+    });
+  const accountDeletionManager =
+    overrides.accountDeletionManager ??
+    new DbAccountDeletionManager({
+      unitOfWork,
+      repository: accountDeletionRepository,
+      churchAccessRepository,
+      ownershipTransferManager,
+      shares: accountDeletionShares,
+      identityGateway: redemptionIdentityGateway,
+      emailSender,
+      deletionLog: new ConsoleAccountDeletionLog(),
+      config,
+    });
   const switchableModules = SWITCHABLE_MODULES;
   const churchModuleManager =
     overrides.churchModuleManager ??
@@ -809,6 +836,8 @@ export function buildManagers({
     invitationVerificationCodeManager,
     redemptionManager,
     volunteerTransferManager,
+    accountDeletionShares,
+    accountDeletionManager,
     outboxDrainer,
     elapsedCycleResolver,
     undoWindows,

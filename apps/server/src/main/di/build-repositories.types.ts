@@ -49,6 +49,8 @@ export type Repositories = Pick<
   | 'platformSettingsRepository'
   | 'ministryMembershipRepository'
   | 'membershipSchedulingRepository'
+  | 'accountDeletionRepository'
+  | 'schedulingAccountDeletionRepository'
   | 'schedulingMinistryRepository'
   | 'priceTableRepository'
   | 'moduleTrialRepository'

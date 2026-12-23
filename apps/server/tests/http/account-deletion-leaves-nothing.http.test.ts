@@ -1,0 +1,195 @@
+import { churchModule, user } from '@church/db';
+import { setTestClock } from '@lunalabs/time';
+import { eq, sql } from 'drizzle-orm';
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { PERSON_DATA_DECLARATIONS } from '@/main/di/person-data';
+import type { PersonDataMark } from '@/modules/core/domain/person-data/person-data-declaration';
+import { readCatalog } from '@/tests/integration/person-data-check';
+import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import {
+  type AccountDeletionApp,
+  requestDeletion,
+  signIn,
+  startAccountDeletionApp,
+} from '@/tests/test-support/account-deletion-app';
+import {
+  DELETION_NOW,
+  type DeletablePerson,
+  seedDeletablePerson,
+} from '@/tests/test-support/account-deletion-person';
+
+/**
+ * Test 2 (spec #1545): one person fills every marked column, deletes their
+ * account over HTTP, and a search of every column of every table finds only
+ * the names in the logs and the columns marked "stays". Other people's
+ * Notifications that name them are ticket 5's (#1777), which adds them here.
+ */
+
+type Marks = Map<string, PersonDataMark>;
+
+/** Each column's own mark, or its table's for a column it does not list. */
+function readMarks(): { columns: Marks; tables: Marks } {
+  const columns: Marks = new Map();
+  const tables: Marks = new Map();
+  for (const declaration of PERSON_DATA_DECLARATIONS) {
+    for (const { table, mark, columns: marked } of declaration.tables) {
+      tables.set(table, mark);
+      for (const [columnMark, names] of Object.entries(marked ?? {})) {
+        for (const column of names) {
+          columns.set(`${table}.${column}`, columnMark as PersonDataMark);
+        }
+      }
+    }
+  }
+  return { columns, tables };
+}
+
+const { columns: columnMarks, tables: tableMarks } = readMarks();
+const isLogName = (key: string) =>
+  columnMarks.get(key) === 'log' && key.endsWith('_name');
+
+// A type, not an interface: db.execute rows must be a Record.
+type Count = { count: number };
+
+const quoted = (name: string) => sql.identifier(name);
+const patterns = (values: readonly string[]) =>
+  sql`array[${sql.join(
+    values.map((value) => sql`${`%${value}%`}`),
+    sql`, `,
+  )}]::text[]`;
+
+/**
+ * Before the deletion, every column marked anonymise or log (but the names a
+ * deletion writes) holds her name, email or an ID of hers; every column marked
+ * delete is filled in a row of hers (a role or a token holds none of them);
+ * and every table marked delete has such a row. So the test cannot pass by
+ * being empty, nor on someone else's values.
+ */
+async function findUnfilled(person: DeletablePerson): Promise<string[]> {
+  const unfilled: string[] = [];
+  const own = patterns(person.ownRowMarkers);
+  for (const [key, mark] of columnMarks) {
+    if (mark === 'stays' || isLogName(key)) continue;
+    const [table = '', column = ''] = key.split('.');
+    const holder =
+      mark === 'delete'
+        ? sql.raw('whole_row::text')
+        : sql`${quoted(column)}::text`;
+    const { rows } = await testDb.execute<Count>(sql`
+      select count(*)::int as count from ${quoted(table)} as whole_row
+      where ${quoted(column)} is not null and ${holder} ilike any(${own})`);
+    if ((rows[0]?.count ?? 0) === 0) unfilled.push(key);
+  }
+  for (const [table, mark] of tableMarks) {
+    if (mark !== 'delete') continue;
+    const { rows } = await testDb.execute<Count>(sql`
+      select count(*)::int as count from ${quoted(table)} as whole_row
+      where whole_row::text ilike any(${own})`);
+    if ((rows[0]?.count ?? 0) === 0) unfilled.push(table);
+  }
+  return unfilled;
+}
+
+/** The log names, written by the deletion and nowhere before it. */
+async function findUnwrittenLogNames(
+  person: DeletablePerson,
+): Promise<string[]> {
+  const unwritten: string[] = [];
+  for (const key of columnMarks.keys()) {
+    if (!isLogName(key)) continue;
+    const [table = '', column = ''] = key.split('.');
+    const { rows } = await testDb.execute<Count>(sql`
+      select count(*)::int as count from ${quoted(table)}
+      where ${quoted(column)} = ${person.name}`);
+    if ((rows[0]?.count ?? 0) === 0) unwritten.push(key);
+  }
+  return unwritten;
+}
+
+interface Found {
+  /** Where she can still be found and must not be. */
+  leftovers: string[];
+  /** Where she can still be found, as the "stays" mark allows (W4). */
+  stays: string[];
+}
+
+/**
+ * Every column of every table, searched for her name, email and IDs. A log
+ * name may still hold her name; a "stays" column may hold anything, and is
+ * listed so the exceptions are visible.
+ */
+async function search(person: DeletablePerson): Promise<Found> {
+  const catalog = await readCatalog({ db: testDb });
+  const found: Found = { leftovers: [], stays: [] };
+  const markers = [...person.markers.keys()];
+  for (const { table, column } of catalog.columns) {
+    const key = `${table}.${column}`;
+    const mark = columnMarks.get(key);
+    const stays =
+      mark === 'stays' || (!mark && tableMarks.get(table) === 'stays');
+    const { rows } = await testDb.execute<{ marker: string }>(sql`
+      select distinct marker from ${quoted(table)},
+        unnest(${sql`array[${sql.join(
+          markers.map((marker) => sql`${marker}`),
+          sql`, `,
+        )}]::text[]`}) as marker
+      where ${quoted(column)}::text ilike '%' || marker || '%'
+      order by marker`);
+    for (const { marker } of rows) {
+      if (isLogName(key) && marker === person.name) continue;
+      const line = `${key}: ${person.markers.get(marker)}`;
+      (stays ? found.stays : found.leftovers).push(line);
+    }
+  }
+  return found;
+}
+
+let server: AccountDeletionApp;
+
+beforeAll(async () => {
+  server = await startAccountDeletionApp();
+});
+
+afterAll(async () => {
+  await server.app.close();
+});
+
+beforeEach(async () => {
+  setTestClock({ instant: DELETION_NOW });
+  await truncateAll();
+});
+
+describe.each([
+  { scheduling: 'on', isOn: true },
+  { scheduling: 'off', isOn: false },
+])('deleting an account with Scheduling $scheduling', ({ isOn }) => {
+  it('leaves only the log names and the "stays" columns', async () => {
+    const person = await seedDeletablePerson();
+    await testDb
+      .update(churchModule)
+      .set({ isOn })
+      .where(
+        sql`${churchModule.churchId} = ${person.churchId} and ${churchModule.module} = 'scheduling'`,
+      );
+    const cookie = await signIn({ app: server.app, email: person.email });
+    await signIn({ app: server.app, email: person.email });
+    expect(await findUnfilled(person)).toEqual([]);
+
+    const response = await requestDeletion({ app: server.app, cookie });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toEqual({ kind: 'deleted' });
+    expect(
+      await testDb.select().from(user).where(eq(user.id, person.userId)),
+    ).toEqual([]);
+    expect(await findUnwrittenLogNames(person)).toEqual([]);
+    expect(await search(person)).toEqual({
+      leftovers: [],
+      stays: [
+        'church_contact.description: name',
+        'church_contact.value: email',
+        'swap_request.reply: name',
+      ],
+    });
+  });
+});

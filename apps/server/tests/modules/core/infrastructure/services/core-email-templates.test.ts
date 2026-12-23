@@ -787,6 +787,42 @@ describe('prepareEmail — password reset (T3)', () => {
   });
 });
 
+describe('prepareEmail — account deleted', () => {
+  const ptBR = { locale: 'pt-BR' } as const;
+  const appName = 'Church';
+  const prepare = () =>
+    prepareEmail({
+      payload: {
+        kind: 'auth.account-deleted',
+        to: 'gone@example.com',
+        privacyEmail: 'privacidade@church.test',
+      },
+      from: 'Church <hi@church.test>',
+      locale: 'pt-BR',
+      appName,
+    });
+
+  it('says the account is gone, what stays, and where to write about the data', () => {
+    const { request } = prepare();
+    const email = 'gone@example.com';
+
+    expect(request.subject).toBe(
+      m.email_account_deleted_subject({ appName }, ptBR),
+    );
+    for (const fact of [
+      m.email_account_deleted_body({ email }, ptBR),
+      m.email_account_deleted_kept({}, ptBR),
+      m.email_account_deleted_privacy(
+        { privacyEmail: 'privacidade@church.test' },
+        ptBR,
+      ),
+      m.email_footer_account_deleted({ email, appName }, ptBR),
+    ]) {
+      expect(request.text).toContain(fact);
+    }
+  });
+});
+
 describe('prepareEmail — typed email durations', () => {
   interface ResetLifetimeInput {
     linkLifetime: EmailDuration;

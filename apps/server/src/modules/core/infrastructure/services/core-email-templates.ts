@@ -6,6 +6,7 @@ import type {
 } from '../../domain/contracts/infrastructure/email-layout';
 import type { CoreEmailPayload } from '../../domain/contracts/infrastructure/email-sender';
 import type {
+  AccountDeletedContentInput,
   EmailTemplates,
   GreetingInput,
   InvitationContentInput,
@@ -32,6 +33,7 @@ import { formatShiftLine } from './email-shift-line';
 export const coreEmailTemplates: EmailTemplates<CoreEmailPayload> = {
   'invitation.verification-code': { content: verificationCodeContent },
   'auth.password-reset': { content: passwordResetContent },
+  'auth.account-deleted': { content: accountDeletedContent },
   'invitation.chained': { content: invitationContent },
   'invitation.church-bootstrap': { content: invitationContent },
   'invitation.ministry': { content: ministryInvitationContent },
@@ -260,6 +262,27 @@ function passwordResetContent({
       url: resetUrl,
     },
     footer: m.email_footer_password_reset({ email, appName }, options),
+  };
+}
+
+/** The last email of an Account deletion; nothing to open. */
+function accountDeletedContent({
+  payload,
+  locale,
+  appName,
+}: AccountDeletedContentInput): EmailContent {
+  const options = { locale };
+  const { to: email, privacyEmail } = payload;
+  return {
+    subject: m.email_account_deleted_subject({ appName }, options),
+    greeting: m.email_greeting_transactional({}, options),
+    heading: m.email_account_deleted_heading({}, options),
+    facts: [
+      m.email_account_deleted_body({ email }, options),
+      m.email_account_deleted_kept({}, options),
+      m.email_account_deleted_privacy({ privacyEmail }, options),
+    ],
+    footer: m.email_footer_account_deleted({ email, appName }, options),
   };
 }
 

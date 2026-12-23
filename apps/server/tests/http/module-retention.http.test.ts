@@ -851,16 +851,6 @@ describe('the warnings (Testing 9)', () => {
   });
 });
 
-/** The marks the warnings set, left out of the comparison. */
-const RETENTION_COLUMNS = [
-  'retention_from',
-  'retention_deletion_on',
-  'retention_first_queued_at',
-  'retention_last_queued_at',
-  'retention_first_warned_at',
-  'retention_last_warned_at',
-];
-
 /** Scheduling's 15 tables, each marked retention delete. */
 const SCHEDULING_TABLES = [
   'assignment',
@@ -1001,18 +991,44 @@ interface DryRunCountsInput {
   slug: string;
 }
 
-describe('this ticket deletes nothing', () => {
-  it('Proof 1: a Church the rule says is due keeps every row through a run', async () => {
+/** The tables holding a person, emptied by a deletion (spec #1555, decision 6). */
+const PERSON_TABLES = [
+  'assignment',
+  'assignment_audit',
+  'assignment_proposal_application',
+  'availability_check',
+  'unavailable_shift',
+  'schedule_last_told',
+  'swap_request',
+];
+
+describe('the deletion once, and the dry run', () => {
+  // Changed on purpose by #1820: until then this proof read "a due Church
+  // keeps every row through a run". Now the due Church is deleted on its day,
+  // and the proof is that it happens once: the next day's run changes no row.
+  it('Proof 1: a due Church is deleted on its day, and a second run the next day changes no row', async () => {
     await bothUsedScheduling();
     await bothWarnedFor20270301();
     expect(await isDueAt(midnight('2028-03-02'))).toBe(true);
-    // From 02/03 the job has nothing to send: outbox and inbox compare too.
-    const before = await everyRow({ columns: RETENTION_COLUMNS });
+    const otherBefore = await schedulingCounts(OTHER_CHURCH);
 
     await runAt(midnight('2028-03-02'));
+
+    const counts = await schedulingCounts(CHURCH);
+    for (const table of PERSON_TABLES) expect(counts[table], table).toBe(0);
+    expect(await schedulingCounts(OTHER_CHURCH)).toEqual(otherBefore);
+    expect(logged).toContain(
+      `[ModuleRetention] deleted scheduling for church ${CHURCH} off since 2027-03-01`,
+    );
+    expect(await dryRunAt(midnight('2028-03-03'))).toContain(
+      'skipped: already-deleted',
+    );
+    // From 03/03 the job has nothing to send: outbox and inbox compare too.
+    const before = await everyRow({});
+
     await runAt(midnight('2028-03-03'));
 
-    expect(await everyRow({ columns: RETENTION_COLUMNS })).toEqual(before);
+    expect(await everyRow({})).toEqual(before);
   });
 
   it('Proof 2: the dry run on a due, a paused, a blocked and a failed-warning Church changes no row', async () => {

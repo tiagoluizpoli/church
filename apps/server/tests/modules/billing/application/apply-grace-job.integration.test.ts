@@ -217,14 +217,14 @@ async function chargedFebruary(chargedAt = '2027-02-01 00:07') {
   });
 }
 
-/** The debt reminder's emails, once the outbox is drained. */
+/** The debt reminder's emails this drain delivers; the fake sender keeps earlier tests' too. */
 async function debtEmailTexts() {
+  const before = app().emailSender.delivered.length;
   const drained = await app().root.outboxDrainer.drainOnce({ limit: 100 });
   expect(drained.failed).toBe(0);
   return app()
-    .emailSender.delivered.filter(
-      ({ payload }) => payload.kind === 'billing.debt-still-owed',
-    )
+    .emailSender.delivered.slice(before)
+    .filter(({ payload }) => payload.kind === 'billing.debt-still-owed')
     .map(({ request }) => request.text);
 }
 

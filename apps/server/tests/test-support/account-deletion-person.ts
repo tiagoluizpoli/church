@@ -102,6 +102,9 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
   const formerVolunteerId = randomUUID();
   const membershipId = randomUUID();
   const formerMembershipId = randomUUID();
+  // Added to Louvor directly and undone: the membership is gone, its ID stays in both logs.
+  const undoneMembershipId = randomUUID();
+  const undoneAddCorrelationId = randomUUID();
 
   await seedAccount({ id: userId, name, email });
   await seedSocialAccount({ userId, marker: userId });
@@ -339,6 +342,11 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
   });
 
   // The logs: as actor, as subject, and her IDs in the details.
+  const undoneAdd = {
+    churchMembershipId: memberId,
+    ministryMembershipId: undoneMembershipId,
+    ministryId: ministry.id,
+  };
   await db.insert(identityAudit).values([
     {
       churchId,
@@ -374,6 +382,27 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
         ],
       },
       correlationId: randomUUID(),
+    },
+    {
+      churchId,
+      actorId: ownerId,
+      subjectId: userId,
+      action: 'ministry_membership_added',
+      details: {
+        ...undoneAdd,
+        accessLevel: 'volunteer',
+        roleIds: [],
+        createdVolunteerProfile: false,
+      },
+      correlationId: undoneAddCorrelationId,
+    },
+    {
+      churchId,
+      actorId: ownerId,
+      subjectId: userId,
+      action: 'ministry_membership_add_undone',
+      details: { ...undoneAdd, removedVolunteerProfile: false },
+      correlationId: undoneAddCorrelationId,
     },
   ]);
   await db.insert(securityLog).values({
@@ -692,6 +721,7 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
       [formerVolunteerId, 'former Volunteer id'],
       [membershipId, 'Ministry Membership id'],
       [formerMembershipId, 'former Ministry Membership id'],
+      [undoneMembershipId, 'undone Ministry Membership id'],
     ]),
     ownRowMarkers: [
       name,

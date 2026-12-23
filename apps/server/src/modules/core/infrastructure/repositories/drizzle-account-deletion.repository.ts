@@ -493,7 +493,11 @@ export class DrizzleAccountDeletionRepository
       .where(eq(user.id, userId));
   }
 
-  /** Every ID of theirs an audit's JSON can hold: Church and Ministry memberships, Volunteer profiles. */
+  /**
+   * Every ID of theirs an audit's JSON can hold: Church and Ministry
+   * memberships, Volunteer profiles. Read before the logs lose their subject,
+   * so a membership already gone (an undone add) is found through its logs.
+   */
   private async listPersonIds({
     db,
     userId,
@@ -512,6 +516,19 @@ export class DrizzleAccountDeletionRepository
         .from(ministryMembership)
         .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
         .where(eq(volunteer.userId, userId)),
+      ...(['churchMembershipId', 'ministryMembershipId'] as const).map((key) =>
+        db
+          .select({
+            id: sql<string>`${identityAudit.details} ->> ${key}`.as('id'),
+          })
+          .from(identityAudit)
+          .where(
+            and(
+              eq(identityAudit.subjectId, userId),
+              sql`${identityAudit.details} ->> ${key} is not null`,
+            ),
+          ),
+      ),
     ).orderBy(sql`id`);
     return rows.map((row) => row.id);
   }

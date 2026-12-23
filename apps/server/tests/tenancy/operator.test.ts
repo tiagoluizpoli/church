@@ -1,5 +1,6 @@
 import {
   invitation,
+  operatorAction,
   organization,
   outboxMessage,
   priceTable,
@@ -11,6 +12,7 @@ import { count, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PLATFORM_OPERATOR_EMAIL } from '@/scripts/ensure-platform-operator';
 import { runOperatorCommand } from '@/scripts/operator';
+import { buildOperatorBilling } from '@/scripts/operator-billing';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import {
   buildModuleChurches,
@@ -31,10 +33,26 @@ const PROVISION = [
   'first-church',
   '--admin-email',
   'admin@first-church.test',
+  '--reason',
+  'Test: provision a Church',
 ];
+
+/** A reason one character too long. */
+const LONG_REASON = 'x'.repeat(501);
+
+/** Planted inside the change, after its Operator Action: queueing a Notification fails. */
+const billingThatFailsToQueue = buildOperatorBilling({
+  db: testDb,
+  churchIdentity: {
+    snapshot: async () => {
+      throw new Error('Planted: the Notification cannot be queued.');
+    },
+  },
+});
 
 interface RunInput {
   argv: string[];
+  billing?: typeof operatorBilling;
   runtimeEnvironment?: string;
   // The database and role the connection reports; church_<runtimeEnvironment> by default.
   connectedAs?: string;
@@ -42,12 +60,13 @@ interface RunInput {
 
 function run({
   argv,
+  billing = operatorBilling,
   runtimeEnvironment = 'staging',
   connectedAs = `church_${runtimeEnvironment}`,
 }: RunInput) {
   return runOperatorCommand({
     db: testDb,
-    billing: operatorBilling,
+    billing,
     argv,
     connected: {
       environment: runtimeEnvironment,
@@ -63,6 +82,20 @@ async function countRows() {
   return { users: users?.value, churches: churches?.value };
 }
 
+const operatorActions = () => testDb.select().from(operatorAction);
+
+const setupIdentity = () =>
+  run({ argv: ['setup-identity', '--environment', 'staging'] });
+
+/** The Platform Operator's User id, once setup-identity has run. */
+async function operatorId(): Promise<string> {
+  const [row] = await testDb
+    .select({ id: user.id })
+    .from(user)
+    .where(eq(user.email, PLATFORM_OPERATOR_EMAIL));
+  return row?.id ?? '';
+}
+
 describe('operator commands', () => {
   beforeEach(async () => {
     await truncateAll();
@@ -74,6 +107,7 @@ describe('operator commands', () => {
 
     const rows = await testDb.select().from(user);
     expect(rows.map((row) => row.email)).toEqual([PLATFORM_OPERATOR_EMAIL]);
+    expect(await operatorActions()).toEqual([]);
   });
 
   it('provisions a Church with a pending first ChurchAdmin invitation', async () => {
@@ -90,6 +124,67 @@ describe('operator commands', () => {
       offeredAccessRole: 'admin',
       status: 'pending',
     });
+  });
+
+  it('provision-church writes one Operator Action, its reason trimmed', async () => {
+    await setupIdentity();
+
+    const result = await run({
+      argv: [...PROVISION.slice(0, -1), '  Test: provision a Church  '],
+    });
+
+    expect(await operatorActions()).toEqual([
+      {
+        id: expect.any(String),
+        at: expect.any(Date),
+        operatorId: await operatorId(),
+        churchId: result?.church.id,
+        churchName: 'First Church',
+        kind: 'church_provisioned',
+        reason: 'Test: provision a Church',
+        before: {},
+        after: {
+          churchId: result?.church.id,
+          name: 'First Church',
+          slug: 'first-church',
+          invitationId: result?.invitationId,
+        },
+      },
+    ]);
+  });
+
+  it('provision-church run twice with one slug writes one record, then refuses with none', async () => {
+    await setupIdentity();
+    await run({ argv: PROVISION });
+
+    await expect(run({ argv: PROVISION })).rejects.toThrow(/already taken/);
+
+    expect(await countRows()).toEqual({ users: 1, churches: 1 });
+    expect((await operatorActions()).map(({ kind }) => kind)).toEqual([
+      'church_provisioned',
+    ]);
+  });
+
+  it.each([
+    ['no reason', PROVISION.slice(0, -2), /--reason/],
+    ['a blank reason', [...PROVISION.slice(0, -1), '   '], /--reason/],
+    [
+      'a flag where the reason goes',
+      ['provision-church', '--reason', ...PROVISION.slice(1, -2)],
+      /Missing required input: --reason/,
+    ],
+    [
+      'a reason over 500 characters',
+      [...PROVISION.slice(0, -1), LONG_REASON],
+      /--reason must be at most 500 characters/,
+    ],
+  ])('provision-church refuses %s, changing nothing', async (_case, argv, message) => {
+    await setupIdentity();
+
+    await expect(run({ argv })).rejects.toThrow(message);
+
+    expect(await countRows()).toEqual({ users: 1, churches: 0 });
+    expect(await operatorActions()).toEqual([]);
   });
 
   it('refuses to provision before the identity is set up', async () => {
@@ -146,6 +241,7 @@ describe('operator commands', () => {
         range: '2',
         reais: '119',
         'effective-from': daysAfterNow(30),
+        reason: 'Test: set a price',
         ...overrides,
       };
       return run({
@@ -161,8 +257,74 @@ describe('operator commands', () => {
 
     const prices = () => testDb.select().from(priceTable);
 
-    beforeEach(() => {
+    beforeEach(async () => {
       setTestClock({ instant: NOW });
+      await setupIdentity();
+    });
+
+    it('writes one Operator Action, superseding no row of that Range', async () => {
+      await setPrice();
+
+      expect(await operatorActions()).toEqual([
+        {
+          id: expect.any(String),
+          at: new Date(NOW),
+          operatorId: await operatorId(),
+          churchId: null,
+          churchName: null,
+          kind: 'price_set',
+          reason: 'Test: set a price',
+          before: {},
+          after: {
+            module: 'scheduling',
+            memberRange: 2,
+            priceReais: 119,
+            effectiveFrom: '2027-01-20T15:00:00.000Z',
+          },
+        },
+      ]);
+    });
+
+    it('takes a reason of exactly 500 characters', async () => {
+      await setPrice({ reason: 'x'.repeat(500) });
+
+      expect((await operatorActions()).map(({ reason }) => reason)).toEqual([
+        'x'.repeat(500),
+      ]);
+    });
+
+    it('writes no record when its change fails: the same row twice', async () => {
+      await setPrice();
+
+      await expect(setPrice({ reais: '129' })).rejects.toThrow();
+
+      expect((await prices()).map(({ priceReais }) => priceReais)).toEqual([
+        119,
+      ]);
+      expect((await operatorActions()).map(({ kind }) => kind)).toEqual([
+        'price_set',
+      ]);
+    });
+
+    it.each([
+      ['no reason', { reason: '' }, /--reason/],
+      ['a blank reason', { reason: '   ' }, /--reason/],
+      [
+        'a reason over 500 characters',
+        { reason: LONG_REASON },
+        /--reason must be at most 500 characters/,
+      ],
+    ])('refuses %s, writing nothing', async (_case, overrides, message) => {
+      await expect(setPrice(overrides)).rejects.toThrow(message);
+      expect(await prices()).toEqual([]);
+      expect(await operatorActions()).toEqual([]);
+    });
+
+    it('refuses before the identity is set up, writing nothing', async () => {
+      await truncateAll();
+
+      await expect(setPrice()).rejects.toThrow(/setup-identity/);
+      expect(await prices()).toEqual([]);
     });
 
     it('adds a price effective 30 days from now, announced now', async () => {
@@ -212,6 +374,7 @@ describe('operator commands', () => {
     ])('refuses %s, writing nothing', async (_case, overrides, message) => {
       await expect(setPrice(overrides)).rejects.toThrow(message);
       expect(await prices()).toEqual([]);
+      expect(await operatorActions()).toEqual([]);
     });
 
     it('refuses a missing input', async () => {
@@ -231,16 +394,20 @@ describe('operator commands', () => {
     const EFFECTIVE_FROM = '2027-01-20T15:00:00.000Z';
     const NO_IDENTITY = { churchLogoUrl: null, churchAccent: null };
 
-    const command = (name: string, flags: Record<string, string>) =>
+    const command = (
+      name: string,
+      flags: Record<string, string>,
+      billing = operatorBilling,
+    ) =>
       run({
+        billing,
         argv: [
           name,
           '--environment',
           'staging',
-          ...Object.entries(flags).flatMap(([flag, value]) => [
-            `--${flag}`,
-            value,
-          ]),
+          ...Object.entries({ reason: `Test: ${name}`, ...flags }).flatMap(
+            ([flag, value]) => [`--${flag}`, value],
+          ),
         ],
       });
 
@@ -270,6 +437,145 @@ describe('operator commands', () => {
       // Admins and Fin holds Finance; Bea owns the other.
       await buildModuleChurches();
       await buildPerson({ key: 'fin', roles: ['finance'] });
+      await setupIdentity();
+    });
+
+    it('set-price records the row it supersedes, in effect at its effective-from', async () => {
+      await command('set-price', {
+        module: 'scheduling',
+        range: '1',
+        reais: '59',
+        'effective-from': EFFECTIVE_FROM,
+      });
+
+      expect(await operatorActions()).toEqual([
+        {
+          id: expect.any(String),
+          at: new Date(NOW),
+          operatorId: await operatorId(),
+          churchId: null,
+          churchName: null,
+          kind: 'price_set',
+          reason: 'Test: set-price',
+          before: {
+            module: 'scheduling',
+            memberRange: 1,
+            priceReais: 50,
+            effectiveFrom: '2026-01-01T00:00:00.000Z',
+          },
+          after: {
+            module: 'scheduling',
+            memberRange: 1,
+            priceReais: 59,
+            effectiveFrom: EFFECTIVE_FROM,
+          },
+        },
+      ]);
+    });
+
+    it.each([
+      ['set-price', { module: 'scheduling', range: '1', reais: '59' }],
+      ['announce-terms', { version: '2' }],
+    ])('%s writes neither its change nor its record when a Notification fails after the record', async (name, flags) => {
+      const pricesBefore = await testDb.select().from(priceTable);
+      const versionsBefore = await testDb.select().from(termsVersion);
+
+      await expect(
+        command(
+          name,
+          { ...flags, 'effective-from': EFFECTIVE_FROM },
+          billingThatFailsToQueue,
+        ),
+      ).rejects.toThrow(/Planted/);
+
+      expect(await testDb.select().from(priceTable)).toEqual(pricesBefore);
+      expect(await testDb.select().from(termsVersion)).toEqual(versionsBefore);
+      expect(await operatorActions()).toEqual([]);
+      expect(await queued()).toEqual([]);
+    });
+
+    it('set-price makes no change when its record cannot be written', async () => {
+      const pricesBefore = await testDb.select().from(priceTable);
+
+      // Past the operator script's check, the table's own refuses a blank reason.
+      await expect(
+        operatorBilling.announcePrice({
+          module: 'scheduling',
+          memberRange: 1,
+          priceReais: 59,
+          effectiveFrom: parseInstant({ value: EFFECTIVE_FROM }),
+          announcedAt: NOW,
+          operatorId: await operatorId(),
+          reason: ' ',
+        }),
+      ).rejects.toThrow();
+
+      expect(await testDb.select().from(priceTable)).toEqual(pricesBefore);
+      expect(await operatorActions()).toEqual([]);
+      expect(await queued()).toEqual([]);
+    });
+
+    it('announce-terms makes no change when its record cannot be written', async () => {
+      const versionsBefore = await testDb.select().from(termsVersion);
+
+      await expect(
+        operatorBilling.announceTerms({
+          version: '2',
+          effectiveFrom: parseInstant({ value: EFFECTIVE_FROM }),
+          announcedAt: NOW,
+          operatorId: await operatorId(),
+          reason: LONG_REASON,
+        }),
+      ).rejects.toThrow();
+
+      expect(await testDb.select().from(termsVersion)).toEqual(versionsBefore);
+      expect(await operatorActions()).toEqual([]);
+      expect(await queued()).toEqual([]);
+    });
+
+    it('announce-terms writes one Operator Action, from the version in effect', async () => {
+      await command('announce-terms', {
+        version: '2',
+        'effective-from': EFFECTIVE_FROM,
+      });
+
+      expect(await operatorActions()).toEqual([
+        {
+          id: expect.any(String),
+          at: new Date(NOW),
+          operatorId: await operatorId(),
+          churchId: null,
+          churchName: null,
+          kind: 'terms_announced',
+          reason: 'Test: announce-terms',
+          before: { version: '1' },
+          after: { version: '2', effectiveFrom: EFFECTIVE_FROM },
+        },
+      ]);
+    });
+
+    it.each([
+      ['no reason', { reason: '' }, /--reason/],
+      ['a blank reason', { reason: '   ' }, /--reason/],
+      [
+        'a reason over 500 characters',
+        { reason: LONG_REASON },
+        /--reason must be at most 500 characters/,
+      ],
+    ])('announce-terms refuses %s, changing nothing', async (_case, overrides, message) => {
+      const versionsBefore = await testDb.select().from(termsVersion);
+
+      await expect(
+        command('announce-terms', {
+          version: '2',
+          'effective-from': EFFECTIVE_FROM,
+          ...overrides,
+        }),
+      ).rejects.toThrow(message);
+
+      expect(await testDb.select().from(termsVersion)).toEqual(versionsBefore);
+      expect(await operatorActions()).toEqual([]);
+      expect(await queued()).toEqual([]);
     });
 
     it('set-price tells the Owner and Finance of each Church with the Module on in that Range what it pays from which Bill', async () => {
@@ -403,6 +709,7 @@ describe('operator commands', () => {
 
       expect(await testDb.select().from(termsVersion)).toEqual(before);
       expect(await queued()).toEqual([]);
+      expect(await operatorActions()).toEqual([]);
     });
 
     it('announce-terms refuses a missing input', async () => {

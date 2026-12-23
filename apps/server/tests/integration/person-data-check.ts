@@ -9,6 +9,13 @@ import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-
 const PERSON_TABLES = new Set(['user', 'volunteer', 'ministry_membership']);
 const TEXT_TYPES = new Set(['text', 'character varying', 'character']);
 const JSON_TYPES = new Set(['json', 'jsonb']);
+/**
+ * The one link to a Person that may be marked `stays` (#1545, #1554): the
+ * Operator Action's operator, the Platform Operator's User, which can't be
+ * deleted. It holds only while the link refuses deletion (`r`, restrict).
+ */
+const STAYS_LINK = 'operator_action.operator_id';
+const STAYS_LINK_ON_DELETE = 'r';
 
 // A type, not an interface: db.execute rows must be a Record.
 export type CatalogColumn = {
@@ -75,7 +82,9 @@ export interface FindUnansweredInput {
  * marked by exactly one Module; every link to a Person, every JSON column and
  * every text column of a table with such a link is marked; a link marked
  * anything but delete does not cascade; a mark names a table and column that
- * exist. One line per problem, so a failure says what to fix.
+ * exist. A link is never marked `stays`, except the Operator Action's
+ * operator while it refuses deletion (`STAYS_LINK`). One line per problem, so
+ * a failure says what to fix.
  */
 export function findUnanswered({
   catalog,
@@ -134,7 +143,14 @@ export function findUnanswered({
     if (!mark) {
       problems.push(`${table}.${column}: links to ${references}, no mark`);
     } else if (mark === 'stays') {
-      problems.push(`${table}.${column}: links to ${references}, marked stays`);
+      const isException =
+        `${table}.${column}` === STAYS_LINK &&
+        onDelete === STAYS_LINK_ON_DELETE;
+      if (!isException) {
+        problems.push(
+          `${table}.${column}: links to ${references}, marked stays`,
+        );
+      }
     } else if (mark !== 'delete' && onDelete === 'c') {
       problems.push(
         `${table}.${column}: marked ${mark}, cascades from ${references}`,

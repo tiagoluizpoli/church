@@ -53,6 +53,19 @@ describe('runInitSystem', () => {
     // A new Church starts with no paid Module on (spec #1550).
     expect(await testDb.select().from(schema.churchModule)).toEqual([]);
 
+    // Provisioned with one Operator Action, its reason the script's own.
+    expect(
+      (await testDb.select().from(schema.operatorAction)).map(
+        ({ churchId, kind, reason }) => ({ churchId, kind, reason }),
+      ),
+    ).toEqual([
+      {
+        churchId: organizations[0]?.id,
+        kind: 'church_provisioned',
+        reason: 'Local init-system',
+      },
+    ]);
+
     // Church Membership, not just a Volunteer profile.
     const members = await testDb.select().from(schema.member);
     expect(members).toHaveLength(1);
@@ -144,6 +157,8 @@ describe('runInitSystem', () => {
       .from(schema.invitation)
       .where(eq(schema.invitation.email, 'admin@test.com'));
     expect(invitations).toHaveLength(0);
+    // A run that changes nothing writes no Operator Action.
+    expect(await testDb.select().from(schema.operatorAction)).toEqual([]);
   });
 
   it('makes its admin an Admin of a Church that has its Owner, who stays', async () => {

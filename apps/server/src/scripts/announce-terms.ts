@@ -10,6 +10,10 @@ export interface AnnounceTermsCommandInput {
   version: string;
   /** A UTC instant, `yyyy-MM-ddTHH:mm:ssZ`. */
   effectiveFrom: string;
+  /** The Platform Operator's User, for the Operator Action. */
+  operatorId: string;
+  /** Already checked by the operator script. */
+  reason: string;
 }
 
 /** A version's name, as the Terms page's address and Módulos show it. */
@@ -25,6 +29,8 @@ export async function announceTerms({
   billing,
   version,
   effectiveFrom,
+  operatorId,
+  reason,
 }: AnnounceTermsCommandInput): Promise<number> {
   if (!VERSION.test(version)) {
     throw new Error(
@@ -47,6 +53,8 @@ export async function announceTerms({
     version,
     effectiveFrom: effective,
     announcedAt,
+    operatorId,
+    reason,
   });
   if (outcome.kind === 'version-taken') {
     throw new Error(`Terms version ${version} exists already.`);

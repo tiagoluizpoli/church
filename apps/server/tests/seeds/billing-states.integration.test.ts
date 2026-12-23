@@ -5,6 +5,7 @@ import {
   member,
   memberCount,
   moduleTrial,
+  operatorAction,
   organization,
   termsAcceptance,
   user,
@@ -26,6 +27,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { deriveSeedId } from '@/seeds/builders/derived-id';
 import { runSeedRecipe } from '@/seeds/recipe';
 import {
   type BillingStatesRecipeResult,
@@ -289,5 +291,30 @@ describe('billing-states seed recipe', () => {
     expect(second).toEqual(first);
     expect(await rowCounts()).toEqual(counts);
     expect(await statesOf(second)).toEqual(states);
+  });
+
+  it('keeps one Operator Action per Church across a reload, under its derived id', async () => {
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-20T15:00:00.000Z' }),
+    });
+    const recipe = createBillingStatesRecipe({});
+    await runSeedRecipe({ db: testDb, recipe });
+    const seeded = await runSeedRecipe({ db: testDb, recipe });
+
+    const churchIds = Object.values(seeded.churches).map(
+      ({ church }) => church.id,
+    );
+    const rows = await testDb
+      .select({ id: operatorAction.id, churchId: operatorAction.churchId })
+      .from(operatorAction);
+    expect(rows).toHaveLength(churchIds.length);
+    expect(rows).toEqual(
+      expect.arrayContaining(
+        churchIds.map((churchId) => ({
+          id: deriveSeedId({ kind: 'operator-action', parentIds: [churchId] }),
+          churchId,
+        })),
+      ),
+    );
   });
 });

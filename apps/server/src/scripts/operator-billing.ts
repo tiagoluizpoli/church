@@ -11,6 +11,7 @@ import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/reposit
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import type { ChurchIdentitySnapshotter } from '@/modules/core/domain/contracts/application/church-identity-snapshotter';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
@@ -55,6 +56,7 @@ export function buildOperatorBilling({
       config: appConfig,
     }),
     notifications,
+    operatorActions: new DrizzleOperatorActionRepository(),
     unitOfWork: new DrizzleUnitOfWork({ db }),
   });
 }

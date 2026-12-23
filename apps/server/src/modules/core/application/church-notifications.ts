@@ -28,7 +28,7 @@ export class ChurchNotifications<S extends RequestSchemas>
     outboxRepository,
     churchIdentity,
     schemas,
-    namedFields = {},
+    namedFields,
   }: ChurchNotificationsDependencies<S>) {
     this.outboxRepository = outboxRepository;
     this.churchIdentity = churchIdentity;

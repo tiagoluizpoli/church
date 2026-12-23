@@ -30,7 +30,10 @@ import {
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { emailTemplates } from '@/main/di/email-templates';
-import { inboxKinds } from '@/main/di/notification-kinds';
+import {
+  inboxKinds,
+  notificationNamedFields,
+} from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -108,11 +111,13 @@ const notifications = new ChurchNotifications({
   schemas: schedulingNotificationRequestDataSchemas,
   outboxRepository,
   churchIdentity: nullChurchIdentity,
+  namedFields: notificationNamedFields,
 });
 const coreNotifications = new ChurchNotifications({
   schemas: coreNotificationRequestDataSchemas,
   outboxRepository,
   churchIdentity: nullChurchIdentity,
+  namedFields: notificationNamedFields,
 });
 
 /** Inbox repository whose next `create` calls throw. */

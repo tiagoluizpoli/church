@@ -25,6 +25,7 @@ import { and, eq, inArray, lt, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
@@ -124,11 +125,13 @@ beforeAll(async () => {
     schemas: schedulingNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository: new DrizzleOutboxRepository({ db }),
+    namedFields: notificationNamedFields,
   });
   const coreNotifications = new ChurchNotifications({
     schemas: coreNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository: new DrizzleOutboxRepository({ db }),
+    namedFields: notificationNamedFields,
   });
   managers = createSchedulingManagers({ notifications });
   const authorityManager = new DbAuthorityManager({

@@ -3,6 +3,7 @@ import { churchModule } from '@church/db';
 import { addMilliseconds, resetClock, setTestClock } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
@@ -54,6 +55,7 @@ const buildBilling = () =>
       outboxRepository: new DrizzleOutboxRepository({ db }),
       churchIdentity: nullChurchIdentity,
       schemas: billingNotificationRequestDataSchemas,
+      namedFields: notificationNamedFields,
     }),
     config: appConfig,
   });

@@ -28,6 +28,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { MinistryMembersController } from '@/modules/core/api/controllers/ministry-members-controller';
@@ -118,11 +119,13 @@ beforeAll(async () => {
     schemas: schedulingNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository,
+    namedFields: notificationNamedFields,
   });
   const coreNotifications = new ChurchNotifications({
     schemas: coreNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository,
+    namedFields: notificationNamedFields,
   });
   const controller = new MinistryMembersController({
     sessionGateway: testSessionGateway(),

@@ -20,6 +20,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
@@ -113,6 +114,7 @@ function makeManager(
       schemas: schedulingNotificationRequestDataSchemas,
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
+      namedFields: notificationNamedFields,
     }),
     undoWindows: new UndoWindows({
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
@@ -125,6 +127,7 @@ function makeManager(
         schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db: database }),
+        namedFields: notificationNamedFields,
       }),
     }),
     authorityManager: new DbAuthorityManager({

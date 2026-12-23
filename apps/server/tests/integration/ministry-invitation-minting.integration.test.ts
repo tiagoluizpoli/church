@@ -19,6 +19,7 @@ import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbMinistryInvitationManager } from '@/modules/core/application/db-ministry-invitation-manager';
@@ -74,6 +75,7 @@ const manager = new DbMinistryInvitationManager({
     schemas: coreNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity: nullChurchIdentity,
+    namedFields: notificationNamedFields,
   }),
   config: appConfig,
 });
@@ -103,6 +105,7 @@ function createOneConnectionManager() {
       schemas: coreNotificationRequestDataSchemas,
       outboxRepository: outbox,
       churchIdentity: nullChurchIdentity,
+      namedFields: notificationNamedFields,
     }),
     config: appConfig,
   });
@@ -421,6 +424,7 @@ function createManagerWithChurchTtl({
       schemas: coreNotificationRequestDataSchemas,
       outboxRepository,
       churchIdentity: nullChurchIdentity,
+      namedFields: notificationNamedFields,
     }),
     config,
   });

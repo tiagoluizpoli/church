@@ -58,6 +58,6 @@ export interface ChurchNotificationsDependencies<S extends RequestSchemas> {
   churchIdentity: ChurchIdentitySnapshotter;
   /** The Module's stored schema per kind, each carrying the Church identity. */
   schemas: S;
-  /** Which fields of each kind name a person; absent, its kinds name nobody. */
-  namedFields?: NamedFieldsByKind;
+  /** Which fields of each kind name a person, so a deletion can clean them. */
+  namedFields: NamedFieldsByKind;
 }

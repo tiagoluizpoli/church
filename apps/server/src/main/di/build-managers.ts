@@ -196,6 +196,7 @@ export function buildManagers({
       outboxRepository,
       churchIdentity,
       schemas: billingNotificationRequestDataSchemas,
+      namedFields: notificationNamedFields,
     });
   const moduleSwitchBilling =
     overrides.moduleSwitchBilling ??

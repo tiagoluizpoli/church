@@ -71,6 +71,7 @@ afterAll(async () => {
 });
 
 beforeEach(async () => {
+  volunteers.clear();
   setTestClock({ instant: NOW });
   server.emailSender.sent.length = 0;
   server.emailSender.delivered.length = 0;
@@ -276,12 +277,19 @@ interface ServesInput {
   level: 'leader' | 'volunteer';
 }
 
+/** Each person's one Volunteer profile in the Church. */
+const volunteers = new Map<string, string>();
+
+async function volunteerOf(userId: string): Promise<string> {
+  const known = volunteers.get(userId);
+  if (known) return known;
+  const { id } = await buildVolunteer({ db, churchId: CHURCH, userId });
+  volunteers.set(userId, id);
+  return id;
+}
+
 async function serves({ userId, ministryId, level }: ServesInput) {
-  const { id: volunteerId } = await buildVolunteer({
-    db,
-    churchId: CHURCH,
-    userId,
-  });
+  const volunteerId = await volunteerOf(userId);
   const role = await buildRole({
     db,
     churchId: CHURCH,

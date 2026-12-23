@@ -146,15 +146,16 @@ them:
 - The Platform Operator's lines go into the register when the command runs
   (step 6 above).
 - The lines of people who deleted their own account are exported from Loki into
-  the register **every week**, in every environment, with the environment's
-  name. A week is under development's 7 days of logs, so no line expires before
-  it is copied. Search `{environment="<environment>", service="server"} |= "[AccountDeletion] deleted"`
-  over the last 8 days; a line copied twice is harmless.
+  the register **at least every 5 days**, in every environment, with the
+  environment's name. Development keeps 7 days of logs, so a copy up to 2 days
+  late still finds every line. Search
+  `{environment="<environment>", service="server"} |= "[AccountDeletion] deleted"`
+  over the last 7 days; a line copied twice is harmless.
 - Lines older than the oldest backup that can still be restored, 32 days, may
   be removed from the register.
 
 Until Loki itself keeps the server's logs 32 days in every environment, the
-weekly export is what keeps the promise on the account page that a restored
+export is what keeps the promise on the account page that a restored
 account is deleted again. Restore production from its daily pool where you can
 (5 days).
 

@@ -44,7 +44,7 @@ export function NextShiftTeam({
                 <span
                   // Names can repeat and the roster has no ids; the order is fixed.
                   key={`${index}-${name}`}
-                  className="radius-control flex size-8 items-center justify-center bg-muted ring-2 ring-card"
+                  className="radius-control relative flex size-8 items-center justify-center bg-muted ring-2 ring-card"
                 />
               ) : (
                 // `rounded-md` is `radius-control`'s radius, as a utility so it

@@ -83,6 +83,7 @@ describe('NextShiftTeam faces', () => {
     const [face] = await faces(container);
 
     expect(face).toBeEmptyDOMElement();
-    expect(face).toHaveClass('radius-control', 'bg-muted');
+    // Positioned like the others, so the face before it doesn't cover its edge.
+    expect(face).toHaveClass('radius-control', 'bg-muted', 'relative');
   });
 });

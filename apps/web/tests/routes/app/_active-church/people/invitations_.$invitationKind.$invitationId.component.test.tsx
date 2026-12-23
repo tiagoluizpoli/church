@@ -291,7 +291,7 @@ describe('Invitation page', () => {
     );
   });
 
-  it('titles an invitation whose addressee deleted their account Conta excluída', async () => {
+  it('titles an invitation, and its breadcrumb, Conta excluída when its addressee deleted their account', async () => {
     getInvitation.mockResolvedValue(
       invitation({
         email: '',
@@ -309,6 +309,15 @@ describe('Invitation page', () => {
         name: m.person_deleted_account(),
       }),
     ).toBeVisible();
+    expect(
+      JSON.parse(
+        screen.getByTestId('breadcrumb-overrides').textContent ?? '[]',
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        { segment: OFFER_ID, label: m.person_deleted_account() },
+      ]),
+    );
   });
 
   it('shows an invitation revoked at rollout as replaced by direct add, with no actor', async () => {

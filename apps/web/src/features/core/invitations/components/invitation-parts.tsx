@@ -44,7 +44,6 @@ function useRefresh() {
     });
 }
 
-/** A ministry row without its Ministry cannot be addressed, so it offers no action. */
 /** Who it was sent to; an emptied address is someone who deleted their account (W3). */
 export function addresseeOf({ email }: AddresseeProps): string {
   return email || m.person_deleted_account();
@@ -55,6 +54,7 @@ export function Addressee({ email }: AddresseeProps) {
   return email ? email : <DeletedAccountName />;
 }
 
+/** A ministry row without its Ministry cannot be addressed, so it offers no action. */
 export function isAddressable(item: InvitationTarget): boolean {
   return item.kind === 'church' || Boolean(item.ministryId);
 }

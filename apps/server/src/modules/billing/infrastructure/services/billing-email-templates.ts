@@ -601,6 +601,9 @@ function debtStillOwedContent({
     facts: [
       m.notification_debt_still_owed_body({ amount }, options),
       m.notification_grace_nothing_to_lock({}, options),
+      ...(payload.hasPayer
+        ? []
+        : [m.notification_bill_issued_no_profile({}, options)]),
     ],
     ...moneyEmailAction({ payload, locale }),
   };

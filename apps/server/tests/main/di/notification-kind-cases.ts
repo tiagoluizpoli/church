@@ -530,6 +530,7 @@ export const notificationKindCases: Record<
       data: {
         month: parseCalendarDay({ value: '2027-03-01' }),
         amountCentavos: 9900,
+        hasPayer: true,
       },
     },
     category: 'billing',

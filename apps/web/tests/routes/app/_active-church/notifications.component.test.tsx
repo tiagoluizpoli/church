@@ -1133,7 +1133,15 @@ describe('Notifications page', () => {
             nothingToLock: true,
             hasPayer: false,
           }),
-          moneyEvent('debt_still_owed', { month: '2027-03-01' }),
+          moneyEvent('debt_still_owed', {
+            month: '2027-03-01',
+            hasPayer: true,
+          }),
+          moneyEvent(
+            'debt_still_owed',
+            { month: '2027-04-01', hasPayer: false },
+            'debt-no-payer',
+          ),
         ]),
       );
       renderPage();
@@ -1155,10 +1163,19 @@ describe('Notifications page', () => {
       ).toHaveTextContent(
         'O pagamento de R$ 99,00 foi devolvido ou contestado, então a fatura precisa ser paga de novo. Nenhum módulo pode ser ligado até a fatura ser paga. Para pagar, adicione os dados de cobrança em Faturamento.',
       );
-      expect(
-        await desktopRow('Ainda há uma fatura em aberto'),
-      ).toHaveTextContent(
+      const debtRows = within(await table())
+        .getAllByRole('row')
+        .filter((row) =>
+          within(row).queryByText('Ainda há uma fatura em aberto'),
+        );
+      expect(debtRows).toHaveLength(2);
+      const [withPayer, withoutPayer] = debtRows;
+      expect(withPayer).toHaveTextContent(
         'A igreja ainda deve R$ 99,00. Nenhum módulo pode ser ligado até a fatura ser paga.',
+      );
+      expect(withPayer).not.toHaveTextContent('dados de cobrança');
+      expect(withoutPayer).toHaveTextContent(
+        'A igreja ainda deve R$ 99,00. Nenhum módulo pode ser ligado até a fatura ser paga. Para pagar, adicione os dados de cobrança em Faturamento.',
       );
     });
 

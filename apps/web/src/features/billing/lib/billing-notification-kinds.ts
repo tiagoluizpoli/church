@@ -393,9 +393,13 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
     debt_still_owed: {
       words: ({ data }) => ({
         title: m.notification_debt_still_owed_title(),
-        summary: `${m.notification_debt_still_owed_body({
-          amount: formatCentavos(data.amountCentavos),
-        })} ${m.notification_grace_nothing_to_lock()}`,
+        summary: [
+          m.notification_debt_still_owed_body({
+            amount: formatCentavos(data.amountCentavos),
+          }),
+          m.notification_grace_nothing_to_lock(),
+          ...(data.hasPayer ? [] : [m.notification_bill_issued_no_profile()]),
+        ].join(' '),
         details: [],
       }),
       destination: () => BILLING,

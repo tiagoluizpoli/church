@@ -79,6 +79,8 @@ export interface TellDebtStillOwedInput {
   month: CalendarDay;
   /** What the Church's overdue Bills add up to. */
   amountCentavos: number;
+  /** Every overdue Bill has a payer; false asks for the Dados de cobrança. */
+  hasPayer: boolean;
   tx: TransactionContext;
 }
 

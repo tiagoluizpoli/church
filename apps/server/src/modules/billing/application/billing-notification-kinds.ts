@@ -539,6 +539,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         recipientFirstName: address.firstName,
         toBillingEmail: false,
         amountCentavos: data.amountCentavos,
+        hasPayer: data.hasPayer,
         actionUrl: this.billingUrl,
       }),
       inbox: ({ data }) => ({

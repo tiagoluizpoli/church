@@ -257,6 +257,8 @@ export class ApplyGraceJob implements TimedJob {
         (sum, { totalCentavos }) => sum + totalCentavos,
         0,
       ),
+      // The payer is attached to every unpaid Bill at once, as the other notices read it.
+      hasPayer: overdue.every((bill) => bill.hasPayer),
       tx,
     });
   }

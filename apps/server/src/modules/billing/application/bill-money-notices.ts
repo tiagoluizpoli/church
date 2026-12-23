@@ -197,13 +197,14 @@ export class BillMoneyNotices implements IBillMoneyNotices {
     churchId,
     month,
     amountCentavos,
+    hasPayer,
     tx,
   }: TellDebtStillOwedInput): Promise<void> {
     await this.notifications.enqueue({
       tx,
       kind: 'debt_still_owed',
       to: await this.contacts({ churchId, tx }),
-      data: { month, amountCentavos },
+      data: { month, amountCentavos, hasPayer },
     });
   }
 

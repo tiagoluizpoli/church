@@ -171,6 +171,8 @@ export interface BillReopenedEmail extends GraceBillEmailBase {
 /** The 1st's reminder: the Church still owes, with no paid Module on. */
 export interface DebtStillOwedEmail extends BillingMoneyEmailBase {
   kind: 'billing.debt-still-owed';
+  /** False without a payer: it asks for the Dados de cobrança. */
+  hasPayer: boolean;
   actionUrl: string;
 }
 

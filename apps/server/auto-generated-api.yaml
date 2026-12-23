@@ -30285,9 +30285,12 @@ paths:
                                   minimum: 0
                                   exclusiveMinimum: true
                                   maximum: 9007199254740991
+                                hasPayer:
+                                  type: boolean
                               required:
                                 - month
                                 - amountCentavos
+                                - hasPayer
                               additionalProperties: false
                             createdAt:
                               type: string
@@ -39780,9 +39783,12 @@ paths:
                                   minimum: 0
                                   exclusiveMinimum: true
                                   maximum: 9007199254740991
+                                hasPayer:
+                                  type: boolean
                               required:
                                 - month
                                 - amountCentavos
+                                - hasPayer
                               additionalProperties: false
                             createdAt:
                               type: string

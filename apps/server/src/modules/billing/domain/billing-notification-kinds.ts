@@ -223,6 +223,8 @@ export const debtStillOwedNotificationDataSchema = z.object({
   month: calendarDaySchema,
   /** What the overdue Bills add up to. */
   amountCentavos: z.number().int().positive(),
+  /** False when an overdue Bill has no payer: it asks for the Dados de cobrança. */
+  hasPayer: z.boolean(),
 });
 
 /**

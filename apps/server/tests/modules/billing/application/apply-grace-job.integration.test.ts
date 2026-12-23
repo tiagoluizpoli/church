@@ -206,15 +206,26 @@ async function turnSchedulingOff() {
  * February's Bill, due Wed 10/02, as issued and charged on 01/02 (only the Grace
  * job runs), to a Church whose Dados de cobrança were saved in January.
  */
-async function chargedFebruary() {
+async function chargedFebruary(chargedAt = '2027-02-01 00:07') {
   at('2027-01-20 10:00');
   await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
   return await insertDueBill({
     churchId: CHURCH,
     month: '2027-02-01',
     dueOn: '2027-02-10',
-    chargedAt: saoPaulo('2027-02-01 00:07'),
+    chargedAt: saoPaulo(chargedAt),
   });
+}
+
+/** The debt reminder's emails, once the outbox is drained. */
+async function debtEmailTexts() {
+  const drained = await app().root.outboxDrainer.drainOnce({ limit: 100 });
+  expect(drained.failed).toBe(0);
+  return app()
+    .emailSender.delivered.filter(
+      ({ payload }) => payload.kind === 'billing.debt-still-owed',
+    )
+    .map(({ request }) => request.text);
 }
 
 const getAs = (as: string, path: string) =>
@@ -291,7 +302,7 @@ describe('billing.apply-grace', () => {
     ]);
   });
 
-  it('says "se você já pagou, desconsidere" in the first notice, that Pix counts at once in the last, and only to the billing email where its payment link is', async () => {
+  it('says "se você já pagou, desconsidere" in the first notice, that Pix counts at once in the last, and, to the billing email alone, where its payment link is', async () => {
     await chargedJanuary();
     await noticesDaily('2027-01-14', '2027-01-22', ['09:00']);
 
@@ -384,6 +395,7 @@ describe('billing.apply-grace', () => {
         expect(data).toEqual({
           month: '2027-03-01',
           amountCentavos: 9900,
+          hasPayer: true,
           churchLogoUrl: null,
           churchAccent: null,
         });
@@ -398,6 +410,61 @@ describe('billing.apply-grace', () => {
     expect(await debtRemindersOf()).toEqual([
       { month: new Date('2027-03-01T00:00:00.000Z') },
     ]);
+    const texts = await debtEmailTexts();
+    expect(texts).toHaveLength(2);
+    for (const text of texts) {
+      expect(text).toContain(m.notification_grace_nothing_to_lock());
+      expect(text).not.toContain(m.notification_bill_issued_no_profile());
+    }
+  });
+
+  it('no charge because of us: a payer’s Bill due Wed 10/02 first charged Fri 12/02 starts its Grace Period on 12/02', async () => {
+    await buildPaying();
+    await withFinance();
+    const billId = await chargedFebruary('2027-02-12 09:00');
+
+    const log = await noticesDaily('2027-02-11', '2027-03-02');
+
+    // From 12/02: two business days to clear, 7 days, Lock 15 days on.
+    expect(log).toEqual({
+      '2027-02-17': overdueToAll('first'),
+      '2027-02-19': overdueToAll('reminder'),
+      '2027-02-24': overdueToAll('last'),
+    });
+    expect(await timelinesOf(billId)).toEqual([
+      {
+        startsOn: new Date('2027-02-12T00:00:00.000Z'),
+        namedLockOn: new Date('2027-02-27T00:00:00.000Z'),
+      },
+    ]);
+  });
+
+  it('with nothing to lock and no payer: the debt reminder asks for the Dados de cobrança too', async () => {
+    await buildPaying();
+    await withFinance();
+    await turnSchedulingOff();
+    await insertDueBill({
+      churchId: CHURCH,
+      month: '2027-02-01',
+      dueOn: '2027-02-10',
+    });
+
+    const log = await noticesDaily('2027-02-11', '2027-03-02');
+
+    expect(log['2027-03-01']).toEqual(toContacts('debt_still_owed'));
+    const debts = (await graceNotices()).filter(({ line }) =>
+      line.startsWith('debt_still_owed'),
+    );
+    expect(debts.map(({ data }) => data)).toEqual([
+      expect.objectContaining({ hasPayer: false }),
+      expect.objectContaining({ hasPayer: false }),
+    ]);
+    const texts = await debtEmailTexts();
+    expect(texts).toHaveLength(2);
+    for (const text of texts) {
+      expect(text).toContain(m.notification_grace_nothing_to_lock());
+      expect(text).toContain(m.notification_bill_issued_no_profile());
+    }
   });
 
   it('skips the debt reminder when the server is down for the whole 1st, and sends the next 1st’s', async () => {

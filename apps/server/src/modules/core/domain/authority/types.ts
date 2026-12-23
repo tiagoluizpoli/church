@@ -1,3 +1,4 @@
+import type { PermissionDeclaration } from '@lunalabs/permissions';
 import type { ChurchId } from '../branded-ids/church-id';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type { RoleId } from '../branded-ids/role-id';
@@ -27,6 +28,13 @@ export interface ChurchMembershipFact {
    * on and never listed (ADR-0023).
    */
   modulesOn: ModulesOn;
+  /**
+   * Those of them that are locked: read-only, their `change` permissions
+   * refused before they are asked (spec #1552).
+   */
+  modulesLocked: ModulesOn;
+  /** Those of them with a Lock waiting for a running time block. */
+  modulesLockWaiting: ModulesOn;
 }
 
 /** The one fact the Church-admin question reads: the caller's Church Access Level. */
@@ -70,7 +78,9 @@ export type AuthorityDenyReason =
   | 'CONFLICTING_SCOPE'
   | 'INSUFFICIENT_ACCESS_LEVEL'
   /** The permission's Module is off in the Active Church. */
-  | 'MODULE_OFF';
+  | 'MODULE_OFF'
+  /** A `change` permission of a Module that is locked in the Active Church. */
+  | 'MODULE_LOCKED';
 
 export type AuthorityDecision =
   | { allowed: true }
@@ -91,6 +101,16 @@ export interface HeldRolesInput {
 export interface IsPermissionOnInput {
   actor: AuthorityActor;
   permission: string;
+}
+
+export interface IsPermissionLockedInput extends IsPermissionOnInput {
+  /** As its Module declares it; one the catalog doesn't know isn't locked. */
+  declaration: PermissionDeclaration | undefined;
+}
+
+export interface FindRefusalBeforeAskingInput extends IsPermissionOnInput {
+  /** Every Module's permissions by name, for whether this one is a `change`. */
+  permissions: ReadonlyMap<string, PermissionDeclaration>;
 }
 
 export interface SentAccessOfInput<TQuestion extends AskedQuestion>

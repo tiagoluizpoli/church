@@ -43,6 +43,17 @@ export function callerCapabilitiesSchema({
     memberId: z.string().min(1).nullable(),
     /** The Church's Modules that are on; Core and Billing are always on and never listed. */
     modulesOn: z.array(z.string()).readonly(),
+    /**
+     * Each Module that is on, in the same order: locked is read-only, every
+     * change refused; `lockWaiting`, a Lock waits for a running time block.
+     */
+    moduleLocks: z.array(
+      z.object({
+        module: z.string(),
+        locked: z.boolean(),
+        lockWaiting: z.boolean(),
+      }),
+    ),
     rules: z.object({
       version: z.literal(1),
       scopeId: idSchema,

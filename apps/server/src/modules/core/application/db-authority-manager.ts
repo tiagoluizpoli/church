@@ -190,6 +190,13 @@ export class DbAuthorityManager<
       churchId,
       memberId: membership?.memberId ?? null,
       modulesOn: membership?.modulesOn ?? [],
+      moduleLocks: membership
+        ? membership.modulesOn.map((module) => ({
+            module,
+            locked: membership.modulesLocked.includes(module),
+            lockWaiting: membership.modulesLockWaiting.includes(module),
+          }))
+        : [],
       rules: access.toRules({ scopeId: churchId }),
     };
   }

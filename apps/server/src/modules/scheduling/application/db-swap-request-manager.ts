@@ -58,6 +58,7 @@ import type { EventRepository } from '@/modules/core/domain/contracts/infrastruc
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
 import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import { ModuleLockedError } from '@/modules/core/domain/errors/module-locked';
 import { ModuleOffError } from '@/modules/core/domain/errors/module-off';
 import { UndoWindowClosedError } from '@/modules/core/domain/errors/undo-window-closed';
 import type { SchedulingPermissionQuestion } from '@/modules/scheduling/domain/permissions/scheduling-access';
@@ -156,8 +157,10 @@ export class DbSwapRequestManager implements ISwapRequestManager {
       tx,
     });
     if (decision.allowed) return;
-    // Turned off since the request began: its refusal, not a hidden Assignment.
+    // Turned off or locked since the request began: its refusal, not a hidden
+    // Assignment.
     if (decision.reason === 'MODULE_OFF') throw new ModuleOffError();
+    if (decision.reason === 'MODULE_LOCKED') throw new ModuleLockedError();
     throw new AssignmentAccessDeniedError();
   }
 

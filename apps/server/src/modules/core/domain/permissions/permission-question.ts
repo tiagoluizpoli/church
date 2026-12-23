@@ -1,6 +1,7 @@
 import type {
   HeldCondition,
   KeepPermission,
+  PermissionDeclaration,
   PermissionRules,
   ToRulesInput,
 } from '@lunalabs/permissions';
@@ -90,7 +91,10 @@ export type RecordQuestionInput<TQuestion> =
 
 export interface AccessForCallerInput {
   heldRoles: readonly CallerHeldRole[];
-  /** Leaves out the permissions of a Module that is off; `AuthorityService` always says. */
+  /**
+   * Leaves out the permissions of a Module that is off, and the `change` ones
+   * of a Module that is locked; `AuthorityService` always says.
+   */
   keep?: KeepPermission;
 }
 
@@ -123,6 +127,8 @@ export interface ListAccess<
 
 /** What the gatekeeper asks: Core's own catalog, or that of every Module. */
 export interface AskedCatalog<TQuestion extends AskedQuestion> {
+  /** Every permission it knows, by name: the gate reads each one's kind. */
+  readonly permissions: ReadonlyMap<string, PermissionDeclaration>;
   accessFor(input: AccessForCallerInput): AskedAccess<TQuestion>;
 }
 
@@ -134,5 +140,7 @@ export interface SentAccess<TQuestion extends AskedQuestion>
 
 /** The catalog of every Module, as the authority manager holds it. */
 export interface SentCatalog<TQuestion extends AskedQuestion> {
+  /** Every permission it knows, by name: the gate reads each one's kind. */
+  readonly permissions: ReadonlyMap<string, PermissionDeclaration>;
   accessFor(input: AccessForCallerInput): SentAccess<TQuestion>;
 }

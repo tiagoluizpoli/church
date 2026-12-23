@@ -412,6 +412,32 @@ describe('operator commands', () => {
         run({ argv: ['set-price', '--environment', 'staging'] }),
       ).rejects.toThrow(/--module, --range, --reais, --effective-from/);
     });
+
+    it('refuses --reais given twice: a second value never wins silently', async () => {
+      await expect(
+        run({
+          argv: [
+            'set-price',
+            '--environment',
+            'staging',
+            '--module',
+            'scheduling',
+            '--range',
+            '2',
+            '--reais',
+            '119',
+            '--effective-from',
+            daysAfterNow(30),
+            '--reason',
+            'Test: set a price',
+            '--reais',
+            '1',
+          ],
+        }),
+      ).rejects.toThrow('--reais is given twice.');
+      expect(await prices()).toEqual([]);
+      expect(await operatorActions()).toEqual([]);
+    });
   });
 
   describe('the price-change and Terms Notifications', () => {

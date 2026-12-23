@@ -117,12 +117,19 @@ interface ParseFlagsInput {
   argv: string[];
 }
 
+/** Every command's flags; a flag given twice is refused, so a second value never wins silently. */
 function parseFlags({ argv }: ParseFlagsInput): Map<string, string> {
   const flags = new Map<string, string>();
+  const seen = new Set<string>();
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     const value = argv[index + 1];
-    if (arg?.startsWith('--') && value !== undefined) {
+    if (!arg?.startsWith('--')) continue;
+    if (seen.has(arg)) {
+      throw new Error(`${arg} is given twice.\n${USAGE}`);
+    }
+    seen.add(arg);
+    if (value !== undefined) {
       flags.set(arg.slice(2), value);
     }
   }
@@ -367,6 +374,11 @@ export async function runOperatorCommand({
   }
 
   if (command === 'waive') {
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'church', 'month', 'reason'],
+      switches: ['confirm'],
+    });
     const [requested, churchSlug, month] = requireFlags({
       flags,
       names: ['environment', 'church', 'month'],
@@ -420,12 +432,11 @@ interface AssertArgumentsInput {
 const DAY_FLAGS = ['until', 'on'];
 
 /**
- * Refuses an unknown or repeated flag, a flag without its value and a word
- * without a flag: parseFlags would drop or overwrite each of them, and the
+ * Refuses an unknown flag, a flag without its value and a word without a
+ * flag (parseFlags refuses a repeated one): it would drop each of them, and the
  * command would act on something nobody typed. No refusal echoes a value.
  */
 function assertArguments({ rest, valueFlags, switches }: AssertArgumentsInput) {
-  const seen = new Set<string>();
   for (let index = 0; index < rest.length; index += 1) {
     const arg = rest[index] ?? '';
     if (!arg.startsWith('--')) {
@@ -438,10 +449,6 @@ function assertArguments({ rest, valueFlags, switches }: AssertArgumentsInput) {
     if (!takesValue && !switches.includes(name)) {
       throw new Error(`${arg} is not a flag of this command.\n${USAGE}`);
     }
-    if (seen.has(name)) {
-      throw new Error(`${arg} is given twice.\n${USAGE}`);
-    }
-    seen.add(name);
     if (!takesValue) continue;
     const value = rest[index + 1];
     if (value === undefined || value.startsWith('--')) {

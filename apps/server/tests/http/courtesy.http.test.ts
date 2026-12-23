@@ -644,7 +644,8 @@ describe('the arguments of the Courtesy commands', () => {
     [
       '--until followed by another flag',
       'grant-courtesy',
-      ['--until', '--confirm'],
+      // Not --confirm: the run already gives it, and a repeat is refused first.
+      ['--until', '--on', '2027-06-30'],
       '--until needs a day',
     ],
     ['--on with no day', 'end-courtesy', ['--on'], '--on needs a day'],
@@ -671,6 +672,12 @@ describe('the arguments of the Courtesy commands', () => {
       'grant-courtesy',
       ['--until', '2027-06-30', '--until', '2027-07-31'],
       '--until is given twice.',
+    ],
+    [
+      '--confirm given twice',
+      'grant-courtesy',
+      ['--confirm'],
+      '--confirm is given twice.',
     ],
     [
       'a day without its flag',

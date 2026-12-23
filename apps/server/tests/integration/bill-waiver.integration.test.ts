@@ -376,6 +376,31 @@ describe('operator waive (spec #1554 table A)', () => {
     });
   });
 
+  it('refuses --confirm with a value and a repeated --church or --month, changing nothing', async () => {
+    const { billId } = await chargedMarch();
+    at('2027-03-03 10:00');
+    const before = await writtenFor(billId);
+    const run = { waiver: waiver(), church: SLUG, month: MARCH };
+
+    expect(
+      await waiveRefusal({
+        ...run,
+        confirm: false,
+        extra: ['--confirm', 'false'],
+      }),
+    ).toMatch(/^A value without its flag/);
+    expect(
+      await waiveRefusal({ ...run, extra: ['--church', 'another-church'] }),
+    ).toMatch(/^--church is given twice\./);
+    expect(
+      await waiveRefusal({ ...run, extra: ['--month', '2027-04'] }),
+    ).toMatch(/^--month is given twice\./);
+    expect(await waiveRefusal({ ...run, extra: ['--day', '1'] })).toMatch(
+      /^--day is not a flag of this command\./,
+    );
+    expect(await writtenFor(billId)).toEqual(before);
+  });
+
   it('already paid at the provider, not yet learnt: exit 1, the Bill paid and its payment-confirmed bell queued on return; a later job run changes nothing', async () => {
     const { billId, chargeId } = await chargedMarch();
     at('2027-03-03 10:00');

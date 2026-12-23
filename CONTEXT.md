@@ -63,7 +63,7 @@ The sign-in-free, publicly reachable page of a Church that any visitor can read 
 _Avoid_: Church landing page, church website, public page
 
 **Platform Operator**:
-The trusted actor that provisions Churches. It is a single User per environment, identified by configuration, that never holds Church Membership in any Church and exists only to create a Church and invite its first ChurchAdmin.
+The trusted actor that provisions Churches. It is a single User per environment, identified by configuration, that never holds Church Membership in any Church. It creates a Church and invites its first ChurchAdmin, sets prices and Terms, waives Bills and grants Courtesies.
 _Avoid_: Superadmin, root user, system user
 
 **Church Provisioning**:
@@ -131,7 +131,7 @@ A Church's use of its paid Modules free of charge, granted and ended only by the
 _Avoid_: Free plan, comp, discount, sponsorship
 
 **Operator Action** (pt-BR: Ação do operador):
-A record of one change the Platform Operator made to a Church, such as provisioning it, a Waiver or a Courtesy: who, when, which Church, what changed and the reason given. Records are never edited or removed. The Church sees the effect of the change but not the record or its reason.
+A record of one change the Platform Operator made, to a Church or to the platform's prices and Terms, such as provisioning a Church, a price, a Waiver or a Courtesy: who, when, which Church, what changed and the reason given. Records are never edited or removed. The Church sees the effect of the change but not the record or its reason.
 _Avoid_: Admin log, operator note
 
 **Billing Lock** (pt-BR: Bloqueio por inadimplência):

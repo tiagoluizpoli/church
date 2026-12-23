@@ -9,4 +9,6 @@ export const billingOperations: OperationDeclarations<
   keyof BillingAccess['records']
 > = {
   previewNextBill: { permission: 'billing:bills.view' },
+  getBillingProfile: { permission: 'billing:bills.view' },
+  saveBillingProfile: { permission: 'billing:bills.change' },
 };

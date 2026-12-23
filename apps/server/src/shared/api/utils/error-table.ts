@@ -22,6 +22,7 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_module_price_missing,
   },
+  DOCUMENT_INVALID: { status: 422, message: m.error_document_invalid },
   NOT_FOUND: { status: 404, message: m.error_not_found },
   ACTIVE_CHURCH_SELECTION_REQUIRED: {
     status: 409,

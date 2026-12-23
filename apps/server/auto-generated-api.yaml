@@ -13132,6 +13132,502 @@ paths:
                   - error
                   - message
                 additionalProperties: false
+  /api/v1/billing/profile:
+    get:
+      operationId: getBillingProfile
+      summary: Read the Active Church's Billing Profile
+      tags:
+        - billing
+      description: "Who pays the Church's Bills: the saved Billing Profile, or, while
+        none is saved, a prefill from the Church Legal Profile and Main Address
+        marked not saved. Reading writes nothing. Only who may see the Church's
+        bills: the Owner and Finance, who need no access to the Church settings
+        for the prefill."
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  saved:
+                    type: boolean
+                  paidModuleOn:
+                    type: boolean
+                  savedAt:
+                    nullable: true
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  legalName:
+                    nullable: true
+                    type: string
+                  documentType:
+                    nullable: true
+                    type: string
+                    enum:
+                      - cpf
+                      - cnpj
+                  document:
+                    nullable: true
+                    type: string
+                  email:
+                    nullable: true
+                    type: string
+                  address:
+                    nullable: true
+                    type: object
+                    properties:
+                      street:
+                        type: string
+                      number:
+                        type: string
+                      complement:
+                        nullable: true
+                        type: string
+                      bairro:
+                        type: string
+                      city:
+                        type: string
+                      uf:
+                        type: string
+                        enum:
+                          - AC
+                          - AL
+                          - AM
+                          - AP
+                          - BA
+                          - CE
+                          - DF
+                          - ES
+                          - GO
+                          - MA
+                          - MG
+                          - MS
+                          - MT
+                          - PA
+                          - PB
+                          - PE
+                          - PI
+                          - PR
+                          - RJ
+                          - RN
+                          - RO
+                          - RR
+                          - RS
+                          - SC
+                          - SE
+                          - SP
+                          - TO
+                      cep:
+                        nullable: true
+                        type: string
+                    required:
+                      - street
+                      - number
+                      - complement
+                      - bairro
+                      - city
+                      - uf
+                      - cep
+                    additionalProperties: false
+                required:
+                  - saved
+                  - paidModuleOn
+                  - savedAt
+                  - legalName
+                  - documentType
+                  - document
+                  - email
+                  - address
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+    put:
+      operationId: saveBillingProfile
+      summary: Save the Active Church's Billing Profile
+      tags:
+        - billing
+      description: "Writes the whole Billing Profile: legal name, a CPF or CNPJ (the
+        alphanumeric CNPJ included; a mask is accepted, it is stored uppercase
+        without one), billing email and address. A document whose check digits
+        are wrong is refused with DOCUMENT_INVALID and nothing is saved. Who
+        saved it and when is audited, without the document. Only who may change
+        the Church's bills: the Owner and Finance."
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                legalName:
+                  type: string
+                  minLength: 1
+                  maxLength: 150
+                documentType:
+                  type: string
+                  enum:
+                    - cpf
+                    - cnpj
+                document:
+                  type: string
+                  minLength: 1
+                  maxLength: 32
+                email:
+                  type: string
+                  maxLength: 254
+                  format: email
+                  pattern: ^(?:[A-Za-z0-9_'+\-]+\.)*[A-Za-z0-9_'+\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\-]*\.)+[A-Za-z]{2,}$
+                address:
+                  type: object
+                  properties:
+                    street:
+                      type: string
+                      minLength: 1
+                      maxLength: 120
+                    number:
+                      type: string
+                      minLength: 1
+                      maxLength: 20
+                    complement:
+                      nullable: true
+                      type: string
+                      maxLength: 60
+                    bairro:
+                      type: string
+                      minLength: 1
+                      maxLength: 80
+                    city:
+                      type: string
+                      minLength: 1
+                      maxLength: 80
+                    uf:
+                      type: string
+                      enum:
+                        - AC
+                        - AL
+                        - AM
+                        - AP
+                        - BA
+                        - CE
+                        - DF
+                        - ES
+                        - GO
+                        - MA
+                        - MG
+                        - MS
+                        - MT
+                        - PA
+                        - PB
+                        - PE
+                        - PI
+                        - PR
+                        - RJ
+                        - RN
+                        - RO
+                        - RR
+                        - RS
+                        - SC
+                        - SE
+                        - SP
+                        - TO
+                    cep:
+                      type: string
+                  required:
+                    - street
+                    - number
+                    - complement
+                    - bairro
+                    - city
+                    - uf
+                    - cep
+              required:
+                - legalName
+                - documentType
+                - document
+                - email
+                - address
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  saved:
+                    type: boolean
+                  paidModuleOn:
+                    type: boolean
+                  savedAt:
+                    nullable: true
+                    type: string
+                    format: date-time
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                  legalName:
+                    nullable: true
+                    type: string
+                  documentType:
+                    nullable: true
+                    type: string
+                    enum:
+                      - cpf
+                      - cnpj
+                  document:
+                    nullable: true
+                    type: string
+                  email:
+                    nullable: true
+                    type: string
+                  address:
+                    nullable: true
+                    type: object
+                    properties:
+                      street:
+                        type: string
+                      number:
+                        type: string
+                      complement:
+                        nullable: true
+                        type: string
+                      bairro:
+                        type: string
+                      city:
+                        type: string
+                      uf:
+                        type: string
+                        enum:
+                          - AC
+                          - AL
+                          - AM
+                          - AP
+                          - BA
+                          - CE
+                          - DF
+                          - ES
+                          - GO
+                          - MA
+                          - MG
+                          - MS
+                          - MT
+                          - PA
+                          - PB
+                          - PE
+                          - PI
+                          - PR
+                          - RJ
+                          - RN
+                          - RO
+                          - RR
+                          - RS
+                          - SC
+                          - SE
+                          - SP
+                          - TO
+                      cep:
+                        nullable: true
+                        type: string
+                    required:
+                      - street
+                      - number
+                      - complement
+                      - bairro
+                      - city
+                      - uf
+                      - cep
+                    additionalProperties: false
+                required:
+                  - saved
+                  - paidModuleOn
+                  - savedAt
+                  - legalName
+                  - documentType
+                  - document
+                  - email
+                  - address
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
   /api/v1/ministries/:
     get:
       operationId: listMinistries

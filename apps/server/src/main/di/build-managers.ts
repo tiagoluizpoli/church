@@ -9,6 +9,7 @@ import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds } from './notification-kinds';
 import { SWITCHABLE_MODULES } from './switchable-modules';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
+import { BillingProfileManager } from '@/modules/billing/application/billing-profile-manager';
 import { NextBillPreviewer } from '@/modules/billing/application/next-bill-previewer';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
@@ -138,6 +139,8 @@ export function buildManagers({
     moduleTrialRepository,
     billingAudienceRepository,
     termsRepository,
+    billingProfileRepository,
+    churchLegalDetailsRepository,
     unitOfWork,
   },
   services: {
@@ -738,6 +741,13 @@ export function buildManagers({
       switchableModules,
       config,
     });
+  const billingProfileManager =
+    overrides.billingProfileManager ??
+    new BillingProfileManager({
+      billingProfileRepository,
+      churchLegalDetailsRepository,
+      unitOfWork,
+    });
   const peopleListManager =
     overrides.peopleListManager ??
     new DbPeopleListManager({
@@ -844,6 +854,7 @@ export function buildManagers({
     nextBillPreviewer,
     moduleSwitchBilling,
     billingNotifications,
+    billingProfileManager,
     ministryMembershipManager,
   };
 }

@@ -18,6 +18,7 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Receipt,
   Search,
   Users,
 } from 'lucide-react';
@@ -115,6 +116,15 @@ const CHURCH_ENTRIES: NavEntry[] = [
   },
 ];
 
+// Who pays the Church's Bills: the Owner and Finance, just before Módulos.
+const BILLING_ENTRY: NavEntry = {
+  label: () => m.nav_billing(),
+  to: '/app/billing',
+  icon: Receipt,
+  isVisible: (access) =>
+    access.heldAnywhere({ permission: 'billing:bills.view' }),
+};
+
 // Last in Igreja, whatever else is there.
 const MODULES_ENTRY: NavEntry = {
   label: () => m.nav_modules(),
@@ -198,6 +208,7 @@ function buildNavTree({ access, modulesOn }: BuildNavTreeInput): NavNode[] {
       children: visible([
         ...CHURCH_ENTRIES,
         ...(schedulingOff ? EVENT_ENTRIES : []),
+        BILLING_ENTRY,
         MODULES_ENTRY,
       ]),
     }),
@@ -303,6 +314,7 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   volunteer: () => m.breadcrumb_volunteer(),
   'my-schedule': () => m.nav_my_schedule(),
   ministries: () => m.nav_ministries(),
+  billing: () => m.nav_billing(),
   modules: () => m.nav_modules(),
   people: () => m.nav_people(),
   invitations: () => m.nav_invitations(),

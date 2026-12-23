@@ -4,6 +4,7 @@ import type {
 } from './build-repositories.types';
 import { inboxKinds } from './notification-kinds';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
@@ -11,6 +12,7 @@ import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/reposit
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchLegalDetailsRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-legal-details.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleChurchProgrammeRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-programme.repository';
 import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
@@ -204,6 +206,12 @@ export function buildRepositories({
   const billingAudienceRepository =
     overrides.billingAudienceRepository ??
     new DrizzleBillingAudienceRepository({ db: database });
+  const billingProfileRepository =
+    overrides.billingProfileRepository ??
+    new DrizzleBillingProfileRepository({ db: database });
+  const churchLegalDetailsRepository =
+    overrides.churchLegalDetailsRepository ??
+    new DrizzleChurchLegalDetailsRepository({ db: database });
   const ministryMembershipRepository =
     overrides.ministryMembershipRepository ??
     new DrizzleMinistryMembershipRepository({ db: database });
@@ -280,6 +288,8 @@ export function buildRepositories({
     billingAudienceRepository,
     termsRepository,
     memberCountRepository,
+    billingProfileRepository,
+    churchLegalDetailsRepository,
     unitOfWork,
   };
 }

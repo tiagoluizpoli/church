@@ -7,6 +7,7 @@ import {
   assignmentProposalApplication,
   availabilityAsk,
   availabilityCheck,
+  billingProfile,
   churchAddress,
   churchContact,
   churchContactGroup,
@@ -354,6 +355,21 @@ async function seedEveryTenantedTable(): Promise<void> {
     month: new Date('2026-06-01T00:00:00Z'),
     highestCount: 1,
     countedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(billingProfile).values({
+    churchId: IDS.church,
+    legalName: 'Igreja Truncada',
+    documentType: 'cnpj',
+    document: '12ABC34501DE35',
+    email: 'tesouraria@truncada.test',
+    street: 'Rua Um',
+    number: '1',
+    bairro: 'Centro',
+    city: 'Campinas',
+    uf: 'SP',
+    cep: '13010001',
+    savedAt: new Date('2026-06-01T12:00:00Z'),
   });
 
   await testDb.insert(churchModule).values({

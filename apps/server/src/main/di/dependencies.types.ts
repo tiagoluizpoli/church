@@ -6,8 +6,10 @@ import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
+import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
@@ -48,6 +50,7 @@ import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infra
 import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
+import type { ChurchLegalDetailsRepository } from '@/modules/core/domain/contracts/infrastructure/church-legal-details.repository';
 import type { ChurchMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/church-membership.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { ChurchProgrammeRepository } from '@/modules/core/domain/contracts/infrastructure/church-programme.repository';
@@ -175,6 +178,8 @@ export interface CompositionRootDependencies {
   billingAudienceRepository: BillingAudienceRepository;
   termsRepository: TermsRepository;
   memberCountRepository: MemberCountRepository;
+  billingProfileRepository: BillingProfileRepository;
+  churchLegalDetailsRepository: ChurchLegalDetailsRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;
@@ -242,6 +247,7 @@ export interface CompositionRootDependencies {
   /** Billing's answers to the Module switch, and its list prices. */
   moduleSwitchBilling: IModuleSwitchBilling;
   billingNotifications: IChurchNotifications<BillingNotificationRequestSchemas>;
+  billingProfileManager: IBillingProfileManager;
   ownershipTransferManager: IOwnershipTransferManager;
   churchSettingsManager: IChurchSettingsManager;
   publicChurchProfileManager: IPublicChurchProfileManager;

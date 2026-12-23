@@ -23,7 +23,7 @@ interface CallerCapabilitiesFixtureInput {
   rules?: GetCallerCapabilities200['rules'];
   /** Volunteer Scheduling is off in the Church: not listed, and none of its permissions sent. */
   schedulingOff?: boolean;
-  /** Sees the Church's bills, as the Owner and Finance do. */
+  /** Sees and changes the Church's bills, as the Owner and Finance do. */
   seesBills?: boolean;
 }
 
@@ -123,7 +123,10 @@ function fixtureRules({
     });
     for (const permission of ADMIN_HELD) hold(permission, { churchId });
   }
-  if (seesBills) hold('billing:bills.view', { churchId });
+  if (seesBills) {
+    hold('billing:bills.view', { churchId });
+    hold('billing:bills.change', { churchId });
+  }
   for (const ministryId of ministryIds) {
     for (const permission of LEADER_HELD) {
       hold(permission, { churchId, ministryId });
@@ -213,6 +216,7 @@ interface CallerCapabilitiesStateInput {
   hasVolunteerMembership?: boolean;
   isResolving?: boolean;
   schedulingOff?: boolean;
+  seesBills?: boolean;
 }
 
 /**
@@ -225,12 +229,14 @@ export function callerCapabilitiesState({
   hasVolunteerMembership = false,
   isResolving = false,
   schedulingOff = false,
+  seesBills = false,
 }: CallerCapabilitiesStateInput = {}): CallerCapabilitiesState {
   const answer = callerCapabilitiesFixture({
     isChurchAdmin,
     ledMinistries: leadsMinistries ? 1 : 0,
     hasVolunteerMembership,
     schedulingOff,
+    seesBills,
   });
   return {
     isResolving,

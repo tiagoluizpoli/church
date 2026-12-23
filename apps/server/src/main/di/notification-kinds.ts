@@ -33,7 +33,7 @@ const billing = billingNotificationKindDataSchemas;
 /**
  * Every Module's inbox kinds, in the order the API publishes them: the
  * Ministry invitation, Scheduling's 11, Core's other three, Core's three
- * Ownership Transfer notices, then Billing's six. A kind a
+ * Ownership Transfer notices, then Billing's nine. A kind a
  * Module registers but this order leaves out fails type-checking.
  */
 export const notificationKindDataSchemas = {
@@ -89,6 +89,18 @@ export const notificationKindDataSchemas = {
   module_data_deletion_soon: billing.module_data_deletion_soon,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   module_data_deletion_week: billing.module_data_deletion_week,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_issued: billing.bill_issued,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_confirmed: billing.payment_confirmed,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_attempt_failed: billing.payment_attempt_failed,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable: billing.pix_automatic_unavailable,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: billing.payment_method_stopped,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: billing.payment_method_on_file,
 } as const satisfies Record<
   keyof typeof core | keyof typeof scheduling | keyof typeof billing,
   z.ZodType

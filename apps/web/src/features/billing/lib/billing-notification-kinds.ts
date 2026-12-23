@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
   formatCalendarDay,
+  formatMonthYear,
   parseCalendarDay,
   parseInstant,
   today,
@@ -13,10 +14,12 @@ import type {
   DeletionWordsInput,
   WhatGoesInput,
 } from '@/features/billing/lib/billing-notification-kinds.types';
+import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatCount, rangeText } from '@/shared/billing/member-range-text';
 import type {
   NotificationCategoryDisplay,
   NotificationKinds,
+  NotificationNavigationTarget,
   NotificationWords,
 } from '@/shared/components/notification-catalog.types';
 import { formatInstantOf } from '@/shared/utils/church-time';
@@ -33,6 +36,9 @@ export const billingNotificationCategory: NotificationCategoryDisplay = {
   offeredTo: ({ access, churchId }) =>
     access.can({ permission: 'billing:bills.view', record: { churchId } }),
 };
+
+/** The money events open Faturamento, where the Bill and its payment are. */
+const BILLING: NotificationNavigationTarget = { to: '/app/billing' };
 
 /** A paid Module's name as Módulos shows it; its prefix for one this build doesn't know. */
 function moduleName(module: string): string {
@@ -63,6 +69,13 @@ function modulePrices(modules: readonly BillingNoticeModulePrice[]): string {
     )
     .join('; ');
 }
+
+/** `Abril 2027`: a Bill's month, from its 1st. */
+const monthOf = (month: string) =>
+  formatMonthYear({
+    day: parseCalendarDay({ value: month }),
+    locale: getLocale(),
+  });
 
 /** The sum of the prices in effect, in whole reais. */
 const sumOf = (prices: readonly (number | null)[]) =>
@@ -250,5 +263,108 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           title: m.notification_module_data_deletion_week_title,
         }),
       destination: () => null,
+    },
+    // Money events (spec #1551 section 9): the payment link is in the email.
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    bill_issued: {
+      words: ({ data }) => {
+        const amount = m.notification_bill_issued_body({
+          amount: formatCentavos(data.amountCentavos),
+          date: formatCalendarDay({
+            day: parseCalendarDay({ value: data.dueOn }),
+          }),
+        });
+        const waiting =
+          data.link === 'no-profile'
+            ? m.notification_bill_issued_no_profile()
+            : m.notification_bill_issued_link_later();
+        return {
+          title: m.notification_bill_issued_title({
+            month: monthOf(data.month),
+          }),
+          summary: data.link === 'ready' ? amount : `${amount} ${waiting}`,
+          details: [],
+        };
+      },
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    payment_confirmed: {
+      words: ({ data }) => ({
+        title: m.notification_payment_confirmed_title({
+          month: monthOf(data.month),
+        }),
+        summary: m.notification_payment_confirmed_body({
+          amount: formatCentavos(data.amountCentavos),
+          date: formatCalendarDay({
+            day: parseCalendarDay({ value: data.paidOn }),
+          }),
+        }),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    payment_attempt_failed: {
+      words: ({ data }) => {
+        const amount = formatCentavos(data.amountCentavos);
+        const date = formatCalendarDay({
+          day: parseCalendarDay({ value: data.attemptedOn }),
+        });
+        return {
+          title: m.notification_payment_attempt_failed_title(),
+          summary:
+            data.nextAttemptOn === null
+              ? m.notification_payment_attempt_failed_body_last({
+                  amount,
+                  date,
+                })
+              : m.notification_payment_attempt_failed_body({
+                  amount,
+                  date,
+                  nextDate: formatCalendarDay({
+                    day: parseCalendarDay({ value: data.nextAttemptOn }),
+                  }),
+                }),
+          details: [],
+        };
+      },
+      destination: () => BILLING,
+    },
+    // Pix Automático's three open Faturamento, where the Bill is paid.
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    pix_automatic_unavailable: {
+      words: ({ data }) => ({
+        title: m.notification_pix_automatic_unavailable_title(),
+        summary: m.notification_pix_automatic_unavailable_body({
+          date: formatCalendarDay({
+            day: parseCalendarDay({ value: data.dueOn }),
+          }),
+        }),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    payment_method_stopped: {
+      words: ({ data }) => ({
+        title: m.notification_payment_method_stopped_title(),
+        summary: {
+          revoked: m.notification_payment_method_stopped_body_revoked,
+          expired: m.notification_payment_method_stopped_body_expired,
+          refused: m.notification_payment_method_stopped_body_refused,
+        }[data.reason](),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    payment_method_on_file: {
+      words: () => ({
+        title: m.notification_payment_method_on_file_title(),
+        summary: m.notification_payment_method_on_file_body(),
+        details: [],
+      }),
+      destination: () => BILLING,
     },
   };

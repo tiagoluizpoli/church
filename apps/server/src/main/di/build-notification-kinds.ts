@@ -18,6 +18,9 @@ export function buildNotificationKinds({
     churchRepository: coreDependencies.churchRepository,
     billingAudienceRepository,
     retentionMarks: churchModuleRepository,
+    emailPreparer: coreDependencies.emailPreparer,
+    defaultLocale: coreDependencies.config.defaultLocale,
+    webBaseUrl,
   });
   const scheduling = new SchedulingNotificationKinds({
     churchModuleRepository,
@@ -30,6 +33,9 @@ export function buildNotificationKinds({
       ...scheduling.notificationKinds(),
       ...billing.notificationKinds(),
     ],
-    emailMessageKinds: core.emailMessageKinds(),
+    emailMessageKinds: [
+      ...core.emailMessageKinds(),
+      ...billing.emailMessageKinds(),
+    ],
   });
 }

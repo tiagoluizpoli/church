@@ -1,12 +1,18 @@
-import { bill, charge, paymentHint } from '@church/db';
+import {
+  bill,
+  charge,
+  paymentHint,
+  pixAutomaticAuthorization,
+} from '@church/db';
 import { fromDate, toDate } from '@lunalabs/time';
-import { and, asc, eq, gt, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, gt, isNull, or } from 'drizzle-orm';
 import type {
+  FindChurchOfAuthorizationInput,
   FindChurchOfChargeInput,
   ListUnprocessedHintsInput,
   MarkHintProcessedInput,
   PaymentHintRepository,
-  StoredChargeHint,
+  StoredPaymentHint,
   StoreHintInput,
 } from '../../domain/contracts/infrastructure/payment-hint.repository';
 import type { DrizzlePaymentHintRepositoryInput } from './drizzle-payment-hint.repository.types';
@@ -62,11 +68,28 @@ export class DrizzlePaymentHintRepository implements PaymentHintRepository {
     return churchId === null ? null : ChurchId.from(churchId);
   }
 
+  async findChurchOfAuthorization({
+    provider,
+    reference,
+  }: FindChurchOfAuthorizationInput): Promise<ChurchId | null> {
+    // list-order: one authorization per provider and reference (unique key)
+    const [row] = await this.db
+      .select({ churchId: pixAutomaticAuthorization.churchId })
+      .from(pixAutomaticAuthorization)
+      .where(
+        and(
+          eq(pixAutomaticAuthorization.provider, provider),
+          eq(pixAutomaticAuthorization.reference, reference),
+        ),
+      );
+    return row ? ChurchId.from(row.churchId) : null;
+  }
+
   async listUnprocessed({
     provider,
     limit,
     after,
-  }: ListUnprocessedHintsInput): Promise<StoredChargeHint[]> {
+  }: ListUnprocessedHintsInput): Promise<StoredPaymentHint[]> {
     const afterCursor = after
       ? or(
           gt(paymentHint.receivedAt, toDate({ instant: after.receivedAt })),
@@ -81,22 +104,31 @@ export class DrizzlePaymentHintRepository implements PaymentHintRepository {
         id: paymentHint.id,
         receivedAt: paymentHint.receivedAt,
         chargeReference: paymentHint.chargeReference,
+        authorizationReference: paymentHint.authorizationReference,
       })
       .from(paymentHint)
       .where(
         and(
           eq(paymentHint.provider, provider),
           isNull(paymentHint.processedAt),
-          isNotNull(paymentHint.chargeReference),
           afterCursor,
         ),
       )
       .orderBy(asc(paymentHint.receivedAt), asc(paymentHint.id))
       .limit(limit);
-    return rows.flatMap(({ id, receivedAt, chargeReference }) =>
-      chargeReference === null
-        ? []
-        : [{ id, receivedAt: fromDate({ date: receivedAt }), chargeReference }],
+    // The table's check holds exactly one of the two references.
+    return rows.map(
+      ({ id, receivedAt, chargeReference, authorizationReference }) => ({
+        id,
+        receivedAt: fromDate({ date: receivedAt }),
+        target:
+          chargeReference !== null
+            ? { kind: 'charge' as const, chargeId: chargeReference }
+            : {
+                kind: 'authorization' as const,
+                authorizationId: authorizationReference ?? '',
+              },
+      }),
     );
   }
 

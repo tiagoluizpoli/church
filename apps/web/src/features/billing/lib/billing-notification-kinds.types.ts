@@ -10,7 +10,13 @@ export type BillingNotificationKind =
   | 'price_change'
   | 'terms_version'
   | 'module_data_deletion_soon'
-  | 'module_data_deletion_week';
+  | 'module_data_deletion_week'
+  | 'bill_issued'
+  | 'payment_confirmed'
+  | 'payment_attempt_failed'
+  | 'pix_automatic_unavailable'
+  | 'payment_method_stopped'
+  | 'payment_method_on_file';
 
 export interface DeletionWordsInput {
   /** Both retention warnings carry the same facts. */

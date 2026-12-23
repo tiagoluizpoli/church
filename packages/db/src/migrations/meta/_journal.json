@@ -929,22 +929,29 @@
     {
       "idx": 132,
       "version": "7",
-      "when": 1797992070392,
-      "tag": "0132_module_lock",
+      "when": 1798005863878,
+      "tag": "0132_sudden_bloodscream",
       "breakpoints": true
     },
     {
       "idx": 133,
       "version": "7",
-      "when": 1797995264775,
-      "tag": "0133_grace_timeline_and_debt_reminders",
+      "when": 1798008819389,
+      "tag": "0133_regular_stingray",
       "breakpoints": true
     },
     {
       "idx": 134,
       "version": "7",
-      "when": 1798010017721,
-      "tag": "0134_module_retention",
+      "when": 1798011886698,
+      "tag": "0134_module_lock_and_grace_period",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798014296163,
+      "tag": "0135_module_retention",
       "breakpoints": true
     }
   ]

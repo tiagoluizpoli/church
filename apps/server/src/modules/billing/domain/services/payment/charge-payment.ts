@@ -42,8 +42,8 @@ function stands({ payments }: StandsInput): boolean {
  * - Paid at the first paid state, on the day the payer paid. A second
  *   standing payment is "paid twice", recorded and reported.
  * - A whole refund or a lost chargeback reopens the Bill only when no other
- *   payment of it still stands (rule 1), whichever of them was the first. A partial refund and a chargeback
- *   request are only recorded.
+ *   payment of it still stands (rule 1), whichever of them was the first. A
+ *   partial refund and a chargeback request are only recorded.
  * - Money learnt on a Bill that owes nothing (forgiven, or R$ 0) is recorded
  *   and reported, and never changes its status (rule 2).
  */

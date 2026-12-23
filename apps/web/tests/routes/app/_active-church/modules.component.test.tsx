@@ -6,6 +6,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  GetBillingProfile200,
   GetChurchModules200,
   PreviewNextBill200,
   PreviewNextBillBody,
@@ -114,7 +115,31 @@ const answer = (): GetChurchModules200 => ({
   turnOnBlocked: false,
 });
 
+/** The Billing Profile as `getBillingProfile` answers; saved unless a test says. */
+const SAVED_PROFILE: GetBillingProfile200 = {
+  saved: true,
+  paidModuleOn: true,
+  savedAt: '2026-12-20T13:00:00.000Z',
+  legalName: 'Igreja Semente',
+  documentType: 'cnpj',
+  document: '11222333000181',
+  email: 'tesouraria@semente.test',
+  address: {
+    street: 'Avenida Brasil',
+    number: 's/n',
+    complement: null,
+    bairro: 'Jardim',
+    city: 'Campinas',
+    uf: 'SP',
+    cep: '13020000',
+  },
+};
+let billingProfile: GetBillingProfile200;
+let profileReads: number;
+
 beforeEach(() => {
+  billingProfile = SAVED_PROFILE;
+  profileReads = 0;
   stored = {
     isOn: true,
     locked: false,
@@ -185,6 +210,10 @@ beforeEach(() => {
       else if (running) stored.turningOff ??= WAITING;
       else stored.isOn = false;
       return HttpResponse.json(answer());
+    }),
+    http.get(`${API}/billing/profile`, () => {
+      profileReads += 1;
+      return HttpResponse.json(billingProfile);
     }),
     http.post(`${MODULES}/next-bill`, async ({ request }) => {
       const body = (await request.json()) as PreviewNextBillBody;
@@ -1162,5 +1191,70 @@ describe('the next Bill', () => {
     await waitFor(() =>
       expect(previews).toEqual([{ changes: [] }, { changes: [] }]),
     );
+  });
+});
+
+describe('the missing billing details alert', () => {
+  const ALERT = 'Adicione os dados de cobrança';
+  const UNSAVED: GetBillingProfile200 = {
+    ...SAVED_PROFILE,
+    saved: false,
+    savedAt: null,
+  };
+
+  it('asks who sees the bills for the Billing Profile while a paid Module is on and none is saved', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    billingProfile = UNSAVED;
+    open();
+
+    expect(
+      await screen.findByRole('status', { name: ALERT }),
+    ).toHaveTextContent(m.billing_profile_alert_description());
+  });
+
+  it('is not there for an Admin without bills, and nothing asks for the profile', async () => {
+    billingProfile = UNSAVED;
+    open();
+
+    expect(await theSwitch()).toBeChecked();
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+    expect(profileReads).toBe(0);
+  });
+
+  it('is not there while no paid Module is on', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    billingProfile = { ...UNSAVED, paidModuleOn: false };
+    open();
+    expect(await theSwitch()).toBeInTheDocument();
+    await waitFor(() => expect(profileReads).toBe(1));
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+  });
+
+  it('appears with no reload once the paid Module is turned on', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    stored.isOn = false;
+    mswServer.use(
+      http.get(`${API}/billing/profile`, () => {
+        profileReads += 1;
+        return HttpResponse.json({ ...UNSAVED, paidModuleOn: stored.isOn });
+      }),
+    );
+    open();
+    expect(await theSwitch()).not.toBeChecked();
+    await waitFor(() => expect(profileReads).toBe(1));
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+
+    await flip();
+    await userEvent.click(button(CONFIRM_ONE));
+
+    expect(await screen.findByRole('status', { name: ALERT })).toBeVisible();
+  });
+
+  it('is not there once the profile is saved', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    open();
+    expect(await theSwitch()).toBeInTheDocument();
+    await waitFor(() => expect(profileReads).toBe(1));
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
   });
 });

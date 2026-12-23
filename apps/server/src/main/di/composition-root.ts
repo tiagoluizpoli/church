@@ -71,6 +71,7 @@ export function createCompositionRoot(
       paymentProvider,
       repositories,
       services,
+      notifications: managers.billingNotifications,
       // Built before the app: the line goes to stderr, as the auth mailer's.
       logError: (message) => console.error(message),
     });

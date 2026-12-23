@@ -1,16 +1,25 @@
-import { appConfig } from '@church/app-config';
+import { type AppConfig, appConfig } from '@church/app-config';
 import { bill, charge, paymentHint, paymentHistory } from '@church/db';
 import { asc, eq } from 'drizzle-orm';
 import { buildFakePaymentProvider } from '@/main/di/billing-provider';
 import { buildBillingPayments } from '@/main/di/build-billing-payments';
+import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
+import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
+import { DrizzlePixAutomaticRepository } from '@/modules/billing/infrastructure/repositories/drizzle-pix-automatic.repository';
 import { DrizzleProviderCleanUpRepository } from '@/modules/billing/infrastructure/repositories/drizzle-provider-clean-up.repository';
 import type { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb as db } from '@/tests/integration/repositories/setup';
+import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import type { UserHeaderApp } from '@/tests/test-support/user-header-app';
 
 /** The fake on the test database, as the composition root builds it. */
@@ -174,6 +183,8 @@ export interface BuildPaymentsInput {
   errorReporter: ErrorReporter;
   /** Where the charging jobs' lines go; the composition root's stderr by default. */
   logError?: (message: string) => void;
+  /** Billing's settings over the app's: Pix Automático on, for one. */
+  billing?: Partial<AppConfig['billing']>;
 }
 
 /** Billing's payment side alone, on the test database, as the composition root builds it. */
@@ -181,17 +192,27 @@ export function buildPayments({
   provider,
   errorReporter,
   logError = (message) => console.error(message),
+  billing = {},
 }: BuildPaymentsInput) {
   return buildBillingPayments({
-    config: appConfig,
+    config: { billing: { ...appConfig.billing, ...billing } },
     paymentProvider: provider,
     repositories: {
       chargeRepository: new DrizzleChargeRepository({ db }),
       paymentHintRepository: new DrizzlePaymentHintRepository({ db }),
+      pixAutomaticRepository: new DrizzlePixAutomaticRepository({ db }),
       providerCleanUpRepository: new DrizzleProviderCleanUpRepository({ db }),
+      billNoticeRepository: new DrizzleBillNoticeRepository({ db }),
+      billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
+      churchRepository: new DrizzleChurchRepository({ db }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
     },
-    services: { errorReporter },
+    services: { errorReporter, objectStorage: new InMemoryObjectStorage() },
+    notifications: new ChurchNotifications({
+      outboxRepository: new DrizzleOutboxRepository({ db }),
+      churchIdentity: nullChurchIdentity,
+      schemas: billingNotificationRequestDataSchemas,
+    }),
     logError,
   });
 }

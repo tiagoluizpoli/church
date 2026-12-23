@@ -8,9 +8,11 @@ import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
 import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
+import type { IBillingReader } from '@/modules/billing/domain/contracts/application/billing-reader';
 import type { IBillingStanding } from '@/modules/billing/domain/contracts/application/billing-standing';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
+import type { BillNoticeRepository } from '@/modules/billing/domain/contracts/infrastructure/bill-notice.repository';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
@@ -19,6 +21,7 @@ import type { MemberCountRepository } from '@/modules/billing/domain/contracts/i
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PaymentHintRepository } from '@/modules/billing/domain/contracts/infrastructure/payment-hint.repository';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contracts/infrastructure/provider-clean-up.repository';
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
@@ -193,8 +196,10 @@ export interface CompositionRootDependencies {
   billRepository: BillRepository;
   chargeRepository: ChargeRepository;
   paymentHintRepository: PaymentHintRepository;
+  pixAutomaticRepository: PixAutomaticRepository;
   providerCleanUpRepository: ProviderCleanUpRepository;
   graceRepository: GraceRepository;
+  billNoticeRepository: BillNoticeRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;
@@ -259,6 +264,7 @@ export interface CompositionRootDependencies {
   churchAccessManager: IChurchAccessManager;
   churchModuleManager: IChurchModuleManager;
   nextBillPreviewer: INextBillPreviewer;
+  billingReader: IBillingReader;
   /** Billing's answers to the Module switch, and its list prices. */
   moduleSwitchBilling: IModuleSwitchBilling;
   billingNotifications: IChurchNotifications<BillingNotificationRequestSchemas>;

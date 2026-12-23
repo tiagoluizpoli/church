@@ -72,7 +72,12 @@ export function BillingProfileDialog({
       onOpenChange={(open) => (open ? undefined : onClose())}
       closeDisabled={save.isPending}
       title={m.billing_profile_title()}
-      description={m.billing_profile_dialog_description()}
+      // Until a first save, it also reaches unpaid Bills with no payer (Q3).
+      description={
+        profile.saved
+          ? m.billing_profile_dialog_description()
+          : m.billing_profile_dialog_description_unsaved()
+      }
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={save.isPending}>

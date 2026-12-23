@@ -19,6 +19,7 @@ export const MEDIA_ID = '5a000000-0000-4000-8000-000000000003';
 const CYCLE_ID = '5c000000-0000-4000-8000-000000000001';
 const EVENT_ID = '5e000000-0000-4000-8000-000000000001';
 const TIMEZONE = 'America/Sao_Paulo';
+const BILL_ID = 'b1791000-0000-4000-8000-000000000001';
 
 const shift = {
   eventTitle: 'Culto',
@@ -434,6 +435,21 @@ export const notificationKindCases: Record<
     ministryIds: [],
   },
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_issued: {
+    payload: {
+      kind: 'bill_issued',
+      data: {
+        billId: BILL_ID,
+        month: parseCalendarDay({ value: '2027-04-01' }),
+        amountCentavos: 9900,
+        dueOn: parseCalendarDay({ value: '2027-04-10' }),
+        link: 'ready',
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   module_data_deletion_week: {
     payload: {
       kind: 'module_data_deletion_week',
@@ -443,6 +459,61 @@ export const notificationKindCases: Record<
         deletionOn: parseCalendarDay({ value: '2028-02-01' }),
         hasOverdueBill: false,
       },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_confirmed: {
+    payload: {
+      kind: 'payment_confirmed',
+      data: {
+        billId: BILL_ID,
+        month: parseCalendarDay({ value: '2027-04-01' }),
+        amountCentavos: 9900,
+        paidOn: parseCalendarDay({ value: '2027-04-05' }),
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_attempt_failed: {
+    payload: {
+      kind: 'payment_attempt_failed',
+      data: {
+        billId: BILL_ID,
+        amountCentavos: 9900,
+        attemptedOn: parseCalendarDay({ value: '2027-04-10' }),
+        nextAttemptOn: parseCalendarDay({ value: '2027-04-13' }),
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable: {
+    payload: {
+      kind: 'pix_automatic_unavailable',
+      data: { dueOn: parseCalendarDay({ value: '2027-05-10' }) },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: {
+    payload: {
+      kind: 'payment_method_stopped',
+      data: { method: 'pix-automatic', reason: 'revoked' },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: {
+    payload: {
+      kind: 'payment_method_on_file',
+      data: { method: 'pix-automatic' },
     },
     category: 'billing',
     ministryIds: [],

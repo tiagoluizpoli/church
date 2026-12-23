@@ -94,10 +94,75 @@ export interface ModuleDataDeletionEmail extends BillingEmailBase {
   hasOverdueBill: boolean;
 }
 
+/**
+ * A money-event email (spec #1551 section 9): to the Owner and Finance, or as
+ * the Transactional email to the Billing Profile's email, which no User may own.
+ */
+interface BillingMoneyEmailBase extends BillingEmailBase {
+  /** The Billing Profile's email, no member's: its own greeting and footer. */
+  toBillingEmail: boolean;
+  amountCentavos: number;
+}
+
+/** A Bill was issued: its amount and due day, or why it can't be paid yet. */
+export interface BillIssuedEmail extends BillingMoneyEmailBase {
+  kind: 'billing.bill-issued';
+  month: CalendarDay;
+  dueOn: CalendarDay;
+  link: 'ready' | 'no-profile' | 'later';
+  /**
+   * The button: Faturamento for the Owner and Finance; the provider's page
+   * for the Billing Profile's email, null where the provider has none.
+   */
+  actionUrl: string | null;
+}
+
+/** A Bill became paid: the Transactional email's only. */
+export interface PaymentConfirmedEmail extends BillingMoneyEmailBase {
+  kind: 'billing.payment-confirmed';
+  month: CalendarDay;
+  paidOn: CalendarDay;
+}
+
+/** A payment attempt failed (a Pix Automático attempt, a saved card later). */
+export interface PaymentAttemptFailedEmail extends BillingMoneyEmailBase {
+  kind: 'billing.payment-attempt-failed';
+  attemptedOn: CalendarDay;
+  /** Null when no attempt is left. */
+  nextAttemptOn: CalendarDay | null;
+  /** As BillIssuedEmail's. */
+  actionUrl: string | null;
+}
+
+/** Pix Automático can't pay this month's Bill: Pix or boleto this time. */
+export interface PixAutomaticUnavailableEmail extends BillingEmailBase {
+  kind: 'billing.pix-automatic-unavailable';
+  dueOn: CalendarDay;
+}
+
+/** The method on file stopped working: back to Pix or boleto each month. */
+export interface PaymentMethodStoppedEmail extends BillingEmailBase {
+  kind: 'billing.payment-method-stopped';
+  method: 'pix-automatic';
+  reason: 'revoked' | 'expired' | 'refused';
+}
+
+/** To the new Owner: a method is on file, and they can replace it. */
+export interface PaymentMethodOnFileEmail extends BillingEmailBase {
+  kind: 'billing.payment-method-on-file';
+  method: 'pix-automatic';
+}
+
 export type BillingEmailPayload =
   | TrialEndingEmail
   | ModuleDataDeletionEmail
   | MemberRangeApproachingEmail
   | MemberRangeCrossedEmail
   | PriceChangeEmail
-  | TermsVersionEmail;
+  | TermsVersionEmail
+  | BillIssuedEmail
+  | PaymentConfirmedEmail
+  | PaymentAttemptFailedEmail
+  | PixAutomaticUnavailableEmail
+  | PaymentMethodStoppedEmail
+  | PaymentMethodOnFileEmail;

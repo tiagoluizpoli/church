@@ -37,6 +37,7 @@ const list = vi.fn(async ({ churchId }: { churchId: ChurchId }) =>
 
 const kinds = buildNotificationKinds({
   config: appConfig,
+  webBaseUrl: 'https://app.test',
   churchModuleRepository: { listOn, list },
 } as never);
 

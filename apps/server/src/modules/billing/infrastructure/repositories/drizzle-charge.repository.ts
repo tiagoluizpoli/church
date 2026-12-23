@@ -59,6 +59,8 @@ const CHARGE_COLUMNS = {
   billId: charge.billId,
   provider: charge.provider,
   reference: charge.reference,
+  kind: charge.kind,
+  authorizationId: charge.authorizationId,
   state: charge.state,
 };
 
@@ -221,6 +223,8 @@ export class DrizzleChargeRepository implements ChargeRepository {
     reference,
     state,
     createdAt,
+    kind = 'ordinary',
+    authorizationId,
     tx,
   }: SaveChargeInput): Promise<StoredCharge> {
     const client = getClient({ db: this.db, tx });
@@ -230,7 +234,8 @@ export class DrizzleChargeRepository implements ChargeRepository {
         billId,
         provider,
         reference,
-        kind: 'ordinary',
+        kind,
+        authorizationId: authorizationId ?? null,
         state,
         createdAt: toDate({ instant: createdAt }),
       })

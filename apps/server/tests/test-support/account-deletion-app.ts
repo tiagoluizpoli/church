@@ -38,7 +38,7 @@ export interface AccountDeletionApp {
   app: FastifyTypedInstance;
   /** What the app emailed, the final email included. */
   emailSender: CaptureEmailSender;
-  /** The app's own root: its outbox drainer sends what is queued. */
+  /** Its Timed work and outbox, for a test that runs a job or a delivery. */
   root: CompositionRoot;
 }
 
@@ -64,6 +64,7 @@ export async function startAccountDeletionApp({
   const app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
+    sessionGateway: root.sessionGateway,
   });
   await app.register(
     (instance) =>

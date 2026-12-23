@@ -14,6 +14,7 @@ import type {
   TransferPreview,
 } from '../domain/contracts/application/volunteer-transfer-manager';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
+import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
 import type { ChurchModuleRepository } from '../domain/contracts/infrastructure/church-module.repository';
 import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RedemptionIdentityGateway } from '../domain/contracts/infrastructure/redemption-identity-gateway';
@@ -39,11 +40,17 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
  * memberships end as `transferred` (Scheduling withdraws their future
  * Assignments), and the new Ministry Membership starts, so a transfer into a
  * Ministry still asking opens the check at once, telling nobody: the joiner
- * is the actor (#1423). The answers' locks on the destination Ministry come
- * first, before any profile or membership row (#1454's order).
+ * is the actor (#1423). Both Churches are locked first, in ID order, as an
+ * Account deletion locks them (spec #1545 sections 4 and 5). The answers'
+ * locks on the destination Ministry come next, before any profile or
+ * membership row (#1454's order).
  */
 export class DbVolunteerTransferManager implements IVolunteerTransferManager {
   private readonly churchRepository: ChurchRepository;
+  private readonly churchAccessRepository: Pick<
+    ChurchAccessRepository,
+    'lockChurch'
+  >;
   private readonly identityGateway: RedemptionIdentityGateway;
   private readonly invitationRepository: MinistryInvitationRepository;
   private readonly notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
@@ -56,6 +63,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
 
   constructor({
     churchRepository,
+    churchAccessRepository,
     identityGateway,
     invitationRepository,
     notifications,
@@ -67,6 +75,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
     membershipChanges,
   }: DbVolunteerTransferManagerDependencies) {
     this.churchRepository = churchRepository;
+    this.churchAccessRepository = churchAccessRepository;
     this.identityGateway = identityGateway;
     this.invitationRepository = invitationRepository;
     this.notifications = notifications;
@@ -202,6 +211,13 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
       resolved.ministryInvitation;
     const confirmedAt = fromDate({ date: now });
     const outcome = await this.unitOfWork.run(async (tx) => {
+      const churchIds =
+        sourceChurchId < destinationChurchId
+          ? [sourceChurchId, destinationChurchId]
+          : [destinationChurchId, sourceChurchId];
+      for (const churchId of churchIds) {
+        await this.churchAccessRepository.lockChurch({ churchId, tx });
+      }
       try {
         for (const answer of this.membershipChanges) {
           await answer.lock({ churchId: destinationChurchId, ministryId, tx });

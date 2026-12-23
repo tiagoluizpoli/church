@@ -39,6 +39,7 @@ import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { InvitationNotPendingError } from '@/modules/core/domain/errors/invitation-not-pending';
 import { InviteeAlreadyChurchMemberError } from '@/modules/core/domain/errors/invitee-already-church-member';
 import { MinistryGrantWithoutChurchMembershipError } from '@/modules/core/domain/errors/ministry-grant-without-church-membership';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
 import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
@@ -85,6 +86,7 @@ const verificationCodeRepository =
     config: appConfig,
   });
 const redemptionManager = new DbRedemptionManager({
+  churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
   churchRepository: harness.churchRepository,
   identityGateway: new BetterAuthRedemptionIdentityGateway({
     auth,

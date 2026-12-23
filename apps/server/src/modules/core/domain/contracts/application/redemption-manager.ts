@@ -13,6 +13,7 @@ import type { RedemptionBundleMinistry } from '../../entities/redemption-bundle'
 import type { IInvitationVerificationCodeManager } from './invitation-verification-code-manager';
 import type { IMinistryMembershipChange } from '@/modules/core/domain/contracts/application/ministry-membership-change';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { InvitationVerificationCodeRepository } from '@/modules/core/domain/contracts/infrastructure/invitation-verification-code.repository';
 import type {
   ChurchInvitationContext,
@@ -373,6 +374,8 @@ export interface IRedemptionManager {
 
 export interface DbRedemptionManagerDependencies {
   churchRepository: ChurchRepository;
+  /** The Church lock, taken first by every acceptance (spec #1545 section 5). */
+  churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
   identityGateway: RedemptionIdentityGateway;
   invitationRepository: MinistryInvitationRepository;
   invitationVerificationCodeManager: IInvitationVerificationCodeManager;

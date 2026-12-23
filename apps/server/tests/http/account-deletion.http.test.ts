@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
 import {
+  accessGrant,
   assignment,
   invitation as churchInvitation,
   member,
@@ -9,7 +10,7 @@ import {
 import { env } from '@church/env/server';
 import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
 import { APIError } from 'better-auth/api';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -361,6 +362,36 @@ describe('refusals', () => {
       expect(await snapshotDatabase()).toEqual(before);
       expect(broken.emailSender.sent).toEqual([]);
     });
+  });
+});
+
+describe('the last check', () => {
+  it('fails the whole deletion when a Church would have an Admin and no Owner', async () => {
+    const person = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'member' }],
+    });
+    const owner = await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    await signedInPerson({
+      name: 'Carla Dias',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    // What only a race could leave: Carla an Admin, and nobody the Owner.
+    await db
+      .delete(accessGrant)
+      .where(
+        and(eq(accessGrant.userId, owner.id), eq(accessGrant.role, 'owner')),
+      );
+    const before = await snapshotDatabase();
+
+    const response = await requestDeletion({ app: server.app, ...person });
+
+    expect(response.statusCode).toBe(500);
+    expect(await snapshotDatabase()).toEqual(before);
+    expect(server.emailSender.sent).toEqual([]);
   });
 });
 

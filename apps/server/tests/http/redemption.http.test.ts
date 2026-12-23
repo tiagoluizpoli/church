@@ -52,6 +52,7 @@ import type {
   CreateRedemptionAccountOutput,
   SetActiveRedemptionChurchInput,
 } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
@@ -292,6 +293,7 @@ async function createHarness({
     config: appConfig,
   });
   const redemptionManager = new DbRedemptionManager({
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
     churchRepository,
     identityGateway,
     invitationRepository: ministryInvitationRepository,
@@ -304,6 +306,7 @@ async function createHarness({
     membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   const volunteerTransferManager = new DbVolunteerTransferManager({
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
     churchModuleRepository: new DrizzleChurchModuleRepository({ db: testDb }),
     churchRepository,
     identityGateway,
@@ -1632,14 +1635,15 @@ describe('plain first-admin Church Invitation over HTTP', () => {
       connectionString: getIntegrationDatabaseUrl(),
     });
     await watcher.connect();
-    // Whoever is granted first commits only once the other waits for its row.
+    // Whoever is granted first commits only once the other waits for the Church.
     identityGateway.afterGrant = async () => {
       identityGateway.afterGrant = undefined;
       await expect
         .poll(async () => {
           const { rowCount } = await watcher.query(
             `select 1 from pg_stat_activity where datname = current_database()
-               and wait_event_type = 'Lock' and query ilike 'insert into "access_grant"%'`,
+               and wait_event_type = 'Lock'
+               and query ilike '%from "church"%for no key update%'`,
           );
           return rowCount;
         })

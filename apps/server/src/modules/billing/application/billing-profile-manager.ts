@@ -89,7 +89,6 @@ export class BillingProfileManager implements IBillingProfileManager {
       return { kind: 'document-invalid' };
     }
     const stored = { ...profile, document };
-    const at = now();
     return this.unitOfWork.run<SaveBillingProfileOutcome>(async (tx) => {
       await this.churchAccessRepository.lockChurch({ churchId, tx });
       const { allowed } = await this.authorityManager.decidePermission({
@@ -99,6 +98,8 @@ export class BillingProfileManager implements IBillingProfileManager {
         tx,
       });
       if (!allowed) return { kind: 'forbidden' };
+      // Read under the Church's lock: a save waiting past midnight attaches the payer then.
+      const at = now();
       await this.billingProfileRepository.save({
         churchId,
         profile: stored,

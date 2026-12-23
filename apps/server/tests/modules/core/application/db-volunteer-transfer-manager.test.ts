@@ -247,6 +247,9 @@ function createHarness(overrides: HarnessOverrides = {}) {
   };
 
   const manager = new DbVolunteerTransferManager({
+    churchAccessRepository: {
+      lockChurch: vi.fn().mockResolvedValue(undefined),
+    },
     churchRepository,
     identityGateway,
     invitationRepository,

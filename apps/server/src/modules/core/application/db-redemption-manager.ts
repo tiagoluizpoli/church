@@ -48,6 +48,7 @@ import type {
   ResolveInvitationContextInput,
 } from '../domain/contracts/application/redemption-manager';
 import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
+import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
 import type { InvitationVerificationCodeRepository } from '../domain/contracts/infrastructure/invitation-verification-code.repository';
 import type { MinistryInvitationRepository } from '../domain/contracts/infrastructure/ministry-invitation.repository';
 import type {
@@ -129,14 +130,21 @@ function isUnexpired({ expiresAt, now }: IsUnexpiredInput): boolean {
  *
  * Every grant runs the availability opener for the Ministry Membership it
  * grants, so a join while a Schedule asks opens the check at once (#1423);
- * a join tells nobody, as the joiner is the actor. To keep the opener's lock
- * order (#1454), the invited Ministries' Schedule locks are taken right after
- * their Ministry share locks, before any invitation, profile or membership
- * row: Ministry (SHARE, id order) → each Ministry's Schedules (Cycle id
- * order) → Church Invitation → Ministry Invitation → profile → membership.
+ * a join tells nobody, as the joiner is the actor. Every acceptance takes
+ * the Church lock first, as an Account deletion does (spec #1545 section 5):
+ * otherwise a deletion holding the User row and an acceptance holding the
+ * invitation wait for each other. To keep the opener's lock order (#1454),
+ * the invited Ministries' Schedule locks are taken right after their Ministry
+ * share locks, before any invitation, profile or membership row: Church →
+ * Ministry (SHARE, id order) → each Ministry's Schedules (Cycle id order) →
+ * Church Invitation → Ministry Invitation → profile → membership.
  */
 export class DbRedemptionManager implements IRedemptionManager {
   private readonly churchRepository: ChurchRepository;
+  private readonly churchAccessRepository: Pick<
+    ChurchAccessRepository,
+    'lockChurch'
+  >;
   private readonly identityGateway: RedemptionIdentityGateway;
   private readonly invitationRepository: MinistryInvitationRepository;
   private readonly invitationVerificationCodeManager: IInvitationVerificationCodeManager;
@@ -152,6 +160,7 @@ export class DbRedemptionManager implements IRedemptionManager {
 
   constructor({
     churchRepository,
+    churchAccessRepository,
     identityGateway,
     invitationRepository,
     invitationVerificationCodeManager,
@@ -164,6 +173,7 @@ export class DbRedemptionManager implements IRedemptionManager {
     verificationCodeInspector,
   }: DbRedemptionManagerDependencies) {
     this.churchRepository = churchRepository;
+    this.churchAccessRepository = churchAccessRepository;
     this.identityGateway = identityGateway;
     this.invitationRepository = invitationRepository;
     this.invitationVerificationCodeManager = invitationVerificationCodeManager;
@@ -360,6 +370,10 @@ export class DbRedemptionManager implements IRedemptionManager {
     now,
     tx,
   }: AdmitNewPersonInput): Promise<AdmittedNewPerson> {
+    await this.churchAccessRepository.lockChurch({
+      churchId: preview.churchId,
+      tx,
+    });
     // Ministry rows before the Church Invitation: a racing archive's order.
     await this.lockInvitedSchedules({
       churchId: preview.churchId,
@@ -522,6 +536,7 @@ export class DbRedemptionManager implements IRedemptionManager {
     auditAction = 'acceptance',
   }: AcceptPendingMinistryInvitationInput): Promise<VolunteerId> {
     return this.unitOfWork.run(async (tx) => {
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
       await this.lockInvitedSchedules({
         churchId,
         ministryInvitationIds: [ministryInvitationId],
@@ -739,13 +754,14 @@ export class DbRedemptionManager implements IRedemptionManager {
     tx,
   }: AcceptReviewedBundleInput): Promise<AcceptedBundle> {
     const { churchId, churchInvitationId } = ministryInvitation;
+    await this.churchAccessRepository.lockChurch({ churchId, tx });
     const candidates = await this.invitationRepository.findRedemptionBundle({
       ministryInvitation,
       now: acceptedAt,
       tx,
     });
-    // Lock order shared with mint, revoke and archive: every half's
-    // Ministry, then the Church Invitation row, then the halves themselves.
+    // After the Church, the lock order shared with mint, revoke and archive:
+    // every half's Ministry, then the Church Invitation row, then the halves.
     await this.lockInvitedSchedules({
       churchId,
       ministryInvitationIds: candidates.ministries.map(
@@ -1014,8 +1030,9 @@ export class DbRedemptionManager implements IRedemptionManager {
     let result: ChurchAcceptanceResult;
     try {
       result = await this.unitOfWork.run(async (tx) => {
-        // The Church-only bundle has no halves: its row is the only lock. A
-        // racing pair row-locks it too, so it serializes against this.
+        await this.churchAccessRepository.lockChurch({ churchId, tx });
+        // The Church-only bundle has no halves: after the Church, its row is
+        // the only lock. A racing pair row-locks it too, so it serializes.
         const locked = await this.invitationRepository.lockChurchInvitation({
           churchId,
           churchInvitationId,

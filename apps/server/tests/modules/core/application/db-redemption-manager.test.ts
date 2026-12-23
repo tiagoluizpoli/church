@@ -198,6 +198,9 @@ function createHarness({
     invitationRepository,
     verificationCodeRepository,
     manager: new DbRedemptionManager({
+      churchAccessRepository: {
+        lockChurch: vi.fn().mockResolvedValue(undefined),
+      },
       churchRepository,
       identityGateway,
       invitationRepository:

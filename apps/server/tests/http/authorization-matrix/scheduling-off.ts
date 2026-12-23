@@ -12,7 +12,7 @@ import { schedulingOperations } from '@/modules/scheduling/domain/permissions/sc
  * are refused before, and the second Church's Admin calls from a Church that
  * has it on, so all four answer as with it on.
  */
-const MEMBERS_OF_THE_OFF_CHURCH: ReadonlySet<PersonaKey> = new Set([
+export const MEMBERS_OF_THE_OFF_CHURCH: ReadonlySet<PersonaKey> = new Set([
   'churchOwner',
   'churchAdmin',
   'ministryAdmin',
@@ -47,7 +47,9 @@ export interface ExpectedWithSchedulingOffInput extends SchedulingOffInput {
 const UNSERVED = denied(404, 'Not Found');
 
 /** A parked route is not served: it answers even the signed out with Fastify's own 404. */
-function isServed({ signedOut }: Record<PersonaKey, Expectation>): boolean {
+export function isServed({
+  signedOut,
+}: Record<PersonaKey, Expectation>): boolean {
   return !isDeepStrictEqual(signedOut, UNSERVED);
 }
 

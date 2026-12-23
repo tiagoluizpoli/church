@@ -273,7 +273,11 @@ export async function expectAuditTellsTheState(churchId = CHURCH) {
     isOn: state?.isOn,
     waitingFor: state?.offRequestedById ?? null,
   }).toEqual(told);
-  expect(state?.offRequestedAt === null).toBe(told.waitingFor === null);
+  // An automatic turn-off is Billing's, with no actor, and never audited; the
+  // kind only means something while one waits.
+  const waitsAsAsked =
+    state?.offRequestedAt !== null && state?.offKind === 'requested';
+  expect(waitsAsAsked).toBe(told.waitingFor !== null);
   if (changedAt) expect(state?.changedAt).toEqual(changedAt);
 }
 
@@ -416,6 +420,7 @@ export async function buildWaitingChurches({
   await db
     .update(churchModule)
     .set({
+      offKind: 'requested',
       offRequestedAt: dateAfter(-HOUR_MS),
       offLatestAt: sql`${after(DAY_MS)}::timestamptz + interval '7 microseconds'`,
       offRequestedById: 'ada',

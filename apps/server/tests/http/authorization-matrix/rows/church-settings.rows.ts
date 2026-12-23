@@ -60,9 +60,10 @@ async function waitForTurnOff({
 async function offBeforeTheTerms({
   churchId,
 }: ChurchSettingsTargets): Promise<void> {
+  // Off, so never locked: in the locked run this row starts as in the others.
   await db
     .update(churchModule)
-    .set({ isOn: false })
+    .set({ isOn: false, lockedSince: null })
     .where(
       and(
         eq(churchModule.churchId, churchId),

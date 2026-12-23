@@ -25,6 +25,7 @@ import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
@@ -124,12 +125,12 @@ function signIn(persona: Persona = 'admin') {
     userId: UserId.from(ADMIN),
     activeChurchId: ChurchId.from(CHURCH_A),
     volunteerId: null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId: ChurchId.from(CHURCH_A),
       memberId: 'member_1',
       accessRoles: persona === 'admin' ? ['admin'] : [],
       modulesOn: ['scheduling'],
-    },
+    }),
     ministryMemberships: [],
   });
 }

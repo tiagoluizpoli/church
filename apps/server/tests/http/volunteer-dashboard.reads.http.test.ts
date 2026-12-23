@@ -1,4 +1,5 @@
 import {
+  churchModule,
   event,
   eventTimeBlock,
   ministryParticipation,
@@ -394,6 +395,24 @@ describe('GET /volunteer/dashboard reads (database-backed)', () => {
       ['Cancelled ahead', true],
       ['Next', false],
     ]);
+  });
+
+  it('answers the same with Volunteer Scheduling locked: still on, its work listed (spec #1552)', async () => {
+    const { serve, churchId } = await seedWorld();
+    const next = await serve({
+      title: 'Next',
+      start: '2030-07-20T12:00:00.000Z',
+    });
+    const unlocked = await readDashboard();
+    await db
+      .update(churchModule)
+      .set({ lockedSince: new Date(NOW) })
+      .where(eq(churchModule.churchId, churchId));
+
+    const locked = await readDashboard();
+
+    expect(locked.nextAssignment?.assignmentId).toBe(next.assignment.id);
+    expect(locked).toEqual(unlocked);
   });
 
   it('costs the same statements for little and long history', async () => {

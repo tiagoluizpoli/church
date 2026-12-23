@@ -84,6 +84,8 @@ describe("the list price for the Church's Member Range", () => {
           module: 'scheduling',
           isOn: true,
           turningOff: null,
+          locked: false,
+          lockWaiting: false,
           listPriceReais: 50,
           ...SEEDED_TRIAL,
         },

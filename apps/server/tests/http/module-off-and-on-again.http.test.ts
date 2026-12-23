@@ -1,4 +1,6 @@
+import { churchModule } from '@church/db';
 import { resetClock, setTestClock } from '@lunalabs/time';
+import { eq } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -345,5 +347,54 @@ describe("Core's answers while it is off", () => {
       sourceModulesOn,
       withdrawnAssignments: on.withdrawnAssignments.slice(0, listed),
     });
+  });
+});
+
+describe("Core's answers while it is locked: on, read-only (spec #1552)", () => {
+  /** Locked as the job applies a Lock: on, read-only since now. */
+  const lockIn = (churchId: string) =>
+    db
+      .update(churchModule)
+      .set({ lockedSince: dateAfter(0) })
+      .where(eq(churchModule.churchId, churchId));
+  const home = async ({ ask, key }: SchedulingChurch) =>
+    ask({ as: key('vera'), method: 'GET', path: '/volunteer/dashboard' });
+
+  it('Início names the Assignments as with it unlocked', async () => {
+    const unlocked = await home(first);
+    expect(unlocked.nextAssignment).toBeTruthy();
+
+    await lockIn(CHURCH);
+
+    expect(await home(first)).toEqual(unlocked);
+  });
+
+  it("a transfer's preview, with it locked in the Church they leave, lists its Assignments", async () => {
+    const invitation = await buildMinistryInvitation({
+      db,
+      churchId: OTHER_CHURCH,
+      ministryId: second.ministryId,
+      inviteeUserId: 'vera',
+      inviterId: 'bea',
+      expiresAt: dateAfter(DAY_MS),
+      ministryAccessLevel: 'volunteer',
+      roleIds: [second.roleId],
+    });
+    const preview = () =>
+      first.ask({
+        as: 'vera',
+        method: 'GET',
+        path: `/redemption/transfer/${invitation.id}/preview`,
+      });
+    const unlocked = await preview();
+    expect(unlocked).toMatchObject({
+      kind: 'reviewable',
+      sourceModulesOn: ['scheduling'],
+      withdrawnAssignments: [{ eventName: 'Culto' }],
+    });
+
+    await lockIn(CHURCH);
+
+    expect(await preview()).toEqual(unlocked);
   });
 });

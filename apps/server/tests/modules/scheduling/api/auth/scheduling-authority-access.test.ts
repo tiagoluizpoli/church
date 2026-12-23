@@ -3,6 +3,7 @@ import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import { createOwnPermissionHook } from '@/modules/scheduling/api/auth/scheduling-authority-access';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import {
   createRequestAuthorityGuard,
   servingActor,
@@ -42,12 +43,12 @@ describe('createOwnPermissionHook', () => {
         actor: {
           ...serving,
           volunteerId: null,
-          churchMembership: {
+          churchMembership: churchMembershipFact({
             churchId,
             memberId: 'member_1',
             accessRoles: ['admin'],
             modulesOn: ['scheduling'],
-          },
+          }),
           ministryMemberships: [],
         },
       },

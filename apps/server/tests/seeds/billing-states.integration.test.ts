@@ -151,6 +151,7 @@ describe('billing-states seed recipe', () => {
           },
           chargeableFrom: '2027-01-10',
           turningOff: {
+            kind: 'requested',
             requestedAt: '2027-01-20T03:00:00.000Z',
             appliesNotBefore: '2027-02-01T03:00:00.000Z',
             latestAt: '2027-02-02T03:00:00.000Z',
@@ -203,6 +204,7 @@ describe('billing-states seed recipe', () => {
           },
           chargeableFrom: '2027-02-17',
           turningOff: {
+            kind: 'requested',
             requestedAt: '2027-02-27T03:00:00.000Z',
             appliesNotBefore: '2027-03-01T03:00:00.000Z',
             latestAt: '2027-03-02T03:00:00.000Z',

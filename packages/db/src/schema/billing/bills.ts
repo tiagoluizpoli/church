@@ -9,6 +9,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core';
 import { church } from '../core/church';
@@ -174,7 +175,70 @@ export const billedMonth = pgTable(
   ],
 );
 
-/** A money event on a Bill, as the provider told it (ticket 4 writes them). */
+/** The providers `BILLING_PROVIDER` can name that keep state. */
+export const PAYMENT_PROVIDERS = ['fake', 'asaas'] as const;
+
+export const CHARGE_KINDS = ['ordinary', 'pix-automatic'] as const;
+
+/** A charge's state as the provider last told it (the port's normalized states). */
+export const CHARGE_STATES = [
+  'payable',
+  'paid',
+  'refunded',
+  'chargeback-requested',
+  'chargeback-lost',
+  'cancelled',
+] as const;
+
+/**
+ * A charge of a Bill at the provider. A Bill has at most one payable charge
+ * at a time: the old one is cancelled, and the cancel confirmed, before a new
+ * one is created.
+ */
+export const charge = pgTable(
+  'charge',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    billId: uuid('bill_id')
+      .notNull()
+      .references(() => bill.id, { onDelete: 'cascade' }),
+    provider: text('provider', { enum: PAYMENT_PROVIDERS }).notNull(),
+    /** The provider's id for the charge. */
+    reference: text('reference').notNull(),
+    kind: text('kind', { enum: CHARGE_KINDS }).notNull(),
+    state: text('state', { enum: CHARGE_STATES }).notNull(),
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+    /** When we learnt it was cancelled. */
+    cancelledAt: timestamp('cancelled_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+  },
+  (table) => [
+    unique('charge_reference_unique').on(table.provider, table.reference),
+    uniqueIndex('charge_one_payable_per_bill_idx')
+      .on(table.billId)
+      .where(sql`${table.state} = 'payable'`),
+    check('charge_provider_check', sql`${table.provider} in ('fake', 'asaas')`),
+    check(
+      'charge_kind_check',
+      sql`${table.kind} in ('ordinary', 'pix-automatic')`,
+    ),
+    check(
+      'charge_state_check',
+      sql`${table.state} in ('payable', 'paid', 'refunded', 'chargeback-requested', 'chargeback-lost', 'cancelled')`,
+    ),
+  ],
+);
+
+/**
+ * A money event on a Bill, as the provider told it, on the charge it came
+ * from. Each charge is paid, refunded whole, charged back and lost at most
+ * once; a partial refund can come more than once.
+ */
 export const paymentHistory = pgTable(
   'payment_history',
   {
@@ -182,6 +246,9 @@ export const paymentHistory = pgTable(
     billId: uuid('bill_id')
       .notNull()
       .references(() => bill.id, { onDelete: 'cascade' }),
+    chargeId: uuid('charge_id')
+      .notNull()
+      .references(() => charge.id, { onDelete: 'cascade' }),
     kind: text('kind', { enum: PAYMENT_HISTORY_KINDS }).notNull(),
     amountCentavos: integer('amount_centavos').notNull(),
     /** The day it happened, at the provider. */
@@ -197,5 +264,8 @@ export const paymentHistory = pgTable(
       sql`${table.kind} in ('paid', 'refunded', 'partial-refund', 'chargeback-requested', 'chargeback-lost', 'paid-twice')`,
     ),
     check('payment_history_amount_check', sql`${table.amountCentavos} >= 0`),
+    uniqueIndex('payment_history_charge_kind_idx')
+      .on(table.chargeId, table.kind)
+      .where(sql`${table.kind} <> 'partial-refund'`),
   ],
 );

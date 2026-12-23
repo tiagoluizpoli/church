@@ -9,6 +9,9 @@ import type { PersonDataDeclaration } from '@/modules/core/domain/person-data/pe
  * The fake payment provider's tables hold no payer name or document and link
  * to no Person (spec #1551 section 5). A Bill snapshots its payer the same
  * way: no link to a User or Person, open for #1545 (spec #1551 section 3).
+ * The provider customer, charge, payment hint and clean-up rows hold only
+ * provider references and event types, never a name, a document or a
+ * webhook's payload, and link to no Person (spec #1551 sections 6, 7, 11).
  */
 export const BILLING_PERSON_DATA: PersonDataDeclaration = {
   module: 'billing',
@@ -50,5 +53,9 @@ export const BILLING_PERSON_DATA: PersonDataDeclaration = {
     { table: 'bill_line', mark: 'stays' },
     { table: 'billed_month', mark: 'stays' },
     { table: 'payment_history', mark: 'stays' },
+    { table: 'provider_customer', mark: 'stays' },
+    { table: 'charge', mark: 'stays' },
+    { table: 'payment_hint', mark: 'stays' },
+    { table: 'provider_clean_up', mark: 'stays' },
   ],
 };

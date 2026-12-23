@@ -64,7 +64,14 @@ export function createCompositionRoot(
   });
   const billingPayments =
     paymentProvider &&
-    buildBillingPayments({ config, paymentProvider, repositories, services });
+    buildBillingPayments({
+      config,
+      paymentProvider,
+      repositories,
+      services,
+      // Built before the app: the line goes to stderr, as the auth mailer's.
+      logError: (message) => console.error(message),
+    });
   const controllers = buildControllers({
     config,
     managers,

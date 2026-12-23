@@ -172,10 +172,16 @@ export async function hintsStored() {
 export interface BuildPaymentsInput {
   provider: PaymentProvider;
   errorReporter: ErrorReporter;
+  /** Where the charging jobs' lines go; the composition root's stderr by default. */
+  logError?: (message: string) => void;
 }
 
 /** Billing's payment side alone, on the test database, as the composition root builds it. */
-export function buildPayments({ provider, errorReporter }: BuildPaymentsInput) {
+export function buildPayments({
+  provider,
+  errorReporter,
+  logError = (message) => console.error(message),
+}: BuildPaymentsInput) {
   return buildBillingPayments({
     config: appConfig,
     paymentProvider: provider,
@@ -186,5 +192,6 @@ export function buildPayments({ provider, errorReporter }: BuildPaymentsInput) {
       unitOfWork: new DrizzleUnitOfWork({ db }),
     },
     services: { errorReporter },
+    logError,
   });
 }

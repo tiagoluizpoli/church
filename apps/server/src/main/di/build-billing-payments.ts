@@ -21,6 +21,7 @@ export function buildBillingPayments({
   paymentProvider,
   repositories,
   services,
+  logError,
 }: BuildBillingPaymentsInput): BillingPayments {
   const {
     chargeRepository,
@@ -61,6 +62,7 @@ export function buildBillingPayments({
         chargeRepository,
         billCharger,
         policy,
+        logError,
       }),
       new ProcessPaymentEventsJob({
         paymentProvider,
@@ -74,6 +76,7 @@ export function buildBillingPayments({
         billCharger,
         paymentApplier,
         policy,
+        logError,
       }),
       new CleanProviderJob({
         paymentProvider,

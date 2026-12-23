@@ -102,6 +102,59 @@ describe('billing.create-charges', () => {
     expect(said).not.toContain(PAYER_PROFILE.document);
   });
 
+  it('writes a line for a Bill that fails, with nothing of the payer or the provider’s message, and charges the next', async () => {
+    const lines: string[] = [];
+    vi.spyOn(console, 'error').mockImplementation((...args) => {
+      lines.push(args.map(String).join(' '));
+    });
+    await buildPaying();
+    // April's and May's Bills are issued with no payer, so neither is charged.
+    await tick('2027-04-01 00:05');
+    await tick('2027-04-01 00:07');
+    await tick('2027-05-01 00:05');
+    await tick('2027-05-01 00:07');
+    // The job reads Bills by id: the first one read is the one that fails.
+    const [first = '', second = ''] = [
+      await billIdOf(APRIL),
+      await billIdOf('2027-05-01'),
+    ].sort();
+    expect(await chargesOf(first)).toEqual([]);
+    expect(await chargesOf(second)).toEqual([]);
+    // The provider's message echoes the payer: it must never reach the line.
+    steerable.steer('createCharge', async (input) => {
+      if (input.reference === first) {
+        throw new Error(
+          `Refused for ${PAYER_PROFILE.legalName}, ${PAYER_PROFILE.document}.`,
+        );
+      }
+      return await fake.createCharge(input);
+    });
+    at('2027-05-20 09:00');
+    await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+
+    await tick('2027-05-20 09:02');
+
+    expect(
+      lines.filter((line) => line.startsWith('[billing.create-charges]')),
+    ).toEqual([
+      `[billing.create-charges] charging failed church=${CHURCH} bill=${first} error=Error`,
+    ]);
+    const said = JSON.stringify([lines, app().logLines]);
+    for (const payerData of [
+      'Refused for',
+      PAYER_PROFILE.legalName,
+      PAYER_PROFILE.document,
+      PAYER_DOCUMENT_DIGITS,
+      PAYER_PROFILE.email,
+    ]) {
+      expect(said).not.toContain(payerData);
+    }
+    expect(await chargesOf(first)).toEqual([]);
+    expect(await chargesOf(second)).toEqual([
+      { reference: expect.any(String), state: 'payable' },
+    ]);
+  });
+
   it('cancels a new charge of a Bill waived while the provider answered (#1554 rule 3)', async () => {
     await buildPaying();
     at('2027-03-20 10:00');

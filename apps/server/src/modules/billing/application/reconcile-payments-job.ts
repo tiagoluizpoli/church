@@ -1,6 +1,7 @@
 import { addCalendarDays, now, today } from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
 import type { IBillCharger } from '../domain/contracts/application/bill-charger';
+import type { LogError } from '../domain/contracts/application/charge-failure-line';
 import type { IPaymentApplier } from '../domain/contracts/application/payment-applier';
 import type {
   ReconcilePaymentsJobDependencies,
@@ -12,6 +13,7 @@ import type {
   PaymentProvider,
   ProviderChargeStatus,
 } from '../domain/contracts/infrastructure/payment-provider';
+import { chargeFailureLine } from './charge-failure-line';
 
 /** How many rows the job reads at a time; a run reads every batch. */
 export const RECONCILE_BATCH_SIZE = 20;
@@ -55,6 +57,7 @@ export class ReconcilePaymentsJob implements TimedJob {
   private readonly billCharger: IBillCharger;
   private readonly paymentApplier: IPaymentApplier;
   private readonly reversalDays: number;
+  private readonly logError: LogError;
 
   constructor({
     paymentProvider,
@@ -62,6 +65,7 @@ export class ReconcilePaymentsJob implements TimedJob {
     billCharger,
     paymentApplier,
     policy,
+    logError,
   }: ReconcilePaymentsJobDependencies) {
     this.paymentProvider = paymentProvider;
     this.chargeRepository = chargeRepository;
@@ -69,6 +73,7 @@ export class ReconcilePaymentsJob implements TimedJob {
     this.paymentApplier = paymentApplier;
     this.intervalMs = policy.reconcileIntervalMs;
     this.reversalDays = policy.reconcileReversalDays;
+    this.logError = logError;
   }
 
   async run(): Promise<void> {
@@ -124,6 +129,10 @@ export class ReconcilePaymentsJob implements TimedJob {
         try {
           await this.billCharger.chargeBill({ bill });
         } catch (error) {
+          const { churchId, billId } = bill;
+          this.logError(
+            chargeFailureLine({ job: this.name, churchId, billId, error }),
+          );
           failures.push(error);
         }
       }

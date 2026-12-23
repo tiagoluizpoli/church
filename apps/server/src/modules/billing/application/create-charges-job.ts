@@ -1,8 +1,10 @@
 import type { TimedJob } from '@lunalabs/timed-work';
 import type { IBillCharger } from '../domain/contracts/application/bill-charger';
+import type { LogError } from '../domain/contracts/application/charge-failure-line';
 import type { CreateChargesJobDependencies } from '../domain/contracts/application/create-charges-job';
 import type { ChargeRepository } from '../domain/contracts/infrastructure/charge.repository';
 import type { PaymentProvider } from '../domain/contracts/infrastructure/payment-provider';
+import { chargeFailureLine } from './charge-failure-line';
 
 /** How many Bills the job reads at a time; a run reads every batch. */
 export const CREATE_CHARGES_BATCH_SIZE = 20;
@@ -14,7 +16,7 @@ export const CREATE_CHARGES_BATCH_SIZE = 20;
  * one payable charge at most. A run reads every batch, because a Bill the
  * provider refuses stays due and must not hide those behind it; the run then
  * fails with the first error, so Timed work backs off and reports the 5th
- * failure in a row.
+ * failure in a row. Each failing Bill gets a line of its own.
  */
 export class CreateChargesJob implements TimedJob {
   readonly name = 'billing.create-charges';
@@ -25,16 +27,19 @@ export class CreateChargesJob implements TimedJob {
     'listChargeableBills'
   >;
   private readonly billCharger: IBillCharger;
+  private readonly logError: LogError;
 
   constructor({
     paymentProvider,
     chargeRepository,
     billCharger,
     policy,
+    logError,
   }: CreateChargesJobDependencies) {
     this.paymentProvider = paymentProvider;
     this.chargeRepository = chargeRepository;
     this.billCharger = billCharger;
+    this.logError = logError;
     this.intervalMs = policy.createChargesIntervalMs;
   }
 
@@ -52,6 +57,10 @@ export class CreateChargesJob implements TimedJob {
         try {
           await this.billCharger.chargeBill({ bill });
         } catch (error) {
+          const { churchId, billId } = bill;
+          this.logError(
+            chargeFailureLine({ job: this.name, churchId, billId, error }),
+          );
           failures.push(error);
         }
       }

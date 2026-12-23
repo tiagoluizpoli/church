@@ -96,7 +96,7 @@ export class BillingProfileManager implements IBillingProfileManager {
         at,
         tx,
       });
-      // A Bill that gets its first payer restarts its timeline: it may no longer be overdue.
+      // Asked after every change to the Church's Bills: does nothing while one is overdue.
       await this.billSettler.settle({ churchId, tx });
     });
     return {

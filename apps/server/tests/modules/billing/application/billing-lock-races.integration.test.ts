@@ -33,8 +33,10 @@ import {
 import { moduleCalls } from '@/tests/test-support/church-modules';
 
 // Each pair runs on its own connections, in both orders, the Church's lock held
-// until every racer waits for it. Step 2 sees each pair fail once with its
-// protection removed in a scratch run, named above each describe.
+// until every racer waits for it. Step 2 sees each pair fail once in a scratch
+// run (a wrong end state or bells, or a Postgres deadlock; never a waiter
+// timeout): the lock is kept but taken after the read it protects, as named
+// above each describe.
 // Amounts by hand: 99 a month at 151–500; February on March's Bill is
 // 99,00 + 99,00 = 198,00 → 19800 centavos.
 
@@ -157,10 +159,10 @@ async function firstNoticeFacts() {
   });
 }
 
-// Protection: the Church's lock, which the payment takes first (Church, then
-// Bill) and Core's job takes before reading a waiting Lock; settle reads the
-// Lock under it. Scratch: drop lockChurch from PaymentApplier.apply and from
-// BillSettler.settle.
+// Protection: Core's job reads the waiting Lock only once it holds the Church's
+// lock. Scratch: in DbChurchModuleManager.applyTurnOffs, list the Modules
+// (both reads) before lockChurch. Payment first then applies a Lock the payment
+// already cleared: locked with nothing overdue, and the Lock bells.
 describe('race 1: a payment applied against the Lock being applied', () => {
   it('Lock first: it applies and the payment unlocks it, with both bells', async () => {
     const { chargeId } = await lockAskedForJanuary();
@@ -185,10 +187,11 @@ describe('race 1: a payment applied against the Lock being applied', () => {
   });
 });
 
-// Protection: the Church's lock in issue-bills and in the payment, and Core's
-// unlock issuing the 1st's Bill first (clearForBilling) from the state it read
-// before clearing. Scratch: drop the clearForBilling call from
-// DbChurchModuleManager.unlock: paid first, February is then billed in full.
+// Protection: issue-bills issues under the Church's lock. Scratch: in
+// IssueBillsJob, take lockChurch after issueMissing. Paid first, February is
+// issued from the locked state while the payment waits, and the automatic
+// turn-off is then asked of an unlocked Module (or Postgres reports a deadlock
+// on February's row).
 describe('race 2: a payment against the 1st’s issue and automatic turn-off', () => {
   async function expectFebruaryOnMarch() {
     expect(await schedulingState()).toEqual(UNLOCKED_ON);
@@ -248,7 +251,7 @@ describe('race 2: a payment against the 1st’s issue and automatic turn-off', (
 
 // Protection: the gate reads the Lock once, when the change starts; a change
 // past it finishes, as with MODULE_OFF. Scratch: drop the lockedSince check
-// from the permission gate: the change after the Lock is then saved.
+// from the permission gate: the change started after the Lock is saved, 200.
 describe('race 3: a Scheduling change in flight against the Lock commit', () => {
   const changePrep = (ministryId: string) =>
     app().call({
@@ -307,9 +310,9 @@ describe('race 3: a Scheduling change in flight against the Lock commit', () => 
   });
 });
 
-// Protection: Core reads the clock only once it holds the Church's lock
-// (changeModules), and the Grace job reads the Modules under that lock.
-// Scratch: read `at` before lockChurch in DbChurchModuleManager.changeModules.
+// Protection: Core reads the clock only once it holds the Church's lock.
+// Scratch: in DbChurchModuleManager.changeModules, read `at` before
+// lockChurch: the turn-on queued at 23:59 then goes on after midnight, 200.
 describe('race 4: a turn-on against a Bill becoming overdue at midnight', () => {
   const turnOn: LockRacer = () =>
     change({
@@ -367,9 +370,12 @@ describe('race 4: a turn-on against a Bill becoming overdue at midnight', () => 
   });
 });
 
-// Protection: the Church's lock in both, and Core's job reading the waiting
-// Lock under it. Scratch: drop lockChurch from BillSettler.settle and from
-// DbChurchModuleManager.unlock.
+// Protection: as race 1, Core's job reads the waiting Lock under the Church's
+// lock. Scratch: the same early read in applyTurnOffs. Unlock first, the job
+// then applies the dropped Lock: locked with nothing overdue, and the bells.
+// Settle's and unlock's own lockChurch can't be shown failing here: forgive()
+// and every other caller (the payment applier, saving a Billing Profile) take
+// the Church's lock before settle reads anything.
 describe('race 5: an unlock against a waiting Lock being applied', () => {
   async function lockWaitingForABlock() {
     const charged = await chargedJanuary();
@@ -414,9 +420,10 @@ describe('race 5: an unlock against a waiting Lock being applied', () => {
   });
 });
 
-// Protection: the Church's lock in both, issue-bills reading lock_requested_at
-// under it. Scratch: drop lockChurch from IssueBillsJob's per-Church
-// transaction: the Bill is then issued from a state read before the request.
+// Protection: issue-bills reads lock_requested_at under the Church's lock.
+// Scratch: in IssueBillsJob, take lockChurch after issueMissing. Asked first,
+// February is then issued in full before the Lock request commits, or Postgres
+// reports a deadlock on February's row.
 describe('race 6: a Lock asked against the 1st’s Bill being issued', () => {
   /** January's Grace Period from its first charge Sat 16/01: the Lock on Sun 31/01. */
   async function lockDueSunday() {

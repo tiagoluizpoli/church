@@ -113,6 +113,56 @@ const debtRemindersOf = () =>
     .where(eq(debtReminder.churchId, CHURCH))
     .orderBy(debtReminder.month);
 
+/**
+ * O3's setup through the app: December paid, Scheduling off by request on
+ * 01/01 (January's Bill has nothing to bill), on again Tue 05/01, December
+ * fully refunded and reopened Sun 10/01, locked Mon 25/01.
+ */
+async function lockedAfterO3(
+  beforeJanuary: () => Promise<void> = async () => {},
+) {
+  await buildPaying();
+  await withFinance();
+  at('2026-11-20 10:00');
+  await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+  await ticks('2026-12-01 00:05', '2026-12-01 00:07');
+  const decemberBillId = await billIdOf('2026-12-01');
+  const [decemberCharge] = await chargesOf(decemberBillId);
+  if (!decemberCharge) throw new Error('December was not charged');
+  const paid = await fake.confirm({
+    chargeId: decemberCharge.reference,
+    paidOn: day('2026-12-08'),
+  });
+  await learn('2026-12-08 10:00', paid.eventId);
+  at('2026-12-20 10:00');
+  const off = await turn({ as: OWNER, church: CHURCH, isOn: false });
+  expect(off.statusCode).toBe(200);
+
+  await beforeJanuary();
+  // The January Bill, issued first, has nothing to bill.
+  await ticks('2027-01-01 00:00', '2027-01-01 00:05');
+  expect((await schedulingState()).isOn).toBe(false);
+  expect(await billFor(CHURCH, day('2027-01-01'))).toBeUndefined();
+  expect(await billedMonthsOf(CHURCH)).toContainEqual({
+    month: '2027-01-01',
+    hasBill: false,
+  });
+
+  at('2027-01-05 10:00');
+  const on = await change({
+    as: OWNER,
+    church: CHURCH,
+    changes: [{ module: 'scheduling', isOn: true }],
+  });
+  expect(on.statusCode).toBe(200);
+
+  const refund = await fake.refund({ chargeId: decemberCharge.reference });
+  await learn('2027-01-10 10:00', refund.eventId);
+  await ticks(...NOTICE_DAYS, '2027-01-25 00:00');
+  expect(await schedulingState()).toEqual(lockedSince('2027-01-25 00:00'));
+  return { decemberBillId };
+}
+
 describe('the Billing Lock (spec #1552, 2027, America/Sao_Paulo)', () => {
   it('due Sun 10/01, no block running: asked and applied Mon 25/01 00:00, one Lock bell + email, the manager’s bell without money words', async () => {
     const { billId } = await chargedJanuary();
@@ -296,43 +346,7 @@ describe('the Billing Lock (spec #1552, 2027, America/Sao_Paulo)', () => {
   });
 
   it('O3 through the app: off on 01/01 by request, on again Tue 05/01, the reopened December locks Mon 25/01, and February has one line 05/01–24/01 of R$ 63,87', async () => {
-    await buildPaying();
-    await withFinance();
-    at('2026-11-20 10:00');
-    await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
-    await ticks('2026-12-01 00:05', '2026-12-01 00:07');
-    const [decemberCharge] = await chargesOf(await billIdOf('2026-12-01'));
-    if (!decemberCharge) throw new Error('December was not charged');
-    const paid = await fake.confirm({
-      chargeId: decemberCharge.reference,
-      paidOn: day('2026-12-08'),
-    });
-    await learn('2026-12-08 10:00', paid.eventId);
-    at('2026-12-20 10:00');
-    const off = await turn({ as: OWNER, church: CHURCH, isOn: false });
-    expect(off.statusCode).toBe(200);
-
-    // The January Bill, issued first, has nothing to bill.
-    await ticks('2027-01-01 00:00', '2027-01-01 00:05');
-    expect((await schedulingState()).isOn).toBe(false);
-    expect(await billFor(CHURCH, day('2027-01-01'))).toBeUndefined();
-    expect(await billedMonthsOf(CHURCH)).toContainEqual({
-      month: '2027-01-01',
-      hasBill: false,
-    });
-
-    at('2027-01-05 10:00');
-    const on = await change({
-      as: OWNER,
-      church: CHURCH,
-      changes: [{ module: 'scheduling', isOn: true }],
-    });
-    expect(on.statusCode).toBe(200);
-
-    const refund = await fake.refund({ chargeId: decemberCharge.reference });
-    await learn('2027-01-10 10:00', refund.eventId);
-    await ticks(...NOTICE_DAYS, '2027-01-25 00:00');
-    expect(await schedulingState()).toEqual(lockedSince('2027-01-25 00:00'));
+    await lockedAfterO3();
 
     await ticks('2027-02-01 00:00', '2027-02-01 00:01');
 
@@ -534,26 +548,28 @@ describe('the Billing Lock (spec #1552, 2027, America/Sao_Paulo)', () => {
 
 describe('a locked Church paying on the 1st with the price missing (spec #1552)', () => {
   it('rolls the payment back and reports it, processes the run’s other hints, then records it and unlocks with one bell once the price is back', async () => {
-    // A second Church in the same runs, paying on time.
-    await buildBillChurch({
-      id: SECOND_CHURCH,
-      slug: SECOND_SLUG,
-      trialStartDay: day('2026-01-01'),
-    });
-    for (const month of ['2027-01-01', '2027-02-01']) {
-      await setHighestCount({
-        churchId: SECOND_CHURCH,
-        month: day(month),
-        count: 212,
+    // A second Church in the same runs, paying January on time, at 212 members.
+    const secondChurch = async () => {
+      await buildBillChurch({
+        id: SECOND_CHURCH,
+        slug: SECOND_SLUG,
+        trialStartDay: day('2026-01-01'),
       });
-    }
-    at('2026-12-20 10:00');
-    await saveBillingProfile({
-      server: app(),
-      as: `${SECOND_SLUG}-owner`,
-      church: SECOND_CHURCH,
-    });
-    const { chargeId } = await chargedJanuary();
+      for (const month of ['2027-01-01', '2027-02-01']) {
+        await setHighestCount({
+          churchId: SECOND_CHURCH,
+          month: day(month),
+          count: 212,
+        });
+      }
+      at('2026-12-20 10:00');
+      await saveBillingProfile({
+        server: app(),
+        as: `${SECOND_SLUG}-owner`,
+        church: SECOND_CHURCH,
+      });
+    };
+    const { decemberBillId } = await lockedAfterO3(secondChurch);
     const [secondJanuary] = await chargesOf(await secondBillOf('2027-01-01'));
     if (!secondJanuary) throw new Error('The second Church was not charged');
     const onTime = await fake.confirm({
@@ -561,24 +577,30 @@ describe('a locked Church paying on the 1st with the price missing (spec #1552)'
       paidOn: day('2027-01-08'),
     });
     await learn('2027-01-08 10:00', onTime.eventId);
-    await ticks(...NOTICE_DAYS, '2027-01-25 00:00');
-    expect(await schedulingState()).toEqual(lockedSince('2027-01-25 00:00'));
-    // February's highest count is 600 (501–1000), and its price is gone.
+    // February is priced by January's highest count: 600 (501–1000), its price gone.
     await setHighestCount({
       churchId: CHURCH,
-      month: day('2027-02-01'),
+      month: day('2027-01-01'),
       count: 600,
     });
     await dropPrice({ memberRange: 3 });
     await ticks('2027-02-01 00:00', '2027-02-01 00:07');
     expect(await billFor(CHURCH, day('2027-02-01'))).toBeUndefined();
+    expect(await schedulingState()).toEqual(lockedSince('2027-01-25 00:00'));
     const secondBillId = await secondBillOf('2027-02-01');
     const [secondCharge] = await chargesOf(secondBillId);
     if (!secondCharge) throw new Error('The second Church was not charged');
+    const reopened = (await chargesOf(decemberBillId)).find(
+      ({ state }) => state === 'payable',
+    );
+    if (!reopened) throw new Error('The reopened December has no charge');
     reporter.reports.length = 0;
 
     at('2027-02-01 10:00');
-    const paid = await fake.confirm({ chargeId, paidOn: day('2027-02-01') });
+    const paid = await fake.confirm({
+      chargeId: reopened.reference,
+      paidOn: day('2027-02-01'),
+    });
     const other = await fake.confirm({
       chargeId: secondCharge.reference,
       paidOn: day('2027-02-01'),
@@ -588,8 +610,9 @@ describe('a locked Church paying on the 1st with the price missing (spec #1552)'
     }
     await tick('2027-02-01 10:00');
 
-    // Nothing half-written: January unpaid, still locked, nobody told.
-    expect((await billFor(CHURCH, day('2027-01-01')))?.status).toBe('unpaid');
+    // Nothing half-written: December unpaid, still locked, nobody told.
+    expect((await billFor(CHURCH, day('2026-12-01')))?.status).toBe('unpaid');
+    expect(await billFor(CHURCH, day('2027-02-01'))).toBeUndefined();
     expect(await schedulingState()).toEqual(lockedSince('2027-01-25 00:00'));
     expect(await lockLines()).toEqual(LOCK_BELLS);
     expect(reporter.reports).toContainEqual({
@@ -597,16 +620,17 @@ describe('a locked Church paying on the 1st with the price missing (spec #1552)'
       churchId: CHURCH,
       tags: { [BILL_MONTH_TAG]: '2027-02-01' },
     });
-    expect(
+    const processed = new Map(
       (await hintsStored()).map(({ eventId, processed }) => [
         eventId,
         processed !== null,
       ]),
-    ).toEqual([
-      [onTime.eventId, true],
-      [paid.eventId, false],
-      [other.eventId, true],
-    ]);
+    );
+    expect([
+      processed.get(onTime.eventId),
+      processed.get(paid.eventId),
+      processed.get(other.eventId),
+    ]).toEqual([true, false, true]);
     expect((await billFor(SECOND_CHURCH, day('2027-02-01')))?.status).toBe(
       'paid',
     );
@@ -618,10 +642,25 @@ describe('a locked Church paying on the 1st with the price missing (spec #1552)'
     });
     await tick('2027-02-01 10:30');
 
-    expect((await billFor(CHURCH, day('2027-01-01')))?.status).toBe('paid');
+    expect((await billFor(CHURCH, day('2026-12-01')))?.status).toBe('paid');
     expect(await schedulingState()).toEqual(UNLOCKED_ON);
     expect(await lockLines()).toEqual(
       [...LOCK_BELLS, ...UNLOCK_BELLS].toSorted(),
     );
+    // 139,00 × 20 / 31 = 89,677… → R$ 89,68, at 501–1000's price.
+    expect(await billFor(CHURCH, day('2027-02-01'))).toMatchObject({
+      memberRange: 3,
+      totalCentavos: 8968,
+      lines: [
+        {
+          module: 'scheduling',
+          firstDay: '2027-01-05',
+          lastDay: '2027-01-24',
+          days: 20,
+          unitPriceReais: 139,
+          amountCentavos: 8968,
+        },
+      ],
+    });
   });
 });

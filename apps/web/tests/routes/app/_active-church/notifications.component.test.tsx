@@ -1094,7 +1094,7 @@ describe('Notifications page', () => {
         'Eles voltam ao normal assim que as faturas atrasadas forem pagas.',
       );
       expect(lockToManager).toHaveTextContent(
-        'O Proprietário e o Financeiro da igreja já foram avisados.',
+        'O Responsável e o Financeiro da igreja já foram avisados.',
       );
       expect(lockToManager).not.toHaveTextContent(/fatura|R\$/);
       expect(

@@ -1,6 +1,6 @@
 {
-  "id": "792af268-1cc0-4fa5-b844-70bc467c5d3b",
-  "prevId": "5e49e1d2-3169-421a-bff1-81c2cdf647a3",
+  "id": "5e0d75fa-85a8-4e58-975f-c5b98e1fa72f",
+  "prevId": "eec80fe7-3ec6-48bd-9f58-11d7a65527a7",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -628,6 +628,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "state_read_at": {
+          "name": "state_read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
@@ -933,13 +939,87 @@
         },
         "pix_automatic_authorization_state_check": {
           "name": "pix_automatic_authorization_state_check",
-          "value": "\"pix_automatic_authorization\".\"state\" in ('pending', 'active', 'cancelled', 'expired', 'refused')"
+          "value": "\"pix_automatic_authorization\".\"state\" in ('pending', 'active', 'cancelled', 'expired', 'refused', 'revoked')"
         },
         "pix_automatic_authorization_ended_check": {
           "name": "pix_automatic_authorization_ended_check",
           "value": "(\"pix_automatic_authorization\".\"ended_at\" is null) = (\"pix_automatic_authorization\".\"state\" in ('pending', 'active'))"
         }
       },
+      "isRLSEnabled": false
+    },
+    "public.courtesy_period": {
+      "name": "courtesy_period",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "church_id": {
+          "name": "church_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "started_at": {
+          "name": "started_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "until": {
+          "name": "until",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "ending_notice_sent_at": {
+          "name": "ending_notice_sent_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "courtesy_period_church_idx": {
+          "name": "courtesy_period_church_idx",
+          "columns": [
+            {
+              "expression": "church_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "btree",
+          "with": {}
+        }
+      },
+      "foreignKeys": {
+        "courtesy_period_church_id_church_id_fk": {
+          "name": "courtesy_period_church_id_church_id_fk",
+          "tableFrom": "courtesy_period",
+          "tableTo": "church",
+          "columnsFrom": [
+            "church_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {},
       "isRLSEnabled": false
     },
     "public.fake_provider_authorization": {
@@ -1880,7 +1960,7 @@
         },
         "provider_clean_up_kind_check": {
           "name": "provider_clean_up_kind_check",
-          "value": "\"provider_clean_up\".\"kind\" in ('delete-customer', 'cancel-authorization')"
+          "value": "\"provider_clean_up\".\"kind\" in ('delete-church-customers', 'cancel-authorization', 'cancel-charge')"
         }
       },
       "isRLSEnabled": false
@@ -5520,7 +5600,13 @@
           "name": "actor_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "actor_name": {
+          "name": "actor_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "action": {
           "name": "action",
@@ -5531,6 +5617,12 @@
         },
         "subject_id": {
           "name": "subject_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "subject_name": {
+          "name": "subject_name",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -5781,7 +5873,7 @@
           "name": "inviter_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "expires_at": {
           "name": "expires_at",
@@ -5984,9 +6076,9 @@
       "uniqueConstraints": {},
       "policies": {},
       "checkConstraints": {
-        "ministry_invitation_exactly_one_addressee_check": {
-          "name": "ministry_invitation_exactly_one_addressee_check",
-          "value": "(\"ministry_invitation\".\"invitee_user_id\" IS NOT NULL) <> (\"ministry_invitation\".\"church_invitation_id\" IS NOT NULL)"
+        "ministry_invitation_one_addressee_check": {
+          "name": "ministry_invitation_one_addressee_check",
+          "value": "NOT (\"ministry_invitation\".\"invitee_user_id\" IS NOT NULL AND \"ministry_invitation\".\"church_invitation_id\" IS NOT NULL) AND (\"ministry_invitation\".\"status\" <> 'pending' OR \"ministry_invitation\".\"invitee_user_id\" IS NOT NULL OR \"ministry_invitation\".\"church_invitation_id\" IS NOT NULL)"
         }
       },
       "isRLSEnabled": false
@@ -6123,6 +6215,12 @@
         },
         "actor_id": {
           "name": "actor_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "actor_name": {
+          "name": "actor_name",
           "type": "text",
           "primaryKey": false,
           "notNull": false
@@ -6384,6 +6482,98 @@
       "checkConstraints": {},
       "isRLSEnabled": false
     },
+    "public.operator_action": {
+      "name": "operator_action",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "at": {
+          "name": "at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "operator_id": {
+          "name": "operator_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "church_id": {
+          "name": "church_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "church_name": {
+          "name": "church_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "operator_action_kind",
+          "typeSchema": "public",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "reason": {
+          "name": "reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "before": {
+          "name": "before",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "after": {
+          "name": "after",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "operator_action_operator_id_user_id_fk": {
+          "name": "operator_action_operator_id_user_id_fk",
+          "tableFrom": "operator_action",
+          "tableTo": "user",
+          "columnsFrom": [
+            "operator_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "restrict",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {},
+      "checkConstraints": {
+        "operator_action_reason_check": {
+          "name": "operator_action_reason_check",
+          "value": "btrim(\"operator_action\".\"reason\") <> '' and char_length(\"operator_action\".\"reason\") <= 500"
+        },
+        "operator_action_church_check": {
+          "name": "operator_action_church_check",
+          "value": "(\"operator_action\".\"church_id\" is null) = (\"operator_action\".\"church_name\" is null)"
+        }
+      },
+      "isRLSEnabled": false
+    },
     "public.invitation": {
       "name": "invitation",
       "schema": "",
@@ -6435,7 +6625,7 @@
           "name": "inviter_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "accepted_at": {
           "name": "accepted_at",
@@ -7025,6 +7215,13 @@
           "primaryKey": false,
           "notNull": true
         },
+        "named_people": {
+          "name": "named_people",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
+        },
         "read_at": {
           "name": "read_at",
           "type": "timestamp (3) with time zone",
@@ -7123,6 +7320,22 @@
               "isExpression": false,
               "asc": true,
               "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
+          "with": {}
+        },
+        "notification_named_people_idx": {
+          "name": "notification_named_people_idx",
+          "columns": [
+            {
+              "expression": "named_people",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "jsonb_path_ops"
             }
           ],
           "isUnique": false,
@@ -7289,11 +7502,24 @@
           "primaryKey": false,
           "notNull": false
         },
+        "claim_token": {
+          "name": "claim_token",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
         "undo_key": {
           "name": "undo_key",
           "type": "uuid",
           "primaryKey": false,
           "notNull": false
+        },
+        "named_people": {
+          "name": "named_people",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'[]'::jsonb"
         },
         "created_at": {
           "name": "created_at",
@@ -7357,6 +7583,22 @@
           "where": "\"outbox_message\".\"undo_key\" IS NOT NULL",
           "concurrently": false,
           "method": "btree",
+          "with": {}
+        },
+        "outbox_message_named_people_idx": {
+          "name": "outbox_message_named_people_idx",
+          "columns": [
+            {
+              "expression": "named_people",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last",
+              "opclass": "jsonb_path_ops"
+            }
+          ],
+          "isUnique": false,
+          "concurrently": false,
+          "method": "gin",
           "with": {}
         },
         "outbox_message_invitation_subject_idx": {
@@ -7585,13 +7827,13 @@
           "name": "requested_by_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "receiver_id": {
           "name": "receiver_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "requested_at": {
           "name": "requested_at",
@@ -7758,7 +8000,7 @@
           "name": "volunteer_id",
           "type": "uuid",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
         },
         "role_id": {
           "name": "role_id",
@@ -8006,7 +8248,13 @@
           "name": "actor_id",
           "type": "text",
           "primaryKey": false,
-          "notNull": true
+          "notNull": false
+        },
+        "actor_name": {
+          "name": "actor_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
         },
         "action": {
           "name": "action",
@@ -10102,6 +10350,18 @@
       "values": [
         "requested",
         "automatic"
+      ]
+    },
+    "public.operator_action_kind": {
+      "name": "operator_action_kind",
+      "schema": "public",
+      "values": [
+        "church_provisioned",
+        "price_set",
+        "terms_announced",
+        "bill_waived",
+        "courtesy_granted",
+        "courtesy_ended"
       ]
     },
     "public.security_log_event": {

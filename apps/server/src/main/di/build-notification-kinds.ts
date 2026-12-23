@@ -1,4 +1,5 @@
 import type { BuildNotificationKindsInput } from './build-notification-kinds.types';
+import { deletedPersonName } from './deleted-person-name';
 import { BillingNotificationKinds } from '@/modules/billing/application/billing-notification-kinds';
 import { CoreNotificationKinds } from '@/modules/core/application/core-notification-kinds';
 import { NotificationKindRegistry } from '@/modules/core/application/notification-kind-registry';
@@ -10,14 +11,20 @@ export function buildNotificationKinds({
   churchModuleRepository,
   schedulingFacts,
   webBaseUrl,
+  authorityManager,
   ...coreDependencies
 }: BuildNotificationKindsInput): OutboxKindRegistry {
-  const core = new CoreNotificationKinds({ ...coreDependencies, webBaseUrl });
+  const core = new CoreNotificationKinds({
+    ...coreDependencies,
+    webBaseUrl,
+    deletedName: deletedPersonName(coreDependencies.config),
+  });
   const billing = new BillingNotificationKinds({
     churchRepository: coreDependencies.churchRepository,
     emailPreparer: coreDependencies.emailPreparer,
     defaultLocale: coreDependencies.config.defaultLocale,
     webBaseUrl,
+    authorityManager,
   });
   const scheduling = new SchedulingNotificationKinds({
     churchModuleRepository,

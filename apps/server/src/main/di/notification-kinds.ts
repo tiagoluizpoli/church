@@ -14,16 +14,19 @@ import {
   coreNotificationKindCategories,
   coreNotificationKindDataSchemas,
   coreNotificationMinistryIdReaders,
+  coreNotificationNamedFields,
   type InboxCategoryInput,
   type InboxDataInput,
   type InboxKindInput,
   type InboxKinds,
   type InboxPayloadInput,
 } from '@/modules/core/domain/notification-kinds';
+import type { NamedFieldsByKind } from '@/modules/core/domain/services/notifications/named-people.types';
 import {
   schedulingNotificationKindCategories,
   schedulingNotificationKindDataSchemas,
   schedulingNotificationMinistryIdReaders,
+  schedulingNotificationNamedFields,
 } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 
 const core = coreNotificationKindDataSchemas;
@@ -140,6 +143,15 @@ export const notificationKindCategories: NotificationKindCategories = {
   ...coreNotificationKindCategories,
   ...schedulingNotificationKindCategories,
   ...billingNotificationKindCategories,
+};
+
+/**
+ * Which fields of each kind name a person, every Module's (spec #1545,
+ * section 8). Billing's kinds name nobody.
+ */
+export const notificationNamedFields: NamedFieldsByKind = {
+  ...coreNotificationNamedFields,
+  ...schedulingNotificationNamedFields,
 };
 
 export const notificationMinistryIdReaders: NotificationMinistryIdReaders = {

@@ -116,3 +116,37 @@ describe('pool availability with a Shift selected', () => {
     expect(statusOf(['available', 'unavailable'], 1)).toBe('unavailable');
   });
 });
+
+describe('pool Role names', () => {
+  it("lists a volunteer's Roles in the Cycle's Role order and drops unknown ids", () => {
+    const shift = makeShift('shift-0', 'available');
+    const [ana] = shift.eligibleVolunteers;
+    if (!ana) throw new Error('fixture has no volunteer');
+    ana.qualifiedRoleIds = ['role-audio', 'role-gone', 'role-vocal'];
+    const data = {
+      ...makeData([shift]),
+      // Deliberately not by name: the pool must keep the Roles list's order
+      // (the server's) over the qualifications' order or a sort of its own.
+      roles: [
+        { id: 'role-vocal', name: 'Vocal' },
+        { id: 'role-baixo', name: 'baixo' },
+        { id: 'role-audio', name: 'Áudio' },
+      ],
+    };
+    const [volunteer] = pool({ data, timeZone: 'UTC' });
+    expect(volunteer?.qualifiedRoleNames).toEqual(['Vocal', 'Áudio']);
+  });
+});
+
+describe('pool photos', () => {
+  it('carries each Volunteer’s photo address onto the rail row', () => {
+    const shift = makeShift('shift-1', 'available');
+    const [ana] = shift.eligibleVolunteers;
+    if (!ana) throw new Error('fixture has no volunteer');
+    ana.photoUrl = 'https://storage.test/ana.webp';
+
+    const [row] = pool({ data: makeData([shift]), timeZone: 'UTC' });
+
+    expect(row?.photoUrl).toBe('https://storage.test/ana.webp');
+  });
+});

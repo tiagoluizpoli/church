@@ -1,6 +1,7 @@
 import { type Instant, resetClock, setTestClock } from '@lunalabs/time';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
@@ -19,6 +20,7 @@ async function queuedPayload(identity: Record<string, unknown>) {
     schemas: coreNotificationRequestDataSchemas,
     outboxRepository: { enqueueNotification } as never,
     churchIdentity: { snapshot: vi.fn().mockResolvedValue(identity) },
+    namedFields: notificationNamedFields,
   });
   await notifications.enqueue({
     tx: undefined as never,
@@ -74,6 +76,7 @@ describe('ChurchNotifications held enqueue', () => {
           .fn()
           .mockResolvedValue({ churchLogoUrl: null, churchAccent: null }),
       },
+      namedFields: notificationNamedFields,
     });
     await notifications.enqueue({
       tx: undefined as never,
@@ -117,10 +120,12 @@ describe('the enqueue each Module is given (type-checked)', () => {
   const core = new ChurchNotifications({
     ...dependencies,
     schemas: coreNotificationRequestDataSchemas,
+    namedFields: notificationNamedFields,
   });
   const scheduling = new ChurchNotifications({
     ...dependencies,
     schemas: schedulingNotificationRequestDataSchemas,
+    namedFields: notificationNamedFields,
   });
   const base = { tx: undefined as never, to: [{ userId, churchId }] };
   const ids = {
@@ -198,6 +203,7 @@ describe('the enqueue each Module is given (type-checked)', () => {
         ...dependencies,
         // @ts-expect-error: the logo URL and accent are required on every kind.
         schemas: { opened: z.object({ checkId: z.uuid() }) },
+        namedFields: notificationNamedFields,
       });
 
     expect(build).toBeTypeOf('function');

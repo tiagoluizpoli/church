@@ -405,6 +405,24 @@ export function describePaymentProviderContract({
       });
     });
 
+    describe("find a Church's customers", () => {
+      it('finds the customer by the Church’s id, and none once it is deleted', async () => {
+        const owner = await customer();
+        const stranger = ChurchId.from('c0ffee00-0000-4000-8000-000000000002');
+
+        expect(
+          await provider.findChurchCustomers({ churchId: CHURCH }),
+        ).toEqual([owner]);
+        expect(
+          await provider.findChurchCustomers({ churchId: stranger }),
+        ).toEqual([]);
+        await provider.deleteCustomer({ customer: owner });
+        expect(
+          await provider.findChurchCustomers({ churchId: CHURCH }),
+        ).toEqual([]);
+      });
+    });
+
     describe('delete customer again', () => {
       it('succeeds for a customer already deleted, as a retried clean-up does', async () => {
         const owner = await customer();

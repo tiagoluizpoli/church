@@ -19,6 +19,7 @@ import {
 import type {
   AsaasApi,
   AsaasClientInput,
+  AsaasConfirmedInput,
   AsaasCreateCustomerInput,
   AsaasCreatePaymentInput,
   AsaasCreatePixAutomaticAuthorizationInput,
@@ -144,11 +145,13 @@ export class AsaasClient implements AsaasApi {
    * awaiting payment or overdue; a paid one is not refunded.
    */
   async deleteCustomer({ id }: AsaasIdInput): Promise<void> {
-    await this.read({
+    const path = `/customers/${encodeURIComponent(id)}`;
+    const reply = await this.read({
       method: 'DELETE',
-      path: `/customers/${encodeURIComponent(id)}`,
+      path,
       schema: asaasDeletedSchema,
     });
+    if (reply) requireConfirmed({ reply, id, path });
   }
 
   /** https://docs.asaas.com/reference/recuperar-notificacoes-de-um-cliente */
@@ -229,11 +232,13 @@ export class AsaasClient implements AsaasApi {
 
   /** https://docs.asaas.com/reference/excluir-cobranca */
   async deletePayment({ id }: AsaasIdInput): Promise<void> {
-    await this.send({
+    const path = `/payments/${encodeURIComponent(id)}`;
+    const reply = await this.send({
       method: 'DELETE',
-      path: `/payments/${encodeURIComponent(id)}`,
+      path,
       schema: asaasDeletedSchema,
     });
+    requireConfirmed({ reply, id, path });
   }
 
   /** https://docs.asaas.com/reference/obter-qr-code-para-pagamentos-via-pix */
@@ -326,11 +331,14 @@ export class AsaasClient implements AsaasApi {
   async cancelPixAutomaticAuthorization({
     id,
   }: AsaasIdInput): Promise<AsaasPixAutomaticAuthorization> {
-    return await this.send({
+    const path = `/pix/automatic/authorizations/${encodeURIComponent(id)}`;
+    const reply = await this.send({
       method: 'DELETE',
-      path: `/pix/automatic/authorizations/${encodeURIComponent(id)}`,
+      path,
       schema: asaasPixAutomaticAuthorizationSchema,
     });
+    requireConfirmed({ reply, id, path });
+    return reply;
   }
 
   /** https://docs.asaas.com/reference/listar-instrucoes-de-pagamento-pix-automatico */
@@ -424,6 +432,13 @@ function parseJson({ text }: AsaasReplyTextInput): unknown {
     return JSON.parse(text);
   } catch {
     return undefined;
+  }
+}
+
+/** A removal counts only when Asaas confirms it, for the id we named. */
+function requireConfirmed({ reply, id, path }: AsaasConfirmedInput): void {
+  if (reply.deleted === false || reply.id !== id) {
+    throw new Error(`Asaas did not confirm DELETE ${path}.`);
   }
 }
 

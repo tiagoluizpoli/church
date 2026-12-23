@@ -1,18 +1,27 @@
-import { bill, churchModule, debtReminder, graceTimeline } from '@church/db';
+import {
+  bill,
+  churchModule,
+  debtReminder,
+  graceTimeline,
+  outboxMessage,
+} from '@church/db';
 import { m } from '@church/i18n/messages';
 import { parseCalendarDay } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   BILL_MONTH_TAG,
   BillPriceMissingError,
 } from '@/modules/billing/domain/errors/bill-price-missing-error';
+import { runOperatorCommand } from '@/scripts/operator';
 import { testDb as db } from '@/tests/integration/repositories/setup';
 import {
+  ADMIN,
   AUTOMATIC_OFF_BELLS,
   buildServedBlock,
   buildVigil,
   dateAt,
+  FINANCE,
   LOCK_BELLS,
   lockedSince,
   lockHarness,
@@ -36,6 +45,7 @@ import {
 } from '@/tests/test-support/bills';
 import { CHURCH, OWNER } from '@/tests/test-support/charges-harness';
 import { moduleCalls } from '@/tests/test-support/church-modules';
+import { operatorBilling } from '@/tests/test-support/operator-billing';
 import {
   chargesOf,
   hintsStored,
@@ -682,5 +692,160 @@ describe('a locked Church paying on the 1st with the price missing (spec #1552)'
         },
       ],
     });
+  });
+});
+
+describe('Churches deleted whole by the operator with an overdue Bill (#1850, spec #1552)', () => {
+  /** `operator delete-account --environment staging --user-id <id> --confirm <id> …`. */
+  const operatorDeletes = (userId: string, deleteChurches: string[] = []) =>
+    runOperatorCommand({
+      db,
+      billing: operatorBilling,
+      accountDeletion: app().root.operatorAccountDeletion,
+      argv: [
+        'delete-account',
+        '--environment',
+        'staging',
+        '--user-id',
+        userId,
+        '--confirm',
+        userId,
+        ...(deleteChurches.length > 0
+          ? ['--delete-churches', deleteChurches.join(',')]
+          : []),
+      ],
+      connected: {
+        environment: 'staging',
+        database: 'church_staging',
+        role: 'church_staging',
+      },
+    });
+
+  const billRowOf = async (billId: string) =>
+    // list-order: a lookup by primary key
+    (await db.select().from(bill).where(eq(bill.id, billId)))[0];
+
+  const timelinesOf = (billId: string) =>
+    db
+      .select()
+      .from(graceTimeline)
+      // list-order: one Bill, by start
+      .where(eq(graceTimeline.billId, billId))
+      .orderBy(graceTimeline.startsOn);
+
+  const modulesOf = (churchId: string) =>
+    db
+      .select({
+        lockedSince: churchModule.lockedSince,
+        isOn: churchModule.isOn,
+      })
+      .from(churchModule)
+      // list-order: one Volunteer Scheduling row per Church
+      .where(eq(churchModule.churchId, churchId));
+
+  it('one deleted while locked, one after its first debt reminder: each Bill stays with no Church, and later runs do nothing for either', async () => {
+    const log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+    const deletedWhole = (churchId: string) =>
+      expect(log.mock.calls.flat().join('\n')).toContain(
+        `Churches deleted whole: ${churchId}.`,
+      );
+    // The second Church, paying January (due Sun 10/01) like the first.
+    await buildBillChurch({
+      id: SECOND_CHURCH,
+      slug: SECOND_SLUG,
+      trialStartDay: day('2026-01-01'),
+    });
+    for (const month of ['2026-12-01', '2027-01-01']) {
+      await setHighestCount({
+        churchId: SECOND_CHURCH,
+        month: day(month),
+        count: 212,
+      });
+    }
+    at('2026-12-20 10:00');
+    await saveBillingProfile({
+      server: app(),
+      as: `${SECOND_SLUG}-owner`,
+      church: SECOND_CHURCH,
+    });
+    const { billId } = await chargedJanuary();
+    const secondBillId = await secondBillOf('2027-01-01');
+    await ticks(...NOTICE_DAYS, '2027-01-25 00:00');
+    expect(await schedulingState()).toEqual(lockedSince('2027-01-25 00:00'));
+    expect(await modulesOf(SECOND_CHURCH)).toEqual([
+      { lockedSince: dateAt('2027-01-25 00:00'), isOn: true },
+    ]);
+
+    // The second Church deleted Tue 26/01 while locked: its Admin deletes
+    // their own account first, so its Owner is its only member.
+    reporter.reports.length = 0;
+    at('2027-01-26 10:00');
+    await operatorDeletes(`${SECOND_SLUG}-admin`);
+    await operatorDeletes(`${SECOND_SLUG}-owner`, [SECOND_CHURCH]);
+    deletedWhole(SECOND_CHURCH);
+    const secondKept = await billRowOf(secondBillId);
+    expect(secondKept).toMatchObject({
+      churchId: null,
+      status: 'unpaid',
+      totalCentavos: 9900,
+    });
+    const secondTimelines = await timelinesOf(secondBillId);
+    expect(secondTimelines.map(({ lockAskedAt }) => lockAskedAt)).toEqual([
+      dateAt('2027-01-25 00:00'),
+    ]);
+    expect(await modulesOf(SECOND_CHURCH)).toEqual([]);
+
+    // The first: off automatically on 01/02, its first debt reminder Mon 01/03.
+    await ticks('2027-01-26 10:02', '2027-02-01 00:00', '2027-02-01 00:05');
+    expect(await schedulingState()).toEqual(OFF);
+    await ticks('2027-03-01 00:00', '2027-03-01 09:00');
+    expect(await debtRemindersOf()).toEqual([
+      { month: new Date('2027-03-01T00:00:00.000Z') },
+    ]);
+    const timelines = await timelinesOf(billId);
+    expect(timelines.map(({ lockAskedAt }) => lockAskedAt)).toEqual([
+      dateAt('2027-01-25 00:00'),
+    ]);
+
+    // Deleted Tue 02/03, its Admin and Finance first.
+    at('2027-03-02 10:00');
+    await operatorDeletes(ADMIN);
+    await operatorDeletes(FINANCE);
+    await operatorDeletes(OWNER, [CHURCH]);
+    deletedWhole(CHURCH);
+    const kept = await billRowOf(billId);
+    expect(kept).toMatchObject({
+      churchId: null,
+      status: 'unpaid',
+      totalCentavos: 9900,
+    });
+    expect(await timelinesOf(billId)).toEqual(timelines);
+    expect(await db.select().from(debtReminder)).toEqual([]);
+    expect(await modulesOf(CHURCH)).toEqual([]);
+
+    // The next runs of apply-grace and issue-bills: nothing for either Bill.
+    const outboxBefore = (await db.select().from(outboxMessage)).length;
+    await ticks(
+      '2027-03-02 10:02',
+      '2027-03-03 09:00',
+      '2027-03-08 09:00',
+      '2027-04-01 00:00',
+      '2027-04-01 00:05',
+      '2027-04-01 00:07',
+      '2027-04-01 09:00',
+    );
+
+    expect(await billRowOf(billId)).toEqual(kept);
+    expect(await timelinesOf(billId)).toEqual(timelines);
+    expect(await billRowOf(secondBillId)).toEqual(secondKept);
+    expect(await timelinesOf(secondBillId)).toEqual(secondTimelines);
+    // list-order: compared as a set
+    const left = await db.select({ id: bill.id }).from(bill);
+    expect(left.map(({ id }) => id).toSorted()).toEqual(
+      [billId, secondBillId].toSorted(),
+    );
+    expect(await db.select().from(debtReminder)).toEqual([]);
+    expect((await db.select().from(outboxMessage)).length).toBe(outboxBefore);
+    expect(reporter.reports).toEqual([]);
   });
 });

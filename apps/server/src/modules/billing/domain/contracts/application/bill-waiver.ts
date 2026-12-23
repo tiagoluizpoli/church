@@ -1,11 +1,11 @@
 import type { CalendarDay } from '@lunalabs/time';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
-import type { IBillCharger } from '@/modules/billing/domain/contracts/application/bill-charger';
 import type {
   IBillSettler,
   SettleOutcome,
 } from '@/modules/billing/domain/contracts/application/bill-settler';
 import type { IBillingStanding } from '@/modules/billing/domain/contracts/application/billing-standing';
+import type { IPaymentApplier } from '@/modules/billing/domain/contracts/application/payment-applier';
 import type {
   BillRepository,
   ChurchBillSummary,
@@ -96,16 +96,16 @@ export type WaiveOutcome =
   | { kind: 'paid-meanwhile' }
   /** A new or replacement charge, a refund, or the Church deleted. */
   | { kind: 'changed-meanwhile' }
-  /** The commit failed after the charge was cancelled at the provider. */
+  /** The commit failed after the charge was cancelled, at the provider and in our row. */
   | { kind: 'not-waived-after-cancel'; cause: string }
   /** The commit failed on a Bill with no payable charge: nothing written. */
   | { kind: 'not-waived'; cause: string };
 
 /**
- * The Platform Operator's Waiver of one whole unpaid Bill: the provider's
- * charge cancelled first, outside any transaction, then the Bill forgiven,
- * its Operator Action, its bell and B4's settle step in one commit under
- * the Church's lock.
+ * The Platform Operator's Waiver of one whole unpaid Bill: the charge
+ * cancelled first, at the provider and then our row in its own transaction,
+ * then the Bill forgiven, its Operator Action, its bell and B4's settle step
+ * in one commit under the Church's lock.
  */
 export interface IBillWaiver {
   waive(input: WaiveInput): Promise<WaiveOutcome>;
@@ -116,12 +116,12 @@ export interface BillWaiverDependencies {
   billRepository: Pick<BillRepository, 'findChurchBillOfMonth'>;
   chargeRepository: Pick<
     ChargeRepository,
-    'findPayableCharge' | 'lockBill' | 'waiveBill' | 'setChargeState'
+    'findPayableCharge' | 'lockBill' | 'waiveBill'
   >;
   churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
   churchModuleRepository: Pick<ChurchModuleRepository, 'list'>;
   /** Null with BILLING_PROVIDER=off: only a Bill with no charge is waived. */
-  billCharger: Pick<IBillCharger, 'cancelAtProvider'> | null;
+  paymentApplier: Pick<IPaymentApplier, 'cancel'> | null;
   provider: ConfiguredProvider;
   operatorActions: Pick<
     OperatorActionRepository,

@@ -10,6 +10,7 @@ import {
   type ConnectedEnvironment,
 } from './connected-environment';
 import { courtesyCommand } from './courtesy';
+import { deleteAccountCommand } from './delete-account';
 import {
   ensurePlatformOperator,
   PLATFORM_OPERATOR_EMAIL,
@@ -44,6 +45,7 @@ import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/inf
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
 import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
+import type { OperatorAccountDeletion } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 
 const OPERATOR_ENVIRONMENTS = ['development', 'staging', 'production'] as const;
@@ -63,6 +65,7 @@ const USAGE = [
   '  operator end-courtesy --environment <env> --church <slug> [--on <YYYY-MM-DD>] --reason <why> [--confirm]',
   '  operator waive --environment <env> --church <slug> --month <yyyy-MM> --reason <why> [--confirm]',
   '  operator billing-status --environment <env>',
+  '  operator delete-account --environment <env> (--email <email> | --user-id <id>) [--confirm <User ID>] [--delete-churches <id>[,<id>]]',
   '',
   'Run setup-identity first: every other command refuses until it has run.',
   `--reason: why, up to ${REASON_MAX_LENGTH} characters, kept for good. Never a name, CPF, CNPJ or contact.`,
@@ -85,6 +88,8 @@ export interface RunOperatorCommandInput {
   asaas?: OperatorAsaas;
   /** Built only for `waive`, with the configured provider. */
   waiver?: IBillWaiver;
+  /** delete-account: the server's own Account deletion. Absent, that command refuses. */
+  accountDeletion?: OperatorAccountDeletion;
 }
 
 export type OperatorPaymentProvider =
@@ -195,6 +200,7 @@ export async function runOperatorCommand({
   paymentProvider,
   asaas,
   waiver,
+  accountDeletion,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
   const [command, ...rest] = argv;
   const flags = parseFlags({ argv: rest });
@@ -380,6 +386,25 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'delete-account') {
+    const [requested] = requireFlags({ flags, names: ['environment'] });
+    assertTarget({ requested: requested as string, connected });
+    if (!accountDeletion) {
+      throw new Error(
+        "delete-account needs the server's Account deletion wired in.",
+      );
+    }
+    await deleteAccountCommand({
+      db,
+      accountDeletion,
+      email: flags.get('email'),
+      userId: flags.get('user-id'),
+      confirm: flags.get('confirm'),
+      deleteChurches: flags.get('delete-churches'),
+    });
+    return undefined;
+  }
+
   throw new Error(`Unknown command "${command ?? ''}".\n${USAGE}`);
 }
 
@@ -510,8 +535,10 @@ if (import.meta.main) {
           }
         : undefined;
   }
-  // Only waive needs the server's wiring; no other command builds it. A
-  // payment it applies may report an anomaly, so its reports are sent.
+  // Only waive and delete-account need the server's wiring, built as the
+  // server builds it; no other command depends on it. A payment the Waiver
+  // applies may report an anomaly, so its reports are sent.
+  const wired = argv[0] === 'waive' || argv[0] === 'delete-account';
   if (argv[0] === 'waive') {
     initErrorReporting({
       dsn: env.SENTRY_DSN,
@@ -520,12 +547,12 @@ if (import.meta.main) {
       revision: env.APP_REVISION,
     });
   }
-  const waiver =
-    argv[0] === 'waive'
-      ? (await import('@/main/di/composition-root')).createCompositionRoot({
-          db,
-        }).billWaiver
-      : undefined;
+  const root = wired
+    ? (await import('@/main/di/composition-root')).createCompositionRoot({
+        db,
+        objectStorage,
+      })
+    : undefined;
   const exit = async (code: number) => {
     await flushErrorReports();
     process.exit(code);
@@ -538,6 +565,7 @@ if (import.meta.main) {
         db,
         argv,
         billing,
+        accountDeletion: root?.operatorAccountDeletion,
         connected: {
           environment: env.CHURCH_ENVIRONMENT,
           database: identity?.database ?? '',
@@ -545,7 +573,7 @@ if (import.meta.main) {
         },
         paymentProvider,
         asaas,
-        waiver,
+        waiver: root?.billWaiver,
       }),
     )
     .then(() => exit(0))

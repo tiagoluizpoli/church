@@ -25,6 +25,7 @@ import { and, eq, inArray, lt, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
@@ -124,11 +125,13 @@ beforeAll(async () => {
     schemas: schedulingNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository: new DrizzleOutboxRepository({ db }),
+    namedFields: notificationNamedFields,
   });
   const coreNotifications = new ChurchNotifications({
     schemas: coreNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository: new DrizzleOutboxRepository({ db }),
+    namedFields: notificationNamedFields,
   });
   managers = createSchedulingManagers({ notifications });
   const authorityManager = new DbAuthorityManager({
@@ -164,6 +167,7 @@ beforeAll(async () => {
       db,
       config: appConfig,
     }),
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     unitOfWork,
     sectorRepo: {} as never,
     roleRepo: {} as never,
@@ -942,11 +946,17 @@ function createReplacement(
     .then((result) => result);
 }
 
+/** The Shift's places; every one these tests write is held by a Person. */
 async function shiftAssignmentRows(shiftId: string) {
-  return db
+  const rows = await db
     .select({ volunteerId: assignment.volunteerId, status: assignment.status })
     .from(assignment)
     .where(eq(assignment.shiftId, shiftId));
+  return rows.map(({ volunteerId, status }) => {
+    if (volunteerId === null)
+      throw new Error(`A place on Shift ${shiftId} has no Person`);
+    return { volunteerId, status };
+  });
 }
 
 const cancelledRefusal = {

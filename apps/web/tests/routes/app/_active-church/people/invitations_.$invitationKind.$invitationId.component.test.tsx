@@ -262,6 +262,64 @@ describe('Invitation page', () => {
     ).toBeNull();
   });
 
+  it('names a sender and a closer who deleted their accounts as Conta excluída', async () => {
+    getInvitation.mockResolvedValue(
+      invitation({
+        invitedBy: { id: null, name: null },
+        status: 'canceled',
+        displayStatus: 'revoked',
+        closure: {
+          actor: { id: null, name: null },
+          at: '2026-11-05T10:00:00Z',
+          reason: 'manual',
+        },
+        canResend: false,
+        canRevoke: false,
+      }),
+    );
+    open();
+
+    await screen.findByRole('heading', { level: 1, name: 'ana@example.com' });
+    const inviter = fact(m.invitations_fact_inviter());
+    expect(inviter).toHaveTextContent(m.person_deleted_account());
+    expect(
+      within(inviter as HTMLElement).getByText(m.person_deleted_account()),
+    ).toHaveClass('text-muted-foreground');
+    expect(within(inviter as HTMLElement).queryByRole('link')).toBeNull();
+    expect(fact(m.invitations_fact_closure())).toHaveTextContent(
+      `${m.invitations_revoked_by_on({ name: m.person_deleted_account(), date: '05/11/2026 10:00' })} · ${m.invitations_revoke_reason_manual()}`,
+    );
+  });
+
+  it('titles an invitation, and its breadcrumb, Conta excluída when its addressee deleted their account', async () => {
+    getInvitation.mockResolvedValue(
+      invitation({
+        email: '',
+        status: 'canceled',
+        displayStatus: 'revoked',
+        canResend: false,
+        canRevoke: false,
+      }),
+    );
+    open();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: m.person_deleted_account(),
+      }),
+    ).toBeVisible();
+    expect(
+      JSON.parse(
+        screen.getByTestId('breadcrumb-overrides').textContent ?? '[]',
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        { segment: OFFER_ID, label: m.person_deleted_account() },
+      ]),
+    );
+  });
+
   it('shows an invitation revoked at rollout as replaced by direct add, with no actor', async () => {
     getInvitation.mockResolvedValue(
       invitation({

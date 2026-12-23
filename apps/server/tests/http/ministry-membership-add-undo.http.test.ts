@@ -28,6 +28,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
 import { MinistryMembersController } from '@/modules/core/api/controllers/ministry-members-controller';
@@ -79,6 +80,7 @@ import {
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
@@ -118,15 +120,18 @@ beforeAll(async () => {
     schemas: schedulingNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository,
+    namedFields: notificationNamedFields,
   });
   const coreNotifications = new ChurchNotifications({
     schemas: coreNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository,
+    namedFields: notificationNamedFields,
   });
   const controller = new MinistryMembersController({
     sessionGateway: testSessionGateway(),
     ministryMembersListManager: new DbMinistryMembersListManager({
+      objectStorage: new InMemoryObjectStorage(),
       ministryMembersRepository: new DrizzleMinistryMembersRepository({ db }),
       config: appConfig,
     }),

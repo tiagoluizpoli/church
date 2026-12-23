@@ -6,6 +6,8 @@ export type InvitationTarget = Pick<
   'kind' | 'id' | 'ministryId' | 'email'
 >;
 
+export type AddresseeProps = Pick<InvitationTarget, 'email'>;
+
 export interface RefusalBody {
   error?: string;
 }

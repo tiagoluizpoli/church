@@ -16,9 +16,11 @@ export interface IChurchDeletionBilling {
   /**
    * Before this Church is deleted whole (spec #1551 section 11): Billing
    * deletes the Church's payment hints, its Billed-month rows and then its
-   * R$ 0 Bills, and its provider customer rows, and leaves a clean-up row
-   * per customer, holding only the provider's reference, for
-   * `billing.clean-provider` to delete it at the provider after the commit.
+   * R$ 0 Bills, its provider customer rows and its live authorization rows.
+   * It leaves clean-up rows holding only the authorization's reference or
+   * the Church's ID, for `billing.clean-provider` to cancel the
+   * authorization and delete every customer the provider holds for the
+   * Church after the commit.
    * Bills with an amount, forgiven ones too, stay with their lines and payer
    * snapshot; the Church's deletion clears their link.
    */

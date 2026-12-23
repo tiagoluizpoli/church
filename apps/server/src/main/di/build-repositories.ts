@@ -17,6 +17,8 @@ import { DrizzlePixAutomaticRepository } from '@/modules/billing/infrastructure/
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleProviderCleanUpRepository } from '@/modules/billing/infrastructure/repositories/drizzle-provider-clean-up.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
+import { DrizzleAccountDeletionRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-deletion.repository';
+import { DrizzleAccountPhotoRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-photo.repository';
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
@@ -33,6 +35,7 @@ import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/reposit
 import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
 import { DrizzleMinistryMembersRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-members.repository';
 import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleNamedMessageRepository } from '@/modules/core/infrastructure/repositories/drizzle-named-message.repository';
 import { DrizzleNotificationRepository } from '@/modules/core/infrastructure/repositories/drizzle-notification.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleOwnershipTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-ownership-transfer.repository';
@@ -60,6 +63,7 @@ import { DrizzleMembershipSchedulingRepository } from '@/modules/scheduling/infr
 import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleScheduleExportRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-schedule-export.repository';
+import { DrizzleSchedulingAccountDeletionRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-account-deletion.repository';
 import { DrizzleSchedulingArchiveBlockers } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { DrizzleSchedulingMinistryRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-ministry.repository';
 import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
@@ -247,6 +251,18 @@ export function buildRepositories({
   const membershipSchedulingRepository =
     overrides.membershipSchedulingRepository ??
     new DrizzleMembershipSchedulingRepository({ db: database });
+  const accountDeletionRepository =
+    overrides.accountDeletionRepository ??
+    new DrizzleAccountDeletionRepository({ db: database });
+  const accountPhotoRepository =
+    overrides.accountPhotoRepository ??
+    new DrizzleAccountPhotoRepository({ db: database });
+  const namedMessageRepository =
+    overrides.namedMessageRepository ??
+    new DrizzleNamedMessageRepository({ db: database });
+  const schedulingAccountDeletionRepository =
+    overrides.schedulingAccountDeletionRepository ??
+    new DrizzleSchedulingAccountDeletionRepository({ db: database });
   const schedulingMinistryRepository =
     overrides.schedulingMinistryRepository ??
     new DrizzleSchedulingMinistryRepository({ db: database });
@@ -311,6 +327,10 @@ export function buildRepositories({
     platformSettingsRepository,
     ministryMembershipRepository,
     membershipSchedulingRepository,
+    accountDeletionRepository,
+    accountPhotoRepository,
+    namedMessageRepository,
+    schedulingAccountDeletionRepository,
     schedulingMinistryRepository,
     priceTableRepository,
     moduleTrialRepository,

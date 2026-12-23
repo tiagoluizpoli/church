@@ -2184,6 +2184,68 @@ describe('Swap requests on the board', () => {
     expect(tag).toHaveTextContent('Carlos Lima');
   });
 
+  it('names a looking leader who deleted their account as Conta excluída', () => {
+    renderBuilder({
+      data,
+      swapRequests: [
+        {
+          ...request,
+          looking: {
+            name: null,
+            isMine: false,
+            since: '2026-08-01T11:00:00.000Z',
+            shared: false,
+          },
+        },
+      ],
+    });
+
+    const tag = screen.getByTestId('swap-request-tag');
+    expect(tag).toHaveAccessibleName(
+      m.swap_board_tag_label_other({
+        name: 'Grace Hopper',
+        soon: soon(),
+        looker: m.person_deleted_account(),
+      }),
+    );
+    expect(tag).toHaveTextContent(m.person_deleted_account());
+    expect(tag).not.toHaveTextContent('null');
+  });
+
+  it('reads an outcome covered and resolved by People who deleted their accounts', async () => {
+    vi.spyOn(adminApi, 'getMinistrySwapRequest').mockResolvedValue({
+      ...request,
+      status: 'covered',
+      shiftId: 'shift-gone',
+      roleId: 'role-1',
+      sectorId: 'sector-1',
+      coveredBy: null,
+      resolvedBy: null,
+      resolvedAt: '2026-08-01T11:00:00.000Z',
+    } as never);
+    renderBuilder({
+      data,
+      swapRequests: [],
+      selectedSwapRequestId: 'request-1',
+      onSelectSwapRequest: vi.fn(),
+    });
+
+    const outcome = await screen.findByTestId('swap-request-outcome');
+    const deleted = m.person_deleted_account();
+    // Covered, not left open: someone took the place.
+    expect(
+      within(outcome).getByText(
+        m.swap_board_outcome_covered({ name: deleted }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(outcome).queryByText(m.swap_board_outcome_left_open()),
+    ).toBeNull();
+    // The covered line and the "by" line both name the deleted account.
+    expect(within(outcome).getAllByText(new RegExp(deleted))).toHaveLength(2);
+    expect(outcome).not.toHaveTextContent('null');
+  });
+
   describe('Manter', () => {
     const KEPT_WINDOW = {
       undoKey: 'undo-1',

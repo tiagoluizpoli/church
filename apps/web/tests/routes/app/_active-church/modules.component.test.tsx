@@ -107,12 +107,16 @@ const billFor = ({ changes }: PreviewNextBillBody): PreviewNextBill200 => {
   };
 };
 
+/** A Bill is overdue: no Module turns on until it is paid. */
+let turnOnBlocked: boolean;
+let standingReads: number;
+
 const answer = (): GetChurchModules200 => ({
   ...range,
   modules: [{ module: 'scheduling', ...stored }],
   openCycles,
   terms,
-  turnOnBlocked: false,
+  turnOnBlocked,
 });
 
 /** The Billing Profile as `getBillingProfile` answers; saved unless a test says. */
@@ -165,6 +169,8 @@ beforeEach(() => {
   reads = 0;
   cancels = 0;
   previews = [];
+  turnOnBlocked = false;
+  standingReads = 0;
   accessHasScheduling = undefined;
   mswServer.use(
     http.get(`${API}/active-church/status`, () =>
@@ -211,6 +217,27 @@ beforeEach(() => {
       else if (running) stored.turningOff ??= WAITING;
       else stored.isOn = false;
       return HttpResponse.json(answer());
+    }),
+    http.get(`${API}/billing/standing`, () => {
+      standingReads += 1;
+      return HttpResponse.json({
+        overdueBills: turnOnBlocked
+          ? [
+              {
+                billId: 'b1',
+                month: '2026-11-01',
+                amountCentavos: 9900,
+                dueOn: '2026-11-10',
+                daysLate: 8,
+                firstNoticeOn: '2026-11-15',
+                reminderOn: '2026-11-17',
+                lastNoticeOn: '2026-11-22',
+                lockOn: '2026-11-25',
+              },
+            ]
+          : [],
+        nothingToLock: false,
+      });
     }),
     http.get(`${API}/billing/profile`, () => {
       profileReads += 1;
@@ -1152,6 +1179,37 @@ describe('the next Bill', () => {
     expect(total(region)).toHaveTextContent('TotalNada a pagar');
   });
 
+  it('names the days a locked Module is charged, up to the day before its Lock (O3)', async () => {
+    caller = OWNER;
+    // #1809's O3 example: a Trial over on 04/01 and a Lock on 25/01.
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, () =>
+        HttpResponse.json({
+          ...billFor({ changes: [] }),
+          issuedOn: '2027-02-01',
+          dueOn: '2027-02-10',
+          lines: [
+            {
+              module: 'scheduling',
+              kind: 'pro-rated',
+              days: 20,
+              unitPriceReais: 99,
+              amountCentavos: 6387,
+              throughDay: '2027-01-24',
+            },
+          ],
+          notes: [{ module: 'scheduling', locked: true }],
+          totalCentavos: 6387,
+        }),
+      ),
+    );
+    open();
+
+    const region = await panel();
+    await within(region).findByText('05/01 a 24/01, proporcional (20 dias)');
+    expect(total(region)).toHaveTextContent('TotalR$ 63,87');
+  });
+
   it('says a locked Module stays off the Bill while it is read-only', async () => {
     caller = OWNER;
     mswServer.use(
@@ -1231,9 +1289,12 @@ describe('the missing billing details alert', () => {
     billingProfile = UNSAVED;
     open();
 
+    const alert = await screen.findByRole('status', { name: ALERT });
+    expect(alert).toHaveTextContent(m.billing_profile_alert_description());
+    // Módulos has no Dados de cobrança of its own: the alert links to Faturamento.
     expect(
-      await screen.findByRole('status', { name: ALERT }),
-    ).toHaveTextContent(m.billing_profile_alert_description());
+      within(alert).getByRole('link', { name: 'Abrir Faturamento' }),
+    ).toHaveAttribute('href', '/app/billing');
   });
 
   it('is not there for an Admin without bills, and nothing asks for the profile', async () => {
@@ -1280,5 +1341,55 @@ describe('the missing billing details alert', () => {
     expect(await theSwitch()).toBeInTheDocument();
     await waitFor(() => expect(profileReads).toBe(1));
     expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+  });
+});
+
+describe('while a Bill is overdue', () => {
+  const MONEY = /fatura|pag|cobran|R\$/i;
+
+  beforeEach(() => {
+    turnOnBlocked = true;
+    stored.isOn = false;
+  });
+
+  it('tells an Admin, with no word about money, and turns nothing on', async () => {
+    open();
+
+    const alert = await screen.findByText(m.error_module_turn_on_blocked());
+    expect(alert).toBeVisible();
+    expect(m.error_module_turn_on_blocked()).not.toMatch(MONEY);
+    expect(await theSwitch()).toHaveAttribute('aria-readonly', 'true');
+    expect(screen.queryByText(m.error_bill_overdue())).toBeNull();
+    expect(standingReads).toBe(0);
+  });
+
+  it('tells who sees the bills that paying opens it again', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    open();
+
+    expect(await screen.findByText(m.error_bill_overdue())).toBeVisible();
+    expect(await theSwitch()).toHaveAttribute('aria-readonly', 'true');
+    expect(screen.queryByText(m.error_module_turn_on_blocked())).toBeNull();
+  });
+});
+
+describe('a turn-off Billing asked for', () => {
+  it('says when it applies and offers no cancel', async () => {
+    stored.locked = true;
+    stored.turningOff = { ...WAITING, kind: 'automatic' };
+    open();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    expect(await within(row).findByText('Desligando')).toBeVisible();
+    expect(row).toHaveTextContent(
+      m.church_modules_scheduling_automatic_waiting({
+        time: '20/12/2026 19:00',
+      }),
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: m.church_modules_cancel_turn_off(),
+      }),
+    ).toBeNull();
   });
 });

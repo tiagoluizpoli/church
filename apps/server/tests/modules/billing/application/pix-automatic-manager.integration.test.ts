@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ANOMALY_TAG,
+  BILL_TAG,
+  CHARGE_TAG,
+} from '@/modules/billing/domain/errors/bill-payment-anomaly-error';
+import { BILL_MONTH_TAG } from '@/modules/billing/domain/errors/bill-price-missing-error';
+import {
+  APRIL,
   APRIL_TOTAL,
   CHURCH,
   chargesHarness,
@@ -32,6 +39,7 @@ const {
   billIdOf,
   chargedApril,
   deliver,
+  anomalies,
 } = harness;
 
 const startAsOwner = () =>
@@ -267,7 +275,7 @@ describe('Pix Automático, with the setting on', () => {
   });
 
   it.each([
-    { reason: 'revoked', state: 'cancelled', end: 'revokeAuthorization' },
+    { reason: 'revoked', state: 'revoked', end: 'revokeAuthorization' },
     { reason: 'expired', state: 'expired', end: 'expireAuthorization' },
   ] as const)('goes back to Pix or boleto when the authorization is $reason, with the notice', async ({
     reason,
@@ -351,6 +359,28 @@ describe('Pix Automático, with the setting on', () => {
       kind: 'ordinary',
     });
   });
+
+  it('keeps our own cancel as cancelled, untold, when the provider tells of it late', async () => {
+    const { authorization } = await activeOnApril();
+    const { reference } = authorization;
+    at('2027-04-20 10:00');
+    const response = await app().call({
+      as: OWNER,
+      church: CHURCH,
+      method: 'DELETE',
+      path: '/billing/pix-automatic',
+    });
+    expect(response.statusCode).toBe(204);
+    const events = await fake.listAuthorizationEvents({
+      authorizationId: reference,
+    });
+    expect(events.map(({ type }) => type)).toContain('authorization-cancelled');
+
+    await deliverAuthorizationEvents(reference, '2027-04-20 10:02');
+
+    expect(await onlyAuthorization()).toMatchObject({ state: 'cancelled' });
+    expect(await stopNotices()).toEqual([]);
+  });
 });
 
 describe('Pix Automático, at its edges', () => {
@@ -418,6 +448,50 @@ describe('Pix Automático, at its edges', () => {
         ({ kind, state }) => `${kind} ${state}`,
       ),
     ).toEqual(['ordinary cancelled']);
+  });
+
+  it('keeps no first payment for another amount than the Bill’s, and reports it (#1551 final review S1)', async () => {
+    const { billId } = await chargedApril();
+    let answered = '';
+    let first = '';
+    steerable.steer('createAuthorization', async (input) => {
+      const created = await fake.createAuthorization({
+        ...input,
+        amountCents: input.amountCents - 100,
+      });
+      answered = created.authorization.authorizationId;
+      first = created.firstCharge.chargeId;
+      return created;
+    });
+    at('2027-04-02 10:00');
+
+    const response = await startAsOwner();
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: 'BILL_NOT_PAYABLE' });
+    expect(await authorizations()).toEqual([]);
+    expect(
+      (await fake.getAuthorization({ authorizationId: answered }))?.status,
+    ).toBe('cancelled');
+    expect(
+      (await routedChargesOf(billId)).map(
+        ({ kind, state }) => `${kind} ${state}`,
+      ),
+    ).toEqual(['ordinary cancelled']);
+    expect(
+      anomalies().map(({ anomaly, chargeReference }) => ({
+        anomaly,
+        chargeReference,
+      })),
+    ).toEqual([{ anomaly: 'other-amount', chargeReference: first }]);
+    expect(reporter.reports.map(({ tags }) => tags)).toEqual([
+      {
+        [BILL_TAG]: billId,
+        [CHARGE_TAG]: first,
+        [BILL_MONTH_TAG]: APRIL,
+        [ANOMALY_TAG]: 'other-amount',
+      },
+    ]);
   });
 
   it('keeps the first payment Pix Automático when billing.create-charges stored it in between', async () => {
@@ -508,7 +582,12 @@ describe('Pix Automático, at its edges', () => {
         nextAttemptOn: '2027-05-11',
         paymentUrl: null,
       },
-      { attemptedOn: '2027-05-10', nextAttemptOn: null, paymentUrl: null },
+      {
+        attemptedOn: '2027-05-10',
+        nextAttemptOn: null,
+        // The fake's page of the ordinary charge that took over.
+        paymentUrl: `https://payments.fake.invalid/charges/${ordinary?.reference}`,
+      },
     ]);
   });
 

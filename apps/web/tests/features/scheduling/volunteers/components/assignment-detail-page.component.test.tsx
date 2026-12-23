@@ -1,21 +1,28 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { QueryClient } from '@tanstack/react-query';
-import { cleanup, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { toast } from 'sonner';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AssignmentDetailPage } from '@/features/scheduling/volunteers/components/assignment-detail-page';
 import type { GetAssignmentDetail200 } from '@/infrastructure/api/churchAPI.schemas';
+import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
+import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
+import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const api = vi.hoisted(() => ({
   getAssignmentDetail: vi.fn(),
   raiseSwapRequest: vi.fn(),
   withdrawSwapRequest: vi.fn(),
+  getCallerCapabilities: vi.fn(),
 }));
-vi.mock('@/utils/api-instances', () => ({ volunteerApi: api }));
+vi.mock('@/utils/api-instances', () => ({
+  volunteerApi: api,
+  callerCapabilitiesApi: api,
+}));
 vi.mock('sonner', () => ({ toast: { error: vi.fn() } }));
 vi.mock('@tanstack/react-router', () => ({
   Link: ({
@@ -52,8 +59,8 @@ const DETAIL: GetAssignmentDetail200 = {
       sectorName: 'Babies Room',
       roleName: 'Teacher',
       people: [
-        { name: 'Maria L.', isYou: true },
-        { name: 'Joao P.', isYou: false },
+        { name: 'Maria L.', isYou: true, photoUrl: null },
+        { name: 'Joao P.', isYou: false, photoUrl: null },
       ],
       openCount: 1,
     },
@@ -111,6 +118,32 @@ describe('AssignmentDetailPage', () => {
       'true',
     );
     expect(screen.getByText('Joao P.')).not.toHaveAttribute('aria-current');
+  });
+
+  it('seats a teammate who deleted their account as Conta excluída, muted, not open', async () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const [group] = DETAIL.roster;
+    api.getAssignmentDetail.mockResolvedValue({
+      ...DETAIL,
+      roster: [
+        {
+          ...group,
+          people: [
+            { name: 'Maria L.', isYou: true, photoUrl: null },
+            { name: null, isYou: false, photoUrl: null },
+          ],
+        },
+      ],
+    });
+    renderPage();
+
+    const name = await screen.findByText('Conta excluída');
+    expect(name).toHaveClass('text-muted-foreground');
+    expect(name.closest('a')).toBeNull();
+    expect(screen.queryByText('Joao P.')).toBeNull();
+    // The same one open spot: the deleted account's place stays filled.
+    expect(screen.getByText('1 vaga em aberto')).toBeInTheDocument();
+    expect(screen.queryByText('2 vagas em aberto')).toBeNull();
   });
 
   it('counts several open spots once and lists a group with nobody yet', async () => {
@@ -543,6 +576,67 @@ describe('AssignmentDetailPage', () => {
     expect(screen.queryByText(/You can ask again/)).toBeNull();
   });
 
+  /** The page under the caller's rules, as the shell reads them. */
+  function renderWithRules(queryClient = new QueryClient()) {
+    renderWithProviders(
+      <CallerCapabilitiesScopeProvider churchId="church" userId="person">
+        <AssignmentDetailPage assignmentId="a-1" />
+      </CallerCapabilitiesScopeProvider>,
+      { churchTimezone: 'America/Sao_Paulo', queryClient },
+    );
+    return queryClient;
+  }
+  const rules = (schedulingLocked: boolean) =>
+    callerCapabilitiesFixture({
+      churchId: 'church',
+      hasVolunteerMembership: true,
+      schedulingLocked,
+    });
+
+  it('under the Lock offers no swap and no withdraw; the Assignment and its banner stay (spec #1552)', async () => {
+    api.getCallerCapabilities.mockResolvedValue(rules(true));
+    api.getAssignmentDetail.mockResolvedValue({ ...DETAIL, swapRequest: OPEN });
+    renderWithRules();
+    const banner = await screen.findByRole('region', {
+      name: 'Swap request sent',
+    });
+    expect(within(banner).getByText(REASON)).toBeVisible();
+    await waitFor(() => expect(api.getCallerCapabilities).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(
+        within(banner).queryByRole('button', { name: 'Withdraw request' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('Maria L.')).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: 'See full schedule' }),
+    ).toBeVisible();
+  });
+
+  it('drops the ask to swap once the rules read again say locked, and offers it unlocked', async () => {
+    api.getCallerCapabilities.mockResolvedValue(rules(false));
+    api.getAssignmentDetail.mockResolvedValue(DETAIL);
+    const queryClient = renderWithRules();
+    expect(
+      await screen.findByRole('button', { name: 'Ask to swap' }),
+    ).toBeVisible();
+
+    // What a refused save does: the caller's rules are read again (api-client).
+    api.getCallerCapabilities.mockResolvedValue(rules(true));
+    await act(() =>
+      queryClient.invalidateQueries({
+        queryKey: CALLER_CAPABILITIES_QUERY_KEY,
+      }),
+    );
+
+    await waitFor(() =>
+      expect(
+        screen.queryByRole('button', { name: 'Ask to swap' }),
+      ).not.toBeInTheDocument(),
+    );
+    expect(screen.getByText('Sunday Service')).toBeVisible();
+  });
+
   it('shows the expired banner as before, with no reason, progress or withdraw', async () => {
     api.getAssignmentDetail.mockResolvedValue({
       ...DETAIL,
@@ -568,7 +662,7 @@ describe('AssignmentDetailPage', () => {
       {
         sectorName: 'Babies Room',
         roleName: 'Teacher',
-        people: [{ name: 'Joao P.', isYou: false }],
+        people: [{ name: 'Joao P.', isYou: false, photoUrl: null }],
         openCount: 2,
       },
     ],

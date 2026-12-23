@@ -1,23 +1,44 @@
 import { randomUUID } from 'node:crypto';
-import { charge } from '@church/db';
+import { charge, providerCleanUp } from '@church/db';
 import { now, parseCalendarDay, toDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import {
+  ANOMALY_TAG,
+  BILL_TAG,
+  BillPaymentAnomalyError,
+  CHARGE_TAG,
+} from '@/modules/billing/domain/errors/bill-payment-anomaly-error';
+import { BILL_MONTH_TAG } from '@/modules/billing/domain/errors/bill-price-missing-error';
 import { testDb as db } from '@/tests/integration/repositories/setup';
 import {
+  APRIL,
   APRIL_TOTAL,
   CHURCH,
   chargesHarness,
   OWNER,
 } from '@/tests/test-support/charges-harness';
 import {
+  captureErrorReports,
+  testErrorReporter,
+} from '@/tests/test-support/error-report-capture';
+import {
   billStateOf,
   chargesOf,
   historyOf,
 } from '@/tests/test-support/payments';
 
-const { fake, steerable, app, at, tick, anomalies, chargedApril, deliver } =
-  chargesHarness();
+const {
+  fake,
+  steerable,
+  app,
+  at,
+  tick,
+  anomalies,
+  chargedApril,
+  deliver,
+  reporter,
+} = chargesHarness();
 
 /**
  * Another Pagar agora charges the Bill meanwhile: the provider's charge, and
@@ -38,6 +59,7 @@ async function anotherRequestCharges(
     kind: 'ordinary',
     state: 'payable',
     createdAt: toDate({ instant: now() }),
+    stateReadAt: toDate({ instant: now() }),
   });
   return chargeId;
 }
@@ -73,7 +95,7 @@ describe('one payable charge per Bill', () => {
         pdfUrl: null,
         validUntil: '2028-04-09',
       },
-      cardPageUrl: null,
+      cardPageUrl: `https://payments.fake.invalid/charges/${chargeId}`,
     });
     expect(await chargesOf(billId)).toHaveLength(1);
   });
@@ -212,6 +234,21 @@ describe('one payable charge per Bill', () => {
         chargeReference,
       })),
     ).toEqual([{ anomaly: 'paid-twice', id: billId, chargeReference: first }]);
+
+    // What the Platform Operator gets: the same report, after the scrubber.
+    const captured = captureErrorReports();
+    for (const report of reporter.reports) {
+      if (report.error instanceof BillPaymentAnomalyError) {
+        testErrorReporter.report(report);
+      }
+    }
+    const [event] = await captured.settle();
+    expect(event?.tags).toMatchObject({
+      [BILL_TAG]: billId,
+      [CHARGE_TAG]: first,
+      [BILL_MONTH_TAG]: APRIL,
+      [ANOMALY_TAG]: 'paid-twice',
+    });
   });
 
   describe('Pagar agora twice on an expired charge', () => {
@@ -278,6 +315,54 @@ describe('one payable charge per Bill', () => {
       expect((await fake.getCharge({ chargeId: ours }))?.state).toEqual({
         status: 'cancelled',
       });
+      expect(await db.select().from(providerCleanUp)).toEqual([]);
+    });
+
+    it('leaves its own charge queued for cancelling when the cancel fails, and the job cancels it', async () => {
+      const { billId, chargeId: first } = await chargedApril();
+      let theirs = '';
+      let ours = '';
+      steerable.steer('createCharge', async (input) => {
+        theirs = await anotherRequestCharges(input);
+        const created = await fake.createCharge(input);
+        ours = created.chargeId;
+        return created;
+      });
+      steerable.steer('cancelCharge', async (input) => {
+        if (input.chargeId === ours) throw new Error('The provider is down.');
+        return await fake.cancelCharge(input);
+      });
+      at(EXPIRED);
+
+      const response = await pay(billId);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().pix.copyPaste).toBe(`FAKE-PIX-${theirs}`);
+      expect((await fake.getCharge({ chargeId: ours }))?.state).toEqual({
+        status: 'payable',
+      });
+      expect(
+        await db
+          .select({
+            kind: providerCleanUp.kind,
+            reference: providerCleanUp.reference,
+          })
+          .from(providerCleanUp),
+      ).toEqual([{ kind: 'cancel-charge', reference: ours }]);
+
+      steerable.release('cancelCharge');
+      // The tick charges later months too: through the provider itself.
+      steerable.release('createCharge');
+      await tick('2028-04-10 09:02');
+
+      expect((await fake.getCharge({ chargeId: ours }))?.state).toEqual({
+        status: 'cancelled',
+      });
+      expect(await db.select().from(providerCleanUp)).toEqual([]);
+      expect(await chargesOf(billId)).toEqual([
+        { reference: first, state: 'cancelled' },
+        { reference: theirs, state: 'payable' },
+      ]);
     });
   });
 });

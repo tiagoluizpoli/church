@@ -1,3 +1,4 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import { compareInstants, fromDate, type Instant } from '@lunalabs/time';
 import type { IParticipationReader } from '../domain/contracts/application/participation-reader';
 import type {
@@ -17,6 +18,7 @@ import type {
   ListEligibleForShiftsInput,
   ListEligibleVolunteersInput,
   ListQualifiedVolunteersForShiftInput,
+  PhotoUrlsByVolunteerInput,
   QualifiedVolunteerRef,
   RangesOverlapInput,
   SortEligibleVolunteersInput,
@@ -27,6 +29,7 @@ import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.r
 import type { Assignment } from '../domain/entities/assignment';
 import type { Shift } from '../domain/entities/shift';
 import type { ShiftRequirement } from '../domain/entities/shift-requirement';
+import { accountPhotoUrl } from '@/modules/core/application/account-photo-url';
 import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
@@ -192,7 +195,14 @@ function buildEligibleForVolunteer({
         servedAt !== undefined &&
         compareInstants({ left: servedAt, right: shift.startTime }) < 0,
     )
-    .sort((left, right) => compareInstants({ left: right, right: left }))[0];
+    .reduce<Instant | undefined>(
+      (latest, servedAt) =>
+        latest === undefined ||
+        compareInstants({ left: servedAt, right: latest }) > 0
+          ? servedAt
+          : latest,
+      undefined,
+    );
 
   const membershipInfo = membershipInfoByVolunteerId.get(
     volunteer.id as string,
@@ -214,10 +224,13 @@ function sortEligibleVolunteers({
   assignments,
 }: SortEligibleVolunteersInput): EligibleVolunteerView[] {
   const workload = new Map<string, number>();
-  for (const assignment of assignments) {
-    const id = assignment.volunteerId as string;
+  for (const { volunteerId } of assignments) {
+    // A place a deleted account holds is nobody's workload.
+    if (volunteerId === null) continue;
+    const id = volunteerId as string;
     workload.set(id, (workload.get(id) ?? 0) + 1);
   }
+  // list-order: a per-Shift ranking by answer, last service and workload, all computed here
   return [...eligible].sort((left, right) => {
     const order = ['available', 'unanswered', 'not_asked', 'unavailable'];
     if (left.answerState !== right.answerState)
@@ -286,6 +299,7 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
   private readonly volunteerRepository: VolunteerRepository;
   private readonly participationReader: IParticipationReader;
   private readonly scheduleChangeReader: IScheduleChangeReader;
+  private readonly objectStorage: Pick<ObjectStorage, 'publicUrl'>;
 
   constructor({
     cycleRepository,
@@ -298,6 +312,7 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
     volunteerRepository,
     participationReader,
     scheduleChangeReader,
+    objectStorage,
   }: DbScheduleBuilderReaderDependencies) {
     this.cycleRepository = cycleRepository;
     this.eventRepository = eventRepository;
@@ -309,6 +324,7 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
     this.volunteerRepository = volunteerRepository;
     this.participationReader = participationReader;
     this.scheduleChangeReader = scheduleChangeReader;
+    this.objectStorage = objectStorage;
   }
 
   async getCycleBuilderData(
@@ -435,7 +451,15 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
         name: role.name,
       }));
 
-      return { cycle, events, roles: roleOptions, affectedVolunteerCount };
+      const photoUrls = this.photoUrlsByVolunteer({ volunteersByRole });
+
+      return {
+        cycle,
+        events,
+        photoUrls,
+        roles: roleOptions,
+        affectedVolunteerCount,
+      };
     });
   }
 
@@ -534,6 +558,22 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
       requirements.flatMap(
         ({ roleId }) => volunteersByRole.get(roleId as string) ?? [],
       ),
+    );
+  }
+
+  private photoUrlsByVolunteer({
+    volunteersByRole,
+  }: PhotoUrlsByVolunteerInput): CycleBuilderView['photoUrls'] {
+    const volunteers = [...volunteersByRole.values()].flat();
+    return new Map(
+      volunteers.map(({ id, userId, photoKey }) => [
+        id,
+        accountPhotoUrl({
+          objectStorage: this.objectStorage,
+          userId,
+          key: photoKey,
+        }),
+      ]),
     );
   }
 

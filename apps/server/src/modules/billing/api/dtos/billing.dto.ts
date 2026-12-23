@@ -46,8 +46,17 @@ export const billSchema = z.object({
 export const billingResponseSchema = z.object({
   /** This month's Bill, in the Church's time zone; null without one. */
   currentBill: billSchema.nullable(),
-  /** Pix or boleto each month. */
-  paymentMethod: z.enum(['pix-or-boleto-monthly']),
+  /** Pix or boleto each month, or Pix Automático while it is active. */
+  paymentMethod: z.enum(['pix-or-boleto-monthly', 'pix-automatic']),
+  /**
+   * Pix Automático's state, null while the deployment's setting is off or it
+   * has no payment provider:
+   * not set up (never, cancelled, or a QR code nobody paid), pending its
+   * first payment, active, or stopped (refused, or ended after it worked).
+   */
+  pixAutomatic: z
+    .enum(['not-set-up', 'pending', 'active', 'stopped'])
+    .nullable(),
   /** Member Range alerts, only while a paid Module is on. */
   alerts: z.array(
     z.discriminatedUnion('kind', [

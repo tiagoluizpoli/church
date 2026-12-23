@@ -32,6 +32,7 @@ import {
   waitForWaiters,
 } from '@/tests/test-support/church-lock-holder';
 import { moduleCalls } from '@/tests/test-support/church-modules';
+import { saveBillingProfile } from '@/tests/test-support/payments';
 
 // Each pair runs on its own connections, in both orders, the Church's lock held
 // until every racer waits for it. Each pair was seen failing once in a scratch
@@ -44,6 +45,8 @@ import { moduleCalls } from '@/tests/test-support/church-modules';
 const {
   fake,
   steerable,
+  buildPaying,
+  billIdOf,
   reporter,
   app,
   at,
@@ -478,6 +481,34 @@ describe('race 6: a Lock asked against the 1st’s Bill being issued', () => {
     });
     expect(await billFor(CHURCH, day('2027-03-01'))).toBeUndefined();
     expect((await schedulingState()).isOn).toBe(false);
+  });
+});
+
+// Protection: the save reads the clock only once it holds the Church's lock.
+// Seen failing with `at` read before lockChurch in BillingProfileManager.save:
+// asked 23:59 on the due day and run after midnight, the payer counted as
+// present by the due day.
+describe('race 7: a payer saved against midnight of the due day', () => {
+  const savePayer: LockRacer = () =>
+    saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+
+  it('asked at 23:59 on Sun 10/01 and run after midnight: attached at 00:00 on 11/01', async () => {
+    await buildPaying();
+    await ticks('2027-01-01 00:05', '2027-01-01 00:07');
+    const billId = await billIdOf('2027-01-01');
+
+    at('2027-01-10 23:59');
+    await underChurchLock(async (queue) => {
+      await queue(savePayer);
+      at('2027-01-11 00:00');
+    });
+
+    // list-order: a lookup by primary key
+    const [row] = await db
+      .select({ payerAttachedAt: bill.payerAttachedAt })
+      .from(bill)
+      .where(eq(bill.id, billId));
+    expect(row?.payerAttachedAt).toEqual(dateAt('2027-01-11 00:00'));
   });
 });
 

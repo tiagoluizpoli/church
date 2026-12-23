@@ -1,12 +1,16 @@
 import type { AppConfig } from '@church/app-config';
 import type { Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
+import type { UserId } from '../../branded-ids/user-id';
 import type { OwnershipTransferCancelReason } from '../../entities/ownership-transfer';
 import type {
   CoreNotificationRequestDataOf,
+  MinistryInvitationDeliveryFacts,
   OwnershipTransferAudience,
+  ResolvedDeliveryFacts,
   TransferDigestDeliveryFacts,
 } from '../../notification-kinds';
+import type { NamedPerson } from '../../services/notifications/named-people.types';
 import type { ChurchRecipient } from './church-notifications';
 import type {
   EmailMessageHandler,
@@ -47,6 +51,8 @@ export interface CoreNotificationKindsDependencies {
   emailPreparer: EmailPreparer;
   /** Base URL of the web app, for deep links in emails. */
   webBaseUrl: string;
+  /** What a deleted person's name reads as (spec #1545, section 8). */
+  deletedName: string;
 }
 
 export interface LoadPendingInvitationFactsInput {
@@ -54,6 +60,26 @@ export interface LoadPendingInvitationFactsInput {
   ministryInvitationId: string;
   churchLocality?: string;
 }
+
+/** A pending invitation's display facts, with who sent it: never part of the facts. */
+export interface PendingInvitation {
+  /** Null once the sender deleted their account. */
+  inviterId: UserId | null;
+  facts: ResolvedDeliveryFacts<MinistryInvitationDeliveryFacts>;
+}
+
+export interface SenderNameOfInput {
+  /** Null once the sender deleted their account. */
+  inviterId: UserId | null;
+}
+
+/**
+ * Who sent an invitation. A deleted account resolves to a `null` name (spec
+ * #1545); an account still linked but with no usable name is bad data.
+ */
+export type SenderName =
+  | { status: 'resolved'; inviterName: string | null }
+  | { status: 'unresolved' };
 
 export interface CoreKindFactsInput<K extends CoreNotificationKind> {
   churchId: ChurchId;
@@ -67,11 +93,16 @@ export interface LoadTransferDigestFactsInput {
   >;
 }
 
+export interface ActorNameOfInput {
+  /** Null once they deleted their account. */
+  actorId: string | null;
+}
+
 export interface LoadOwnershipTransferFactsInput {
   churchId: ChurchId;
   ownershipTransferId: string;
-  /** Who cancelled it; absent for a start or a completion. */
-  actorId?: string;
+  /** Who cancelled it; absent for a start or a completion, null once they deleted their account. */
+  actorId?: string | null;
 }
 
 /** Every fact an Ownership Transfer notice or email may render, read at delivery. */
@@ -117,6 +148,8 @@ export interface PreparedInput {
   payload: EmailPayload;
   /** The recipient's address, which picks the language. */
   email: string;
+  /** Who the prepared email names, and where, when only preparing tells. */
+  namedPeople?: NamedPerson[];
 }
 
 /** The Church identity every queued request carries, frozen at queue time. */

@@ -5,8 +5,10 @@ import type { PaymentWebhookWiring } from '../fastify/payment-webhook.types';
 import type { LocaleSettings } from '../fastify/setup.types';
 import type { IBillWaiver } from '@/modules/billing/domain/contracts/application/bill-waiver';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import type { OperatorAccountDeletion } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import type { IChurchDeletionBilling } from '@/modules/core/domain/contracts/application/church-deletion-billing';
 import type { IElapsedCycleResolver } from '@/modules/core/domain/contracts/application/elapsed-cycle-resolver';
+import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 
@@ -27,6 +29,10 @@ export interface CompositionRoot {
   churchDeletionBilling: IChurchDeletionBilling;
   /** `operator waive`: the operator script builds the root only for it. */
   billWaiver: IBillWaiver;
+  /** The error handler's session re-check, for a request whose account went. */
+  sessionGateway: Pick<SessionGateway, 'lookup'>;
+  /** The Platform Operator's command deletes an account with the server's own deletion. */
+  operatorAccountDeletion: OperatorAccountDeletion;
 }
 
 /** Timed work's runner and how often its loop looks for due jobs. */

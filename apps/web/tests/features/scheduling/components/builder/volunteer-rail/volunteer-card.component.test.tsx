@@ -1,7 +1,9 @@
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { screen } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import {
+  afterEach,
+  beforeEach,
   beforeEach as beforeEachLocale,
   describe,
   expect,
@@ -10,6 +12,7 @@ import {
 } from 'vitest';
 import { VolunteerCard } from '@/features/scheduling/components/builder/volunteer-rail/volunteer-card';
 import type { VolunteerPoolItem } from '@/features/scheduling/hooks/use-volunteer-pool';
+import { BROKEN_IMAGE_URL, stubImageLoading } from '@/tests/setup/fake-image';
 import { renderWithProviders } from '@/tests/setup/render';
 import type { AssigneeMembership } from '@/utils/format-assignee-role-label';
 
@@ -305,5 +308,74 @@ describe('VolunteerCard (T048)', () => {
 
     expect(screen.getByTestId('volunteer-select-shift')).toBeVisible();
     expect(screen.queryByTestId('volunteer-pick-me')).not.toBeInTheDocument();
+  });
+});
+
+describe('VolunteerCard photo', () => {
+  const PHOTO = 'https://storage.test/ana.webp';
+  const BROKEN = BROKEN_IMAGE_URL;
+
+  beforeEach(() => stubImageLoading({ broken: [BROKEN_IMAGE_URL] }));
+  afterEach(() => vi.unstubAllGlobals());
+
+  it.each([
+    ['in the rail', false],
+    ['as the drag preview', true],
+  ])('shows the photo %s, decorative and not draggable', async (_, overlay) => {
+    renderWithProviders(
+      <VolunteerCard
+        volunteer={buildVolunteer({ volunteerName: 'Ana', photoUrl: PHOTO })}
+        isOverlay={overlay}
+      />,
+    );
+
+    const card = screen.getByTestId('volunteer-card');
+    await waitFor(() =>
+      expect(card.querySelector('img')).toHaveAttribute('src', PHOTO),
+    );
+    expect(card.querySelector('img')).toHaveAttribute('alt', '');
+    expect(card.querySelector('img')).toHaveAttribute('draggable', 'false');
+    expect(card.querySelector('[data-slot="avatar"]')).toHaveClass(
+      'rounded-full',
+    );
+  });
+
+  it.each([
+    ['there is no photo', null],
+    ['the image fails to load', BROKEN],
+  ])('shows the initials when %s', async (_case, photoUrl) => {
+    renderWithProviders(
+      <VolunteerCard
+        volunteer={buildVolunteer({
+          volunteerName: 'Bruno Costa',
+          photoUrl,
+        })}
+      />,
+    );
+
+    const card = screen.getByTestId('volunteer-card');
+    // The stubbed image answers in a microtask.
+    await act(() => Promise.resolve());
+    expect(within(card).getByText('BC')).toBeInTheDocument();
+    expect(card.querySelector('img')).toBeNull();
+  });
+
+  it('brings the initials back when the photo goes from a card on screen', async () => {
+    const cardWith = (photoUrl: string | null) => (
+      <VolunteerCard
+        volunteer={buildVolunteer({
+          volunteerName: 'Bruno Costa',
+          photoUrl,
+        })}
+      />
+    );
+    const { rerender } = renderWithProviders(cardWith(PHOTO));
+    const card = screen.getByTestId('volunteer-card');
+    await waitFor(() => expect(card.querySelector('img')).not.toBeNull());
+
+    rerender(cardWith(null));
+
+    expect(await within(card).findByText('BC')).toBeInTheDocument();
+    expect(card.querySelector('img')).toBeNull();
   });
 });

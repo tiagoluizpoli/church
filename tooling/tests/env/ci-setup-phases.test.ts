@@ -140,16 +140,17 @@ describe('CI setup phase bounds and reporting', () => {
           SHARED_SETUP_ACTION_LIMIT_MINUTES,
         );
         expect(job['timeout-minutes']).toBe(
-          [
-            'release-gate',
-            'fast-gate',
-            'develop-checks',
-            'develop-integration',
-            'develop-unit',
-            'develop-browser',
-          ].includes(name)
-            ? 20
-            : 10,
+          name === 'fast-gate'
+            ? 28
+            : [
+                  'release-gate',
+                  'develop-checks',
+                  'develop-integration',
+                  'develop-unit',
+                  'develop-browser',
+                ].includes(name)
+              ? 20
+              : 10,
         );
       });
 

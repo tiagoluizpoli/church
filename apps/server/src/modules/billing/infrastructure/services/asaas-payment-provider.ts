@@ -23,7 +23,6 @@ import type {
 import type {
   AsaasAuthorizationInput,
   AsaasAuthorizationReplyInput,
-  AsaasChurchInput,
   AsaasContractInput,
   AsaasCursor,
   AsaasCursorInput,
@@ -53,6 +52,7 @@ import type {
   EnsureCustomerInput,
   EnsuredCustomer,
   FindChangedChargesInput,
+  FindChurchCustomersInput,
   ParsedWebhook,
   ParseWebhookInput,
   PaymentInstructions,
@@ -62,6 +62,7 @@ import type {
   ProviderCharge,
   ProviderChargeState,
   ProviderChargeStatus,
+  ProviderCustomerReference,
   ProviderInstruction,
   ProviderInstructionStatus,
   RequestRetryInput,
@@ -220,7 +221,7 @@ export class AsaasPaymentProvider implements PaymentProvider {
       // Asaas doesn't deduplicate customers, so a create whose reply was lost
       // is found by the Church's id before another is made
       // (https://docs.asaas.com/reference/criar-novo-cliente).
-      const existing = await this.customerOfChurch({ churchId });
+      const [existing] = await this.findChurchCustomers({ churchId });
       reference = existing ?? (await this.client.createCustomer({ body })).id;
       if (existing) await this.client.updateCustomer({ id: existing, body });
     } else {
@@ -654,19 +655,21 @@ export class AsaasPaymentProvider implements PaymentProvider {
     return timingSafeEqual(digestOf({ token }), this.webhookTokenDigest);
   }
 
-  /** The Church's customer not removed, looked up by its id (https://docs.asaas.com/reference/listar-clientes). */
-  private async customerOfChurch({
+  /** The Church's customers not removed, looked up by its id (https://docs.asaas.com/reference/listar-clientes). */
+  async findChurchCustomers({
     churchId,
-  }: AsaasChurchInput): Promise<string | null> {
+  }: FindChurchCustomersInput): Promise<ProviderCustomerReference[]> {
+    const found: ProviderCustomerReference[] = [];
     for (let offset = 0; ; offset += LARGEST_PAGE) {
       const page = await this.client.listCustomers({
         externalReference: churchId,
         offset,
         limit: LARGEST_PAGE,
       });
-      const found = page.data.find(({ deleted }) => deleted !== true);
-      if (found) return found.id;
-      if (!page.hasMore) return null;
+      for (const { id, deleted } of page.data) {
+        if (deleted !== true) found.push(id);
+      }
+      if (!page.hasMore) return found;
     }
   }
 

@@ -227,7 +227,11 @@ class MockAssignmentRepository implements AssignmentRepository {
   }: ListAssignmentsByVolunteersInput): Promise<Assignment[]> {
     const volunteerIdSet = new Set(volunteerIds);
     return Array.from(this.assignments.values()).filter(
-      (a) => a.churchId === churchId && volunteerIdSet.has(a.volunteerId),
+      // A place a deleted account holds is no Volunteer's.
+      (a) =>
+        a.churchId === churchId &&
+        a.volunteerId !== null &&
+        volunteerIdSet.has(a.volunteerId),
     );
   }
 

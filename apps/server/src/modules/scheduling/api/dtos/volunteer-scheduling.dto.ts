@@ -178,7 +178,8 @@ const ministryScheduleEventResponseSchema = z.object({
       sectorName: z.string(),
       roleName: z.string(),
       cancelled: z.boolean(),
-      volunteerDisplayName: z.string().optional(),
+      /** Absent for an open place; null for one a deleted account fills. */
+      volunteerDisplayName: z.string().nullable().optional(),
       isYou: z.boolean(),
       assignmentId: z.string().optional(),
     }),
@@ -233,7 +234,14 @@ export const assignmentDetailResponseSchema = z.object({
     z.object({
       sectorName: z.string(),
       roleName: z.string(),
-      people: z.array(z.object({ name: z.string(), isYou: z.boolean() })),
+      people: z.array(
+        // A null name: a Person who deleted their account fills the place.
+        z.object({
+          name: z.string().nullable(),
+          isYou: z.boolean(),
+          photoUrl: z.string().nullable(),
+        }),
+      ),
       openCount: z.number(),
     }),
   ),

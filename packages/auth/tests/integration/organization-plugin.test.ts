@@ -91,9 +91,18 @@ interface CreateInvitationRequest {
   body: CreateInvitationRequestBody;
 }
 
-type CreateInvitationEndpoint = (
+interface CreateInvitationBodySchema {
+  parse: (body: unknown) => Record<string, unknown>;
+}
+
+type CreateInvitationEndpoint = ((
   input: CreateInvitationRequest,
-) => Promise<unknown>;
+) => Promise<unknown>) & { options: { body: CreateInvitationBodySchema } };
+
+interface AcceptedInvitation {
+  invitation: { status: string; inviterId: string | null };
+  member: { userId: string; organizationId: string };
+}
 
 const drizzleTables: Record<string, PgTable> = {
   organization: organizationSchema.organization,
@@ -309,6 +318,45 @@ describe('organization plugin', () => {
     ).rejects.toThrow(
       'You are not allowed to invite users to this organization',
     );
+  });
+
+  it('drops an inviterId sent in the invite body', () => {
+    const body = createInvitationEndpoint.options.body.parse({
+      email: 'invited@example.com',
+      organizationId: fixture.organizationId,
+      role: 'member',
+      inviterId: fixture.candidateUserId,
+    });
+
+    expect(body).not.toHaveProperty('inviterId');
+  });
+
+  it('reads and accepts an invitation whose sender deleted their account', async () => {
+    const invitee = await signUp({ email: 'departed-sender@example.com' });
+    const invitationId = crypto.randomUUID();
+    await testDb.insert(organizationSchema.invitation).values({
+      id: invitationId,
+      organizationId: fixture.organizationId,
+      email: 'departed-sender@example.com',
+      betterAuthRole: 'member',
+      status: 'pending',
+      expiresAt: new Date(Date.now() + 60 * 60 * 1000),
+      inviterId: null,
+    });
+
+    const accepted = (await auth.api.acceptInvitation({
+      headers: new Headers({ cookie: invitee.cookie }),
+      body: { invitationId },
+    })) as unknown as AcceptedInvitation;
+
+    expect(accepted.invitation).toMatchObject({
+      status: 'accepted',
+      inviterId: null,
+    });
+    expect(accepted.member).toMatchObject({
+      userId: invitee.user.id,
+      organizationId: fixture.organizationId,
+    });
   });
 
   it('does not expose invite-member over HTTP', async () => {

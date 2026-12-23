@@ -27,6 +27,7 @@ import type {
   LoggingOptionsInput,
   ReportUnexpectedInput,
   SendServiceUnavailableInput,
+  SignedOutMeanwhileInput,
 } from './setup.types';
 import { registerE2eTargetHeader } from '@/modules/core/api/utils/e2e-target-header';
 import {
@@ -66,6 +67,7 @@ import {
 import { connectionErrorCode } from '@/shared/api/utils/connection-error';
 import { debugEndpointsEnabled } from '@/shared/api/utils/debug-endpoints';
 import { declareRefusals } from '@/shared/api/utils/declare-refusals';
+import { headersFromRequest } from '@/shared/api/utils/headers';
 import { RefusalError } from '@/shared/api/utils/refusal-error';
 import { refuse } from '@/shared/api/utils/refuse';
 import { requestLocale } from '@/shared/api/utils/request-locale';
@@ -134,6 +136,7 @@ export async function createFastify({
   locale: localeSettings,
   errorReporter,
   logStream,
+  sessionGateway,
 }: CreateFastifyInput): Promise<FastifyTypedInstance> {
   const isTest = env.NODE_ENV === 'test';
   const isProd = env.NODE_ENV === 'production';
@@ -286,10 +289,17 @@ export async function createFastify({
     });
   }
 
-  app.setErrorHandler((error, request, reply) => {
+  app.setErrorHandler(async (error, request, reply) => {
     const { locale } = request;
     const url = redactUrl({ url: request.url });
     const genericError = m.common_generic_error({}, { locale });
+    if (await signedOutMeanwhile({ sessionGateway, error, request })) {
+      request.log.warn(
+        { err: error, url },
+        'Session gone while the request ran: answering 401',
+      );
+      return refuse({ reply, request, code: 'UNAUTHORIZED' });
+    }
     if (error instanceof RefusalError) {
       const { code, sentence } = error;
       return refuse({ reply, request, code, sentence });
@@ -446,4 +456,24 @@ export async function createFastify({
   });
 
   return app;
+}
+
+/**
+ * Whether a signed-in request failed because its account was deleted while
+ * it waited: its session is gone now. Unknown when the auth backend is the
+ * failure or does not answer; the error is then answered as it is.
+ */
+async function signedOutMeanwhile({
+  sessionGateway,
+  error,
+  request,
+}: SignedOutMeanwhileInput): Promise<boolean> {
+  if (!sessionGateway || !request.userId) return false;
+  // An outage is no deleted account, and a lookup would only add to its load.
+  if (error instanceof AuthBackendUnavailableError) return false;
+  if (connectionErrorCode({ error })) return false;
+  const session = await sessionGateway
+    .lookup({ headers: headersFromRequest(request) })
+    .catch(() => undefined);
+  return session === null;
 }

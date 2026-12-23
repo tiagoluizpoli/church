@@ -2,8 +2,8 @@ import type { AppConfig } from '@church/app-config';
 import { compareCalendarDays, now, today } from '@lunalabs/time';
 import type {
   BillChargerDependencies,
-  CancelAtProviderInput,
   CancelChargeOfInput,
+  CancelUnkeptChargeInput,
   CancelUnowedChargeInput,
   ChargeBillInput,
   ChargeRoute,
@@ -20,6 +20,7 @@ import type {
   ProviderCustomerReference,
 } from '../domain/contracts/infrastructure/payment-provider';
 import type { PixAutomaticRepository } from '../domain/contracts/infrastructure/pix-automatic.repository';
+import type { ProviderCleanUpRepository } from '../domain/contracts/infrastructure/provider-clean-up.repository';
 import { addBusinessDays } from '../domain/services/calendar/business-days';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -40,6 +41,10 @@ export class BillCharger implements IBillCharger {
     'findLiveAuthorization' | 'hasCancelledPixAutomaticCharge'
   >;
   private readonly paymentApplier: IPaymentApplier;
+  private readonly providerCleanUpRepository: Pick<
+    ProviderCleanUpRepository,
+    'queueCleanUp' | 'removeCleanUp'
+  >;
   private readonly unitOfWork: UnitOfWork;
   private readonly policy: Pick<AppConfig['billing'], 'pixAutomaticEnabled'>;
 
@@ -48,6 +53,7 @@ export class BillCharger implements IBillCharger {
     chargeRepository,
     pixAutomaticRepository,
     paymentApplier,
+    providerCleanUpRepository,
     unitOfWork,
     policy,
   }: BillChargerDependencies) {
@@ -55,6 +61,7 @@ export class BillCharger implements IBillCharger {
     this.chargeRepository = chargeRepository;
     this.pixAutomaticRepository = pixAutomaticRepository;
     this.paymentApplier = paymentApplier;
+    this.providerCleanUpRepository = providerCleanUpRepository;
     this.unitOfWork = unitOfWork;
     this.policy = policy;
   }
@@ -66,9 +73,11 @@ export class BillCharger implements IBillCharger {
     // One payable charge per Bill: an old one is cancelled first, never beside it.
     if (await repository.findPayableCharge({ billId })) return;
     const customer = await this.ensureCustomer({ bill });
+    if (!customer) return;
     const day = today({ instant: now(), timeZone });
     const route = await this.routeOf({ bill, day });
     const lateDueDay = compareCalendarDays({ left: day, right: dueOn }) > 0;
+    const readAt = now();
     const created = await provider.createCharge({
       customer,
       reference: billId,
@@ -79,19 +88,41 @@ export class BillCharger implements IBillCharger {
         ? { authorizationId: route.reference }
         : {}),
     });
+    // The provider answers a Bill's live charge, whoever made it: one of
+    // another customer or amount is kept only through the applier's check,
+    // which reports it.
+    const isOurs =
+      created.customer === customer &&
+      created.amountCents === bill.totalCentavos;
+    if (!isOurs) {
+      await this.paymentApplier.apply({ charge: created, readAt });
+      return;
+    }
     // Checked again under the Bill's lock: it may have been waived or paid
     // while the provider answered (#1554 rule 3), or charged by another
-    // request (Pagar agora twice), whose charge it keeps.
+    // request (Pagar agora twice), whose charge it keeps; ours is then
+    // queued for cancelling in this transaction, so it is never forgotten.
     const kept = await this.unitOfWork.run(async (tx) => {
       const locked = await repository.lockBill({ billId, tx });
       const payable = await repository.findPayableCharge({ billId, tx });
-      if (payable && payable.reference !== created.chargeId) return null;
+      if (payable && payable.reference !== created.chargeId) {
+        if (created.state.status !== 'payable') return { lost: null };
+        const cleanUpId = await this.providerCleanUpRepository.queueCleanUp({
+          provider: provider.provider,
+          kind: 'cancel-charge',
+          reference: created.chargeId,
+          at: now(),
+          tx,
+        });
+        return { lost: { reference: created.chargeId, cleanUpId } };
+      }
       const stored = await repository.saveCharge({
         billId,
         provider: provider.provider,
         reference: created.chargeId,
         state: created.state.status,
         createdAt: now(),
+        readAt,
         kind: route.kind,
         ...(route.kind === 'pix-automatic'
           ? { authorizationId: route.authorizationId }
@@ -101,12 +132,9 @@ export class BillCharger implements IBillCharger {
       const owed = locked?.status === 'unpaid' && locked.churchId !== null;
       return { stored, owed };
     });
-    if (!kept) {
-      if (created.state.status === 'payable') {
-        await this.cancelAtProvider({ chargeId: created.chargeId });
-      } else {
-        await this.paymentApplier.apply({ charge: created });
-      }
+    if ('lost' in kept) {
+      if (kept.lost) await this.cancelUnkeptCharge(kept.lost);
+      else await this.paymentApplier.apply({ charge: created, readAt });
       return;
     }
     const { stored, owed } = kept;
@@ -114,12 +142,31 @@ export class BillCharger implements IBillCharger {
       await this.cancelCharge({ charge: stored });
       return;
     }
-    await this.paymentApplier.apply({ charge: created });
+    await this.paymentApplier.apply({ charge: created, readAt });
+  }
+
+  /**
+   * The quick way; its clean-up row goes only once it succeeded. A failure
+   * leaves the row for `billing.clean-provider`, which retries and reports,
+   * so the request still answers the charge kept.
+   */
+  private async cancelUnkeptCharge({
+    reference,
+    cleanUpId,
+  }: CancelUnkeptChargeInput): Promise<void> {
+    try {
+      await this.paymentApplier.cancel({ reference });
+    } catch {
+      return;
+    }
+    if (cleanUpId) {
+      await this.providerCleanUpRepository.removeCleanUp({ id: cleanUpId });
+    }
   }
 
   async ensureCustomer({
     bill,
-  }: EnsureCustomerInput): Promise<ProviderCustomerReference> {
+  }: EnsureCustomerInput): Promise<ProviderCustomerReference | null> {
     const provider = this.paymentProvider;
     const repository = this.chargeRepository;
     const { churchId, payer } = bill;
@@ -132,13 +179,21 @@ export class BillCharger implements IBillCharger {
       customer: known,
       payer,
     });
-    await repository.saveCustomer({
+    const saved = await repository.saveCustomer({
       churchId,
       provider: provider.provider,
       customer,
       noticesCheckedAt,
     });
-    return customer;
+    if (saved === 'saved') return customer;
+    // Deleted while the provider created it: nothing of ours names it now.
+    await this.providerCleanUpRepository.queueCleanUp({
+      provider: provider.provider,
+      kind: 'delete-church-customers',
+      reference: churchId,
+      at: now(),
+    });
+    return null;
   }
 
   /**
@@ -207,33 +262,6 @@ export class BillCharger implements IBillCharger {
   }
 
   async cancelCharge({ charge }: CancelChargeOfInput): Promise<boolean> {
-    const cancelled = await this.cancelAtProvider({
-      chargeId: charge.reference,
-    });
-    if (!cancelled) return false;
-    await this.unitOfWork.run(async (tx) => {
-      await this.chargeRepository.setChargeState({
-        chargeId: charge.id,
-        state: 'cancelled',
-        at: now(),
-        tx,
-      });
-    });
-    return true;
-  }
-
-  /**
-   * Cancels a charge at the provider. "Already paid" reads the charge again
-   * and applies its state (it may have been refunded since): false.
-   */
-  async cancelAtProvider({
-    chargeId,
-  }: CancelAtProviderInput): Promise<boolean> {
-    const provider = this.paymentProvider;
-    const result = await provider.cancelCharge({ chargeId });
-    if (result.outcome !== 'already-paid') return true;
-    const read = await provider.getCharge({ chargeId });
-    if (read) await this.paymentApplier.apply({ charge: read });
-    return false;
+    return await this.paymentApplier.cancel({ reference: charge.reference });
   }
 }

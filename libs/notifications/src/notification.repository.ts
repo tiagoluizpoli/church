@@ -28,6 +28,8 @@ export interface CreateNotificationInput<TPayload, TTx>
   /** The tags the payload names, each once; empty when none. */
   tags: string[];
   sourceOutboxId: string;
+  /** The source row's claim: refused once the row's worker lost it. */
+  claimToken: string;
   createdAt?: Date;
   tx?: TTx;
 }

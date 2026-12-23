@@ -32,6 +32,7 @@ import type { CheckShift } from '@/features/scheduling/volunteers/lib/unavailabl
 import * as unavailableShifts from '@/features/scheduling/volunteers/lib/unavailable-shifts';
 import type { GetAvailabilityCheck200 } from '@/infrastructure/api/churchAPI.schemas';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
+import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/hooks/use-caller-capabilities';
 import { dayOf } from '@/shared/utils/church-time';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import { renderWithProviders } from '@/tests/setup/render';
@@ -1913,5 +1914,71 @@ describe('loading states', () => {
     expect(
       screen.queryByRole('status', { name: m.availability_detail_loading() }),
     ).toBeNull();
+  });
+});
+
+describe('under the Lock (spec #1552)', () => {
+  const lockedCapabilities = () =>
+    callerCapabilitiesFixture({
+      churchId: 'church',
+      hasVolunteerMembership: true,
+      schedulingLocked: true,
+    });
+  const STORED = 'availability-draft:person:check-1';
+
+  it('shows the sent answer read-only, keeps the unsent marks for after, and brings them back unlocked', async () => {
+    localStorage.setItem(STORED, '["morning"]');
+    api.getCallerCapabilities.mockResolvedValue(lockedCapabilities());
+    const locked = renderPage();
+    expect(
+      await screen.findByText(m.availability_detail_read_only()),
+    ).toBeVisible();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    // The sent answer, not the unsent mark on Culto da manhã.
+    expect(screen.getAllByText(m.availability_detail_available())).toHaveLength(
+      3,
+    );
+    expect(localStorage.getItem(STORED)).toBe('["morning"]');
+    locked.unmount();
+
+    api.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({
+        churchId: 'church',
+        hasVolunteerMembership: true,
+      }),
+    );
+    renderPage();
+    expect(
+      await screen.findByText(m.availability_draft_restored()),
+    ).toBeVisible();
+    const [morning] = await screen.findAllByRole('switch', {
+      name: /disponibilidade:/i,
+    });
+    expect(morning).not.toBeChecked();
+  });
+
+  it('drops the switches and the send once the rules read again say locked, keeping the toggle', async () => {
+    const queryClient = new QueryClient();
+    renderPage(vi.fn(), 'person', 'check-1', false, queryClient);
+    const [morning] = await screen.findAllByRole('switch', {
+      name: /disponibilidade:/i,
+    });
+    await userEvent.click(morning);
+
+    // What a refused save does: the caller's rules are read again (api-client).
+    api.getCallerCapabilities.mockResolvedValue(lockedCapabilities());
+    await act(() =>
+      queryClient.invalidateQueries({
+        queryKey: CALLER_CAPABILITIES_QUERY_KEY,
+      }),
+    );
+
+    expect(
+      await screen.findByText(m.availability_detail_read_only()),
+    ).toBeVisible();
+    expect(screen.queryByRole('switch')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button')).not.toBeInTheDocument();
+    expect(localStorage.getItem(STORED)).toBe('["morning"]');
   });
 });

@@ -4,7 +4,11 @@ import type {
   PoolVolunteer,
 } from '../../hooks/use-volunteer-pool';
 import { conflictReason } from './cycle-builder-conflict.utils';
-import type { AnswerState, PoolInput } from './cycle-builder-pool.utils.types';
+import type {
+  AnswerState,
+  PoolInput,
+  RoleNamesOfInput,
+} from './cycle-builder-pool.utils.types';
 
 /**
  * A volunteer's answer across every Shift they could serve, by the server's
@@ -24,10 +28,14 @@ function overallStatus(answers: AnswerState[]): AvailabilityStatus {
   return status === 'pending' ? 'unanswered' : status;
 }
 
+function roleNamesOf({ roles, roleIds }: RoleNamesOfInput): string[] {
+  const qualified = new Set(roleIds);
+  return roles.filter(({ id }) => qualified.has(id)).map(({ name }) => name);
+}
+
 export function pool({ data, shift, timeZone }: PoolInput): PoolVolunteer[] {
   const result = new Map<string, PoolVolunteer>();
   const answersById = new Map<string, AnswerState[]>();
-  const roleNameById = new Map(data.roles.map((role) => [role.id, role.name]));
   for (const event of data.events)
     for (const eventTimeBlock of event.eventTimeBlocks)
       for (const shift of eventTimeBlock.shifts)
@@ -38,13 +46,15 @@ export function pool({ data, shift, timeZone }: PoolInput): PoolVolunteer[] {
           result.set(volunteer.volunteerId, {
             volunteerId: volunteer.volunteerId,
             volunteerName: volunteer.volunteerName,
+            photoUrl: volunteer.photoUrl,
             status: overallStatus(answers),
-            // Ids with no matching role are dropped rather than shown raw: a
-            // uuid on the card would read as a skill name.
-            qualifiedRoleNames: volunteer.qualifiedRoleIds
-              .map((roleId) => roleNameById.get(roleId))
-              .filter((name): name is string => name != null)
-              .sort((left, right) => left.localeCompare(right)),
+            // In the Cycle's Role order (the server's, by name). Ids with no
+            // matching role are dropped rather than shown raw: a uuid on the
+            // card would read as a skill name.
+            qualifiedRoleNames: roleNamesOf({
+              roles: data.roles,
+              roleIds: volunteer.qualifiedRoleIds,
+            }),
             lastServedAt: volunteer.lastServedAt,
           });
         }
@@ -60,11 +70,12 @@ export function pool({ data, shift, timeZone }: PoolInput): PoolVolunteer[] {
       });
     }
   }
-  for (const assignment of data.assignments)
-    if (!result.has(assignment.volunteerId))
-      result.set(assignment.volunteerId, {
-        volunteerId: assignment.volunteerId,
-        volunteerName: assignment.volunteerName ?? assignment.volunteerId,
+  // A deleted account's place (spec #1545) adds nobody to the pool.
+  for (const { volunteerId, volunteerName } of data.assignments)
+    if (volunteerId && !result.has(volunteerId))
+      result.set(volunteerId, {
+        volunteerId,
+        volunteerName: volunteerName ?? volunteerId,
         status: 'no_response',
       });
   return [...result.values()];

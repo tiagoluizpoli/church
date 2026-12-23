@@ -1,4 +1,5 @@
 import type {
+  ListObjectsInput,
   ObjectKeyInput,
   ObjectStorage,
   PutObjectInput,
@@ -22,6 +23,12 @@ export class InMemoryObjectStorage implements ObjectStorage {
 
   async exists({ key }: ObjectKeyInput): Promise<boolean> {
     return this.objects.has(key);
+  }
+
+  async list({ prefix }: ListObjectsInput): Promise<string[]> {
+    return [...this.objects.keys()]
+      .filter((key) => key.startsWith(prefix))
+      .sort();
   }
 
   publicUrl({ key }: ObjectKeyInput): string {

@@ -209,6 +209,8 @@ export const CHARGE_KINDS = ['ordinary', 'pix-automatic'] as const;
 /**
  * A Pix Automático authorization's state as the provider last told it:
  * pending until its first payment activates it, then active until it ends.
+ * `cancelled` is our own cancel; `revoked` is one the provider ended while we
+ * still held it live (the payer cancelled it at the bank).
  */
 export const PIX_AUTOMATIC_AUTHORIZATION_STATES = [
   'pending',
@@ -216,6 +218,7 @@ export const PIX_AUTOMATIC_AUTHORIZATION_STATES = [
   'cancelled',
   'expired',
   'refused',
+  'revoked',
 ] as const;
 
 /**
@@ -245,7 +248,7 @@ export const pixAutomaticAuthorization = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
-    /** When we learnt it was cancelled, expired or refused. */
+    /** When we learnt it was cancelled, expired, refused or revoked. */
     endedAt: timestamp('ended_at', { withTimezone: true, mode: 'date' }),
   },
   (table) => [
@@ -262,7 +265,7 @@ export const pixAutomaticAuthorization = pgTable(
     ),
     check(
       'pix_automatic_authorization_state_check',
-      sql`${table.state} in ('pending', 'active', 'cancelled', 'expired', 'refused')`,
+      sql`${table.state} in ('pending', 'active', 'cancelled', 'expired', 'refused', 'revoked')`,
     ),
     check(
       'pix_automatic_authorization_ended_check',
@@ -317,6 +320,14 @@ export const charge = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
+    /**
+     * When the provider read whose state the charge holds began: an older
+     * read changes nothing.
+     */
+    stateReadAt: timestamp('state_read_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
   },
   (table) => [
     unique('charge_reference_unique').on(table.provider, table.reference),

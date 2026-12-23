@@ -25,7 +25,8 @@ export type AssignmentAuditAction =
 export interface AssignmentAuditProps {
   churchId: ChurchId;
   assignmentId: AssignmentId;
-  actorId: UserId;
+  /** Null once the actor deleted their account (spec #1545). */
+  actorId: UserId | null;
   action: AssignmentAuditAction;
   reason?: string;
   occurredAt: Instant;
@@ -64,7 +65,7 @@ export class AssignmentAudit extends Entity<
     return this._props.assignmentId;
   }
 
-  get actorId(): UserId {
+  get actorId(): UserId | null {
     return this._props.actorId;
   }
 

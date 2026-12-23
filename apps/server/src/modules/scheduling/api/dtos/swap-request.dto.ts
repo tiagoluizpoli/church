@@ -64,7 +64,8 @@ export const leaderSwapRequestsResponseSchema = z.object({
         z.object({
           id: z.string(),
           assignmentId: z.string(),
-          volunteerName: z.string(),
+          /** Null once the Volunteer's Person deleted their account. */
+          volunteerName: z.string().nullable(),
           eventTitle: z.string(),
           roleName: z.string(),
           sectorName: z.string(),
@@ -75,7 +76,8 @@ export const leaderSwapRequestsResponseSchema = z.object({
           status: z.enum(['open', 'expired']),
           looking: z
             .object({
-              name: z.string(),
+              /** Null once that leader deleted their account. */
+              name: z.string().nullable(),
               isMine: z.boolean(),
               since: instantSchema,
               shared: z.boolean(),
@@ -103,10 +105,16 @@ export const leaderSwapRequestReadSchema = z.object({
   endsAt: instantSchema,
   note: z.string().optional(),
   raisedAt: instantSchema,
-  /** Who took the spot; a covered request without it left the spot open. */
-  coveredBy: z.string().optional(),
-  /** Who closed it; absent while open and for an expired request. */
-  resolvedBy: z.string().optional(),
+  /**
+   * Who took the spot; a covered request without it left the spot open. Null:
+   * a Person who deleted their account took it.
+   */
+  coveredBy: z.string().nullable().optional(),
+  /**
+   * Who closed it; absent while open and for an expired request. Null: a
+   * Person who deleted their account closed it.
+   */
+  resolvedBy: z.string().nullable().optional(),
   resolvedAt: instantSchema.optional(),
   /** The leader's message to the requester. */
   reply: z.string().optional(),

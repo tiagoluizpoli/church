@@ -57,6 +57,11 @@ interface RedemptionManagerHarness {
     | 'findRedemptionBundle'
   >;
   manager: DbRedemptionManager;
+  /** The Church lock and the first locks after it, to check their order. */
+  locks: {
+    lockChurch: ReturnType<typeof vi.fn>;
+    lockInvitedMinistries: ReturnType<typeof vi.fn>;
+  };
   verificationCodeRepository: InvitationVerificationCodeRepository;
   recordChurchOnlyPartialAcceptance: ReturnType<typeof vi.fn>;
   verificationCodeManager: IInvitationVerificationCodeManager;
@@ -140,8 +145,12 @@ function createHarness({
   const recordChurchOnlyPartialAcceptance = vi
     .fn()
     .mockResolvedValue(undefined);
+  const locks = {
+    lockChurch: vi.fn().mockResolvedValue(undefined),
+    lockInvitedMinistries: vi.fn().mockResolvedValue([]),
+  };
   const redemptionRepository: RedemptionRepository = {
-    lockInvitedMinistries: async () => [],
+    lockInvitedMinistries: locks.lockInvitedMinistries,
     isChurchMember: async () => true,
     async acceptPendingMinistryInvitation(input) {
       await persist();
@@ -198,9 +207,7 @@ function createHarness({
     invitationRepository,
     verificationCodeRepository,
     manager: new DbRedemptionManager({
-      churchAccessRepository: {
-        lockChurch: vi.fn().mockResolvedValue(undefined),
-      },
+      churchAccessRepository: { lockChurch: locks.lockChurch },
       churchRepository,
       identityGateway,
       invitationRepository:
@@ -224,7 +231,23 @@ function createHarness({
     }),
     recordChurchOnlyPartialAcceptance,
     verificationCodeManager,
+    locks,
   };
+}
+
+/** Whether the Church lock came before every other lock the acceptance took. */
+function churchLockedFirst({
+  locks,
+  invitationRepository,
+}: Pick<RedemptionManagerHarness, 'locks' | 'invitationRepository'>) {
+  const [church = Number.POSITIVE_INFINITY] =
+    locks.lockChurch.mock.invocationCallOrder;
+  const others = [
+    ...locks.lockInvitedMinistries.mock.invocationCallOrder,
+    ...vi.mocked(invitationRepository.lockChurchInvitation).mock
+      .invocationCallOrder,
+  ];
+  return others.length > 0 && others.every((order) => church < order);
 }
 
 describe('DbRedemptionManager', () => {
@@ -450,6 +473,45 @@ describe('DbRedemptionManager', () => {
         correlationId: IDEMPOTENCY_KEY,
       }),
     );
+  });
+});
+
+describe('the Church lock, first in every acceptance (spec #1545 section 5)', () => {
+  it('a new person: before the Ministries and the Church Invitation', async () => {
+    const harness = createHarness();
+
+    await harness.manager.redeemNewUser({
+      churchInvitationId: CHURCH_INVITATION_ID,
+      name: 'New Volunteer',
+      password: 'correct-horse-battery-staple',
+      code: '123456',
+      idempotencyKey: IDEMPOTENCY_KEY,
+    });
+
+    expect(harness.locks.lockChurch).toHaveBeenCalledWith({
+      churchId: CHURCH_ID,
+      tx: expect.anything(),
+    });
+    expect(churchLockedFirst(harness)).toBe(true);
+  });
+
+  it('a signed-in person: before the Church Invitation', async () => {
+    const harness = createHarness();
+
+    await harness.manager.acceptChurchInvitation({
+      churchInvitationId: CHURCH_INVITATION_ID,
+      userId: USER_ID,
+      sessionCookie: 'better-auth.session_token=session-token',
+      idempotencyKey: IDEMPOTENCY_KEY,
+      reviewToken: reviewTokenFor({ bundle: CHURCH_ONLY_BUNDLE }),
+      now: BEFORE_EXPIRY,
+    });
+
+    expect(harness.locks.lockChurch).toHaveBeenCalledWith({
+      churchId: CHURCH_ID,
+      tx: expect.anything(),
+    });
+    expect(churchLockedFirst(harness)).toBe(true);
   });
 });
 

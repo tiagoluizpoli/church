@@ -41,6 +41,7 @@ import type { UsualSetupRepository } from '@/modules/scheduling/domain/contracts
 import type { SchedulingNotificationRequestSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { ShiftSplitter } from '@/modules/scheduling/domain/services/scheduling/shift-splitter';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 
 /**
  * The Prepare, Usual setup, builder, Proposal, Schedule read model and
@@ -146,6 +147,7 @@ export function buildParticipationModules(
     volunteerRepository: repositories.volunteerRepository,
     scheduleChangeReader,
     participationReader,
+    objectStorage: new InMemoryObjectStorage(),
   });
   const assignmentProposalManager = new DbAssignmentProposalManager({
     assignmentRepository: repositories.assignmentRepository,

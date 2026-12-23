@@ -12,6 +12,7 @@ const getSession = vi.fn();
 const accountApiMock = vi.hoisted(() => ({
   getAccountDeletion: vi.fn(),
   deleteAccount: vi.fn(),
+  getAccountPhoto: vi.fn(),
 }));
 
 vi.mock('@/lib/auth-client', () => ({
@@ -125,6 +126,26 @@ describe('the "Minha conta" route', () => {
       status: 'no_membership',
     });
     accountApiMock.getAccountDeletion.mockResolvedValue(MEMBER);
+    accountApiMock.getAccountPhoto.mockResolvedValue({ photoUrl: null });
+  });
+
+  it('lists the photo among what the deletion removes (#1803)', async () => {
+    renderAccount();
+
+    expect(await screen.findByText(m.account_delete_photo())).toBeVisible();
+  });
+
+  it("shows the Foto section with the person's initials and no photo yet (#1803)", async () => {
+    renderAccount();
+
+    expect(
+      await screen.findByRole('heading', { name: m.account_photo_title() }),
+    ).toBeVisible();
+    expect(await screen.findByTestId('account-photo')).toHaveTextContent('ML');
+    expect(
+      screen.getByRole('button', { name: m.account_photo_add() }),
+    ).toBeVisible();
+    expect(accountApiMock.getAccountPhoto).toHaveBeenCalledTimes(1);
   });
 
   it('shows the name and email, what is deleted in each Church and what stays', async () => {

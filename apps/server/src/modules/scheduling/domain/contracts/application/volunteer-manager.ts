@@ -1,4 +1,5 @@
 import type { AppConfig } from '@church/app-config';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { AssignmentId } from '../../branded-ids/assignment-id';
 import type { AvailabilityCheckId } from '../../branded-ids/availability-check-id';
@@ -169,6 +170,8 @@ export interface AssignmentRosterPerson {
   /** Null for a Person who deleted their account (spec #1545): the place stays filled. */
   name: string | null;
   isYou: boolean;
+  /** The Account photo's address; null without one. No id goes with it. */
+  photoUrl: string | null;
 }
 
 export interface AssignmentRosterGroup {
@@ -449,6 +452,7 @@ export interface DbVolunteerManagerDependencies {
     'decidePermission'
   >;
   unitOfWork: UnitOfWork;
+  objectStorage: Pick<ObjectStorage, 'publicUrl'>;
 }
 
 export interface SchedulingVolunteerHomeAnswerDependencies {

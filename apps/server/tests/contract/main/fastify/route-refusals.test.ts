@@ -296,8 +296,14 @@ describe('the declared contract', () => {
     ).toEqual([]);
   });
 
-  // Both answer a refused body with their own 422 `fieldErrors` instead.
-  const OWN_VALIDATION = ['updateChurchSettings', 'uploadChurchLogo'];
+  // Each answers a refused body with its own errors instead: the settings
+  // save with 422 `fieldErrors`; the logo and the Account photo read their
+  // multipart stream themselves (413, 415, 422), the schema only documents it.
+  const OWN_VALIDATION = [
+    'updateChurchSettings',
+    'uploadChurchLogo',
+    'uploadAccountPhoto',
+  ];
 
   it('declares the validator’s 422, with its issues, on every route it validates', () => {
     const validated = operations().filter(

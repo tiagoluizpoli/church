@@ -7323,6 +7323,8 @@ export type ListMinistryAddCandidates200ItemsItem = {
   email: string;
   isSelf: boolean;
   volunteersInAnotherChurch: boolean;
+  /** @nullable */
+  photoUrl: string | null;
 };
 
 export type ListMinistryAddCandidates200 = {
@@ -9607,6 +9609,8 @@ export type GetCycleBuilderData200VolunteersItem = {
   volunteerName: string;
   qualifiedRoleIds: string[];
   ministryAccessLevel: GetCycleBuilderData200VolunteersItemMinistryAccessLevel;
+  /** @nullable */
+  photoUrl: string | null;
 };
 
 export type GetCycleBuilderData200RolesItem = {
@@ -14594,6 +14598,142 @@ export type DeleteAccount503 = {
   message: string;
 };
 
+export type GetAccountPhoto200 = {
+  /** @nullable */
+  photoUrl: string | null;
+};
+
+export type GetAccountPhoto401Error = typeof GetAccountPhoto401Error[keyof typeof GetAccountPhoto401Error];
+
+
+export const GetAccountPhoto401Error = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+} as const;
+
+export type GetAccountPhoto401 = {
+  error: GetAccountPhoto401Error;
+  message: string;
+};
+
+export type GetAccountPhoto503Error = typeof GetAccountPhoto503Error[keyof typeof GetAccountPhoto503Error];
+
+
+export const GetAccountPhoto503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetAccountPhoto503 = {
+  error: GetAccountPhoto503Error;
+  message: string;
+};
+
+export type UploadAccountPhotoBody = {
+  file: Blob | File;
+};
+
+export type UploadAccountPhoto200 = {
+  /** @nullable */
+  photoUrl: string | null;
+};
+
+export type UploadAccountPhoto401Error = typeof UploadAccountPhoto401Error[keyof typeof UploadAccountPhoto401Error];
+
+
+export const UploadAccountPhoto401Error = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+} as const;
+
+export type UploadAccountPhoto401 = {
+  error: UploadAccountPhoto401Error;
+  message: string;
+};
+
+export type UploadAccountPhoto403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type UploadAccountPhoto413 = {
+  error: string;
+  message: string;
+};
+
+export type UploadAccountPhoto415 = {
+  error: string;
+  message: string;
+};
+
+export type UploadAccountPhoto422 = {
+  error: string;
+  message: string;
+};
+
+export type UploadAccountPhoto429Error = typeof UploadAccountPhoto429Error[keyof typeof UploadAccountPhoto429Error];
+
+
+export const UploadAccountPhoto429Error = {
+  RATE_LIMITED: 'RATE_LIMITED',
+} as const;
+
+export type UploadAccountPhoto429 = {
+  error: UploadAccountPhoto429Error;
+  message: string;
+};
+
+export type UploadAccountPhoto503Error = typeof UploadAccountPhoto503Error[keyof typeof UploadAccountPhoto503Error];
+
+
+export const UploadAccountPhoto503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type UploadAccountPhoto503 = {
+  error: UploadAccountPhoto503Error;
+  message: string;
+};
+
+export type RemoveAccountPhoto200 = {
+  /** @nullable */
+  photoUrl: string | null;
+};
+
+export type RemoveAccountPhoto401Error = typeof RemoveAccountPhoto401Error[keyof typeof RemoveAccountPhoto401Error];
+
+
+export const RemoveAccountPhoto401Error = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+} as const;
+
+export type RemoveAccountPhoto401 = {
+  error: RemoveAccountPhoto401Error;
+  message: string;
+};
+
+export type RemoveAccountPhoto403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type RemoveAccountPhoto503Error = typeof RemoveAccountPhoto503Error[keyof typeof RemoveAccountPhoto503Error];
+
+
+export const RemoveAccountPhoto503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type RemoveAccountPhoto503 = {
+  error: RemoveAccountPhoto503Error;
+  message: string;
+};
+
 export type GetPublicChurchProfile200ContactGroupsItemContactsItemKind = typeof GetPublicChurchProfile200ContactGroupsItemContactsItemKind[keyof typeof GetPublicChurchProfile200ContactGroupsItemContactsItemKind];
 
 
@@ -15808,6 +15948,8 @@ export type GetAssignmentDetail200RosterItemPeopleItem = {
   /** @nullable */
   name: string | null;
   isYou: boolean;
+  /** @nullable */
+  photoUrl: string | null;
 };
 
 export type GetAssignmentDetail200RosterItem = {

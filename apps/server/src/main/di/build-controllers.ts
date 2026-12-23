@@ -56,6 +56,7 @@ export function buildControllers({
     redemptionManager,
     volunteerTransferManager,
     accountDeletionManager,
+    accountPhotoManager,
     cycleManager,
     planningEventManager,
     volunteerHomeManager,
@@ -293,7 +294,12 @@ export function buildControllers({
       sessionGateway,
       config,
     }),
-    new AccountController({ accountDeletionManager, sessionGateway, config }),
+    new AccountController({
+      accountDeletionManager,
+      accountPhotoManager,
+      sessionGateway,
+      config,
+    }),
     new RedemptionDebugController({ redemptionManager }),
     new PublicChurchProfileController({
       publicChurchProfileManager,

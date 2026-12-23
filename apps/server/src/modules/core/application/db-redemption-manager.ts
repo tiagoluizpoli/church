@@ -1125,6 +1125,9 @@ export class DbRedemptionManager implements IRedemptionManager {
       resolved.context.churchInvitationStatus === 'pending';
     try {
       await this.unitOfWork.run(async (tx) => {
+        // The Church first, as an Account deletion locks it before the User
+        // row the decline's writes name (spec #1545 section 5).
+        await this.churchAccessRepository.lockChurch({ churchId, tx });
         if (rejectsChurchHalf) {
           // Better Auth's reject write is unconditional: lock and recheck
           // the Church row first, so a committed revoke is never overwritten.

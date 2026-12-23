@@ -5,6 +5,7 @@ import {
   churchModule,
   identityAudit,
   member,
+  ministryInvitation,
   outboxMessage,
   ownershipTransfer,
   swapRequest,
@@ -34,6 +35,7 @@ import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildChurchInvitation } from '@/seeds/builders/invitation';
 import {
   buildMinistry,
+  buildMinistryInvitation,
   buildRole,
   buildSector,
 } from '@/seeds/builders/ministry';
@@ -799,8 +801,8 @@ describe('a swap cover is undone', () => {
     ])) as [Reply, Reply];
 
     expect(deleted.json()).toEqual({ kind: 'deleted' });
-    expect(undone.statusCode, undone.body).toBeGreaterThanOrEqual(400);
-    expect(undone.statusCode, undone.body).toBeLessThan(500);
+    expect(undone.statusCode, undone.body).toBe(409);
+    expect(undone.json()).toMatchObject({ error: 'SWAP_REQUEST_CHANGED' });
     expect(await assigned()).toEqual([bruno.volunteerId]);
   });
 });
@@ -851,5 +853,81 @@ describe('another session of theirs makes a request', () => {
     expect(deleted.json()).toEqual({ kind: 'deleted' });
     expect(raised.statusCode, raised.body).toBe(401);
     expect(await swapRequests()).toEqual([]);
+  });
+});
+
+describe('another session of theirs declines an invitation', () => {
+  /** Marta, signed in twice, was invited to lead Louvor; her second session declines. */
+  async function invited() {
+    const owner = await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const marta = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'member' }],
+    });
+    const ministry = await buildMinistry({
+      db,
+      churchId: CHURCH_A,
+      name: 'Louvor',
+    });
+    const invitation = await buildMinistryInvitation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: ministry.id,
+      inviteeUserId: marta.id,
+      inviterId: owner.id,
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    });
+    const other = {
+      ...marta,
+      cookie: await signIn({ app: server.app, email: marta.email }),
+    };
+    const decline = () =>
+      call({
+        as: other,
+        method: 'POST',
+        url: `/redemption/ministry/${invitation.id}/decline`,
+      });
+    /** The invitations still addressed to her. */
+    const addressedTo = (userId: string) =>
+      db
+        .select({ id: ministryInvitation.id })
+        .from(ministryInvitation)
+        .where(eq(ministryInvitation.inviteeUserId, userId));
+    return { marta, decline, addressedTo };
+  }
+
+  it('the decline first: it finishes, and the deletion then goes on', async () => {
+    const { marta, decline, addressedTo } = await invited();
+
+    const [declined, deleted] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [decline, deleteAccount(marta)],
+    })) as [Reply, Reply];
+
+    expect(declined.statusCode, declined.body).toBe(200);
+    expect(declined.json()).toEqual({ kind: 'declined' });
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await userExists(marta.id)).toBe(false);
+    expect(await addressedTo(marta.id)).toEqual([]);
+  });
+
+  it('deleted first: the invitation is unavailable, never a 500', async () => {
+    const { marta, decline, addressedTo } = await invited();
+
+    const [deleted, declined] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [deleteAccount(marta), decline],
+    })) as [Reply, Reply];
+
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(declined.statusCode, declined.body).toBe(200);
+    expect(declined.json()).toEqual({
+      kind: 'terminal-failure',
+      reason: 'INVITATION_UNAVAILABLE',
+    });
+    expect(await addressedTo(marta.id)).toEqual([]);
   });
 });

@@ -60,6 +60,7 @@ export class DrizzleSchedulingAccountDeletionRepository
     tx,
   }: SchedulingDeletionPersonInput): Promise<DeletedPersonMinistry[]> {
     if (churchIds.length === 0) return [];
+    // list-order: DISTINCT rows ordered by every selected column, the Ministry's id last
     const rows = await getClient({ db: this.db, tx })
       .selectDistinct({
         churchId: ministryMembership.churchId,
@@ -73,7 +74,6 @@ export class DrizzleSchedulingAccountDeletionRepository
           inArray(ministryMembership.churchId, churchIds),
         ),
       )
-      // list-order: DISTINCT rows ordered by every selected column, the Ministry's id last
       .orderBy(
         asc(ministryMembership.churchId),
         asc(ministryMembership.ministryId),

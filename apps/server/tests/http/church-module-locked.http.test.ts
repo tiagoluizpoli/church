@@ -30,6 +30,7 @@ import {
   CHURCH,
   moduleCalls,
   NOW,
+  stateOf,
 } from '@/tests/test-support/church-modules';
 import { countStatementsOf } from '@/tests/test-support/statement-count';
 import {
@@ -40,7 +41,7 @@ import {
 let server: UserHeaderApp;
 /** 12:00 on 10/12 in São Paulo: the seeded Trial ended on 30/11. */
 const PAST_TRIAL = parseInstant({ value: '2026-12-10T15:00:00.000Z' });
-const { cancel } = moduleCalls(() => server);
+const { cancel, turn } = moduleCalls(() => server);
 let ministryId: string;
 
 /** Igreja's Volunteer Scheduling, read-only since the Lock applied. */
@@ -288,6 +289,16 @@ describe('cancelling an automatic turn-off (spec #1552)', () => {
       .from(churchModule)
       .where(eq(churchModule.churchId, CHURCH));
     expect(row).toMatchObject({ isOn: true, offKind: 'automatic' });
+  });
+
+  it('is not cancelled by asking for on: the Module is on already and the turn-off still waits', async () => {
+    const before = await stateOf();
+
+    const res = await turn({ as: 'olga', isOn: true });
+
+    expect(res.statusCode).toBe(200);
+    expect(await stateOf()).toEqual(before);
+    expect(before).toMatchObject({ isOn: true, offKind: 'automatic' });
   });
 });
 

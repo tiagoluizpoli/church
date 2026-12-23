@@ -166,31 +166,6 @@ export interface TurnOffAutomaticallyInput extends BillingCommandInput {
   modules: readonly string[];
 }
 
-export interface IsDueInput {
-  /** When it may apply from. */
-  from: Instant;
-  at: Instant;
-}
-
-export interface MayApplyInput {
-  latestAt: Instant | null;
-  at: Instant;
-  isRunning: boolean;
-}
-
-export interface PlanRunInput {
-  stored: readonly ChurchModule[];
-  at: Instant;
-  isRunning: boolean;
-}
-
-/** What one run of the turn-offs job writes. */
-export interface RunPlan {
-  applyingOffs: ChurchModule[];
-  capping: ChurchModule[];
-  applyingLocks: ChurchModule[];
-}
-
 export interface MayChangeModulesInput extends ChurchModuleRequest {
   tx: TransactionContext;
 }

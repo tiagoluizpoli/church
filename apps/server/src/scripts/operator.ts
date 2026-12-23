@@ -67,7 +67,7 @@ const USAGE = [
   '  operator billing-status --environment <env>',
   '  operator delete-account --environment <env> (--email <email> | --user-id <id>) [--confirm <User ID>] [--delete-churches <id>[,<id>]]',
   '',
-  'Run setup-identity first: every other command refuses until it has run.',
+  'Run setup-identity first: every other command but delete-account refuses until it has run.',
   `--reason: why, up to ${REASON_MAX_LENGTH} characters, kept for good. Never a name, CPF, CNPJ or contact.`,
 ].join('\n');
 

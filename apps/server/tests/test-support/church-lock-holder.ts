@@ -82,10 +82,10 @@ export async function raceOnLock({
   racers,
 }: RaceOnLockInput): Promise<unknown[]> {
   const holder = await connect();
+  const running: Promise<unknown>[] = [];
   try {
     await holder.query('BEGIN');
     await holder.query(lock.text, lock.values);
-    const running: Promise<unknown>[] = [];
     for (const racer of racers) {
       running.push(racer());
       await waitForWaiters({
@@ -98,5 +98,7 @@ export async function raceOnLock({
     return await Promise.all(running);
   } finally {
     await holder.end();
+    // A racer that never queued must not run on into the next test.
+    await Promise.allSettled(running);
   }
 }

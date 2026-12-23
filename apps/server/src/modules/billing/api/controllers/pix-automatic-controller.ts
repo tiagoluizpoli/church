@@ -125,7 +125,7 @@ export class PixAutomaticController implements FastifyController {
         if (outcome === 'off') {
           throw new RefusalError({ code: 'PIX_AUTOMATIC_OFF' });
         }
-        return reply.status(204).send();
+        return reply.status(204).send(null);
       },
     );
   }

@@ -14,6 +14,7 @@ import type { LogError } from '../domain/contracts/application/charge-failure-li
 import type {
   CheckChargeInput,
   CheckPixAutomaticJobDependencies,
+  CreateFailure,
   FallBackInput,
   NextAttemptInput,
   PaymentUrlInput,
@@ -198,7 +199,7 @@ export class CheckPixAutomaticJob implements TimedJob {
       minimumChargeCents: this.paymentProvider.minimumChargeCents(),
     });
     if (!bill) return;
-    let failure: { error: unknown } | null = null;
+    let failure: CreateFailure | null = null;
     try {
       await this.billCharger.chargeBill({ bill });
     } catch (error) {

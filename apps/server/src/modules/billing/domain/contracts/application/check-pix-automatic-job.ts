@@ -81,6 +81,11 @@ export interface ReplacedInput {
   isReplaced: boolean;
 }
 
+/** What the new charge's create threw, kept to throw after the notice. */
+export interface CreateFailure {
+  error: unknown;
+}
+
 export interface TellAttemptFailedInput {
   payable: PayablePixAutomaticCharge;
   instruction: ProviderInstruction;

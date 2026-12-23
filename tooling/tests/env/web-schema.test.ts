@@ -51,7 +51,11 @@ function webPort(input: WebPortInput): string {
 
   return execFileSync(VARLOCK, ['printenv', '--path', webDir, 'PORT'], {
     encoding: 'utf8',
-    env: { PATH: process.env.PATH, CHURCH_EXEC_PURPOSE: 'e2e' },
+    env: {
+      PATH: process.env.PATH,
+      DO_NOT_TRACK: '1',
+      CHURCH_EXEC_PURPOSE: 'e2e',
+    },
   }).trim();
 }
 
@@ -69,7 +73,11 @@ function loadServerUrl(input: ServerUrlInput): string {
       ['printenv', '--path', webDir, 'VITE_SERVER_URL'],
       {
         encoding: 'utf8',
-        env: { PATH: process.env.PATH, CHURCH_EXEC_PURPOSE: 'development' },
+        env: {
+          PATH: process.env.PATH,
+          DO_NOT_TRACK: '1',
+          CHURCH_EXEC_PURPOSE: 'development',
+        },
         stdio: ['ignore', 'pipe', 'pipe'],
       },
     ).trim();

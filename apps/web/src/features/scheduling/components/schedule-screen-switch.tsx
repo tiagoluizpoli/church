@@ -9,7 +9,7 @@ interface ScheduleScreenSwitchProps {
 }
 
 const option = cn(
-  'radius-control inline-flex min-h-11 items-center whitespace-nowrap px-3 font-medium text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50 md:min-h-7',
+  'radius-control inline-flex min-h-11 items-center whitespace-nowrap px-3 font-medium text-muted-foreground text-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-3 focus-visible:ring-ring/50 md:min-h-7',
   'data-[status=active]:bg-background data-[status=active]:text-foreground data-[status=active]:shadow-sm',
 );
 

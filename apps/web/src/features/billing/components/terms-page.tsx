@@ -21,7 +21,7 @@ export function TermsPage({ version }: TermsPageProps) {
   const topics = TERMS_VERSIONS[version]?.();
   return (
     <div className="min-h-svh bg-background">
-      <main className="mx-auto flex max-w-[65ch] flex-col gap-6 px-4 py-12 sm:px-6">
+      <main className="mx-auto flex max-w-prose flex-col gap-6 px-4 py-12 sm:px-6">
         <header className="space-y-1">
           <h1 className="text-balance font-semibold text-2xl tracking-tight">
             {topics ? m.terms_title() : m.terms_not_found_title()}

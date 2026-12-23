@@ -3155,7 +3155,7 @@
   "account_photo_unreadable": "This file can't be opened. Pick a PNG, JPEG or WebP image.",
   "account_photo_rate_limited": "You've changed your photo too many times in the last hour. Try again later.",
   "account_photo_crop_title": "Frame your photo",
-  "account_photo_crop_description": "Drag and zoom until your face sits in the middle of the circle. The dimmed part is left out.",
+  "account_photo_crop_description": "Drag and zoom until your face sits in the middle of the circle. The square around it is saved too, and some places show its corners.",
   "account_photo_crop_area": "Crop area: drag or use the arrow keys to move; + and − to zoom",
   "account_photo_crop_hint": "Drag to move. Use the mouse wheel or two fingers to zoom. On the keyboard: arrows move, + and − zoom.",
   "account_photo_crop_zoom": "Zoom",

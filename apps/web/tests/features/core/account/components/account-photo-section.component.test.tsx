@@ -191,6 +191,15 @@ describe('the Foto section on "Minha conta"', () => {
     expect(api.getAccountPhoto).toHaveBeenCalledTimes(reads);
   });
 
+  it('outlines the whole square the crop saves around its round frame, and says so', async () => {
+    renderPage();
+
+    await openCrop();
+
+    expect(await screen.findByTestId('photo-crop-square')).toBeInTheDocument();
+    expect(screen.getByText(m.account_photo_crop_description())).toBeVisible();
+  });
+
   it('changes the photo, and the menu shows the new one', async () => {
     const user = userEvent.setup();
     api.getAccountPhoto.mockResolvedValue({ photoUrl: FIRST_PHOTO });

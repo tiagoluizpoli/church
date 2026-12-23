@@ -195,6 +195,14 @@ export function ImageCropStage({
             style={placed(layout.frame)}
           />
         ) : null}
+        {layout && round ? (
+          // The whole square is saved, and some places show its corners: outline it.
+          <div
+            data-testid={`${testIdPrefix}-square`}
+            className="pointer-events-none absolute border border-foreground/60"
+            style={placed(layout.frame)}
+          />
+        ) : null}
       </div>
       <p id={hintId} className="text-muted-foreground text-xs">
         {labels.hint}

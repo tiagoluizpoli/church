@@ -129,7 +129,15 @@ export class DbChurchSettingsManager implements IChurchSettingsManager {
       churchId,
       bytes,
     });
-    await this.churchRepository.saveLogoKey({ id: churchId, logoKey: key });
+    const saved = await this.churchRepository.saveLogoKey({
+      id: churchId,
+      logoKey: key,
+    });
+    if (!saved) {
+      // Deleted while the file was stored (W8): its own cleanup may have run before this put.
+      await this.objectStorage.delete({ key });
+      throw new NotFoundError(`Church not found: ${churchId}`);
+    }
     return this.getChurchSettings({ churchId });
   }
 

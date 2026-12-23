@@ -45,18 +45,21 @@ export interface AccountDeletionApp {
 export interface StartAccountDeletionAppInput {
   /** In place of the app's own, to plant a made-up Module's share. */
   accountDeletionShares?: IAccountDeletionShare[];
+  /** In place of an empty in-memory store, for a test that pauses a write. */
+  objectStorage?: InMemoryObjectStorage;
 }
 
 /** The production composition root over the test database, with real Better Auth sessions. */
 export async function startAccountDeletionApp({
   accountDeletionShares,
+  objectStorage = new InMemoryObjectStorage(),
 }: StartAccountDeletionAppInput = {}): Promise<AccountDeletionApp> {
   const emailSender = new CaptureEmailSender({
     appName: 'Church',
     templates: emailTemplates,
   });
   const root = createCompositionRoot({
-    objectStorage: new InMemoryObjectStorage(),
+    objectStorage,
     emailSender,
     webShell: { publicOrigin: env.CORS_ORIGIN, readIndexHtml: async () => '' },
     ...(accountDeletionShares ? { accountDeletionShares } : {}),

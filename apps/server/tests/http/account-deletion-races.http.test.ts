@@ -13,6 +13,7 @@ import {
   user,
 } from '@church/db';
 import { env } from '@church/env/server';
+import type { PutObjectInput } from '@lunalabs/file-storage';
 import {
   addMilliseconds,
   parseCalendarDay,
@@ -23,6 +24,7 @@ import {
 } from '@lunalabs/time';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
+import sharp from 'sharp';
 import {
   afterAll,
   afterEach,
@@ -35,6 +37,7 @@ import {
 } from 'vitest';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { churchLogoPrefix } from '@/modules/core/domain/church-logo';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildChurchInvitation } from '@/seeds/builders/invitation';
 import {
@@ -74,6 +77,8 @@ import {
   waitForWaiters,
 } from '@/tests/test-support/church-lock-holder';
 import { churchesWithoutOneOwner } from '@/tests/test-support/churches-without-one-owner';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
+import { multipartFile } from '@/tests/test-support/multipart';
 
 /**
  * The races of spec #1545 (Testing Decisions): two real connections, one held
@@ -90,10 +95,42 @@ const DAY_MS = 24 * HOUR_MS;
 
 type Reply = LightMyRequestResponse;
 
+/** The in-memory store, whose next put can be held at its start. */
+class PausableObjectStorage extends InMemoryObjectStorage {
+  private held: { reached: () => void; release: Promise<void> } | null = null;
+
+  /** Holds the next put before it stores; `reached` settles once it waits. */
+  holdNextPut(): { reached: Promise<void>; release: () => void } {
+    let reached = () => {};
+    let release = () => {};
+    const reachedPromise = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    this.held = {
+      reached: () => reached(),
+      release: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    };
+    return { reached: reachedPromise, release: () => release() };
+  }
+
+  override async put(input: PutObjectInput): Promise<void> {
+    const held = this.held;
+    this.held = null;
+    if (held) {
+      held.reached();
+      await held.release;
+    }
+    await super.put(input);
+  }
+}
+
+const objectStorage = new PausableObjectStorage();
 let server: AccountDeletionApp;
 
 beforeAll(async () => {
-  server = await startAccountDeletionApp();
+  server = await startAccountDeletionApp({ objectStorage });
 });
 
 afterAll(async () => {
@@ -103,6 +140,7 @@ afterAll(async () => {
 beforeEach(async () => {
   setTestClock({ instant: NOW });
   await truncateAll();
+  objectStorage.objects.clear();
   for (const [id, name, slug] of [
     [CHURCH_A, 'Igreja Alfa', 'igreja-alfa'],
     [CHURCH_B, 'Igreja Beta', 'igreja-beta'],
@@ -1285,5 +1323,139 @@ describe('the deletion waits on a lock (W7)', () => {
         deletedChurchIds: [],
       },
     ]);
+  });
+});
+
+describe('the only member uploads a logo while the operator deletes her Church (W8)', () => {
+  /** Owner Otília is Igreja Alfa's only member, with Igreja Alfa active. */
+  async function soleOwnerUploading() {
+    const owner = await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    await selectChurch(owner, CHURCH_A);
+    const bytes = await sharp({
+      create: { width: 200, height: 150, channels: 3, background: '#123456' },
+    })
+      .png()
+      .toBuffer();
+    const { payload, headers } = multipartFile({
+      field: 'file',
+      filename: 'logo.png',
+      contentType: 'image/png',
+      bytes,
+    });
+    const upload = () =>
+      server.app.inject({
+        method: 'PUT',
+        url: '/api/v1/church-settings/logo',
+        headers: { ...headers, cookie: owner.cookie, origin: env.CORS_ORIGIN },
+        payload,
+      });
+    const operatorDeletes = () =>
+      server.root.operatorAccountDeletion.deleteAccountByOperator({
+        userId: UserId.from(owner.id),
+        deletedChurchIds: [ChurchId.from(CHURCH_A)],
+      });
+    return { owner, upload, operatorDeletes };
+  }
+
+  const DELETED = {
+    kind: 'deleted',
+    deletedChurchIds: [CHURCH_A],
+    logoRemovalFailures: [],
+  };
+
+  async function logoFiles(): Promise<string[]> {
+    return objectStorage.list({
+      prefix: churchLogoPrefix({ churchId: ChurchId.from(CHURCH_A) }),
+    });
+  }
+
+  async function churchExists(): Promise<boolean> {
+    const rows = await db
+      .select({ id: church.id })
+      .from(church)
+      .where(eq(church.id, CHURCH_A));
+    return rows.length > 0;
+  }
+
+  it('uploaded first: the logo is published, then deleted with the Church', async () => {
+    const { owner, upload, operatorDeletes } = await soleOwnerUploading();
+    const churchHolder = await connect();
+    const userHolder = await connect();
+    try {
+      await churchHolder.query('BEGIN');
+      await churchHolder.query(
+        'SELECT id FROM church WHERE id = $1 FOR NO KEY UPDATE',
+        [CHURCH_A],
+      );
+      // The deletion then waits at her User, after the Church, until the upload has answered.
+      await userHolder.query('BEGIN');
+      await userHolder.query('SELECT id FROM "user" WHERE id = $1 FOR UPDATE', [
+        owner.id,
+      ]);
+      const uploading = upload();
+      await waitForWaiters({
+        holder: churchHolder,
+        count: 1,
+        query: '"church"',
+      });
+      const deleting = operatorDeletes();
+      await waitForWaiters({
+        holder: churchHolder,
+        count: 2,
+        query: '"church"',
+      });
+      await churchHolder.query('COMMIT');
+
+      const uploaded = await uploading;
+      expect(uploaded.statusCode, uploaded.body).toBe(200);
+      expect(await logoFiles()).toEqual([uploaded.json().logoKey]);
+      await userHolder.query('COMMIT');
+      expect(await deleting).toEqual(DELETED);
+    } finally {
+      await churchHolder.end();
+      await userHolder.end();
+    }
+
+    expect(await churchExists()).toBe(false);
+    expect(await logoFiles()).toEqual([]);
+  });
+
+  it('deleted first at the Church: the upload is signed out and leaves no file', async () => {
+    const { upload, operatorDeletes } = await soleOwnerUploading();
+
+    const [deleted, uploaded] = (await raceOnLock({
+      lock: {
+        text: 'SELECT id FROM church WHERE id = $1 FOR NO KEY UPDATE',
+        values: [CHURCH_A],
+      },
+      // The deletion's lock and the upload's write of its key.
+      waitingFor: '"church"',
+      racers: [operatorDeletes, upload],
+    })) as [unknown, Reply];
+
+    expect(deleted).toEqual(DELETED);
+    // Her session went with her account: the request answers signed out.
+    expect(uploaded.statusCode, uploaded.body).toBe(401);
+    expect(await churchExists()).toBe(false);
+    expect(await logoFiles()).toEqual([]);
+  });
+
+  it('deleted first, while the upload was still storing its file: no file is left', async () => {
+    const { upload, operatorDeletes } = await soleOwnerUploading();
+    const put = objectStorage.holdNextPut();
+    const uploading = upload();
+    await put.reached;
+
+    expect(await operatorDeletes()).toEqual(DELETED);
+    put.release();
+    const uploaded = await uploading;
+
+    // Her session went with her account: the request answers signed out.
+    expect(uploaded.statusCode, uploaded.body).toBe(401);
+    expect(await churchExists()).toBe(false);
+    expect(await logoFiles()).toEqual([]);
   });
 });

@@ -34,6 +34,8 @@ export interface AccountDeletionChurchNamesInput {
 export interface AccountDeletionChurchName {
   churchId: ChurchId;
   name: string;
+  /** Its IANA time zone: the screen shows each withdrawn Shift in it. */
+  timezone: string;
 }
 
 export interface AccountDeletionMinistryPartsInput {

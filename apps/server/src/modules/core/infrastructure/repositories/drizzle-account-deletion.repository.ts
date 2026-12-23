@@ -124,13 +124,19 @@ export class DrizzleAccountDeletionRepository
   }: AccountDeletionChurchNamesInput): Promise<AccountDeletionChurchName[]> {
     if (churchIds.length === 0) return [];
     const rows = await getClient({ db: this.db, tx })
-      .select({ churchId: organization.id, name: organization.name })
+      .select({
+        churchId: organization.id,
+        name: organization.name,
+        timezone: church.timezone,
+      })
       .from(organization)
+      .innerJoin(church, eq(church.id, organization.id))
       .where(inArray(organization.id, churchIds))
       .orderBy(asc(organization.id));
     return rows.map((row) => ({
       churchId: ChurchId.from(row.churchId),
       name: row.name,
+      timezone: row.timezone,
     }));
   }
 

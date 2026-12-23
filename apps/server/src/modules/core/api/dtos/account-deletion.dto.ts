@@ -19,6 +19,7 @@ export const accountDeletionResponseSchema = z.object({
     z.object({
       churchId: z.string(),
       churchName: z.string(),
+      timezone: z.string(),
       endedMinistries: z.array(z.string()),
       leaderlessMinistries: z.array(z.string()),
       withdrawnAssignments: z.array(

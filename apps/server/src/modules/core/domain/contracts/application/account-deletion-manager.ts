@@ -39,6 +39,7 @@ export interface NamedAccountDeletionRefusal extends AccountDeletionRefusal {
 export interface AccountDeletionChurchConsequences {
   churchId: ChurchId;
   churchName: string;
+  timezone: string;
   endedMinistries: string[];
   leaderlessMinistries: string[];
   withdrawnAssignments: TransferredEndPreviewAssignment[];

@@ -869,8 +869,12 @@ describe('operator commands', () => {
     });
 
     it("confirms the month's charge, writing the event its webhook carries", async () => {
+      // An operator exists, so a stray Operator Action could be written.
+      await setupIdentity();
+      const before = await operatorActions();
       await run({ argv: simulate('confirm'), paymentProvider });
 
+      expect(await operatorActions()).toEqual(before);
       expect((await fake.getCharge({ chargeId }))?.state).toEqual({
         status: 'paid',
         paidOn: '2027-03-15',
@@ -1085,8 +1089,12 @@ describe('operator commands', () => {
     });
 
     it('registers our URL and token at Asaas, sent NON_SEQUENTIALLY', async () => {
+      // An operator exists, so a stray Operator Action could be written.
+      await setupIdentity();
+      const before = await operatorActions();
       await run({ argv: register(), asaas });
 
+      expect(await operatorActions()).toEqual(before);
       expect(server.requests).toHaveLength(1);
       expect(server.requests[0]).toMatchObject({
         method: 'POST',

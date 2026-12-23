@@ -109,16 +109,18 @@ export function NextBillPanel({ changes, nameOf }: NextBillPanelProps) {
               key={note.module}
               className="text-pretty text-muted-foreground text-sm"
             >
-              {m.next_bill_note({
-                module: nameOf(note.module),
-                date: formatDayAndMonth({
-                  day: addCalendarDays({
-                    day: parseCalendarDay({ value: note.chargeableFrom }),
-                    days: -1,
-                  }),
-                }),
-                bill: dayAndMonth(note.firstBillOn),
-              })}
+              {'locked' in note
+                ? m.next_bill_locked_note({ module: nameOf(note.module) })
+                : m.next_bill_note({
+                    module: nameOf(note.module),
+                    date: formatDayAndMonth({
+                      day: addCalendarDays({
+                        day: parseCalendarDay({ value: note.chargeableFrom }),
+                        days: -1,
+                      }),
+                    }),
+                    bill: dayAndMonth(note.firstBillOn),
+                  })}
             </p>
           ))}
           <div className="flex items-baseline justify-between gap-3 border-t pt-3">

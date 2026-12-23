@@ -141,19 +141,28 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           value: data.appliedAt,
           timeZone: data.churchTimezone,
         });
-        const happened = m.notification_module_turned_off_body({ when });
-        // An Admin's copy carries no amount; nor does a Module with no price.
+        const automatic = data.reason === 'automatic';
+        const happened = automatic
+          ? m.notification_module_turned_off_automatically_body({ when })
+          : m.notification_module_turned_off_body({ when });
+        const toBilling = data.audience === 'billing';
+        // An Admin's copy carries no amount and no word of money; nor does a Module with no price.
         const amount =
-          data.audience === 'billing' && data.priceReais !== null
+          toBilling && data.priceReais !== null
             ? m.notification_module_turned_off_price({
                 price: price(data.priceReais),
               })
             : null;
+        const pay =
+          automatic && toBilling
+            ? m.notification_module_turned_off_automatically_pay()
+            : null;
+        const title = automatic
+          ? m.notification_module_turned_off_automatically_title
+          : m.notification_module_turned_off_title;
         return {
-          title: m.notification_module_turned_off_title({
-            moduleName: moduleName(data.module),
-          }),
-          summary: amount ? `${happened} ${amount}` : happened,
+          title: title({ moduleName: moduleName(data.module) }),
+          summary: [happened, pay, amount].filter(Boolean).join(' '),
           details: [],
         };
       },
@@ -403,5 +412,35 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
         details: [],
       }),
       destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    billing_lock_applied: {
+      words: ({ data }) => {
+        const when = formatInstantOf({
+          value: data.lockedAt,
+          timeZone: data.churchTimezone,
+        });
+        // A manager's copy says nothing of money or of what is unpaid.
+        const next =
+          data.audience === 'billing'
+            ? m.notification_billing_lock_applied_pay()
+            : m.notification_billing_lock_applied_manager();
+        return {
+          title: m.notification_billing_lock_applied_title(),
+          summary: `${m.notification_billing_lock_applied_body({ when })} ${next}`,
+          details: [],
+        };
+      },
+      destination: ({ data }) => (data.audience === 'billing' ? BILLING : null),
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    billing_unlocked: {
+      // A Waiver unlocks too: it never says a payment was confirmed.
+      words: () => ({
+        title: m.notification_billing_unlocked_title(),
+        summary: m.notification_billing_unlocked_body(),
+        details: [],
+      }),
+      destination: () => null,
     },
   };

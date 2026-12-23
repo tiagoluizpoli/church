@@ -33,10 +33,7 @@ function NoAccessRoute() {
           {/* A person with no Church can still delete their account (W11). */}
           <Link
             to="/app/account"
-            className={cn(
-              buttonVariants({ variant: 'outline', size: 'sm' }),
-              PHONE_TARGET,
-            )}
+            className={cn(buttonVariants({ variant: 'outline' }), PHONE_TARGET)}
           >
             <UserRound />
             {m.account_page_title()}
@@ -44,7 +41,6 @@ function NoAccessRoute() {
           <Button
             type="button"
             variant="outline"
-            size="sm"
             className={PHONE_TARGET}
             onClick={() => signOut()}
           >

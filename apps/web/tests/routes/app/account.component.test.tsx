@@ -315,6 +315,70 @@ describe('the "Minha conta" route', () => {
     expect(deleteButton()).toBeEnabled();
   });
 
+  it('reads again what would happen when the Churches kept changing', async () => {
+    accountApiMock.getAccountDeletion
+      .mockResolvedValueOnce(MEMBER)
+      .mockResolvedValue({
+        ...MEMBER,
+        churches: [{ ...MEMBER.churches[0], churchName: 'Igreja Beta' }],
+      });
+    accountApiMock.deleteAccount.mockRejectedValue(
+      apiError({
+        status: 409,
+        data: { error: 'ACCOUNT_DELETION_TRY_AGAIN', message: 'Try again' },
+      }),
+    );
+    renderAccount();
+
+    const user = await fillConfirmation();
+    await user.click(deleteButton());
+
+    expect(await screen.findByText('Igreja Beta')).toBeVisible();
+    expect(screen.queryByText('Igreja Alfa')).toBeNull();
+    expect(screen.getByRole('alert')).toHaveTextContent(
+      m.account_delete_try_again(),
+    );
+  });
+
+  it('keeps what it showed, and the typed password, when reading again fails', async () => {
+    accountApiMock.getAccountDeletion
+      .mockResolvedValueOnce(MEMBER)
+      .mockRejectedValue(apiError({ status: 400, data: {} }));
+    accountApiMock.deleteAccount.mockRejectedValue(
+      apiError({
+        status: 409,
+        data: { error: 'ACCOUNT_DELETION_TRY_AGAIN', message: 'Try again' },
+      }),
+    );
+    renderAccount();
+
+    const user = await fillConfirmation();
+    await user.click(deleteButton());
+
+    await waitFor(() =>
+      expect(accountApiMock.getAccountDeletion).toHaveBeenCalledTimes(2),
+    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.account_delete_try_again(),
+    );
+    expect(screen.queryByTestId('account-delete-load-error')).toBeNull();
+    expect(screen.getByText('Igreja Alfa')).toBeVisible();
+    expect(
+      screen.getByLabelText(m.account_delete_password_label()),
+    ).toHaveValue(PASSWORD);
+  });
+
+  it('says there is no Church when the person is in none', async () => {
+    accountApiMock.getAccountDeletion.mockResolvedValue({
+      ...MEMBER,
+      churches: [],
+    });
+    renderAccount();
+
+    expect(await screen.findByText(m.account_delete_no_church())).toBeVisible();
+    expect(deleteButton()).toBeDisabled();
+  });
+
   it('shows the block, and hides the form, when something changed since the page opened', async () => {
     accountApiMock.deleteAccount.mockRejectedValue(
       apiError({
@@ -340,6 +404,10 @@ describe('the "Minha conta" route', () => {
 
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent(m.account_delete_blocked_changed());
+    // The focused button is gone with the form; focus lands on the reason.
+    expect(
+      screen.getByRole('heading', { name: m.account_delete_blocked_title() }),
+    ).toHaveFocus();
     expect(alert).toHaveTextContent(
       m.account_delete_blocked_owner({ churchName: 'Igreja Alfa' }),
     );

@@ -40,6 +40,8 @@ export interface DeletionConfirmFormProps {
   onDeleted: () => Promise<void>;
   /** Something now stops the deletion: the page shows why, in place of the form. */
   onRefused: (refusals: AccountDeletionRefusal[]) => void;
+  /** What deleting does may have changed: read it again. */
+  onChanged: () => void;
 }
 
 export interface DescribeDeleteErrorInput {

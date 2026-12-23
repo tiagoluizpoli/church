@@ -3,7 +3,7 @@ import { formatInstant, parseInstant } from '@lunalabs/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { CircleAlert, TriangleAlert } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import type {
   AccountDeletionRefusal,
@@ -30,7 +30,7 @@ import { CROSS_CHURCH_LINK_SEARCH_PARAM } from '@/shared/utils/cross-church-link
 import { requestErrorCode } from '@/shared/utils/request-error-message';
 import { accountApi } from '@/utils/api-instances';
 
-export const ACCOUNT_DELETION_QUERY_KEY = ['account', 'deletion'] as const;
+const ACCOUNT_DELETION_QUERY_KEY = ['account', 'deletion'] as const;
 
 const MOBILE_QUERY = '(max-width: 767px)';
 /** Checked as Volunteer Transfer checks it: shorter can't be a password. */
@@ -66,6 +66,12 @@ export function AccountDeletionSection({
     meta: { showsOwnError: true },
   });
 
+  const readAgain = () => {
+    void queryClient.invalidateQueries({
+      queryKey: ACCOUNT_DELETION_QUERY_KEY,
+    });
+  };
+
   const onRefused = (refusals: AccountDeletionRefusal[]) => {
     setChangedSinceOpened(true);
     queryClient.setQueryData<GetAccountDeletion200>(
@@ -95,7 +101,9 @@ export function AccountDeletionSection({
           <Skeleton className="radius-surface h-40" />
           <Skeleton className="radius-surface h-40" />
         </Pending>
-      ) : query.isError ? (
+      ) : !query.data ? (
+        // Only a first read that failed: a later one keeps what was shown,
+        // and whatever the person typed.
         <RetryAlert
           message={m.account_delete_load_error()}
           testId="account-delete-load-error"
@@ -111,7 +119,11 @@ export function AccountDeletionSection({
       ) : (
         <>
           <DeletionConsequences consequences={query.data} />
-          <DeletionConfirmForm onDeleted={onDeleted} onRefused={onRefused} />
+          <DeletionConfirmForm
+            onDeleted={onDeleted}
+            onRefused={onRefused}
+            onChanged={readAgain}
+          />
         </>
       )}
     </section>
@@ -123,6 +135,12 @@ function DeletionBlocked({
   privacyEmail,
   changedSinceOpened,
 }: DeletionBlockedProps) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    // The form, and the button that had focus, just gave way to this.
+    if (changedSinceOpened) titleRef.current?.focus();
+  }, [changedSinceOpened]);
+
   return (
     <div
       role={changedSinceOpened ? 'alert' : undefined}
@@ -131,7 +149,11 @@ function DeletionBlocked({
       <TriangleAlert className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-500" />
       <div className="min-w-0 space-y-3">
         <div className="space-y-1">
-          <h3 className="font-semibold text-sm">
+          <h3
+            ref={titleRef}
+            tabIndex={-1}
+            className="font-semibold text-sm outline-none"
+          >
             {m.account_delete_blocked_title()}
           </h3>
           {changedSinceOpened ? (
@@ -299,6 +321,7 @@ function ChurchConsequences({ church }: ChurchConsequencesProps) {
 function DeletionConfirmForm({
   onDeleted,
   onRefused,
+  onChanged,
 }: DeletionConfirmFormProps) {
   const isMobile = useMediaQuery(MOBILE_QUERY);
   const [password, setPassword] = useState('');
@@ -311,10 +334,17 @@ function DeletionConfirmForm({
       if (outcome.kind === 'deleted') await onDeleted();
     },
     onError: (error) => {
-      if (requestErrorCode({ error }) !== REFUSED) return;
+      const code = requestErrorCode({ error });
+      // Their Churches changed under them: show what deleting does now.
+      if (code === TRY_AGAIN) {
+        onChanged();
+        return;
+      }
+      if (code !== REFUSED) return;
       const body = isAxiosError(error) ? error.response?.data : undefined;
       const parsed = refusedBodySchema.safeParse(body);
       if (parsed.success) onRefused(parsed.data.refusals);
+      else onChanged();
     },
   });
 

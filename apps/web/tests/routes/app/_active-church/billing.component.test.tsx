@@ -271,7 +271,7 @@ describe('who opens Faturamento', () => {
     open();
 
     expect(await screen.findByText(m.shell_no_access())).toBeVisible();
-    expect(profileReads).toBe(0);
+    expect([billingReads, pastReads, profileReads]).toEqual([0, 0, 0]);
   });
 
   it("shows who sees the bills today's count and Member Range, information only", async () => {

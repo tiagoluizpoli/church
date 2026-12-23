@@ -84,6 +84,22 @@ const PROFILE: GetBillingProfile200 = {
   },
 };
 
+/** A reopened December is older by due day, and locks after January. */
+const reopened = (): Overdue[] => [
+  overdueBill({
+    billId: 'december',
+    dueOn: '2026-12-10',
+    daysLate: 2,
+    lockOn: '2027-02-05',
+  }),
+  overdueBill({
+    billId: 'january',
+    dueOn: '2027-01-10',
+    daysLate: 9,
+    lockOn: '2027-01-25',
+  }),
+];
+
 type State = 'paid' | 'overdue' | 'waiting' | 'locked' | 'nothing';
 type Audience = 'owner' | 'manager' | 'leader' | 'volunteer' | 'member';
 
@@ -103,6 +119,8 @@ let churchId: string;
 let state: State;
 let bills: Overdue[];
 let standingReads: number;
+/** The Bills whose payment was read: the ones Pagar agora opened. */
+let paidBills: string[];
 let standingFails: boolean;
 let profile: GetBillingProfile200;
 /** A closed Pagar agora dialog finds the Bill paid. */
@@ -121,6 +139,7 @@ beforeEach(() => {
   state = 'overdue';
   bills = [overdueBill()];
   standingReads = 0;
+  paidBills = [];
   standingFails = false;
   profile = PROFILE;
   paidOnRead = false;
@@ -185,7 +204,8 @@ beforeEach(() => {
         : HttpResponse.json(standing());
     }),
     http.get(`${API}/billing/profile`, () => HttpResponse.json(profile)),
-    http.get(`${API}/billing/bills/:billId/payment`, () => {
+    http.get(`${API}/billing/bills/:billId/payment`, ({ params }) => {
+      paidBills.push(String(params.billId));
       if (paidOnRead) state = 'paid';
       return HttpResponse.json({
         billId: 'b1',
@@ -293,25 +313,27 @@ describe('the banner for the Owner and Finance', () => {
   });
 
   it('takes the days and the date from the Bill that locks first', async () => {
-    // A reopened December is older by due day, and locks after January.
-    bills = [
-      overdueBill({
-        billId: 'december',
-        dueOn: '2026-12-10',
-        daysLate: 2,
-        lockOn: '2027-02-05',
-      }),
-      overdueBill({
-        billId: 'january',
-        dueOn: '2027-01-10',
-        daysLate: 9,
-        lockOn: '2027-01-25',
-      }),
-    ];
+    bills = reopened();
     openCorePage();
     await expectBanner(
       m.billing_lock_banner_overdue_many({ days: 9, date: '25/01' }),
     );
+    // Pagar agora stays the oldest Bill's.
+    await userEvent.click(
+      within(await banner()).getByRole('button', { name: m.billing_pay_now() }),
+    );
+    expect(await screen.findByTestId('pay-now-dialog')).toBeVisible();
+    await waitFor(() => expect(paidBills).toEqual(['december']));
+  });
+
+  it('draws the ruler from that same Bill', async () => {
+    bills = reopened();
+    openBilling();
+    const ruler = await screen.findByRole('region', {
+      name: m.billing_grace_ruler_title(),
+    });
+    expect(ruler).toHaveTextContent(`${m.billing_grace_ruler_due()}10/01`);
+    expect(ruler).toHaveTextContent(`${m.billing_grace_ruler_lock()}25/01`);
   });
 
   it.each([

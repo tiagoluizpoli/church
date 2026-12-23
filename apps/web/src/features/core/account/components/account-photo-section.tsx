@@ -17,6 +17,7 @@ import {
   preparePhoto,
 } from '@/features/core/account/utils/prepare-photo';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { accountPhotoQuery } from '@/shared/utils/account-photo-query';
 import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 
@@ -35,10 +36,12 @@ export function AccountPhotoSection({
   /** The checked picture, being framed before upload. */
   const [picked, setPicked] = useState<File | null>(null);
   const [checking, setChecking] = useState(false);
-  const { data } = useQuery(accountPhotoQuery({ userId }));
+  const query = useQuery(accountPhotoQuery({ userId }));
+  const { data } = query;
   const { upload, remove } = useAccountPhotoChanges(userId);
   const photoUrl = data?.photoUrl ?? null;
-  const busy = checking || upload.isPending || remove.isPending;
+  // Unknown until read: "Adicionar foto" would hide a photo others still see.
+  const busy = checking || upload.isPending || remove.isPending || !data;
 
   const onFile = async (file: File | undefined) => {
     if (!file) return;
@@ -96,29 +99,38 @@ export function AccountPhotoSection({
             </AvatarFallback>
           </Avatar>
           <div className="min-w-0 flex-1 space-y-3">
-            <div className="flex flex-wrap gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                disabled={busy}
-                aria-describedby={error ? errorId : undefined}
-                onClick={() => inputRef.current?.click()}
-              >
-                <ImageUp aria-hidden />
-                {photoUrl ? m.account_photo_replace() : m.account_photo_add()}
-              </Button>
-              {photoUrl ? (
+            {query.isError && !data ? (
+              <RetryAlert
+                message={m.account_photo_load_error()}
+                testId="account-photo-load-error"
+                disabled={query.isFetching}
+                onRetry={() => query.refetch()}
+              />
+            ) : (
+              <div className="flex flex-wrap gap-2">
                 <Button
                   type="button"
-                  variant="ghost"
+                  variant="outline"
                   disabled={busy}
-                  onClick={onRemove}
+                  aria-describedby={error ? errorId : undefined}
+                  onClick={() => inputRef.current?.click()}
                 >
-                  <Trash2 aria-hidden />
-                  {m.account_photo_remove()}
+                  <ImageUp aria-hidden />
+                  {photoUrl ? m.account_photo_replace() : m.account_photo_add()}
                 </Button>
-              ) : null}
-            </div>
+                {photoUrl ? (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    disabled={busy}
+                    onClick={onRemove}
+                  >
+                    <Trash2 aria-hidden />
+                    {m.account_photo_remove()}
+                  </Button>
+                ) : null}
+              </div>
+            )}
             <p className="text-muted-foreground text-sm">
               {m.account_photo_formats()}
             </p>

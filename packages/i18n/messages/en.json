@@ -3154,6 +3154,8 @@
   "account_photo_pick_too_small": "This image is too small. Pick one of at least 128 × 128 px.",
   "account_photo_unreadable": "This file can't be opened. Pick a PNG, JPEG or WebP image.",
   "account_photo_rate_limited": "You've changed your photo too many times in the last hour. Try again later.",
+  "account_photo_signed_in_elsewhere": "Someone else signed in on this browser. Nothing was changed.",
+  "account_photo_load_error": "Couldn't load your photo.",
   "account_photo_crop_title": "Frame your photo",
   "account_photo_crop_description": "Drag and zoom until your face sits in the middle of the circle. The square around it is saved too, and some places show its corners.",
   "account_photo_crop_area": "Crop area: drag or use the arrow keys to move; + and − to zoom",

@@ -3154,6 +3154,8 @@
   "account_photo_pick_too_small": "Esta imagem é pequena demais. Escolha uma com pelo menos 128 × 128 px.",
   "account_photo_unreadable": "Não deu para abrir este arquivo. Escolha uma imagem PNG, JPEG ou WebP.",
   "account_photo_rate_limited": "Você trocou a foto muitas vezes na última hora. Tente de novo mais tarde.",
+  "account_photo_signed_in_elsewhere": "Outra pessoa entrou neste navegador. Nada foi alterado.",
+  "account_photo_load_error": "Não foi possível carregar sua foto.",
   "account_photo_crop_title": "Enquadrar a foto",
   "account_photo_crop_description": "Arraste e aproxime até o rosto ficar no centro do círculo. O quadrado em volta também fica salvo, e alguns lugares mostram os cantos.",
   "account_photo_crop_area": "Área do recorte: arraste ou use as setas para mover; + e − para o zoom",

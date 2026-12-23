@@ -12,9 +12,11 @@ import type { ValidationPlan } from '../../validation/affected-plan';
 const SCRIPT_PATH = resolve(import.meta.dir, '../../validation/affected.ts');
 
 const EVERY_WORKSPACE = [
+  '@church/app-config',
   '@church/auth',
   '@church/config',
   '@church/db',
+  '@church/domain-rules',
   '@church/env',
   '@church/server',
   '@church/web',

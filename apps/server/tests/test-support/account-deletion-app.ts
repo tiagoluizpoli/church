@@ -4,6 +4,7 @@ import { hashPassword } from 'better-auth/crypto';
 import { expect } from 'vitest';
 import { buildAccountDeletionShares } from '@/main/di/account-deletion-shares';
 import { createCompositionRoot } from '@/main/di/composition-root';
+import type { CompositionRoot } from '@/main/di/composition-root.types';
 import { emailTemplates } from '@/main/di/email-templates';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
@@ -27,6 +28,8 @@ export interface AccountDeletionApp {
   app: FastifyTypedInstance;
   /** What the app emailed, the final email included. */
   emailSender: CaptureEmailSender;
+  /** Its Timed work and outbox, for a test that runs a job or a delivery. */
+  root: CompositionRoot;
 }
 
 export interface StartAccountDeletionAppInput {
@@ -51,6 +54,7 @@ export async function startAccountDeletionApp({
   const app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
+    sessionGateway: root.sessionGateway,
   });
   await app.register(
     (instance) =>
@@ -58,7 +62,7 @@ export async function startAccountDeletionApp({
     { prefix: '/api/v1' },
   );
   await app.ready();
-  return { app, emailSender };
+  return { app, emailSender, root };
 }
 
 /** The app's own shares, over the app's database, for a test that adds one. */

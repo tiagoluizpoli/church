@@ -56,6 +56,8 @@ export interface ChurchModulesPageProps
   > {
   /** The next Bill beside the list; null for who may not see the Church's bills. */
   billPanel: ReactNode;
+  /** Billing's alert under the header; null for who may not see the Church's bills. */
+  billingAlert: ReactNode;
   /** The header's Member Range and member count. */
   renderRange: (range: ChurchRange) => ReactNode;
 }

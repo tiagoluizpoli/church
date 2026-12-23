@@ -1,4 +1,5 @@
 import type { bill } from '@church/db';
+import type { SQL } from 'drizzle-orm';
 import type { BillingProfile } from '@/modules/billing/domain/billing-profile';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -25,3 +26,8 @@ export type BillPayerColumns = Pick<
   | 'payerUf'
   | 'payerCep'
 >;
+
+export interface ReadChurchBillsInput {
+  where: SQL | undefined;
+  limit: number;
+}

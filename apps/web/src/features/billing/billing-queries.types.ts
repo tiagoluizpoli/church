@@ -13,3 +13,7 @@ export interface NextBillQueryInput {
 
 /** Centavos by Module, as the preview's pro-rated lines give them. */
 export type ProRatedAmounts = Partial<Record<string, number>>;
+
+export interface UseBillPaymentInput {
+  billId: string;
+}

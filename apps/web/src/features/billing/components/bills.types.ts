@@ -1,0 +1,47 @@
+import type {
+  GetBilling200,
+  ListBills200,
+} from '@/infrastructure/api/churchAPI.schemas';
+
+/** A Church's Bill as `getBilling` and `listBills` answer it. */
+export type ChurchBill = ListBills200['bills'][number];
+
+export type BillStanding = ChurchBill['standing'];
+
+/** A Member Range alert of `getBilling`. */
+export type RangeAlert = GetBilling200['alerts'][number];
+
+export interface BillStandingBadgeProps {
+  standing: BillStanding;
+}
+
+export interface BillPanelProps {
+  /** A Module's name on screen. */
+  nameOf: (module: string) => string;
+}
+
+export interface CurrentBillPanelProps extends BillPanelProps {
+  bill: ChurchBill | null;
+}
+
+export interface PayNowButtonProps {
+  bill: ChurchBill;
+}
+
+export interface PayNowDialogProps {
+  bill: ChurchBill;
+  onClose: () => void;
+}
+
+export interface RangeAlertsProps {
+  alerts: RangeAlert[];
+}
+
+export interface BillPastDueInput {
+  dueOn: string;
+  timeZone: string;
+}
+
+export interface BillLineTextInput {
+  line: ChurchBill['lines'][number];
+}

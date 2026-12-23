@@ -264,7 +264,7 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
   // *label* shares the status's right edge, and -mb-1.5 cancels the leftover
   // box space below the label so it sits on the last text line rather than
   // above it. Both track the size variant: `sm` pads px-2.5, `touch` pads px-4
-  // (its -mr-3 deliberately leaves 4px, keeping the 44px target off the card
+  // (its 12px negative margin deliberately leaves 4px, keeping the 44px target off the card
   // edge). The desktop size is left to `sm` — h-7 + the button's own `text-xs`
   // — rather than the h-6/11px it used to force: a 24px target at the bare
   // WCAG 2.2 floor, in the smallest type on the card, for the rail's primary

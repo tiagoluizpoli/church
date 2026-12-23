@@ -17,5 +17,7 @@ export async function requireSession({
     headers: headersFromRequest(request),
   });
   if (!session) throw new RefusalError({ code: 'UNAUTHORIZED' });
+  // Signed in: a failure later on is checked against a deleted account.
+  request.userId = session.userId;
   return session;
 }

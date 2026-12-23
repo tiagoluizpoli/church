@@ -15,6 +15,7 @@ import {
 } from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
+import type { IssueBillsJobDependencies } from '@/modules/billing/domain/contracts/application/issue-bills-job';
 import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { buildChurch } from '@/seeds/builders/church';
@@ -235,12 +236,21 @@ export const proRatedLine = (
 export interface BuildIssueBillsJobInput {
   errorReporter?: ErrorReporter;
   issuesBills?: boolean;
+  /** Core's command; by default one that fails: these Churches have nothing locked. */
+  moduleLockCommands?: IssueBillsJobDependencies['moduleLockCommands'];
 }
+
+const NO_LOCK_EXPECTED: IssueBillsJobDependencies['moduleLockCommands'] = {
+  turnOffAutomatically: async () => {
+    throw new Error("A locked Module: run the server's own job instead");
+  },
+};
 
 /** `billing.issue-bills` alone, as the composition root builds it. */
 export function buildIssueBillsJob({
   errorReporter = new RecordingErrorReporter(),
   issuesBills = true,
+  moduleLockCommands = NO_LOCK_EXPECTED,
 }: BuildIssueBillsJobInput = {}) {
   return new IssueBillsJob({
     billRepository: new DrizzleBillRepository({ db }),
@@ -250,6 +260,7 @@ export function buildIssueBillsJob({
       errorReporter,
       issuesBills,
     }),
+    moduleLockCommands,
     unitOfWork: new DrizzleUnitOfWork({ db }),
     issuesBills,
     policy: appConfig.billing,

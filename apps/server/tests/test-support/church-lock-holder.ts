@@ -53,29 +53,52 @@ export interface HoldChurchLockInput {
  * Holds the Church lock until every racer waits for it, each queued behind
  * the one before, so they overlap for sure and run in the order given.
  */
-export async function raceOnChurchLock({
+export function raceOnChurchLock({
   churchId,
   racers,
 }: HoldChurchLockInput): Promise<unknown[]> {
+  return raceOnLock({
+    lock: {
+      text: 'SELECT id FROM church WHERE id = $1 FOR NO KEY UPDATE',
+      values: [churchId],
+    },
+    waitingFor: 'from "church"%for no key update',
+    racers,
+  });
+}
+
+export interface RaceOnLockInput {
+  /** The statement the holder runs to take the lock. */
+  lock: { text: string; values: unknown[] };
+  /** Part of each racer's statement that waits for it. */
+  waitingFor: string;
+  racers: LockRacer[];
+}
+
+/** As `raceOnChurchLock`, at any lock the racers all wait for. */
+export async function raceOnLock({
+  lock,
+  waitingFor,
+  racers,
+}: RaceOnLockInput): Promise<unknown[]> {
   const holder = await connect();
+  const running: Promise<unknown>[] = [];
   try {
     await holder.query('BEGIN');
-    await holder.query(
-      'SELECT id FROM church WHERE id = $1 FOR NO KEY UPDATE',
-      [churchId],
-    );
-    const running: Promise<unknown>[] = [];
+    await holder.query(lock.text, lock.values);
     for (const racer of racers) {
       running.push(racer());
       await waitForWaiters({
         holder,
         count: running.length,
-        query: 'from "church"%for no key update',
+        query: waitingFor,
       });
     }
     await holder.query('COMMIT');
     return await Promise.all(running);
   } finally {
     await holder.end();
+    // A racer that never queued must not run on into the next test.
+    await Promise.allSettled(running);
   }
 }

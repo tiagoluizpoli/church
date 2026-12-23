@@ -113,6 +113,7 @@ function exportText({
     draft: m.export_draft({}, { locale }),
     cancelled: m.export_block_cancelled({}, { locale }),
     emptySpot: m.export_empty_spot({}, { locale }),
+    deletedAccount: m.person_deleted_account({}, { locale }),
     continued: m.export_continued({}, { locale }),
     continuesNextColumn: m.export_continues_next_column({}, { locale }),
     continuesNextImage: m.export_continues_next_image({}, { locale }),

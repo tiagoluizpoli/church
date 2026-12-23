@@ -58,7 +58,11 @@ export function AssignmentButton({
   const covering = coveringAssignmentId === assignment.id;
   const swappedNow =
     covered.get(shiftRequirementId)?.volunteerId === assignment.volunteerId;
-  const volunteerName = assignment.volunteerName ?? assignment.volunteerId;
+  // No Volunteer: the Person deleted their account (spec #1545).
+  const volunteerName =
+    assignment.volunteerId === null
+      ? null
+      : (assignment.volunteerName ?? assignment.volunteerId);
   const chip = (
     <AssignmentChip
       readOnly={isPending || !isEditable}
@@ -78,7 +82,11 @@ export function AssignmentButton({
       readOnly={isPending || !isEditable}
       covering={covering}
     >
-      {!isPending && isEditable && moveTargets?.length ? (
+      {/* A deleted account's place (spec #1545) is reassigned, not dragged. */}
+      {!isPending &&
+      isEditable &&
+      assignment.volunteerId !== null &&
+      moveTargets?.length ? (
         <AssignmentDragGrip
           assignment={assignment}
           shiftId={shiftId}
@@ -100,7 +108,7 @@ export function AssignmentButton({
       ) : null}
       <SplitChip
         assignmentId={assignment.id}
-        volunteerName={volunteerName}
+        volunteerName={volunteerName ?? m.person_deleted_account()}
         isUnavailable={isUnavailable}
       >
         {isPending || !isEditable ? (
@@ -186,7 +194,10 @@ function AssignmentDragGrip({
       {...drag.listeners}
       {...drag.attributes}
       aria-label={m.builder_ui_drag_assignment({
-        name: assignment.volunteerName ?? assignment.volunteerId,
+        name:
+          assignment.volunteerId === null
+            ? m.person_deleted_account()
+            : (assignment.volunteerName ?? assignment.volunteerId),
       })}
       className="cursor-grab touch-none rounded px-1 focus-visible:ring-2 focus-visible:ring-ring"
     >

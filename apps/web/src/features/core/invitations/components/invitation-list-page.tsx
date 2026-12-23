@@ -8,6 +8,8 @@ import type {
   RowActionProps,
 } from './invitation-list-page.types';
 import {
+  Addressee,
+  addresseeOf,
   Grants,
   isAddressable,
   RevokeDialog,
@@ -99,7 +101,7 @@ function InvitationActions({ item }: RowActionProps) {
   return (
     <RowActions>
       <RowViewAction
-        label={m.invitations_view_label({ email: item.email })}
+        label={m.invitations_view_label({ email: addresseeOf(item) })}
         render={
           <Link
             to="/app/people/invitations/$invitationKind/$invitationId"
@@ -109,7 +111,7 @@ function InvitationActions({ item }: RowActionProps) {
       />
       {canResend || canRevoke ? (
         <RowActionsMenu
-          label={m.invitations_actions_label({ email: item.email })}
+          label={m.invitations_actions_label({ email: addresseeOf(item) })}
         >
           {canResend ? (
             <DropdownMenuItem
@@ -150,7 +152,7 @@ function InvitationCard({ item, timeZone }: InvitationRowProps) {
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
           <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
-            {item.email}
+            <Addressee email={item.email} />
           </span>
           <Badge variant="outline">{statusLabel(item.displayStatus)}</Badge>
         </div>
@@ -439,7 +441,7 @@ export function InvitationListPage({
                 }
                 return (
                   <span className="font-medium [overflow-wrap:anywhere]">
-                    {item.email}
+                    <Addressee email={item.email} />
                   </span>
                 );
               }}

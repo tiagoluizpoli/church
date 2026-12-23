@@ -101,7 +101,8 @@ export type ExecuteVolunteerTransferOutcome =
 export interface GetTransferDigestDetailsInput {
   churchId: ChurchId;
   ministryId: MinistryId;
-  volunteerId: VolunteerId;
+  /** Null once the person deleted their account (spec #1545). */
+  volunteerId: VolunteerId | null;
   /** The digest's one recipient, for the greeting. */
   recipientUserId: UserId;
 }
@@ -118,7 +119,17 @@ export interface TransferDigestDetails {
   churchTimezone: string;
   recipientName: string;
   ministryName: string;
-  volunteerName: string;
+  /** Null once the person deleted their account (spec #1545). */
+  volunteerName: string | null;
+}
+
+export interface ListDeletionDigestsInput {
+  churchId: ChurchId;
+  /** The person whose account goes; still a member while this is read. */
+  userId: UserId;
+  /** The Ministries where their deletion reopened a Shift. */
+  reopenedMinistryIds: MinistryId[];
+  tx: TransactionContext;
 }
 
 /** One User's completed transfer through one Ministry Invitation. */
@@ -145,6 +156,14 @@ export interface VolunteerTransferRepository {
     input: FindVolunteerTransferInput,
   ): Promise<VolunteerTransferResult | null>;
 
+  /**
+   * Who an Account deletion tells (spec #1545, section 7): the other leaders
+   * of each Ministry where a Shift reopened, or the Admins when the person
+   * was its last leader. Fewer people than a transfer tells.
+   */
+  listDeletionDigests(
+    input: ListDeletionDigestsInput,
+  ): Promise<TransferDigest[]>;
   /** Content for a transfer digest send, either kind (issue #60). */
   getDigestDetails(
     input: GetTransferDigestDetailsInput,

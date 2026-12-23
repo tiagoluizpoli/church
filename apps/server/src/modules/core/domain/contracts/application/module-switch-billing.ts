@@ -64,7 +64,14 @@ export interface BeforeModulesChangeInput {
 }
 
 export type BeforeModulesChangeAnswer =
-  | { ready: true }
+  | {
+      ready: true;
+      /**
+       * Paid Modules Billing asks Core to turn off automatically, from now,
+       * before the change; absent or empty, none (spec #1552, section 8).
+       */
+      turnOffAutomatically?: readonly string[];
+    }
   | { ready: false; reason: ModulesChangeRefusalReason };
 
 /** Asked for the Modules screen, inside a change's transaction or outside any. */
@@ -168,7 +175,8 @@ export interface IModuleSwitchBilling {
    * Church's missing Bill for the month that has started, as of its first
    * instant minus one, from the state as it still stands (spec #1551, section
    * 4). Not ready stops the change: once it went through, the state that Bill
-   * needed would be gone.
+   * needed would be gone. Ready may name Modules to turn off automatically:
+   * Core asks those turn-offs first, under the same clearance.
    */
   beforeModulesChange(
     input: BeforeModulesChangeInput,

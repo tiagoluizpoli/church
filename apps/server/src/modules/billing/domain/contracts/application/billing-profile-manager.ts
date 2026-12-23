@@ -2,6 +2,7 @@ import type {
   BillingProfile,
   BillingProfileRead,
 } from '@/modules/billing/domain/billing-profile';
+import type { IBillSettler } from '@/modules/billing/domain/contracts/application/bill-settler';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -39,5 +40,7 @@ export interface BillingProfileManagerDependencies {
   billRepository: Pick<BillRepository, 'attachPayer'>;
   /** Saved under the Church lock, so no Bill is issued beside it without it. */
   churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
+  /** The settle step, after the save changed the Bills' payer. */
+  billSettler: IBillSettler;
   unitOfWork: UnitOfWork;
 }

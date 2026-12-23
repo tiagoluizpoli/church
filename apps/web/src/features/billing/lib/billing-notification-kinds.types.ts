@@ -16,7 +16,22 @@ export type BillingNotificationKind =
   | 'payment_attempt_failed'
   | 'pix_automatic_unavailable'
   | 'payment_method_stopped'
-  | 'payment_method_on_file';
+  | 'payment_method_on_file'
+  | 'bill_overdue'
+  | 'bill_reopened'
+  | 'debt_still_owed'
+  | 'billing_lock_applied'
+  | 'billing_unlocked';
+
+/** What a late Bill's notice says next. */
+export interface GraceLinesInput {
+  /** The first notice: "if you've already paid, please ignore this". */
+  firstNotice: boolean;
+  /** The Lock date the last notice names; null on the others. */
+  lockOn: string | null;
+  nothingToLock: boolean;
+  hasPayer: boolean;
+}
 
 export interface DeletionWordsInput {
   /** Both retention warnings carry the same facts. */

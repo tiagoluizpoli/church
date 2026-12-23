@@ -136,7 +136,8 @@ export const reviewedMinistrySchema = z.object({
   ministryName: z.string(),
   ministryAccessLevel: z.enum(ministryAccessLevelValues),
   roleNames: z.array(z.string()),
-  inviterName: z.string(),
+  /** Null once the sender deleted their account. */
+  inviterName: z.string().nullable(),
   expiresAt: instantSchema,
 });
 
@@ -165,7 +166,8 @@ export const authenticatedInvitationStatusResponseSchema = z.discriminatedUnion(
       acceptedAt: instantSchema,
       /** The Church Timezone `acceptedAt` is shown in. */
       churchTimeZone: z.string(),
-      inviterName: z.string(),
+      /** Null once the sender deleted their account. */
+      inviterName: z.string().nullable(),
       ministryName: z.string(),
       ministryAccessLevel: z.enum(ministryAccessLevelValues),
       roleNames: z.array(z.string()),

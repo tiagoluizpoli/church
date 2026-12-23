@@ -182,6 +182,12 @@ export interface ChargeRepository {
   ): Promise<ProviderCustomerReference | null>;
   /** Writes the Church's customer, or the time its notices were checked. */
   saveCustomer(input: SaveCustomerInput): Promise<void>;
+  /**
+   * The Bill's Church, read without a lock, so a payment can take the
+   * Church's lock before the Bill's; null for a Bill we don't have, or one
+   * whose Church was deleted.
+   */
+  findBillChurch(input: LockBillInput): Promise<ChurchId | null>;
   /** Locks the Bill for a payment change; null for a Bill we don't have. */
   lockBill(input: LockBillInput): Promise<LockedBill | null>;
   /** Writes the charge, or answers the one already kept with its reference. */

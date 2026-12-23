@@ -1,6 +1,8 @@
 import {
   bill,
   billedMonth,
+  billingProfile,
+  billLine,
   fakeProviderCustomer,
   organization,
   paymentHint,
@@ -8,13 +10,14 @@ import {
   providerCleanUp,
   providerCustomer,
 } from '@church/db';
+import { env } from '@church/env/server';
 import {
   fromDateColumn,
   parseCalendarDay,
   resetClock,
   setTestClock,
 } from '@lunalabs/time';
-import { and, asc, eq } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -23,11 +26,19 @@ import {
   describe,
   expect,
   it,
+  type MockInstance,
+  vi,
 } from 'vitest';
+import { createCompositionRoot } from '@/main/di/composition-root';
 import { isOverdue } from '@/modules/billing/domain/services/grace/overdue';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { OperatorAccountDeletion } from '@/modules/core/domain/contracts/application/account-deletion-manager';
+import type { DeleteWholeChurchInput } from '@/modules/core/domain/contracts/infrastructure/account-deletion.repository';
+import { DrizzleAccountDeletionRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-deletion.repository';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
+import { runOperatorCommand } from '@/scripts/operator';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
+import { readCatalog } from '@/tests/integration/person-data-check';
 import {
   testDb as db,
   truncateAll,
@@ -40,6 +51,8 @@ import {
   saoPaulo,
   setHighestCount,
 } from '@/tests/test-support/bills';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
+import { operatorBilling } from '@/tests/test-support/operator-billing';
 import {
   billStateOf,
   buildTestFake,
@@ -236,6 +249,105 @@ async function fakeCustomerDeleted(customer: string) {
     .from(fakeProviderCustomer)
     .where(eq(fakeProviderCustomer.id, customer));
   return row?.deletedAt !== null && row?.deletedAt !== undefined;
+}
+
+/** The Church's Owner, its only member once its Admin deleted their account. */
+const OWNER = `${SLUG}-owner`;
+const ADMIN = `${SLUG}-admin`;
+
+interface OperatorDeletesInput {
+  userId: string;
+  /** The server's own Account deletion the command runs. */
+  accountDeletion: OperatorAccountDeletion;
+  /** The Churches it confirms deleting whole, as `--delete-churches`. */
+  deleteChurches?: string[];
+}
+
+/** `operator delete-account --environment staging --user-id <id> --confirm <id> …`. */
+function operatorDeletes({
+  userId,
+  accountDeletion,
+  deleteChurches = [],
+}: OperatorDeletesInput) {
+  return runOperatorCommand({
+    db,
+    billing: operatorBilling,
+    accountDeletion,
+    argv: [
+      'delete-account',
+      '--environment',
+      'staging',
+      '--user-id',
+      userId,
+      '--confirm',
+      userId,
+      ...(deleteChurches.length > 0
+        ? ['--delete-churches', deleteChurches.join(',')]
+        : []),
+    ],
+    connected: {
+      environment: 'staging',
+      database: 'church_staging',
+      role: 'church_staging',
+    },
+  });
+}
+
+interface ArrangedWithAuthorization extends Arranged {
+  authorization: Awaited<
+    ReturnType<typeof fake.createAuthorization>
+  >['authorization'];
+}
+
+/**
+ * `arrange()` with a live Pix Automático authorization, as the third test
+ * above writes it, and its Admin's own account deleted, so the Owner is the
+ * Church's only member and the operator may delete it whole (#1545 W8).
+ */
+async function arrangeSoleOwner(): Promise<ArrangedWithAuthorization> {
+  const arranged = await arrange();
+  at('2027-05-02 10:00');
+  const { authorization } = await fake.createAuthorization({
+    customer: arranged.customer,
+    contractId: CHURCH.replaceAll('-', ''),
+    reference: 'b111c0de-1850-4000-8000-000000000001',
+    amountCents: 9900,
+    startDay: day('2027-06-01'),
+  });
+  await db.insert(pixAutomaticAuthorization).values({
+    churchId: CHURCH,
+    provider: 'fake',
+    reference: authorization.authorizationId,
+    state: 'pending',
+    createdAt: new Date('2027-05-02T13:00:00.000Z'),
+  });
+  at('2027-05-02 12:00');
+  await operatorDeletes({
+    userId: ADMIN,
+    accountDeletion: server.root.operatorAccountDeletion,
+  });
+  return { ...arranged, authorization };
+}
+
+/** Every table's rows, hashed: equal snapshots mean no row changed. */
+async function snapshotDatabase(): Promise<Record<string, string>> {
+  const { tables } = await readCatalog({ db });
+  const snapshot: Record<string, string> = {};
+  for (const table of tables) {
+    const { rows } = await db.execute<{ hash: string | null }>(sql`
+      select md5(string_agg(whole_row::text, '|' order by whole_row::text)) as hash
+      from ${sql.identifier(table)} as whole_row`);
+    snapshot[table] = rows[0]?.hash ?? '';
+  }
+  return snapshot;
+}
+
+/** Deletes the Church row, then fails: the deletion's last step for it, after Billing's. */
+class FailingAfterChurchRepository extends DrizzleAccountDeletionRepository {
+  override async deleteChurch(input: DeleteWholeChurchInput): Promise<void> {
+    await super.deleteChurch(input);
+    throw new Error('The deletion failed after Billing’s step.');
+  }
 }
 
 beforeAll(async () => {
@@ -466,5 +578,132 @@ describe('a Church deleted whole: Billing’s step (#1545 W8, Q24)', () => {
         today: day('2027-12-31'),
       }),
     ).toBe(false);
+  });
+});
+
+describe('a Church deleted whole through operator delete-account (#1850)', () => {
+  let log: MockInstance;
+
+  beforeEach(() => {
+    log = vi.spyOn(console, 'log').mockImplementation(() => undefined);
+  });
+
+  afterEach(() => {
+    log.mockRestore();
+  });
+
+  it('keeps its Bills with an amount, drops the rest of its Billing, and cleans the provider after the commit', async () => {
+    const arranged = await arrangeSoleOwner();
+    const aprilLines = await db
+      .select({ id: billLine.id })
+      .from(billLine)
+      .where(eq(billLine.billId, arranged.april))
+      .orderBy(asc(billLine.id));
+    const aprilHistory = await historyOf(arranged.april);
+    expect(aprilLines).not.toEqual([]);
+    expect(aprilHistory).not.toEqual([]);
+
+    at('2027-05-03 10:00');
+    await operatorDeletes({
+      userId: OWNER,
+      accountDeletion: server.root.operatorAccountDeletion,
+      deleteChurches: [CHURCH],
+    });
+
+    expect(log.mock.calls.flat().join('\n')).toContain(
+      `Account ${OWNER} deleted. Churches deleted whole: ${CHURCH}.`,
+    );
+    // Kept, with no Church: the Bills with an amount, with their lines,
+    // payment history and payer (owner, 2026-12-22). February's was settled
+    // before the Billing Profile was saved, so it has no payer.
+    const payer = { legalName: 'Igreja Semente', document: '11222333000181' };
+    for (const [kept, keptPayer] of [
+      [arranged.february, { legalName: null, document: null }],
+      [arranged.april, payer],
+      [arranged.may, payer],
+    ] as const) {
+      // list-order: a lookup by primary key
+      const [row] = await db
+        .select({
+          churchId: bill.churchId,
+          legalName: bill.payerLegalName,
+          document: bill.payerDocument,
+        })
+        .from(bill)
+        .where(eq(bill.id, kept));
+      expect(row).toEqual({ churchId: null, ...keptPayer });
+    }
+    expect(await billStateOf(arranged.april)).toMatchObject({
+      status: 'paid',
+      paidOn: '2027-04-05',
+    });
+    expect(
+      await db
+        .select({ id: billLine.id })
+        .from(billLine)
+        .where(eq(billLine.billId, arranged.april))
+        .orderBy(asc(billLine.id)),
+    ).toEqual(aprilLines);
+    expect(await historyOf(arranged.april)).toEqual(aprilHistory);
+    // Gone with the Church: the R$ 0 Bill, the Billed months, the payment
+    // hint, the Billing Profile, the customer row and the authorization row.
+    expect(await billStateOf(arranged.january)).toBeUndefined();
+    expect(
+      await db
+        .select()
+        .from(billedMonth)
+        .where(eq(billedMonth.churchId, CHURCH)),
+    ).toEqual([]);
+    expect(await db.select().from(paymentHint)).toEqual([]);
+    expect(
+      await db
+        .select()
+        .from(billingProfile)
+        .where(eq(billingProfile.churchId, CHURCH)),
+    ).toEqual([]);
+    expect(await db.select().from(providerCustomer)).toEqual([]);
+    expect(await db.select().from(pixAutomaticAuthorization)).toEqual([]);
+    // Nothing at the provider yet: that is after the commit.
+    expect(await fakeCustomerDeleted(arranged.customer)).toBe(false);
+
+    await tick('2027-05-03 10:02');
+
+    expect((await fake.getAuthorization(arranged.authorization))?.status).toBe(
+      'cancelled',
+    );
+    expect(await fakeCustomerDeleted(arranged.customer)).toBe(true);
+    expect(await cleanUps()).toEqual([]);
+  });
+
+  it('rolls everything back when the deletion fails after Billing’s step, leaving no clean-up', async () => {
+    const arranged = await arrangeSoleOwner();
+    const failing = createCompositionRoot({
+      objectStorage: new InMemoryObjectStorage(),
+      emailSender: server.emailSender,
+      paymentProvider: steerable.provider,
+      accountDeletionRepository: new FailingAfterChurchRepository({ db }),
+      webShell: {
+        publicOrigin: env.CORS_ORIGIN,
+        readIndexHtml: async () => '',
+      },
+    }).operatorAccountDeletion;
+    const before = await snapshotDatabase();
+
+    at('2027-05-03 10:00');
+    await expect(
+      operatorDeletes({
+        userId: OWNER,
+        accountDeletion: failing,
+        deleteChurches: [CHURCH],
+      }),
+    ).rejects.toThrow('The deletion failed after Billing’s step.');
+
+    expect(await snapshotDatabase()).toEqual(before);
+    expect(await cleanUps()).toEqual([]);
+    await tick('2027-05-03 10:02');
+    expect(await fakeCustomerDeleted(arranged.customer)).toBe(false);
+    expect(
+      (await fake.getAuthorization(arranged.authorization))?.status,
+    ).not.toBe('cancelled');
   });
 });

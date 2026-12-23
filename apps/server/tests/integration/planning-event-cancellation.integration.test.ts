@@ -12,6 +12,7 @@ import {
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
@@ -497,6 +498,7 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
       schemas: schedulingNotificationRequestDataSchemas,
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db }),
+      namedFields: notificationNamedFields,
     }),
     undoWindows: new UndoWindows({
       outboxRepository: new DrizzleOutboxRepository({ db: db }),
@@ -509,6 +511,7 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
         schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db: db }),
+        namedFields: notificationNamedFields,
       }),
     }),
     authorityManager: new DbAuthorityManager({

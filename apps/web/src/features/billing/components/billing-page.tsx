@@ -10,6 +10,7 @@ import { CurrentBillPanel } from './current-bill-panel';
 import { MissingProfileAlert } from './missing-profile-alert';
 import { NextBillPanel } from './next-bill-panel';
 import { PastBillsPanel } from './past-bills-panel';
+import { PaymentMethodPanel } from './payment-method-panel';
 import { RangeAlerts } from './range-alerts';
 import { RangeChips } from './range-chips';
 import { Pending } from '@/components/ui/pending';
@@ -21,6 +22,12 @@ import {
 import { RetryAlert } from '@/shared/components/retry-alert';
 
 const NO_CHANGES: [] = [];
+/**
+ * Placed as on Módulos: the Bill wide, the next one beside it, below it on a
+ * phone. The panels under them keep the Bill's column, so right edges line up.
+ */
+const COLUMNS =
+  'grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]';
 
 /**
  * Faturamento (spec #1551, section 10): who may see the Church's bills, the
@@ -48,8 +55,7 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
       </WorkspaceIntroPanel>
       <MissingProfileAlert />
       {billing.data ? <RangeAlerts alerts={billing.data.alerts} /> : null}
-      {/* Placed as on Módulos: the Bill wide, the next one beside it, below it on a phone. */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]">
+      <div className={COLUMNS}>
         {billing.data ? (
           <CurrentBillPanel bill={billing.data.currentBill} nameOf={nameOf} />
         ) : billing.isError ? (
@@ -66,32 +72,25 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
         )}
         <NextBillPanel changes={NO_CHANGES} nameOf={nameOf} />
       </div>
-      {billing.data ? (
-        <section
-          aria-label={m.billing_method_title()}
-          className="surface-panel max-w-3xl space-y-1 p-4"
-          data-testid="payment-method"
-        >
-          <h2 className="font-semibold text-lg">{m.billing_method_title()}</h2>
-          <p className="text-pretty text-sm">{m.billing_method_monthly()}</p>
-        </section>
-      ) : null}
-      <div className="max-w-3xl">
-        {data ? (
-          <BillingProfilePanel profile={data} />
-        ) : profile.isError ? (
-          <RetryAlert
-            message={m.billing_profile_load_error()}
-            testId="billing-profile-error"
-            onRetry={() => void profile.refetch()}
-            disabled={profile.isFetching}
-          />
-        ) : (
-          <Skeleton className="h-40 w-full" />
-        )}
+      <div className={COLUMNS}>
+        <div className="space-y-4">
+          {billing.data ? <PaymentMethodPanel billing={billing.data} /> : null}
+          {data ? (
+            <BillingProfilePanel profile={data} />
+          ) : profile.isError ? (
+            <RetryAlert
+              message={m.billing_profile_load_error()}
+              testId="billing-profile-error"
+              onRetry={() => void profile.refetch()}
+              disabled={profile.isFetching}
+            />
+          ) : (
+            <Skeleton className="h-40 w-full" />
+          )}
+        </div>
       </div>
       <PastBillsPanel nameOf={nameOf} />
-      {children}
+      <div className={COLUMNS}>{children}</div>
     </WorkspacePage>
   );
 }

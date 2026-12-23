@@ -235,7 +235,8 @@ export function CycleBuilder({
         shiftRequirementId,
         volunteerId,
       });
-      const selection = excluded.map(proposalAdditionKey).sort().join(',');
+      // `excluded` keeps the proposal's order, so one set makes one key.
+      const selection = excluded.map(proposalAdditionKey).join(',');
       const applicationKey =
         applicationKeys.current.get(selection) ?? randomId();
       applicationKeys.current.set(selection, applicationKey);
@@ -299,8 +300,11 @@ export function CycleBuilder({
   const removedAssignment = pendingRemovalId
     ? data.assignments.find((assignment) => assignment.id === pendingRemovalId)
     : undefined;
+  // No Volunteer: the Person deleted their account (spec #1545).
   const removedVolunteerName =
-    removedAssignment?.volunteerName ?? m.builder_ui_the_volunteer();
+    removedAssignment?.volunteerId === null
+      ? m.person_deleted_account()
+      : (removedAssignment?.volunteerName ?? m.builder_ui_the_volunteer());
 
   // Requests an action found no longer open, until the list is read again.
   const [staleSwapRequestIds, setStaleSwapRequestIds] = useState<

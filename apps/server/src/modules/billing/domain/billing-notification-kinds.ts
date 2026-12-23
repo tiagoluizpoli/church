@@ -91,6 +91,11 @@ const turnedOffBaseSchema = z.object({
   appliedAt: instantSchema,
   /** The Church Timezone `appliedAt` is read in. */
   churchTimezone: z.string().min(1),
+  /**
+   * Set when Billing turned it off at the month's start after a Lock (spec
+   * #1552); absent for one the Church asked for.
+   */
+  reason: z.literal('automatic').optional(),
 });
 
 /** Who a turn-off bell is for: the Owner and Finance, or whoever else manages the Church. */
@@ -190,6 +195,65 @@ export const paymentMethodOnFileNotificationDataSchema = z.object({
   method: z.enum(PAYMENT_METHOD_OPTIONS),
 });
 
+/** The three overdue notices of a Bill's Grace Period (spec #1552, section 11). */
+export const OVERDUE_NOTICE_STAGES = ['first', 'reminder', 'last'] as const;
+
+/** What every Grace Period notice of a Bill says beside its stage. */
+const graceBillShape = {
+  billId: z.uuid(),
+  /** The Bill's month, its 1st. */
+  month: calendarDaySchema,
+  amountCentavos: z.number().int().positive(),
+  /** No paid Module is on: nothing is locked, and none can be turned on until paid. */
+  nothingToLock: z.boolean(),
+  /** False without a payer: the notice asks for the Dados de cobrança. */
+  hasPayer: z.boolean(),
+};
+
+/** A Bill is overdue: its first notice, the reminder or the last notice. */
+export const billOverdueNotificationDataSchema = z.object({
+  ...graceBillShape,
+  dueOn: calendarDaySchema,
+  stage: z.enum(OVERDUE_NOTICE_STAGES),
+  /** The Lock date the last notice names; null on the others and with nothing to lock. */
+  lockOn: calendarDaySchema.nullable(),
+});
+
+/** A whole refund or a lost chargeback made a paid Bill unpaid: its first notice. */
+export const billReopenedNotificationDataSchema = z.object(graceBillShape);
+
+/** The 1st's reminder to a Church that still owes with no paid Module on. */
+export const debtStillOwedNotificationDataSchema = z.object({
+  /** The month whose 1st it went on. */
+  month: calendarDaySchema,
+  /** What the overdue Bills add up to. */
+  amountCentavos: z.number().int().positive(),
+  /** False when an overdue Bill has no payer: it asks for the Dados de cobrança. */
+  hasPayer: z.boolean(),
+});
+
+/** Who a Billing Lock bell is for: the Owner and Finance, or whoever else manages the Church. */
+export const LOCK_AUDIENCE_OPTIONS = ['billing', 'manager'] as const;
+
+/**
+ * The Billing Lock applied (spec #1552, section 8): the paid Modules are
+ * read-only. The manager's copy says nothing of money.
+ */
+export const billingLockAppliedNotificationDataSchema = z.object({
+  audience: z.enum(LOCK_AUDIENCE_OPTIONS),
+  lockedAt: instantSchema,
+  /** The Church Timezone `lockedAt` is read in. */
+  churchTimezone: z.string().min(1),
+});
+
+/**
+ * The settle step cleared a Lock that had applied. A Waiver can do it too,
+ * so it never says a payment was confirmed.
+ */
+export const billingUnlockedNotificationDataSchema = z.object({
+  unlockedAt: instantSchema,
+});
+
 /**
  * An off Module's data is deleted on a day (spec #1555): 30 days before, then
  * 7. The Owner's stored bell counts the warning, so it carries the time off
@@ -244,6 +308,16 @@ export const billingNotificationKindDataSchemas = {
   payment_method_stopped: paymentMethodStoppedNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_method_on_file: paymentMethodOnFileNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: billOverdueNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: billReopenedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: debtStillOwedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: billingLockAppliedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: billingUnlockedNotificationDataSchema,
 } as const;
 
 export type BillingNotificationKind =
@@ -291,6 +365,16 @@ export const billingNotificationKindCategories: InboxKindCategories<
   payment_method_stopped: 'billing',
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_method_on_file: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: 'billing',
 };
 
 /** A billing notice names no Ministry, so no Ministry filter ever shows it. */
@@ -329,6 +413,16 @@ export const billingNotificationMinistryIdReaders: InboxMinistryIdReaders<
   payment_method_stopped: noMinistry,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_method_on_file: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: noMinistry,
 };
 
 /**
@@ -346,6 +440,27 @@ const moduleTurnedOffRequestSchema = turnedOffBaseSchema
       (audience === 'billing') === (priceReais !== undefined),
     { message: 'only the Owner and Finance are told the amount' },
   );
+
+/**
+ * Billing's email-only kinds: the Owner and Finance's email beside a bell
+ * the managers also get, so the bell's own kind sends none (as Core's
+ * Ownership Transfer `_email` kinds do). The inbox stores no row for them.
+ */
+const billingEmailOnlyDataSchemas = {
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied_email: billingLockAppliedNotificationDataSchema.omit({
+    audience: true,
+  }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_turned_off_automatically_email: turnedOffBaseSchema
+    .omit({ reason: true })
+    .extend({ priceReais: priceReaisSchema }),
+} as const;
+
+/** Every kind Billing enqueues: its inbox kinds and its email-only ones. */
+export type BillingNotificationRequestKind =
+  | BillingNotificationKind
+  | keyof typeof billingEmailOnlyDataSchemas;
 
 /** What is persisted per kind: the facts the job knew, plus the Church identity. */
 export const billingNotificationRequestDataSchemas = {
@@ -404,13 +519,43 @@ export const billingNotificationRequestDataSchemas = {
   payment_method_on_file: paymentMethodOnFileNotificationDataSchema.extend(
     requiredChurchIdentitySchema.shape,
   ),
-} as const satisfies ChurchScopedRequestSchemas<BillingNotificationKind>;
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: billOverdueNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: billReopenedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: debtStillOwedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: billingLockAppliedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: billingUnlockedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied_email:
+    billingEmailOnlyDataSchemas.billing_lock_applied_email.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_turned_off_automatically_email:
+    billingEmailOnlyDataSchemas.module_turned_off_automatically_email.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+} as const satisfies ChurchScopedRequestSchemas<BillingNotificationRequestKind>;
 
 export type BillingNotificationRequestSchemas =
   typeof billingNotificationRequestDataSchemas;
 
 export type BillingNotificationRequestDataOf<
-  K extends BillingNotificationKind,
+  K extends BillingNotificationRequestKind,
 > = z.infer<BillingNotificationRequestSchemas[K]>;
 
 /** What a frozen row must hold to render a Billing kind's email or notice. */
@@ -468,7 +613,37 @@ export const billingNotificationDeliveryFactsSchemas = {
   payment_method_on_file: paymentMethodOnFileNotificationDataSchema.extend(
     emailFactsSchema.shape,
   ),
-} as const satisfies Record<BillingNotificationKind, z.ZodType>;
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: billOverdueNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: billReopenedNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: debtStillOwedNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: billingLockAppliedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: billingUnlockedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied_email:
+    billingEmailOnlyDataSchemas.billing_lock_applied_email.extend(
+      emailFactsSchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_turned_off_automatically_email:
+    billingEmailOnlyDataSchemas.module_turned_off_automatically_email.extend(
+      emailFactsSchema.shape,
+    ),
+} as const satisfies Record<BillingNotificationRequestKind, z.ZodType>;
 
 export type TrialEndingDeliveryFacts = z.infer<
   (typeof billingNotificationDeliveryFactsSchemas)['trial_ending']
@@ -518,4 +693,30 @@ export type PaymentMethodStoppedDeliveryFacts = z.infer<
 
 export type PaymentMethodOnFileDeliveryFacts = z.infer<
   (typeof billingNotificationDeliveryFactsSchemas)['payment_method_on_file']
+>;
+
+export type BillOverdueDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['bill_overdue']
+>;
+
+export type BillReopenedDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['bill_reopened']
+>;
+
+export type DebtStillOwedDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['debt_still_owed']
+>;
+
+export type BillingLockAppliedDeliveryFacts =
+  BillingNotificationRequestDataOf<'billing_lock_applied'>;
+
+export type BillingUnlockedDeliveryFacts =
+  BillingNotificationRequestDataOf<'billing_unlocked'>;
+
+export type BillingLockAppliedEmailDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['billing_lock_applied_email']
+>;
+
+export type ModuleTurnedOffAutomaticallyEmailDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['module_turned_off_automatically_email']
 >;

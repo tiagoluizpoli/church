@@ -22,6 +22,7 @@ import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
@@ -92,6 +93,7 @@ beforeEach(async () => {
     createTransactionAuth: createServerAuth,
   });
   const redemptionManager = new DbRedemptionManager({
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
     churchRepository,
     identityGateway,
     invitationRepository: ministryInvitationRepository,
@@ -104,6 +106,7 @@ beforeEach(async () => {
     membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   const volunteerTransferManager = new DbVolunteerTransferManager({
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
     churchModuleRepository: new DrizzleChurchModuleRepository({ db: testDb }),
     churchRepository,
     identityGateway,
@@ -593,6 +596,43 @@ describe('Signed-in Church-only acceptance HTTP boundary', () => {
         }),
       ).toEqual([]);
     });
+  });
+
+  it('reads and accepts an invitation whose sender deleted their account, as before', async () => {
+    const invitationId = await inviteBrunoToChurchB({
+      churchAccessLevel: 'member',
+    });
+    const cookie = await createSessionCookie({
+      userId: fixture.existingChurchMemberA,
+    });
+    const before = (await readStatus({ invitationId, cookie })).json();
+
+    // The sender deleted their account: the link is empty (spec #1545).
+    await testDb
+      .update(churchInvitation)
+      .set({ inviterId: null })
+      .where(eq(churchInvitation.id, invitationId));
+    const status = await readStatus({ invitationId, cookie });
+
+    expect(status.statusCode).toBe(200);
+    expect(status.json()).toEqual(before);
+    const accepted = await accept({
+      invitationId,
+      cookie,
+      reviewToken: before.reviewToken,
+    });
+    expect(accepted.statusCode).toBe(200);
+    expect(accepted.json()).toEqual({
+      kind: 'full-success',
+      churchId: fixture.churchB.id,
+    });
+    expect(
+      await membershipsOf({
+        userId: fixture.existingChurchMemberA,
+        churchId: fixture.churchB.id,
+      }),
+    ).toEqual([{ role: 'member' }]);
+    expect(await churchInvitationStatusOf(invitationId)).toBe('accepted');
   });
 
   it('answers a second accept with already-accepted, keeping one Church Membership', async () => {

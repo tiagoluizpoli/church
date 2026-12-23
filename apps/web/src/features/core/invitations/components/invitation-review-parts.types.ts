@@ -24,7 +24,7 @@ export interface AlreadyAcceptedNoticeProps {
 
 export interface InvitationFactProps {
   label: string;
-  value: string;
+  value: ReactNode;
 }
 
 export interface DeclinedNoticeProps {

@@ -54,6 +54,8 @@ export type * from './observability';
 export type {
   ChannelOutcomes,
   ClaimPendingOutboxMessagesInput,
+  DeletedNotificationsOfKinds,
+  DeleteNotificationsOfKindsInput,
   DeleteSentOutboxMessagesInput,
   EmailOutboxMessage,
   EnqueueNotificationOutboxMessageInput,

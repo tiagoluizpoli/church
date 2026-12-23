@@ -11,6 +11,11 @@ export interface BillingPageProps {
   children?: ReactNode;
 }
 
+export interface MissingProfileAlertProps {
+  /** Away from Faturamento (on Módulos), a link to it. */
+  linksToBilling?: boolean;
+}
+
 export interface BillingProfilePanelProps {
   profile: GetBillingProfile200;
 }

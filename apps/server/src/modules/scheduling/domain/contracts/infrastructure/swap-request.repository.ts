@@ -118,10 +118,13 @@ export interface SetSwapRequestMarkInput extends FindSwapRequestByIdInput {
   shared?: boolean;
 }
 
-/** Who marked a request "looking into it". */
+/**
+ * Who marked a request "looking into it": both null once that leader deleted
+ * their account (spec #1545); the mark stays and reads "Conta excluída".
+ */
 export interface SwapRequestLookingRow {
-  userId: UserId;
-  name: string;
+  userId: UserId | null;
+  name: string | null;
   since: Instant;
   /** Whether its holder shows it to the requester. */
   shared: boolean;
@@ -136,7 +139,8 @@ export interface LeaderSwapRequestRow {
   note?: string;
   raisedAt: Instant;
   cycleId: CycleId;
-  volunteerName: string;
+  /** Null once the Volunteer's Person deleted their account. */
+  volunteerName: string | null;
   eventTitle: string;
   roleName: string;
   sectorName: string;
@@ -162,10 +166,10 @@ export interface LeaderSwapRequestReadRow {
   raisedAt: Instant;
   closedAt?: Instant;
   volunteerName: string;
-  /** Who took the spot, when a cover put someone in. */
-  replacementName?: string;
-  /** Who closed it. */
-  closedByName?: string;
+  /** Who took the spot, when a cover put someone in; null once they deleted their account. */
+  replacementName?: string | null;
+  /** Who closed it; null once they deleted their account. */
+  closedByName?: string | null;
   eventTitle: string;
   roleName: string;
   sectorName: string;

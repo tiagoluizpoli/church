@@ -80,7 +80,7 @@ export const CORE_PERSON_DATA: PersonDataDeclaration = {
       table: 'identity_audit',
       mark: 'log',
       columns: {
-        log: ['actor_id', 'subject_id'],
+        log: ['actor_id', 'actor_name', 'subject_id', 'subject_name'],
         anonymise: ['details'],
         stays: ['reason', 'correlation_id'],
       },
@@ -88,7 +88,10 @@ export const CORE_PERSON_DATA: PersonDataDeclaration = {
     {
       table: 'security_log',
       mark: 'log',
-      columns: { log: ['actor_id'], stays: ['correlation_id'] },
+      columns: {
+        log: ['actor_id', 'actor_name'],
+        stays: ['correlation_id'],
+      },
     },
     // Who asked for a turn-off that waits.
     {

@@ -9,7 +9,7 @@ import type {
 
 /** A full line covers its own month; a pro-rated one, the end of the month before. */
 function lineDaysOf({
-  line: { kind, days },
+  line: { kind, days, throughDay },
   month,
 }: LineDaysOfInput): LineDays {
   if (kind === 'full') {
@@ -18,9 +18,11 @@ function lineDaysOf({
       lastDay: addCalendarDays({ day: month, days: days - 1 }),
     };
   }
+  // O3: a line that ends the day before a Lock, not on the month's last day.
+  const lastDay = throughDay ?? addCalendarDays({ day: month, days: -1 });
   return {
-    firstDay: addCalendarDays({ day: month, days: -days }),
-    lastDay: addCalendarDays({ day: month, days: -1 }),
+    firstDay: addCalendarDays({ day: lastDay, days: 1 - days }),
+    lastDay,
   };
 }
 

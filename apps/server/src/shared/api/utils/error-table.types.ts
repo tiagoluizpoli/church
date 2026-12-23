@@ -41,7 +41,9 @@ export type RefusalCode =
   | 'OWNERSHIP_RECEIVER_INVALID'
   | 'OWNERSHIP_TRANSFER_PENDING'
   | 'OWNERSHIP_TRANSFER_NOT_PENDING'
-  | 'DOCUMENT_INVALID';
+  | 'DOCUMENT_INVALID'
+  | 'ACCOUNT_DELETION_REFUSED'
+  | 'ACCOUNT_DELETION_TRY_AGAIN';
 
 /** Core's domain codes that become an HTTP response. */
 export type CoreDomainCode =

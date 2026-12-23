@@ -15,15 +15,17 @@ import { buildRepositories } from './build-repositories';
 import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
-import { RETENTION_SHARES } from './retention-shares';
+import { buildRetentionDeletionShares } from './retention-deletion-shares';
 import { buildServerConfig } from './server-config';
-import { BillingChurchDeletion } from '@/modules/billing/application/billing-church-deletion';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
+import { ClearExpiredLogNamesJob } from '@/modules/core/application/clear-expired-log-names-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
 import { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
+import { DrizzleExpiredLogNameRepository } from '@/modules/core/infrastructure/repositories/drizzle-expired-log-name.repository';
+import { DrizzleSchedulingExpiredLogNameRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-expired-log-name.repository';
 
 export type { CompositionRootDependencies } from './dependencies.types';
 
@@ -72,6 +74,8 @@ export function createCompositionRoot(
       repositories,
       services,
       notifications: managers.billingNotifications,
+      billSettler: managers.billSettler,
+      moduleLockCommands: managers.churchModuleManager,
       // Built before the app: the line goes to stderr, as the auth mailer's.
       logError: (message) => console.error(message),
     });
@@ -97,8 +101,9 @@ export function createCompositionRoot(
     termsRepository,
     billRepository,
     churchAccessRepository,
-    providerCleanUpRepository,
     platformSettingsRepository,
+    cycleRepository,
+    schedulingRetentionRepository,
     unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
@@ -116,9 +121,13 @@ export function createCompositionRoot(
     new RetainOffModuleDataJob({
       churchModuleRepository,
       churchAccessRepository,
+      cycleRepository,
       platformSettingsRepository,
       billing: managers.moduleSwitchBilling,
-      shares: RETENTION_SHARES,
+      shares: buildRetentionDeletionShares({
+        schedulingRetentionRepository,
+        outboxRepository,
+      }),
       unitOfWork,
       policy: config.moduleRetention,
       logInfo: (message) => console.info(message),
@@ -147,11 +156,19 @@ export function createCompositionRoot(
       billRepository,
       churchAccessRepository,
       billIssuer: managers.billIssuer,
+      moduleLockCommands: managers.churchModuleManager,
       unitOfWork,
       issuesBills,
       policy: config.billing,
     }),
     ...(billingPayments?.jobs ?? []),
+    new ClearExpiredLogNamesJob({
+      logs: [
+        new DrizzleExpiredLogNameRepository({ db: database }),
+        new DrizzleSchedulingExpiredLogNameRepository({ db: database }),
+      ],
+      policy: config.logNames,
+    }),
   ];
   const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =
     config.timedWork;
@@ -178,9 +195,9 @@ export function createCompositionRoot(
       recorder: billingPayments.paymentHintRecorder,
       settings: config.billing.paymentWebhook,
     },
-    churchDeletionBilling: new BillingChurchDeletion({
-      providerCleanUpRepository,
-    }),
+    churchDeletionBilling: managers.churchDeletionBilling,
+    sessionGateway: services.sessionGateway,
+    operatorAccountDeletion: managers.accountDeletionManager,
     locale: {
       localeCookieName: config.localeCookieName,
       defaultLocale: config.defaultLocale,

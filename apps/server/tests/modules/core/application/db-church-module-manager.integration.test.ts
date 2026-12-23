@@ -11,6 +11,7 @@ import {
 } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { RETENTION_SHARES } from '@/main/di/retention-shares';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
@@ -76,9 +77,11 @@ const buildBilling = () =>
       outboxRepository: new DrizzleOutboxRepository({ db }),
       churchIdentity: nullChurchIdentity,
       schemas: billingNotificationRequestDataSchemas,
+      namedFields: notificationNamedFields,
     }),
     billIssuer: buildBillIssuer({ switchableModules: ['scheduling', 'kids'] }),
     billingStanding: buildBillingStanding(),
+    churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
     config: appConfig,
   });
 

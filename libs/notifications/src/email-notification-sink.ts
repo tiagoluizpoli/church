@@ -55,6 +55,7 @@ export class EmailNotificationSink<
   async deliver({
     address,
     deliveryId,
+    claimToken,
     render,
   }: SinkDeliverInput<
     TRecipient,
@@ -78,7 +79,13 @@ export class EmailNotificationSink<
       };
     }
     const delivery =
-      saved ?? (await this.prepare({ deliveryId, payload: render(), address }));
+      saved ??
+      (await this.prepare({
+        deliveryId,
+        claimToken,
+        payload: render(),
+        address,
+      }));
     try {
       const result = await this.emailSender.deliver({
         email: delivery.email,
@@ -110,12 +117,14 @@ export class EmailNotificationSink<
 
   private async prepare({
     deliveryId,
+    claimToken,
     payload,
     address,
   }: PrepareInput<TContent, TLocale>): Promise<OutboxEmailDelivery<TEmail>> {
     return this.unitOfWork.run((tx) =>
       this.outboxRepository.recordEmailPrepared({
         id: deliveryId,
+        claimToken,
         email: this.emailSender.prepare({ payload, locale: address.locale }),
         idempotencyKey: `outbox-message/${deliveryId}`,
         firstAttemptAt: now(),

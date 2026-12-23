@@ -209,6 +209,19 @@ on (`churchMembership.modulesOn`).
   transaction and must be safe to run twice. A Module takes part through a
   `ModuleRetentionShare` and a `retention` mark on each table it declares;
   test 1 fails on a switchable Module's table without one.
+- The deletion (ADR-0030) runs only from that job, once the rule, read again
+  under the Church lock, the calendar lock and the share's own locks, answers
+  "delete". It calls the Module's `IModuleRetentionDeletionShare`
+  (`main/di/retention-deletion-shares.ts`, which names the same Modules as
+  `RETENTION_SHARES`), then `saveDataDeleted` writes `data_deleted_at` and one
+  `module_data_deleted` audit row, all in one transaction. A Module's deletion
+  share is written so: `lock` takes the Module's own row locks in the order
+  every other path takes them; `delete` runs the Module's own statements, each
+  with the Church in its own WHERE (also where a join already gives it), and
+  returns how many rows each step removed, added or reset; it never calls a
+  save path, and it touches no Core row. Outside its own tables it removes
+  only its Module's own kinds of Notifications and outbox rows (the outbox
+  rows through the outbox repository).
 - Billing drives a Lock and an automatic turn-off through Core's commands
   (`ModuleLockCommands`: `requestLock`, `unlock`, `turnOffAutomatically`),
   in Billing's own transaction, which may already hold the Church lock. They
@@ -257,7 +270,8 @@ on (`churchMembership.modulesOn`).
   again in its own transaction, as a transfer does the former Church's.
 - The archive blockers extension point is the one place an off Module's data
   is changed, an owner-decided exception to "an off Module's data is kept"
-  (#1355; spec #1550 section 14). A Role or Sector used only in a Configuração
+  until retention deletes it, which #1555 decided (#1355; spec #1550 section
+  14). A Role or Sector used only in a Configuração
   padrão would otherwise stay unarchivable until the Module is turned on, and
   paid for. So Core tells each answer whether its Module is on (`moduleOn`);
   while Scheduling is off it answers its UsualSetup headcounts as `removable`,
@@ -362,8 +376,11 @@ doc comment has them in general words):
   [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). And counting
   off Modules' data towards deletion (`modules.retain-off-data`, spec #1555): a
   warning due today must not wait for a later run, and an off Module that
-  waits stays in the list. Without a reason like that, leave the rest for the
-  next run.
+  waits stays in the list. And clearing a year-old name from the logs
+  (`logs.clear-expired-names`): it runs once a day, so a backlog left for the
+  next run would keep names for days past their year (spec
+  [#1545](https://github.com/tiagoluizpoli/church/issues/1545), section 11).
+  Without a reason like that, leave the rest for the next run.
 - **Check again.** It reads the current state when it runs, and does nothing
   if it isn't needed.
 - **Module state.** Timed work never checks it; the job does. A paid Module's
@@ -404,6 +421,10 @@ Every new table needs its Account deletion marks (spec
 (`tests/integration/person-data-marks.integration.test.ts`) fails on a table,
 link to a Person, JSON column or text column beside such a link that nobody
 marks, and on a link marked `anonymise` or `log` that still cascades.
+
+An empty `identity_audit.actor_id` reads as a person who deleted their account
+(#1774). The one exception: an empty actor on `module_data_deleted` is the
+retention job (#1555); the column's comment says so too.
 
 A hand edit is a last resort, for SQL drizzle cannot produce or run. Before
 making one, exhaust the drizzle path: split the change across releases, reorder

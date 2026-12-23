@@ -18,7 +18,7 @@ import {
   BILL_MONTH_TAG,
   BillPriceMissingError,
 } from '../domain/errors/bill-price-missing-error';
-import { nextBillOf } from '../domain/services/bill/next-bill';
+import { lockedFromOf, nextBillOf } from '../domain/services/bill/next-bill';
 import type { NextBillModule } from '../domain/services/bill/next-bill.types';
 import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
 import {
@@ -99,6 +99,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
       const isOn = state?.isOn ?? false;
       const offAppliesNotBefore = state?.turningOff?.appliesNotBefore ?? null;
       const chargeableFrom = trial?.chargeableFrom ?? null;
+      const lockedFrom = lockedFromOf({ state });
       const change = changes.find((row) => row.module === module);
       if (change?.isOn && !isOn) {
         const { trialDays } = this;
@@ -106,6 +107,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
           module,
           isOn: true,
           offAppliesNotBefore: null,
+          lockedFrom: null,
           chargeableFrom: trial
             ? chargeableFromOnTurnOn({ trial, at, timeZone })
             : trialDaysOf({ startedAt: at, timeZone, trialDays })
@@ -130,10 +132,18 @@ export class NextBillPreviewer implements INextBillPreviewer {
             isOn: false,
             offAppliesNotBefore: null,
             chargeableFrom,
+            lockedFrom: null,
           };
-        return { module, isOn, offAppliesNotBefore: earliest, chargeableFrom };
+        return {
+          module,
+          isOn,
+          offAppliesNotBefore: earliest,
+          chargeableFrom,
+          lockedFrom,
+        };
       }
-      return { module, isOn, offAppliesNotBefore, chargeableFrom };
+      // A locked Module shows no line and the note: the same calculation as the 1st's.
+      return { module, isOn, offAppliesNotBefore, chargeableFrom, lockedFrom };
     });
     try {
       const bill = nextBillOf({

@@ -2,6 +2,7 @@ import { assignment, outboxMessage, swapRequest } from '@church/db';
 import { resetClock, setTestClock } from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
@@ -119,6 +120,7 @@ const outboxManagers = () =>
       schemas: schedulingNotificationRequestDataSchemas,
       outboxRepository: new DrizzleOutboxRepository({ db }),
       churchIdentity: nullChurchIdentity,
+      namedFields: notificationNamedFields,
     }),
   });
 

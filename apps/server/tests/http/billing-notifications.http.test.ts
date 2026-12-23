@@ -25,6 +25,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
@@ -35,6 +36,7 @@ import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/re
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
@@ -177,6 +179,7 @@ function buildTrialJob() {
     outboxRepository,
     churchIdentity: nullChurchIdentity,
     schemas: billingNotificationRequestDataSchemas,
+    namedFields: notificationNamedFields,
   });
   const billingAudienceRepository = new DrizzleBillingAudienceRepository({
     db,
@@ -201,6 +204,7 @@ function buildTrialJob() {
       notifications,
       billIssuer: buildBillIssuer({ switchableModules: ['scheduling'] }),
       billingStanding: buildBillingStanding(),
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       config: appConfig,
     }),
     priceTableRepository,

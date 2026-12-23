@@ -199,8 +199,9 @@ export class SchedulingCalendarChange implements ICalendarChange {
         tx,
       });
     const movedBlocks = proposal.eventTimeBlocks.filter(({ moved }) => moved);
-    const scopeVolunteerIds = scopeAssignments.map(
-      ({ volunteerId }) => volunteerId,
+    // A place whose Person deleted their account clashes with nobody.
+    const scopeVolunteerIds = scopeAssignments.flatMap(({ volunteerId }) =>
+      volunteerId ? [volunteerId] : [],
     );
     const { start: boundsStart, end: boundsEnd } = proposal.proposedEvent;
     // Every moved Shift lies inside the proposed Event bounds.
@@ -271,7 +272,11 @@ export class SchedulingCalendarChange implements ICalendarChange {
     const candidates = await this.assignmentRepository.listMoveClashCandidates({
       churchId,
       volunteerIds: [
-        ...new Set(scopeAssignments.map(({ volunteerId }) => volunteerId)),
+        ...new Set(
+          scopeAssignments.flatMap(({ volunteerId }) =>
+            volunteerId ? [volunteerId] : [],
+          ),
+        ),
       ],
       excludedEventTimeBlockIds: eventTimeBlocks.map(({ id }) => id),
       startTime: toDate({ instant: proposal.proposedEvent.start }),
@@ -483,6 +488,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
           ministries: ministries.filter(({ id }) => ministryIds.includes(id)),
           change: { kind: 'add', start: event.start, end: event.end },
         },
+        named: { admin: actingUserId },
       });
     }
   }
@@ -527,7 +533,10 @@ export class SchedulingCalendarChange implements ICalendarChange {
     const volunteersOf = (ministryIds: string[]) =>
       new Set(
         scopeAssignments
-          .filter(({ ministryId }) => ministryIds.includes(ministryId))
+          .filter(
+            ({ ministryId, volunteerId }) =>
+              volunteerId !== null && ministryIds.includes(ministryId),
+          )
           .map(({ volunteerId }) => volunteerId),
       ).size;
     for (const { ministryIds, ...recipient } of recipients) {
@@ -560,6 +569,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
             })),
           },
         },
+        named: { admin: actingUserId },
       });
     }
   }
@@ -590,10 +600,10 @@ export class SchedulingCalendarChange implements ICalendarChange {
     };
     const shiftsByUser = new Map<UserId, CancellationScopeAssignment[]>();
     for (const row of scopeAssignments.filter(({ published }) => published)) {
-      shiftsByUser.set(row.userId, [
-        ...(shiftsByUser.get(row.userId) ?? []),
-        row,
-      ]);
+      const { userId } = row;
+      // A Person who deleted their account is told nothing.
+      if (userId === null) continue;
+      shiftsByUser.set(userId, [...(shiftsByUser.get(userId) ?? []), row]);
     }
     for (const [userId, rows] of shiftsByUser) {
       await this.notifications.enqueue({
@@ -662,6 +672,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
             impacts,
           },
         },
+        named: { admin: actingUserId },
       });
     }
   }

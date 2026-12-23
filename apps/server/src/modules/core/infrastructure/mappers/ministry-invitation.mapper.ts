@@ -21,7 +21,7 @@ export function mapMinistryInvitation({
     churchInvitationId: row.churchInvitationId ?? undefined,
     ministryAccessLevel: row.ministryAccessLevel as MinistryAccessLevel,
     status: row.status,
-    inviterId: row.inviterId as UserId,
+    inviterId: row.inviterId as UserId | null,
     expiresAt: fromDate({ date: row.expiresAt }),
     roleIds,
     lastResendAt: row.lastResendAt

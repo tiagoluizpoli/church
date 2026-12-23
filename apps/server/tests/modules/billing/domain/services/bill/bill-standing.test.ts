@@ -1,44 +1,34 @@
-import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import {
   billStandingOf,
   canPayBill,
 } from '@/modules/billing/domain/services/bill/bill-standing';
 
-const day = (value: string): CalendarDay => parseCalendarDay({ value });
-const DUE = day('2027-04-10');
-
-const unpaidOn = (today: string, hasPayer = true) =>
-  billStandingOf({ status: 'unpaid', dueOn: DUE, hasPayer, today: day(today) });
+const unpaid = (isOverdue: boolean, hasPayer = true) =>
+  billStandingOf({ status: 'unpaid', hasPayer, isOverdue });
 
 describe('a Bill’s standing', () => {
-  it('is open before and on its due day', () => {
-    expect(unpaidOn('2027-04-01')).toBe('open');
-    expect(unpaidOn('2027-04-10')).toBe('open');
+  it('is open while the overdue rule says it is not overdue', () => {
+    expect(unpaid(false)).toBe('open');
   });
 
-  it('is overdue from the day after its due day', () => {
-    expect(unpaidOn('2027-04-11')).toBe('overdue');
+  it('is overdue when the overdue rule says so', () => {
+    expect(unpaid(true)).toBe('overdue');
   });
 
-  it('reads Sem dados de cobrança while unpaid with no payer, even past its due day', () => {
-    expect(unpaidOn('2027-04-01', false)).toBe('no-payer');
-    expect(unpaidOn('2027-05-01', false)).toBe('no-payer');
+  it('reads Sem dados de cobrança while unpaid with no payer, overdue too', () => {
+    expect(unpaid(false, false)).toBe('no-payer');
+    expect(unpaid(true, false)).toBe('no-payer');
   });
 
   it.each([
     ['paid', 'paid'],
     ['nothing-to-pay', 'nothing-to-pay'],
     ['forgiven', 'nothing-to-pay'],
-  ] as const)('a %s Bill reads %s, past its due day too', (status, standing) => {
-    expect(
-      billStandingOf({
-        status,
-        dueOn: DUE,
-        hasPayer: true,
-        today: day('2027-05-01'),
-      }),
-    ).toBe(standing);
+  ] as const)('a %s Bill reads %s, whatever the overdue rule says', (status, standing) => {
+    expect(billStandingOf({ status, hasPayer: true, isOverdue: true })).toBe(
+      standing,
+    );
   });
 });
 

@@ -22,11 +22,13 @@ import { UserId } from '../../domain/branded-ids/user-id';
 import type {
   ChurchModuleRepository,
   ChurchTurningOff,
+  FindModuleRecordInput,
   ListChurchesTurningOffInput,
   ListChurchModulesInput,
   ListModulesOffInput,
   OffModuleRecord,
   SaveChurchModuleInput,
+  SaveModuleDataDeletedInput,
   SaveModuleLatestInput,
   SaveModuleOffInput,
   SaveModuleStateInput,
@@ -244,6 +246,65 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
       timeZone,
       record: toEntity(row),
     }));
+  }
+
+  async findWithTimeZone({
+    churchId,
+    module,
+    tx,
+  }: FindModuleRecordInput): Promise<OffModuleRecord | null> {
+    // list-order: one row by its primary key
+    const [found] = await getClient({ db: this.db, tx })
+      .select({ row: churchModule, timeZone: church.timezone })
+      .from(churchModule)
+      .innerJoin(church, eq(church.id, churchModule.churchId))
+      .where(
+        and(
+          eq(churchModule.churchId, churchId),
+          eq(churchModule.module, module),
+        ),
+      );
+    if (!found) return null;
+    return {
+      churchId: ChurchId.from(found.row.churchId),
+      module: found.row.module,
+      timeZone: found.timeZone,
+      record: toEntity(found.row),
+    };
+  }
+
+  async saveDataDeleted({
+    at,
+    firstWarnedAt,
+    lastWarnedAt,
+    rows,
+    correlationId,
+    ...mark
+  }: SaveModuleDataDeletedInput): Promise<boolean> {
+    const deletedAt = toDate({ instant: at });
+    const isWritten = await this.writeRetention({
+      mark,
+      values: { dataDeletedAt: deletedAt },
+    });
+    if (!isWritten) return false;
+    // No actor: an empty actor on this action is the retention job (spec #1555).
+    await getClient({ db: this.db, tx: mark.tx })
+      .insert(identityAudit)
+      .values({
+        churchId: mark.churchId,
+        actorId: null,
+        action: 'module_data_deleted',
+        details: {
+          module: mark.module,
+          changedAt: mark.offSince,
+          firstWarnedAt,
+          lastWarnedAt,
+          rows,
+        },
+        correlationId,
+        timestamp: deletedAt,
+      });
+    return true;
   }
 
   async saveRetentionWarningQueued({

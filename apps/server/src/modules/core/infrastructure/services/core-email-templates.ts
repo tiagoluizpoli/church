@@ -6,6 +6,7 @@ import type {
 } from '../../domain/contracts/infrastructure/email-layout';
 import type { CoreEmailPayload } from '../../domain/contracts/infrastructure/email-sender';
 import type {
+  AccountDeletedContentInput,
   EmailTemplates,
   GreetingInput,
   InvitationContentInput,
@@ -20,6 +21,7 @@ import type {
   OwnershipTransferCompletedContentInput,
   OwnershipTransferStartedContentInput,
   PasswordResetContentInput,
+  SenderNameInput,
   TransferDigestContentInput,
   VerificationCodeContentInput,
   WithChurchPlaceInput,
@@ -31,6 +33,7 @@ import { formatShiftLine } from './email-shift-line';
 export const coreEmailTemplates: EmailTemplates<CoreEmailPayload> = {
   'invitation.verification-code': { content: verificationCodeContent },
   'auth.password-reset': { content: passwordResetContent },
+  'auth.account-deleted': { content: accountDeletedContent },
   'invitation.chained': { content: invitationContent },
   'invitation.church-bootstrap': { content: invitationContent },
   'invitation.ministry': { content: ministryInvitationContent },
@@ -262,6 +265,27 @@ function passwordResetContent({
   };
 }
 
+/** The last email of an Account deletion; nothing to open. */
+function accountDeletedContent({
+  payload,
+  locale,
+  appName,
+}: AccountDeletedContentInput): EmailContent {
+  const options = { locale };
+  const { to: email, privacyEmail } = payload;
+  return {
+    subject: m.email_account_deleted_subject({ appName }, options),
+    greeting: m.email_greeting_transactional({}, options),
+    heading: m.email_account_deleted_heading({}, options),
+    facts: [
+      m.email_account_deleted_body({ email }, options),
+      m.email_account_deleted_kept({}, options),
+      m.email_account_deleted_privacy({ privacyEmail }, options),
+    ],
+    footer: m.email_footer_account_deleted({ email, appName }, options),
+  };
+}
+
 /** T1: ChurchAdmin-only (bootstrap) and paired Ministry invitations. */
 function invitationContent({
   payload,
@@ -326,6 +350,11 @@ function invitationBody({
   return { ...common, ...ministryOfferContent({ offer: payload, locale }) };
 }
 
+/** Who sent the offer, or "Conta excluída" once they deleted their account. */
+function senderName({ offer, locale }: SenderNameInput): string {
+  return offer.inviterName ?? m.person_deleted_account({}, { locale });
+}
+
 /** T1 and N1 share the inviter-led lead/serve offer: title, body, Roles, expiry. */
 function ministryOfferContent({
   offer,
@@ -335,7 +364,8 @@ function ministryOfferContent({
   'subject' | 'heading' | 'facts'
 > {
   const options = { locale };
-  const { churchName, ministryName, inviterName } = offer;
+  const { churchName, ministryName } = offer;
+  const inviterName = senderName({ offer, locale });
   const input = { churchName, ministryName, inviterName };
   const title =
     offer.ministryAccessLevel === 'leader'
@@ -363,7 +393,8 @@ function ministryOfferLines({
   locale,
 }: MinistryOfferLinesInput): [string] | [string, string] {
   const options = { locale };
-  const { churchName, ministryName, inviterName, roleNames } = offer;
+  const { churchName, ministryName, roleNames } = offer;
+  const inviterName = senderName({ offer, locale });
   const input = { churchName, ministryName, inviterName };
   const body =
     offer.ministryAccessLevel === 'leader'
@@ -384,21 +415,26 @@ function transferDigestContent({
 }: TransferDigestContentInput): EmailContent {
   const options = { locale };
   const { churchName, churchTimezone, ministryName, volunteerName } = payload;
-  const subject = m.email_transfer_digest_subject(
-    { volunteerName, ministryName },
-    options,
-  );
+  // An Account deletion's notice names nobody and says why (spec #1545, section 7).
+  const { accountDeleted } = payload;
+  const subject = accountDeleted
+    ? m.email_account_deleted_digest_subject({ ministryName }, options)
+    : m.email_transfer_digest_subject({ volunteerName, ministryName }, options);
   const { withdrawnAssignments } = payload;
   const list = (withdrawnAssignments ?? []).map((line) =>
     formatShiftLine({ ...line, churchTimezone, locale }),
   );
-  const noShifts = withdrawnAssignments
-    ? m.email_transfer_digest_no_assignments({}, options)
-    : m.email_transfer_digest_moved({}, options);
+  const noShifts = accountDeleted
+    ? m.email_account_deleted_digest_no_assignments({}, options)
+    : withdrawnAssignments
+      ? m.email_transfer_digest_no_assignments({}, options)
+      : m.email_transfer_digest_moved({}, options);
   const withdrawals: [string] | [string, string] =
     list.length > 0
       ? [
-          m.email_transfer_digest_body({}, options),
+          accountDeleted
+            ? m.email_account_deleted_digest_body({}, options)
+            : m.email_transfer_digest_body({}, options),
           m.email_transfer_digest_timezone(
             { timeZone: churchTimezone },
             options,

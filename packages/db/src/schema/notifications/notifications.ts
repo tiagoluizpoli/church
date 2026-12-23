@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { user } from '../core/auth';
 import { church } from '../core/church';
+import type { NamedPersonEntry } from './named-people';
 
 /**
  * A Church Member's private Notification history (ADR-0008), keyed by User
@@ -40,6 +41,12 @@ export const notification = pgTable(
       .notNull()
       .default(sql`'{}'::uuid[]`),
     sourceOutboxId: uuid('source_outbox_id').notNull(),
+    /** Who the notice names and in which `data` fields, copied from its outbox row at
+     * first delivery; an account deletion cleans those fields and drops the entry. */
+    namedPeople: jsonb('named_people')
+      .$type<NamedPersonEntry[]>()
+      .default([])
+      .notNull(),
     readAt: timestamp('read_at', {
       withTimezone: true,
       mode: 'date',
@@ -67,5 +74,9 @@ export const notification = pgTable(
       table.readAt,
     ),
     index('notification_ministry_ids_idx').using('gin', table.ministryIds),
+    index('notification_named_people_idx').using(
+      'gin',
+      table.namedPeople.op('jsonb_path_ops'),
+    ),
   ],
 );

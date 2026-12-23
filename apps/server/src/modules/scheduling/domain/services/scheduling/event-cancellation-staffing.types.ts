@@ -11,9 +11,13 @@ export interface CancellationScopeAssignment {
   assignmentId: AssignmentId;
   eventTimeBlockId: EventTimeBlockId;
   shiftId: ShiftId;
-  volunteerId: VolunteerId;
-  /** The Volunteer's User: the N9 recipient. */
-  userId: UserId;
+  /**
+   * The Volunteer and its User, the N9 recipient; both null once the Person
+   * deleted their account (spec #1545). The Assignment is still cancelled, and
+   * nobody is told or counted for it.
+   */
+  volunteerId: VolunteerId | null;
+  userId: UserId | null;
   ministryId: MinistryId;
   ministryName: string;
   roleName: string;

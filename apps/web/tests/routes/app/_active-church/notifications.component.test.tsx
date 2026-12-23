@@ -163,7 +163,13 @@ const trialEnding: GetNotifications200ItemsItem = {
 
 /** A money event of April's Bill (spec #1551 section 9). */
 const moneyEvent = (
-  kind: 'bill_issued' | 'payment_confirmed' | 'payment_attempt_failed',
+  kind:
+    | 'bill_issued'
+    | 'payment_confirmed'
+    | 'payment_attempt_failed'
+    | 'bill_overdue'
+    | 'bill_reopened'
+    | 'debt_still_owed',
   data: Record<string, unknown>,
   id: string = kind,
 ): GetNotifications200ItemsItem =>
@@ -1061,6 +1067,81 @@ describe('Notifications page', () => {
       expect(await categoryOptions()).not.toContain('Faturamento');
     });
 
+    it('words the Lock, the unlock and an automatic turn-off, the manager’s copies with no money words', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      const locked = (audience: 'billing' | 'manager') =>
+        ({
+          id: `lock-${audience}`,
+          kind: 'billing_lock_applied',
+          category: 'billing',
+          data: {
+            audience,
+            lockedAt: '2027-01-25T03:00:00.000Z',
+            churchTimezone: TIME_ZONE,
+          },
+          createdAt: '2027-01-25T03:00:00.000Z',
+        }) as GetNotifications200ItemsItem;
+      const automatic = (audience: 'billing' | 'manager') => {
+        const bell = turnedOff(audience);
+        return {
+          ...bell,
+          id: `automatic-${audience}`,
+          data: { ...bell.data, reason: 'automatic' },
+        } as GetNotifications200ItemsItem;
+      };
+      getNotifications.mockResolvedValue(
+        page([
+          locked('billing'),
+          locked('manager'),
+          {
+            id: 'unlocked',
+            kind: 'billing_unlocked',
+            category: 'billing',
+            data: { unlockedAt: '2027-01-26T13:00:00.000Z' },
+            createdAt: '2027-01-26T13:00:00.000Z',
+          } as GetNotifications200ItemsItem,
+          automatic('billing'),
+          automatic('manager'),
+        ]),
+      );
+      renderPage();
+
+      const rowsTitled = async (title: string) => {
+        await desktopRow(title);
+        return within(await table())
+          .getAllByRole('row')
+          .filter((row) => within(row).queryByText(title));
+      };
+      const [lockToBilling, lockToManager] = await rowsTitled(
+        'Os módulos pagos ficaram só para leitura',
+      );
+      expect(lockToBilling).toHaveTextContent(
+        'Eles voltam ao normal assim que as faturas atrasadas forem pagas.',
+      );
+      expect(lockToManager).toHaveTextContent(
+        'O Responsável e o Financeiro da igreja já foram avisados.',
+      );
+      expect(lockToManager).not.toHaveTextContent(/fatura|R\$/);
+      expect(
+        await desktopRow('Os módulos pagos voltaram ao normal.'),
+      ).toHaveTextContent('Já dá para alterar tudo de novo.');
+      expect(
+        await desktopRow('Os módulos pagos voltaram ao normal.'),
+      ).not.toHaveTextContent(/pagamento|confirmad/);
+      const [offToBilling, offToManager] = await rowsTitled(
+        'Desligado automaticamente: Escala de voluntários',
+      );
+      expect(offToBilling).toHaveTextContent(
+        'Para ligá-lo de novo, primeiro pague as faturas atrasadas. As próximas faturas não cobram mais R$ 50 por mês.',
+      );
+      expect(offToManager).toHaveTextContent(
+        'O módulo estava só para leitura e foi desligado em',
+      );
+      expect(offToManager).not.toHaveTextContent(/fatura|R\$/);
+    });
+
     it('words the Range, price and Terms notices from their data', async () => {
       callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
         callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
@@ -1124,6 +1205,79 @@ describe('Notifications page', () => {
         await desktopRow('Não conseguimos cobrar a fatura'),
       ).toHaveTextContent(
         'A cobrança de R$ 99,00 em 10/04/2027 não foi paga. Vamos tentar de novo em 13/04/2027.',
+      );
+    });
+
+    it('words the Grace Period notices: overdue, last notice, reopened and the debt reminder', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      const late = {
+        month: '2027-01-01',
+        dueOn: '2027-01-10',
+        nothingToLock: false,
+        hasPayer: true,
+      };
+      getNotifications.mockResolvedValue(
+        page([
+          moneyEvent(
+            'bill_overdue',
+            { ...late, stage: 'first', lockOn: null },
+            'first',
+          ),
+          moneyEvent(
+            'bill_overdue',
+            { ...late, stage: 'last', lockOn: '2027-01-25' },
+            'last',
+          ),
+          moneyEvent('bill_reopened', {
+            month: '2027-02-01',
+            nothingToLock: true,
+            hasPayer: false,
+          }),
+          moneyEvent('debt_still_owed', {
+            month: '2027-03-01',
+            hasPayer: true,
+          }),
+          moneyEvent(
+            'debt_still_owed',
+            { month: '2027-04-01', hasPayer: false },
+            'debt-no-payer',
+          ),
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('A fatura de Janeiro 2027 está atrasada'),
+      ).toHaveTextContent(
+        'R$ 99,00, com vencimento em 10/01/2027. Se você já pagou, desconsidere: o boleto pode levar alguns dias úteis para ser confirmado. Se ela não for paga, os módulos pagos vão ficar só para leitura.',
+      );
+      expect(
+        await desktopRow(
+          'Último aviso: a fatura de Janeiro 2027 ainda não foi paga',
+        ),
+      ).toHaveTextContent(
+        'R$ 99,00, com vencimento em 10/01/2027. Se ela não for paga antes de 25/01/2027, os módulos pagos ficam só para leitura a partir desse dia. O Pix conta na hora; o boleto pode levar alguns dias úteis.',
+      );
+      expect(
+        await desktopRow('A fatura de Fevereiro 2027 voltou a ficar em aberto'),
+      ).toHaveTextContent(
+        'O pagamento de R$ 99,00 foi devolvido ou contestado, então a fatura precisa ser paga de novo. Nenhum módulo pode ser ligado até a fatura ser paga. Para pagar, adicione os dados de cobrança em Faturamento.',
+      );
+      const debtRows = within(await table())
+        .getAllByRole('row')
+        .filter((row) =>
+          within(row).queryByText('Ainda há uma fatura em aberto'),
+        );
+      expect(debtRows).toHaveLength(2);
+      const [withPayer, withoutPayer] = debtRows;
+      expect(withPayer).toHaveTextContent(
+        'A igreja ainda deve R$ 99,00. Nenhum módulo pode ser ligado até a fatura ser paga.',
+      );
+      expect(withPayer).not.toHaveTextContent('dados de cobrança');
+      expect(withoutPayer).toHaveTextContent(
+        'A igreja ainda deve R$ 99,00. Nenhum módulo pode ser ligado até a fatura ser paga. Para pagar, adicione os dados de cobrança em Faturamento.',
       );
     });
 

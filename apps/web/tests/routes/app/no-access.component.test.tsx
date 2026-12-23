@@ -45,6 +45,14 @@ describe('no-access route (F10)', () => {
     ).toBeVisible();
   });
 
+  it('links to My account, so a person with no Church can still delete it', async () => {
+    renderRoute({ initialPath: '/app/no-access' });
+
+    expect(
+      await screen.findByRole('link', { name: m.account_page_title() }),
+    ).toHaveAttribute('href', '/app/account');
+  });
+
   it('signs out and navigates to /login when the Sign out button is clicked', async () => {
     vi.mocked(authClient.signOut).mockImplementation((async ({
       fetchOptions,

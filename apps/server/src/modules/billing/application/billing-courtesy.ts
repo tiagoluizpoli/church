@@ -211,6 +211,9 @@ export class BillingCourtesy implements IBillingCourtesy {
       lockedModules: modules
         .filter(({ isOn, lockedSince }) => isOn && lockedSince !== null)
         .map(({ module }) => module),
+      lockWaitingModules: modules
+        .filter(({ isOn, lockWaiting }) => isOn && lockWaiting !== null)
+        .map(({ module }) => module),
     };
   }
 }

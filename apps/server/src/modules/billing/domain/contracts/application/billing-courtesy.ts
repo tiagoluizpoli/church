@@ -54,6 +54,8 @@ export interface CourtesyPlan {
   unpaidBills: CourtesyUnpaidBill[];
   /** Locked Modules on: the Lock stays, and they go off on the 1st. */
   lockedModules: string[];
+  /** Modules on whose Lock waits: it still applies, as a Lock does. */
+  lockWaitingModules: string[];
 }
 
 export type CourtesyOutcome =

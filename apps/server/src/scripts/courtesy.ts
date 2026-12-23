@@ -107,5 +107,10 @@ function planLines(plan: CourtesyPlan): string[] {
       : [
           `Locked: ${plan.lockedModules.join(', ')}. The Lock stays; locked Modules are turned off on the 1st.`,
         ]),
+    ...(plan.lockWaitingModules.length === 0
+      ? []
+      : [
+          `A Lock waits: ${plan.lockWaitingModules.join(', ')}. It still applies: the Lock stays, and locked Modules are turned off on the 1st.`,
+        ]),
   ];
 }

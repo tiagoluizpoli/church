@@ -349,6 +349,36 @@ describe('a Courtesy with a Bill owed', () => {
   });
 });
 
+describe('a Courtesy granted while a Lock waits', () => {
+  // Asked Sun 31/01 21:45 during the vigil, applying once the block ends at
+  // 23:30; the grant is previewed at 22:00, before it applies.
+  it('names the waiting Lock and what it does, and changes it not', async () => {
+    await buildChurchAt('2026-01-01');
+    const lockRequestedAt = toDate({ instant: saoPaulo('2027-01-31 21:45') });
+    const lockLatestAt = toDate({ instant: saoPaulo('2027-01-31 23:30') });
+    await db
+      .update(churchModule)
+      .set({ lockRequestedAt, lockLatestAt })
+      .where(eq(churchModule.churchId, CHURCH));
+    at('2027-01-31 22:00');
+
+    const lines = await grant('2027-06-30', { confirm: false });
+
+    expect(lines).toContain(
+      'A Lock waits: scheduling. It still applies: the Lock stays, and locked Modules are turned off on the 1st.',
+    );
+    expect(lines.filter((line) => line.startsWith('Locked:'))).toEqual([]);
+    const [state] = await db
+      .select({
+        lockRequestedAt: churchModule.lockRequestedAt,
+        lockLatestAt: churchModule.lockLatestAt,
+      })
+      .from(churchModule)
+      .where(eq(churchModule.churchId, CHURCH));
+    expect(state).toEqual({ lockRequestedAt, lockLatestAt });
+  });
+});
+
 describe('the 1st of a free month', () => {
   it('settles it with no price in effect', async () => {
     await buildPaying();

@@ -15,7 +15,6 @@ import type {
   AccountPhotoSaveOutcome,
   DbAccountPhotoManagerDependencies,
   IAccountPhotoManager,
-  PhotoUrlInput,
   RemovePhotoFileInput,
   SavePhotoKeyInput,
   UploadAccountPhotoInput,
@@ -32,6 +31,7 @@ import {
   AccountPhotoTooSmallError,
   AccountPhotoUnsupportedTypeError,
 } from '../domain/errors/account-photo';
+import { accountPhotoUrl } from './account-photo-url';
 import { normaliseImage } from './image-pipeline';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -83,7 +83,11 @@ export class DbAccountPhotoManager implements IAccountPhotoManager {
 
   async read({ userId }: AccountPhotoOwnerInput): Promise<AccountPhoto> {
     const stored = await this.repository.findKey({ userId });
-    const photoUrl = this.photoUrl({ userId, key: stored?.key ?? null });
+    const photoUrl = accountPhotoUrl({
+      objectStorage: this.objectStorage,
+      userId,
+      key: stored?.key,
+    });
     return { photoUrl };
   }
 
@@ -140,7 +144,12 @@ export class DbAccountPhotoManager implements IAccountPhotoManager {
         after: key ? 'replaced' : 'removed',
       });
     }
-    return { kind: 'saved', photoUrl: this.photoUrl({ userId, key }) };
+    const photoUrl = accountPhotoUrl({
+      objectStorage: this.objectStorage,
+      userId,
+      key,
+    });
+    return { kind: 'saved', photoUrl };
   }
 
   /** Reported, never thrown: the save stands and the deletion's prefix clean-up catches it. */
@@ -158,11 +167,5 @@ export class DbAccountPhotoManager implements IAccountPhotoManager {
         errorName: error instanceof Error ? error.name : 'Error',
       });
     }
-  }
-
-  /** The address from the key; a value that is not one of this User's photos shows nothing. */
-  private photoUrl({ userId, key }: PhotoUrlInput): string | null {
-    if (!key || !isAccountPhotoKey({ userId, key })) return null;
-    return this.objectStorage.publicUrl({ key });
   }
 }

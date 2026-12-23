@@ -191,6 +191,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
       .select({
         volunteer,
         userName: user.name,
+        photoKey: user.image,
         roleId: ministryMembershipRole.roleId,
       })
       .from(volunteer)
@@ -216,9 +217,13 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
       .where(withChurchIsolation({ table: volunteer, churchId }))
       .orderBy(asc(sql`lower(${user.name})`), asc(volunteer.id));
     for (const row of rows) {
-      byRole
-        .get(row.roleId)
-        ?.push(mapVolunteer({ row: row.volunteer, name: row.userName }));
+      byRole.get(row.roleId)?.push(
+        mapVolunteer({
+          row: row.volunteer,
+          name: row.userName,
+          photoKey: row.photoKey,
+        }),
+      );
     }
     return byRole;
   }
@@ -271,7 +276,7 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
     if (ids.length === 0) return [];
     const db = getClient({ db: this.db, tx });
     const rows = await db
-      .select({ volunteer, userName: user.name })
+      .select({ volunteer, userName: user.name, photoKey: user.image })
       .from(volunteer)
       .innerJoin(user, eq(user.id, volunteer.userId))
       .where(
@@ -282,7 +287,11 @@ export class DrizzleVolunteerRepository implements VolunteerRepository {
       )
       .orderBy(asc(nameOrder({ name: user.name })), asc(volunteer.id));
     return rows.map((r) =>
-      mapVolunteer({ row: r.volunteer, name: r.userName }),
+      mapVolunteer({
+        row: r.volunteer,
+        name: r.userName,
+        photoKey: r.photoKey,
+      }),
     );
   }
 

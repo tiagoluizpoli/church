@@ -81,10 +81,17 @@ import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availabilit
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
 import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import {
+  FOREIGN_IMAGE,
+  photoKeyOf,
+  photoUrlOf,
+  setAccountImage,
+} from '@/tests/test-support/stored-account-image';
 import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -123,6 +130,7 @@ beforeAll(async () => {
   const controller = new MinistryMembersController({
     sessionGateway: testSessionGateway(),
     ministryMembersListManager: new DbMinistryMembersListManager({
+      objectStorage: new InMemoryObjectStorage(),
       ministryMembersRepository: new DrizzleMinistryMembersRepository({ db }),
       config: appConfig,
     }),
@@ -1302,6 +1310,7 @@ interface CandidateRow {
   email: string;
   isSelf: boolean;
   volunteersInAnotherChurch: boolean;
+  photoUrl: string | null;
 }
 
 interface CandidatesInput {
@@ -1338,6 +1347,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'ada@add.test',
           isSelf: true,
           volunteersInAnotherChurch: false,
+          photoUrl: null,
         },
         {
           id: memberId('bo'),
@@ -1345,6 +1355,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'bo@add.test',
           isSelf: false,
           volunteersInAnotherChurch: true,
+          photoUrl: null,
         },
         {
           id: memberId('eve'),
@@ -1352,6 +1363,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'eve@add.test',
           isSelf: false,
           volunteersInAnotherChurch: false,
+          photoUrl: null,
         },
         {
           id: memberId('kim'),
@@ -1359,6 +1371,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'kim@add.test',
           isSelf: false,
           volunteersInAnotherChurch: false,
+          photoUrl: null,
         },
         {
           id: memberId('pat'),
@@ -1366,6 +1379,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'pat@add.test',
           isSelf: false,
           volunteersInAnotherChurch: false,
+          photoUrl: null,
         },
         {
           id: memberId('sid'),
@@ -1373,10 +1387,31 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'sid@add.test',
           isSelf: false,
           volunteersInAnotherChurch: false,
+          photoUrl: null,
         },
       ],
     });
     expect(JSON.stringify(body)).not.toContain(CHURCH_B);
+  });
+
+  it('gives each candidate their photo, and nothing for a value that is not one', async () => {
+    await setAccountImage({ userId: 'pat', image: photoKeyOf('pat') });
+    await setAccountImage({ userId: 'sid', image: FOREIGN_IMAGE });
+    // Somebody else's photo key is as foreign as an outside address.
+    await setAccountImage({ userId: 'eve', image: photoKeyOf('pat') });
+
+    const { res, body } = await candidates();
+
+    const photos = Object.fromEntries(
+      body.items.map(({ name, photoUrl }) => [name, photoUrl]),
+    );
+    expect(photos).toMatchObject({
+      'Pat Plain': photoUrlOf('pat'),
+      'Sid Kids': null,
+      'Eve Ended': null,
+      'Kim Kids': null,
+    });
+    expect(res.body).not.toContain(FOREIGN_IMAGE);
   });
 
   it("lets the Ministry's leader read every Church Member not in it, and refuses other callers", async () => {

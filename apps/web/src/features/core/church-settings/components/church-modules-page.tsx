@@ -18,7 +18,6 @@ import { Link } from '@tanstack/react-router';
 import { CalendarClock, Check, FileText } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,34 +35,25 @@ import {
   useAccessFollowsModules,
   useCancelModuleTurnOff,
   useChurchModules,
-  useNextBill,
   useSaveChurchModules,
 } from '@/features/core/church-settings/church-modules-queries';
 import type {
   AnnouncedTermsLineProps,
   ChurchModule,
-  ChurchRange,
+  ChurchModulesPageProps,
   IsUnsavedInput,
-  ModuleChange,
   ModuleNotice,
   ModuleRowProps,
   ModulesDraft,
   ModulesListProps,
-  ProRatedAmounts,
   TermsAlertProps,
   TermsLinkProps,
   TrialMeaningInput,
   TurnOffMeaningProps,
 } from '@/features/core/church-settings/components/church-modules-page.types';
-import {
-  formatCentavos,
-  NextBillPanel,
-} from '@/features/core/church-settings/components/next-bill-panel';
-import { rangeValue } from '@/shared/billing/member-range-text';
-import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { formatCentavos } from '@/shared/billing/format-centavos';
 import { LeaveGuard } from '@/shared/components/leave-guard';
 import { RetryAlert } from '@/shared/components/retry-alert';
-import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
   formatCalendarDateOnly,
@@ -98,31 +88,16 @@ const INCLUDED = [
 const isKnown = (module: string): module is SwitchableModule =>
   module in MODULE_TEXTS;
 
+/** A Module's name on screen; one the app doesn't know yet keeps its key. */
+export const moduleName = (module: string) =>
+  isKnown(module) ? MODULE_TEXTS[module].name() : module;
+
 function isUnsaved({ item, draft }: IsUnsavedInput): boolean {
   const { module, isOn, turningOff, listPriceReais } = item;
   const wanted = draft[module];
   // A Module with no price can't be turned on: such a draft gives way.
   const isPriced = !wanted || listPriceReais !== null;
   return wanted !== undefined && wanted !== isOn && !turningOff && isPriced;
-}
-
-/** The Member Range that prices the Church, and this month's highest member count that sets it. */
-function RangeChips({ memberCount, memberRange }: ChurchRange) {
-  return (
-    <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
-      <HeaderStatChip
-        testId="modules-range-chip"
-        label={m.church_modules_range_label()}
-        value={rangeValue(memberRange)}
-      />
-      <HeaderStatChip
-        testId="modules-count-chip"
-        label={m.church_modules_highest_label()}
-        value={new Intl.NumberFormat(getLocale()).format(memberCount)}
-        valueClassName="tabular-nums"
-      />
-    </div>
-  );
 }
 
 /** A list price: whole reais, tax included. */
@@ -298,6 +273,7 @@ function ModuleRow({
   proRatedCentavos,
   onFlip,
   onNotice,
+  onModulesChanged,
 }: ModuleRowProps) {
   const { module, isOn, turningOff, listPriceReais } = item;
   const texts = MODULE_TEXTS[module];
@@ -318,7 +294,7 @@ function ModuleRow({
           today({ instant: appliesNotBefore, timeZone: churchTimezone }),
         )
       : null;
-  const cancel = useCancelModuleTurnOff();
+  const cancel = useCancelModuleTurnOff({ onModulesChanged });
   const switchRef = useRef<HTMLElement>(null);
   const id = useId();
 
@@ -462,8 +438,9 @@ function ModulesList({
   ownerNeededId,
   onChanges,
   proRated,
+  onModulesChanged,
 }: ModulesListProps) {
-  const save = useSaveChurchModules();
+  const save = useSaveChurchModules({ onModulesChanged });
   const [draft, setDraft] = useState<ModulesDraft>({});
   const [isAccepting, setIsAccepting] = useState(false);
   const [notices, setNotices] = useState<
@@ -543,6 +520,7 @@ function ModulesList({
             onNotice={(notice) =>
               setNotices({ ...notices, [item.module]: notice })
             }
+            onModulesChanged={onModulesChanged}
           />
         ))}
       </ul>
@@ -607,41 +585,26 @@ function ModulesList({
 }
 
 /**
- * What the whole Church has on (spec #1549): the Owner and Admins only. Who
- * may see the Church's bills also gets the next Bill beside the list.
+ * What the whole Church has on (spec #1549): the Owner and Admins only. The
+ * route places the next Bill beside the list, for who may see the Church's
+ * bills, and the Range chips in the header.
  */
-export function ChurchModulesPage() {
+export function ChurchModulesPage({
+  onChanges,
+  proRated,
+  billPanel,
+  renderRange,
+  onModulesChanged,
+}: ChurchModulesPageProps) {
   const modulesQuery = useChurchModules();
   const { data } = modulesQuery;
   useAccessFollowsModules(data?.modules);
-  const { access } = useCallerCapabilities();
-  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
-  const seesBills = access.can({
-    permission: 'billing:bills.view',
-    record: { churchId },
-  });
-  const [changes, setChanges] = useState<ModuleChange[]>([]);
   const listTitleId = useId();
   const includedTitleId = useId();
   const ownerNeededId = useId();
   const modules = data?.modules.flatMap(({ module, ...state }) =>
     isKnown(module) ? [{ ...state, module }] : [],
   );
-  const drafted = useNextBill({
-    changes,
-    enabled: seesBills && changes.length > 0,
-  });
-  // Only an answer for these very changes: never the one left from before.
-  const proRated: ProRatedAmounts = {};
-  if (seesBills && drafted.data && !drafted.isPlaceholderData) {
-    for (const line of drafted.data.lines) {
-      if (line.kind === 'pro-rated' && isKnown(line.module)) {
-        proRated[line.module] = line.amountCentavos;
-      }
-    }
-  }
-  const nameOf = (module: string) =>
-    isKnown(module) ? MODULE_TEXTS[module].name() : module;
 
   return (
     <WorkspacePage>
@@ -649,12 +612,12 @@ export function ChurchModulesPage() {
         title={m.nav_modules()}
         description={m.church_modules_description()}
         autoFocusTitle
-        aside={data ? <RangeChips {...data} /> : null}
+        aside={data ? renderRange(data) : null}
       />
       {/* Placed by order: the list and the Bill side by side, what is always included below the list. */}
       <div
         className={
-          seesBills
+          billPanel
             ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]'
             : 'grid gap-4'
         }
@@ -678,8 +641,9 @@ export function ChurchModulesPage() {
               openCycles={data.openCycles}
               terms={data.terms}
               ownerNeededId={ownerNeededId}
-              onChanges={setChanges}
+              onChanges={onChanges}
               proRated={proRated}
+              onModulesChanged={onModulesChanged}
             />
           ) : modulesQuery.isError ? (
             <RetryAlert
@@ -693,7 +657,7 @@ export function ChurchModulesPage() {
             </Pending>
           )}
         </section>
-        {seesBills ? <NextBillPanel changes={changes} nameOf={nameOf} /> : null}
+        {billPanel}
         <section
           aria-labelledby={includedTitleId}
           className="surface-panel max-w-3xl space-y-3 p-4"

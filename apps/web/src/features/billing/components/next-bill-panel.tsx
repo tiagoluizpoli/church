@@ -10,24 +10,17 @@ import { useId } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useNextBill } from '@/features/core/church-settings/church-modules-queries';
+import { useNextBill } from '@/features/billing/billing-queries';
 import type {
   LineDetailInput,
   NextBillPanelProps,
-} from '@/features/core/church-settings/components/next-bill-panel.types';
+} from '@/features/billing/components/next-bill-panel.types';
+import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatCount, rangeText } from '@/shared/billing/member-range-text';
 import { RetryAlert } from '@/shared/components/retry-alert';
 
 const dayAndMonth = (value: string) =>
   formatDayAndMonth({ day: parseCalendarDay({ value }) });
-
-/** An amount of the Church's money, to the centavo. */
-export function formatCentavos(centavos: number): string {
-  return new Intl.NumberFormat(getLocale(), {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(centavos / 100);
-}
 
 /** The month a full line covers, or the days of this month a pro-rated one does. */
 function lineDetail({ line, issuedOn }: LineDetailInput): string {

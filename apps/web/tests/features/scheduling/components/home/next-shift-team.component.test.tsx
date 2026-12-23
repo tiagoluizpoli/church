@@ -61,6 +61,8 @@ describe('NextShiftTeam faces', () => {
     expect(face?.querySelector('img')).toHaveAttribute('alt', '');
     expect(face).toHaveClass('rounded-md', 'size-8');
     expect(face).not.toHaveClass('rounded-full');
+    // Opaque, so the face it overlaps doesn't show through the initials.
+    expect(face).toHaveClass('bg-card');
     expect(face?.querySelector('img')).toHaveClass('rounded-md');
     expect(face).not.toHaveTextContent('JP');
   });

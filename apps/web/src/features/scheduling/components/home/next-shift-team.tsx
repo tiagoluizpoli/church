@@ -48,10 +48,11 @@ export function NextShiftTeam({
                 />
               ) : (
                 // `rounded-md` is `radius-control`'s radius, as a utility so it
-                // replaces the Avatar's circle.
+                // replaces the Avatar's circle. `bg-card` keeps the face it
+                // overlaps from showing through the tinted initials.
                 <Avatar
                   key={`${index}-${name}`}
-                  className="rounded-md ring-2 ring-card after:hidden"
+                  className="rounded-md bg-card ring-2 ring-card after:hidden"
                 >
                   {photoUrl ? (
                     <AvatarImage src={photoUrl} alt="" className="rounded-md" />

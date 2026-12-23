@@ -8,11 +8,13 @@ import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
 import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
+import type { IBillingStanding } from '@/modules/billing/domain/contracts/application/billing-standing';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
+import type { GraceRepository } from '@/modules/billing/domain/contracts/infrastructure/grace.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PaymentHintRepository } from '@/modules/billing/domain/contracts/infrastructure/payment-hint.repository';
@@ -192,6 +194,7 @@ export interface CompositionRootDependencies {
   chargeRepository: ChargeRepository;
   paymentHintRepository: PaymentHintRepository;
   providerCleanUpRepository: ProviderCleanUpRepository;
+  graceRepository: GraceRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;
@@ -262,6 +265,8 @@ export interface CompositionRootDependencies {
   billingProfileManager: IBillingProfileManager;
   /** The one issuing step: the issue-first question and `billing.issue-bills`. */
   billIssuer: IBillIssuer;
+  /** The overdue rule: the turn-on refusal and `getBillingStanding` (#1552). */
+  billingStanding: IBillingStanding;
   ownershipTransferManager: IOwnershipTransferManager;
   churchSettingsManager: IChurchSettingsManager;
   publicChurchProfileManager: IPublicChurchProfileManager;

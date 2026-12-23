@@ -34,6 +34,8 @@ export interface ListChurchesToBillInput {
 export interface AttachPayerInput {
   churchId: ChurchId;
   payer: BillingProfile;
+  /** Kept on each Bill as `payerAttachedAt`. */
+  at: Instant;
   tx: TransactionContext;
 }
 

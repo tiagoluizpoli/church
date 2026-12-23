@@ -61,6 +61,7 @@ export type Repositories = Pick<
   | 'chargeRepository'
   | 'paymentHintRepository'
   | 'providerCleanUpRepository'
+  | 'graceRepository'
   | 'unitOfWork'
 >;
 

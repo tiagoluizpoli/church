@@ -11,6 +11,7 @@ import { SWITCHABLE_MODULES } from './switchable-modules';
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { BillingProfileManager } from '@/modules/billing/application/billing-profile-manager';
+import { BillingStanding } from '@/modules/billing/application/billing-standing';
 import { NextBillPreviewer } from '@/modules/billing/application/next-bill-previewer';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
@@ -143,6 +144,7 @@ export function buildManagers({
     billingProfileRepository,
     churchLegalDetailsRepository,
     billRepository,
+    graceRepository,
     unitOfWork,
   },
   services: {
@@ -211,6 +213,9 @@ export function buildManagers({
       issuesBills,
       minimumChargeCents: paymentProvider?.minimumChargeCents() ?? 0,
     });
+  const billingStanding =
+    overrides.billingStanding ??
+    new BillingStanding({ graceRepository, platformSettingsRepository });
   const moduleSwitchBilling =
     overrides.moduleSwitchBilling ??
     new BillingModuleSwitch({
@@ -223,6 +228,7 @@ export function buildManagers({
       billingAudienceRepository,
       notifications: billingNotifications,
       billIssuer,
+      billingStanding,
       config,
     });
   // Undoable actions hold their Notifications under it (`notifications`'
@@ -881,6 +887,7 @@ export function buildManagers({
     billingNotifications,
     billingProfileManager,
     billIssuer,
+    billingStanding,
     ministryMembershipManager,
   };
 }

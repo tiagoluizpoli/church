@@ -87,7 +87,12 @@ export class BillingProfileManager implements IBillingProfileManager {
         at,
         tx,
       });
-      await this.billRepository.attachPayer({ churchId, payer: stored, tx });
+      await this.billRepository.attachPayer({
+        churchId,
+        payer: stored,
+        at,
+        tx,
+      });
     });
     return {
       kind: 'saved',

@@ -7,6 +7,7 @@ import { DrizzleBillRepository } from '@/modules/billing/infrastructure/reposito
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
 import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
+import { DrizzleGraceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-grace.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
@@ -223,6 +224,8 @@ export function buildRepositories({
   const providerCleanUpRepository =
     overrides.providerCleanUpRepository ??
     new DrizzleProviderCleanUpRepository({ db: database });
+  const graceRepository =
+    overrides.graceRepository ?? new DrizzleGraceRepository({ db: database });
   const churchLegalDetailsRepository =
     overrides.churchLegalDetailsRepository ??
     new DrizzleChurchLegalDetailsRepository({ db: database });
@@ -307,6 +310,7 @@ export function buildRepositories({
     chargeRepository,
     paymentHintRepository,
     providerCleanUpRepository,
+    graceRepository,
     churchLegalDetailsRepository,
     unitOfWork,
   };

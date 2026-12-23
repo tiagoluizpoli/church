@@ -171,11 +171,15 @@ export class DrizzleBillRepository implements BillRepository {
   async attachPayer({
     churchId,
     payer,
+    at,
     tx,
   }: AttachPayerInput): Promise<number> {
     const attached = await getClient({ db: this.db, tx })
       .update(bill)
-      .set(payerColumnsOf({ payer }))
+      .set({
+        ...payerColumnsOf({ payer }),
+        payerAttachedAt: toDate({ instant: at }),
+      })
       .where(
         and(
           eq(bill.churchId, churchId),

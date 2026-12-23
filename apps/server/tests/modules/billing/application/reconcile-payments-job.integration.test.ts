@@ -27,9 +27,22 @@ const {
   tick,
   buildPaying,
   billIdOf,
+  chargedBillOf,
   chargedApril,
   deliver,
 } = chargesHarness();
+
+const standingAt = async (wallClock: string) => {
+  at(wallClock);
+  return (
+    await app().call({
+      as: OWNER,
+      church: CHURCH,
+      method: 'GET',
+      path: '/billing/standing',
+    })
+  ).json();
+};
 
 describe('billing.reconcile-payments', () => {
   const reconcile = async (wallClock: string) => {
@@ -103,6 +116,56 @@ describe('billing.reconcile-payments', () => {
       kind: 'refunded',
       happenedOn: '2027-06-01',
     });
+  });
+
+  it('keeps a Bill paid on 11/01 and learnt on 13/01 on time: never overdue on 11, 12, 13 or 14/01', async () => {
+    const { billId, chargeId } = await chargedBillOf({
+      month: '2027-01-01',
+      payerSavedAt: '2026-12-20 10:00',
+    });
+    at('2027-01-11 10:00');
+    await fake.confirm({ chargeId });
+
+    expect((await standingAt('2027-01-11 23:00')).overdueBills).toEqual([]);
+    expect((await standingAt('2027-01-12 23:00')).overdueBills).toEqual([]);
+    await reconcile('2027-01-13 03:00');
+    expect(await billStateOf(billId)).toEqual({
+      status: 'paid',
+      paidOn: '2027-01-11',
+      paidLearntAt: '2027-01-13T06:00:00.000Z',
+      backToUnpaid: false,
+    });
+    expect((await standingAt('2027-01-13 23:00')).overdueBills).toEqual([]);
+    expect((await standingAt('2027-01-14 00:00')).overdueBills).toEqual([]);
+  });
+
+  it('makes a Bill refunded on 01/03 and found on Fri 05/03 overdue that day: 05/03, 12/03, 17/03, Lock 20/03', async () => {
+    const { billId, chargeId } = await chargedBillOf({
+      month: '2027-02-01',
+      payerSavedAt: '2027-01-20 10:00',
+    });
+    at('2027-02-08 10:00');
+    await deliver((await fake.confirm({ chargeId })).eventId);
+    await tick('2027-02-08 10:02');
+    at('2027-03-01 10:00');
+    await fake.refund({ chargeId });
+
+    expect((await standingAt('2027-03-04 10:00')).overdueBills).toEqual([]);
+    await reconcile('2027-03-05 03:00');
+
+    expect((await standingAt('2027-03-05 10:00')).overdueBills).toEqual([
+      {
+        billId,
+        month: '2027-02-01',
+        amountCentavos: 9900,
+        dueOn: '2027-02-10',
+        daysLate: 0,
+        firstNoticeOn: '2027-03-05',
+        reminderOn: '2027-03-12',
+        lastNoticeOn: '2027-03-17',
+        lockOn: '2027-03-20',
+      },
+    ]);
   });
 
   describe('a payable charge on a Bill nobody owes', () => {

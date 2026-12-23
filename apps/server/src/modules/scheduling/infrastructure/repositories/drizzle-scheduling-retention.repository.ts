@@ -19,7 +19,7 @@ import {
   usualSetup,
 } from '@church/db';
 import { toDate } from '@lunalabs/time';
-import { and, asc, eq, inArray, lte, notExists, or } from 'drizzle-orm';
+import { and, asc, eq, inArray, lte, notExists, or, sql } from 'drizzle-orm';
 import type {
   DeleteSchedulingDataInput,
   SchedulingRetentionChurchInput,
@@ -211,7 +211,21 @@ export class DrizzleSchedulingRetentionRepository
       .select(
         // list-order: rows read into a write
         db
-          .select({ ministryId: ministry.id, churchId: ministry.churchId })
+          // Every column in the table's order, as an insert-select needs:
+          // a new Ministry's part.
+          .select({
+            ministryId: ministry.id,
+            churchId: ministry.churchId,
+            defaultDirection: sql`'all_out'::default_direction`.as(
+              'default_direction',
+            ),
+            eventGroupCatchAllName: sql`null::varchar`.as(
+              'event_group_catch_all_name',
+            ),
+            stopRequestedAt: sql`null::timestamptz`.as('stop_requested_at'),
+            prepMinutes: sql`0::smallint`.as('prep_minutes'),
+            wrapUpMinutes: sql`0::smallint`.as('wrap_up_minutes'),
+          })
           .from(ministry)
           .where(
             and(

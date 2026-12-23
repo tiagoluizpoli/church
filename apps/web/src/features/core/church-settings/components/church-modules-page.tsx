@@ -113,6 +113,21 @@ function pricePerMonth(priceReais: number): string {
 
 const dayAndMonth = (day: CalendarDay) => formatDayAndMonth({ day });
 
+/** An off Module under a Courtesy: what it costs, with the Courtesy's day. */
+function courtesyMeaning({
+  free,
+  listPriceReais,
+}: Pick<ChurchModule, 'free' | 'listPriceReais'>): string | null {
+  if (!free || listPriceReais === null) return null;
+  if (!free.lastDay) return m.church_modules_courtesy();
+  return m.church_modules_courtesy_until({
+    date: formatCalendarDay({
+      day: parseCalendarDay({ value: free.lastDay }),
+    }),
+    price: pricePerMonth(listPriceReais),
+  });
+}
+
 /**
  * What a flipped switch means for the Module's Trial, in the Church's days: a
  * first turn-on starts it, one inside it is free to its last day, one after it
@@ -284,9 +299,12 @@ function ModuleRow({
   // Billing asked it for a Module still locked, so nobody cancels it (spec #1552).
   const isAutomaticOff = turningOff?.kind === 'automatic';
   const { churchTimezone } = useTimezone();
-  const trialText = unsaved
-    ? trialMeaning({ item, timeZone: churchTimezone, proRatedCentavos })
-    : null;
+  // Under a Courtesy the off row says so before the flip, and never "teste".
+  const courtesyText = isOn || cannotTurnOn ? null : courtesyMeaning(item);
+  const trialText =
+    unsaved && !courtesyText
+      ? trialMeaning({ item, timeZone: churchTimezone, proRatedCentavos })
+      : null;
   const appliesNotBefore =
     turningOff && parseInstant({ value: turningOff.appliesNotBefore });
   // The day it turns off, while it waits for the month's end; past it only a
@@ -389,6 +407,7 @@ function ModuleRow({
                 : m.church_modules_already_changed()}
             </p>
           ) : null}
+          {courtesyText ? <p className="font-medium">{courtesyText}</p> : null}
           {trialText ? <p className="font-medium">{trialText}</p> : null}
           {unsaved && isOn ? <TurnOffMeaning openCycles={openCycles} /> : null}
           {unsaved && !isOn ? (

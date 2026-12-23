@@ -6,6 +6,7 @@ import {
 } from '../billing-queries';
 import type { BillingPageProps } from './billing-profile.types';
 import { BillingProfilePanel } from './billing-profile-panel';
+import { CourtesyEndingAlert } from './courtesy-ending-alert';
 import { CurrentBillPanel } from './current-bill-panel';
 import { MissingProfileAlert } from './missing-profile-alert';
 import { NextBillPanel } from './next-bill-panel';
@@ -51,11 +52,19 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
         autoFocusTitle
       >
         {range.data ? (
-          <RangeChips {...range.data} testIdPrefix="billing" />
+          <RangeChips
+            {...range.data}
+            testIdPrefix="billing"
+            courtesy={billing.data?.courtesy}
+          />
         ) : null}
       </WorkspaceIntroPanel>
       <OverdueSection />
       <MissingProfileAlert />
+      {billing.data?.courtesy?.endingNoticeSent &&
+      billing.data.courtesy.until ? (
+        <CourtesyEndingAlert until={billing.data.courtesy.until} />
+      ) : null}
       {billing.data ? <RangeAlerts alerts={billing.data.alerts} /> : null}
       <div className={COLUMNS}>
         {billing.data ? (

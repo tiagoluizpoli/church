@@ -5,6 +5,7 @@ import {
   billingProfile,
   billLine,
   churchModule,
+  courtesyPeriod,
   cycle,
   event,
   eventTimeBlock,
@@ -31,7 +32,9 @@ import { and, eq, inArray } from 'drizzle-orm';
 import {
   BILLING_STATES_BILLS,
   BILLING_STATES_BLUEPRINT,
+  BILLING_STATES_COURTESY_DAYS_LEFT,
   BILLING_STATES_LATE_BILLS,
+  BILLING_STATES_WAIVED_BILL,
 } from '../blueprints/billing-states';
 import { SEED_PERSONA_PASSWORD } from '../blueprints/credentials';
 import {
@@ -88,6 +91,7 @@ async function purgeBillingStates({ db }: { db: SeedWriter }): Promise<void> {
   const billIds = [
     ...Object.values(BILLING_STATES_BILLS),
     ...Object.values(BILLING_STATES_LATE_BILLS),
+    BILLING_STATES_WAIVED_BILL,
   ].map(({ id }) => id);
   await db.delete(billedMonth).where(inArray(billedMonth.billId, billIds));
   await db.delete(bill).where(inArray(bill.id, billIds));
@@ -161,7 +165,7 @@ const FIRST_RANGE_PRICE_REAIS = 50;
 
 interface SeedBill {
   id: string;
-  status: 'unpaid' | 'paid';
+  status: 'unpaid' | 'paid' | 'forgiven';
   hasPayer: boolean;
   month: CalendarDay;
   issuedOn: CalendarDay;
@@ -233,6 +237,7 @@ async function insertSeedBill({
       payerAttachedAt: toDate({ instant: midnightOf(payerAttachedOn) }),
     }),
     status,
+    ...(status === 'forgiven' && { forgivenReason: 'waived' as const }),
     ...(status === 'paid' && {
       paidOn: toDateColumn({ day: anchor }),
       paidLearntAt: toDate({ instant: midnightOf(anchor) }),
@@ -253,6 +258,26 @@ async function insertSeedBill({
     month: toDateColumn({ day: month }),
     billId: id,
     settledAt: issuedAt,
+  });
+}
+
+interface SettleMonthInput {
+  db: SeedWriter;
+  churchId: string;
+  month: CalendarDay;
+}
+
+/** A month the issuing job looked at and billed nothing for. */
+async function settleMonth({
+  db,
+  churchId,
+  month,
+}: SettleMonthInput): Promise<void> {
+  await db.insert(billedMonth).values({
+    churchId,
+    month: toDateColumn({ day: month }),
+    billId: null,
+    settledAt: toDate({ instant: midnightOf(month) }),
   });
 }
 
@@ -317,12 +342,7 @@ async function seedLateBill({
   // This month was looked at too, so the issuer leaves the Church as seeded.
   const currentMonth = firstOfMonth({ day: anchor });
   if (currentMonth !== month) {
-    await db.insert(billedMonth).values({
-      churchId,
-      month: toDateColumn({ day: currentMonth }),
-      billId: null,
-      settledAt: toDate({ instant: midnightOf(currentMonth) }),
-    });
+    await settleMonth({ db, churchId, month: currentMonth });
   }
   const sentAfter = (days: number) =>
     dueDaysAgo >= days
@@ -426,6 +446,8 @@ export function createBillingStatesRecipe({
         graceWaiting: usedStart,
         graceLocked: usedStart,
         graceNothingToLock: usedStart,
+        courtesy: usedStart,
+        billWaived: usedStart,
       };
 
       await purgeBillingStates({ db });
@@ -549,6 +571,55 @@ export function createBillingStatesRecipe({
           changedAt: toDate({ instant: midnightOf(anchor) }),
         })
         .where(schedulingModuleOf({ churchId: graceNothingToLock.church.id }));
+
+      // Scheduling off, so Módulos shows what turning it on would cost.
+      await db.insert(courtesyPeriod).values({
+        churchId: churches.courtesy.church.id,
+        startedAt: toDate({ instant: midnightOf(usedStart) }),
+        until: toDateColumn({
+          day: addCalendarDays({
+            day: anchor,
+            days: BILLING_STATES_COURTESY_DAYS_LEFT,
+          }),
+        }),
+        endingNoticeSentAt: toDate({ instant: midnightOf(anchor) }),
+      });
+      await db
+        .update(churchModule)
+        .set({
+          isOn: false,
+          changedAt: toDate({ instant: midnightOf(anchor) }),
+        })
+        .where(schedulingModuleOf({ churchId: churches.courtesy.church.id }));
+      await settleMonth({
+        db,
+        churchId: churches.courtesy.church.id,
+        month: firstOfMonth({ day: anchor }),
+      });
+
+      const lastMonth = addCalendarMonths({
+        day: firstOfMonth({ day: anchor }),
+        months: -1,
+      });
+      await insertSeedBill({
+        db,
+        churchId: churches.billWaived.church.id,
+        churchName: BILLING_STATES_BLUEPRINT.billWaived.church.name,
+        anchor,
+        seedBill: {
+          id: BILLING_STATES_WAIVED_BILL.id,
+          status: 'forgiven',
+          hasPayer: true,
+          month: lastMonth,
+          issuedOn: lastMonth,
+          dueOn: billDueDayOf({ month: lastMonth, issuedOn: lastMonth }),
+        },
+      });
+      await settleMonth({
+        db,
+        churchId: churches.billWaived.church.id,
+        month: firstOfMonth({ day: anchor }),
+      });
 
       return { churches };
     },

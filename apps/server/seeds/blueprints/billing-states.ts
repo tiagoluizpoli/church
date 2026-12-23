@@ -2,7 +2,8 @@
  * Four Churches in the billing states a 30-day Trial hides (spec #1550,
  * section 11), and three with this month's Bill unpaid, paid and with no
  * payer (spec #1551), and four that are late: overdue, waiting for the Lock,
- * locked, and with nothing to lock (spec #1552). Each has its own Owner. Every
+ * locked, and with nothing to lock (spec #1552), one under a Courtesy and one
+ * with a waived Bill (spec #1554). Each has its own Owner. Every
  * identity is fictional and every identifier fixed, so a reload replaces the
  * same graph.
  */
@@ -82,6 +83,18 @@ export const BILLING_STATES_BLUEPRINT = {
     'Igreja Nada a Bloquear',
     'Davi Rocha',
   ),
+  courtesy: church(
+    12,
+    'igreja-em-cortesia',
+    'Igreja em Cortesia',
+    'Marta Vieira',
+  ),
+  billWaived: church(
+    13,
+    'igreja-fatura-dispensada',
+    'Igreja Fatura Dispensada',
+    'Otavio Melo',
+  ),
 } as const;
 
 /** This month's Bill of each Church that has one, by a fixed id. */
@@ -90,6 +103,14 @@ export const BILLING_STATES_BILLS = {
   billPaid: { id: 'b111ca00-0000-4000-8000-000000008006', status: 'paid' },
   billNoPayer: { id: 'b111ca00-0000-4000-8000-000000008007', status: 'unpaid' },
 } as const;
+
+/** Last month's Bill of the waived Church, forgiven by the Platform Operator. */
+export const BILLING_STATES_WAIVED_BILL = {
+  id: 'b111ca00-0000-4000-8000-000000008013',
+} as const;
+
+/** Past its ending notice, which goes out 30 days before the last day. */
+export const BILLING_STATES_COURTESY_DAYS_LEFT = 29;
 
 /**
  * Each late Church's one unpaid Bill. `dueDaysAgo` places it in the Grace

@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { overwriteGetLocale } from '@church/i18n/runtime';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
@@ -251,6 +252,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  overwriteGetLocale(() => 'pt-BR');
   queryClient.clear();
   vi.useRealTimers();
 });
@@ -587,7 +589,7 @@ describe('Fatura atual', () => {
     ).toBeNull();
   });
 
-  it('gives a waived Bill its reason without naming the state twice', async () => {
+  it('reads Dispensada on a waived Bill, with its amount and reason and no payment', async () => {
     billing = {
       ...billing,
       currentBill: bill({
@@ -600,8 +602,14 @@ describe('Fatura atual', () => {
     open();
 
     const region = await current();
+    expect(within(region).getByTestId('bill-standing')).toHaveTextContent(
+      'Dispensada',
+    );
+    expect(region).toHaveTextContent('TotalR$ 99,00');
     expect(region).toHaveTextContent('Esta fatura foi dispensada.');
-    expect(within(region).getAllByText(/Nada a pagar/)).toHaveLength(1);
+    expect(region).not.toHaveTextContent('Nada a pagar');
+    expect(within(region).queryByRole('button')).toBeNull();
+    expect(region).not.toHaveTextContent('Nota fiscal');
   });
 
   it('says there is no bill this month in one line', async () => {
@@ -1263,5 +1271,135 @@ describe('the Dados de cobrança dialog', () => {
     ).toHaveAccessibleDescription(
       'Identificam quem paga as faturas. Uma mudança vale a partir da próxima fatura.',
     );
+  });
+});
+
+describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
+  const chip = () => screen.queryByTestId('billing-courtesy-chip');
+  const nextBill = () =>
+    screen.findByRole('region', { name: m.next_bill_title() });
+  const underCourtesy = ({
+    until,
+    endingNoticeSent = false,
+  }: Pick<NonNullable<GetBilling200['courtesy']>, 'until'> &
+    Partial<NonNullable<GetBilling200['courtesy']>>) => {
+    billing = { ...billing, courtesy: { until, endingNoticeSent } };
+    mswServer.use(
+      http.post(`${API}/church-settings/modules/next-bill`, () =>
+        HttpResponse.json({ ...BILL, noBillReason: 'courtesy' }),
+      ),
+    );
+  };
+
+  it('shows nothing new to a Church with neither', async () => {
+    pastPages = { '': { bills: [bill({ month: '2026-10-01' })] } };
+    open();
+
+    await screen.findByRole('grid', { name: m.billing_past_title() });
+    await within(await nextBill()).findByText('Total');
+    expect(chip()).toBeNull();
+    expect(screen.queryByText(/[Cc]ortesia|Dispensada/)).toBeNull();
+  });
+
+  it('shows the chip and "Sem fatura" before the ending notice, with no alert', async () => {
+    underCourtesy({ until: '2027-06-30' });
+    open();
+
+    expect(
+      await screen.findByTestId('billing-courtesy-chip'),
+    ).toHaveTextContent('Cortesia até30/06/2027');
+    const region = await nextBill();
+    expect(
+      await within(region).findByText('Sem fatura durante a cortesia'),
+    ).toBeVisible();
+    expect(region).not.toHaveTextContent('Total');
+    expect(region).not.toHaveTextContent('Nada a pagar');
+    expect(region).not.toHaveTextContent('Emitida em');
+    expect(screen.queryByRole('status', { name: /cortesia/ })).toBeNull();
+  });
+
+  // The Church is in São Paulo: one browser west of it, one east.
+  it.each([
+    'Pacific/Honolulu',
+    'Pacific/Auckland',
+  ])('alerts after the ending notice with the same days from a browser in %s', async (browserZone) => {
+    const zone = process.env.TZ;
+    process.env.TZ = browserZone;
+    try {
+      underCourtesy({ until: '2027-06-30', endingNoticeSent: true });
+      open();
+
+      const alert = await screen.findByRole('status', {
+        name: 'A cortesia termina em 30/06/2027.',
+      });
+      expect(alert).toHaveTextContent('As faturas voltam em 01/07/2027.');
+      expect(screen.getByTestId('billing-courtesy-chip')).toHaveTextContent(
+        '30/06/2027',
+      );
+    } finally {
+      process.env.TZ = zone;
+    }
+  });
+
+  it('has a chip with no day and no alert while open-ended', async () => {
+    underCourtesy({ until: null });
+    open();
+
+    expect(
+      await screen.findByTestId('billing-courtesy-chip'),
+    ).toHaveTextContent(/^Cortesia$/);
+    expect(screen.queryByRole('status', { name: /cortesia/ })).toBeNull();
+  });
+
+  it('says all of it in English', async () => {
+    overwriteGetLocale(() => 'en');
+    underCourtesy({ until: '2027-06-30', endingNoticeSent: true });
+    billing = {
+      ...billing,
+      currentBill: bill({
+        standing: 'nothing-to-pay',
+        forgivenReason: 'waived',
+        canPay: false,
+      }),
+    };
+    open();
+
+    expect(
+      await screen.findByTestId('billing-courtesy-chip'),
+    ).toHaveTextContent('Courtesy until30/06/2027');
+    expect(
+      await screen.findByRole('status', {
+        name: 'The courtesy ends on 30/06/2027.',
+      }),
+    ).toHaveTextContent('Bills come back on 01/07/2027.');
+    expect(
+      await screen.findByText('No bill during the courtesy'),
+    ).toBeVisible();
+    expect(screen.getByTestId('bill-standing')).toHaveTextContent('Waived');
+  });
+
+  it('reads Dispensada on a waived Bill among the past ones, with its amount and no action', async () => {
+    pastPages = {
+      '': {
+        bills: [
+          bill({
+            month: '2026-03-01',
+            standing: 'nothing-to-pay',
+            forgivenReason: 'waived',
+            canPay: false,
+          }),
+        ],
+      },
+    };
+    open();
+
+    const grid = await screen.findByRole('grid', {
+      name: m.billing_past_title(),
+    });
+    const [, row] = within(grid).getAllByRole('row');
+    expect(row).toHaveTextContent(
+      'Março 2026Escala de voluntáriosR$ 99,00Dispensada',
+    );
+    expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
   });
 });

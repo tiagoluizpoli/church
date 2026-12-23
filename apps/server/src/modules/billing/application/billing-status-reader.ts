@@ -185,10 +185,12 @@ function standingOf({
 /** Only a Module that is on is locked or waits for its Lock; the earliest says it. */
 function lockOf({ modules }: LockOfInput): ChurchLock | null {
   const on = modules.map(({ module }) => module).filter(({ isOn }) => isOn);
+  // list-order: only the earliest Lock instant of one Church's Modules is taken
   const [since] = on
     .flatMap(({ lockedSince }) => (lockedSince ? [lockedSince] : []))
     .toSorted((left, right) => compareInstants({ left, right }));
   if (since) return { kind: 'locked', since };
+  // list-order: only the earliest waiting instant of one Church's Modules is taken
   const [until] = on
     .flatMap(({ lockWaiting }) => (lockWaiting ? [lockWaiting.latestAt] : []))
     .toSorted((left, right) => compareInstants({ left, right }));

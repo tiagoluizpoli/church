@@ -23,7 +23,8 @@ export { OUTBOX_MESSAGE_STATUS_OPTIONS } from '@lunalabs/notifications';
 export type OutboxMessageKind =
   | 'invitation.chained'
   | 'invitation.church-bootstrap'
-  | 'notification';
+  | 'notification'
+  | 'billing.transactional';
 
 /** A Church outbox row's common fields: its scope is the Church it was queued in. */
 type ChurchOutboxMessageBase = OutboxMessageBase<PreparedEmail> & {
@@ -81,10 +82,21 @@ export type NotificationOutboxMessage = PackageNotificationOutboxMessage<
   NotificationOutboxPayload
 > & { scopeId: ChurchId };
 
+/**
+ * A Billing Transactional email to an address that is no User's (ADR-0008),
+ * the Billing Profile's email. Billing queues it and reads its payload.
+ */
+export interface BillingTransactionalOutboxMessage
+  extends ChurchOutboxMessageBase {
+  kind: 'billing.transactional';
+  payload: Readonly<Record<string, unknown>>;
+}
+
 export type OutboxMessage =
   | ChainedInvitationOutboxMessage
   | ChurchBootstrapOutboxMessage
-  | NotificationOutboxMessage;
+  | NotificationOutboxMessage
+  | BillingTransactionalOutboxMessage;
 
 /** The package's outbox storage, with the Church's rows and transaction. */
 export type OutboxRepository = PackageOutboxRepository<

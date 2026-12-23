@@ -49,7 +49,7 @@ const BILLS_EXPECTED = {
   staleMembership: denied(403, 'FORBIDDEN'),
 } as const;
 
-/** The Active Church's Billing Profile (spec #1551, section 12). */
+/** The Active Church's Billing Profile, Bills and Faturamento (spec #1551, section 12). */
 export const billingRows = defineRowGroup<BillingTargets>({
   name: 'Billing',
   targets: async ({ seeded }) => ({ churchId: seeded.church.id }),
@@ -107,6 +107,22 @@ export const billingRows = defineRowGroup<BillingTargets>({
       route: '/api/v1/billing/standing',
       operationId: 'getBillingStanding',
       target: "the Active Church's overdue Bills and their Grace Period dates",
+      request: () => ({}),
+      expected: BILLS_EXPECTED,
+    },
+    {
+      method: 'GET',
+      route: '/api/v1/billing',
+      operationId: 'getBilling',
+      target: "the Active Church's current Bill, payment method and alerts",
+      request: () => ({}),
+      expected: BILLS_EXPECTED,
+    },
+    {
+      method: 'GET',
+      route: '/api/v1/billing/bills',
+      operationId: 'listBills',
+      target: "the Active Church's Bills before this month",
       request: () => ({}),
       expected: BILLS_EXPECTED,
     },

@@ -11,6 +11,7 @@ import { SWITCHABLE_MODULES } from './switchable-modules';
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { BillingProfileManager } from '@/modules/billing/application/billing-profile-manager';
+import { BillingReader } from '@/modules/billing/application/billing-reader';
 import { BillingStanding } from '@/modules/billing/application/billing-standing';
 import { NextBillPreviewer } from '@/modules/billing/application/next-bill-previewer';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
@@ -771,6 +772,15 @@ export function buildManagers({
       errorReporter,
       config,
     });
+  const billingReader =
+    overrides.billingReader ??
+    new BillingReader({
+      churchRepository,
+      billRepository,
+      memberCountRepository,
+      churchModuleRepository,
+      policy: config.billing,
+    });
   const billingProfileManager =
     overrides.billingProfileManager ??
     new BillingProfileManager({
@@ -884,6 +894,7 @@ export function buildManagers({
     ownershipTransferManager,
     churchModuleManager,
     nextBillPreviewer,
+    billingReader,
     moduleSwitchBilling,
     billingNotifications,
     billingProfileManager,

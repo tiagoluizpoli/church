@@ -103,6 +103,19 @@ export const bill = pgTable(
       mode: 'date',
     }),
     forgivenReason: text('forgiven_reason', { enum: BILL_FORGIVEN_REASONS }),
+    /** When the Owner and Finance were told it was issued (spec #1551 section 9). */
+    issuedToldAt: timestamp('issued_told_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /**
+     * When its "Bill issued" Transactional email was queued for the Billing
+     * Profile's email, or skipped as an Owner's or Finance member's.
+     */
+    issuedEmailedAt: timestamp('issued_emailed_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
   },
   (table) => [
     unique('bill_church_month_unique').on(table.churchId, table.month),

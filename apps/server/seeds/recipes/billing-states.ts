@@ -1,7 +1,17 @@
 import { appConfig } from '@church/app-config';
-import { churchModule, memberCount, organization, user } from '@church/db';
+import {
+  bill,
+  billedMonth,
+  billingProfile,
+  billLine,
+  churchModule,
+  memberCount,
+  organization,
+  user,
+} from '@church/db';
 import {
   addCalendarDays,
+  addCalendarMonths,
   type CalendarDay,
   firstOfMonth,
   now,
@@ -13,7 +23,10 @@ import {
 } from '@lunalabs/time';
 import { hashPassword } from 'better-auth/crypto';
 import { and, eq, inArray } from 'drizzle-orm';
-import { BILLING_STATES_BLUEPRINT } from '../blueprints/billing-states';
+import {
+  BILLING_STATES_BILLS,
+  BILLING_STATES_BLUEPRINT,
+} from '../blueprints/billing-states';
 import { SEED_PERSONA_PASSWORD } from '../blueprints/credentials';
 import {
   buildProvisionedChurch,
@@ -27,6 +40,7 @@ import type {
   SeedWriter,
 } from '../recipe';
 import type { SeededPersona } from './minimal-church';
+import { billDueDayOf } from '@/modules/billing/domain/services/bill/bill-due-day';
 import { MEMBER_RANGES } from '@/modules/billing/domain/services/pricing/member-range';
 import { earliestTurnOffOf } from '@/modules/billing/domain/services/trial/earliest-turn-off';
 import { trialDaysOf } from '@/modules/billing/domain/services/trial/trial-days';
@@ -61,6 +75,10 @@ async function purgeBillingStates({ db }: { db: SeedWriter }): Promise<void> {
   const blueprints = Object.values(BILLING_STATES_BLUEPRINT);
   const churchIds = blueprints.map(({ church }) => church.id);
   const userIds = blueprints.map(({ owner }) => owner.userId);
+  // A Bill outlives its Church (Q24): delete it by id, before its Church.
+  const billIds = Object.values(BILLING_STATES_BILLS).map(({ id }) => id);
+  await db.delete(billedMonth).where(inArray(billedMonth.billId, billIds));
+  await db.delete(bill).where(inArray(bill.id, billIds));
   await db.delete(organization).where(inArray(organization.id, churchIds));
   await db.delete(user).where(inArray(user.id, userIds));
 }
@@ -111,6 +129,108 @@ async function waitForMonthEnd({
     );
 }
 
+/** A fictional payer; the CNPJ is the documentation's example. */
+const SEED_PAYER = {
+  legalName: 'Igreja Fatura Ltda',
+  documentType: 'cnpj',
+  document: '11222333000181',
+  email: 'tesouraria@igreja-fatura.test',
+  street: 'Rua das Flores',
+  number: '120',
+  complement: null,
+  bairro: 'Centro',
+  city: 'Campinas',
+  uf: 'SP',
+  cep: '13010001',
+} as const;
+
+/** Volunteer Scheduling's launch price for 0–150 members, in reais. */
+const FIRST_RANGE_PRICE_REAIS = 50;
+
+interface IssueSeedBillInput {
+  db: SeedWriter;
+  key: keyof typeof BILLING_STATES_BILLS;
+  churchId: string;
+  churchName: string;
+  anchor: CalendarDay;
+}
+
+/**
+ * This month's Bill as `billing.issue-bills` writes it on a late issue, with its Billed-month
+ * row so the job doesn't issue another: one full month of Scheduling at R$ 50.
+ * The unpaid one with a payer gets its charge from `billing.create-charges`.
+ */
+async function issueSeedBill({
+  db,
+  key,
+  churchId,
+  churchName,
+  anchor,
+}: IssueSeedBillInput): Promise<void> {
+  const { id, status } = BILLING_STATES_BILLS[key];
+  const month = firstOfMonth({ day: anchor });
+  const lastDay = addCalendarDays({
+    day: addCalendarMonths({ day: month, months: 1 }),
+    days: -1,
+  });
+  // Issued on the base date, so its due day (9 days on) is never past on load.
+  const issuedAt = toDate({ instant: midnightOf(anchor) });
+  const hasPayer = key !== 'billNoPayer';
+  const totalCentavos = FIRST_RANGE_PRICE_REAIS * 100;
+  const payer = SEED_PAYER;
+  if (hasPayer) {
+    await db
+      .insert(billingProfile)
+      .values({ churchId, ...payer, savedAt: issuedAt });
+  }
+  await db.insert(bill).values({
+    id,
+    churchId,
+    month: toDateColumn({ day: month }),
+    issuedAt,
+    dueOn: toDateColumn({ day: billDueDayOf({ month, issuedOn: anchor }) }),
+    memberCount: 1,
+    memberRange: 1,
+    memberRangeFrom: 0,
+    memberRangeUpTo: MEMBER_RANGES[0]?.upTo ?? null,
+    totalCentavos,
+    churchName,
+    ...(hasPayer && {
+      payerLegalName: payer.legalName,
+      payerDocumentType: payer.documentType,
+      payerDocument: payer.document,
+      payerEmail: payer.email,
+      payerStreet: payer.street,
+      payerNumber: payer.number,
+      payerBairro: payer.bairro,
+      payerCity: payer.city,
+      payerUf: payer.uf,
+      payerCep: payer.cep,
+    }),
+    status,
+    ...(status === 'paid' && {
+      paidOn: toDateColumn({ day: anchor }),
+      paidLearntAt: toDate({ instant: midnightOf(anchor) }),
+    }),
+  });
+  await db.insert(billLine).values({
+    billId: id,
+    module: 'scheduling',
+    kind: 'full',
+    firstDay: toDateColumn({ day: month }),
+    lastDay: toDateColumn({ day: lastDay }),
+    days: Number(lastDay.slice(8)),
+    unitPriceReais: FIRST_RANGE_PRICE_REAIS,
+    amountCentavos: totalCentavos,
+  });
+  await db.insert(billedMonth).values({
+    churchId,
+    month: toDateColumn({ day: month }),
+    billId: id,
+    settledAt: issuedAt,
+  });
+}
+
 export function createBillingStatesRecipe({
   anchor: requestedAnchor,
 }: CreateBillingStatesRecipeInput): SeedRecipe<BillingStatesRecipeResult> {
@@ -130,6 +250,9 @@ export function createBillingStatesRecipe({
         costingMoney: usedStart,
         turningOffAtMonthEnd: usedStart,
         nearNextRange: anchor,
+        billUnpaid: usedStart,
+        billPaid: usedStart,
+        billNoPayer: usedStart,
       };
 
       await purgeBillingStates({ db });
@@ -184,6 +307,18 @@ export function createBillingStatesRecipe({
         highestCount: Math.ceil(firstUpTo * rangeApproachingRatio),
         countedAt: toDate({ instant: midnightOf(anchor) }),
       });
+
+      for (const key of Object.keys(BILLING_STATES_BILLS) as Array<
+        keyof typeof BILLING_STATES_BILLS
+      >) {
+        await issueSeedBill({
+          db,
+          key,
+          churchId: churches[key].church.id,
+          churchName: BILLING_STATES_BLUEPRINT[key].church.name,
+          anchor,
+        });
+      }
 
       return { churches };
     },

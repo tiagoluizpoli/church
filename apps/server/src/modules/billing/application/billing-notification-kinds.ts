@@ -1,5 +1,7 @@
 import {
+  type BillIssuedDeliveryFacts,
   type BillingNotificationRequestDataOf,
+  billIssuedNotificationDataSchema,
   billingNotificationDeliveryFactsSchemas,
   billingNotificationRequestDataSchemas,
   type MemberRangeApproachingDeliveryFacts,
@@ -8,33 +10,70 @@ import {
   memberRangeApproachingNotificationDataSchema,
   memberRangeCrossedNotificationDataSchema,
   moduleTurnedOffNotificationDataSchema,
+  type PaymentAttemptFailedDeliveryFacts,
+  type PaymentConfirmedDeliveryFacts,
   type PriceChangeDeliveryFacts,
+  paymentAttemptFailedNotificationDataSchema,
+  paymentConfirmedNotificationDataSchema,
   priceChangeNotificationDataSchema,
   type TermsVersionDeliveryFacts,
   type TrialEndingDeliveryFacts,
   termsVersionNotificationDataSchema,
   trialEndingNotificationDataSchema,
 } from '../domain/billing-notification-kinds';
+import {
+  BILLING_TRANSACTIONAL_KIND,
+  billingTransactionalPayloadSchema,
+} from '../domain/billing-transactional-email';
 import type {
   BillingNotificationKindsDependencies,
   ChurchNameOfInput,
   IBillingNotificationKinds,
+  TransactionalEmail,
+  TransactionalEmailOfInput,
 } from '../domain/contracts/application/billing-notification-kinds';
 import { withQueuedIdentity } from '@/modules/core/application/queued-church-identity';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
-import type { NotificationKindHandler } from '@/modules/core/domain/contracts/application/notification-kind-registry';
+import type {
+  EmailMessageHandler,
+  NotificationKindHandler,
+} from '@/modules/core/domain/contracts/application/notification-kind-registry';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { EmailPreparer } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import type {
+  BillingTransactionalOutboxMessage,
+  OutboxMessage,
+} from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
+import { recipientLocale } from '@/modules/core/domain/services/notifications/recipient-locale';
+import { webLink } from '@/modules/core/domain/services/notifications/web-link';
+
+/** Faturamento in the web app. */
+const BILLING_PATH = '/app/billing';
 
 /**
- * Billing's notification kinds (spec #1550, section 8). None answers "is this
- * still wanted?": every billing kind is sent whatever a Module's state. They
- * link nowhere: Finance can't open Módulos.
+ * Billing's notification kinds (spec #1550, section 8, and #1551, section 9),
+ * and its Transactional emails to the Billing Profile's email. None answers "is this
+ * still wanted?": every billing kind is sent whatever a Module's state. The
+ * Module and Terms kinds link nowhere: Finance can't open Módulos. The money
+ * kinds open Faturamento, which the Owner and Finance can.
  */
 export class BillingNotificationKinds implements IBillingNotificationKinds {
   private readonly churchRepository: ChurchRepository;
+  private readonly emailPreparer: EmailPreparer;
+  /** Faturamento, where the Owner and Finance pay: their money emails' button. */
+  private readonly billingUrl: string;
+  private readonly defaultLocale: BillingNotificationKindsDependencies['defaultLocale'];
 
-  constructor({ churchRepository }: BillingNotificationKindsDependencies) {
+  constructor({
+    churchRepository,
+    emailPreparer,
+    defaultLocale,
+    webBaseUrl,
+  }: BillingNotificationKindsDependencies) {
     this.churchRepository = churchRepository;
+    this.emailPreparer = emailPreparer;
+    this.defaultLocale = defaultLocale;
+    this.billingUrl = webLink({ baseUrl: webBaseUrl, path: BILLING_PATH });
   }
 
   notificationKinds(): NotificationKindHandler<ChurchRecipient>[] {
@@ -222,6 +261,89 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
+    // Money events (spec #1551 section 9): to the Owner and Finance, never Admins.
+    const billIssued: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'bill_issued'>,
+      BillIssuedDeliveryFacts
+    > = {
+      kind: 'bill_issued',
+      dataSchema: billingNotificationRequestDataSchemas.bill_issued,
+      factsSchema: billingNotificationDeliveryFactsSchemas.bill_issued,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.bill-issued',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        toBillingEmail: false,
+        amountCentavos: data.amountCentavos,
+        month: data.month,
+        dueOn: data.dueOn,
+        link: data.link,
+        actionUrl: this.billingUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'bill_issued',
+        data: billIssuedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    // Bell only to members; the Billing Profile's email gets its Transactional email.
+    const paymentConfirmed: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'payment_confirmed'>,
+      PaymentConfirmedDeliveryFacts
+    > = {
+      kind: 'payment_confirmed',
+      dataSchema: billingNotificationRequestDataSchemas.payment_confirmed,
+      factsSchema: billingNotificationDeliveryFactsSchemas.payment_confirmed,
+      loadFacts: async ({ data }) => ({ status: 'loaded', facts: data }),
+      inbox: ({ data }) => ({
+        kind: 'payment_confirmed',
+        data: paymentConfirmedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const paymentAttemptFailed: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'payment_attempt_failed'>,
+      PaymentAttemptFailedDeliveryFacts
+    > = {
+      kind: 'payment_attempt_failed',
+      dataSchema: billingNotificationRequestDataSchemas.payment_attempt_failed,
+      factsSchema:
+        billingNotificationDeliveryFactsSchemas.payment_attempt_failed,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.payment-attempt-failed',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        toBillingEmail: false,
+        amountCentavos: data.amountCentavos,
+        attemptedOn: data.attemptedOn,
+        nextAttemptOn: data.nextAttemptOn,
+        actionUrl: this.billingUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'payment_attempt_failed',
+        data: paymentAttemptFailedNotificationDataSchema.parse(data),
+      }),
+    };
+
     return [
       trialEnding,
       moduleTurnedOff,
@@ -229,7 +351,88 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       rangeCrossed,
       priceChange,
       termsVersion,
+      billIssued,
+      paymentConfirmed,
+      paymentAttemptFailed,
     ];
+  }
+
+  emailMessageKinds(): EmailMessageHandler<OutboxMessage>[] {
+    // Rendered once, in the Church's language, from the facts frozen when queued.
+    const transactional: EmailMessageHandler<BillingTransactionalOutboxMessage> =
+      {
+        kind: BILLING_TRANSACTIONAL_KIND,
+        load: async ({ message }) => {
+          const parsed = billingTransactionalPayloadSchema.safeParse(
+            message.payload,
+          );
+          if (!parsed.success) {
+            return { status: 'refused', reason: 'Unreadable billing email' };
+          }
+          const payload = parsed.data;
+          return {
+            status: 'ready',
+            prepare: async () => {
+              const churchName = await this.churchNameOf({
+                churchId: message.scopeId,
+              });
+              return {
+                status: 'prepared',
+                email: this.emailPreparer.prepare({
+                  payload: this.transactionalEmailOf({ payload, churchName }),
+                  locale: recipientLocale({
+                    recipient: { email: payload.to },
+                    defaultLocale: this.defaultLocale,
+                  }),
+                }),
+              };
+            },
+          };
+        },
+      };
+    return [transactional] as EmailMessageHandler<OutboxMessage>[];
+  }
+
+  /** The Transactional email's payload: no first name, the billing email's footer. */
+  private transactionalEmailOf({
+    payload,
+    churchName,
+  }: TransactionalEmailOfInput): TransactionalEmail {
+    const base = {
+      to: payload.to,
+      churchName,
+      churchLogoUrl: payload.churchLogoUrl,
+      churchAccent: payload.churchAccent,
+      recipientFirstName: '',
+      toBillingEmail: true,
+      amountCentavos: payload.amountCentavos,
+    };
+    switch (payload.notice) {
+      case 'bill-issued':
+        return {
+          ...base,
+          kind: 'billing.bill-issued',
+          month: payload.month,
+          dueOn: payload.dueOn,
+          link: payload.link,
+          actionUrl: payload.paymentUrl,
+        };
+      case 'payment-confirmed':
+        return {
+          ...base,
+          kind: 'billing.payment-confirmed',
+          month: payload.month,
+          paidOn: payload.paidOn,
+        };
+      case 'payment-attempt-failed':
+        return {
+          ...base,
+          kind: 'billing.payment-attempt-failed',
+          attemptedOn: payload.attemptedOn,
+          nextAttemptOn: payload.nextAttemptOn,
+          actionUrl: payload.paymentUrl,
+        };
+    }
   }
 
   /** The Church's name, read at delivery. */

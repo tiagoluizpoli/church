@@ -4,6 +4,7 @@ import type {
 } from './build-repositories.types';
 import { inboxKinds } from './notification-kinds';
 import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
+import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
 import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
@@ -226,6 +227,9 @@ export function buildRepositories({
     new DrizzleProviderCleanUpRepository({ db: database });
   const graceRepository =
     overrides.graceRepository ?? new DrizzleGraceRepository({ db: database });
+  const billNoticeRepository =
+    overrides.billNoticeRepository ??
+    new DrizzleBillNoticeRepository({ db: database });
   const churchLegalDetailsRepository =
     overrides.churchLegalDetailsRepository ??
     new DrizzleChurchLegalDetailsRepository({ db: database });
@@ -311,6 +315,7 @@ export function buildRepositories({
     paymentHintRepository,
     providerCleanUpRepository,
     graceRepository,
+    billNoticeRepository,
     churchLegalDetailsRepository,
     unitOfWork,
   };

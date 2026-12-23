@@ -1,4 +1,5 @@
 import type {
+  AsaasBillingProvider,
   BillingProviderChoice,
   BillingProviderSelectionInput,
   BuildFakePaymentProviderInput,
@@ -6,6 +7,9 @@ import type {
 } from './billing-provider.types';
 import type { FakePaymentPolicy } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import { AsaasClient } from '@/modules/billing/infrastructure/services/asaas-client';
+import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
+import { AsaasPaymentProvider } from '@/modules/billing/infrastructure/services/asaas-payment-provider';
 import { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
 
 /** Asaas's minimum charge, R$ 5,00, so the fake answers as Asaas will (ticket 11 confirms it). */
@@ -66,6 +70,11 @@ export function buildFakePaymentProvider({
   });
 }
 
+/** Our Asaas REST client, on the sandbox only; the operator's webhook registration uses it too. */
+export function buildAsaasClient({ apiKey }: AsaasBillingProvider): AsaasApi {
+  return new AsaasClient({ apiKey });
+}
+
 /** The payment seam for the choice; null when billing is off. */
 export function buildPaymentProvider({
   choice,
@@ -73,6 +82,8 @@ export function buildPaymentProvider({
 }: BuildPaymentProviderInput): PaymentProvider | null {
   if (choice.provider === 'off') return null;
   if (choice.provider === 'fake') return buildFakePaymentProvider({ database });
-  // The Asaas client and adapter are ticket 5 (#1788); until then nothing can run it.
-  throw new Error('BILLING_PROVIDER=asaas has no adapter yet (#1788).');
+  return new AsaasPaymentProvider({
+    client: buildAsaasClient(choice),
+    webhookToken: choice.webhookToken,
+  });
 }

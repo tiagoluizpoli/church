@@ -18,15 +18,18 @@ import {
   type ProvisionChurchResult,
   provisionChurch,
 } from './provision-church';
+import { registerPaymentWebhook } from './register-payment-webhook';
 import { setPrice } from './set-price';
 import { SIMULATED_PAYMENT_EVENTS, simulatePayment } from './simulate-payment';
 import {
+  buildAsaasClient,
   buildFakePaymentProvider,
   selectBillingProvider,
 } from '@/main/di/billing-provider';
 import type { BillingProviderSetting } from '@/main/di/billing-provider.types';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
 import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
+import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 
@@ -40,6 +43,7 @@ const USAGE = [
   '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant>',
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant>',
   `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}>`,
+  '  operator register-payment-webhook --environment <env> --base-url <https server address> --alert-email <email>',
 ].join('\n');
 
 export interface RunOperatorCommandInput {
@@ -51,6 +55,8 @@ export interface RunOperatorCommandInput {
   billing: IBillingAnnouncements;
   /** The BILLING_PROVIDER this process runs with; simulate-payment needs the fake. Unset is not the fake. */
   paymentProvider?: OperatorPaymentProvider;
+  /** Set only when BILLING_PROVIDER=asaas; unset refuses register-payment-webhook. */
+  asaas?: OperatorAsaas;
 }
 
 export type OperatorPaymentProvider =
@@ -64,6 +70,12 @@ export interface OperatorPaymentProviderWithoutFake {
 export interface OperatorPaymentProviderFake {
   provider: 'fake';
   fake: FakePaymentProvider;
+}
+
+/** BILLING_PROVIDER=asaas with its secrets: register-payment-webhook needs it. */
+export interface OperatorAsaas {
+  client: AsaasApi;
+  webhookToken: string;
 }
 
 interface ParseFlagsInput {
@@ -126,6 +138,7 @@ export async function runOperatorCommand({
   connected,
   billing,
   paymentProvider,
+  asaas,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
   const [command, ...rest] = argv;
   const flags = parseFlags({ argv: rest });
@@ -213,6 +226,29 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'register-payment-webhook') {
+    const [requested, baseUrl, alertEmail] = requireFlags({
+      flags,
+      names: ['environment', 'base-url', 'alert-email'],
+    }) as [string, string, string];
+    assertTarget({ requested, connected });
+    if (!asaas) {
+      throw new Error(
+        'register-payment-webhook runs only with BILLING_PROVIDER=asaas and its secrets.',
+      );
+    }
+    const webhook = await registerPaymentWebhook({
+      client: asaas.client,
+      webhookToken: asaas.webhookToken,
+      baseUrl,
+      alertEmail,
+    });
+    console.log(
+      `Payment webhook ${webhook.id} registered for ${webhook.url} (${webhook.sendType}).`,
+    );
+    return undefined;
+  }
+
   throw new Error(`Unknown command "${command ?? ''}".\n${USAGE}`);
 }
 
@@ -270,6 +306,24 @@ if (import.meta.main) {
         ? { provider, fake: buildFakePaymentProvider({ database: db }) }
         : { provider };
   }
+  let asaas: OperatorAsaas | undefined;
+  if (argv[0] === 'register-payment-webhook') {
+    const choice = selectBillingProvider({
+      setting: env.BILLING_PROVIDER,
+      environment: env.CHURCH_ENVIRONMENT,
+      asaas: {
+        apiKey: env.ASAAS_API_KEY,
+        webhookToken: env.ASAAS_WEBHOOK_TOKEN,
+      },
+    });
+    asaas =
+      choice.provider === 'asaas'
+        ? {
+            client: buildAsaasClient(choice),
+            webhookToken: choice.webhookToken,
+          }
+        : undefined;
+  }
   db.execute<{ database: string; role: string }>(
     sql.raw(CONNECTED_IDENTITY_QUERY),
   )
@@ -284,6 +338,7 @@ if (import.meta.main) {
           role: identity?.role ?? '',
         },
         paymentProvider,
+        asaas,
       }),
     )
     .then(() => process.exit(0))

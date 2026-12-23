@@ -4,6 +4,10 @@ import {
   buildPaymentProvider,
   selectBillingProvider,
 } from '@/main/di/billing-provider';
+import {
+  ASAAS_MINIMUM_CHARGE_CENTS,
+  AsaasPaymentProvider,
+} from '@/modules/billing/infrastructure/services/asaas-payment-provider';
 import { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
 
 // Not real secrets: the selection only checks that they are present.
@@ -129,12 +133,12 @@ describe('buildPaymentProvider', () => {
     expect(provider?.minimumChargeCents()).toBe(500);
   });
 
-  it('refuses asaas until its adapter exists (#1788)', () => {
-    expect(() =>
-      buildPaymentProvider({
-        choice: { provider: 'asaas', ...KEYS },
-        database: db,
-      }),
-    ).toThrow('BILLING_PROVIDER=asaas has no adapter yet (#1788).');
+  it('builds the Asaas adapter, answering its provisional minimum (N1)', () => {
+    const provider = buildPaymentProvider({
+      choice: { provider: 'asaas', ...KEYS },
+      database: db,
+    });
+    expect(provider).toBeInstanceOf(AsaasPaymentProvider);
+    expect(provider?.minimumChargeCents()).toBe(ASAAS_MINIMUM_CHARGE_CENTS);
   });
 });

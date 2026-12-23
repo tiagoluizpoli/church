@@ -2,6 +2,7 @@ import type { BuildControllersInput } from './build-controllers.types';
 import { inboxKinds } from './notification-kinds';
 import { permissionCatalog } from './permission-catalog';
 import { BillPaymentController } from '@/modules/billing/api/controllers/bill-payment-controller';
+import { BillingController } from '@/modules/billing/api/controllers/billing-controller';
 import { BillingProfileController } from '@/modules/billing/api/controllers/billing-profile-controller';
 import { NextBillController } from '@/modules/billing/api/controllers/next-bill-controller';
 import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
@@ -86,6 +87,7 @@ export function buildControllers({
     ownershipTransferManager,
     churchModuleManager,
     nextBillPreviewer,
+    billingReader,
     billingProfileManager,
     ministryMembershipManager,
   },
@@ -145,6 +147,12 @@ export function buildControllers({
     }),
     new NextBillController({
       nextBillPreviewer,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new BillingController({
+      billingReader,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

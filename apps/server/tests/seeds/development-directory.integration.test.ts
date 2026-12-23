@@ -5,6 +5,8 @@ import {
   actuallyServes,
   assignment,
   availabilityCheck,
+  bill,
+  billedMonth,
   church,
   churchAddress,
   churchContact,
@@ -329,6 +331,16 @@ describe('development seed recipe', () => {
     // Each statement is one sequential round trip: 5,603 of them took 168 s
     // against the shared Postgres at ~26 ms, past this file's 120 s hook.
     expect(loadStatements).toBeLessThanOrEqual(SEED_STATEMENT_BUDGET);
+  });
+
+  it('issues no Bill: the billing-states recipe holds the Bills (spec #1551)', async () => {
+    const [bills] = await testDb.select({ value: count() }).from(bill);
+    const [months] = await testDb.select({ value: count() }).from(billedMonth);
+
+    expect({ bills: bills?.value, months: months?.value }).toEqual({
+      bills: 0,
+      months: 0,
+    });
   });
 
   it('provisions the primary Church in America/Sao_Paulo and a second Church', async () => {

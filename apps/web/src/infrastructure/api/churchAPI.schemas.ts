@@ -6069,6 +6069,306 @@ export type PreviewNextBill503 = {
   message: string;
 };
 
+export type GetBilling200CurrentBillStanding = typeof GetBilling200CurrentBillStanding[keyof typeof GetBilling200CurrentBillStanding];
+
+
+export const GetBilling200CurrentBillStanding = {
+  open: 'open',
+  overdue: 'overdue',
+  paid: 'paid',
+  'nothing-to-pay': 'nothing-to-pay',
+  'no-payer': 'no-payer',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GetBilling200CurrentBillForgivenReason = typeof GetBilling200CurrentBillForgivenReason[keyof typeof GetBilling200CurrentBillForgivenReason] | null;
+
+
+export const GetBilling200CurrentBillForgivenReason = {
+  below_minimum: 'below_minimum',
+  waived: 'waived',
+} as const;
+
+export type GetBilling200CurrentBillLinesItemKind = typeof GetBilling200CurrentBillLinesItemKind[keyof typeof GetBilling200CurrentBillLinesItemKind];
+
+
+export const GetBilling200CurrentBillLinesItemKind = {
+  full: 'full',
+  'pro-rated': 'pro-rated',
+} as const;
+
+export type GetBilling200CurrentBillLinesItem = {
+  module: string;
+  kind: GetBilling200CurrentBillLinesItemKind;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  firstDay: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  lastDay: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  days: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  unitPriceReais: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  amountCentavos: number;
+};
+
+/**
+ * @nullable
+ */
+export type GetBilling200CurrentBill = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  month: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  issuedAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  dueOn: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  totalCentavos: number;
+  standing: GetBilling200CurrentBillStanding;
+  /** @nullable */
+  forgivenReason: GetBilling200CurrentBillForgivenReason;
+  canPay: boolean;
+  lines: GetBilling200CurrentBillLinesItem[];
+} | null;
+
+export type GetBilling200PaymentMethod = typeof GetBilling200PaymentMethod[keyof typeof GetBilling200PaymentMethod];
+
+
+export const GetBilling200PaymentMethod = {
+  'pix-or-boleto-monthly': 'pix-or-boleto-monthly',
+} as const;
+
+export type GetBilling200AlertsItem = {
+  kind: 'approaching';
+  nextRange: {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  from: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  upTo: number | null;
+};
+} | {
+  kind: 'crossed';
+  memberRange: {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  from: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  upTo: number | null;
+};
+  previousRange: {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  from: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  upTo: number | null;
+};
+};
+
+export type GetBilling200 = {
+  /** @nullable */
+  currentBill: GetBilling200CurrentBill;
+  paymentMethod: GetBilling200PaymentMethod;
+  alerts: GetBilling200AlertsItem[];
+};
+
+export type GetBilling401 = {
+  error: string;
+  message: string;
+};
+
+export type GetBilling403 = {
+  error: string;
+  message: string;
+};
+
+export type GetBilling409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetBilling503Error = typeof GetBilling503Error[keyof typeof GetBilling503Error];
+
+
+export const GetBilling503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetBilling503 = {
+  error: GetBilling503Error;
+  message: string;
+};
+
+export type ListBillsParams = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  cursor?: string;
+  /**
+   * @minimum 1
+   * @maximum 48
+   */
+  limit?: number;
+};
+
+export type ListBills200BillsItemStanding = typeof ListBills200BillsItemStanding[keyof typeof ListBills200BillsItemStanding];
+
+
+export const ListBills200BillsItemStanding = {
+  open: 'open',
+  overdue: 'overdue',
+  paid: 'paid',
+  'nothing-to-pay': 'nothing-to-pay',
+  'no-payer': 'no-payer',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ListBills200BillsItemForgivenReason = typeof ListBills200BillsItemForgivenReason[keyof typeof ListBills200BillsItemForgivenReason] | null;
+
+
+export const ListBills200BillsItemForgivenReason = {
+  below_minimum: 'below_minimum',
+  waived: 'waived',
+} as const;
+
+export type ListBills200BillsItemLinesItemKind = typeof ListBills200BillsItemLinesItemKind[keyof typeof ListBills200BillsItemLinesItemKind];
+
+
+export const ListBills200BillsItemLinesItemKind = {
+  full: 'full',
+  'pro-rated': 'pro-rated',
+} as const;
+
+export type ListBills200BillsItemLinesItem = {
+  module: string;
+  kind: ListBills200BillsItemLinesItemKind;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  firstDay: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  lastDay: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  days: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  unitPriceReais: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  amountCentavos: number;
+};
+
+export type ListBills200BillsItem = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  month: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  issuedAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  dueOn: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  totalCentavos: number;
+  standing: ListBills200BillsItemStanding;
+  /** @nullable */
+  forgivenReason: ListBills200BillsItemForgivenReason;
+  canPay: boolean;
+  lines: ListBills200BillsItemLinesItem[];
+};
+
+export type ListBills200 = {
+  bills: ListBills200BillsItem[];
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  nextCursor?: string;
+};
+
+export type ListBills401 = {
+  error: string;
+  message: string;
+};
+
+export type ListBills403 = {
+  error: string;
+  message: string;
+};
+
+export type ListBills409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListBills422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type ListBills503Error = typeof ListBills503Error[keyof typeof ListBills503Error];
+
+
+export const ListBills503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type ListBills503 = {
+  error: ListBills503Error;
+  message: string;
+};
+
 export type GetBillPayment200Pix = {
   copyPaste: string;
   qrImagePngBase64: string;

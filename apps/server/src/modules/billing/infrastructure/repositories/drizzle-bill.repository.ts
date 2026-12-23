@@ -1,10 +1,20 @@
-import { bill, billedMonth, billLine, church, organization } from '@church/db';
-import { fromDateColumn, toDate, toDateColumn } from '@lunalabs/time';
-import { and, asc, eq, gt, isNull, sql } from 'drizzle-orm';
+import {
+  bill,
+  billedMonth,
+  billLine,
+  charge,
+  church,
+  organization,
+} from '@church/db';
+import { fromDate, fromDateColumn, toDate, toDateColumn } from '@lunalabs/time';
+import { and, asc, desc, eq, gt, inArray, isNull, lt, sql } from 'drizzle-orm';
 import type {
   AttachPayerInput,
   BillRepository,
+  ChurchBillSummary,
   FindBilledMonthInput,
+  FindChurchBillOfMonthInput,
+  ListChurchBillsInput,
   ListChurchesToBillInput,
   SaveBilledMonthInput,
 } from '../../domain/contracts/infrastructure/bill.repository';
@@ -13,6 +23,7 @@ import type {
   BillPayerColumns,
   DrizzleBillRepositoryInput,
   PayerColumnsOfInput,
+  ReadChurchBillsInput,
 } from './drizzle-bill.repository.types';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
@@ -185,5 +196,103 @@ export class DrizzleBillRepository implements BillRepository {
       )
       .returning({ id: bill.id });
     return attached.length;
+  }
+
+  async findChurchBillOfMonth({
+    churchId,
+    month,
+  }: FindChurchBillOfMonthInput): Promise<ChurchBillSummary | null> {
+    const [found] = await this.readChurchBills({
+      where: and(
+        eq(bill.churchId, churchId),
+        eq(bill.month, toDateColumn({ day: month })),
+      ),
+      limit: 1,
+    });
+    return found ?? null;
+  }
+
+  async listChurchBills({
+    churchId,
+    before,
+    limit,
+  }: ListChurchBillsInput): Promise<ChurchBillSummary[]> {
+    return this.readChurchBills({
+      where: and(
+        eq(bill.churchId, churchId),
+        lt(bill.month, toDateColumn({ day: before })),
+      ),
+      limit,
+    });
+  }
+
+  /** Bills latest month first (unique per Church), with their lines. */
+  private async readChurchBills({
+    where,
+    limit,
+  }: ReadChurchBillsInput): Promise<ChurchBillSummary[]> {
+    const rows = await this.db
+      .select({
+        id: bill.id,
+        month: bill.month,
+        issuedAt: bill.issuedAt,
+        dueOn: bill.dueOn,
+        totalCentavos: bill.totalCentavos,
+        status: bill.status,
+        forgivenReason: bill.forgivenReason,
+        payerLegalName: bill.payerLegalName,
+        payableChargeId: charge.id,
+      })
+      .from(bill)
+      // At most one payable charge per Bill (partial unique index): no row repeats.
+      .leftJoin(
+        charge,
+        and(eq(charge.billId, bill.id), eq(charge.state, 'payable')),
+      )
+      .where(where)
+      .orderBy(desc(bill.month), asc(bill.id))
+      .limit(limit);
+    if (rows.length === 0) return [];
+    const lines = await this.db
+      .select({
+        billId: billLine.billId,
+        module: billLine.module,
+        kind: billLine.kind,
+        firstDay: billLine.firstDay,
+        lastDay: billLine.lastDay,
+        days: billLine.days,
+        unitPriceReais: billLine.unitPriceReais,
+        amountCentavos: billLine.amountCentavos,
+      })
+      .from(billLine)
+      .where(
+        inArray(
+          billLine.billId,
+          rows.map(({ id }) => id),
+        ),
+      )
+      .orderBy(asc(billLine.firstDay), asc(billLine.module), asc(billLine.id));
+    return rows.map((row) => ({
+      id: row.id,
+      month: fromDateColumn({ date: row.month }),
+      issuedAt: fromDate({ date: row.issuedAt }),
+      dueOn: fromDateColumn({ date: row.dueOn }),
+      totalCentavos: row.totalCentavos,
+      status: row.status,
+      forgivenReason: row.forgivenReason,
+      hasPayer: row.payerLegalName !== null,
+      hasPayableCharge: row.payableChargeId !== null,
+      lines: lines
+        .filter(({ billId }) => billId === row.id)
+        .map((line) => ({
+          module: line.module,
+          kind: line.kind,
+          firstDay: fromDateColumn({ date: line.firstDay }),
+          lastDay: fromDateColumn({ date: line.lastDay }),
+          days: line.days,
+          unitPriceReais: line.unitPriceReais,
+          amountCentavos: line.amountCentavos,
+        })),
+    }));
   }
 }

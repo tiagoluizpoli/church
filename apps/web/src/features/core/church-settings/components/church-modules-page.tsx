@@ -593,6 +593,7 @@ export function ChurchModulesPage({
   onChanges,
   proRated,
   billPanel,
+  billingAlert,
   renderRange,
   onModulesChanged,
 }: ChurchModulesPageProps) {
@@ -614,6 +615,7 @@ export function ChurchModulesPage({
         autoFocusTitle
         aside={data ? renderRange(data) : null}
       />
+      {billingAlert}
       {/* Placed by order: the list and the Bill side by side, what is always included below the list. */}
       <div
         className={

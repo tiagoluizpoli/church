@@ -38,8 +38,15 @@ export interface WithoutNameInput {
   entry: NamedPerson;
   /** What a deleted person's name reads as. */
   deletedName: string;
-  /** Their account's name: a nested name field is replaced only where it holds this. */
-  name: string;
+}
+
+export interface NamedListEntriesInput {
+  /** The list field, such as `ministryOffers`. */
+  listPath: string;
+  /** The name field of each of its items. */
+  field: string;
+  /** Whose name each item shows, in the list's order; null for nobody's. */
+  userIds: readonly (string | null)[];
 }
 
 export interface NamedPeopleWithoutInput {

@@ -41,6 +41,8 @@ export interface SinkDeliverInput<TRecipient, TAddress, TContent> {
   address: TAddress;
   /** Stable for every attempt of one delivery: the sink's idempotency key. */
   deliveryId: string;
+  /** The transport row's current claim: a sink's write under a lost claim does nothing. */
+  claimToken: string;
   /** Renders the content; a sink that already froze it for this delivery reuses that instead. */
   render: () => TContent;
 }
@@ -74,6 +76,8 @@ export interface NotifierSendInput<TRecipient, TKind extends string, TData> {
   data: TData;
   /** Derived from the transport row, so a whole-row retry reuses it. */
   deliveryId: string;
+  /** The transport row's current claim, passed on to every sink. */
+  claimToken: string;
   /** Sinks an earlier attempt of this delivery already settled; not attempted again. */
   settledSinks?: readonly string[];
 }

@@ -29,6 +29,7 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 export class DbMinistryManager implements IMinistryManager {
   private readonly ministryRepo: MinistryRepository;
   private readonly invitationRepo: MinistryInvitationRepository;
+  private readonly churchAccessRepository: DbMinistryManagerDependencies['churchAccessRepository'];
   private readonly unitOfWork: UnitOfWork;
   private readonly sectorRepo: SectorRepository;
   private readonly roleRepo: RoleRepository;
@@ -37,6 +38,7 @@ export class DbMinistryManager implements IMinistryManager {
   constructor({
     ministryRepo,
     invitationRepo,
+    churchAccessRepository,
     unitOfWork,
     sectorRepo,
     roleRepo,
@@ -44,6 +46,7 @@ export class DbMinistryManager implements IMinistryManager {
   }: DbMinistryManagerDependencies) {
     this.ministryRepo = ministryRepo;
     this.invitationRepo = invitationRepo;
+    this.churchAccessRepository = churchAccessRepository;
     this.unitOfWork = unitOfWork;
     this.sectorRepo = sectorRepo;
     this.roleRepo = roleRepo;
@@ -147,6 +150,9 @@ export class DbMinistryManager implements IMinistryManager {
     callerId,
   }: ArchiveMinistryInput): Promise<void> {
     await this.unitOfWork.run(async (tx) => {
+      // The Church first, as Account deletion takes it: revoking writes the
+      // caller's User ID, which waits on a deletion's lock on that User.
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
       // The update lock waits for in-flight new-use writes (share locks) and
       // makes later ones see the archive, so the check below cannot go stale.
       const ministry = await this.ministryRepo.lockActive({

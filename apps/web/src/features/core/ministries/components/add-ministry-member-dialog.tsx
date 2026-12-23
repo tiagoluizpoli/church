@@ -48,7 +48,8 @@ function firstName(name: string): string {
 function Initials({ name, photoUrl }: InitialsProps) {
   return (
     <Avatar aria-hidden="true" className="size-9">
-      {photoUrl ? <AvatarImage src={photoUrl} alt="" /> : null}
+      {/* Always mounted, so a photo that goes brings the initials back. */}
+      <AvatarImage src={photoUrl ?? undefined} alt="" />
       <AvatarFallback className="font-medium text-xs">
         {formatVolunteerInitials({ volunteerName: name })}
       </AvatarFallback>

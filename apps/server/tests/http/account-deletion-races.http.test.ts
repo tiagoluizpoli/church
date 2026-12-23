@@ -13,6 +13,7 @@ import {
   user,
 } from '@church/db';
 import { env } from '@church/env/server';
+import type { PutObjectInput } from '@lunalabs/file-storage';
 import {
   addMilliseconds,
   parseCalendarDay,
@@ -23,6 +24,7 @@ import {
 } from '@lunalabs/time';
 import { and, asc, eq, ne, sql } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
+import sharp from 'sharp';
 import {
   afterAll,
   afterEach,
@@ -31,9 +33,11 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { churchLogoPrefix } from '@/modules/core/domain/church-logo';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildChurchInvitation } from '@/seeds/builders/invitation';
 import {
@@ -67,10 +71,14 @@ import {
   startAccountDeletionApp,
 } from '@/tests/test-support/account-deletion-app';
 import {
+  connect,
   raceOnChurchLock,
   raceOnLock,
+  waitForWaiters,
 } from '@/tests/test-support/church-lock-holder';
 import { churchesWithoutOneOwner } from '@/tests/test-support/churches-without-one-owner';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
+import { multipartFile } from '@/tests/test-support/multipart';
 
 /**
  * The races of spec #1545 (Testing Decisions): two real connections, one held
@@ -87,10 +95,42 @@ const DAY_MS = 24 * HOUR_MS;
 
 type Reply = LightMyRequestResponse;
 
+/** The in-memory store, whose next put can be held at its start. */
+class PausableObjectStorage extends InMemoryObjectStorage {
+  private held: { reached: () => void; release: Promise<void> } | null = null;
+
+  /** Holds the next put before it stores; `reached` settles once it waits. */
+  holdNextPut(): { reached: Promise<void>; release: () => void } {
+    let reached = () => {};
+    let release = () => {};
+    const reachedPromise = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    this.held = {
+      reached: () => reached(),
+      release: new Promise<void>((resolve) => {
+        release = resolve;
+      }),
+    };
+    return { reached: reachedPromise, release: () => release() };
+  }
+
+  override async put(input: PutObjectInput): Promise<void> {
+    const held = this.held;
+    this.held = null;
+    if (held) {
+      held.reached();
+      await held.release;
+    }
+    await super.put(input);
+  }
+}
+
+const objectStorage = new PausableObjectStorage();
 let server: AccountDeletionApp;
 
 beforeAll(async () => {
-  server = await startAccountDeletionApp();
+  server = await startAccountDeletionApp({ objectStorage });
 });
 
 afterAll(async () => {
@@ -100,6 +140,7 @@ afterAll(async () => {
 beforeEach(async () => {
   setTestClock({ instant: NOW });
   await truncateAll();
+  objectStorage.objects.clear();
   for (const [id, name, slug] of [
     [CHURCH_A, 'Igreja Alfa', 'igreja-alfa'],
     [CHURCH_B, 'Igreja Beta', 'igreja-beta'],
@@ -1043,5 +1084,474 @@ describe('someone accepts an admin invitation while the operator deletes the Chu
     expect(await membersOf(CHURCH_A)).toEqual([]);
     expect(await userExists(owner.id)).toBe(false);
     expect(await userExists(ana.id)).toBe(true);
+  });
+});
+
+describe('an Admin resends the invitation sent to them', () => {
+  /** Otília invited Marta, a Church Member, to lead Louvor and resends it. */
+  async function invited() {
+    const owner = await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const marta = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'member' }],
+    });
+    await selectChurch(owner, CHURCH_A);
+    const ministry = await buildMinistry({
+      db,
+      churchId: CHURCH_A,
+      name: 'Louvor',
+    });
+    const invitation = await buildMinistryInvitation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: ministry.id,
+      inviteeUserId: marta.id,
+      inviterId: owner.id,
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    });
+    const resend = () =>
+      call({
+        as: owner,
+        method: 'POST',
+        url: `/ministries/${ministry.id}/invitations/${invitation.id}/resend`,
+      });
+    const invitationNow = async () => {
+      const [row] = await db
+        .select({
+          status: ministryInvitation.status,
+          inviteeUserId: ministryInvitation.inviteeUserId,
+        })
+        .from(ministryInvitation)
+        .where(eq(ministryInvitation.id, invitation.id));
+      return row;
+    };
+    return { marta, resend, invitationNow };
+  }
+
+  it('resent first: the new message to them is removed with the invitation', async () => {
+    const { marta, resend, invitationNow } = await invited();
+
+    const [resent, deleted] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [resend, deleteAccount(marta)],
+    })) as [Reply, Reply];
+
+    expect(resent.statusCode, resent.body).toBe(200);
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await queuedTo(marta.id)).toEqual([]);
+    expect(await invitationNow()).toEqual({
+      status: 'canceled',
+      inviteeUserId: null,
+    });
+  });
+
+  it('deleted first: the resend finds it no longer pending', async () => {
+    const { marta, resend, invitationNow } = await invited();
+
+    const [deleted, resent] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [deleteAccount(marta), resend],
+    })) as [Reply, Reply];
+
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(resent.statusCode, resent.body).toBe(409);
+    expect(resent.json()).toMatchObject({ error: 'INVITATION_NOT_PENDING' });
+    expect(await queuedTo(marta.id)).toEqual([]);
+    expect(await invitationNow()).toEqual({
+      status: 'canceled',
+      inviteeUserId: null,
+    });
+  });
+});
+
+describe('another session of theirs revokes an invitation they sent', () => {
+  /** Marta, an Admin signed in twice, invited João: as Administrador and to lead Louvor. */
+  async function sent() {
+    await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const marta = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const joao = await signedInPerson({ name: 'João Reis' });
+    const adminOfferId = randomUUID();
+    await buildChurchInvitation({
+      db,
+      id: adminOfferId,
+      churchId: CHURCH_A,
+      email: joao.email,
+      accessLevel: 'admin',
+      inviterId: marta.id,
+      createdAt: new Date('2026-11-14T12:00:00Z'),
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    });
+    const ministry = await buildMinistry({
+      db,
+      churchId: CHURCH_A,
+      name: 'Louvor',
+    });
+    const leaderOffer = await buildMinistryInvitation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: ministry.id,
+      inviteeUserId: joao.id,
+      inviterId: marta.id,
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    });
+    const other = {
+      ...marta,
+      cookie: await signIn({ app: server.app, email: marta.email }),
+    };
+    await selectChurch(other, CHURCH_A);
+    const revokeAdminOffer = () =>
+      call({
+        as: other,
+        method: 'POST',
+        url: `/invitations/church/${adminOfferId}/revoke`,
+      });
+    const revokeLeaderOffer = () =>
+      call({
+        as: other,
+        method: 'POST',
+        url: `/ministries/${ministry.id}/invitations/${leaderOffer.id}/revoke`,
+      });
+    /** What is left of who sent and who revoked both offers, the Administrador one first. */
+    const offersNow = () =>
+      db.execute<{
+        status: string;
+        inviter: string | null;
+        by: string | null;
+      }>(
+        sql`select status, inviter, by from (
+              select 1 as offer, status, inviter_id as inviter, canceled_by_id as by
+              from invitation where id = ${adminOfferId}
+              union all
+              select 2, status::text, inviter_id, canceled_by_id
+              from ministry_invitation where id = ${leaderOffer.id}
+            ) as offers order by offer`,
+      );
+    return { marta, revokeAdminOffer, revokeLeaderOffer, offersNow };
+  }
+
+  it.each([
+    ['the Administrador offer', 'revokeAdminOffer', 'canceled', 'pending'],
+    ['the Ministry offer', 'revokeLeaderOffer', 'pending', 'canceled'],
+  ] as const)('revoked first (%s): it finishes, and the deletion then goes on', async (_label, which, adminStatus, leaderStatus) => {
+    const offers = await sent();
+
+    const [revoked, deleted] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [offers[which], deleteAccount(offers.marta)],
+    })) as [Reply, Reply];
+
+    expect(revoked.statusCode, revoked.body).toBe(204);
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await userExists(offers.marta.id)).toBe(false);
+    expect((await offers.offersNow()).rows).toEqual([
+      { status: adminStatus, inviter: null, by: null },
+      { status: leaderStatus, inviter: null, by: null },
+    ]);
+  });
+
+  it.each([
+    ['the Administrador offer', 'revokeAdminOffer'],
+    ['the Ministry offer', 'revokeLeaderOffer'],
+  ] as const)('deleted first (%s): 401, never a 500, and both offers stay valid', async (_label, which) => {
+    const offers = await sent();
+
+    const [deleted, revoked] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [deleteAccount(offers.marta), offers[which]],
+    })) as [Reply, Reply];
+
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(revoked.statusCode, revoked.body).toBe(401);
+    expect((await offers.offersNow()).rows).toEqual([
+      { status: 'pending', inviter: null, by: null },
+      { status: 'pending', inviter: null, by: null },
+    ]);
+  });
+});
+
+describe('another session of theirs archives a Ministry they invited someone to', () => {
+  /** Marta, an Admin signed in twice, invited João to lead Louvor. */
+  async function invited() {
+    await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const marta = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const joao = await signedInPerson({ name: 'João Reis' });
+    const ministry = await buildMinistry({
+      db,
+      churchId: CHURCH_A,
+      name: 'Louvor',
+    });
+    const offer = await buildMinistryInvitation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: ministry.id,
+      inviteeUserId: joao.id,
+      inviterId: marta.id,
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    });
+    const other = {
+      ...marta,
+      cookie: await signIn({ app: server.app, email: marta.email }),
+    };
+    await selectChurch(other, CHURCH_A);
+    const archive = () =>
+      call({
+        as: other,
+        method: 'POST',
+        url: `/ministries/${ministry.id}/archive`,
+      });
+    /** The offer and its Ministry now. */
+    const now = async () => {
+      const [row] = (
+        await db.execute<{
+          status: string;
+          inviter: string | null;
+          by: string | null;
+          archived: boolean;
+        }>(
+          sql`select i.status::text as status, i.inviter_id as inviter,
+                i.canceled_by_id as by, m.deleted_at is not null as archived
+              from ministry_invitation i join ministry m on m.id = i.ministry_id
+              where i.id = ${offer.id}`,
+        )
+      ).rows;
+      return row;
+    };
+    return { marta, archive, now };
+  }
+
+  it('archived first: it finishes, and the deletion then goes on', async () => {
+    const { marta, archive, now } = await invited();
+
+    const [archived, deleted] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [archive, deleteAccount(marta)],
+    })) as [Reply, Reply];
+
+    expect(archived.statusCode, archived.body).toBe(204);
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await userExists(marta.id)).toBe(false);
+    expect(await now()).toEqual({
+      status: 'canceled',
+      inviter: null,
+      by: null,
+      archived: true,
+    });
+  });
+
+  it('deleted first: 401, never a 500, and the Ministry and its offer stay', async () => {
+    const { marta, archive, now } = await invited();
+
+    const [deleted, archived] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [deleteAccount(marta), archive],
+    })) as [Reply, Reply];
+
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(archived.statusCode, archived.body).toBe(401);
+    expect(await now()).toEqual({
+      status: 'pending',
+      inviter: null,
+      by: null,
+      archived: false,
+    });
+  });
+});
+
+describe('the deletion waits on a lock (W7)', () => {
+  it('logs the time it committed, not the time it was asked', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const marta = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'member' }],
+    });
+    const committedAt = addMilliseconds({
+      instant: NOW,
+      milliseconds: HOUR_MS,
+    });
+    const holder = await connect();
+    let deleting: Promise<Reply> | undefined;
+    try {
+      await holder.query('BEGIN');
+      await holder.query(
+        'SELECT id FROM church WHERE id = $1 FOR NO KEY UPDATE',
+        [CHURCH_A],
+      );
+      deleting = deleteAccount(marta)();
+      await waitForWaiters({
+        holder,
+        count: 1,
+        query: 'from "church"%for no key update',
+      });
+      // A backup taken now still holds the account: the line must not predate it.
+      setTestClock({ instant: committedAt });
+      await holder.query('COMMIT');
+      expect((await deleting).json()).toEqual({ kind: 'deleted' });
+    } finally {
+      await holder.end();
+      await deleting?.catch(() => undefined);
+    }
+
+    const lines = info.mock.calls
+      .filter(([tag]) => tag === '[AccountDeletion] deleted')
+      .map(([, entry]) => JSON.parse(String(entry)));
+    info.mockRestore();
+    expect(lines).toEqual([
+      {
+        userId: marta.id,
+        deletedAt: toDate({ instant: committedAt }).toISOString(),
+        by: 'person',
+        deletedChurchIds: [],
+      },
+    ]);
+  });
+});
+
+describe('the only member uploads a logo while the operator deletes her Church (W8)', () => {
+  /** Owner Otília is Igreja Alfa's only member, with Igreja Alfa active. */
+  async function soleOwnerUploading() {
+    const owner = await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    await selectChurch(owner, CHURCH_A);
+    const bytes = await sharp({
+      create: { width: 200, height: 150, channels: 3, background: '#123456' },
+    })
+      .png()
+      .toBuffer();
+    const { payload, headers } = multipartFile({
+      field: 'file',
+      filename: 'logo.png',
+      contentType: 'image/png',
+      bytes,
+    });
+    const upload = () =>
+      server.app.inject({
+        method: 'PUT',
+        url: '/api/v1/church-settings/logo',
+        headers: { ...headers, cookie: owner.cookie, origin: env.CORS_ORIGIN },
+        payload,
+      });
+    const operatorDeletes = () =>
+      server.root.operatorAccountDeletion.deleteAccountByOperator({
+        userId: UserId.from(owner.id),
+        deletedChurchIds: [ChurchId.from(CHURCH_A)],
+      });
+    return { owner, upload, operatorDeletes };
+  }
+
+  const DELETED = {
+    kind: 'deleted',
+    deletedChurchIds: [CHURCH_A],
+    logoRemovalFailures: [],
+    photoRemovalFailed: false,
+  };
+
+  async function logoFiles(): Promise<string[]> {
+    return objectStorage.list({
+      prefix: churchLogoPrefix({ churchId: ChurchId.from(CHURCH_A) }),
+    });
+  }
+
+  async function churchExists(): Promise<boolean> {
+    const rows = await db
+      .select({ id: church.id })
+      .from(church)
+      .where(eq(church.id, CHURCH_A));
+    return rows.length > 0;
+  }
+
+  it('uploaded first: the logo is published, then deleted with the Church', async () => {
+    const { owner, upload, operatorDeletes } = await soleOwnerUploading();
+    const churchHolder = await connect();
+    const userHolder = await connect();
+    try {
+      await churchHolder.query('BEGIN');
+      await churchHolder.query(
+        'SELECT id FROM church WHERE id = $1 FOR NO KEY UPDATE',
+        [CHURCH_A],
+      );
+      // The deletion then waits at her User, after the Church, until the upload has answered.
+      await userHolder.query('BEGIN');
+      await userHolder.query('SELECT id FROM "user" WHERE id = $1 FOR UPDATE', [
+        owner.id,
+      ]);
+      const uploading = upload();
+      await waitForWaiters({
+        holder: churchHolder,
+        count: 1,
+        query: '"church"',
+      });
+      const deleting = operatorDeletes();
+      await waitForWaiters({
+        holder: churchHolder,
+        count: 2,
+        query: '"church"',
+      });
+      await churchHolder.query('COMMIT');
+
+      const uploaded = await uploading;
+      expect(uploaded.statusCode, uploaded.body).toBe(200);
+      expect(await logoFiles()).toEqual([uploaded.json().logoKey]);
+      await userHolder.query('COMMIT');
+      expect(await deleting).toEqual(DELETED);
+    } finally {
+      await churchHolder.end();
+      await userHolder.end();
+    }
+
+    expect(await churchExists()).toBe(false);
+    expect(await logoFiles()).toEqual([]);
+  });
+
+  it('deleted first at the Church: the upload is signed out and leaves no file', async () => {
+    const { upload, operatorDeletes } = await soleOwnerUploading();
+
+    const [deleted, uploaded] = (await raceOnLock({
+      lock: {
+        text: 'SELECT id FROM church WHERE id = $1 FOR NO KEY UPDATE',
+        values: [CHURCH_A],
+      },
+      // The deletion's lock and the upload's write of its key.
+      waitingFor: '"church"',
+      racers: [operatorDeletes, upload],
+    })) as [unknown, Reply];
+
+    expect(deleted).toEqual(DELETED);
+    // Her session went with her account: the request answers signed out.
+    expect(uploaded.statusCode, uploaded.body).toBe(401);
+    expect(await churchExists()).toBe(false);
+    expect(await logoFiles()).toEqual([]);
+  });
+
+  it('deleted first, while the upload was still storing its file: no file is left', async () => {
+    const { upload, operatorDeletes } = await soleOwnerUploading();
+    const put = objectStorage.holdNextPut();
+    const uploading = upload();
+    await put.reached;
+
+    expect(await operatorDeletes()).toEqual(DELETED);
+    put.release();
+    const uploaded = await uploading;
+
+    // Her session went with her account: the request answers signed out.
+    expect(uploaded.statusCode, uploaded.body).toBe(401);
+    expect(await churchExists()).toBe(false);
+    expect(await logoFiles()).toEqual([]);
   });
 });

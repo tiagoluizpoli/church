@@ -69,7 +69,9 @@ class MockChurchRepository implements ChurchRepository {
     return 'free';
   }
 
-  async saveLogoKey(): Promise<void> {}
+  async saveLogoKey(): Promise<boolean> {
+    return true;
+  }
 
   async findPublicAddresses(): Promise<{
     addresses: [];

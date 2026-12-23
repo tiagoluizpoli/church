@@ -31,7 +31,7 @@ function AccountRoute() {
       userId={user.id}
       name={user.name}
       email={user.email}
-      onDeleted={onDeleted}
+      onDeleted={() => onDeleted({ userId: user.id })}
     />
   );
 

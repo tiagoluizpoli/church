@@ -27,7 +27,7 @@ let manager: DbChurchSettingsManager;
 beforeEach(() => {
   churchRepository = {
     getSettings: vi.fn().mockResolvedValue(SETTINGS),
-    saveLogoKey: vi.fn(),
+    saveLogoKey: vi.fn().mockResolvedValue(true),
     findPublicIdentityBySlug: vi.fn(),
     findPublicAddresses: vi.fn(),
     getPublicContactDetails: vi.fn(),

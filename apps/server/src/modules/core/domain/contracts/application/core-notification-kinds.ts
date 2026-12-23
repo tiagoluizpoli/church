@@ -5,9 +5,12 @@ import type { UserId } from '../../branded-ids/user-id';
 import type { OwnershipTransferCancelReason } from '../../entities/ownership-transfer';
 import type {
   CoreNotificationRequestDataOf,
+  MinistryInvitationDeliveryFacts,
   OwnershipTransferAudience,
+  ResolvedDeliveryFacts,
   TransferDigestDeliveryFacts,
 } from '../../notification-kinds';
+import type { NamedPerson } from '../../services/notifications/named-people.types';
 import type { ChurchRecipient } from './church-notifications';
 import type {
   EmailMessageHandler,
@@ -56,6 +59,13 @@ export interface LoadPendingInvitationFactsInput {
   churchId: ChurchId;
   ministryInvitationId: string;
   churchLocality?: string;
+}
+
+/** A pending invitation's display facts, with who sent it: never part of the facts. */
+export interface PendingInvitation {
+  /** Null once the sender deleted their account. */
+  inviterId: UserId | null;
+  facts: ResolvedDeliveryFacts<MinistryInvitationDeliveryFacts>;
 }
 
 export interface SenderNameOfInput {
@@ -138,6 +148,8 @@ export interface PreparedInput {
   payload: EmailPayload;
   /** The recipient's address, which picks the language. */
   email: string;
+  /** Who the prepared email names, and where, when only preparing tells. */
+  namedPeople?: NamedPerson[];
 }
 
 /** The Church identity every queued request carries, frozen at queue time. */

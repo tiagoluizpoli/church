@@ -24,8 +24,10 @@ export const accountDeletionResponseSchema = z.object({
       leaderlessMinistries: z.array(z.string()),
       withdrawnAssignments: z.array(
         z.object({
+          assignmentId: z.string(),
           eventName: z.string(),
-          eventTimeBlockStart: instantSchema,
+          /** When the Shift itself starts, not its time block. */
+          shiftStart: instantSchema,
           roleName: z.string(),
         }),
       ),
@@ -64,12 +66,14 @@ export const accountDeletionMapper = {
       refusals: consequences.refusals.map(accountDeletionMapper.refusal),
       churches: consequences.churches.map((church) => ({
         ...church,
-        withdrawnAssignments: church.withdrawnAssignments.map((assignment) => ({
-          ...assignment,
-          eventTimeBlockStart: fromDate({
-            date: assignment.eventTimeBlockStart,
+        withdrawnAssignments: church.withdrawnAssignments.map(
+          ({ assignmentId, eventName, shiftStart, roleName }) => ({
+            assignmentId,
+            eventName,
+            shiftStart: fromDate({ date: shiftStart }),
+            roleName,
           }),
-        })),
+        ),
       })),
       privacyEmail: consequences.privacyEmail,
     };

@@ -49,6 +49,8 @@ const CHURCH = '00000000-0000-4000-8000-0000000000d7';
 const DELETED = 'Conta excluída';
 const MARIA = 'Maria Quintela';
 const WORDS = 'Obrigada por tudo, Ana';
+/** The worker's claim on the message it is sending. */
+const CLAIM = randomUUID();
 
 let server: AccountDeletionApp;
 const clients: pg.Client[] = [];
@@ -149,6 +151,7 @@ async function seed() {
     churchId: CHURCH,
     kind: 'notification',
     status: 'processing',
+    claimToken: CLAIM,
     payload: {
       to: { userId: anaId, churchId: CHURCH },
       kind: 'ministry_removed',
@@ -166,6 +169,7 @@ async function seed() {
     payload: { kind: 'ministry_removed', data: facts },
     tags: [ministry.id],
     sourceOutboxId: sendingId,
+    claimToken: CLAIM,
   };
   return { mariaId, anaId, cookie, sendingId, stale, facts };
 }
@@ -276,7 +280,12 @@ describe('a message naming her is being sent (R10)', () => {
     );
     const recording = new DrizzleUnitOfWork({ db: facter.db })
       .run((tx) =>
-        facter.outbox.recordDeliveryFacts({ id: sendingId, facts, tx }),
+        facter.outbox.recordDeliveryFacts({
+          id: sendingId,
+          claimToken: CLAIM,
+          facts,
+          tx,
+        }),
       )
       .then(
         () => 'written',
@@ -294,6 +303,7 @@ describe('a message naming her is being sent (R10)', () => {
     await new DrizzleUnitOfWork({ db: facter.db }).run((tx) =>
       facter.outbox.markFailed({
         id: sendingId,
+        claimToken: CLAIM,
         lastError: 'inbox: refused',
         attempts: 99,
         status: 'failed',

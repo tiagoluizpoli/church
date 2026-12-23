@@ -305,6 +305,7 @@ describe('somebody who holds nothing, at the list itself', () => {
   const ministryManager = new DbMinistryManager({
     ministryRepo,
     invitationRepo: {} as never,
+    churchAccessRepository: {} as never,
     unitOfWork: {} as never,
     sectorRepo: new DrizzleSectorRepository({ db }),
     roleRepo: new DrizzleRoleRepository({ db }),

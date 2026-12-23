@@ -210,7 +210,7 @@ describe('refusals: nothing stored, nothing saved', () => {
       () => picture({ width: 100, height: 100 }),
       422,
       'ACCOUNT_PHOTO_TOO_SMALL',
-      'A foto é pequena demais: o lado maior precisa ter pelo menos 128 px.',
+      'A foto é pequena demais: ela precisa ter pelo menos 128 × 128 px.',
     ],
   ])('refuses %s', async (_label, build, status, error, message) => {
     const who = await person();

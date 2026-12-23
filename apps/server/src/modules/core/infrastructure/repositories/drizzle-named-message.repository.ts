@@ -4,7 +4,7 @@ import {
   outboxInvitationSubject,
   outboxMessage,
 } from '@church/db';
-import { and, asc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type { PreparedEmail } from '../../domain/contracts/infrastructure/email-sender';
 import type {
   LockNamedInput,
@@ -49,9 +49,9 @@ export class DrizzleNamedMessageRepository implements NamedMessageRepository {
     const theirs = eq(ministryInvitation.inviterId, userId);
     const subject = outboxInvitationSubject(outboxMessage.payload);
     return this.lock({
-      where: and(
-        ne(outboxMessage.kind, 'notification'),
-        or(
+      where: or(
+        and(
+          eq(outboxMessage.kind, 'invitation.chained'),
           inArray(
             subject,
             db
@@ -59,7 +59,13 @@ export class DrizzleNamedMessageRepository implements NamedMessageRepository {
               .from(ministryInvitation)
               .where(theirs),
           ),
-          // A Church Invitation's one email lists every Ministry's offer.
+        ),
+        // A Church Invitation's one email lists every Ministry's offer and
+        // records each sender's entries when prepared, so `lockMessages` finds
+        // it then. One being sent may hold what a worker read before: handed back.
+        and(
+          eq(outboxMessage.kind, 'invitation.church-bootstrap'),
+          eq(outboxMessage.status, 'processing'),
           inArray(
             subject,
             db
@@ -92,6 +98,8 @@ export class DrizzleNamedMessageRepository implements NamedMessageRepository {
         ...(handBackUntil && {
           status: 'pending' as const,
           scheduledFor: handBackUntil,
+          // The old worker's claim ends: none of its writes land (R10).
+          claimToken: null,
         }),
       })
       .where(eq(outboxMessage.id, id));

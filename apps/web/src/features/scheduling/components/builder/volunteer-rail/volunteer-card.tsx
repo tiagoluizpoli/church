@@ -299,11 +299,14 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
         {/* 40px at every size: the initials are the only thing identifying a
             person at a glance, and the rail's audience skews older. */}
         <Avatar size="lg">
-          {volunteer.photoUrl ? (
-            // Not draggable: the browser's own image drag would take the
-            // pointer from the grip.
-            <AvatarImage src={volunteer.photoUrl} alt="" draggable={false} />
-          ) : null}
+          {/* Always mounted: unmounted, it would leave the root "loaded" and
+              hide the initials once the photo goes. Not draggable: the
+              browser's own image drag would take the pointer from the grip. */}
+          <AvatarImage
+            src={volunteer.photoUrl ?? undefined}
+            alt=""
+            draggable={false}
+          />
           <AvatarFallback className="bg-primary/12 font-semibold text-primary text-xs">
             {formatVolunteerInitials({
               volunteerName: volunteer.volunteerName,

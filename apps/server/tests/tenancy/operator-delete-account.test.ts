@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { church, user, volunteer } from '@church/db';
+import { assignment, church, user, volunteer } from '@church/db';
 import { env } from '@church/env/server';
 import type { ObjectKeyInput } from '@lunalabs/file-storage';
 import {
@@ -8,7 +8,7 @@ import {
   resetClock,
   setTestClock,
 } from '@lunalabs/time';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import {
   afterEach,
   beforeEach,
@@ -65,6 +65,7 @@ const CHURCH_A = '00000000-0000-4000-8000-00000000000a';
 /** Igreja Beta: Otília owns it, João serves in it. */
 const CHURCH_B = '00000000-0000-4000-8000-00000000000b';
 const MARTA = 'marta-0000-sole-member';
+const PEDRO = 'pedro-0000-beta-alfa-beta';
 const OTILIA = 'otilia-000-owner-of-b';
 const JOAO = 'joao-00000-moved-a-to-b';
 const LOGO_A = churchLogoKey({
@@ -127,24 +128,33 @@ function run({ argv, storage: objectStorage = storage }: RunInput) {
 interface PastServiceInput {
   churchId: string;
   volunteerId: string;
+  /** A second past service in the same Church needs its own Ministry and Cycle. */
+  ministryName?: string;
+  /** The Cycle's month, `YYYY-MM`; its service is on the 4th. */
+  month?: string;
 }
 
 /** A Shift that already happened, with an Assignment of this Volunteer. */
-async function pastService({ churchId, volunteerId }: PastServiceInput) {
-  const ministry = await buildMinistry({ db, churchId, name: 'Louvor' });
+async function pastService({
+  churchId,
+  volunteerId,
+  ministryName = 'Louvor',
+  month = '2026-10',
+}: PastServiceInput) {
+  const ministry = await buildMinistry({ db, churchId, name: ministryName });
   const inMinistry = { db, churchId, ministryId: ministry.id };
   const role = await buildRole({ ...inMinistry, name: 'Voz' });
   const sector = await buildSector({ ...inMinistry, name: 'Palco' });
   const cycle = await buildCycle({
     db,
     churchId,
-    name: 'Outubro',
-    startDate: parseCalendarDay({ value: '2026-10-01' }),
-    endDate: parseCalendarDay({ value: '2026-10-31' }),
+    name: month,
+    startDate: parseCalendarDay({ value: `${month}-01` }),
+    endDate: parseCalendarDay({ value: `${month}-28` }),
     state: 'past-from-open',
   });
-  const start = parseInstant({ value: '2026-10-04T09:00:00Z' });
-  const end = parseInstant({ value: '2026-10-04T11:00:00Z' });
+  const start = parseInstant({ value: `${month}-04T09:00:00Z` });
+  const end = parseInstant({ value: `${month}-04T11:00:00Z` });
   const event = await buildEvent({
     db,
     churchId,
@@ -517,6 +527,110 @@ describe('operator delete-account', () => {
     expect(output.log.join('\n')).toContain(
       `Account ${MARTA} deleted. Churches deleted whole: ${CHURCH_A}.`,
     );
+  });
+
+  it('deletes a sole member’s Church that Volunteer Transfers point into, keeping the profiles they came from', async () => {
+    // Marta moved from Beta into Alfa; Pedro went Beta → Alfa → Beta. Both
+    // chains point from a Beta profile at an Alfa one, which the Church takes.
+    const martaAtAlfa = await buildVolunteer({
+      db,
+      churchId: CHURCH_A,
+      userId: MARTA,
+    });
+    const martaAtBeta = await buildVolunteer({
+      db,
+      churchId: CHURCH_B,
+      userId: MARTA,
+      leftAt: parseInstant({ value: '2026-09-01T12:00:00Z' }),
+    });
+    await pastService({
+      churchId: CHURCH_B,
+      volunteerId: martaAtBeta.id,
+      ministryName: 'Recepção',
+      month: '2026-08',
+    });
+    await buildUser({
+      db,
+      id: PEDRO,
+      name: 'Pedro Lima',
+      email: 'pedro@delete.test',
+    });
+    await buildChurchMembership({
+      db,
+      churchId: CHURCH_B,
+      userId: PEDRO,
+      accessLevel: 'member',
+    });
+    const pedroFirst = await buildVolunteer({
+      db,
+      churchId: CHURCH_B,
+      userId: PEDRO,
+      leftAt: parseInstant({ value: '2026-08-01T12:00:00Z' }),
+    });
+    await pastService({
+      churchId: CHURCH_B,
+      volunteerId: pedroFirst.id,
+      ministryName: 'Mídia',
+      month: '2026-07',
+    });
+    const pedroAtAlfa = await buildVolunteer({
+      db,
+      churchId: CHURCH_A,
+      userId: PEDRO,
+      leftAt: parseInstant({ value: '2026-09-15T12:00:00Z' }),
+    });
+    const pedroBack = await buildVolunteer({
+      db,
+      churchId: CHURCH_B,
+      userId: PEDRO,
+    });
+    const chain: [string, string][] = [
+      [martaAtBeta.id, martaAtAlfa.id],
+      [pedroFirst.id, pedroAtAlfa.id],
+      [pedroAtAlfa.id, pedroBack.id],
+    ];
+    for (const [from, to] of chain) {
+      await db
+        .update(volunteer)
+        .set({ successorVolunteerId: to })
+        .where(eq(volunteer.id, from));
+    }
+
+    await run({ argv: ['--user-id', MARTA, ...CONFIRM_MARTA] });
+
+    expect(await columnsHolding(CHURCH_A)).toEqual([]);
+    expect(await columnsHolding(MARTA)).toEqual([]);
+    expect(
+      await db
+        .select({
+          id: volunteer.id,
+          churchId: volunteer.churchId,
+          successorVolunteerId: volunteer.successorVolunteerId,
+        })
+        .from(volunteer)
+        .where(eq(volunteer.userId, PEDRO))
+        .orderBy(asc(volunteer.leftAt)),
+    ).toEqual([
+      { id: pedroFirst.id, churchId: CHURCH_B, successorVolunteerId: null },
+      { id: pedroBack.id, churchId: CHURCH_B, successorVolunteerId: null },
+    ]);
+    // Past service at Beta stays: João's and Pedro's with them, Marta's without her.
+    const [joaoAtBeta] = await db
+      .select({ id: volunteer.id })
+      .from(volunteer)
+      .where(and(eq(volunteer.userId, JOAO), eq(volunteer.churchId, CHURCH_B)));
+    const kept = [joaoAtBeta?.id, pedroFirst.id].sort();
+    expect(
+      await db
+        .select({ volunteerId: assignment.volunteerId })
+        .from(assignment)
+        .where(eq(assignment.churchId, CHURCH_B))
+        .orderBy(asc(assignment.volunteerId)),
+    ).toEqual([
+      { volunteerId: kept[0] },
+      { volunteerId: kept[1] },
+      { volunteerId: null },
+    ]);
   });
 
   it('reports logo files a failed removal left, and the deletion stands', async () => {

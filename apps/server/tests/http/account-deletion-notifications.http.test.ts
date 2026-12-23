@@ -1,11 +1,26 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { notification, outboxMessage } from '@church/db';
-import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
+import { notification, outboxMessage, user } from '@church/db';
+import {
+  addMilliseconds,
+  parseCalendarDay,
+  parseInstant,
+  setTestClock,
+  toDate,
+} from '@lunalabs/time';
 import { asc, eq, sql } from 'drizzle-orm';
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { CoreNotificationKinds } from '@/modules/core/application/core-notification-kinds';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
@@ -16,8 +31,10 @@ import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositor
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
+import { buildChurchInvitation } from '@/seeds/builders/invitation';
 import {
   buildMinistry,
+  buildMinistryInvitation,
   buildRole,
   buildSector,
 } from '@/seeds/builders/ministry';
@@ -271,6 +288,317 @@ describe('a notice to someone else that names her', () => {
   });
 });
 
+describe('a worker was sending a notice naming her (R10)', () => {
+  let restore = () => true;
+  afterEach(() => {
+    restore();
+  });
+
+  /** Opens when `open` is called: a worker paused mid-send. */
+  function gate() {
+    let open = () => {};
+    const opened = new Promise<void>((resolve) => {
+      open = resolve;
+    });
+    return { open, opened };
+  }
+
+  /**
+   * Each drainer's read of the notice's facts, in claim order: `before`
+   * reads them before pausing (what it holds is stale once she is deleted),
+   * `after` pauses first and then reads.
+   */
+  function pauseFactReads(reads: { when: 'before' | 'after' }[]) {
+    const original = Reflect.get(
+      CoreNotificationKinds.prototype,
+      'loadMinistryRemovedFacts',
+    ) as (this: CoreNotificationKinds, input: unknown) => Promise<unknown>;
+    const steps = reads.map((read) => ({
+      ...read,
+      reached: gate(),
+      go: gate(),
+    }));
+    let call = 0;
+    // A private method: the kind's handlers call it on the prototype's instance.
+    Reflect.set(
+      CoreNotificationKinds.prototype,
+      'loadMinistryRemovedFacts',
+      async function (this: CoreNotificationKinds, input: unknown) {
+        const step = steps[call++];
+        if (!step) return original.call(this, input);
+        if (step.when === 'before') {
+          const facts = await original.call(this, input);
+          step.reached.open();
+          await step.go.opened;
+          return facts;
+        }
+        step.reached.open();
+        await step.go.opened;
+        return original.call(this, input);
+      },
+    );
+    restore = () =>
+      Reflect.set(
+        CoreNotificationKinds.prototype,
+        'loadMinistryRemovedFacts',
+        original,
+      );
+    return steps;
+  }
+
+  async function removalOfAna() {
+    const { id: mariaId, cookie } = await maria();
+    const anaId = await member({ name: 'Ana Ribeiro' });
+    const ministry = await buildMinistry({
+      db,
+      churchId: CHURCH,
+      name: 'Louvor',
+    });
+    await queueRemoval({
+      ministryId: ministry.id,
+      membershipId: randomUUID(),
+      to: anaId,
+      actorId: mariaId,
+    });
+    return { mariaId, anaId, cookie };
+  }
+
+  /** Past the hand-back's wait, so the cleaned notice is due again. */
+  const afterHandBack = () =>
+    setTestClock({
+      instant: addMilliseconds({
+        instant: NOW,
+        milliseconds: appConfig.outbox.processingLeaseMs + 60_000,
+      }),
+    });
+
+  const inboxOf = (userId: string) =>
+    db.select().from(notification).where(eq(notification.userId, userId));
+
+  it('sends the cleaned notice when the worker finds her gone after the hand-back', async () => {
+    const { anaId, cookie } = await removalOfAna();
+    const [first] = pauseFactReads([{ when: 'after' }]);
+    if (!first) throw new Error('one paused read');
+    const sending = server.root.outboxDrainer.drainOnce({ limit: 50 });
+    await first.reached.opened;
+
+    const response = await requestDeletion({ app: server.app, cookie });
+    expect(response.statusCode, response.body).toBe(200);
+    first.go.open();
+    await sending;
+
+    const [handedBack] = await outboxRows();
+    expect(handedBack?.status).toBe('pending');
+    afterHandBack();
+    await drain();
+    const inbox = await inboxOf(anaId);
+    expect(inbox).toEqual([
+      expect.objectContaining({
+        data: expect.objectContaining({ actorName: DELETED }),
+      }),
+    ]);
+    expect(JSON.stringify(inbox)).not.toContain(MARIA);
+    expect((await outboxRows())[0]?.status).toBe('sent');
+  });
+
+  it('refuses what a worker read before, once another worker reclaimed the notice', async () => {
+    const { mariaId, anaId, cookie } = await removalOfAna();
+    const [first, second] = pauseFactReads([
+      { when: 'before' },
+      { when: 'after' },
+    ]);
+    if (!first || !second) throw new Error('two paused reads');
+    const stale = server.root.outboxDrainer.drainOnce({ limit: 50 });
+    await first.reached.opened;
+    const response = await requestDeletion({ app: server.app, cookie });
+    expect(response.statusCode, response.body).toBe(200);
+    afterHandBack();
+    const reclaiming = server.root.outboxDrainer.drainOnce({ limit: 50 });
+    await second.reached.opened;
+
+    first.go.open();
+    await stale;
+    second.go.open();
+    expect(await reclaiming).toEqual({ claimed: 1, sent: 1, failed: 0 });
+
+    const inbox = await inboxOf(anaId);
+    const rows = await outboxRows();
+    for (const text of [JSON.stringify(rows), JSON.stringify(inbox)]) {
+      expect(text).not.toContain(MARIA);
+      expect(text).not.toContain(WORDS);
+      expect(text).not.toContain(mariaId);
+    }
+    expect(inbox).toEqual([
+      expect.objectContaining({
+        data: expect.objectContaining({ actorName: DELETED }),
+      }),
+    ]);
+    expect(rows[0]?.status).toBe('sent');
+  });
+});
+
+describe('a Church offer whose Ministries she and others invited to (W2)', () => {
+  /**
+   * One prepared Church offer email lists each Ministry's inviter: Maria for
+   * Louvor, another Maria Quintela for Mídia. Sent, so it is stored, unless
+   * `queuedOnly`.
+   */
+  async function offerEmail({ queuedOnly = false } = {}) {
+    const { id: mariaId, cookie } = await maria();
+    const namesake = await member({ name: MARIA });
+    const churchInvitationId = randomUUID();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60_000);
+    await buildChurchInvitation({
+      db,
+      id: churchInvitationId,
+      churchId: CHURCH,
+      email: 'rita@offer.test',
+      accessLevel: 'admin',
+      inviterId: mariaId,
+      createdAt: toDate({ instant: NOW }),
+      expiresAt,
+    });
+    for (const [name, inviterId, minute] of [
+      ['Louvor', mariaId, '01'],
+      ['Mídia', namesake, '02'],
+    ] as const) {
+      const ministry = await buildMinistry({ db, churchId: CHURCH, name });
+      await buildMinistryInvitation({
+        db,
+        churchId: CHURCH,
+        ministryId: ministry.id,
+        churchInvitationId,
+        inviterId,
+        expiresAt,
+        createdAt: new Date(`2026-11-15T11:${minute}:00Z`),
+      });
+    }
+    await db.insert(outboxMessage).values({
+      churchId: CHURCH,
+      kind: 'invitation.church-bootstrap',
+      payload: {
+        churchInvitationId,
+        churchLogoUrl: null,
+        churchAccent: null,
+        churchLocality: null,
+      },
+      correlationId: randomUUID(),
+      scheduledFor: toDate({ instant: NOW }),
+    });
+    const offers = async () => {
+      const [row] = await db
+        .select({ emailRequest: outboxMessage.emailRequest })
+        .from(outboxMessage)
+        .where(eq(outboxMessage.kind, 'invitation.church-bootstrap'));
+      return (
+        row?.emailRequest as {
+          payload: { ministryOffers: { ministryName: string }[] };
+        }
+      ).payload.ministryOffers.map(({ ministryName, ...rest }) => ({
+        ministryName,
+        inviterName: (rest as { inviterName: string | null }).inviterName,
+      }));
+    };
+    if (queuedOnly) return { mariaId, cookie, offers };
+    await drain();
+    expect(await offers()).toEqual([
+      { ministryName: 'Louvor', inviterName: MARIA },
+      { ministryName: 'Mídia', inviterName: MARIA },
+    ]);
+    return { mariaId, cookie, offers };
+  }
+
+  it('clears only her entry, not a namesake’s', async () => {
+    const { cookie, offers } = await offerEmail();
+
+    const response = await requestDeletion({ app: server.app, cookie });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await offers()).toEqual([
+      { ministryName: 'Louvor', inviterName: DELETED },
+      { ministryName: 'Mídia', inviterName: MARIA },
+    ]);
+  });
+
+  it('hands back an offer a worker read before she was deleted, then sends it cleaned', async () => {
+    const { mariaId, cookie, offers } = await offerEmail({ queuedOnly: true });
+    const original = Reflect.get(
+      CoreNotificationKinds.prototype,
+      'loadPendingInvitation',
+    ) as (this: CoreNotificationKinds, input: unknown) => Promise<unknown>;
+    let reached = () => {};
+    const bothRead = new Promise<void>((resolve) => {
+      reached = resolve;
+    });
+    let go = () => {};
+    const released = new Promise<void>((resolve) => {
+      go = resolve;
+    });
+    let reads = 0;
+    // Each Ministry half is read, then the worker waits: what it holds is stale once she is deleted.
+    Reflect.set(
+      CoreNotificationKinds.prototype,
+      'loadPendingInvitation',
+      async function (this: CoreNotificationKinds, input: unknown) {
+        const half = await original.call(this, input);
+        reads += 1;
+        if (reads === 2) reached();
+        await released;
+        return half;
+      },
+    );
+    try {
+      const sending = server.root.outboxDrainer.drainOnce({ limit: 50 });
+      await bothRead;
+      const response = await requestDeletion({ app: server.app, cookie });
+      expect(response.statusCode, response.body).toBe(200);
+      go();
+      await sending;
+    } finally {
+      Reflect.set(
+        CoreNotificationKinds.prototype,
+        'loadPendingInvitation',
+        original,
+      );
+    }
+
+    const [handedBack] = await outboxRows();
+    expect(handedBack?.status).toBe('pending');
+    expect(JSON.stringify(handedBack)).not.toContain(mariaId);
+    setTestClock({
+      instant: addMilliseconds({
+        instant: NOW,
+        milliseconds: appConfig.outbox.processingLeaseMs + 60_000,
+      }),
+    });
+    await drain();
+    // Prepared again after the deletion: her half reads a sender who is gone.
+    expect(await offers()).toEqual([
+      { ministryName: 'Louvor', inviterName: null },
+      { ministryName: 'Mídia', inviterName: MARIA },
+    ]);
+    const [sent] = await outboxRows();
+    expect(sent?.status).toBe('sent');
+    expect(JSON.stringify(sent)).not.toContain(mariaId);
+  });
+
+  it('clears her entry under the name she had when it was prepared', async () => {
+    const { mariaId, cookie, offers } = await offerEmail();
+    await db
+      .update(user)
+      .set({ name: 'Maria Q. Souza' })
+      .where(eq(user.id, mariaId));
+
+    const response = await requestDeletion({ app: server.app, cookie });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await offers()).toEqual([
+      { ministryName: 'Louvor', inviterName: DELETED },
+      { ministryName: 'Mídia', inviterName: MARIA },
+    ]);
+  });
+});
+
 interface ServesInput {
   userId: string;
   ministryId: string;
@@ -464,6 +792,36 @@ describe('who is told of the deletion', () => {
     ]);
     expect(JSON.stringify(told)).not.toContain(MARIA);
     expect(JSON.stringify(told)).toContain('estes turnos ficaram abertos');
+  });
+
+  it('tells the Admins once where she was the last leader, after she came back to the Church', async () => {
+    const ownerId = (
+      await db.execute<{ id: string }>(
+        sql`select user_id as id from member where organization_id = ${CHURCH}`,
+      )
+    ).rows[0]?.id;
+    const { id: mariaId, cookie } = await maria();
+    // Alfa to another Church and back: her first profile here is retired.
+    await buildVolunteer({
+      db,
+      churchId: CHURCH,
+      userId: mariaId,
+      leftAt: parseInstant({ value: '2026-09-01T12:00:00Z' }),
+    });
+    const som = await buildMinistry({ db, churchId: CHURCH, name: 'Som' });
+    await serves({ userId: mariaId, ministryId: som.id, level: 'leader' });
+
+    const response = await requestDeletion({ app: server.app, cookie });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await digests()).toEqual([
+      {
+        kind: 'transfer_leaderless_ministry',
+        to: ownerId,
+        ministryId: som.id,
+        data: expect.objectContaining({ withdrawnAssignments: [] }),
+      },
+    ]);
   });
 
   it('sends a transfer notice still waiting for her with "Conta excluída"', async () => {

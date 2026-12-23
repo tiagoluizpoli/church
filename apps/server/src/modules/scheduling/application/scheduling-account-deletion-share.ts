@@ -15,7 +15,10 @@ import type {
   LockAccountDeletionShareInput,
 } from '@/modules/core/domain/contracts/application/account-deletion-share';
 import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
-import type { TransferredEndPreviewAssignment } from '@/modules/core/domain/membership-change-facts';
+import type {
+  TransferredEndPreviewAssignment,
+  WithdrawnMinistryAssignments,
+} from '@/modules/core/domain/membership-change-facts';
 
 /**
  * Scheduling's share of an Account deletion: the future Assignments are
@@ -113,18 +116,27 @@ export class SchedulingAccountDeletionShare implements IAccountDeletionShare {
       churchIds,
       tx,
     });
-    for (const { churchId, volunteerId } of volunteers) {
-      const withdrawn =
-        await this.membershipScheduling.withdrawTransferredAssignments({
-          churchId,
-          volunteerId,
-          actorId: userId,
-          correlationId,
-          reason: 'Account deletion',
-          cut: 'shift-start',
-          withdrawnAt,
-          tx,
-        });
+    for (const churchId of new Set(
+      volunteers.map((profile) => profile.churchId),
+    )) {
+      // A person who came back to a Church has a retired profile there too:
+      // every profile's withdrawals, told once (W9).
+      const withdrawn: WithdrawnMinistryAssignments[] = [];
+      for (const profile of volunteers) {
+        if (profile.churchId !== churchId) continue;
+        withdrawn.push(
+          ...(await this.membershipScheduling.withdrawTransferredAssignments({
+            churchId,
+            volunteerId: profile.volunteerId,
+            actorId: userId,
+            correlationId,
+            reason: 'Account deletion',
+            cut: 'shift-start',
+            withdrawnAt,
+            tx,
+          })),
+        );
+      }
       // Read before Core's share ends their Memberships: they are still a leader here.
       await this.leaderNotice.tell({
         churchId,

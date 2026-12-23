@@ -167,6 +167,7 @@ beforeAll(async () => {
       db,
       config: appConfig,
     }),
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     unitOfWork,
     sectorRepo: {} as never,
     roleRepo: {} as never,

@@ -35,6 +35,7 @@ import { MinistryInvitationNotFoundError } from '@/modules/core/domain/errors/mi
 import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
@@ -69,6 +70,7 @@ const manager = new DbMinistryInvitationManager({
   repo: ministryInvitationRepository,
   roleRepository,
   ministryRepository,
+  churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
   authorityManager,
   unitOfWork,
   notifications: new ChurchNotifications({
@@ -95,6 +97,7 @@ function createOneConnectionManager() {
     repo: new DrizzleMinistryInvitationRepository({ db, config: appConfig }),
     roleRepository: new DrizzleRoleRepository({ db }),
     ministryRepository: ministries,
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
@@ -418,6 +421,7 @@ function createManagerWithChurchTtl({
     repo: new DrizzleMinistryInvitationRepository({ db: testDb, config }),
     roleRepository,
     ministryRepository,
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
     authorityManager,
     unitOfWork,
     notifications: new ChurchNotifications({

@@ -13,6 +13,8 @@ import { DrizzleAccountPhotoRepository } from '@/modules/core/infrastructure/rep
 import { truncateAll } from '@/tests/integration/repositories/setup';
 import {
   type AccountDeletionApp,
+  requestDeletion,
+  signIn,
   startAccountDeletionApp,
 } from '@/tests/test-support/account-deletion-app';
 import {
@@ -25,6 +27,7 @@ import {
   storedKey,
   uploadPhoto,
 } from '@/tests/test-support/account-photo';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import {
   pauseCall,
   releasePausedCalls,
@@ -163,5 +166,47 @@ describe('"Remover foto" racing an upload', () => {
     const saved = await storedKey(who.id);
     expect(saved).toBe(keyOf(uploaded));
     expect(await filesOf({ server, id: who.id })).toEqual([saved]);
+  });
+});
+
+describe('the account deleted during an upload', () => {
+  async function twoSessions() {
+    const who = await signedInPhotoPerson({ server });
+    const deleting = await signIn({ app: server.app, email: who.email });
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const deleteAccount = () =>
+      requestDeletion({ app: server.app, ...who, cookie: deleting });
+    return { who, deleteAccount };
+  }
+
+  it('the upload saves first: the deletion then empties the prefix', async () => {
+    const { who, deleteAccount } = await twoSessions();
+
+    const [uploaded, deleted] = await heldFirst({
+      first: uploadAs(who, 30),
+      second: deleteAccount,
+    });
+
+    expect(uploaded.statusCode, uploaded.body).toBe(200);
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await storedKey(who.id)).toBeUndefined();
+    expect(await filesOf({ server, id: who.id })).toEqual([]);
+  });
+
+  it('the deletion ends first, files cleared, while the file is written: the upload deletes it', async () => {
+    const { who, deleteAccount } = await twoSessions();
+    // Held as it starts writing, after its session was checked.
+    const writing = pauseCall(InMemoryObjectStorage.prototype, 'put');
+    const upload = uploadAs(who, 30)();
+    await writing.paused;
+
+    const deleted = await deleteAccount();
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    writing.release();
+    const uploaded = await upload;
+
+    expect(uploaded.statusCode).toBe(401);
+    expect(await storedKey(who.id)).toBeUndefined();
+    expect(await filesOf({ server, id: who.id })).toEqual([]);
   });
 });

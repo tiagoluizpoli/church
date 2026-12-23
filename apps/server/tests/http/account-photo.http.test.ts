@@ -24,6 +24,8 @@ import {
 } from '@/tests/integration/repositories/setup';
 import {
   type AccountDeletionApp,
+  requestDeletion,
+  signIn,
   startAccountDeletionApp,
 } from '@/tests/test-support/account-deletion-app';
 import {
@@ -395,5 +397,80 @@ describe('the upload limit', () => {
     expect(removed.statusCode, removed.body).toBe(200);
     expect(await filesOf({ server, id: who.id })).toEqual([]);
     expect((await uploadAs({ who: other, bytes })).statusCode).toBe(200);
+  });
+});
+
+describe('deleted with the account', () => {
+  /** A User whose ID starts with the person's: the prefix's slash keeps them apart. */
+  async function neighbourWithPhoto(who: PhotoPerson) {
+    const neighbour = await signedInPhotoPerson({ server, id: `${who.id}0` });
+    await uploadAs({
+      who: neighbour,
+      bytes: await picture({ width: 256, height: 256, red: 90 }),
+    });
+    return (await onlyPhoto(neighbour)).key;
+  }
+
+  it("empties the person's prefix, a stray file included; another User's photo stays", async () => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    // A file an earlier failed removal left, with nothing pointing at it.
+    const stray = accountPhotoKey({
+      userId: UserId.from(who.id),
+      photoId: randomUUID(),
+    });
+    await server.storage.put({
+      key: stray,
+      body: new Uint8Array([1]),
+      contentType: 'image/webp',
+      cacheControl: 'private, max-age=86400',
+    });
+    const neighbourPhoto = await neighbourWithPhoto(who);
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+
+    const deleted = await requestDeletion({ app: server.app, ...who });
+
+    expect(deleted.statusCode, deleted.body).toBe(200);
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await filesOf({ server, id: who.id })).toEqual([]);
+    expect([...server.storage.objects.keys()]).toEqual([neighbourPhoto]);
+  });
+
+  it('reports photo files a failed removal left, and the deletion stands', async () => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    const photo = await onlyPhoto(who);
+    vi.spyOn(server.storage, 'list').mockRejectedValueOnce(
+      new Error('storage down'),
+    );
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const deleted = await requestDeletion({ app: server.app, ...who });
+
+    expect(deleted.statusCode, deleted.body).toBe(200);
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await storedKey(who.id)).toBeUndefined();
+    expect(await filesOf({ server, id: who.id })).toEqual([photo.key]);
+    expect(warn).toHaveBeenCalledWith(
+      '[AccountDeletion] photo files left in storage',
+      JSON.stringify({ userId: who.id, errorName: 'Error' }),
+    );
+  });
+
+  it('answers an upload from a session the deletion ended with 401', async () => {
+    const who = await person();
+    const otherSession = await signIn({ app: server.app, email: who.email });
+    vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    await requestDeletion({ app: server.app, ...who });
+
+    const response = await uploadPhoto({
+      app: server.app,
+      cookie: otherSession,
+      bytes: await picture({ width: 256, height: 256 }),
+    });
+
+    expect(response.statusCode).toBe(401);
+    expect(await filesOf({ server, id: who.id })).toEqual([]);
   });
 });

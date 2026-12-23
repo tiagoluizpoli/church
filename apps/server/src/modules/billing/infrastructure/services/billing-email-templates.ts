@@ -488,6 +488,10 @@ function billOverdueContent({
     facts: [
       m.notification_bill_overdue_body({ amount, date }, options),
       ...graceLines({ payload, locale }),
+      // The billing email has no link here: it points to the Bill issued email.
+      ...(payload.toBillingEmail
+        ? [m.email_bill_overdue_link_in_issued_email({}, options)]
+        : []),
     ],
     ...moneyEmailAction({ payload, locale }),
   };

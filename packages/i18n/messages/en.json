@@ -3189,5 +3189,6 @@
   "notification_bill_reopened_title": "The {month} bill is open again",
   "notification_bill_reopened_body": "The {amount} payment was refunded or disputed, so the bill needs to be paid again.",
   "notification_debt_still_owed_title": "There is still an unpaid bill",
-  "notification_debt_still_owed_body": "The church still owes {amount}."
+  "notification_debt_still_owed_body": "The church still owes {amount}.",
+  "email_bill_overdue_link_in_issued_email": "The payment link is in the email we sent when the bill was issued."
 }

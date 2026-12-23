@@ -551,7 +551,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
           lockOn: payload.lockOn,
           nothingToLock: payload.nothingToLock,
           hasPayer: payload.hasPayer,
-          // shortcut: no provider page; the payer pays the Pix or boleto already sent. Add it when asked.
+          // No provider page: the email says the link is in the Bill issued email.
           actionUrl: null,
         };
     }

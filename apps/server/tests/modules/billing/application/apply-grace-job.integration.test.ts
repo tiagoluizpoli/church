@@ -286,7 +286,7 @@ describe('billing.apply-grace', () => {
     ]);
   });
 
-  it('says "se você já pagou, desconsidere" in the first notice and that Pix counts at once in the last, in the billing email too', async () => {
+  it('says "se você já pagou, desconsidere" in the first notice, that Pix counts at once in the last, and only to the billing email where its payment link is', async () => {
     await chargedJanuary();
     await noticesDaily('2027-01-14', '2027-01-22', ['09:00']);
 
@@ -306,6 +306,22 @@ describe('billing.apply-grace', () => {
       m.notification_bill_overdue_lock_on({ date: '25/01/2027' }),
     );
     expect(last).toContain(m.notification_bill_overdue_pix_counts());
+    // Only the billing email says where its payment link is.
+    const linkLine = m.email_bill_overdue_link_in_issued_email();
+    for (const text of [first, reminder, last]) {
+      expect(text).toContain(linkLine);
+    }
+    const membersTexts = app()
+      .emailSender.delivered.filter(
+        ({ payload }) =>
+          payload.kind === 'billing.bill-overdue' &&
+          payload.to !== PAYER_PROFILE.email,
+      )
+      .map(({ request }) => request.text);
+    expect(membersTexts).toHaveLength(6);
+    for (const text of membersTexts) {
+      expect(text).not.toContain(linkLine);
+    }
   });
 
   it('a holiday miss: due Sun 10/10, boleto paid Mon 11/10 and learnt Thu 14/10, gets the first notice on 14/10 and nothing after', async () => {

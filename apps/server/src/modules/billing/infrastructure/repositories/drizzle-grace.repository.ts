@@ -173,17 +173,18 @@ export class DrizzleGraceRepository implements GraceRepository {
   }
 
   async hasFailedAttemptNoticeSince({
+    churchId,
     billId,
     since,
     tx,
   }: HasFailedAttemptNoticeSinceInput): Promise<boolean> {
-    // shortcut: reads the queued notice in the outbox, unindexed; asked only when a
-    // first notice is due. Give the notice its own record if the outbox grows large.
     const [found] = await getClient({ db: this.db, tx })
       .select({ id: outboxMessage.id })
       .from(outboxMessage)
       .where(
         and(
+          // The Church first: the outbox's index on it narrows the read.
+          eq(outboxMessage.churchId, churchId),
           eq(outboxMessage.kind, 'notification'),
           sql`${outboxMessage.payload}->>'kind' = 'payment_attempt_failed'`,
           sql`${outboxMessage.payload}->'data'->>'billId' = ${billId}`,

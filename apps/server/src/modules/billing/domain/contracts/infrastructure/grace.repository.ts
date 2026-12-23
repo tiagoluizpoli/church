@@ -53,6 +53,7 @@ export interface ListChurchesWithUnpaidDueInput {
 }
 
 export interface HasFailedAttemptNoticeSinceInput {
+  churchId: ChurchId;
   billId: string;
   /** The timeline start: a failed attempt on it or later counts. */
   since: CalendarDay;

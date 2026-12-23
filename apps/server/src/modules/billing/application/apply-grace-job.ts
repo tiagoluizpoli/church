@@ -143,6 +143,7 @@ export class ApplyGraceJob implements TimedJob {
 
   /** The one notice due about the Bill today, if any, with its timeline record. */
   private async applyToBill({
+    churchId,
     bill,
     timeZone,
     today: churchToday,
@@ -187,6 +188,7 @@ export class ApplyGraceJob implements TimedJob {
       stage === 'first' &&
       !start.isReopened &&
       (await this.graceRepository.hasFailedAttemptNoticeSince({
+        churchId,
         billId,
         since: start.startsOn,
         tx,

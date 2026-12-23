@@ -1,4 +1,11 @@
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
@@ -99,39 +106,50 @@ describe('server types guard command', () => {
   });
 });
 
-// The script `bun run lint` and the affected gate run, on the real tree.
+// The script `bun run lint` and the affected gate run.
 describe('server types lint step', () => {
   const planted = 'apps/server/src/modules/core/application/zz-planted-type.ts';
 
-  const runScript = () => {
+  const runScript = (cwd: string) => {
     const result = Bun.spawnSync(['bun', 'run', 'validate:server-types'], {
-      cwd: REPO_ROOT,
+      cwd,
       stderr: 'pipe',
       stdout: 'pipe',
     });
     return { exitCode: result.exitCode, stderr: result.stderr.toString() };
   };
 
-  afterEach(() => {
-    rmSync(join(REPO_ROOT, planted), { force: true });
-  });
-
   it('passes on the real tree', () => {
-    expect(runScript().exitCode).toBe(0);
+    expect(runScript(REPO_ROOT).exitCode).toBe(0);
   });
 
+  // In a copy of the script and its wiring: a file planted in the checkout
+  // vanishes under a typecheck running beside the tests.
   it('fails on an interface planted in an application file, with no baseline', () => {
-    writeFileSync(
-      join(REPO_ROOT, planted),
-      'export interface Planted { id: string }\n',
-    );
+    workDir = mkdtempSync(join(tmpdir(), 'server-types-guard-'));
+    for (const path of ['package.json', 'tooling/validation']) {
+      cpSync(join(REPO_ROOT, path), join(workDir, path), { recursive: true });
+    }
+    symlinkSync(join(REPO_ROOT, 'node_modules'), join(workDir, 'node_modules'));
+    // The script lists its files through git.
+    expect(
+      Bun.spawnSync(['git', 'init', '-q'], { cwd: workDir }).exitCode,
+    ).toBe(0);
+    writeSource({
+      path: planted,
+      source: 'export interface Planted { id: string }\n',
+    });
 
-    const { exitCode, stderr } = runScript();
+    try {
+      const { exitCode, stderr } = runScript(workDir);
 
-    expect(exitCode).toBe(1);
-    expect(stderr).toContain(`  ${planted}:1: interface Planted\n`);
-    expect(stderr).toContain(
-      '1 type declarations in server implementation files',
-    );
+      expect(exitCode).toBe(1);
+      expect(stderr).toContain(`  ${planted}:1: interface Planted\n`);
+      expect(stderr).toContain(
+        '1 type declarations in server implementation files',
+      );
+    } finally {
+      rmSync(workDir, { recursive: true, force: true });
+    }
   });
 });

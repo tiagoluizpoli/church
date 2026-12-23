@@ -1277,6 +1277,100 @@ describe('another session of theirs revokes an invitation they sent', () => {
   });
 });
 
+describe('another session of theirs archives a Ministry they invited someone to', () => {
+  /** Marta, an Admin signed in twice, invited João to lead Louvor. */
+  async function invited() {
+    await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const marta = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const joao = await signedInPerson({ name: 'João Reis' });
+    const ministry = await buildMinistry({
+      db,
+      churchId: CHURCH_A,
+      name: 'Louvor',
+    });
+    const offer = await buildMinistryInvitation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: ministry.id,
+      inviteeUserId: joao.id,
+      inviterId: marta.id,
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    });
+    const other = {
+      ...marta,
+      cookie: await signIn({ app: server.app, email: marta.email }),
+    };
+    await selectChurch(other, CHURCH_A);
+    const archive = () =>
+      call({
+        as: other,
+        method: 'POST',
+        url: `/ministries/${ministry.id}/archive`,
+      });
+    /** The offer and its Ministry now. */
+    const now = async () => {
+      const [row] = (
+        await db.execute<{
+          status: string;
+          inviter: string | null;
+          by: string | null;
+          archived: boolean;
+        }>(
+          sql`select i.status::text as status, i.inviter_id as inviter,
+                i.canceled_by_id as by, m.deleted_at is not null as archived
+              from ministry_invitation i join ministry m on m.id = i.ministry_id
+              where i.id = ${offer.id}`,
+        )
+      ).rows;
+      return row;
+    };
+    return { marta, archive, now };
+  }
+
+  it('archived first: it finishes, and the deletion then goes on', async () => {
+    const { marta, archive, now } = await invited();
+
+    const [archived, deleted] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [archive, deleteAccount(marta)],
+    })) as [Reply, Reply];
+
+    expect(archived.statusCode, archived.body).toBe(204);
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await userExists(marta.id)).toBe(false);
+    expect(await now()).toEqual({
+      status: 'canceled',
+      inviter: null,
+      by: null,
+      archived: true,
+    });
+  });
+
+  it('deleted first: 401, never a 500, and the Ministry and its offer stay', async () => {
+    const { marta, archive, now } = await invited();
+
+    const [deleted, archived] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [deleteAccount(marta), archive],
+    })) as [Reply, Reply];
+
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(archived.statusCode, archived.body).toBe(401);
+    expect(await now()).toEqual({
+      status: 'pending',
+      inviter: null,
+      by: null,
+      archived: false,
+    });
+  });
+});
+
 describe('the deletion waits on a lock (W7)', () => {
   it('logs the time it committed, not the time it was asked', async () => {
     const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);

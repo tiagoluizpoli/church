@@ -276,6 +276,7 @@ export function buildManagers({
     new DbMinistryManager({
       ministryRepo: ministryRepository,
       invitationRepo: ministryInvitationRepository,
+      churchAccessRepository,
       unitOfWork,
       sectorRepo: sectorRepository,
       roleRepo: roleRepository,

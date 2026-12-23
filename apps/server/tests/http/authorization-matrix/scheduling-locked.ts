@@ -22,14 +22,37 @@ const CHANGE_OPERATIONS: ReadonlySet<string> = new Set(
     .map(([operationId]) => operationId),
 );
 
+/** The in-use 409 turns into Scheduling's read-only 409; nothing else changes. */
+function readOnlyWhenInUse({
+  persona,
+  expected,
+}: ExpectedWithSchedulingLockedInput): Expectation {
+  const answer = expected[persona];
+  return answer.status === 409 ? denied(409, 'SCHEDULING_READ_ONLY') : answer;
+}
+
 /**
- * Operations that answer otherwise while locked, with why. None yet: ticket 2
- * of #1552 adds `openCycle`'s.
+ * Operations that answer otherwise while locked, with why.
+ * - `openCycle`, a Core operation: nothing new is started under the Lock, so
+ *   Scheduling's `guardOpen` refuses whoever may open (spec #1552 section 10).
+ * - `archiveMinistryRole`, `archiveSector`: the matrix's held Role and Sector
+ *   are in a Configuração padrão, which stays read-only, so the in-use refusal
+ *   answers with Scheduling's own code (spec #1552 section 10, #1807).
  */
 export const LOCKED_EXCEPTIONS: ReadonlyMap<
   string,
   (input: ExpectedWithSchedulingLockedInput) => Expectation
-> = new Map();
+> = new Map([
+  [
+    'openCycle',
+    ({ persona, expected }: ExpectedWithSchedulingLockedInput) =>
+      expected[persona].outcome === 'allowed'
+        ? denied(403, 'MODULE_LOCKED')
+        : expected[persona],
+  ],
+  ['archiveMinistryRole', readOnlyWhenInUse],
+  ['archiveSector', readOnlyWhenInUse],
+]);
 
 export interface SchedulingLockedInput {
   operationId: string | null;

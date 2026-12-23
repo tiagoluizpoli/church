@@ -23,6 +23,10 @@ export const SCHEDULING_ERROR_TABLE: Record<SchedulingDomainCode, ErrorEntry> =
       status: 409,
       message: m.error_draft_staffing_reconciliation_required,
     },
+    SCHEDULING_READ_ONLY: {
+      status: 409,
+      message: m.error_scheduling_read_only,
+    },
     STAFFED_EVENT_TIME_BLOCK_DROP: {
       status: 409,
       message: m.error_staffed_event_time_block_drop,

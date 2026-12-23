@@ -103,7 +103,10 @@ members; a `read`, and every Core row, answers as its row says, and so do the
 four personas outside Igreja Semente and a parked route. A locked Module's
 change refuses before its permission is asked, so those cases skip the
 declared-permission check. `LOCKED_EXCEPTIONS` names each operation that
-answers otherwise, with why; it is empty until ticket 2 adds `openCycle`.
+answers otherwise, with why: `openCycle`, which Scheduling's `guardOpen`
+refuses with 403 `MODULE_LOCKED` to whoever may open; `archiveMinistryRole`
+and `archiveSector`, whose held Role and Sector sit in a Configuração padrão,
+so their in-use 409 answers `SCHEDULING_READ_ONLY`.
 
 ## Coverage
 

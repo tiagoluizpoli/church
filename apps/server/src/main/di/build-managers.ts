@@ -461,6 +461,7 @@ export function buildManagers({
       assignmentRepository,
       unavailableShiftRepository,
       assignmentLifecycle,
+      churchModuleRepository,
     }),
   ];
   const cycleManager =

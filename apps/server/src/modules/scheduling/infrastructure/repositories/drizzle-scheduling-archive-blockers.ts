@@ -1,4 +1,5 @@
 import {
+  churchModule,
   cycle,
   event,
   eventTimeBlock,
@@ -9,9 +10,10 @@ import {
   usualSetup,
 } from '@church/db';
 import { toDate } from '@lunalabs/time';
-import { and, asc, eq, gt, sql } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, sql } from 'drizzle-orm';
 import type {
   DrizzleSchedulingArchiveBlockersInput,
+  IsLockedInput,
   RemoveUsualSetupLinesInput,
   UsesLineInput,
   UsualSetupUsesInput,
@@ -101,6 +103,7 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
         ...usualSetups.blockers,
       ],
       removable: usualSetups.removable,
+      ...(usualSetups.lockedCode && { lockedCode: usualSetups.lockedCode }),
     };
   }
 
@@ -164,6 +167,7 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
         ...usualSetups.blockers,
       ],
       removable: usualSetups.removable,
+      ...(usualSetups.lockedCode && { lockedCode: usualSetups.lockedCode }),
     };
   }
 
@@ -187,6 +191,7 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
    * The UsualSetup headcounts using the item: blockers while Scheduling is
    * on, and while it is off the Ministries that lose them on a confirmed
    * archive, the one change to an off Module's data (spec #1550 section 14).
+   * Locked, they still block, under Scheduling's read-only refusal.
    */
   private async usualSetupUses({
     churchId,
@@ -221,13 +226,33 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
       .innerJoin(ministry, eq(ministry.id, usualSetup.ministryId))
       .where(using)
       .orderBy(asc(usualSetup.sourceTemplateTimeBlockId), asc(usualSetup.id));
+    const locked = rows.length > 0 && (await this.isLocked({ churchId, tx }));
     return {
       blockers: rows.map((location) => ({
         kind: 'usual_setup' as const,
         ...location,
       })),
       removable: [],
+      // Locked is on, never off: nothing is removable, and "change them first"
+      // asks for what the Lock refuses (spec #1552).
+      ...(locked && { lockedCode: 'SCHEDULING_READ_ONLY' }),
     };
+  }
+
+  /** Scheduling's own Lock, read in the archive's transaction after the Church lock. */
+  private async isLocked({ churchId, tx }: IsLockedInput): Promise<boolean> {
+    // list-order: at most one row, the Church's own Module; only its presence counts
+    const rows = await getClient({ db: this.db, tx })
+      .select({ module: churchModule.module })
+      .from(churchModule)
+      .where(
+        and(
+          eq(churchModule.churchId, churchId),
+          eq(churchModule.module, this.module),
+          isNotNull(churchModule.lockedSince),
+        ),
+      );
+    return rows.length > 0;
   }
 
   /** Drops the matching headcount lines, keeping the others in order and every block. */

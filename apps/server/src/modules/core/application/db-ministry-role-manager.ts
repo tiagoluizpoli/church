@@ -19,6 +19,7 @@ import type { ChurchModuleRepository } from '../domain/contracts/infrastructure/
 import type { MinistryRepository } from '../domain/contracts/infrastructure/ministry.repository';
 import type { RoleRepository } from '../domain/contracts/infrastructure/role.repository';
 import type { Role } from '../domain/entities/role';
+import { ItemUsedWhileLockedError } from '../domain/errors/item-used-while-locked';
 import { RoleInUseError } from '../domain/errors/role-in-use';
 import { isModuleOn } from '../domain/module-state';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -88,6 +89,7 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
       const blockers: ArchiveBlocker[] = [];
       const removable: RemovableArchiveUse[] = [];
       const removing: ArchiveBlockerAnswer[] = [];
+      let lockedCode: string | undefined;
       // Sequential: every answer reads through the archive's one transaction.
       for (const answer of this.archiveBlockerAnswers) {
         const moduleOn = isModuleOn({ module: answer.module, modulesOn });
@@ -101,6 +103,11 @@ export class DbMinistryRoleManager implements IMinistryRoleManager {
         blockers.push(...uses.blockers);
         removable.push(...uses.removable);
         if (uses.removable.length > 0) removing.push(answer);
+        lockedCode ??= uses.lockedCode;
+      }
+      // A locked Module's use refuses with its own code, whatever else blocks.
+      if (lockedCode) {
+        throw new ItemUsedWhileLockedError({ code: lockedCode, blockers });
       }
       // Removing the removable uses alone wouldn't let the archive through.
       if (blockers.length > 0) throw new RoleInUseError({ blockers });

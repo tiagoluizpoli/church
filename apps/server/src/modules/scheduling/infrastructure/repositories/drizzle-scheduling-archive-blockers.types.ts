@@ -25,3 +25,8 @@ export interface RemoveUsualSetupLinesInput {
   match: UsualSetupLineMatch;
   tx: TransactionContext;
 }
+
+export interface IsLockedInput {
+  churchId: ChurchId;
+  tx: TransactionContext;
+}

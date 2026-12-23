@@ -85,13 +85,12 @@ export function AccountPhotoSection({
             className="size-20 rounded-md after:rounded-md"
             data-testid="account-photo"
           >
-            {photoUrl ? (
-              <AvatarImage
-                src={photoUrl}
-                alt={m.account_photo_current()}
-                className="rounded-md"
-              />
-            ) : null}
+            {/* Always mounted, so a removal brings the initials back. */}
+            <AvatarImage
+              src={photoUrl ?? undefined}
+              alt={m.account_photo_current()}
+              className="rounded-md"
+            />
             <AvatarFallback className="rounded-md bg-primary/12 font-medium text-2xl text-primary">
               {formatVolunteerInitials({ volunteerName: name })}
             </AvatarFallback>

@@ -106,13 +106,18 @@ async function pick(file: File) {
   });
 }
 
-/** Picks a 1000×800 picture, lets the crop stage decode it and confirms the crop. */
-async function addPhoto(user: ReturnType<typeof userEvent.setup>) {
+/** Picks a 1000×800 picture and lets the crop stage decode it. */
+async function openCrop() {
   await pick(picture());
   const image = await screen.findByTestId('photo-crop-image');
   Object.defineProperty(image, 'naturalWidth', { value: 1000 });
   Object.defineProperty(image, 'naturalHeight', { value: 800 });
   fireEvent.load(image);
+}
+
+/** Opens the crop on a picture and confirms it. */
+async function addPhoto(user: ReturnType<typeof userEvent.setup>) {
+  await openCrop();
   await user.click(
     screen.getByRole('button', { name: m.account_photo_crop_confirm() }),
   );
@@ -152,9 +157,16 @@ describe('the Foto section on "Minha conta"', () => {
     expect(await menuPhoto()).toBeNull();
     await screen.findByRole('button', { name: m.account_photo_add() });
 
-    await addPhoto(user);
+    // The section and the menu each read once on mount; the upload adds none.
+    const reads = api.getAccountPhoto.mock.calls.length;
+    await openCrop();
+    expect(await screen.findByTestId('photo-crop-frame')).toHaveClass(
+      'rounded-full',
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.account_photo_crop_confirm() }),
+    );
 
-    expect(screen.getByTestId('photo-crop-frame')).toHaveClass('rounded-full');
     expect(canvasSizes).toEqual([[256, 256]]);
     // The whole 800 px height, centred: a square from x = 100.
     expect(drawImage).toHaveBeenLastCalledWith(
@@ -176,7 +188,7 @@ describe('the Foto section on "Minha conta"', () => {
     expect(
       screen.getByRole('button', { name: m.account_photo_replace() }),
     ).toBeVisible();
-    expect(api.getAccountPhoto).toHaveBeenCalledTimes(1);
+    expect(api.getAccountPhoto).toHaveBeenCalledTimes(reads);
   });
 
   it('changes the photo, and the menu shows the new one', async () => {
@@ -207,6 +219,12 @@ describe('the Foto section on "Minha conta"', () => {
     );
 
     await waitFor(async () => expect(await menuPhoto()).toBeNull());
+    expect(
+      screen.getByRole('button', {
+        name: m.user_menu_account_label({ name: USER.name }),
+      }),
+    ).toHaveTextContent('ML');
+    expect(screen.getByTestId('account-photo')).toHaveTextContent('ML');
     expect(api.removeAccountPhoto).toHaveBeenCalledTimes(1);
     expect(
       await screen.findByRole('button', { name: m.account_photo_add() }),

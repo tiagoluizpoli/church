@@ -59,10 +59,14 @@ export default function UserMenu() {
         }
       >
         <Avatar className="size-9 rounded-md after:rounded-md">
-          {/* Decorative: the trigger's label already names the person. */}
-          {photoUrl ? (
-            <AvatarImage src={photoUrl} alt="" className="rounded-md" />
-          ) : null}
+          {/* Decorative: the trigger's label already names the person. Always
+              mounted: unmounted, it would leave the root "loaded" and hide the
+              initials once the photo goes (sign-out, removal). */}
+          <AvatarImage
+            src={photoUrl ?? undefined}
+            alt=""
+            className="rounded-md"
+          />
           <AvatarFallback className="rounded-md bg-primary/12 font-medium text-primary">
             {formatVolunteerInitials({ volunteerName: user.name })}
           </AvatarFallback>

@@ -56,7 +56,7 @@ export function PayNowDialog({ bill, onClose }: PayNowDialogProps) {
       medium
       onOpenChange={(open) => (open ? undefined : close())}
       title={m.billing_pay_title({ month: billMonth(bill.month) })}
-      description={(billPastDue(bill.dueOn, timeZone)
+      description={(billPastDue({ dueOn: bill.dueOn, timeZone })
         ? m.billing_pay_summary_overdue
         : m.billing_pay_summary)({
         amount: formatCentavos(bill.totalCentavos),

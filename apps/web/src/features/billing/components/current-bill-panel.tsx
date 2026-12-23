@@ -33,7 +33,7 @@ export function CurrentBillPanel({ bill, nameOf }: CurrentBillPanelProps) {
           <p className="text-muted-foreground text-sm">
             <span>{billMonth(bill.month)}</span>
             {' · '}
-            {(billPastDue(bill.dueOn, timeZone)
+            {(billPastDue({ dueOn: bill.dueOn, timeZone })
               ? m.billing_bill_dates_overdue
               : m.next_bill_dates)({
               issued: billDay(

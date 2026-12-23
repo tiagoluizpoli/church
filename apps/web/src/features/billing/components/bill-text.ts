@@ -7,7 +7,11 @@ import {
   now,
   parseCalendarDay,
 } from '@lunalabs/time';
-import type { BillLineTextInput, BillStanding } from './bills.types';
+import type {
+  BillLineTextInput,
+  BillPastDueInput,
+  BillStanding,
+} from './bills.types';
 
 /** "novembro de 2026": the month a Bill covers. */
 export const billMonth = (month: string) =>
@@ -21,7 +25,7 @@ export const billDay = (value: string) =>
   formatDayAndMonth({ day: parseCalendarDay({ value }) });
 
 /** Whether a Bill's due day is over in the Church's time zone ("venceu em"). */
-export const billPastDue = (dueOn: string, timeZone: string) =>
+export const billPastDue = ({ dueOn, timeZone }: BillPastDueInput) =>
   isDayBeforeToday({
     day: parseCalendarDay({ value: dueOn }),
     instant: now(),

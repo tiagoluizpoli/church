@@ -1,6 +1,11 @@
 import { randomUUID } from 'node:crypto';
 import { bill, billLine, charge, churchModule } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
+import {
+  parseCalendarDay,
+  parseInstant,
+  resetClock,
+  setTestClock,
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -326,10 +331,14 @@ describe('getBilling', () => {
   it('alerts that the count nears the next Range: 135 of 150', async () => {
     await setHighestCount({
       churchId: CHURCH,
-      month: '2026-10-01',
+      month: parseCalendarDay({ value: '2026-10-01' }),
       count: 120,
     });
-    await setHighestCount({ churchId: CHURCH, month: NOVEMBER, count: 135 });
+    await setHighestCount({
+      churchId: CHURCH,
+      month: parseCalendarDay({ value: NOVEMBER }),
+      count: 135,
+    });
 
     const res = await get('fin', '/billing');
 
@@ -341,10 +350,14 @@ describe('getBilling', () => {
   it('alerts that the count moved into a higher Range than last month’s', async () => {
     await setHighestCount({
       churchId: CHURCH,
-      month: '2026-10-01',
+      month: parseCalendarDay({ value: '2026-10-01' }),
       count: 140,
     });
-    await setHighestCount({ churchId: CHURCH, month: NOVEMBER, count: 200 });
+    await setHighestCount({
+      churchId: CHURCH,
+      month: parseCalendarDay({ value: NOVEMBER }),
+      count: 200,
+    });
 
     const res = await get('fin', '/billing');
 
@@ -360,12 +373,20 @@ describe('getBilling', () => {
   it('alerts nothing below the ratio, nor with no paid Module on', async () => {
     await setHighestCount({
       churchId: CHURCH,
-      month: '2026-10-01',
+      month: parseCalendarDay({ value: '2026-10-01' }),
       count: 100,
     });
-    await setHighestCount({ churchId: CHURCH, month: NOVEMBER, count: 134 });
+    await setHighestCount({
+      churchId: CHURCH,
+      month: parseCalendarDay({ value: NOVEMBER }),
+      count: 134,
+    });
     const below = await get('fin', '/billing');
-    await setHighestCount({ churchId: CHURCH, month: NOVEMBER, count: 200 });
+    await setHighestCount({
+      churchId: CHURCH,
+      month: parseCalendarDay({ value: NOVEMBER }),
+      count: 200,
+    });
     await db
       .update(churchModule)
       .set({ isOn: false, changedAt: new Date() })

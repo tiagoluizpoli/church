@@ -37,6 +37,11 @@ export interface RangeAlertsProps {
   alerts: RangeAlert[];
 }
 
+export interface BillPastDueInput {
+  dueOn: string;
+  timeZone: string;
+}
+
 export interface BillLineTextInput {
   line: ChurchBill['lines'][number];
 }

@@ -122,7 +122,17 @@ the date, who deleted it and the Churches deleted with it:
    person had named, until the Church has its Owner again
    ([ownership-transfer.md](ownership-transfer.md)); then repeat the deletion.
    The person asked once already: do not ask them again.
-4. Keep the list of repeated deletions on the restore's incident issue.
+4. When the app files were restored too (the RustFS volume), remove the logo
+   prefix of every Church ID in those lines' `deletedChurchIds` from the
+   restored volume
+   ([removing logo files](#removing-logo-files-a-failed-removal-left)),
+   **before access is reopened**. Do it for every such line, also when step 2
+   found no account, and also when only the files were restored: the volume
+   then brings back logos of Churches whose rows stay deleted, public under
+   `public/*` while they are there. A prefix that holds nothing was already
+   clean.
+5. Keep the list of repeated deletions and of removed logo prefixes on the
+   restore's incident issue.
 
 **Keep every line 32 days.** A pre-deployment backup can be restored until it
 is 31 days old

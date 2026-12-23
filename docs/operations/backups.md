@@ -229,6 +229,13 @@ Restoring over the live volume means stopping `Shared/rustfs`, restoring the
 archive (Dokploy volume backup **Restore**), and starting it again. Logos
 uploaded after the archive are lost; their database keys then 404.
 
+A restore of the volume, with or without the database, also brings back the
+logos of every Church deleted with an account after the archive was written.
+Before access is reopened, remove the logo prefix of each Church ID in the
+`[AccountDeletion] deleted` lines from one hour before the archive's timestamp,
+also when the User lookup finds no account
+([account-deletion.md](account-deletion.md#after-a-restore), step 4).
+
 The dumps carry no owners or grants (`--no-owner --no-acl`). Restoring over a
 real environment database therefore restores as that environment's role
 (`pg_restore --role=church_<environment>`, or connected as it) so the objects

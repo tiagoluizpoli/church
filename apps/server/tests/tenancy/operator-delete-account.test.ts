@@ -582,7 +582,7 @@ describe('operator delete-account', () => {
       churchId: CHURCH_B,
       userId: PEDRO,
     });
-    const chain = [
+    const chain: [string, string][] = [
       [martaAtBeta.id, martaAtAlfa.id],
       [pedroFirst.id, pedroAtAlfa.id],
       [pedroAtAlfa.id, pedroBack.id],

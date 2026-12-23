@@ -23,7 +23,10 @@ import {
   DOCS_API_KEY,
   DOCS_WEBHOOK_TOKEN,
 } from '@/tests/modules/billing/infrastructure/services/asaas-docs-server';
-import { webhookEventReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/webhook-event.reply';
+import {
+  WEBHOOK_EVENT_ID,
+  webhookEventReply,
+} from '@/tests/modules/billing/infrastructure/services/asaas-replies/webhook-event.reply';
 import { hintsStored } from '@/tests/test-support/payments';
 import {
   startUserHeaderApp,
@@ -98,7 +101,7 @@ describe('POST /webhooks/payments/asaas', () => {
     expect(response.statusCode).toBe(200);
     expect(await hintsStored()).toEqual([
       {
-        eventId: EVENT.id,
+        eventId: WEBHOOK_EVENT_ID,
         type: 'PAYMENT_RECEIVED',
         chargeReference: CHARGE,
         // A charge we don't have names no Church.

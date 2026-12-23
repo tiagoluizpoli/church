@@ -2891,6 +2891,7 @@
   "next_bill_load_failed": "The next bill couldn't be worked out.",
   "church_modules_trial_off": "Turns off now. The trial days left (until {date}) are lost.",
   "church_modules_month_end_off": "Keeps working until {date} and turns off when the paid month ends. No refund.",
+  "church_modules_month_end_off_courtesy": "Keeps working until {date} and turns off when the month ends.",
   "church_modules_month_end_waiting": "Turns off on {date}.",
   "church_modules_loading": "Loading the modules",
   "church_modules_load_failed": "Couldn't load the modules.",

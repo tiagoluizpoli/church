@@ -1443,6 +1443,23 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     expect(region).not.toHaveTextContent('Total');
   });
 
+  it('speaks of no paid month on the turn-off row, to an Admin too', async () => {
+    stored = {
+      ...stored,
+      isOn: true,
+      trial: { startedAt: '2026-12-01T12:00:00.000Z', lastDay: '2026-12-20' },
+      chargeableFrom: '2027-01-20',
+    };
+    open();
+    await flip();
+
+    const flipped = await row();
+    expect(flipped).toHaveTextContent(
+      'Continua funcionando até 31/12 e desliga no fim do mês.',
+    );
+    expect(flipped).not.toHaveTextContent(/pago|reembolso/);
+  });
+
   it('shows an Admin only the turn-on row, and asks for no money', async () => {
     open();
 

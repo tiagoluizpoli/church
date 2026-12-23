@@ -2891,6 +2891,7 @@
   "next_bill_load_failed": "Não foi possível calcular a próxima fatura.",
   "church_modules_trial_off": "Desliga agora. Os dias de teste que faltam (até {date}) se perdem.",
   "church_modules_month_end_off": "Continua funcionando até {date} e desliga no fim do mês pago. Sem reembolso.",
+  "church_modules_month_end_off_courtesy": "Continua funcionando até {date} e desliga no fim do mês.",
   "church_modules_month_end_waiting": "Desliga em {date}.",
   "church_modules_loading": "Carregando os módulos",
   "church_modules_load_failed": "Não foi possível carregar os módulos.",

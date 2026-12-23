@@ -135,7 +135,7 @@ function courtesyMeaning({
  * it waits for the end of the month already paid for.
  */
 function trialMeaning({
-  item: { isOn, trial, listPriceReais },
+  item: { isOn, trial, free, listPriceReais },
   timeZone,
   proRatedCentavos,
 }: TrialMeaningInput): string | null {
@@ -152,7 +152,11 @@ function trialMeaning({
     }
     const nextMonth = addCalendarMonths({ day: churchToday, months: 1 });
     const monthEnd = addCalendarDays({ day: nextMonth, days: -1 });
-    return m.church_modules_month_end_off({ date: dayAndMonth(monthEnd) });
+    const date = dayAndMonth(monthEnd);
+    // Under a Courtesy no month is paid, so nothing speaks of money.
+    return free
+      ? m.church_modules_month_end_off_courtesy({ date })
+      : m.church_modules_month_end_off({ date });
   }
   if (listPriceReais === null) return null;
   const price = pricePerMonth(listPriceReais);

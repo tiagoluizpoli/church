@@ -1323,8 +1323,7 @@ describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
     'Pacific/Honolulu',
     'Pacific/Auckland',
   ])('alerts after the ending notice with the same days from a browser in %s', async (browserZone) => {
-    const zone = process.env.TZ;
-    process.env.TZ = browserZone;
+    vi.stubEnv('TZ', browserZone);
     try {
       underCourtesy({ until: '2027-06-30', endingNoticeSent: true });
       open();
@@ -1337,7 +1336,7 @@ describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
         '30/06/2027',
       );
     } finally {
-      process.env.TZ = zone;
+      vi.unstubAllEnvs();
     }
   });
 

@@ -96,6 +96,9 @@ const MAX_PAGE_SIZE = 100;
 const FAKE_QR_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
 
+/** Every charge's card page: under .invalid (RFC 6761), so it never resolves. */
+const FAKE_CARD_PAGE_BASE_URL = 'https://payments.fake.invalid/charges/';
+
 const UUID = z.uuid();
 
 /** Asaas's longest `contractId`. */
@@ -400,7 +403,7 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
             pdfUrl: null,
             validUntil: fromDateColumn({ date: row.boletoValidUntil }),
           },
-      cardPageUrl: null,
+      cardPageUrl: `${FAKE_CARD_PAGE_BASE_URL}${row.id}`,
     };
   }
 

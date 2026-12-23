@@ -4,8 +4,10 @@ import type {
 } from '@/modules/billing/domain/billing-profile';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
+import type { BillingPermissionQuestion } from '@/modules/billing/domain/permissions/billing-access';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ChurchLegalDetailsRepository } from '@/modules/core/domain/contracts/infrastructure/church-legal-details.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -23,12 +25,13 @@ export interface SaveBillingProfileRequest {
 
 export type SaveBillingProfileOutcome =
   | { kind: 'saved'; read: BillingProfileRead }
-  | { kind: 'document-invalid' };
+  | { kind: 'document-invalid' }
+  | { kind: 'forbidden' };
 
 /** The Billing Profile: read with its prefill, and saved on purpose. */
 export interface IBillingProfileManager {
   get(input: GetBillingProfileInput): Promise<BillingProfileRead>;
-  /** A wrong CPF or CNPJ saves nothing. */
+  /** A wrong CPF or CNPJ saves nothing, nor an actor no longer allowed. */
   save(input: SaveBillingProfileRequest): Promise<SaveBillingProfileOutcome>;
 }
 
@@ -39,5 +42,10 @@ export interface BillingProfileManagerDependencies {
   billRepository: Pick<BillRepository, 'attachPayer'>;
   /** Saved under the Church lock, so no Bill is issued beside it without it. */
   churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
+  /** Decides billing:bills.change again under the Church lock. */
+  authorityManager: Pick<
+    IAuthorityManager<BillingPermissionQuestion>,
+    'decidePermission'
+  >;
   unitOfWork: UnitOfWork;
 }

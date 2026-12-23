@@ -1,6 +1,7 @@
 import {
   addCalendarMonths,
   type CalendarDay,
+  compareCalendarDays,
   firstOfMonth,
   now,
   today,
@@ -115,7 +116,12 @@ export class BillingReader implements IBillingReader {
     cursor,
   }: ListBillsInput): Promise<BillsPage> {
     const day = await this.todayOf({ churchId });
-    const before = cursor ?? firstOfMonth({ day });
+    const thisMonth = firstOfMonth({ day });
+    // A cursor never reaches this month: past Bills only.
+    const isPastCursor =
+      cursor !== undefined &&
+      compareCalendarDays({ left: cursor, right: thisMonth }) < 0;
+    const before = isPastCursor ? cursor : thisMonth;
     // One more than the page tells whether another page follows.
     const found = await this.billRepository.listChurchBills({
       churchId,

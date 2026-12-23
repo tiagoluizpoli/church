@@ -97,12 +97,18 @@ export class DbAccountPhotoManager implements IAccountPhotoManager {
   }: UploadAccountPhotoInput): Promise<AccountPhotoSaveOutcome> {
     const webp = await normaliseImage({ bytes, rules: ACCOUNT_PHOTO_RULES });
     const key = accountPhotoKey({ userId, photoId: randomUUID() });
-    await this.objectStorage.put({
-      key,
-      body: webp,
-      contentType: ACCOUNT_PHOTO_CONTENT_TYPE,
-      cacheControl: ACCOUNT_PHOTO_CACHE_CONTROL,
-    });
+    await this.objectStorage
+      .put({
+        key,
+        body: webp,
+        contentType: ACCOUNT_PHOTO_CONTENT_TYPE,
+        cacheControl: ACCOUNT_PHOTO_CACHE_CONTROL,
+      })
+      .catch(async (error: unknown) => {
+        // Storage may have kept it though its answer was lost: no row names it.
+        await this.removeFile({ userId, key, after: 'put-failed' });
+        throw error;
+      });
     return this.save({ userId, key });
   }
 
@@ -115,16 +121,34 @@ export class DbAccountPhotoManager implements IAccountPhotoManager {
     userId,
     key,
   }: SavePhotoKeyInput): Promise<AccountPhotoSaveOutcome> {
+    let locked: StoredAccountPhoto | undefined;
     let stored: StoredAccountPhoto | undefined;
     try {
       stored = await this.unitOfWork.run(async (tx) => {
-        const locked = await this.repository.lockKey({ userId, tx });
+        locked = await this.repository.lockKey({ userId, tx });
         if (locked) await this.repository.saveKey({ userId, key, tx });
         return locked;
       });
     } catch (error) {
-      if (key) await this.removeFile({ userId, key, after: 'save-failed' });
-      throw error;
+      // A lost commit reply rejects too: the row, read again, says which it was.
+      let current: StoredAccountPhoto | undefined;
+      try {
+        current = await this.repository.findKey({ userId });
+      } catch (readError) {
+        // Unknown: the row may name either file, so both stay for the runbook.
+        this.photoLog.recordFileRemovalFailure({
+          userId,
+          after: 'save-unknown',
+          errorName: readError instanceof Error ? readError.name : 'Error',
+        });
+        throw error;
+      }
+      if (current?.key !== key) {
+        if (key) await this.removeFile({ userId, key, after: 'save-failed' });
+        throw error;
+      }
+      // Committed after all: the lock's read names the previous file.
+      stored = locked ?? current;
     }
     if (!stored) {
       // Deleted meanwhile: nothing may stay under a deleted User's prefix.

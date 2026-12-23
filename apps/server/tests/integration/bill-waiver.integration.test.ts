@@ -622,10 +622,16 @@ describe('operator waive (spec #1554 table A)', () => {
       church: SLUG,
       month: '2026-12',
     });
-    expect(refusal).toMatch(/^Not waived: /);
-    expect(refusal).toContain(
-      "Cause: The Church's Modules can't change now: BILL_PRICE_MISSING.",
+    // December reopened: its refunded charge, and the one charged again on
+    // 10/01. The Waiver cancelled that one at the provider before the commit.
+    expect(refusal).toBe(
+      "Not waived: the charge is cancelled at the provider, the Bill is unchanged. Run it again once the cause is fixed.\nCause: The Church's Modules can't change now: BILL_PRICE_MISSING.",
     );
+    const [refunded, again] = await chargesOf(billId);
+    expect([refunded?.state, again?.state]).toEqual(['refunded', 'payable']);
+    expect(
+      (await fake.getCharge({ chargeId: again?.reference ?? '' }))?.state,
+    ).toEqual({ status: 'cancelled' });
     expect(await waiverStateOf(billId)).toEqual(UNPAID);
     expect(await billFor(CHURCH, day('2027-02-01'))).toBeUndefined();
     expect(await schedulingState()).toEqual(lockedSince('2027-01-25 00:00'));
@@ -638,8 +644,24 @@ describe('operator waive (spec #1554 table A)', () => {
       priceReais: 139,
       effectiveFrom: LAUNCHED_AT,
     });
-    expect(await waive('2026-12')).toMatch(
-      /^Bill 2026-12 waived: R\$ \d+\.\d{2}\. Church unlocked\.$/,
+    // December's 3 members (1–150): R$ 50,00 for the whole month.
+    expect(await billFor(CHURCH, day('2026-12-01'))).toMatchObject({
+      memberRange: 1,
+      totalCentavos: 5000,
+      lines: [
+        {
+          module: 'scheduling',
+          kind: 'full',
+          firstDay: '2026-12-01',
+          lastDay: '2026-12-31',
+          days: 31,
+          unitPriceReais: 50,
+          amountCentavos: 5000,
+        },
+      ],
+    });
+    expect(await waive('2026-12')).toBe(
+      'Bill 2026-12 waived: R$ 50.00. Church unlocked.',
     );
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await schedulingState()).toEqual(UNLOCKED_ON);

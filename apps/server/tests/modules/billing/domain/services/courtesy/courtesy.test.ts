@@ -9,6 +9,7 @@ import {
   courtesyInForceAt,
   earliestCourtesyEnd,
   firstBillAfterCourtesy,
+  firstBilledMonthFrom,
   getsBill,
   trialUsedByCourtesy,
   waitsForEndingNotice,
@@ -112,6 +113,17 @@ describe("a Courtesy's days", () => {
     ['2027-12-31', '2028-01-01'],
   ])('ending on %s, brings the Bills back on %s', (until, first) => {
     expect(firstBillAfterCourtesy({ day: day(until) })).toBe(first);
+  });
+
+  it.each([
+    ['01/03, before it', [UNTIL_JUNE], '2027-03-01', '2027-03-01'],
+    ['01/05, inside it', [UNTIL_JUNE], '2027-05-01', '2027-07-01'],
+    ['01/05, open-ended', [{ ...UNTIL_JUNE, until: null }], '2027-05-01', null],
+    ['01/05, with none', [], '2027-05-01', '2027-05-01'],
+  ])('the first billed month from %s', (_case, periods, from, first) => {
+    expect(
+      firstBilledMonthFrom({ periods, month: day(from), timeZone: SAO_PAULO }),
+    ).toBe(first);
   });
 
   it('waits for its ending notice only while in force with none sent', () => {

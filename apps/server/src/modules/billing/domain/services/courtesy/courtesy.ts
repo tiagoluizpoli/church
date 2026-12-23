@@ -79,6 +79,25 @@ export function earliestCourtesyEnd({
     : noticed;
 }
 
+/**
+ * The first month from `month` on that gets a Bill, asked as `getsBill` asks;
+ * null while an open-ended Courtesy is in force at a month's first instant.
+ */
+export function firstBilledMonthFrom({
+  periods,
+  month,
+  timeZone,
+}: GetsBillInput): CalendarDay | null {
+  let current = month;
+  while (!getsBill({ periods, month: current, timeZone })) {
+    const { start } = calendarDayBounds({ day: current, timeZone });
+    const until = courtesyInForceAt({ periods, at: start, timeZone })?.until;
+    if (!until) return null;
+    current = firstBillAfterCourtesy({ day: until });
+  }
+  return current;
+}
+
 /** The 1st the Bills come back on, for a Courtesy whose last day is `day`. */
 export function firstBillAfterCourtesy({ day }: CourtesyDayInput): CalendarDay {
   return addCalendarMonths({ day: firstOfMonth({ day }), months: 1 });

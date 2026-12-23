@@ -176,6 +176,43 @@ describe('the Member Range notices under a Courtesy', () => {
   });
 });
 
+describe('the Member Range notices priced at the first Bill', () => {
+  // Free until Sat 15/05: May is free, so the first Bill is 01/06, and a price
+  // in effect from 01/06 is the one it charges.
+  it('quotes the price in effect on 01/06, not on the free 01/05', async () => {
+    at('2027-03-31 23:00');
+    await grant('2027-05-15');
+    await tick('2027-04-15 08:00');
+    at('2027-04-16 10:00');
+    await announce(
+      'set-price',
+      '--module',
+      'scheduling',
+      '--range',
+      '2',
+      '--reais',
+      '119',
+      '--effective-from',
+      '2027-06-01T03:00:00.000Z',
+    );
+    await reaches151('2027-04-20 10:00');
+
+    expect(await queued('member_range_crossed')).toEqual(
+      expect.arrayContaining(
+        [OWNER, FIN].map((to) => ({
+          to,
+          data: expect.objectContaining({
+            modules: [
+              { module: 'scheduling', priceReais: 119, previousPriceReais: 50 },
+            ],
+          }),
+        })),
+      ),
+    );
+    expect(await queued('member_range_crossed')).toHaveLength(2);
+  });
+});
+
 it("hides getBilling's Range alerts until the ending notice, as the notices wait", async () => {
   at('2027-03-31 23:00');
   await grant('2027-06-30');

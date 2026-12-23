@@ -107,7 +107,7 @@ export interface BillingStatusCommandInput {
 export async function billingStatusCommand({
   reader,
 }: BillingStatusCommandInput): Promise<string[]> {
-  const statuses = await reader.read();
+  const { churches: statuses, deletedChurchRefunds } = await reader.read();
   const rows = [HEADERS, ...statuses.map(cellsOf)];
   const widths = HEADERS.map((_, column) =>
     Math.max(...rows.map((row) => row[column]?.length ?? 0)),
@@ -118,5 +118,15 @@ export async function billingStatusCommand({
       .join(' | ')
       .trimEnd(),
   );
-  return [...table, footerOf(statuses)];
+  // Apart and after the footer: no Church, so in no Church's totals.
+  const refunds =
+    deletedChurchRefunds.length === 0
+      ? []
+      : [
+          'To refund on Bills of deleted Churches:',
+          ...deletedChurchRefunds.map(
+            ({ billId, line }) => `Bill ${billId}: ${reviewText(line)}`,
+          ),
+        ];
+  return [...table, footerOf(statuses), ...refunds];
 }

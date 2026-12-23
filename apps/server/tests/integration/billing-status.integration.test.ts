@@ -84,17 +84,19 @@ const COLUMNS = [
 ] as const;
 type Row = Record<(typeof COLUMNS)[number], string>;
 
-/** The printed table as rows by column, its footer apart. */
+/** The printed table as rows by column, its footer and the lines after it apart. */
 async function report() {
   const lines = await billingStatus();
-  const footer = lines.at(-1);
-  const rows = lines.slice(1, -1).map((line) => {
+  const end = lines.findIndex((line) => line.includes('; overdue total '));
+  const footer = lines[end];
+  const after = lines.slice(end + 1);
+  const rows = lines.slice(1, end).map((line) => {
     const cells = line.split('|').map((cell) => cell.trim());
     return Object.fromEntries(
       COLUMNS.map((column, index) => [column, cells[index] ?? '']),
     ) as Row;
   });
-  return { rows, footer };
+  return { rows, footer, after };
 }
 
 const rowOf = async (slug: string): Promise<Row> => {
@@ -446,6 +448,53 @@ describe('the Review', () => {
     });
 
     expect(await reviewCell()).toBe('');
+  });
+
+  const NO_CHURCH_FOOTER =
+    'Locked 0, Overdue 0, Courtesy 0, Trial 0, Paying 0, No paid module 0; overdue total R$ 0.00';
+  const waive = () =>
+    db
+      .update(bill)
+      .set({ status: 'forgiven', forgivenReason: 'waived' })
+      .where(eq(bill.id, billId));
+  const deleteChurch = () =>
+    db.delete(organization).where(eq(organization.id, churchId));
+
+  it('paid after a Waiver and its Church deleted before the refund: listed apart by Bill ID, month and amount, no name, outside the live totals', async () => {
+    await waive();
+    await learn({ billId, on: '2027-03-12 10:00', state: paid('2027-03-10') });
+    await deleteChurch();
+
+    expect(await report()).toEqual({
+      rows: [],
+      footer: NO_CHURCH_FOOTER,
+      after: [
+        'To refund on Bills of deleted Churches:',
+        `Bill ${billId}: 2027-03 paid after a Waiver, R$ 99.00 to refund`,
+      ],
+    });
+
+    await learn({
+      billId,
+      on: '2027-03-15 10:00',
+      state: refunded('2027-03-15'),
+    });
+    expect((await report()).after).toEqual([]);
+  });
+
+  it('a payment of a waived Bill learnt after its Church was deleted: listed apart', async () => {
+    await waive();
+    await deleteChurch();
+    await learn({ billId, on: '2027-03-12 10:00', state: paid('2027-03-10') });
+
+    expect(await report()).toEqual({
+      rows: [],
+      footer: NO_CHURCH_FOOTER,
+      after: [
+        'To refund on Bills of deleted Churches:',
+        `Bill ${billId}: 2027-03 paid after a Waiver, R$ 99.00 to refund`,
+      ],
+    });
   });
 
   it.each([

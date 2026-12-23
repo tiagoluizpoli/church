@@ -36,7 +36,8 @@ export interface ReportedMemberCount {
 }
 
 export interface ReportedReviewBill extends Omit<ReviewedBill, 'payments'> {
-  churchId: ChurchId;
+  /** Null once the Church is deleted: its Bill stays (#1545 W8). */
+  churchId: ChurchId | null;
   billId: string;
 }
 
@@ -73,7 +74,8 @@ export interface BillingStatusRepository {
   ): Promise<ReportedMemberCount[]>;
   /**
    * The whole payment history of each forgiven Bill and each with a second or
-   * partly refunded payment, by month and then as it happened.
+   * partly refunded payment, by month and then as it happened; a deleted
+   * Church's Bills too. It reads no payer.
    */
   listReviewPayments(): Promise<ReportedPayment[]>;
 }

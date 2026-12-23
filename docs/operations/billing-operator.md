@@ -38,6 +38,10 @@ writes nothing.
 - **`billing-status`:** read State first; act on Review lines by refunding by
   hand in Asaas; the table holds no personal data, so it can be pasted into a
   note.
+- **A deleted Church's money to refund:** listed after the footer under "To
+  refund on Bills of deleted Churches", by Bill ID, month and amount, with no
+  name; find the payment in Asaas by its external reference, the Bill ID, and
+  refund it the same way. It is in no Church's totals.
 
 ## Waiver
 

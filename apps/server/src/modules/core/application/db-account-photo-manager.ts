@@ -145,6 +145,15 @@ export class DbAccountPhotoManager implements IAccountPhotoManager {
       }
       if (current?.key !== key) {
         if (key) await this.removeFile({ userId, key, after: 'save-failed' });
+        // A newer save replaced it after this one committed: the file it read is named by nothing.
+        const read = locked?.key;
+        if (
+          read &&
+          read !== current?.key &&
+          isAccountPhotoKey({ userId, key: read })
+        ) {
+          await this.removeFile({ userId, key: read, after: 'replaced' });
+        }
         throw error;
       }
       // Committed after all: the lock's read names the previous file.

@@ -424,6 +424,52 @@ describe('the save step', () => {
     expect(await filesOf({ server, id: who.id })).toEqual([saved]);
   });
 
+  it('removes the photo when the removal committed but its reply was lost', async () => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    loseTheCommitReply();
+
+    const response = await removePhoto({ app: server.app, cookie: who.cookie });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toEqual({ photoUrl: null });
+    expect(await storedKey(who.id)).toBeNull();
+    expect(await filesOf({ server, id: who.id })).toEqual([]);
+  });
+
+  it('deletes the file a lost-reply save replaced when a newer save came first', async () => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    loseTheCommitReply();
+    const findKey = DrizzleAccountPhotoRepository.prototype.findKey;
+    vi.spyOn(
+      DrizzleAccountPhotoRepository.prototype,
+      'findKey',
+    ).mockImplementationOnce(async function (
+      this: DrizzleAccountPhotoRepository,
+      input,
+    ) {
+      // Another upload saves before this one reads its outcome again.
+      await uploadAs({
+        who,
+        bytes: await picture({ width: 256, height: 256, red: 90 }),
+      });
+      return findKey.call(this, input);
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await uploadAs({
+      who,
+      bytes: await picture({ width: 256, height: 256, red: 20 }),
+    });
+
+    expect(response.statusCode).toBe(500);
+    // Only the newer save's file is left: neither the first photo nor the lost one.
+    expect(await filesOf({ server, id: who.id })).toEqual([
+      await storedKey(who.id),
+    ]);
+  });
+
   it('keeps both files and reports them when the save outcome cannot be read', async () => {
     const who = await person();
     await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });

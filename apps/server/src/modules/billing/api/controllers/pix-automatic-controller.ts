@@ -52,7 +52,7 @@ export class PixAutomaticController implements FastifyController {
       sessionGateway: this.sessionGateway,
     });
     app.post(
-      '/',
+      '',
       {
         schema: {
           tags: ['billing'],
@@ -94,7 +94,7 @@ export class PixAutomaticController implements FastifyController {
       },
     );
     app.delete(
-      '/',
+      '',
       {
         schema: {
           tags: ['billing'],

@@ -88,10 +88,10 @@ describe('composition root', () => {
     ]);
   });
 
-  it('builds thirty-nine controllers', () => {
+  it('builds forty controllers', () => {
     const { controllers } = createCompositionRoot();
-    expect(controllers).toHaveLength(39);
-    expect(new Set(controllers.map((c) => c.constructor)).size).toBe(39);
+    expect(controllers).toHaveLength(40);
+    expect(new Set(controllers.map((c) => c.constructor)).size).toBe(40);
   });
 
   it('reads the debug code back from an overridden capture email sender', async () => {

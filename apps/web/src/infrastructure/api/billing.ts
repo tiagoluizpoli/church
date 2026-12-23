@@ -92,7 +92,7 @@ const startPixAutomatic = (
 
  ) => {
       return apiClient<StartPixAutomatic200>(
-      {url: `/api/v1/billing/pix-automatic/`, method: 'POST'
+      {url: `/api/v1/billing/pix-automatic`, method: 'POST'
     },
       );
     }
@@ -104,7 +104,7 @@ const cancelPixAutomatic = (
 
  ) => {
       return apiClient<null>(
-      {url: `/api/v1/billing/pix-automatic/`, method: 'DELETE'
+      {url: `/api/v1/billing/pix-automatic`, method: 'DELETE'
     },
       );
     }

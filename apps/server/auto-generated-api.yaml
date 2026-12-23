@@ -14348,7 +14348,7 @@ paths:
                   - error
                   - message
                 additionalProperties: false
-  /api/v1/billing/pix-automatic/:
+  /api/v1/billing/pix-automatic:
     post:
       operationId: startPixAutomatic
       summary: Pay the current Bill and turn on Pix Automático

@@ -1177,6 +1177,37 @@ describe('the next Bill', () => {
     expect(total(region)).toHaveTextContent('TotalNada a pagar');
   });
 
+  it('names the days a locked Module is charged, up to the day before its Lock (O3)', async () => {
+    caller = OWNER;
+    // #1809's O3 example: a Trial over on 04/01 and a Lock on 25/01.
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, () =>
+        HttpResponse.json({
+          ...billFor({ changes: [] }),
+          issuedOn: '2027-02-01',
+          dueOn: '2027-02-10',
+          lines: [
+            {
+              module: 'scheduling',
+              kind: 'pro-rated',
+              days: 20,
+              unitPriceReais: 99,
+              amountCentavos: 6387,
+              throughDay: '2027-01-24',
+            },
+          ],
+          notes: [{ module: 'scheduling', locked: true }],
+          totalCentavos: 6387,
+        }),
+      ),
+    );
+    open();
+
+    const region = await panel();
+    await within(region).findByText('05/01 a 24/01, proporcional (20 dias)');
+    expect(total(region)).toHaveTextContent('TotalR$ 63,87');
+  });
+
   it('says a locked Module stays off the Bill while it is read-only', async () => {
     caller = OWNER;
     mswServer.use(

@@ -30,7 +30,9 @@ function lineDetail({ line, issuedOn }: LineDetailInput): string {
       month: formatMonthYear({ day: issued, locale: getLocale() }),
     });
   }
-  const to = addCalendarDays({ day: issued, days: -1 });
+  const to = line.throughDay
+    ? parseCalendarDay({ value: line.throughDay })
+    : addCalendarDays({ day: issued, days: -1 });
   const from = addCalendarDays({ day: to, days: 1 - line.days });
   return line.days === 1
     ? m.next_bill_pro_rated_one({ from: formatDayAndMonth({ day: from }) })

@@ -1,0 +1,801 @@
+import { bill, charge, churchModule, debtReminder } from '@church/db';
+import { parseCalendarDay } from '@lunalabs/time';
+import { and, eq } from 'drizzle-orm';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { createCompositionRoot } from '@/main/di/composition-root';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
+import { testDb as db } from '@/tests/integration/repositories/setup';
+import {
+  platformOperatorId,
+  setUpOperator,
+  WAIVER_REASON,
+  waiveCommand,
+  waiveRefusal,
+  waiverActions,
+  waiverStateOf,
+} from '@/tests/test-support/bill-waiver';
+import {
+  AUTOMATIC_OFF_BELLS,
+  buildServedBlock,
+  buildVigil,
+  dateAt,
+  FINANCE,
+  LOCK_BELLS,
+  lockedSince,
+  lockHarness,
+  lockLines,
+  OFF,
+  schedulingState,
+  setGracePeriod,
+  UNLOCK_BELLS,
+  UNLOCKED_ON,
+} from '@/tests/test-support/billing-lock';
+import { billFor } from '@/tests/test-support/bills';
+import { CHURCH, OWNER, SLUG } from '@/tests/test-support/charges-harness';
+import { moduleCalls } from '@/tests/test-support/church-modules';
+import {
+  buildPayments,
+  chargesOf,
+  historyOf,
+} from '@/tests/test-support/payments';
+import { queued } from '@/tests/test-support/pix-automatic';
+
+// Spec #1554 table A, 2027 in America/Sao_Paulo. Every amount by hand from the
+// Church's 212 members (151–500, Escala R$ 99 a month): a whole month is
+// 99 × 100 = 9900 centavos; 06/04–30/04 is 25 of 30 days, 99 × 25 / 30 =
+// 82,50 → 8250; May's Bill after a whole April is 9900 + 9900 = 19800, after
+// 06/04–30/04 it is 8250 + 9900 = 18150.
+// March's Bill: issued Mon 01/03, due Wed 10/03, on time Thu 11 and Fri 12,
+// overdue Sat 13/03, reminder Wed 17/03, last notice Mon 22/03, locked
+// Thu 25/03 00:00 (Grace Period 15).
+
+const {
+  fake,
+  steerable,
+  reporter,
+  app,
+  at,
+  tick,
+  ticks,
+  learn,
+  deliver,
+  anomalies,
+  buildPaying,
+  billIdOf,
+  chargedBillOf,
+  withFinance,
+  chargedJanuaryFrom16th,
+} = lockHarness();
+const { change } = moduleCalls(app);
+const payments = buildPayments({
+  provider: steerable.provider,
+  errorReporter: reporter,
+});
+const jobNamed = (name: string) => {
+  const job = payments.jobs.find((candidate) => candidate.name === name);
+  if (!job) throw new Error(`No job ${name}`);
+  return job;
+};
+const createCharges = jobNamed('billing.create-charges');
+const processPaymentEvents = jobNamed('billing.process-payment-events');
+
+const day = (value: string) => parseCalendarDay({ value });
+const MARCH = '2027-03';
+const MARCH_NOTICE_DAYS = [
+  '2027-03-13 09:00',
+  '2027-03-17 09:00',
+  '2027-03-22 09:00',
+];
+const waiver = () => app().root.billWaiver;
+const waive = (month = MARCH) =>
+  waiveCommand({ waiver: waiver(), church: SLUG, month });
+
+beforeEach(async () => {
+  await setUpOperator();
+});
+
+/** March's Bill issued Mon 01/03 and charged, the Owner and Finance its billing contacts. */
+async function chargedMarch() {
+  const charged = await chargedBillOf({
+    month: '2027-03-01',
+    payerSavedAt: '2027-02-20 10:00',
+  });
+  await withFinance();
+  return charged;
+}
+
+/** March locked since Thu 25/03 00:00 by the server's own jobs. */
+async function lockedMarch() {
+  const charged = await chargedMarch();
+  await ticks(...MARCH_NOTICE_DAYS, '2027-03-25 00:00');
+  expect(await schedulingState()).toEqual(lockedSince('2027-03-25 00:00'));
+  return charged;
+}
+
+/** Every call `work` makes to the provider, the provider answering as itself. */
+async function providerCallsOf(work: () => Promise<unknown>) {
+  const calls: string[] = [];
+  steerable.steer('cancelCharge', async (input) => {
+    calls.push(`cancel ${input.chargeId}`);
+    return await fake.cancelCharge(input);
+  });
+  steerable.steer('getCharge', async (input) => {
+    calls.push(`get ${input.chargeId}`);
+    return await fake.getCharge(input);
+  });
+  steerable.steer('createCharge', async (input) => {
+    calls.push('create');
+    return await fake.createCharge(input);
+  });
+  try {
+    await work();
+  } finally {
+    for (const method of [
+      'cancelCharge',
+      'getCharge',
+      'createCharge',
+    ] as const) {
+      steerable.release(method);
+    }
+  }
+  return calls;
+}
+
+/** The Waiver bells queued so far, by addressee. */
+const waivedBells = async () =>
+  (await queued('bill_waived')).toSorted((a, b) => a.to.localeCompare(b.to));
+
+/** The Owner's and Finance's Waiver bell of a Bill of R$ 99,00. */
+const waivedBellsOf = (billId: string, month: string) =>
+  [FINANCE, OWNER].map((to) => ({
+    to,
+    data: expect.objectContaining({ billId, month, amountCentavos: 9900 }),
+  }));
+
+interface ActionOfInput {
+  /** São Paulo's wall clock. */
+  at: string;
+  billId: string;
+  month: string;
+  /** The charge cancelled; omitted for none. */
+  chargeId?: string;
+}
+
+/** The one Operator Action a Waiver of R$ 99,00 writes. */
+async function actionOf({
+  at: wallClock,
+  billId,
+  month,
+  chargeId,
+}: ActionOfInput) {
+  return {
+    at: dateAt(wallClock),
+    operatorId: await platformOperatorId(),
+    churchId: CHURCH,
+    churchName: SLUG,
+    reason: WAIVER_REASON,
+    before: {
+      billId,
+      month,
+      totalCentavos: 9900,
+      status: 'unpaid',
+      charge: chargeId ?? 'none',
+    },
+    after: {
+      status: 'forgiven',
+      forgivenReason: 'waived',
+      charge: chargeId ? 'cancelled' : 'none',
+    },
+  };
+}
+
+/** Everything a Waiver writes, to show a run wrote none of it. */
+async function writtenFor(billId: string) {
+  return {
+    bill: await waiverStateOf(billId),
+    charges: await chargesOf(billId),
+    actions: await waiverActions(),
+    bells: await waivedBells(),
+  };
+}
+
+const FORGIVEN = { status: 'forgiven', forgivenReason: 'waived' };
+const UNPAID = { status: 'unpaid', forgivenReason: null };
+
+describe('operator waive (spec #1554 table A)', () => {
+  it('previews without --confirm: the Bill, R$ 99.00, its charge and what will happen; nothing written, no provider call', async () => {
+    const { billId } = await chargedMarch();
+    at('2027-03-03 10:00');
+    const before = await writtenFor(billId);
+
+    let output = '';
+    const calls = await providerCallsOf(async () => {
+      output = await waiveCommand({
+        waiver: waiver(),
+        church: SLUG,
+        month: MARCH,
+        confirm: false,
+      });
+    });
+
+    expect(output).toBe(
+      [
+        'Bill 2027-03: R$ 99.00, unpaid, due 2027-03-10, overdue: no.',
+        'Charge: fake, ordinary, payable.',
+        'Lock: none.',
+        'Will be waived.',
+        'A boleto paid in the last days may still arrive; see the runbook.',
+        'Nothing changed. Run it again with --confirm to waive it.',
+      ].join('\n'),
+    );
+    expect(calls).toEqual([]);
+    expect(await writtenFor(billId)).toEqual(before);
+  });
+
+  it('before its due day: one cancel, forgiven as waived, one bell each for the Owner and Finance, one record, nothing to unlock', async () => {
+    const { billId, chargeId } = await chargedMarch();
+    at('2027-03-03 10:00');
+
+    let output = '';
+    const calls = await providerCallsOf(async () => {
+      output = await waive();
+    });
+
+    expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(calls).toEqual([`cancel ${chargeId}`]);
+    expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
+    expect(await chargesOf(billId)).toEqual([
+      { reference: chargeId, state: 'cancelled' },
+    ]);
+    expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+      status: 'cancelled',
+    });
+    expect(await waiverActions()).toEqual([
+      await actionOf({
+        at: '2027-03-03 10:00',
+        billId,
+        month: MARCH,
+        chargeId,
+      }),
+    ]);
+    const bells = await waivedBells();
+    expect(bells).toEqual(waivedBellsOf(billId, '2027-03-01'));
+    // The reason stays in the Operator Action alone.
+    expect(JSON.stringify(bells)).not.toContain(WAIVER_REASON);
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    expect(await lockLines()).toEqual([]);
+
+    // Faturamento: "Dispensada", with no Pagar agora.
+    const billing = await app().call({
+      as: OWNER,
+      church: CHURCH,
+      method: 'GET',
+      path: '/billing',
+    });
+    expect(billing.statusCode).toBe(200);
+    expect(billing.json().currentBill).toMatchObject({
+      id: billId,
+      standing: 'nothing-to-pay',
+      forgivenReason: 'waived',
+      canPay: false,
+    });
+    expect(JSON.stringify(billing.json())).not.toContain(WAIVER_REASON);
+  });
+
+  it('run twice: "Already waived on 2027-03-03", exit 0, no provider call, still one record', async () => {
+    const { billId } = await chargedMarch();
+    at('2027-03-03 10:00');
+    await waive();
+    at('2027-03-04 09:00');
+
+    let output = '';
+    const calls = await providerCallsOf(async () => {
+      output = await waive();
+    });
+
+    expect(output).toBe('Already waived on 2027-03-03. Nothing changed.');
+    expect(calls).toEqual([]);
+    expect(await waiverActions()).toHaveLength(1);
+    expect(await waivedBells()).toEqual(waivedBellsOf(billId, '2027-03-01'));
+  });
+
+  it('refuses a paid Bill and a R$ 0 one (exit 1), answers a below-minimum one (exit 0) and a missing month; nothing written', async () => {
+    await buildPaying();
+    await ticks('2027-03-01 00:05', '2027-03-01 00:07');
+    const marchId = await billIdOf('2027-03-01');
+    const answers: Record<string, string> = {};
+    for (const [status, reason, total] of [
+      ['paid', null, 9900],
+      ['nothing-to-pay', null, 0],
+      ['forgiven', 'below_minimum', 9900],
+    ] as const) {
+      await db
+        .update(bill)
+        .set({ status, forgivenReason: reason, totalCentavos: total })
+        .where(eq(bill.id, marchId));
+      const run = { waiver: waiver(), church: SLUG, month: MARCH };
+      answers[`${status} ${reason ?? ''}`.trim()] =
+        status === 'forgiven'
+          ? await waiveCommand(run)
+          : await waiveRefusal(run);
+    }
+
+    expect(answers).toEqual({
+      paid: 'Bill is paid; not waived.',
+      'nothing-to-pay': 'Bill is R$ 0; nothing to waive.',
+      'forgiven below_minimum':
+        "Already forgiven: below the provider's minimum. Nothing changed.",
+    });
+    expect(
+      await waiveRefusal({ waiver: waiver(), church: SLUG, month: '2027-04' }),
+    ).toBe('No Bill for 2027-04.');
+    expect(await waiverActions()).toEqual([]);
+    expect(await waivedBells()).toEqual([]);
+  });
+
+  it('refuses a missing or blank --reason and a month not yyyy-MM, changing nothing', async () => {
+    const { billId } = await chargedMarch();
+    at('2027-03-03 10:00');
+    const before = await writtenFor(billId);
+    const run = { waiver: waiver(), church: SLUG, month: MARCH };
+
+    expect(await waiveRefusal({ ...run, reason: null })).toMatch(/--reason/);
+    expect(await waiveRefusal({ ...run, reason: '   ' })).toMatch(/--reason/);
+    expect(await waiveRefusal({ ...run, month: '2027-3' })).toBe(
+      '--month must be yyyy-MM, not "2027-3".',
+    );
+    expect(await writtenFor(billId)).toEqual(before);
+    expect(
+      (await fake.getCharge({ chargeId: before.charges[0]?.reference ?? '' }))
+        ?.state,
+    ).toEqual({
+      status: 'payable',
+    });
+  });
+
+  it('already paid at the provider, not yet learnt: exit 1, the Bill paid and its payment-confirmed bell queued on return; a later job run changes nothing', async () => {
+    const { billId, chargeId } = await chargedMarch();
+    at('2027-03-03 10:00');
+    const paid = await fake.confirm({ chargeId, paidOn: day('2027-03-03') });
+
+    let refusal = '';
+    const calls = await providerCallsOf(async () => {
+      refusal = await waiveRefusal({
+        waiver: waiver(),
+        church: SLUG,
+        month: MARCH,
+      });
+    });
+
+    expect(refusal).toBe('Bill was already paid; not waived.');
+    expect(calls).toEqual([`cancel ${chargeId}`, `get ${chargeId}`]);
+    expect(await waiverStateOf(billId)).toEqual({
+      status: 'paid',
+      forgivenReason: null,
+    });
+    const confirmed = await queued('payment_confirmed');
+    expect(confirmed.map(({ to }) => to).toSorted()).toEqual([FINANCE, OWNER]);
+    expect(await waiverActions()).toEqual([]);
+    expect(await waivedBells()).toEqual([]);
+
+    await learn('2027-03-03 10:05', paid.eventId);
+
+    expect(await waiverStateOf(billId)).toEqual({
+      status: 'paid',
+      forgivenReason: null,
+    });
+    expect(await queued('payment_confirmed')).toEqual(confirmed);
+    expect((await historyOf(billId)).map(({ kind }) => kind)).toEqual(['paid']);
+  });
+
+  it('a payment on its way (P1): paid Wed 10/03, waived Thu 11/03, cleared Fri 12/03; the Bill stays forgiven, the payment recorded and reported, and a whole refund learnt Mon 15/03 leaves it forgiven', async () => {
+    const { billId, chargeId } = await chargedMarch();
+    at('2027-03-11 10:00');
+    expect(await waive()).toBe('Bill 2027-03 waived: R$ 99.00.');
+
+    at('2027-03-12 09:00');
+    const cleared = await fake.clearCancelledBoleto({
+      chargeId,
+      paidOn: day('2027-03-10'),
+    });
+    await learn('2027-03-12 10:00', cleared.eventId);
+
+    expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
+    expect((await historyOf(billId)).map(({ kind }) => kind)).toEqual(['paid']);
+    expect(
+      anomalies().map(({ anomaly, billId: id }) => ({ anomaly, id })),
+    ).toEqual([{ anomaly: 'forgiven-bill-payment', id: billId }]);
+
+    at('2027-03-15 09:00');
+    const refund = await fake.refund({ chargeId });
+    await learn('2027-03-15 10:00', refund.eventId);
+
+    expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
+    expect((await historyOf(billId)).map(({ kind }) => kind)).toEqual([
+      'paid',
+      'refunded',
+    ]);
+    expect(await waiverActions()).toHaveLength(1);
+  });
+
+  it('the provider down, Mon 29/03 10:00 on a locked Church: exit 1 "Nothing changed. Run it again." with the cause; nothing written, still locked', async () => {
+    const { billId } = await lockedMarch();
+    steerable.steer('cancelCharge', async () => {
+      throw new Error('The provider is down');
+    });
+    at('2027-03-29 10:00');
+    const before = await writtenFor(billId);
+
+    expect(
+      await waiveRefusal({ waiver: waiver(), church: SLUG, month: MARCH }),
+    ).toBe('Nothing changed. Run it again.\nCause: The provider is down');
+
+    expect(await writtenFor(billId)).toEqual(before);
+    expect(await schedulingState()).toEqual(lockedSince('2027-03-25 00:00'));
+    expect(await lockLines()).toEqual(LOCK_BELLS);
+  });
+
+  it('the commit failing after the cancel: exit 1 naming the cancel and the cause; our row still payable, create-charges creates nothing, and the run again cancels again and commits', async () => {
+    const { billId, chargeId } = await chargedMarch();
+    at('2027-03-03 10:00');
+    vi.spyOn(
+      DrizzleOperatorActionRepository.prototype,
+      'record',
+    ).mockRejectedValueOnce(
+      new Error('Planted: the record cannot be written.'),
+    );
+
+    expect(
+      await waiveRefusal({ waiver: waiver(), church: SLUG, month: MARCH }),
+    ).toBe(
+      'Not waived: the charge is cancelled at the provider, the Bill is unchanged. Run it again once the cause is fixed.\nCause: Planted: the record cannot be written.',
+    );
+    expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+      status: 'cancelled',
+    });
+    expect(await chargesOf(billId)).toEqual([
+      { reference: chargeId, state: 'payable' },
+    ]);
+    expect(await waiverStateOf(billId)).toEqual(UNPAID);
+    expect(await waiverActions()).toEqual([]);
+    expect(await waivedBells()).toEqual([]);
+
+    await createCharges.run();
+    expect(await chargesOf(billId)).toEqual([
+      { reference: chargeId, state: 'payable' },
+    ]);
+
+    let output = '';
+    const calls = await providerCallsOf(async () => {
+      output = await waive();
+    });
+
+    expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(calls).toEqual([`cancel ${chargeId}`]);
+    expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
+    expect(await chargesOf(billId)).toEqual([
+      { reference: chargeId, state: 'cancelled' },
+    ]);
+    expect(await waiverActions()).toHaveLength(1);
+  });
+
+  it('a reopened Bill: paid Mon 08/03, refunded whole and learnt Mon 05/04, no payable charge; waived Tue 06/04 with no provider call', async () => {
+    const { billId, chargeId } = await chargedMarch();
+    const paid = await fake.confirm({ chargeId, paidOn: day('2027-03-08') });
+    await learn('2027-03-08 10:00', paid.eventId);
+    at('2027-04-05 09:00');
+    const refund = await fake.refund({ chargeId });
+    expect((await deliver(refund.eventId)).statusCode).toBe(200);
+    at('2027-04-05 10:00');
+    await processPaymentEvents.run();
+    expect(await waiverStateOf(billId)).toEqual(UNPAID);
+    expect(await chargesOf(billId)).toEqual([
+      { reference: chargeId, state: 'refunded' },
+    ]);
+    at('2027-04-06 10:00');
+
+    let output = '';
+    const calls = await providerCallsOf(async () => {
+      output = await waive();
+    });
+
+    expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(calls).toEqual([]);
+    expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
+    expect(await waivedBells()).toEqual(waivedBellsOf(billId, '2027-03-01'));
+    expect(await waiverActions()).toEqual([
+      await actionOf({ at: '2027-04-06 10:00', billId, month: MARCH }),
+    ]);
+  });
+
+  it('no payer: a Bill issued with no Billing Profile and no charge is waived with no provider call', async () => {
+    await buildPaying();
+    await withFinance();
+    await ticks('2027-03-01 00:05', '2027-03-01 00:07');
+    const billId = await billIdOf('2027-03-01');
+    expect(await chargesOf(billId)).toEqual([]);
+    at('2027-03-03 10:00');
+
+    let output = '';
+    const calls = await providerCallsOf(async () => {
+      output = await waive();
+    });
+
+    expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(calls).toEqual([]);
+    expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
+    expect(await waiverActions()).toEqual([
+      await actionOf({ at: '2027-03-03 10:00', billId, month: MARCH }),
+    ]);
+  });
+
+  it('another provider: a charge of asaas with the fake configured, and a payable charge with BILLING_PROVIDER=off; exit 1, nothing written', async () => {
+    const { billId, chargeId } = await chargedMarch();
+    at('2027-03-03 10:00');
+    const before = await writtenFor(billId);
+    const providerOff = createCompositionRoot({ paymentProvider: null });
+
+    expect(
+      await waiveRefusal({
+        waiver: providerOff.billWaiver,
+        church: SLUG,
+        month: MARCH,
+      }),
+    ).toBe(
+      'Charge belongs to fake; configured provider is off. Nothing changed.',
+    );
+
+    await db
+      .update(charge)
+      .set({ provider: 'asaas' })
+      .where(eq(charge.reference, chargeId));
+    let refusal = '';
+    const calls = await providerCallsOf(async () => {
+      refusal = await waiveRefusal({
+        waiver: waiver(),
+        church: SLUG,
+        month: MARCH,
+      });
+    });
+
+    expect(refusal).toBe(
+      'Charge belongs to asaas; configured provider is fake. Nothing changed.',
+    );
+    expect(calls).toEqual([]);
+    expect(await writtenFor(billId)).toEqual(before);
+    expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+      status: 'payable',
+    });
+  });
+
+  it('during the Lock: the preview says the Church will be unlocked; waived Mon 29/03, unlocked at once with the Waiver bell and the unlock bell', async () => {
+    const { billId } = await lockedMarch();
+    at('2027-03-29 10:00');
+
+    const preview = await waiveCommand({
+      waiver: waiver(),
+      church: SLUG,
+      month: MARCH,
+      confirm: false,
+    });
+    expect(preview).toContain(
+      'Bill 2027-03: R$ 99.00, unpaid, due 2027-03-10, overdue: yes.',
+    );
+    expect(preview).toContain('Lock: locked.');
+    expect(preview).toContain('Will be waived; Church will be unlocked.');
+
+    expect(await waive()).toBe(
+      'Bill 2027-03 waived: R$ 99.00. Church unlocked.',
+    );
+
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    expect(await lockLines()).toEqual(
+      [...LOCK_BELLS, ...UNLOCK_BELLS].toSorted(),
+    );
+    expect(await waivedBells()).toEqual(waivedBellsOf(billId, '2027-03-01'));
+  });
+
+  it('a Lock that still waits: asked Sun 31/01 21:45 during the vigil, waived 23:00; the waiting Lock dropped, only the Waiver bell, and February billed in full', async () => {
+    await chargedJanuaryFrom16th();
+    await buildVigil();
+    for (let date = 17; date <= 29; date += 1) {
+      await tick(`2027-01-${date} 09:00`);
+    }
+    await tick('2027-01-31 21:45');
+    expect(await schedulingState()).toEqual({
+      ...UNLOCKED_ON,
+      lockRequestedAt: dateAt('2027-01-31 21:45'),
+    });
+    const januaryId = await billIdOf('2027-01-01');
+    at('2027-01-31 23:00');
+
+    const preview = await waiveCommand({
+      waiver: waiver(),
+      church: SLUG,
+      month: '2027-01',
+      confirm: false,
+    });
+    expect(preview).toContain('Lock: a Lock waits.');
+    expect(preview).toContain('Will be waived; Church will be unlocked.');
+
+    expect(await waive('2027-01')).toBe('Bill 2027-01 waived: R$ 99.00.');
+
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    expect(await lockLines()).toEqual([]);
+    expect(await waivedBells()).toEqual(waivedBellsOf(januaryId, '2027-01-01'));
+    await ticks('2027-02-01 00:00', '2027-02-01 01:30');
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    expect(await billFor(CHURCH, day('2027-02-01'))).toMatchObject({
+      totalCentavos: 9900,
+      lines: [
+        expect.objectContaining({
+          firstDay: '2027-02-01',
+          lastDay: '2027-02-28',
+          amountCentavos: 9900,
+        }),
+      ],
+    });
+  });
+
+  it('one of two overdue, Grace Period 60: March waived Mon 19/04 leaves April overdue; the preview claims no unlock, Modules still refused, the banner names April, and March sends nothing more', async () => {
+    await setGracePeriod(60);
+    const { billId: marchId } = await chargedMarch();
+    await ticks(
+      '2027-03-13 09:00',
+      '2027-03-17 09:00',
+      '2027-04-01 00:05',
+      '2027-04-01 00:07',
+      '2027-04-15 09:00',
+      '2027-04-17 09:00',
+    );
+    const aprilId = await billIdOf('2027-04-01');
+    expect(await billFor(CHURCH, day('2027-04-01'))).toMatchObject({
+      dueOn: '2027-04-10',
+      totalCentavos: 9900,
+    });
+    at('2027-04-19 10:00');
+
+    const preview = await waiveCommand({
+      waiver: waiver(),
+      church: SLUG,
+      month: MARCH,
+      confirm: false,
+    });
+    expect(preview).toContain('overdue: yes.');
+    expect(preview).toContain('Lock: none.');
+    expect(preview).toContain('Will be waived.');
+    expect(preview).not.toContain('unlocked');
+
+    expect(await waive()).toBe(
+      'Bill 2027-03 waived: R$ 99.00. Another Bill is still overdue: any Lock stays.',
+    );
+
+    const standing = await app().call({
+      as: OWNER,
+      church: CHURCH,
+      method: 'GET',
+      path: '/billing/standing',
+    });
+    expect(standing.json().overdueBills).toEqual([
+      expect.objectContaining({
+        billId: aprilId,
+        month: '2027-04-01',
+        firstNoticeOn: '2027-04-15',
+        lockOn: '2027-06-09',
+      }),
+    ]);
+    await db
+      .update(churchModule)
+      .set({ isOn: false, changedAt: dateAt('2027-04-19 10:00') })
+      .where(
+        and(
+          eq(churchModule.churchId, CHURCH),
+          eq(churchModule.module, 'scheduling'),
+        ),
+      );
+    const turnedOn = await change({
+      as: OWNER,
+      church: CHURCH,
+      changes: [{ module: 'scheduling', isOn: true }],
+    });
+    expect(turnedOn.statusCode).toBe(409);
+    expect(turnedOn.json().error).toBe('BILL_OVERDUE');
+
+    const marchNotices = async () =>
+      (await queued('bill_overdue')).filter(
+        ({ data }) => data.billId === marchId,
+      );
+    const sentForMarch = await marchNotices();
+    await ticks('2027-05-06 09:00', '2027-05-09 00:00');
+    expect(await marchNotices()).toEqual(sentForMarch);
+  });
+
+  it('an automatic turn-off waiting: locked Thu 25/03, the turn-off asked Thu 01/04 00:00 waits for a block until 01:30; waived 00:45, cancelled and unlocked, and May bills April in full: R$ 198,00', async () => {
+    await lockedMarch();
+    await buildServedBlock({
+      start: '2027-03-31 23:00',
+      end: '2027-04-01 01:30',
+      servedMinutes: 0,
+    });
+    await tick('2027-04-01 00:00');
+    expect((await schedulingState()).offKind).toBe('automatic');
+    at('2027-04-01 00:45');
+
+    expect(await waive()).toBe(
+      'Bill 2027-03 waived: R$ 99.00. Church unlocked.',
+    );
+
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    await ticks('2027-04-01 01:30', '2027-05-01 00:00');
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    expect(await lockLines()).toEqual(
+      [...LOCK_BELLS, ...UNLOCK_BELLS].toSorted(),
+    );
+    expect(await billFor(CHURCH, day('2027-05-01'))).toMatchObject({
+      totalCentavos: 19800,
+      lines: [
+        expect.objectContaining({
+          firstDay: '2027-04-01',
+          lastDay: '2027-04-30',
+          amountCentavos: 9900,
+        }),
+        expect.objectContaining({
+          firstDay: '2027-05-01',
+          lastDay: '2027-05-31',
+          amountCentavos: 9900,
+        }),
+      ],
+    });
+  });
+
+  it('after the automatic turn-off: waived Mon 05/04, Escala stays off with no unlock bell and no debt reminder; on again Tue 06/04, May bills R$ 82,50 + R$ 99,00 = R$ 181,50', async () => {
+    await lockedMarch();
+    await buildServedBlock({
+      start: '2027-03-31 23:00',
+      end: '2027-04-01 01:30',
+      servedMinutes: 0,
+    });
+    await ticks('2027-04-01 00:00', '2027-04-01 01:30');
+    expect(await schedulingState()).toEqual(OFF);
+    at('2027-04-05 10:00');
+
+    expect(await waive()).toBe('Bill 2027-03 waived: R$ 99.00.');
+
+    expect(await schedulingState()).toEqual(OFF);
+    expect(await lockLines()).toEqual(
+      [...LOCK_BELLS, ...AUTOMATIC_OFF_BELLS].toSorted(),
+    );
+    at('2027-04-06 10:00');
+    const on = await change({
+      as: OWNER,
+      church: CHURCH,
+      changes: [{ module: 'scheduling', isOn: true }],
+    });
+    expect(on.statusCode).toBe(200);
+    await ticks('2027-05-01 00:00', '2027-05-01 09:00');
+    expect(
+      await db
+        .select({ month: debtReminder.month })
+        .from(debtReminder)
+        // list-order: one Church, at most one row a month
+        .where(eq(debtReminder.churchId, CHURCH)),
+    ).toEqual([]);
+    expect(await billFor(CHURCH, day('2027-05-01'))).toMatchObject({
+      totalCentavos: 18150,
+      lines: [
+        expect.objectContaining({
+          kind: 'pro-rated',
+          firstDay: '2027-04-06',
+          lastDay: '2027-04-30',
+          amountCentavos: 8250,
+        }),
+        expect.objectContaining({
+          kind: 'full',
+          firstDay: '2027-05-01',
+          lastDay: '2027-05-31',
+          amountCentavos: 9900,
+        }),
+      ],
+    });
+  });
+});

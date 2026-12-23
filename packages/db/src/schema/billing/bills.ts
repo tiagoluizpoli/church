@@ -1,0 +1,201 @@
+import { sql } from 'drizzle-orm';
+import {
+  check,
+  date,
+  integer,
+  pgTable,
+  primaryKey,
+  smallint,
+  text,
+  timestamp,
+  unique,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import { church } from '../core/church';
+
+/** Overdue is never stored: it is an unpaid Bill whose due day has passed. */
+export const BILL_STATUSES = [
+  'unpaid',
+  'paid',
+  'nothing-to-pay',
+  'forgiven',
+] as const;
+
+/** Why a Bill is forgiven; the Church never sees a Waiver's own reason. */
+export const BILL_FORGIVEN_REASONS = ['below_minimum', 'waived'] as const;
+
+export const BILL_LINE_KINDS = ['full', 'pro-rated'] as const;
+
+export const PAYMENT_HISTORY_KINDS = [
+  'paid',
+  'refunded',
+  'partial-refund',
+  'chargeback-requested',
+  'chargeback-lost',
+  'paid-twice',
+] as const;
+
+/**
+ * A Church's Bill for a month (spec #1551, section 3): one per Church and
+ * month, issued on the 1st in the Church's time zone. Amounts are integer
+ * centavos. The payer snapshot is the Billing Profile as it stood at issue,
+ * every column empty when none was saved; it may hold a CPF that is no User's.
+ * A Bill outlives its Church (Q24, #1545 W8): deleting the Church empties the
+ * link (SET NULL), and the Bill stays, hidden, for our books until the
+ * accountant's period ends. Deleting it after that is not B3's.
+ */
+export const bill = pgTable(
+  'bill',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    /** Empty once the Church is deleted. */
+    churchId: uuid('church_id').references(() => church.id, {
+      onDelete: 'set null',
+    }),
+    /** The month's 1st, in the Church's time zone. */
+    month: date('month', { mode: 'date' }).notNull(),
+    issuedAt: timestamp('issued_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+    dueOn: date('due_on', { mode: 'date' }).notNull(),
+    memberCount: integer('member_count').notNull(),
+    /** The Member Range's position, from 1, and the members it holds. */
+    memberRange: smallint('member_range').notNull(),
+    memberRangeFrom: integer('member_range_from').notNull(),
+    /** Null for the last Range. */
+    memberRangeUpTo: integer('member_range_up_to'),
+    totalCentavos: integer('total_centavos').notNull(),
+    /** The Church's name at issue. */
+    churchName: text('church_name').notNull(),
+    payerLegalName: text('payer_legal_name'),
+    payerDocumentType: text('payer_document_type'),
+    payerDocument: text('payer_document'),
+    payerEmail: text('payer_email'),
+    payerStreet: text('payer_street'),
+    payerNumber: text('payer_number'),
+    payerComplement: text('payer_complement'),
+    payerBairro: text('payer_bairro'),
+    payerCity: text('payer_city'),
+    payerUf: text('payer_uf'),
+    payerCep: text('payer_cep'),
+    status: text('status', { enum: BILL_STATUSES }).notNull(),
+    /** The day the payer paid. */
+    paidOn: date('paid_on', { mode: 'date' }),
+    /** When we learnt it was paid. */
+    paidLearntAt: timestamp('paid_learnt_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /** When a paid Bill went back to unpaid (a refund or a chargeback). */
+    backToUnpaidAt: timestamp('back_to_unpaid_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    forgivenReason: text('forgiven_reason', { enum: BILL_FORGIVEN_REASONS }),
+  },
+  (table) => [
+    unique('bill_church_month_unique').on(table.churchId, table.month),
+    check('bill_month_check', sql`extract(day from ${table.month}) = 1`),
+    check('bill_total_check', sql`${table.totalCentavos} >= 0`),
+    check(
+      'bill_status_check',
+      sql`${table.status} in ('unpaid', 'paid', 'nothing-to-pay', 'forgiven')`,
+    ),
+    check(
+      'bill_forgiven_reason_check',
+      sql`(${table.status} = 'forgiven') = (${table.forgivenReason} is not null) AND (${table.forgivenReason} is null OR ${table.forgivenReason} in ('below_minimum', 'waived'))`,
+    ),
+    check(
+      'bill_payer_check',
+      sql`num_nonnulls(${table.payerLegalName}, ${table.payerDocumentType}, ${table.payerDocument}, ${table.payerEmail}, ${table.payerStreet}, ${table.payerNumber}, ${table.payerBairro}, ${table.payerCity}, ${table.payerUf}, ${table.payerCep}) in (0, 10) AND (${table.payerComplement} is null OR ${table.payerLegalName} is not null)`,
+    ),
+  ],
+);
+
+/** One line of a Bill: a Module's full month, or a pro-rated part. */
+export const billLine = pgTable(
+  'bill_line',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    billId: uuid('bill_id')
+      .notNull()
+      .references(() => bill.id, { onDelete: 'cascade' }),
+    /** The paid Module's prefix (`scheduling`). */
+    module: text('module').notNull(),
+    kind: text('kind', { enum: BILL_LINE_KINDS }).notNull(),
+    /** The first and last day it covers, both included. */
+    firstDay: date('first_day', { mode: 'date' }).notNull(),
+    lastDay: date('last_day', { mode: 'date' }).notNull(),
+    days: smallint('days').notNull(),
+    /** Per month, in whole reais, as in effect on the Bill's 1st. */
+    unitPriceReais: integer('unit_price_reais').notNull(),
+    amountCentavos: integer('amount_centavos').notNull(),
+  },
+  (table) => [
+    unique('bill_line_bill_module_kind_unique').on(
+      table.billId,
+      table.module,
+      table.kind,
+    ),
+    check('bill_line_kind_check', sql`${table.kind} in ('full', 'pro-rated')`),
+    check('bill_line_days_check', sql`${table.lastDay} >= ${table.firstDay}`),
+    check('bill_line_amount_check', sql`${table.amountCentavos} >= 0`),
+  ],
+);
+
+/**
+ * A month a Church was looked at for its Bill: one per Church and month, with
+ * the Bill, or none when there was nothing to bill. Its row is what makes the
+ * month's covered days count for the next Bill.
+ */
+export const billedMonth = pgTable(
+  'billed_month',
+  {
+    churchId: uuid('church_id')
+      .notNull()
+      .references(() => church.id, { onDelete: 'cascade' }),
+    /** The month's 1st, in the Church's time zone. */
+    month: date('month', { mode: 'date' }).notNull(),
+    billId: uuid('bill_id')
+      .unique('billed_month_bill_unique')
+      .references(() => bill.id, { onDelete: 'restrict' }),
+    settledAt: timestamp('settled_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.churchId, table.month] }),
+    check(
+      'billed_month_month_check',
+      sql`extract(day from ${table.month}) = 1`,
+    ),
+  ],
+);
+
+/** A money event on a Bill, as the provider told it (ticket 4 writes them). */
+export const paymentHistory = pgTable(
+  'payment_history',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    billId: uuid('bill_id')
+      .notNull()
+      .references(() => bill.id, { onDelete: 'cascade' }),
+    kind: text('kind', { enum: PAYMENT_HISTORY_KINDS }).notNull(),
+    amountCentavos: integer('amount_centavos').notNull(),
+    /** The day it happened, at the provider. */
+    happenedOn: date('happened_on', { mode: 'date' }).notNull(),
+    learntAt: timestamp('learnt_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
+  },
+  (table) => [
+    check(
+      'payment_history_kind_check',
+      sql`${table.kind} in ('paid', 'refunded', 'partial-refund', 'chargeback-requested', 'chargeback-lost', 'paid-twice')`,
+    ),
+    check('payment_history_amount_check', sql`${table.amountCentavos} >= 0`),
+  ],
+);

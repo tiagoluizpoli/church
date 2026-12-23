@@ -57,6 +57,7 @@ export type Repositories = Pick<
   | 'memberCountRepository'
   | 'billingProfileRepository'
   | 'churchLegalDetailsRepository'
+  | 'billRepository'
   | 'unitOfWork'
 >;
 

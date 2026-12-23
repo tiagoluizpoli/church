@@ -20,6 +20,18 @@ export interface BillPrice {
   effectiveFrom: Instant;
 }
 
+/** The days of this month a line of this month's Bill covers, both included. */
+export interface CoveredDays {
+  module: string;
+  firstDay: CalendarDay;
+  lastDay: CalendarDay;
+}
+
+/** This month's Billed-month row: its Bill's lines, none when it had no Bill. */
+export interface BilledThisMonth {
+  lines: readonly CoveredDays[];
+}
+
 export interface NextBillOfInput {
   at: Instant;
   timeZone: string;
@@ -28,6 +40,11 @@ export interface NextBillOfInput {
   modules: readonly NextBillModule[];
   /** The Price Table rows of these Modules, by effective-from, then by id. */
   prices: readonly BillPrice[];
+  /**
+   * This month's Billed-month row; null without one, and then no day of this
+   * month counts as covered (B2's calculation, spec #1551 section 4).
+   */
+  billedThisMonth: BilledThisMonth | null;
 }
 
 export interface NextBillLine {
@@ -62,6 +79,13 @@ export interface NextBill {
 export interface FirstBillOnInput {
   /** The day the Module costs money from. */
   chargeableFrom: CalendarDay;
+}
+
+export interface UncoveredFromInput {
+  module: string;
+  thisMonth: CalendarDay;
+  chargeableFrom: CalendarDay;
+  billedThisMonth: BilledThisMonth | null;
 }
 
 export interface PriceOnInput {

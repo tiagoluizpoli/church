@@ -6,8 +6,10 @@ import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
 import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
+import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
@@ -124,6 +126,8 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 export interface CompositionRootDependencies {
   config: AppConfig;
   db: typeof db;
+  /** The paid Modules a Church switches; a test adds a made-up second one. */
+  switchableModules: readonly string[];
   // Repositories
   eventRepository: EventRepository;
   eventTemplateRepository: EventTemplateRepository;
@@ -181,6 +185,7 @@ export interface CompositionRootDependencies {
   memberCountRepository: MemberCountRepository;
   billingProfileRepository: BillingProfileRepository;
   churchLegalDetailsRepository: ChurchLegalDetailsRepository;
+  billRepository: BillRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;
@@ -249,6 +254,8 @@ export interface CompositionRootDependencies {
   moduleSwitchBilling: IModuleSwitchBilling;
   billingNotifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   billingProfileManager: IBillingProfileManager;
+  /** The one issuing step: the issue-first question and `billing.issue-bills`. */
+  billIssuer: IBillIssuer;
   ownershipTransferManager: IOwnershipTransferManager;
   churchSettingsManager: IChurchSettingsManager;
   publicChurchProfileManager: IPublicChurchProfileManager;

@@ -3,6 +3,7 @@ import type {
   Repositories,
 } from './build-repositories.types';
 import { inboxKinds } from './notification-kinds';
+import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
@@ -209,6 +210,8 @@ export function buildRepositories({
   const billingProfileRepository =
     overrides.billingProfileRepository ??
     new DrizzleBillingProfileRepository({ db: database });
+  const billRepository =
+    overrides.billRepository ?? new DrizzleBillRepository({ db: database });
   const churchLegalDetailsRepository =
     overrides.churchLegalDetailsRepository ??
     new DrizzleChurchLegalDetailsRepository({ db: database });
@@ -289,6 +292,7 @@ export function buildRepositories({
     termsRepository,
     memberCountRepository,
     billingProfileRepository,
+    billRepository,
     churchLegalDetailsRepository,
     unitOfWork,
   };

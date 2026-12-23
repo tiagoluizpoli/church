@@ -1,9 +1,13 @@
 import { appConfig } from '@church/app-config';
+import { SWITCHABLE_MODULES } from '@/main/di/switchable-modules';
+import { BillIssuer } from '@/modules/billing/application/bill-issuer';
 import { BillingAnnouncements } from '@/modules/billing/application/billing-announcements';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
+import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
@@ -11,7 +15,9 @@ import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/reposit
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import type { ChurchIdentitySnapshotter } from '@/modules/core/domain/contracts/application/church-identity-snapshotter';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { SentryErrorReporter } from '@/modules/core/infrastructure/services/sentry-error-reporter';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 
@@ -40,18 +46,36 @@ export function buildOperatorBilling({
   const billingAudienceRepository = new DrizzleBillingAudienceRepository({
     db,
   });
+  const churchRepository = new DrizzleChurchRepository({ db });
+  const memberCountRepository = new DrizzleMemberCountRepository({ db });
+  const moduleTrialRepository = new DrizzleModuleTrialRepository({ db });
+  // Announcing prices changes no Church's Modules, so nothing here asks the
+  // issue-first question: this script issues no Bill.
+  const billIssuer = new BillIssuer({
+    churchRepository,
+    churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+    moduleTrialRepository,
+    memberCountRepository,
+    priceTableRepository,
+    billingProfileRepository: new DrizzleBillingProfileRepository({ db }),
+    billRepository: new DrizzleBillRepository({ db }),
+    errorReporter: new SentryErrorReporter(),
+    switchableModules: SWITCHABLE_MODULES,
+    issuesBills: false,
+  });
   return new BillingAnnouncements({
     priceTableRepository,
     termsRepository,
     billingAudienceRepository,
     listPrices: new BillingModuleSwitch({
-      churchRepository: new DrizzleChurchRepository({ db }),
-      memberCountRepository: new DrizzleMemberCountRepository({ db }),
-      moduleTrialRepository: new DrizzleModuleTrialRepository({ db }),
+      churchRepository,
+      memberCountRepository,
+      moduleTrialRepository,
       priceTableRepository,
       termsRepository,
       billingAudienceRepository,
       notifications,
+      billIssuer,
       config: appConfig,
     }),
     notifications,

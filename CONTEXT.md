@@ -103,7 +103,7 @@ The Access Role of the Billing Module that lets a Church Member see prices and b
 _Avoid_: Billing admin, treasurer
 
 **Bill** (pt-BR: Fatura):
-What a Church owes for one calendar month of its paid Modules, issued at the start of that month and paid in advance: one line per paid Module at its price for the Church's Member Range, plus the pro-rated part of any Module that became chargeable during the previous month.
+What a Church owes for one calendar month of its paid Modules, issued at the start of that month and paid in advance: one line per paid Module at its price for the Church's Member Range, plus the pro-rated part of any Module that became chargeable during the previous month. It is due on the 10th, or nine days after it is issued if that is later.
 _Avoid_: Invoice, charge, subscription
 
 **Trial** (pt-BR: Período de teste):
@@ -115,7 +115,7 @@ The days after a Bill's due date during which an unpaid Church keeps full use of
 _Avoid_: Tolerance, overdue window
 
 **Billing Profile** (pt-BR: Dados de cobrança):
-Who a Church's Bills are made out to: a legal name, a CPF or CNPJ of any person or organisation, a billing email and an address, prefilled from the Church Legal Profile and Main Address. Only the Owner and Finance see or change it, and a change reaches only the next Bill; an issued Bill keeps the payer it was made out to. The same CPF or CNPJ may pay for several Churches, each with its own Bill. A Bill issued without one cannot be paid.
+Who a Church's Bills are made out to: a legal name, a CPF or CNPJ of any person or organisation, a billing email and an address, prefilled from the Church Legal Profile and Main Address. Only the Owner and Finance see or change it, and a change reaches only the next Bill; an issued Bill keeps the payer it was made out to. The same CPF or CNPJ may pay for several Churches, each with its own Bill. A Bill issued without one can't be paid until one is saved.
 _Avoid_: Customer, payer, fiscal data
 
 **Terms of Use** (pt-BR: Termos de uso):

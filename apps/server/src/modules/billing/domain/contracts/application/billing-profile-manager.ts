@@ -2,9 +2,11 @@ import type {
   BillingProfile,
   BillingProfileRead,
 } from '@/modules/billing/domain/billing-profile';
+import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ChurchLegalDetailsRepository } from '@/modules/core/domain/contracts/infrastructure/church-legal-details.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -33,5 +35,9 @@ export interface IBillingProfileManager {
 export interface BillingProfileManagerDependencies {
   billingProfileRepository: BillingProfileRepository;
   churchLegalDetailsRepository: ChurchLegalDetailsRepository;
+  /** A save makes the profile the payer of unpaid Bills that never had one. */
+  billRepository: Pick<BillRepository, 'attachPayer'>;
+  /** Saved under the Church lock, so no Bill is issued beside it without it. */
+  churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
   unitOfWork: UnitOfWork;
 }

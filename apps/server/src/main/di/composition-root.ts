@@ -16,6 +16,7 @@ import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
+import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
@@ -49,12 +50,15 @@ export function createCompositionRoot(
   const repositories = buildRepositories({ config, database, overrides });
   const services = buildServices({ overrides });
   const auth = buildAuth({ database, repositories, overrides });
+  // No provider, no Bills: `off` issues nothing and settles no month.
+  const issuesBills = paymentProvider !== null;
   const managers = buildManagers({
     config,
     overrides,
     repositories,
     services,
     auth,
+    issuesBills,
   });
   const controllers = buildControllers({
     config,
@@ -75,6 +79,8 @@ export function createCompositionRoot(
     billingAudienceRepository,
     priceTableRepository,
     termsRepository,
+    billRepository,
+    churchAccessRepository,
     unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
@@ -106,6 +112,14 @@ export function createCompositionRoot(
       priceTableRepository,
       notifications: managers.billingNotifications,
       unitOfWork,
+      policy: config.billing,
+    }),
+    new IssueBillsJob({
+      billRepository,
+      churchAccessRepository,
+      billIssuer: managers.billIssuer,
+      unitOfWork,
+      issuesBills,
       policy: config.billing,
     }),
   ];

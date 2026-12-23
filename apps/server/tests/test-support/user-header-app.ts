@@ -1,6 +1,7 @@
 import { env } from '@church/env/server';
 import { createCompositionRoot } from '@/main/di/composition-root';
 import type { CompositionRoot } from '@/main/di/composition-root.types';
+import type { CompositionRootDependencies } from '@/main/di/dependencies.types';
 import { emailTemplates } from '@/main/di/email-templates';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
@@ -48,7 +49,9 @@ export interface UserHeaderApp {
  * The whole app as the composition root wires it, where each request names its
  * own signed-in User and Active Church: signing in is not under test.
  */
-export async function startUserHeaderApp(): Promise<UserHeaderApp> {
+export async function startUserHeaderApp(
+  overrides: Partial<CompositionRootDependencies> = {},
+): Promise<UserHeaderApp> {
   const emailSender = new CaptureEmailSender({
     appName: 'Church',
     templates: emailTemplates,
@@ -64,6 +67,7 @@ export async function startUserHeaderApp(): Promise<UserHeaderApp> {
     },
     emailSender,
     webShell: { publicOrigin: env.CORS_ORIGIN, readIndexHtml: async () => '' },
+    ...overrides,
   });
   const logLines: UserHeaderLogLine[] = [];
   const app = await createFastify({

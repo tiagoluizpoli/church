@@ -8,6 +8,7 @@ import type { BuildManagersInput, Managers } from './build-managers.types';
 import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds } from './notification-kinds';
 import { SWITCHABLE_MODULES } from './switchable-modules';
+import { BillIssuer } from '@/modules/billing/application/bill-issuer';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { BillingProfileManager } from '@/modules/billing/application/billing-profile-manager';
 import { NextBillPreviewer } from '@/modules/billing/application/next-bill-previewer';
@@ -141,6 +142,7 @@ export function buildManagers({
     termsRepository,
     billingProfileRepository,
     churchLegalDetailsRepository,
+    billRepository,
     unitOfWork,
   },
   services: {
@@ -153,6 +155,7 @@ export function buildManagers({
     typstRenderer,
   },
   auth: { churchMembershipRepository, authorityManager, activeChurchResolver },
+  issuesBills,
 }: BuildManagersInput): Managers {
   // One instance each, shared by every manager; each call runs in the caller's transaction.
   const assignmentLifecycle = new AssignmentLifecycle({
@@ -191,6 +194,21 @@ export function buildManagers({
       churchIdentity,
       schemas: billingNotificationRequestDataSchemas,
     });
+  const switchableModules = overrides.switchableModules ?? SWITCHABLE_MODULES;
+  const billIssuer =
+    overrides.billIssuer ??
+    new BillIssuer({
+      churchRepository,
+      churchModuleRepository,
+      moduleTrialRepository,
+      memberCountRepository,
+      priceTableRepository,
+      billingProfileRepository,
+      billRepository,
+      errorReporter,
+      switchableModules,
+      issuesBills,
+    });
   const moduleSwitchBilling =
     overrides.moduleSwitchBilling ??
     new BillingModuleSwitch({
@@ -201,6 +219,7 @@ export function buildManagers({
       termsRepository,
       billingAudienceRepository,
       notifications: billingNotifications,
+      billIssuer,
       config,
     });
   // Undoable actions hold their Notifications under it (`notifications`'
@@ -710,7 +729,6 @@ export function buildManagers({
       notifications: coreNotifications,
       config,
     });
-  const switchableModules = SWITCHABLE_MODULES;
   const churchModuleManager =
     overrides.churchModuleManager ??
     new DbChurchModuleManager({
@@ -737,8 +755,10 @@ export function buildManagers({
       churchModuleRepository,
       moduleTrialRepository,
       priceTableRepository,
+      billRepository,
       moduleSwitchBilling,
       switchableModules,
+      errorReporter,
       config,
     });
   const billingProfileManager =
@@ -746,6 +766,8 @@ export function buildManagers({
     new BillingProfileManager({
       billingProfileRepository,
       churchLegalDetailsRepository,
+      billRepository,
+      churchAccessRepository,
       unitOfWork,
     });
   const peopleListManager =
@@ -855,6 +877,7 @@ export function buildManagers({
     moduleSwitchBilling,
     billingNotifications,
     billingProfileManager,
+    billIssuer,
     ministryMembershipManager,
   };
 }

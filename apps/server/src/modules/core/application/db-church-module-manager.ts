@@ -12,12 +12,14 @@ import type {
   CancelModuleTurnOffOutcome,
   CancelModuleTurnOffRequest,
   ChurchModulesView,
+  ClearBeforeChangeInput,
   DbChurchModuleManagerDependencies,
   FindMaxTurnOffWaitInput,
   GetChurchModulesInput,
   IChurchModuleManager,
   IsOwnerInput,
   MayChangeModulesInput,
+  ModulesChangeClearanceAnswer,
   ReadChurchModulesInput,
   UpdateChurchModulesOutcome,
   UpdateChurchModulesRequest,
@@ -29,6 +31,8 @@ import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/
 import type { ChurchModuleRepository } from '../domain/contracts/infrastructure/church-module.repository';
 import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { PlatformSettingsRepository } from '../domain/contracts/infrastructure/platform-settings.repository';
+import { ModulesChangeRefusedError } from '../domain/errors/modules-change-refused';
+import { clearModulesChange } from '../domain/services/modules/modules-change-clearance';
 import {
   HOUR_MS,
   MAX_WAIT_HOURS,
@@ -120,6 +124,14 @@ export class DbChurchModuleManager implements IChurchModuleManager {
         return isOn ? !state?.isOn : state?.isOn && !state.turningOff;
       });
       const at = now();
+      // Billing first: a change after midnight never alters the month's Bill.
+      const cleared =
+        needed.length > 0
+          ? await this.clearBeforeChange({ churchId, at, tx })
+          : null;
+      if (cleared?.kind === 'refused') {
+        return { kind: 'bill-not-issued', reason: cleared.reason };
+      }
       const { billing } = this;
       const asked = (module: string) => ({ churchId, module, at, tx });
       for (const { module, isOn } of needed) {
@@ -152,7 +164,17 @@ export class DbChurchModuleManager implements IChurchModuleManager {
         await billing.acceptTerms({ ...acceptance, version: accepted });
       }
       for (const { module, isOn } of needed) {
-        const change = { churchId, module, actorId, correlationId, at, tx };
+        if (!cleared) break;
+        const { clearance } = cleared;
+        const change = {
+          churchId,
+          module,
+          actorId,
+          correlationId,
+          at,
+          clearance,
+          tx,
+        };
         const earliest = earliestOf.get(module);
         if (isOn) {
           await repository.saveOn(change);
@@ -190,12 +212,19 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       const stored = await this.churchModuleRepository.list({ churchId, tx });
       const state = stored.find((row) => row.module === module);
       if (!state?.turningOff) return { kind: 'not-pending' };
+      const at = now();
+      const cleared = await this.clearBeforeChange({ churchId, at, tx });
+      if (cleared.kind === 'refused') {
+        return { kind: 'bill-not-issued', reason: cleared.reason };
+      }
+      const { clearance } = cleared;
       await this.churchModuleRepository.saveTurnOffCancellation({
         churchId,
         module,
         actorId,
         correlationId: crypto.randomUUID(),
-        at: now(),
+        at,
+        clearance,
         tx,
       });
       return { kind: 'applied' };
@@ -219,24 +248,53 @@ export class DbChurchModuleManager implements IChurchModuleManager {
         at,
         tx,
       });
-      const correlationId = crypto.randomUUID();
-      for (const { module, turningOff } of stored) {
-        if (!turningOff) continue;
-        const {
-          appliesNotBefore,
-          latestAt,
-          requestedById: actorId,
-        } = turningOff;
+      const applying = stored.filter(({ turningOff }) => {
+        if (!turningOff) return false;
+        const { appliesNotBefore, latestAt } = turningOff;
         const isDue = compareInstants({ left: latestAt, right: at }) <= 0;
         const isEarly =
           compareInstants({ left: appliesNotBefore, right: at }) > 0;
-        if (!isDue && (isEarly || isRunning)) continue;
-        const change = { churchId, module, actorId, correlationId, at, tx };
+        return isDue || !(isEarly || isRunning);
+      });
+      if (applying.length === 0) return;
+      const cleared = await this.clearBeforeChange({ churchId, at, tx });
+      // It keeps waiting, and the job's next run tries again.
+      if (cleared.kind === 'refused') {
+        throw new ModulesChangeRefusedError({ reason: cleared.reason });
+      }
+      const { clearance } = cleared;
+      const correlationId = crypto.randomUUID();
+      for (const { module, turningOff } of applying) {
+        const actorId = turningOff?.requestedById ?? null;
+        const change = {
+          churchId,
+          module,
+          actorId,
+          correlationId,
+          at,
+          clearance,
+          tx,
+        };
         await this.churchModuleRepository.saveOff(change);
         // Only a turn-off that waited gets here: it applies later than asked.
         await this.billing.onTurnOffApplied({ churchId, module, at, tx });
       }
     });
+  }
+
+  /**
+   * Asks Billing "before this Church's Modules change" and, once it is ready,
+   * makes the clearance every write of the Church's Modules requires. The only
+   * place a clearance is made (the module-writes guard).
+   */
+  private async clearBeforeChange({
+    churchId,
+    at,
+    tx,
+  }: ClearBeforeChangeInput): Promise<ModulesChangeClearanceAnswer> {
+    const answer = await this.billing.beforeModulesChange({ churchId, at, tx });
+    if (!answer.ready) return { kind: 'refused', reason: answer.reason };
+    return { kind: 'cleared', clearance: clearModulesChange({ churchId, tx }) };
   }
 
   /** How long after its earliest a turn-off that waits applies at the latest. */

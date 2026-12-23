@@ -7,7 +7,10 @@ import {
   assignmentProposalApplication,
   availabilityAsk,
   availabilityCheck,
+  bill,
+  billedMonth,
   billingProfile,
+  billLine,
   churchAddress,
   churchContact,
   churchContactGroup,
@@ -42,6 +45,7 @@ import {
   notification,
   outboxMessage,
   ownershipTransfer,
+  paymentHistory,
   priceTable,
   role,
   runtimeConfiguration,
@@ -111,6 +115,7 @@ const IDS = {
   eventGroup: 'aaaaaaa1-0000-4000-8000-000000000013',
   fakeProviderCustomer: 'aaaaaaa1-0000-4000-8000-000000000014',
   fakeProviderCharge: 'aaaaaaa1-0000-4000-8000-000000000015',
+  bill: 'aaaaaaa1-0000-4000-8000-000000000016',
 } as const;
 
 interface TableRowCount {
@@ -676,6 +681,44 @@ async function seedEveryTenantedTable(): Promise<void> {
     endedMembershipCount: 0,
     confirmedAt: new Date('2026-06-07T09:00:00Z'),
     correlationId: 'truncation-root-volunteer-transfer',
+  });
+
+  await testDb.insert(bill).values({
+    id: IDS.bill,
+    churchId: IDS.church,
+    month: new Date('2026-06-01T00:00:00Z'),
+    issuedAt: new Date('2026-06-01T03:00:00Z'),
+    dueOn: new Date('2026-06-10T00:00:00Z'),
+    memberCount: 1,
+    memberRange: 1,
+    memberRangeFrom: 1,
+    memberRangeUpTo: 100,
+    totalCentavos: 9900,
+    churchName: 'Truncation Root Church',
+    status: 'unpaid',
+  });
+  await testDb.insert(billLine).values({
+    billId: IDS.bill,
+    module: 'scheduling',
+    kind: 'full',
+    firstDay: new Date('2026-06-01T00:00:00Z'),
+    lastDay: new Date('2026-06-30T00:00:00Z'),
+    days: 30,
+    unitPriceReais: 99,
+    amountCentavos: 9900,
+  });
+  await testDb.insert(billedMonth).values({
+    churchId: IDS.church,
+    month: new Date('2026-06-01T00:00:00Z'),
+    billId: IDS.bill,
+    settledAt: new Date('2026-06-01T03:00:00Z'),
+  });
+  await testDb.insert(paymentHistory).values({
+    billId: IDS.bill,
+    kind: 'paid',
+    amountCentavos: 9900,
+    happenedOn: new Date('2026-06-05T00:00:00Z'),
+    learntAt: new Date('2026-06-05T12:00:00Z'),
   });
 }
 

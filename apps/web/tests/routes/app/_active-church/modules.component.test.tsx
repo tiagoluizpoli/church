@@ -41,6 +41,7 @@ const MODULES = `${API}/church-settings/modules`;
 const MINUTE_MS = 60_000;
 /** Held by a running block alone, as during the Trial. */
 const WAITING = {
+  kind: 'requested' as const,
   requestedAt: '2026-12-19T22:00:00.000Z',
   appliesNotBefore: '2026-12-19T22:00:00.000Z',
   latestAt: '2026-12-20T22:00:00.000Z',
@@ -115,6 +116,8 @@ const answer = (): GetChurchModules200 => ({
 beforeEach(() => {
   stored = {
     isOn: true,
+    locked: false,
+    lockWaiting: false,
     turningOff: null,
     listPriceReais: 99,
     trial: null,
@@ -881,6 +884,7 @@ describe('a turn-off that waits', () => {
       instant: parseInstant({ value: '2026-12-22T02:30:00.000Z' }),
     });
     stored.turningOff = {
+      kind: 'requested',
       requestedAt: '2026-12-21T15:00:00.000Z',
       // 00:00 on 01/01 in São Paulo.
       appliesNotBefore: '2027-01-01T03:00:00.000Z',
@@ -906,6 +910,7 @@ describe('a turn-off that waits', () => {
       instant: parseInstant({ value: '2027-01-01T04:00:00.000Z' }),
     });
     stored.turningOff = {
+      kind: 'requested',
       requestedAt: '2026-12-21T15:00:00.000Z',
       appliesNotBefore: '2027-01-01T03:00:00.000Z',
       latestAt: '2027-01-02T03:00:00.000Z',

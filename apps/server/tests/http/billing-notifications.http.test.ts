@@ -1,5 +1,11 @@
 import { appConfig } from '@church/app-config';
-import { member, memberCount, termsAcceptance, termsVersion } from '@church/db';
+import {
+  churchModule,
+  member,
+  memberCount,
+  termsAcceptance,
+  termsVersion,
+} from '@church/db';
 import { m } from '@church/i18n/messages';
 import {
   type Instant,
@@ -42,6 +48,8 @@ import {
   buildModuleChurches,
   buildPerson,
   CHURCH,
+  DAY_MS,
+  dateAfter,
   HOUR_MS,
   MINUTE_MS,
   moduleCalls,
@@ -180,6 +188,9 @@ function buildTrialJob() {
     billingAudienceRepository,
     termsRepository,
     listPrices: new BillingModuleSwitch({
+      authorityManager: {
+        decidePermission: async () => ({ allowed: true }),
+      } as never,
       churchRepository: new DrizzleChurchRepository({ db }),
       memberCountRepository: new DrizzleMemberCountRepository({ db }),
       moduleTrialRepository,
@@ -552,6 +563,26 @@ describe('the Member Range notices, from billing.count-members', () => {
       pat: [],
     });
     expect(await novemberNoticesSent()).toEqual(['approaching:1']);
+  });
+
+  it('counts and warns a Church whose only paid Module is locked: locked is on (spec #1552)', async () => {
+    await db
+      .update(churchModule)
+      .set({ lockedSince: dateAfter(-DAY_MS) })
+      .where(eq(churchModule.churchId, CHURCH));
+    await countedBefore(OCTOBER, 140);
+    await countedBefore(NOVEMBER, 151);
+    await join('nia', at(NOVEMBER_COUNT, HOUR_MS));
+    await runTimedWorkAt(NOW);
+
+    expect(await inboxes()).toEqual({
+      olga: [crossed],
+      fin: [crossed],
+      ada: [],
+      abe: [],
+      pat: [],
+    });
+    expect(await novemberNoticesSent()).toEqual(['crossed:2']);
   });
 
   it('tells nobody in a Church with no paid Module on', async () => {

@@ -1,6 +1,7 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
+import type { ModuleTurnOffKind } from '../../entities/church-module';
 import type { ModulesChangeRefusalReason } from '../../services/modules/modules-change-clearance.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
@@ -11,6 +12,19 @@ export interface ModuleSwitchBillingInput {
   /** The change's instant: for a turn-off, when it was asked for. */
   at: Instant;
   tx: TransactionContext;
+}
+
+/** A waiting turn-off that applied, and who it was for. */
+export interface TurnOffAppliedInput extends ModuleSwitchBillingInput {
+  kind: ModuleTurnOffKind;
+}
+
+/** Asked inside a request's transaction, or outside any. */
+export interface MaySeeBillingInput {
+  churchId: ChurchId;
+  /** The caller. */
+  actorId: UserId;
+  tx?: TransactionContext;
 }
 
 export interface MayTurnOnInput extends ModuleSwitchBillingInput {
@@ -161,7 +175,18 @@ export interface IModuleSwitchBilling {
   /**
    * A turn-off that waited (for the month's end, or for a running block) was
    * applied: in the same transaction. One applied in its request is never
-   * told: the person just did it. `at` is when it applied.
+   * told: the person just did it. `at` is when it applied; `kind`, whether a
+   * person asked for it or Billing did.
    */
-  onTurnOffApplied(input: ModuleSwitchBillingInput): Promise<void>;
+  onTurnOffApplied(input: TurnOffAppliedInput): Promise<void>;
+  /**
+   * A waiting Lock was applied: in the same transaction, once per Module it
+   * locked. One cleared by a turn-off applying with it is never told.
+   */
+  onLockApplied(input: ModuleSwitchBillingInput): Promise<void>;
+  /**
+   * May this caller see the Church's billing? Core picks the words of an answer
+   * by it and never says why.
+   */
+  maySeeBilling(input: MaySeeBillingInput): Promise<boolean>;
 }

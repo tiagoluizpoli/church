@@ -4,6 +4,7 @@ import { DbAuthorityManager } from '@/modules/core/application/db-authority-mana
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 
 const manager = {
   resolveCallerCapabilities: vi.fn(),
@@ -48,12 +49,12 @@ it('exposes the gatekeeper object decision through the controller guard', async 
         userId,
         activeChurchId: churchId,
         volunteerId: null,
-        churchMembership: {
+        churchMembership: churchMembershipFact({
           churchId,
           memberId: 'member_1',
           accessRoles: ['admin'],
           modulesOn: ['scheduling'],
-        },
+        }),
         ministryMemberships: [],
       }),
     },

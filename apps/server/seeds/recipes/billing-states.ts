@@ -2,7 +2,6 @@ import { appConfig } from '@church/app-config';
 import { churchModule, memberCount, organization, user } from '@church/db';
 import {
   addCalendarDays,
-  addMilliseconds,
   type CalendarDay,
   firstOfMonth,
   now,
@@ -46,7 +45,6 @@ export interface CreateBillingStatesRecipeInput {
   anchor?: CalendarDay;
 }
 
-const HOUR_MS = 60 * 60 * 1000;
 const { trialDays, rangeApproachingRatio } = appConfig.billing;
 const TIMEZONE = BILLING_STATES_BLUEPRINT.trialEndingSoon.church.timezone;
 
@@ -94,16 +92,15 @@ async function waitForMonthEnd({
     at,
     timeZone: TIMEZONE,
   });
-  const latestAt = addMilliseconds({
-    instant: appliesNotBefore,
-    milliseconds: appConfig.moduleTurnOff.defaultMaxWaitHours * HOUR_MS,
-  });
+  // As the app asks it: not due yet, so the first due run of the job sets the
+  // latest time (spec #1552); the view plans it from the 1st.
   await db
     .update(churchModule)
     .set({
+      offKind: 'requested',
       offRequestedAt: toDate({ instant: at }),
       offAppliesNotBefore: toDate({ instant: appliesNotBefore }),
-      offLatestAt: toDate({ instant: latestAt }),
+      offLatestAt: null,
       offRequestedById: ownerId,
     })
     .where(

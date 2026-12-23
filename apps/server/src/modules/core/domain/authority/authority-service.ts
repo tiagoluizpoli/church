@@ -21,8 +21,10 @@ import type {
   AuthorityDenyReason,
   DecidePermissionAnywhereInput,
   DecidePermissionInput,
+  FindRefusalBeforeAskingInput,
   HeldRolesInput,
   IsChurchAdminInput,
+  IsPermissionLockedInput,
   IsPermissionOnInput,
   MinistryMembershipFact,
   PermissionScope,
@@ -71,9 +73,29 @@ function isPermissionOn({ actor, permission }: IsPermissionOnInput): boolean {
   });
 }
 
-/** The catalog's condition: only the permissions of a Module that is on. */
+/**
+ * Is this a `change` permission of a Module that is locked in the caller's
+ * Active Church? Locked is on and read-only (spec #1552): its `read`
+ * permissions answer as usual.
+ */
+function isPermissionLocked({
+  actor,
+  permission,
+  declaration,
+}: IsPermissionLockedInput): boolean {
+  if (declaration?.kind !== 'change') return false;
+  const [module = ''] = permission.split(MODULE_SEPARATOR);
+  return actor.churchMembership?.modulesLocked.includes(module) ?? false;
+}
+
+/**
+ * The catalog's condition: only the permissions of a Module that is on, and
+ * none of the `change` ones of a Module that is locked.
+ */
 function keepModulesOn({ actor }: HeldRolesInput): KeepPermission {
-  return ({ name: permission }) => isPermissionOn({ actor, permission });
+  return ({ name: permission, declaration }) =>
+    isPermissionOn({ actor, permission }) &&
+    !isPermissionLocked({ actor, permission, declaration });
 }
 
 /** `admin` is the Church Access Level of the Owner and of an Admin. */
@@ -157,18 +179,24 @@ function sentAccessOf<TQuestion extends AskedQuestion>({
 /**
  * What refuses before any permission or record is looked at: a caller who is
  * no member of the Active Church (as when every Module is on), then a member
- * asking a permission of a Module that is off there.
+ * asking a permission of a Module that is off there, then a `change` one of a
+ * Module that is locked there. Off wins over locked.
  */
 function findRefusalBeforeAsking({
   actor,
   permission,
-}: IsPermissionOnInput): AuthorityDenyReason | null {
+  permissions,
+}: FindRefusalBeforeAskingInput): AuthorityDenyReason | null {
   const { activeChurchId, churchMembership } = actor;
   if (!churchMembership) return 'NO_CHURCH_MEMBERSHIP';
   if (churchMembership.churchId !== activeChurchId) {
     return 'STALE_CHURCH_MEMBERSHIP';
   }
-  return isPermissionOn({ actor, permission }) ? null : 'MODULE_OFF';
+  if (!isPermissionOn({ actor, permission })) return 'MODULE_OFF';
+  const declaration = permissions.get(permission);
+  return isPermissionLocked({ actor, permission, declaration })
+    ? 'MODULE_LOCKED'
+    : null;
 }
 
 /** A record that doesn't fit the Active Church refuses before the permission is asked. */
@@ -216,8 +244,9 @@ export const AuthorityService = {
     scope = 'function',
   }: DecidePermissionInput<TQuestion>): AuthorityDecision {
     const { permission, record } = question;
+    const { permissions } = catalog;
     const mismatch =
-      findRefusalBeforeAsking({ actor, permission }) ??
+      findRefusalBeforeAsking({ actor, permission, permissions }) ??
       findRecordMismatch({ actor, record });
     if (mismatch) return deny({ reason: mismatch });
     const access = accessOf({ catalog, actor });
@@ -235,7 +264,12 @@ export const AuthorityService = {
     actor,
     permission,
   }: DecidePermissionAnywhereInput<TQuestion>): AuthorityDecision {
-    const mismatch = findRefusalBeforeAsking({ actor, permission });
+    const { permissions } = catalog;
+    const mismatch = findRefusalBeforeAsking({
+      actor,
+      permission,
+      permissions,
+    });
     if (mismatch) return deny({ reason: mismatch });
     const access = accessOf({ catalog, actor });
     try {

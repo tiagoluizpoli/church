@@ -4,6 +4,7 @@ import type { AuthorityActor } from '@/modules/core/domain/authority/types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 
 const churchId = 'chu_home' as ChurchId;
 const otherChurchId = 'chu_other' as ChurchId;
@@ -21,12 +22,12 @@ function actorWithMembership(input: ActorWithMembershipInput): AuthorityActor {
     userId,
     volunteerId: input.volunteerId ?? null,
     activeChurchId: input.churchId,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId: input.churchId,
       memberId: 'member_1',
       accessRoles: input.accessLevel === 'admin' ? ['admin'] : [],
       modulesOn: ['scheduling'],
-    },
+    }),
     ministryMemberships: [],
   };
 }

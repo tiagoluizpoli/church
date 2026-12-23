@@ -4,7 +4,11 @@ import { isAxiosError } from 'axios';
 import { isOutageError } from '@/shared/utils/outage';
 import { toastRequestError } from '@/shared/utils/toast-request-error';
 import type { CreateQueryClientInput, RetryInput } from '@/utils/api.types';
-import { isKnownOff, isModuleOffError } from '@/utils/module-off';
+import {
+  isKnownOff,
+  isModuleLockedError,
+  isModuleOffError,
+} from '@/utils/module-off';
 
 export const SERVER_ERROR_RETRIES = 3;
 const QUERY_ERROR_TOAST_ID = 'query-error';
@@ -104,9 +108,12 @@ export function createQueryClient({
         return new Promise<never>(() => {});
       },
       // After the screen's own message, so the server's sentence is the one in
-      // front. A save refused for a Module known to be off never gets here.
+      // front. A save refused for a Module known to be off never gets here; one
+      // refused for a locked Module does, every time, and says why.
       onSettled: (_data, error) => {
-        if (!isModuleOffError({ error })) return;
+        if (!isModuleOffError({ error }) && !isModuleLockedError({ error })) {
+          return;
+        }
         toastRequestError({ error, id: MODULE_OFF_TOAST_ID });
       },
     }),

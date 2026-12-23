@@ -10,6 +10,7 @@ import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type { SchedulingPermissionQuestion } from '@/modules/scheduling/domain/permissions/scheduling-access';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 
 const churchId = ChurchId.from('home');
 const worship = MinistryId.from('worship');
@@ -33,12 +34,12 @@ const actorOf = (facts: Partial<AuthorityActor>): AuthorityActor => ({
   userId: UserId.from('ana-user'),
   volunteerId: ana,
   activeChurchId: churchId,
-  churchMembership: {
+  churchMembership: churchMembershipFact({
     churchId,
     memberId: 'member_1',
     accessRoles: [],
     modulesOn: SCHEDULING_ON,
-  },
+  }),
   ministryMemberships: [],
   ...facts,
 });
@@ -46,12 +47,12 @@ const actorOf = (facts: Partial<AuthorityActor>): AuthorityActor => ({
 const CALLERS = {
   admin: actorOf({
     volunteerId: null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId,
       memberId: 'member_1',
       accessRoles: ['admin'],
       modulesOn: SCHEDULING_ON,
-    },
+    }),
   }),
   leader: actorOf({ ministryMemberships: [membership('leader')] }),
   volunteer: actorOf({ ministryMemberships: [membership('volunteer')] }),
@@ -262,5 +263,132 @@ describe('while Volunteer Scheduling is off', () => {
       allowed: false,
       reason: 'STALE_CHURCH_MEMBERSHIP',
     });
+  });
+});
+
+describe('while Volunteer Scheduling is locked', () => {
+  const LOCKED = 'MODULE_LOCKED';
+  const lockedFor = (caller: Caller, modulesOn = SCHEDULING_ON) => {
+    const actor = CALLERS[caller];
+    const { churchMembership } = actor;
+    if (!churchMembership) throw new Error(`${caller} has no membership`);
+    return {
+      ...actor,
+      churchMembership: {
+        ...churchMembership,
+        modulesOn,
+        modulesLocked: ['scheduling'],
+      },
+    };
+  };
+  const CALLER_NAMES = Object.keys(CALLERS) as Caller[];
+  const SCHEDULING = [...LED, ...OWN];
+  const kindOf = (permission: string) =>
+    permissionCatalog.permissions.get(permission)?.kind;
+  const CHANGES = SCHEDULING.filter((name) => kindOf(name) === 'change');
+  const READS = SCHEDULING.filter((name) => kindOf(name) === 'read');
+
+  it('knows a kind for every Scheduling permission it checks', () => {
+    expect(CHANGES.length + READS.length).toBe(SCHEDULING.length);
+    expect(CHANGES.length).toBeGreaterThan(0);
+    expect(READS.length).toBeGreaterThan(0);
+  });
+
+  it.each(
+    CALLER_NAMES,
+  )('refuses %s every Scheduling change before it is asked, and answers every read as with it on', (caller) => {
+    const locked = lockedFor(caller);
+    const records = [
+      { churchId, ministryId: worship, volunteerId: ana },
+      { churchId, ministryId: kids, volunteerId: bia },
+    ];
+    for (const permission of SCHEDULING) {
+      const anywhere = (actor: AuthorityActor) =>
+        AuthorityService.decideAnywhere({
+          catalog: permissionCatalog,
+          actor,
+          permission,
+        });
+      const decide = (actor: AuthorityActor, record: (typeof records)[0]) =>
+        AuthorityService.decide({
+          catalog: permissionCatalog,
+          actor,
+          question: { permission, record } as SchedulingPermissionQuestion,
+          scope: 'object',
+        });
+      if (kindOf(permission) === 'change') {
+        expect(anywhere(locked)).toEqual({ allowed: false, reason: LOCKED });
+        for (const record of records) {
+          expect(decide(locked, record)).toEqual({
+            allowed: false,
+            reason: LOCKED,
+          });
+        }
+      } else {
+        expect(anywhere(locked)).toEqual(anywhere(CALLERS[caller]));
+        for (const record of records) {
+          expect(decide(locked, record)).toEqual(
+            decide(CALLERS[caller], record),
+          );
+        }
+      }
+    }
+  });
+
+  it('answers MODULE_OFF, not MODULE_LOCKED, for a Module that is off', () => {
+    const offAndLocked = lockedFor('admin', []);
+    for (const permission of CHANGES) {
+      expect(
+        AuthorityService.decideAnywhere({
+          catalog: permissionCatalog,
+          actor: offAndLocked,
+          permission,
+        }),
+      ).toEqual({ allowed: false, reason: 'MODULE_OFF' });
+    }
+  });
+
+  it.each(
+    CALLER_NAMES,
+  )('leaves %s no Scheduling change in their access, and every read, Core and Billing as with it on', (caller) => {
+    const on = AuthorityService.sentAccessOf({
+      catalog: permissionCatalog,
+      actor: CALLERS[caller],
+    });
+    const locked = AuthorityService.sentAccessOf({
+      catalog: permissionCatalog,
+      actor: lockedFor(caller),
+    });
+    const permissions = [...permissionCatalog.permissions.keys()] as Array<
+      SchedulingPermissionQuestion['permission']
+    >;
+    for (const permission of permissions) {
+      const isSchedulingChange =
+        permission.startsWith('scheduling:') && kindOf(permission) === 'change';
+      expect(locked.conditionsFor({ permission })).toEqual(
+        isSchedulingChange ? [] : on.conditionsFor({ permission }),
+      );
+    }
+    // The rules sent to the browser: the same filter.
+    const sent = locked.toRules({ scopeId: churchId });
+    const sentNames = [
+      ...sent.held.map(({ permission }) => permission),
+      ...sent.own,
+    ];
+    const changes = new Set<string>(CHANGES);
+    expect(sentNames.filter((name) => changes.has(name))).toEqual([]);
+  });
+
+  it('still lets an admin do what Core lets them', () => {
+    expect(
+      AuthorityService.decide({
+        catalog: permissionCatalog,
+        actor: lockedFor('admin'),
+        question: {
+          permission: 'core:calendar.change',
+          record: { churchId },
+        },
+      }),
+    ).toEqual({ allowed: true });
   });
 });

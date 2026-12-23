@@ -5640,10 +5640,19 @@ export type GetChurchModules200MemberRange = {
   upTo: number | null;
 };
 
+export type GetChurchModules200ModulesItemTurningOffKind = typeof GetChurchModules200ModulesItemTurningOffKind[keyof typeof GetChurchModules200ModulesItemTurningOffKind];
+
+
+export const GetChurchModules200ModulesItemTurningOffKind = {
+  requested: 'requested',
+  automatic: 'automatic',
+} as const;
+
 /**
  * @nullable
  */
 export type GetChurchModules200ModulesItemTurningOff = {
+  kind: GetChurchModules200ModulesItemTurningOffKind;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   requestedAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -5667,6 +5676,8 @@ export type GetChurchModules200ModulesItem = {
   isOn: boolean;
   /** @nullable */
   turningOff: GetChurchModules200ModulesItemTurningOff;
+  locked: boolean;
+  lockWaiting: boolean;
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991
@@ -5787,10 +5798,19 @@ export type UpdateChurchModules200MemberRange = {
   upTo: number | null;
 };
 
+export type UpdateChurchModules200ModulesItemTurningOffKind = typeof UpdateChurchModules200ModulesItemTurningOffKind[keyof typeof UpdateChurchModules200ModulesItemTurningOffKind];
+
+
+export const UpdateChurchModules200ModulesItemTurningOffKind = {
+  requested: 'requested',
+  automatic: 'automatic',
+} as const;
+
 /**
  * @nullable
  */
 export type UpdateChurchModules200ModulesItemTurningOff = {
+  kind: UpdateChurchModules200ModulesItemTurningOffKind;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   requestedAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -5814,6 +5834,8 @@ export type UpdateChurchModules200ModulesItem = {
   isOn: boolean;
   /** @nullable */
   turningOff: UpdateChurchModules200ModulesItemTurningOff;
+  locked: boolean;
+  lockWaiting: boolean;
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991
@@ -11521,6 +11543,12 @@ export type SaveEventGroups503 = {
   message: string;
 };
 
+export type GetCallerCapabilities200ModuleLocksItem = {
+  module: string;
+  locked: boolean;
+  lockWaiting: boolean;
+};
+
 export type GetCallerCapabilities200RulesVersion = typeof GetCallerCapabilities200RulesVersion[keyof typeof GetCallerCapabilities200RulesVersion];
 
 
@@ -11606,6 +11634,7 @@ export type GetCallerCapabilities200 = {
      */
   memberId: string | null;
   readonly modulesOn: readonly string[];
+  moduleLocks: GetCallerCapabilities200ModuleLocksItem[];
   rules: GetCallerCapabilities200Rules;
 };
 

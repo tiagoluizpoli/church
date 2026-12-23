@@ -291,7 +291,8 @@ export async function createFastify({
     const url = redactUrl({ url: request.url });
     const genericError = m.common_generic_error({}, { locale });
     if (error instanceof RefusalError) {
-      return refuse({ reply, request, code: error.code });
+      const { code, sentence } = error;
+      return refuse({ reply, request, code, sentence });
     }
     if (error instanceof DomainError) {
       const status = errorStatus({ code: error.code }) ?? 500;

@@ -77,6 +77,7 @@ describe('useCallerCapabilities', () => {
       churchId: CHURCH_ID,
       memberId: 'member-1',
       modulesOn: ['scheduling'],
+      moduleLocks: [],
       rules: { version: 1, scopeId: CHURCH_ID, held: [], own: [] },
     });
 

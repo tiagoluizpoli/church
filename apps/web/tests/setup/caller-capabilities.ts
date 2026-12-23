@@ -23,6 +23,8 @@ interface CallerCapabilitiesFixtureInput {
   rules?: GetCallerCapabilities200['rules'];
   /** Volunteer Scheduling is off in the Church: not listed, and none of its permissions sent. */
   schedulingOff?: boolean;
+  /** Volunteer Scheduling is locked (read-only): on, none of its `change` permissions sent. */
+  schedulingLocked?: boolean;
   /** Sees and changes the Church's bills, as the Owner and Finance do. */
   seesBills?: boolean;
   /** The caller's own Church Member id; null without a Church Membership. */
@@ -177,6 +179,19 @@ function withoutScheduling(
   };
 }
 
+/** The server leaves out the `change` permissions of a Module that is locked. */
+function withoutSchedulingChanges(
+  rules: GetCallerCapabilities200['rules'],
+): GetCallerCapabilities200['rules'] {
+  const isChange = (permission: string) =>
+    permission.startsWith('scheduling:') && permission.endsWith('.change');
+  return {
+    ...rules,
+    held: rules.held.filter(({ permission }) => !isChange(permission)),
+    own: rules.own.filter((permission) => !isChange(permission)),
+  };
+}
+
 /** A `getCallerCapabilities` response for one persona, defaulting to a plain Church Member. */
 export function callerCapabilitiesFixture({
   isChurchAdmin = false,
@@ -185,6 +200,7 @@ export function callerCapabilitiesFixture({
   churchId = DEFAULT_CHURCH_ID,
   rules,
   schedulingOff = false,
+  schedulingLocked = false,
   seesBills = false,
   memberId = CALLER_MEMBER_ID,
 }: CallerCapabilitiesFixtureInput = {}): GetCallerCapabilities200 {
@@ -205,7 +221,20 @@ export function callerCapabilitiesFixture({
     churchId,
     memberId,
     modulesOn: schedulingOff ? [] : ['scheduling'],
-    rules: schedulingOff ? withoutScheduling(sent) : sent,
+    moduleLocks: schedulingOff
+      ? []
+      : [
+          {
+            module: 'scheduling',
+            locked: schedulingLocked,
+            lockWaiting: false,
+          },
+        ],
+    rules: schedulingOff
+      ? withoutScheduling(sent)
+      : schedulingLocked
+        ? withoutSchedulingChanges(sent)
+        : sent,
   };
 }
 

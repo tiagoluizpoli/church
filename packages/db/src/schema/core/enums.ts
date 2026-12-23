@@ -6,6 +6,12 @@ export const volunteerStatusEnum = pgEnum('volunteer_status', [
   'on_hold',
 ]);
 
+/** Who a waiting Module turn-off is for (spec #1552): a person's, or Billing's. */
+export const moduleTurnOffKindEnum = pgEnum('module_turn_off_kind', [
+  'requested',
+  'automatic',
+]);
+
 export const ministryAccessLevelEnum = pgEnum('ministry_access_level', [
   'leader',
   'volunteer',

@@ -93,6 +93,18 @@ signed out with Fastify's own 404, is not served and answers as its row. A
 Module that is off refuses before its permission is asked, so those cases skip
 the declared-permission check.
 
+## Scheduling locked
+
+Every case runs a third time with Igreja Semente's Volunteer Scheduling locked
+(spec #1552): on, and read-only, written in the case's own rolled-back
+transaction (`scheduling-locked.ts`). A Scheduling operation whose declared
+permission is a `change` then answers 403 `MODULE_LOCKED` to the same seven
+members; a `read`, and every Core row, answers as its row says, and so do the
+four personas outside Igreja Semente and a parked route. A locked Module's
+change refuses before its permission is asked, so those cases skip the
+declared-permission check. `LOCKED_EXCEPTIONS` names each operation that
+answers otherwise, with why; it is empty until ticket 2 adds `openCycle`.
+
 ## Coverage
 
 `coverage.test.ts` builds the OpenAPI document as `export:openapi` does

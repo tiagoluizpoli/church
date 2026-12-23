@@ -17,6 +17,7 @@ import type {
   InvitationChangeRecord,
 } from '@/modules/core/domain/permissions/core-access';
 import { corePermissionCatalog } from '@/modules/core/domain/permissions/core-permission-catalog';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 
 // ---------------------------------------------------------------------------
 // Shared fixtures
@@ -39,12 +40,12 @@ function churchMembership({
   accessLevel,
   membershipChurchId = churchId,
 }: BuildChurchMembershipInput): ChurchMembershipFact {
-  return {
+  return churchMembershipFact({
     churchId: membershipChurchId,
     memberId: 'member_1',
     accessRoles: accessLevel === 'admin' ? ['admin'] : [],
     modulesOn: ['scheduling'],
-  };
+  });
 }
 
 function ministryMembership(
@@ -611,6 +612,7 @@ describe('AuthorityService — a question without a record', () => {
 
   it('passes on any failure that is not a refusal', () => {
     const broken = {
+      permissions: corePermissionCatalog.permissions,
       accessFor: () => ({
         can: () => false,
         conditionsFor: () => [],

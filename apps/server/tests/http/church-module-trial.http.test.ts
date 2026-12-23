@@ -77,6 +77,8 @@ describe("a paid Module's Trial", () => {
       module: 'scheduling',
       isOn: false,
       turningOff: null,
+      locked: false,
+      lockWaiting: false,
       listPriceReais: 50,
       trial: null,
       chargeableFrom: null,
@@ -91,6 +93,8 @@ describe("a paid Module's Trial", () => {
       module: 'scheduling',
       isOn: true,
       turningOff: null,
+      locked: false,
+      lockWaiting: false,
       listPriceReais: 50,
       ...FIRST_TRIAL,
     });

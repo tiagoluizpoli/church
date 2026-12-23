@@ -9,14 +9,21 @@ import type {
   ModuleOffErrorInput,
 } from '@/utils/module-off.types';
 
-// shortcut: the refusal names no Module, so it is taken for Scheduling's; name it there once a second one can be off.
+// shortcut: the refusal names no Module, so it is taken for Scheduling's; name it there once a second one can be off or locked.
 const REFUSED_MODULE: SwitchableModule = 'scheduling';
 
 const MODULE_OFF = 'MODULE_OFF';
 
+const MODULE_LOCKED = 'MODULE_LOCKED';
+
 /** The server refused because the Module is off in this Church (403 `MODULE_OFF`). */
 export function isModuleOffError({ error }: ModuleOffErrorInput): boolean {
   return requestErrorCode({ error }) === MODULE_OFF;
+}
+
+/** The server refused a change because the Module is read-only in this Church (403 `MODULE_LOCKED`). */
+export function isModuleLockedError({ error }: ModuleOffErrorInput): boolean {
+  return requestErrorCode({ error }) === MODULE_LOCKED;
 }
 
 /** A refused download carries its JSON as a Blob: unpacks it when it says `MODULE_OFF`, and leaves any other as it came. */
@@ -48,6 +55,16 @@ function accessQuery({ queryClient }: AccessInput) {
 export function isKnownOff({ queryClient }: AccessInput): boolean {
   const modulesOn = accessQuery({ queryClient })?.state.data?.modulesOn;
   return isModuleOff({ module: REFUSED_MODULE, modulesOn });
+}
+
+/** Whether the screens already know the Module is locked, so they are hiding its change buttons. */
+export function isKnownLocked({ queryClient }: AccessInput): boolean {
+  const moduleLocks = accessQuery({ queryClient })?.state.data?.moduleLocks;
+  return (
+    moduleLocks?.some(
+      ({ module, locked }) => module === REFUSED_MODULE && locked,
+    ) ?? false
+  );
 }
 
 let rereading: Promise<void> | null = null;

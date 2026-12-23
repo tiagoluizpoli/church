@@ -59,8 +59,6 @@ const {
 const FINANCE = `${SLUG}-finance`;
 const ADMIN = `${SLUG}-admin`;
 const JANUARY = '2027-01-01';
-/** insertDueBill's payer address. */
-const INSERTED_PAYER_EMAIL = 'financeiro@pagadora.test';
 const GRACE_KINDS = ['bill_overdue', 'bill_reopened', 'debt_still_owed'];
 
 const day = (value: string) => parseCalendarDay({ value });
@@ -172,7 +170,7 @@ const toContacts = (what: string) =>
   [`${what} → ${OWNER}`, `${what} → ${FINANCE}`].toSorted();
 
 /** The bells and the billing email's Transactional email of one overdue notice. */
-const overdueToAll = (stage: string, email = PAYER_PROFILE.email) =>
+const overdueToAll = (stage: string, email: string = PAYER_PROFILE.email) =>
   [
     ...toContacts(`bill_overdue ${stage}`),
     `email ${stage} → ${email}`,
@@ -204,14 +202,20 @@ async function turnSchedulingOff() {
     .where(eq(churchModule.churchId, CHURCH));
 }
 
-/** February's Bill, due Wed 10/02, as issued and charged on 01/02 (only the Grace job runs). */
-const chargedFebruary = () =>
-  insertDueBill({
+/**
+ * February's Bill, due Wed 10/02, as issued and charged on 01/02 (only the Grace
+ * job runs), to a Church whose Dados de cobrança were saved in January.
+ */
+async function chargedFebruary() {
+  at('2027-01-20 10:00');
+  await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+  return await insertDueBill({
     churchId: CHURCH,
     month: '2027-02-01',
     dueOn: '2027-02-10',
     chargedAt: saoPaulo('2027-02-01 00:07'),
   });
+}
 
 const getAs = (as: string, path: string) =>
   app().call({ as, church: CHURCH, method: 'GET', path });
@@ -258,6 +262,9 @@ describe('billing.apply-grace', () => {
       dueOn: '2027-01-10',
       nothingToLock: false,
       hasPayer: true,
+      // The Church's identity, frozen when the notice is queued.
+      churchLogoUrl: null,
+      churchAccent: null,
     };
     const dataOf = async (line: string) =>
       (await graceNotices()).find((notice) => notice.line === line)?.data;
@@ -275,8 +282,6 @@ describe('billing.apply-grace', () => {
       ...facts,
       stage: 'last',
       lockOn: '2027-01-25',
-      churchLogoUrl: null,
-      churchAccent: null,
     });
     expect(await timelinesOf(billId)).toEqual([
       {
@@ -366,17 +371,22 @@ describe('billing.apply-grace', () => {
 
     const log = await noticesDaily('2027-02-11', '2027-03-02');
 
-    const lastAll = overdueToAll('last', INSERTED_PAYER_EMAIL);
+    const lastAll = overdueToAll('last');
     expect(log).toEqual({
-      '2027-02-13': overdueToAll('first', INSERTED_PAYER_EMAIL),
-      '2027-02-17': overdueToAll('reminder', INSERTED_PAYER_EMAIL),
+      '2027-02-13': overdueToAll('first'),
+      '2027-02-17': overdueToAll('reminder'),
       '2027-02-22': lastAll,
       '2027-03-01': toContacts('debt_still_owed'),
     });
     const notices = await graceNotices();
     for (const { line, data } of notices) {
       if (line.startsWith('debt_still_owed')) {
-        expect(data).toEqual({ month: '2027-03-01', amountCentavos: 9900 });
+        expect(data).toEqual({
+          month: '2027-03-01',
+          amountCentavos: 9900,
+          churchLogoUrl: null,
+          churchAccent: null,
+        });
       } else {
         expect(data).toMatchObject({
           billId,
@@ -416,7 +426,7 @@ describe('billing.apply-grace', () => {
     const log = await noticesDaily('2027-03-01', '2027-03-02');
 
     expect(log).toEqual({
-      '2027-03-01': overdueToAll('last', INSERTED_PAYER_EMAIL),
+      '2027-03-01': overdueToAll('last'),
     });
     expect(await debtRemindersOf()).toEqual([]);
   });

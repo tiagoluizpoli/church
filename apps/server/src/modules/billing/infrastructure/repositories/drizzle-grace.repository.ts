@@ -204,14 +204,14 @@ export class DrizzleGraceRepository implements GraceRepository {
   }: RecordGraceNoticeInput): Promise<void> {
     const sentAt = toDate({ instant: at });
     const sent =
-      notice.stage === 'first'
-        ? { firstNoticeSentAt: sentAt }
-        : notice.stage === 'reminder'
-          ? { reminderSentAt: sentAt }
-          : {
-              lastNoticeSentAt: sentAt,
-              namedLockOn: toDateColumn({ day: notice.namedLockOn }),
-            };
+      notice.stage === 'last'
+        ? {
+            lastNoticeSentAt: sentAt,
+            namedLockOn: toDateColumn({ day: notice.namedLockOn }),
+          }
+        : notice.stage === 'first'
+          ? { firstNoticeSentAt: sentAt }
+          : { reminderSentAt: sentAt };
     await getClient({ db: this.db, tx })
       .insert(graceTimeline)
       .values({ billId, startsOn: toDateColumn({ day: startsOn }), ...sent })

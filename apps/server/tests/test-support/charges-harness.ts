@@ -1,5 +1,5 @@
 import { bill } from '@church/db';
-import { resetClock, setTestClock } from '@lunalabs/time';
+import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { BillPaymentAnomalyError } from '@/modules/billing/domain/errors/bill-payment-anomaly-error';
@@ -28,6 +28,8 @@ import {
 
 // Every amount is worked by hand: April 2027 is a whole month of Volunteer
 // Scheduling at 151–500's R$ 99, so its Bill is 99 × 100 = 9900 centavos.
+
+const day = (value: string) => parseCalendarDay({ value });
 
 export const CHURCH = 'c4444444-1789-4444-8444-444444444444';
 export const SLUG = 'charges-a';
@@ -71,9 +73,13 @@ export function chargesHarness() {
     await buildBillChurch({
       id: CHURCH,
       slug: SLUG,
-      trialStartDay: '2026-01-01',
+      trialStartDay: day('2026-01-01'),
     });
-    for (const month of ['2027-03-01', '2027-04-01', '2027-05-01'] as const) {
+    for (const month of [
+      day('2027-03-01'),
+      day('2027-04-01'),
+      day('2027-05-01'),
+    ]) {
       await setHighestCount({ churchId: CHURCH, month, count: 212 });
     }
   }

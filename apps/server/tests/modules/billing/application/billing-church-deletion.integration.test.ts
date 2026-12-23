@@ -7,7 +7,7 @@ import {
   providerCleanUp,
   providerCustomer,
 } from '@church/db';
-import { resetClock, setTestClock } from '@lunalabs/time';
+import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -50,6 +50,8 @@ import {
 // February's forgiven Bill is written as N1 leaves one: a single day at R$ 99
 // of a 28-day month, floor((2·9900·1 + 28) / (2·28)) = 354 centavos, below
 // the fake's R$ 5,00. January's is R$ 0.
+
+const day = (value: string) => parseCalendarDay({ value });
 
 const CHURCH = 'd5555555-1789-4555-8555-555555555555';
 const SLUG = 'deleted-whole';
@@ -139,15 +141,19 @@ async function arrange(): Promise<Arranged> {
   await buildBillChurch({
     id: CHURCH,
     slug: SLUG,
-    trialStartDay: '2026-01-01',
+    trialStartDay: day('2026-01-01'),
   });
   await buildBillChurch({
     id: OTHER,
     slug: OTHER_SLUG,
-    trialStartDay: '2026-01-01',
+    trialStartDay: day('2026-01-01'),
   });
   // A Bill counts the month before's members: March's prices April's Bill.
-  for (const month of ['2027-03-01', '2027-04-01', '2027-05-01'] as const) {
+  for (const month of [
+    day('2027-03-01'),
+    day('2027-04-01'),
+    day('2027-05-01'),
+  ]) {
     await setHighestCount({ churchId: CHURCH, month, count: 212 });
     await setHighestCount({ churchId: OTHER, month, count: 212 });
   }

@@ -136,6 +136,14 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_ownership_transfer_not_pending,
   },
+  ACCOUNT_DELETION_REFUSED: {
+    status: 409,
+    message: m.error_account_deletion_refused,
+  },
+  ACCOUNT_DELETION_TRY_AGAIN: {
+    status: 409,
+    message: m.error_account_deletion_try_again,
+  },
   INVITEE_ALREADY_CHURCH_MEMBER: {
     status: 409,
     message: m.error_invitee_already_church_member,

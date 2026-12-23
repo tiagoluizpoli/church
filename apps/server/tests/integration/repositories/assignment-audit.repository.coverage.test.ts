@@ -1,9 +1,11 @@
-import { eventTimeBlock } from '@church/db';
+import { assignment, assignmentAudit, eventTimeBlock } from '@church/db';
 import { fromDate, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
 import { DrizzleAssignmentAuditRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-audit.repository';
@@ -236,6 +238,69 @@ describe('DrizzleAssignmentAuditRepository (extra coverage)', () => {
     expect(entry?.eventTimeBlockLabel).toBe(
       auditedEventTimeBlock.startTime.toISOString(),
     );
+  });
+
+  it('keeps the history of a place whose Volunteer and actor deleted their accounts, unnamed, in the same order', async () => {
+    const seed = await seedSchedulingPhase3Base();
+    const { event, assignment: assignmentRow } = await seedAssignment({
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      volunteerId: seed.adminVolunteerId,
+    });
+    const repo = new DrizzleAssignmentAuditRepository({ db: schedulingTestDb });
+    const churchId = ChurchId.from(seed.churchAId);
+    const assignmentId = AssignmentId.from(assignmentRow.id);
+    const actorId = UserId.from(seed.adminUserId);
+    setTestClock({
+      instant: fromDate({ date: new Date('2026-08-01T00:00:00.000Z') }),
+    });
+    await repo.create({
+      churchId,
+      input: { assignmentId, actorId, action: 'created' },
+    });
+    setTestClock({
+      instant: fromDate({ date: new Date('2026-08-01T00:00:01.000Z') }),
+    });
+    await repo.create({
+      churchId,
+      input: { assignmentId, actorId, action: 'status_change' },
+    });
+    const byEvent = { churchId, eventId: EventId.from(event.id) };
+    const byCycle = {
+      churchId,
+      cycleId: CycleId.from(event.cycleId as string),
+      ministryId: MinistryId.from(seed.ministryAId),
+    };
+    const eventBefore = await repo.listByEvent(byEvent);
+    const cycleBefore = (await repo.listByCycle(byCycle)).map((audit) => [
+      audit.id,
+      audit.action,
+    ]);
+
+    await schedulingTestDb
+      .update(assignment)
+      .set({ volunteerId: null })
+      .where(eq(assignment.id, assignmentRow.id));
+    await schedulingTestDb
+      .update(assignmentAudit)
+      .set({ actorId: null })
+      .where(eq(assignmentAudit.assignmentId, assignmentRow.id));
+    const cycleAfter = await repo.listByCycle(byCycle);
+
+    expect(eventBefore).toHaveLength(2);
+    expect(await repo.listByEvent(byEvent)).toEqual(
+      eventBefore.map((entry) => ({
+        ...entry,
+        volunteerId: null,
+        volunteerName: null,
+        actorId: null,
+        actorName: null,
+      })),
+    );
+    expect(cycleAfter.map((audit) => [audit.id, audit.action])).toEqual(
+      cycleBefore,
+    );
+    expect(cycleAfter.map((audit) => audit.actorId)).toEqual([null, null]);
   });
 
   it('listByEvent defaults a missing reason to null', async () => {

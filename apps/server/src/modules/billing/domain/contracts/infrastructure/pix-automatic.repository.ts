@@ -7,6 +7,13 @@ import type {
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
+/**
+ * An authorization's state as we keep it: the provider's, but one the
+ * provider cancelled while we held it live is `revoked` (the payer cancelled
+ * it at the bank); `cancelled` is only our own cancel.
+ */
+export type StoredAuthorizationState = ProviderAuthorizationStatus | 'revoked';
+
 /** The states an authorization is live in: pending, then active. */
 export type LiveAuthorizationState = 'pending' | 'active';
 
@@ -17,7 +24,7 @@ export interface StoredAuthorization {
   provider: PaymentProviderName;
   /** The provider's id for the authorization. */
   reference: string;
-  state: ProviderAuthorizationStatus;
+  state: StoredAuthorizationState;
 }
 
 export interface FindLiveAuthorizationInput {
@@ -43,7 +50,7 @@ export interface SaveAuthorizationInput {
 
 export interface SetAuthorizationStateInput {
   authorizationId: string;
-  state: ProviderAuthorizationStatus;
+  state: StoredAuthorizationState;
   /** When we learnt it: its activation, or its end. */
   at: Instant;
   tx: TransactionContext;
@@ -73,7 +80,7 @@ export interface PayablePixAutomaticCharge {
   timeZone: string;
   /** How many of its attempts we learnt failed. */
   failedAttempts: number;
-  authorizationState: ProviderAuthorizationStatus;
+  authorizationState: StoredAuthorizationState;
 }
 
 export interface ListChargesOfAuthorizationInput {
@@ -102,6 +109,17 @@ export interface LinkChargeInput {
   tx: TransactionContext;
 }
 
+export interface FindLatestAuthorizationInput {
+  churchId: ChurchId;
+  provider: PaymentProviderName;
+}
+
+/** The latest authorization's state, and whether its first payment had activated it. */
+export interface LatestStoredAuthorization {
+  state: StoredAuthorizationState;
+  wasActive: boolean;
+}
+
 export interface FindUnpaidBillInput {
   churchId: ChurchId;
 }
@@ -126,6 +144,10 @@ export interface PixAutomaticRepository {
   findAuthorization(
     input: FindAuthorizationInput,
   ): Promise<StoredAuthorization | null>;
+  /** The Church's latest authorization (created, then id); null with none. */
+  findLatestAuthorization(
+    input: FindLatestAuthorizationInput,
+  ): Promise<LatestStoredAuthorization | null>;
   /** Writes it, or answers the one already kept with its reference. */
   saveAuthorization(
     input: SaveAuthorizationInput,

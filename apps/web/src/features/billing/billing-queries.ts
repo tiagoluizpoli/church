@@ -1,5 +1,6 @@
 import {
   keepPreviousData,
+  type QueryClient,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -144,4 +145,39 @@ export function useSaveBillingProfile() {
       void queryClient.invalidateQueries({ queryKey: BILLS_KEY });
     },
   });
+}
+
+/** What a Pix Automático start or cancel changes: the state, the Bills and their charges. */
+function readBillsAgain(queryClient: QueryClient) {
+  void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
+  void queryClient.invalidateQueries({ queryKey: BILLS_KEY });
+  void queryClient.invalidateQueries({ queryKey: BILL_PAYMENT_KEY });
+}
+
+/**
+ * "Pagar e ativar": the QR code of the Pix Automático authorization whose
+ * first payment is the unpaid Bill. Faturamento is read again once it answers
+ * (its dialog may already be closed) and again once the dialog closes.
+ */
+export function useStartPixAutomatic() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => billingApi.startPixAutomatic(),
+    onSuccess: () => readBillsAgain(queryClient),
+  });
+}
+
+/** "Desativar": future Bills go back to Pix or boleto. */
+export function useCancelPixAutomatic() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () => billingApi.cancelPixAutomatic(),
+    onSettled: () => readBillsAgain(queryClient),
+  });
+}
+
+/** Faturamento read again: a closed Pagar e ativar may have changed it. */
+export function useReadBillsAgain() {
+  const queryClient = useQueryClient();
+  return () => readBillsAgain(queryClient);
 }

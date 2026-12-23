@@ -20,12 +20,12 @@ describe('resolveInvitationEmail', () => {
     expect(email).toBe('outsider@example.test');
   });
 
-  it('throws — never returns a value — when neither source resolves, the state the DB check constraint forbids', () => {
-    expect(() =>
-      resolveInvitationEmail({
-        inviteeEmail: null,
-        churchInvitationEmail: null,
-      }),
-    ).toThrow(/neither an invitee User nor a Church Invitation/);
+  it('resolves to the empty string, matching no User, once an Account deletion emptied both', () => {
+    const email = resolveInvitationEmail({
+      inviteeEmail: null,
+      churchInvitationEmail: null,
+    });
+
+    expect(email).toBe('');
   });
 });

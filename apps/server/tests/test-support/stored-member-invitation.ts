@@ -1,5 +1,6 @@
 import { type AppConfig, appConfig } from '@church/app-config';
 import { addMilliseconds, now, toDate } from '@lunalabs/time';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import type { ChurchIdentitySnapshotter } from '@/modules/core/domain/contracts/application/church-identity-snapshotter';
 import type { MintMinistryInvitationInput } from '@/modules/core/domain/contracts/application/ministry-invitation-manager';
@@ -43,6 +44,7 @@ export async function storeMemberInvitation({
     schemas: coreNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity,
+    namedFields: notificationNamedFields,
   });
   return new DrizzleUnitOfWork({ db }).run(async (tx) => {
     const inviteeUserId = await repo.findChurchMemberByEmail({

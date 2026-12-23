@@ -1498,10 +1498,14 @@ Pick the model by the kind of task:
 
 | Task | Model |
 | --- | --- |
-| Spec grilling with the owner, coordinator decisions, writing and reviewing ticket code | Opus |
+| Coordinating a spec's workers | Sonnet (`claude-sonnet-5-6`); fresh session every 3 tickets or at 200k context |
+| Simple tickets, pushes, fixes of failed checks | Sonnet (a trial); medium tickets only within the trial of three; Opus after two failed rounds |
+| Money, permissions, migrations, deleting data, medium and hard tickets, planning with the owner, review of every ticket | Opus |
+| Final review of a whole spec | Codex (`gpt-6.3-astra`), only on a machine where it is signed in |
 | Finding and reading code ("where is X, what does Y do") | Sonnet `Explore` subagent; only its answer enters your context |
 | Re-checks, gate runs, CI watching, screenshots, clean-up | Sonnet, or a plain script with no model |
 | Plain extraction (logs, transcripts) | Haiku |
+| Waiting | One background command that ends when the result is there, not repeated looks |
 
 Keep coordinators small. Start a new coordinator session per spec phase or
 after 3 tickets, resuming from the run folder. Send a fix to a new worker with

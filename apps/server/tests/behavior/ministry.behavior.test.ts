@@ -126,6 +126,7 @@ describe('DbMinistryManager.listVisible (T032)', () => {
   const manager = new DbMinistryManager({
     ministryRepo: new DrizzleMinistryRepository({ db: db, reviewAnswers: [] }),
     invitationRepo: {} as never,
+    churchAccessRepository: {} as never,
     unitOfWork: new DrizzleUnitOfWork({ db }),
     sectorRepo: {} as never,
     roleRepo: {} as never,

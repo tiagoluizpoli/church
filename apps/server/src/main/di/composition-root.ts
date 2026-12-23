@@ -16,12 +16,14 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
-import { BillingChurchDeletion } from '@/modules/billing/application/billing-church-deletion';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
+import { ClearExpiredLogNamesJob } from '@/modules/core/application/clear-expired-log-names-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
+import { DrizzleExpiredLogNameRepository } from '@/modules/core/infrastructure/repositories/drizzle-expired-log-name.repository';
+import { DrizzleSchedulingExpiredLogNameRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-expired-log-name.repository';
 
 export type { CompositionRootDependencies } from './dependencies.types';
 
@@ -97,7 +99,6 @@ export function createCompositionRoot(
     termsRepository,
     billRepository,
     churchAccessRepository,
-    providerCleanUpRepository,
     unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
@@ -141,6 +142,13 @@ export function createCompositionRoot(
       policy: config.billing,
     }),
     ...(billingPayments?.jobs ?? []),
+    new ClearExpiredLogNamesJob({
+      logs: [
+        new DrizzleExpiredLogNameRepository({ db: database }),
+        new DrizzleSchedulingExpiredLogNameRepository({ db: database }),
+      ],
+      policy: config.logNames,
+    }),
   ];
   const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =
     config.timedWork;
@@ -167,9 +175,9 @@ export function createCompositionRoot(
       recorder: billingPayments.paymentHintRecorder,
       settings: config.billing.paymentWebhook,
     },
-    churchDeletionBilling: new BillingChurchDeletion({
-      providerCleanUpRepository,
-    }),
+    churchDeletionBilling: managers.churchDeletionBilling,
+    sessionGateway: services.sessionGateway,
+    operatorAccountDeletion: managers.accountDeletionManager,
     locale: {
       localeCookieName: config.localeCookieName,
       defaultLocale: config.defaultLocale,

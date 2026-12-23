@@ -1,3 +1,5 @@
+import { appConfig } from '@church/app-config';
+import { env } from '@church/env/server';
 import {
   type CalendarDay,
   parseCalendarDay,
@@ -13,6 +15,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { buildServerConfig } from '@/main/di/server-config';
 import { truncateAll } from '@/tests/integration/repositories/setup';
 import {
   billedMonthsOf,
@@ -122,5 +125,36 @@ describe('BILLING_PROVIDER=off', () => {
       notes: [],
       totalCentavos: 9900,
     });
+  });
+
+  it('gives getBilling no Pix Automático state, even with its setting on', async () => {
+    await buildChurchOf212(day('2026-01-01'));
+    const withPixAutomatic = await startUserHeaderApp({
+      paymentProvider: null,
+      config: buildServerConfig({
+        config: {
+          ...appConfig,
+          billing: { ...appConfig.billing, pixAutomaticEnabled: true },
+        },
+        undoWindowSeconds: env.UNDO_WINDOW_SECONDS,
+      }),
+    });
+    try {
+      at('2027-04-05 12:00');
+      const res = await withPixAutomatic.call({
+        as: OWNER,
+        church: CHURCH,
+        method: 'GET',
+        path: '/billing',
+      });
+
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({
+        paymentMethod: 'pix-or-boleto-monthly',
+        pixAutomatic: null,
+      });
+    } finally {
+      await withPixAutomatic.app.close();
+    }
   });
 });

@@ -217,7 +217,7 @@ function TermsAlert({
 }: TermsAlertProps) {
   const titleId = useId();
   return (
-    <Alert role="status" aria-labelledby={titleId} className="radius-surface">
+    <Alert role="status" aria-labelledby={titleId}>
       <FileText aria-hidden />
       <AlertTitle id={titleId} className="text-sm">
         {m.church_modules_terms_alert_title()}

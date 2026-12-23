@@ -226,7 +226,9 @@ export function useCycleBuilderActions({
     const assignment = data.assignments.find(
       (item) => item.id === move.assignmentId,
     );
-    if (!assignment?.shiftId || !moveAssignment) return;
+    // A deleted account's place has no grip to drag (spec #1545).
+    if (!assignment?.shiftId || !moveAssignment || !assignment.volunteerId)
+      return;
     const input: CycleBuilderCellSelectInput = {
       assignmentId: assignment.id,
       volunteerId: assignment.volunteerId,

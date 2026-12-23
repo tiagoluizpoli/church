@@ -106,6 +106,30 @@ describe('S3 object storage', () => {
     expect(await storage.get({ key })).toBeNull();
   });
 
+  it('lists the keys under a prefix, in key order, and none beside it', async () => {
+    const folder = `public/object-storage-contract/${randomUUID()}`;
+    const keys = [`${folder}/logo/b.png`, `${folder}/logo/a.png`];
+    const beside = [`${folder}/logo-other/c.png`, `${folder}/other/logo/d.png`];
+    const stored = [...keys, ...beside];
+    // At once: four round trips one after another outlast the test's 5 s.
+    await Promise.all(
+      stored.map((key) =>
+        storage.put({
+          key,
+          body: bytes,
+          contentType: 'image/png',
+          cacheControl,
+        }),
+      ),
+    );
+
+    const listed = await storage.list({ prefix: `${folder}/logo/` });
+
+    expect(listed).toEqual([`${folder}/logo/a.png`, `${folder}/logo/b.png`]);
+    await Promise.all(stored.map((key) => storage.delete({ key })));
+    expect(await storage.list({ prefix: `${folder}/` })).toEqual([]);
+  });
+
   it('builds the public URL from the configured base and the key', () => {
     const configured = new S3ObjectStorage({
       endpoint: 'http://127.0.0.1:9000',

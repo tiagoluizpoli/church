@@ -11,3 +11,8 @@ export interface PoolInput {
   shift?: CycleBuilderShiftSummary;
   timeZone: string;
 }
+
+export interface RoleNamesOfInput {
+  roles: CycleBuilderData['roles'];
+  roleIds: CycleBuilderEligibleVolunteerSummary['qualifiedRoleIds'];
+}

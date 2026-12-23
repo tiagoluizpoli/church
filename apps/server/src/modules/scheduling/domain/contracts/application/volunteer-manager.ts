@@ -103,8 +103,11 @@ export interface MinistryScheduleRow {
   roleName: string;
   /** The Shift's Event or EventTimeBlock is cancelled. */
   cancelled: boolean;
-  /** Absent for an unfilled place ('Open'). */
-  volunteerDisplayName?: string;
+  /**
+   * Absent for an unfilled place ('Open'); null for a place filled by a Person
+   * who deleted their account (spec #1545), shown as "Conta excluída".
+   */
+  volunteerDisplayName?: string | null;
   /** The caller holds this place. */
   isYou: boolean;
   /** Present only on the caller's own places, to link to the Assignment. */
@@ -157,14 +160,21 @@ export interface MinistryScheduleCounts {
   events: number;
   /** Open places on Shifts that are neither cancelled nor started. */
   openPlaces: number;
-  /** Distinct Volunteers holding a place. */
+  /** Distinct Volunteers holding a place; each place of a deleted account counts as one. */
   people: number;
+}
+
+/** One filled place on a roster. */
+export interface AssignmentRosterPerson {
+  /** Null for a Person who deleted their account (spec #1545): the place stays filled. */
+  name: string | null;
+  isYou: boolean;
 }
 
 export interface AssignmentRosterGroup {
   sectorName: string;
   roleName: string;
-  people: { name: string; isYou: boolean }[];
+  people: AssignmentRosterPerson[];
   openCount: number;
 }
 

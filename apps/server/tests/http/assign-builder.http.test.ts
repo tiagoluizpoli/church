@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { event, eventTimeBlock } from '@church/db';
+import { assignment, event, eventTimeBlock } from '@church/db';
 import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -387,6 +387,114 @@ describe('builder read', () => {
         [sibling.id, false],
       ],
     });
+  });
+
+  it('keeps a place whose Person deleted their account filled, unnamed, in the same order and counts', async () => {
+    const seed = await seedSchedulingPhase3Base();
+    getSession.mockResolvedValue({
+      user: { id: seed.adminUserId },
+      session: { activeOrganizationId: seed.churchAId },
+    } as never);
+    const role = await seedRole({
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      name: 'Greeter',
+    });
+    const cycle = await createSchedulingPhase3Cycle({
+      churchId: seed.churchAId,
+      name: 'August',
+      startDate: new Date('2026-08-01Z'),
+      endDate: new Date('2026-08-31Z'),
+      state: 'open',
+    });
+    const graph = await createSchedulingPhase3EventGraph({
+      churchId: seed.churchAId,
+      cycleId: cycle.id,
+      ministryId: seed.ministryAId,
+      title: 'Sunday',
+      start: new Date('2026-08-02T09:00:00Z'),
+      end: new Date('2026-08-02T11:00:00Z'),
+      status: 'scheduled',
+    });
+    const shift = await seedShift({
+      label: 'Morning',
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      startTime: new Date('2026-08-02T09:00:00Z'),
+      endTime: new Date('2026-08-02T11:00:00Z'),
+    });
+    const requirement = await seedRequirement({
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      shiftId: shift.id,
+      roleId: role.id,
+      peopleNeeded: 2,
+    });
+    for (const name of ['Ana', 'Bruno']) {
+      const person = await buildVolunteerWithMembership({
+        db,
+        churchId: seed.churchAId,
+        ministryId: seed.ministryAId,
+        name,
+        email: `${randomUUID()}@test.com`,
+        roleIds: [role.id],
+        ministryAccessLevel: 'volunteer',
+      });
+      await buildAssignment({
+        db,
+        churchId: seed.churchAId,
+        participationId: graph.participation.id,
+        shiftId: shift.id,
+        volunteerId: person.volunteer.id,
+        roleId: role.id,
+        shiftRequirementId: requirement.id,
+        status: 'pending',
+      });
+    }
+    const url = `/api/v1/assign/cycles/${cycle.id}/builder?ministryId=${seed.ministryAId}`;
+    const before = (await app.inject({ method: 'GET', url })).json();
+    const shiftOf = (board: typeof before) =>
+      board.events[0].eventTimeBlocks[0].shifts[0];
+    const assignmentsOf = (board: typeof before) => shiftOf(board).assignments;
+    // Ana and Bruno tie on answer, last service and one place each, so the
+    // name ranks Ana first. A place a deleted account holds is nobody's
+    // workload: emptying the place of the one ranked first lowers their
+    // workload below the other's and keeps the ranking (and the roster that
+    // follows it); emptying the other's would rightly reorder both.
+    const firstRanked = shiftOf(before).eligibleVolunteers[0].volunteerId;
+    const gone = assignmentsOf(before).find(
+      (placed: typeof before) => placed.volunteerId === firstRanked,
+    ).id as string;
+
+    await db
+      .update(assignment)
+      .set({ volunteerId: null })
+      .where(eq(assignment.id, gone));
+    const after = (await app.inject({ method: 'GET', url })).json();
+
+    expect(assignmentsOf(before)).toHaveLength(2);
+    // The same board, with that one place unnamed: every count and order kept.
+    expect(after).toEqual({
+      ...before,
+      events: before.events.map((item: typeof before) => ({
+        ...item,
+        eventTimeBlocks: item.eventTimeBlocks.map((block: typeof before) => ({
+          ...block,
+          shifts: block.shifts.map((row: typeof before) => ({
+            ...row,
+            assignments: row.assignments.map((placedRow: typeof before) =>
+              placedRow.id === gone
+                ? { ...placedRow, volunteerId: null }
+                : placedRow,
+            ),
+          })),
+        })),
+      })),
+    });
+    expect(
+      assignmentsOf(after).find((placed: typeof before) => placed.id === gone),
+    ).toMatchObject({ volunteerId: null });
   });
 
   it('preserves signed-out, non-manager and other-Ministry leader access decisions', async () => {

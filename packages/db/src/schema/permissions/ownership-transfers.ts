@@ -31,12 +31,13 @@ export const ownershipTransfer = pgTable(
       .notNull()
       .references(() => church.id, { onDelete: 'cascade' }),
     /** The Owner who asked. */
-    requestedById: text('requested_by_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'restrict' }),
-    receiverId: text('receiver_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'restrict' }),
+    requestedById: text('requested_by_id').references(() => user.id, {
+      onDelete: 'restrict',
+    }),
+    /** Both links are empty once that person deletes their account (spec #1545). */
+    receiverId: text('receiver_id').references(() => user.id, {
+      onDelete: 'restrict',
+    }),
     requestedAt: timestamp('requested_at', {
       withTimezone: true,
       mode: 'date',

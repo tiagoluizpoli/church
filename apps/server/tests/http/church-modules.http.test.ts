@@ -664,6 +664,32 @@ describe('a waiting turn-off takes effect', () => {
     expect((await stateOf(OTHER_CHURCH))?.isOn).toBe(true);
   });
 
+  it('once who asked has deleted their account, with no audit row', async () => {
+    auditTellsAll = false;
+    await buildBlock({ start: minutes(-30), end: minutes(30) });
+    await turn({ as: 'abe', isOn: false });
+    // What an Account deletion leaves: the link set null (spec #1545, section 6).
+    await db
+      .update(churchModule)
+      .set({ offRequestedById: null })
+      .where(
+        and(
+          eq(churchModule.churchId, CHURCH),
+          eq(churchModule.module, 'scheduling'),
+        ),
+      );
+
+    setTestClock({ instant: after(minutes(30)) });
+    await runTimedWork();
+
+    expect(await stateOf()).toMatchObject({
+      isOn: false,
+      changedAt: dateAfter(minutes(30)),
+      offRequestedAt: null,
+    });
+    expect(await actionsOf()).toEqual([['module_turn_off_requested', 'abe']]);
+  });
+
   it('at its latest time, even with a block still running', async () => {
     await buildBlock({ start: minutes(-30), end: 3 * DAY_MS });
     await turn({ isOn: false });

@@ -6179,6 +6179,20 @@ export type GetBilling200PaymentMethod = typeof GetBilling200PaymentMethod[keyof
 
 export const GetBilling200PaymentMethod = {
   'pix-or-boleto-monthly': 'pix-or-boleto-monthly',
+  'pix-automatic': 'pix-automatic',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GetBilling200PixAutomatic = typeof GetBilling200PixAutomatic[keyof typeof GetBilling200PixAutomatic] | null;
+
+
+export const GetBilling200PixAutomatic = {
+  'not-set-up': 'not-set-up',
+  pending: 'pending',
+  active: 'active',
+  stopped: 'stopped',
 } as const;
 
 export type GetBilling200AlertsItem = {
@@ -6230,6 +6244,8 @@ export type GetBilling200 = {
   /** @nullable */
   currentBill: GetBilling200CurrentBill;
   paymentMethod: GetBilling200PaymentMethod;
+  /** @nullable */
+  pixAutomatic: GetBilling200PixAutomatic;
   alerts: GetBilling200AlertsItem[];
 };
 
@@ -10394,7 +10410,8 @@ export type GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemAssignm
   eventTimeBlockId: string;
   participationId?: string;
   shiftId?: string;
-  volunteerId: string;
+  /** @nullable */
+  volunteerId: string | null;
   roleId: string;
   shiftRequirementId: string;
   status: GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemAssignmentsItemStatus;
@@ -10551,7 +10568,8 @@ export const GetCycleAuditLog200ItemsItemAction = {
 export type GetCycleAuditLog200ItemsItem = {
   id: string;
   assignmentId: string;
-  actorId: string;
+  /** @nullable */
+  actorId: string | null;
   action: GetCycleAuditLog200ItemsItemAction;
   reason?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -11038,7 +11056,8 @@ export type CreateParticipationAssignment201Assignment = {
   eventTimeBlockId: string;
   participationId?: string;
   shiftId?: string;
-  volunteerId: string;
+  /** @nullable */
+  volunteerId: string | null;
   roleId: string;
   shiftRequirementId: string;
   status: CreateParticipationAssignment201AssignmentStatus;
@@ -11175,7 +11194,8 @@ export type MoveParticipationAssignment200 = {
   eventTimeBlockId: string;
   participationId?: string;
   shiftId?: string;
-  volunteerId: string;
+  /** @nullable */
+  volunteerId: string | null;
   roleId: string;
   shiftRequirementId: string;
   status: MoveParticipationAssignment200Status;
@@ -11250,7 +11270,8 @@ export type ReassignParticipationAssignment200 = {
   eventTimeBlockId: string;
   participationId?: string;
   shiftId?: string;
-  volunteerId: string;
+  /** @nullable */
+  volunteerId: string | null;
   roleId: string;
   shiftRequirementId: string;
   status: ReassignParticipationAssignment200Status;
@@ -11459,6 +11480,7 @@ export type GetScheduleExportData200PartsItemGroupsItemEventsItemTimeBlocksItemS
   /** @nullable */
   name: string | null;
   role: string;
+  deletedAccount?: true;
 };
 
 export type GetScheduleExportData200PartsItemGroupsItemEventsItemTimeBlocksItemShiftsItemSectorsItem = {
@@ -11512,6 +11534,7 @@ export type GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItemPe
   /** @nullable */
   name: string | null;
   role: string;
+  deletedAccount?: true;
 };
 
 export type GetScheduleExportData200PartsItemServicesItemShiftsItemSectorsItem = {
@@ -12163,7 +12186,8 @@ export type GetNotifications200ItemsItem = {
   ministryName: string;
   churchName: string;
   churchTimezone: string;
-  inviterName: string;
+  /** @nullable */
+  inviterName: string | null;
   ministryAccessLevel: 'leader' | 'volunteer';
   roleNames: string[];
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -13388,8 +13412,10 @@ export type ListInvitations200ItemsItemRolesItem = {
 };
 
 export type ListInvitations200ItemsItemInvitedBy = {
-  id: string;
-  name: string;
+  /** @nullable */
+  id: string | null;
+  /** @nullable */
+  name: string | null;
 };
 
 export type ListInvitations200ItemsItemStatus = typeof ListInvitations200ItemsItemStatus[keyof typeof ListInvitations200ItemsItemStatus];
@@ -13412,8 +13438,10 @@ export const ListInvitations200ItemsItemDisplayStatus = {
 } as const;
 
 export type ListInvitations200ItemsItemClosureActor = {
-  id: string;
-  name: string;
+  /** @nullable */
+  id: string | null;
+  /** @nullable */
+  name: string | null;
 };
 
 export type ListInvitations200ItemsItemClosure = {
@@ -13588,8 +13616,10 @@ export type GetInvitation200RolesItem = {
 };
 
 export type GetInvitation200InvitedBy = {
-  id: string;
-  name: string;
+  /** @nullable */
+  id: string | null;
+  /** @nullable */
+  name: string | null;
 };
 
 export type GetInvitation200Status = typeof GetInvitation200Status[keyof typeof GetInvitation200Status];
@@ -13614,8 +13644,10 @@ export const GetInvitation200DisplayStatus = {
 } as const;
 
 export type GetInvitation200ClosureActor = {
-  id: string;
-  name: string;
+  /** @nullable */
+  id: string | null;
+  /** @nullable */
+  name: string | null;
 };
 
 export type GetInvitation200Closure = {
@@ -15177,7 +15209,8 @@ export type GetMinistryInvitationStatus200 = {
   ministryName: string;
   ministryAccessLevel: 'volunteer' | 'leader';
   roleNames: string[];
-  inviterName: string;
+  /** @nullable */
+  inviterName: string | null;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   expiresAt: string;
 })[];
@@ -15188,7 +15221,8 @@ export type GetMinistryInvitationStatus200 = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   acceptedAt: string;
   churchTimeZone: string;
-  inviterName: string;
+  /** @nullable */
+  inviterName: string | null;
   ministryName: string;
   ministryAccessLevel: 'volunteer' | 'leader';
   roleNames: string[];
@@ -15521,6 +15555,144 @@ export const ConfirmVolunteerTransfer503Error = {
 
 export type ConfirmVolunteerTransfer503 = {
   error: ConfirmVolunteerTransfer503Error;
+  message: string;
+};
+
+export type GetAccountDeletion200RefusalsItem = {
+  module: string;
+  reason: string;
+  /** @nullable */
+  churchId: string | null;
+  /** @nullable */
+  churchName: string | null;
+};
+
+export type GetAccountDeletion200ChurchesItemWithdrawnAssignmentsItem = {
+  assignmentId: string;
+  eventName: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  shiftStart: string;
+  roleName: string;
+};
+
+export type GetAccountDeletion200ChurchesItem = {
+  churchId: string;
+  churchName: string;
+  timezone: string;
+  endedMinistries: string[];
+  leaderlessMinistries: string[];
+  withdrawnAssignments: GetAccountDeletion200ChurchesItemWithdrawnAssignmentsItem[];
+};
+
+export type GetAccountDeletion200 = {
+  refusals: GetAccountDeletion200RefusalsItem[];
+  churches: GetAccountDeletion200ChurchesItem[];
+  privacyEmail: string;
+};
+
+export type GetAccountDeletion401Error = typeof GetAccountDeletion401Error[keyof typeof GetAccountDeletion401Error];
+
+
+export const GetAccountDeletion401Error = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+} as const;
+
+export type GetAccountDeletion401 = {
+  error: GetAccountDeletion401Error;
+  message: string;
+};
+
+export type GetAccountDeletion503Error = typeof GetAccountDeletion503Error[keyof typeof GetAccountDeletion503Error];
+
+
+export const GetAccountDeletion503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetAccountDeletion503 = {
+  error: GetAccountDeletion503Error;
+  message: string;
+};
+
+export type DeleteAccountBody = {
+  /** @minLength 8 */
+  password: string;
+};
+
+export type DeleteAccount200 = {
+  kind: 'deleted';
+} | {
+  kind: 'password-mismatch';
+};
+
+export type DeleteAccount401Error = typeof DeleteAccount401Error[keyof typeof DeleteAccount401Error];
+
+
+export const DeleteAccount401Error = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+} as const;
+
+export type DeleteAccount401 = {
+  error: DeleteAccount401Error;
+  message: string;
+};
+
+export type DeleteAccount403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type DeleteAccount409 = {
+  error: 'ACCOUNT_DELETION_REFUSED';
+  message: string;
+  refusals: ({
+  module: string;
+  reason: string;
+  /** @nullable */
+  churchId: string | null;
+  /** @nullable */
+  churchName: string | null;
+})[];
+} | {
+  error: 'ACCOUNT_DELETION_TRY_AGAIN';
+  message: string;
+};
+
+export type DeleteAccount422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type DeleteAccount429Error = typeof DeleteAccount429Error[keyof typeof DeleteAccount429Error];
+
+
+export const DeleteAccount429Error = {
+  RATE_LIMITED: 'RATE_LIMITED',
+} as const;
+
+export type DeleteAccount429 = {
+  error: DeleteAccount429Error;
+  message: string;
+};
+
+export type DeleteAccount503Error = typeof DeleteAccount503Error[keyof typeof DeleteAccount503Error];
+
+
+export const DeleteAccount503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type DeleteAccount503 = {
+  error: DeleteAccount503Error;
   message: string;
 };
 
@@ -15872,7 +16044,8 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   ministryName: string;
   churchName: string;
   churchTimezone: string;
-  inviterName: string;
+  /** @nullable */
+  inviterName: string | null;
   ministryAccessLevel: 'leader' | 'volunteer';
   roleNames: string[];
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
@@ -16944,7 +17117,8 @@ export type GetVolunteerDashboard503 = {
 };
 
 export type GetAssignmentDetail200RosterItemPeopleItem = {
-  name: string;
+  /** @nullable */
+  name: string | null;
   isYou: boolean;
 };
 
@@ -17105,7 +17279,8 @@ export type GetMinistrySchedule200EventsItemRowsItem = {
   sectorName: string;
   roleName: string;
   cancelled: boolean;
-  volunteerDisplayName?: string;
+  /** @nullable */
+  volunteerDisplayName?: string | null;
   isYou: boolean;
   assignmentId?: string;
 };
@@ -17863,7 +18038,8 @@ export const ListMinistrySwapRequests200SchedulesItemRequestsItemStatus = {
 } as const;
 
 export type ListMinistrySwapRequests200SchedulesItemRequestsItemLooking = {
-  name: string;
+  /** @nullable */
+  name: string | null;
   isMine: boolean;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   since: string;
@@ -17873,7 +18049,8 @@ export type ListMinistrySwapRequests200SchedulesItemRequestsItemLooking = {
 export type ListMinistrySwapRequests200SchedulesItemRequestsItem = {
   id: string;
   assignmentId: string;
-  volunteerName: string;
+  /** @nullable */
+  volunteerName: string | null;
   eventTitle: string;
   roleName: string;
   sectorName: string;
@@ -17978,8 +18155,10 @@ export type GetMinistrySwapRequest200 = {
   note?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   raisedAt: string;
-  coveredBy?: string;
-  resolvedBy?: string;
+  /** @nullable */
+  coveredBy?: string | null;
+  /** @nullable */
+  resolvedBy?: string | null;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   resolvedAt?: string;
   reply?: string;

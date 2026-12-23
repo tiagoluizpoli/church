@@ -41,6 +41,7 @@ import { DrizzleUnavailableShiftRepository } from '@/modules/scheduling/infrastr
 import { DrizzleUsualSetupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-usual-setup.repository';
 import { buildRole, buildSector } from '@/seeds/builders/ministry';
 import {
+  buildAssignedShift,
   buildAssignment,
   buildAssignmentAudit,
   buildEventTimeBlock,
@@ -484,6 +485,82 @@ describe('DbScheduleBuilderReader.getCycleBuilderData (R1 integration)', () => {
     // membership with ministryAccessLevel 'leader' — the eligible-volunteer
     // view must carry that through so the builder can badge the Leader.
     expect(eligible?.ministryAccessLevel).toBe('leader');
+  });
+
+  it('gives each eligible volunteer the latest service before the Shift as lastServedAt', async () => {
+    const seed = await seedSchedulingPhase3Base();
+    const cycle = await createSchedulingPhase3Cycle({
+      churchId: seed.churchAId,
+      name: 'Last served Cycle',
+      startDate: CYCLE_START,
+      endDate: CYCLE_END,
+      state: 'open',
+    });
+    const graph = await createSchedulingPhase3EventGraph({
+      churchId: seed.churchAId,
+      cycleId: cycle.id,
+      ministryId: seed.ministryAId,
+      title: 'Sunday Service',
+      start: EVENT_START,
+      end: EVENT_END,
+    });
+    const at = (time: string) =>
+      fromDate({ date: new Date(`2026-08-02T${time}:00.000Z`) });
+    const shiftId = await seedShift({
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      startTime: new Date('2026-08-02T14:00:00.000Z'),
+      endTime: new Date('2026-08-02T14:30:00.000Z'),
+    });
+    const { roleId } = await seedRoleRequirement({
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      participationId: graph.participation.id,
+      shiftId,
+    });
+    await seedRoleQualification({
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      volunteerId: seed.adminVolunteerId,
+      roleId,
+    });
+    // Served at 13:00 and 12:00 before the Shift, and at 14:30 after it.
+    for (const [start, end] of [
+      ['13:00', '13:30'],
+      ['14:30', '15:00'],
+      ['12:00', '12:30'],
+    ] as const) {
+      await buildAssignedShift({
+        db: schedulingTestDb,
+        churchId: seed.churchAId,
+        eventId: graph.event.id,
+        participationId: graph.participation.id,
+        volunteerId: seed.adminVolunteerId,
+        roleId,
+        start: at(start),
+        end: at(end),
+        status: 'pending',
+      });
+    }
+
+    const manager = createParticipationModules();
+    const view = await manager.scheduleBuilderReader.getCycleBuilderData({
+      churchId: ChurchId.from(seed.churchAId),
+      cycleId: CycleId.from(cycle.id),
+      ministryId: MinistryId.from(seed.ministryAId),
+      userId: UserId.from(seed.adminUserId),
+    });
+
+    const eligible = view.events
+      .flatMap((eventView) => eventView.eventTimeBlocks)
+      .flatMap((eventTimeBlock) => eventTimeBlock.shifts)
+      .find((shift) => (shift.shift.id as string) === shiftId)
+      ?.eligibleVolunteers.find(
+        (volunteer) =>
+          (volunteer.volunteerId as string) === seed.adminVolunteerId,
+      );
+    expect(eligible?.lastServedAt).toEqual(at('13:00'));
   });
 
   it('returns the same builder shape for a published participation shift', async () => {

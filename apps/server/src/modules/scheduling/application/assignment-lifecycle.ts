@@ -296,6 +296,8 @@ export class AssignmentFactsReader implements IAssignmentFactsReader {
         .filter(
           (other) =>
             other.id !== current.id &&
+            // Two places whose Person deleted their account are not one booking.
+            current.volunteerId !== null &&
             other.volunteerId === current.volunteerId &&
             isActiveAssignmentStatus(other.status),
         )

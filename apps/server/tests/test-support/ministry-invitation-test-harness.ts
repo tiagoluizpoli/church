@@ -1,7 +1,10 @@
 import { type AppConfig, appConfig } from '@church/app-config';
 import { buildChurchNotifier } from '@/main/di/build-church-notifier';
 import { buildNotificationKinds } from '@/main/di/build-notification-kinds';
-import { inboxKinds } from '@/main/di/notification-kinds';
+import {
+  inboxKinds,
+  notificationNamedFields,
+} from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
@@ -16,6 +19,7 @@ import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notifi
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
@@ -73,6 +77,7 @@ export function createMinistryInvitationTestHarness({
     reviewAnswers: [],
   });
   const churchRepository = new DrizzleChurchRepository({ db });
+  const churchAccessRepository = new DrizzleChurchAccessRepository({ db });
   const outboxRepository = new DrizzleOutboxRepository({ db });
   const volunteerRepository = new DrizzleVolunteerRepository({ db });
   const volunteerTransferRepository = new DrizzleVolunteerTransferRepository({
@@ -96,11 +101,13 @@ export function createMinistryInvitationTestHarness({
     schemas: coreNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity,
+    namedFields: notificationNamedFields,
   });
   const schedulingNotifications = new ChurchNotifications({
     schemas: schedulingNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity,
+    namedFields: notificationNamedFields,
   });
   const schedulingFacts = new SchedulingNotificationFacts({
     churchRepository,
@@ -115,6 +122,7 @@ export function createMinistryInvitationTestHarness({
     repo: ministryInvitationRepository,
     roleRepository,
     ministryRepository,
+    churchAccessRepository,
     authorityManager,
     unitOfWork,
     notifications,
@@ -167,6 +175,7 @@ export function createMinistryInvitationTestHarness({
     membershipRepository,
     ministryRepository,
     churchRepository,
+    churchAccessRepository,
     outboxRepository,
     volunteerRepository,
     volunteerTransferRepository,

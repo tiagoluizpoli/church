@@ -341,14 +341,18 @@ doc comment has them in general words):
   next one starts.
 - **Small batches.** Ten minutes is the limit for every job. A job that can
   grow with the number of Churches works in small batches and leaves the rest
-  for its next run. Two exceptions read batch after batch in one run. Applying
+  for its next run. Three exceptions read batch after batch in one run. Applying
   Modules' turn-offs: one that still waits for a running block stays in the
   list, and must not hide those behind it. And completing due Ownership
   Transfers. A transfer whose time has come may not wait for
   a later run, and each has its own transaction, because "a failing one never
   blocks another Church's" (spec
-  [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). Without a
-  reason like that, leave the rest for the next run.
+  [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). And clearing
+  a year-old name from the logs (`logs.clear-expired-names`): it runs once a
+  day, so a backlog left for the next run would keep names for days past their
+  year (spec [#1545](https://github.com/tiagoluizpoli/church/issues/1545),
+  section 11).
+  Without a reason like that, leave the rest for the next run.
 - **Check again.** It reads the current state when it runs, and does nothing
   if it isn't needed.
 - **Module state.** Timed work never checks it; the job does. A paid Module's

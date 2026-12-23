@@ -173,8 +173,8 @@ function renderCycleBuilder() {
 }
 
 function assignedVolunteerIds(
-  assignments: { volunteerId: string }[],
-): string[] {
+  assignments: { volunteerId: string | null }[],
+): (string | null)[] {
   return assignments.map((assignment) => assignment.volunteerId).sort();
 }
 

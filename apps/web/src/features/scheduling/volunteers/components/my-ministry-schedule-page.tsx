@@ -59,6 +59,12 @@ function openPlaces(count: number): string {
     : m.assignment_roster_open_other({ count });
 }
 
+/** Someone fills the place: a name, or null for a deleted account (spec #1545). */
+function holdsPlace(row: ScheduleRow): boolean {
+  const { volunteerDisplayName } = row;
+  return volunteerDisplayName === null || Boolean(volunteerDisplayName);
+}
+
 /** Rows (one per place, server-ordered) folded into Shifts, Sectors and one line per Role. */
 function groupRows(rows: ScheduleRow[]): ShiftGroup[] {
   const shifts = new Map<string, ShiftGroup>();
@@ -90,8 +96,11 @@ function groupRows(rows: ScheduleRow[]): ShiftGroup[] {
       role = { roleName: row.roleName, people: [], openCount: 0 };
       sector.roles.push(role);
     }
-    if (row.volunteerDisplayName) {
-      role.people.push({ name: row.volunteerDisplayName, isYou: row.isYou });
+    if (holdsPlace(row)) {
+      role.people.push({
+        name: row.volunteerDisplayName ?? null,
+        isYou: row.isYou,
+      });
     } else {
       role.openCount += 1;
     }
@@ -117,9 +126,8 @@ function toView({ event, timeZone }: ToViewInput): EventView {
     yours: event.rows.some((row) => row.isYou),
     // A live Event can list no places here (its block cancelled and gone): that is not unstaffed.
     unstaffed:
-      event.rows.length > 0 &&
-      !event.rows.some((row) => row.volunteerDisplayName),
-    openCount: event.rows.filter((row) => !row.volunteerDisplayName).length,
+      event.rows.length > 0 && !event.rows.some((row) => holdsPlace(row)),
+    openCount: event.rows.filter((row) => !holdsPlace(row)).length,
     next: false,
   };
 }

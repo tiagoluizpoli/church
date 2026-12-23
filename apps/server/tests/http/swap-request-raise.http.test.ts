@@ -20,6 +20,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
@@ -113,6 +114,7 @@ function makeManager(
       schemas: schedulingNotificationRequestDataSchemas,
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
+      namedFields: notificationNamedFields,
     }),
     undoWindows: new UndoWindows({
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
@@ -125,6 +127,7 @@ function makeManager(
         schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db: database }),
+        namedFields: notificationNamedFields,
       }),
     }),
     authorityManager: new DbAuthorityManager({
@@ -382,6 +385,18 @@ describe('Raise a swap request', () => {
       (await raise('99999999-9999-4999-8999-999999999999')).statusCode,
     ).toBe(404);
     expect(await db.select().from(swapRequest)).toHaveLength(0);
+  });
+
+  it('is a concealed 404 and stores nothing for a place a deleted account holds', async () => {
+    const { mine } = await seedGraph();
+    // The Person deleted their account: the place stays, held by nobody.
+    await db
+      .update(assignment)
+      .set({ volunteerId: null })
+      .where(eq(assignment.id, mine.id));
+    expect((await raise(mine.id)).statusCode).toBe(404);
+    expect(await db.select().from(swapRequest)).toHaveLength(0);
+    expect(await alertsFor(mine.churchId)).toHaveLength(0);
   });
 
   it('is a concealed 404 and enqueues nothing when the Assignment is removed while the raise waits', async () => {

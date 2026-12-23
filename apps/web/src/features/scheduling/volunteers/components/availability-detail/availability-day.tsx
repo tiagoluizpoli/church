@@ -68,7 +68,7 @@ export function AvailabilityDay({
           </h2>
           {status}
         </div>
-        {open.length > 1 ? (
+        {open.length > 1 && !answer.readOnly ? (
           <Button
             variant="outline"
             size={touch ? undefined : 'xs'}
@@ -108,7 +108,8 @@ export function AvailabilityDay({
         {day.shifts.map((shift) => (
           <AvailabilityShiftRow
             key={shift.shiftId}
-            shift={shift}
+            // Read-only (locked), each answer reads as it stands, with no switch.
+            shift={answer.readOnly ? { ...shift, answerable: false } : shift}
             available={answer.isAvailable(shift)}
             id={`${idPrefix}-shift-${shift.shiftId}`}
             disabled={answer.pending}

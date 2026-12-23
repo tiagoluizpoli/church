@@ -13,6 +13,7 @@ import {
   type UnavailableShiftDraft,
 } from '../lib/unavailable-shifts';
 import { useLocalAvailabilityDraft } from './use-local-availability-draft';
+import { useSchedulingLocked } from '@/features/scheduling/hooks/use-scheduling-locked';
 import type {
   GetAvailabilityCheck200,
   GetAvailabilityCheck200DaysItem,
@@ -62,6 +63,9 @@ export function useAvailabilityAnswer({
   const { churchTimezone } = useTimezone();
   const queryClient = useQueryClient();
   const editableShifts = answerableShifts(check);
+  // Locked, the answer reads as read-only; the unsent marks stay in the draft for after.
+  const isLocked = useSchedulingLocked();
+  const readOnly = check.readOnly || isLocked;
   const {
     draft,
     setDraft,
@@ -77,8 +81,8 @@ export function useAvailabilityAnswer({
     timeZone: churchTimezone,
   });
   const blocker = useBlocker({
-    shouldBlockFn: () => hasUnsentChanges && !cleared.current,
-    enableBeforeUnload: () => hasUnsentChanges && !cleared.current,
+    shouldBlockFn: () => !readOnly && hasUnsentChanges && !cleared.current,
+    enableBeforeUnload: () => !readOnly && hasUnsentChanges && !cleared.current,
     withResolver: true,
   });
   // The marks the "everything available" shortcut cleared, until the next edit.
@@ -143,8 +147,9 @@ export function useAvailabilityAnswer({
     },
   });
 
+  // Read-only, the page shows the sent answer; locked, unsent marks wait in the draft.
   const isAvailable = (shift: CheckShift) =>
-    shift.answerable
+    shift.answerable && !readOnly
       ? !draft.markedShiftIds.has(shift.shiftId)
       : shift.available;
   const editDraft: typeof setDraft = (next) => {
@@ -202,7 +207,7 @@ export function useAvailabilityAnswer({
   const nothingOpen = check.counts.openShifts === 0;
   // Every day still ahead is on the published schedule: the page only points there.
   const allPublished = nothingOpen && check.counts.publishedDays > 0;
-  const canEdit = !check.readOnly && !nothingOpen;
+  const canEdit = !readOnly && !nothingOpen;
   const hasMarks = unavailableCount > 0;
   const pending = send.isPending;
   const done = confirmed && !hasUnsentChanges && !pending;
@@ -220,6 +225,7 @@ export function useAvailabilityAnswer({
 
   return {
     check,
+    readOnly,
     draft,
     restored,
     blocker,

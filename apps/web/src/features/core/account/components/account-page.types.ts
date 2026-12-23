@@ -1,0 +1,48 @@
+import type { GetAccountDeletion200 } from '@/infrastructure/api/churchAPI.schemas';
+
+export interface AccountPageProps {
+  name: string;
+  email: string;
+  /** After the account is gone: leave for sign-in and clear this browser. */
+  onDeleted: () => Promise<void>;
+}
+
+export interface AccountDeletionSectionProps {
+  onDeleted: () => Promise<void>;
+}
+
+/** The read's refusal, the same shape a refused delete answers with. */
+export type AccountDeletionRefusal = GetAccountDeletion200['refusals'][number];
+
+export type AccountDeletionChurch = GetAccountDeletion200['churches'][number];
+
+export interface DeletionBlockedProps {
+  refusals: AccountDeletionRefusal[];
+  privacyEmail: string;
+  /** The refusal arrived with the delete, after the page had allowed it. */
+  changedSinceOpened: boolean;
+}
+
+export interface RefusalLineProps {
+  refusal: AccountDeletionRefusal;
+  privacyEmail: string;
+}
+
+export interface DeletionConsequencesProps {
+  consequences: GetAccountDeletion200;
+}
+
+export interface ChurchConsequencesProps {
+  church: AccountDeletionChurch;
+}
+
+export interface DeletionConfirmFormProps {
+  onDeleted: () => Promise<void>;
+  /** Something now stops the deletion: the page shows why, in place of the form. */
+  onRefused: (refusals: AccountDeletionRefusal[]) => void;
+}
+
+export interface DescribeDeleteErrorInput {
+  error: unknown;
+  mismatched: boolean;
+}

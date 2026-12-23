@@ -1,0 +1,376 @@
+import { m } from '@church/i18n/messages';
+import { screen, waitFor, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { AxiosError, AxiosHeaders, type AxiosResponse } from 'axios';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import type { GetAccountDeletion200 } from '@/infrastructure/api/churchAPI.schemas';
+import { activeChurchApiMock } from '@/tests/setup/active-church';
+import type { ChildrenProps } from '@/tests/setup/children-props';
+import { renderRoute } from '@/tests/setup/render-route';
+
+const getSession = vi.fn();
+const accountApiMock = vi.hoisted(() => ({
+  getAccountDeletion: vi.fn(),
+  deleteAccount: vi.fn(),
+}));
+
+vi.mock('@/lib/auth-client', () => ({
+  authClient: {
+    getSession: (...args: unknown[]) => getSession(...args),
+    signOut: vi.fn(),
+  },
+}));
+
+vi.mock('@/utils/api-instances', async () => ({
+  activeChurchApi: (await import('@/tests/setup/active-church'))
+    .activeChurchApiMock,
+  accountApi: accountApiMock,
+}));
+
+vi.mock('@/components/app-shell', () => ({
+  AppShell: ({ children }: ChildrenProps) => children,
+}));
+
+vi.mock('@/components/theme-provider', () => ({
+  ThemeProvider: ({ children }: ChildrenProps) => children,
+}));
+
+vi.mock('@/components/ui/sonner', () => ({
+  Toaster: () => null,
+}));
+
+const PASSWORD = 'correct-horse';
+const PRIVACY_EMAIL = 'privacidade@church.test';
+
+const MEMBER: GetAccountDeletion200 = {
+  refusals: [],
+  churches: [
+    {
+      churchId: 'church-a',
+      churchName: 'Igreja Alfa',
+      timezone: 'America/Sao_Paulo',
+      endedMinistries: ['Louvor'],
+      leaderlessMinistries: ['Recepção'],
+      withdrawnAssignments: [
+        {
+          eventName: 'Culto de domingo',
+          // 09:00 in São Paulo: the Shift shows in its own Church's time zone.
+          eventTimeBlockStart: '2026-12-27T12:00:00Z',
+          roleName: 'Violão',
+        },
+      ],
+    },
+  ],
+  privacyEmail: PRIVACY_EMAIL,
+};
+
+interface ApiErrorInput {
+  status: number;
+  data: unknown;
+}
+
+function apiError({ status, data }: ApiErrorInput): AxiosError {
+  const response: AxiosResponse = {
+    status,
+    statusText: String(status),
+    data,
+    headers: {},
+    config: { headers: new AxiosHeaders() },
+  };
+  return new AxiosError(
+    'Request failed',
+    undefined,
+    undefined,
+    undefined,
+    response,
+  );
+}
+
+function renderAccount() {
+  return renderRoute({ initialPath: '/app/account' });
+}
+
+async function fillConfirmation(password = PASSWORD) {
+  const user = userEvent.setup();
+  await user.type(
+    await screen.findByLabelText(m.account_delete_password_label()),
+    password,
+  );
+  await user.type(
+    screen.getByLabelText(
+      m.account_delete_confirm_label({ word: m.account_delete_confirm_word() }),
+    ),
+    m.account_delete_confirm_word(),
+  );
+  return user;
+}
+
+function deleteButton() {
+  return screen.getByRole('button', { name: m.account_delete_title() });
+}
+
+describe('the "Minha conta" route', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    localStorage.clear();
+    getSession.mockResolvedValue({
+      data: {
+        user: { id: 'u1', name: 'Marta Leme', email: 'marta@example.test' },
+        session: {},
+      },
+    });
+    // A person in no Church: the page lives outside the Active Church guard.
+    activeChurchApiMock.getActiveChurchStatus.mockResolvedValue({
+      status: 'no_membership',
+    });
+    accountApiMock.getAccountDeletion.mockResolvedValue(MEMBER);
+  });
+
+  it('shows the name and email, what is deleted in each Church and what stays', async () => {
+    renderAccount();
+
+    expect(
+      await screen.findByRole('heading', { name: m.account_page_title() }),
+    ).toBeVisible();
+    expect(screen.getByText('Marta Leme')).toBeVisible();
+    expect(screen.getByText('marta@example.test')).toBeVisible();
+    expect(screen.queryByRole('textbox', { name: /Marta/ })).toBeNull();
+
+    expect(await screen.findByText('Igreja Alfa')).toBeVisible();
+    expect(screen.getByText('Louvor')).toBeVisible();
+    expect(screen.getByText('27/12/2026 09:00')).toBeVisible();
+    expect(screen.getByText(/Culto de domingo/)).toHaveTextContent('Violão');
+    expect(
+      screen.getByText(
+        m.account_delete_leaderless({ ministryName: 'Recepção' }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(m.account_delete_stays_past_service()),
+    ).toBeVisible();
+    expect(screen.getByText(m.account_delete_stays_logs())).toBeVisible();
+    expect(
+      screen.getByText(m.account_delete_stays_others_text()),
+    ).toBeVisible();
+    expect(screen.getByText(m.account_delete_stays_sent())).toBeVisible();
+    expect(screen.getByText(m.account_delete_stays_backups())).toBeVisible();
+  });
+
+  it('enables the button only with both the password and the word', async () => {
+    renderAccount();
+    const user = userEvent.setup();
+
+    const password = await screen.findByLabelText(
+      m.account_delete_password_label(),
+    );
+    expect(deleteButton()).toBeDisabled();
+    await user.type(password, PASSWORD);
+    expect(deleteButton()).toBeDisabled();
+    await user.type(
+      screen.getByLabelText(
+        m.account_delete_confirm_label({
+          word: m.account_delete_confirm_word(),
+        }),
+      ),
+      'EXCLUI',
+    );
+    expect(deleteButton()).toBeDisabled();
+    await user.type(
+      screen.getByLabelText(
+        m.account_delete_confirm_label({
+          word: m.account_delete_confirm_word(),
+        }),
+      ),
+      'R',
+    );
+    expect(deleteButton()).toBeEnabled();
+  });
+
+  it('shows the loading state while it reads', async () => {
+    accountApiMock.getAccountDeletion.mockReturnValue(new Promise(() => {}));
+    renderAccount();
+
+    expect(
+      await screen.findByRole('status', { name: m.account_delete_loading() }),
+    ).toHaveAttribute('aria-busy', 'true');
+    expect(
+      screen.queryByLabelText(m.account_delete_password_label()),
+    ).toBeNull();
+  });
+
+  it('shows a failed read with a way to try again', async () => {
+    accountApiMock.getAccountDeletion
+      .mockRejectedValueOnce(apiError({ status: 400, data: {} }))
+      .mockResolvedValue(MEMBER);
+    renderAccount();
+
+    const failed = await screen.findByTestId('account-delete-load-error');
+    expect(failed).toHaveTextContent(m.account_delete_load_error());
+    await userEvent.click(within(failed).getByRole('button'));
+
+    expect(await screen.findByText('Igreja Alfa')).toBeVisible();
+  });
+
+  it('lists the Churches they own, with a way to pass each on, and the privacy email; no form', async () => {
+    accountApiMock.getAccountDeletion.mockResolvedValue({
+      ...MEMBER,
+      refusals: [
+        {
+          module: 'core',
+          reason: 'church-owner',
+          churchId: 'church-a',
+          churchName: 'Igreja Alfa',
+        },
+        {
+          module: 'core',
+          reason: 'sole-member-owner',
+          churchId: 'church-b',
+          churchName: 'Igreja Beta',
+        },
+      ],
+    });
+    renderAccount();
+
+    expect(
+      await screen.findByText(m.account_delete_blocked_title()),
+    ).toBeVisible();
+    expect(
+      screen.getByText(
+        m.account_delete_blocked_owner({ churchName: 'Igreja Alfa' }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', {
+        name: m.account_delete_blocked_owner_link({
+          churchName: 'Igreja Alfa',
+        }),
+      }),
+    ).toHaveAttribute('href', '/app/people?church=church-a');
+    expect(
+      screen.getByText(
+        m.account_delete_blocked_sole_member({ churchName: 'Igreja Beta' }),
+      ),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: PRIVACY_EMAIL })).toHaveAttribute(
+      'href',
+      `mailto:${PRIVACY_EMAIL}`,
+    );
+    expect(
+      screen.queryByLabelText(m.account_delete_password_label()),
+    ).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: m.account_delete_title() }),
+    ).toBeNull();
+  });
+
+  it('says a wrong password deleted nothing', async () => {
+    accountApiMock.deleteAccount.mockResolvedValue({
+      kind: 'password-mismatch',
+    });
+    renderAccount();
+
+    const user = await fillConfirmation('wrong-password');
+    await user.click(deleteButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.account_delete_password_mismatch(),
+    );
+    expect(accountApiMock.deleteAccount).toHaveBeenCalledWith({
+      password: 'wrong-password',
+    });
+  });
+
+  it('says to wait after too many attempts', async () => {
+    accountApiMock.deleteAccount.mockRejectedValue(
+      apiError({
+        status: 429,
+        data: { error: 'RATE_LIMITED', message: 'Too many requests' },
+      }),
+    );
+    renderAccount();
+
+    const user = await fillConfirmation();
+    await user.click(deleteButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.account_delete_too_many_attempts(),
+    );
+  });
+
+  it('asks to try again when the Churches kept changing', async () => {
+    accountApiMock.deleteAccount.mockRejectedValue(
+      apiError({
+        status: 409,
+        data: { error: 'ACCOUNT_DELETION_TRY_AGAIN', message: 'Try again' },
+      }),
+    );
+    renderAccount();
+
+    const user = await fillConfirmation();
+    await user.click(deleteButton());
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.account_delete_try_again(),
+    );
+    expect(deleteButton()).toBeEnabled();
+  });
+
+  it('shows the block, and hides the form, when something changed since the page opened', async () => {
+    accountApiMock.deleteAccount.mockRejectedValue(
+      apiError({
+        status: 409,
+        data: {
+          error: 'ACCOUNT_DELETION_REFUSED',
+          message: 'Refused',
+          refusals: [
+            {
+              module: 'core',
+              reason: 'church-owner',
+              churchId: 'church-a',
+              churchName: 'Igreja Alfa',
+            },
+          ],
+        },
+      }),
+    );
+    renderAccount();
+
+    const user = await fillConfirmation();
+    await user.click(deleteButton());
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent(m.account_delete_blocked_changed());
+    expect(alert).toHaveTextContent(
+      m.account_delete_blocked_owner({ churchName: 'Igreja Alfa' }),
+    );
+    expect(
+      screen.queryByLabelText(m.account_delete_password_label()),
+    ).toBeNull();
+  });
+
+  it('signs out with a short confirmation and clears this browser', async () => {
+    localStorage.setItem('my-schedule:u1:church-a:upcoming', '{}');
+    localStorage.setItem('notifications:v2:u1:church-a', '[]');
+    localStorage.setItem('availability-draft:u1:check-1', '["shift-1"]');
+    localStorage.setItem('vite-ui-theme', 'dark');
+    accountApiMock.deleteAccount.mockImplementation(async () => {
+      // Every session of theirs ended with the account.
+      getSession.mockResolvedValue({ data: null });
+      return { kind: 'deleted' };
+    });
+    const { router } = renderAccount();
+
+    const user = await fillConfirmation();
+    await user.click(deleteButton());
+
+    await waitFor(() => expect(router.state.location.pathname).toBe('/login'));
+    expect(await screen.findByText(m.account_deleted_notice())).toBeVisible();
+    expect(accountApiMock.deleteAccount).toHaveBeenCalledWith({
+      password: PASSWORD,
+    });
+    expect(localStorage.getItem('my-schedule:u1:church-a:upcoming')).toBeNull();
+    expect(localStorage.getItem('notifications:v2:u1:church-a')).toBeNull();
+    expect(localStorage.getItem('availability-draft:u1:check-1')).toBeNull();
+    expect(localStorage.getItem('vite-ui-theme')).toBe('dark');
+  });
+});

@@ -9,7 +9,10 @@ const HOME_PATH = '/app';
 
 const loginSearchSchema = z.object({
   redirect: z.string().optional(),
-  notice: z.literal('password-changed').optional().catch(undefined),
+  notice: z
+    .enum(['password-changed', 'account-deleted'])
+    .optional()
+    .catch(undefined),
 });
 
 export const Route = createFileRoute('/login')({

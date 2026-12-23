@@ -7,6 +7,7 @@ import {
   churchModule,
   member,
   operatorAction,
+  organization,
   outboxMessage,
   user,
 } from '@church/db';
@@ -299,6 +300,35 @@ describe('operator billing-status', () => {
         daysLate,
       })),
     ).toEqual([{ amountCentavos: 9900, daysLate: 9 }]);
+  });
+
+  it('two overdue Bills of one Church: both counted, days since the oldest', async () => {
+    const churchId = await churchOf({ slug: 'two' });
+    await marchOf(churchId);
+    await insertDueBill({
+      churchId,
+      month: '2027-04-01',
+      dueOn: '2027-04-10',
+      chargedAt: saoPaulo('2027-04-01 00:01'),
+    });
+
+    expect(await rowOf('two')).toEqual(
+      row('two', { state: 'Overdue', overdue: '2, R$ 198.00, 40 days' }),
+    );
+  });
+
+  it('prints a Church name without its control characters', async () => {
+    const churchId = await churchOf({ slug: 'typed' });
+    await db
+      .update(organization)
+      .set({ name: 'Igreja\nNova\u001b[31m' })
+      .where(eq(organization.id, churchId));
+
+    const { rows } = await report();
+
+    expect(rows.map(({ church }) => church)).toEqual([
+      'Igreja Nova [31m (typed)',
+    ]);
   });
 
   it('a Church under a Courtesy and locked reads Locked', async () => {

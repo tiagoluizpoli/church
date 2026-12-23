@@ -59,6 +59,11 @@ function reviewText(line: ReviewLine): string {
   return `${month} ${what}, ${amount} to refund`;
 }
 
+/** The Church types its name: no control character of it reaches the terminal. */
+function printable(name: string): string {
+  return name.replace(/\p{Cc}/gu, ' ');
+}
+
 function cellsOf(status: ChurchBillingStatus): string[] {
   const { name, slug, timeZone, state, overdue, lock, courtesy } = status;
   const { modules, members, memberRange, isNearBoundary, review } = status;
@@ -68,7 +73,7 @@ function cellsOf(status: ChurchBillingStatus): string[] {
       ? `locked since ${localTime({ instant: lock.since, timeZone })}`
       : `waiting until ${localTime({ instant: lock.until, timeZone })}`;
   return [
-    `${name} (${slug})`,
+    `${printable(name)} (${slug})`,
     state,
     overdue
       ? `${overdue.count}, ${reais(overdue.totalCentavos)}, ${overdue.days} ${overdue.days === 1 ? 'day' : 'days'}`

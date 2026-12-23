@@ -96,7 +96,7 @@ export class DrizzleBillingStatusRepository implements BillingStatusRepository {
       .select({ createdAt: sql`min(${charge.createdAt})` })
       .from(charge)
       .where(eq(charge.billId, bill.id));
-    // list-order: an aggregate per Church, read into a map
+    // list-order: only summed and the largest taken, so order does not matter
     const rows = await this.db
       .select({
         churchId: bill.churchId,

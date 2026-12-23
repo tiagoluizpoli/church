@@ -15,13 +15,13 @@ function standingCentavosOf({ payments }: StandingCentavosInput): number[] {
   return [...chargeIds].flatMap((chargeId) => {
     const mine = payments.filter((payment) => payment.chargeId === chargeId);
     if (!stands({ payments: mine })) return [];
-    const paid = mine.find(
-      ({ kind }) => kind === 'paid' || kind === 'paid-twice',
-    );
-    const returned = mine
-      .filter(({ kind }) => kind === 'partial-refund')
-      .reduce((sum, { amountCentavos }) => sum + amountCentavos, 0);
-    return [(paid?.amountCentavos ?? 0) - returned];
+    const net = mine.reduce((centavos, { kind, amountCentavos }) => {
+      if (kind === 'paid' || kind === 'paid-twice') {
+        return centavos + amountCentavos;
+      }
+      return kind === 'partial-refund' ? centavos - amountCentavos : centavos;
+    }, 0);
+    return [net];
   });
 }
 

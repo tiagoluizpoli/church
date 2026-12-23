@@ -71,6 +71,10 @@ export interface PhotoRequestInput {
 
 export interface UploadPhotoInput extends PhotoRequestInput {
   bytes: Uint8Array;
+  /** The form part's name; the route takes only `file`. */
+  field?: string;
+  /** A text part sent before the file. */
+  textBefore?: string;
   filename?: string;
   contentType?: string;
 }
@@ -79,11 +83,14 @@ export function uploadPhoto({
   app,
   cookie,
   bytes,
+  field = 'file',
+  textBefore,
   filename = 'photo.png',
   contentType = 'image/png',
 }: UploadPhotoInput) {
   const { payload, headers } = multipartFile({
-    field: 'file',
+    field,
+    textBefore,
     filename,
     contentType,
     bytes,

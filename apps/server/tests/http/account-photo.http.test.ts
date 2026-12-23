@@ -245,6 +245,31 @@ describe('refusals: nothing stored, nothing saved', () => {
   });
 });
 
+describe('the one-file form', () => {
+  it.each([
+    ['a file under another name', { field: 'photo' }],
+    ['a text part before the file', { textBefore: 'x'.repeat(1024) }],
+  ])('refuses %s and keeps the current photo', async (_label, form) => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    const before = await onlyPhoto(who);
+
+    const response = await uploadPhoto({
+      app: server.app,
+      cookie: who.cookie,
+      bytes: await picture({ width: 256, height: 256, red: 20 }),
+      ...form,
+    });
+
+    expect(response.statusCode).toBe(415);
+    expect(response.json()).toMatchObject({
+      error: 'ACCOUNT_PHOTO_UNSUPPORTED_TYPE',
+    });
+    expect(await filesOf({ server, id: who.id })).toEqual([before.key]);
+    expect(await storedKey(who.id)).toBe(before.key);
+  });
+});
+
 describe('replace, remove and read', () => {
   it('reads none before a photo is set', async () => {
     const who = await person();

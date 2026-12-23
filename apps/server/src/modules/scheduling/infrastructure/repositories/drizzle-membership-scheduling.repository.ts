@@ -318,8 +318,10 @@ export class DrizzleMembershipSchedulingRepository
   > {
     return getClient({ db: this.db })
       .select({
+        assignmentId: assignment.id,
         eventName: event.title,
         eventTimeBlockStart: eventTimeBlock.startTime,
+        shiftStart: shift.startTime,
         roleName: role.name,
       })
       .from(assignment)

@@ -53,9 +53,10 @@ const MEMBER: GetAccountDeletion200 = {
       leaderlessMinistries: ['Recepção'],
       withdrawnAssignments: [
         {
+          assignmentId: 'assignment-1',
           eventName: 'Culto de domingo',
           // 09:00 in São Paulo: the Shift shows in its own Church's time zone.
-          eventTimeBlockStart: '2026-12-27T12:00:00Z',
+          shiftStart: '2026-12-27T12:00:00Z',
           roleName: 'Violão',
         },
       ],
@@ -154,6 +155,33 @@ describe('the "Minha conta" route', () => {
     ).toBeVisible();
     expect(screen.getByText(m.account_delete_stays_sent())).toBeVisible();
     expect(screen.getByText(m.account_delete_stays_backups())).toBeVisible();
+  });
+
+  it('lists two Shifts of the same Role in one Event, each at its own start', async () => {
+    const [church] = MEMBER.churches;
+    if (!church) throw new Error('one Church');
+    accountApiMock.getAccountDeletion.mockResolvedValue({
+      ...MEMBER,
+      churches: [
+        {
+          ...church,
+          withdrawnAssignments: [
+            { ...church.withdrawnAssignments[0], assignmentId: 'assignment-1' },
+            {
+              assignmentId: 'assignment-2',
+              eventName: 'Culto de domingo',
+              shiftStart: '2026-12-27T13:30:00Z',
+              roleName: 'Violão',
+            },
+          ],
+        },
+      ],
+    });
+    renderAccount();
+
+    expect(await screen.findByText('27/12/2026 09:00')).toBeVisible();
+    expect(screen.getByText('27/12/2026 10:30')).toBeVisible();
+    expect(screen.getAllByText(/Culto de domingo/)).toHaveLength(2);
   });
 
   it('enables the button only with both the password and the word', async () => {

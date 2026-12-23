@@ -20,10 +20,10 @@ import {
   moveGroup,
   renameGroup,
 } from '@/features/core/church-settings/contact-groups';
-import { useControlSizes } from '@/features/core/church-settings/use-control-sizes';
 import { cn } from '@/lib/utils';
 import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 import { AddressActions } from '@/shared/components/address-actions';
+import { useControlSizes } from '@/shared/hooks/use-control-sizes';
 import { formatAddress } from '@/shared/utils/directions';
 
 /** "Como sua igreja aparece": the public face as the form stands, empty fields left out. */
@@ -36,9 +36,11 @@ export function ChurchPreview({
   const website = form.website.trim().replace(/^https?:\/\//i, '');
   const name = form.name.trim();
   // The Main Address leads; private addresses are never shown to visitors.
-  const publicAddresses = form.addresses
-    .filter((address) => address.isPublic)
-    .sort((a, b) => Number(b.isMain) - Number(a.isMain));
+  const publicAddresses =
+    // list-order: the unsaved form's own addresses, the Main one first as it is ticked
+    form.addresses
+      .filter((address) => address.isPublic)
+      .sort((a, b) => Number(b.isMain) - Number(a.isMain));
   return (
     <div className="overflow-hidden rounded-xl border bg-background">
       {titleId ? (

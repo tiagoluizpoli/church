@@ -226,38 +226,44 @@ function RefusalLine({ refusal, privacyEmail }: RefusalLineProps) {
 function DeletionConsequences({ consequences }: DeletionConsequencesProps) {
   const { churches } = consequences;
   return (
-    <div className="grid gap-5 lg:grid-cols-2">
-      <section aria-labelledby="account-delete-churches" className="space-y-3">
-        <h3 id="account-delete-churches" className="font-semibold text-sm">
-          {m.account_delete_per_church_title()}
-        </h3>
-        {churches.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            {m.account_delete_no_church()}
-          </p>
-        ) : (
-          <ul className="space-y-3">
-            {churches.map((church) => (
-              <li key={church.churchId} className="surface-subtle p-4">
-                <ChurchConsequences church={church} />
-              </li>
-            ))}
+    <div className="space-y-5">
+      <p className="text-sm">{m.account_delete_photo()}</p>
+      <div className="grid gap-5 lg:grid-cols-2">
+        <section
+          aria-labelledby="account-delete-churches"
+          className="space-y-3"
+        >
+          <h3 id="account-delete-churches" className="font-semibold text-sm">
+            {m.account_delete_per_church_title()}
+          </h3>
+          {churches.length === 0 ? (
+            <p className="text-muted-foreground text-sm">
+              {m.account_delete_no_church()}
+            </p>
+          ) : (
+            <ul className="space-y-3">
+              {churches.map((church) => (
+                <li key={church.churchId} className="surface-subtle p-4">
+                  <ChurchConsequences church={church} />
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+        <section aria-labelledby="account-delete-stays" className="space-y-3">
+          <h3 id="account-delete-stays" className="font-semibold text-sm">
+            {m.account_delete_stays_title()}
+          </h3>
+          <ul className="list-disc space-y-2 ps-5 text-muted-foreground text-sm">
+            <li>{m.account_delete_stays_past_service()}</li>
+            <li>{m.account_delete_stays_logs()}</li>
+            <li>{m.account_delete_stays_others_text()}</li>
+            <li>{m.account_delete_stays_sent()}</li>
+            <li>{m.account_delete_stays_backups()}</li>
+            <li>{m.account_delete_stays_return()}</li>
           </ul>
-        )}
-      </section>
-      <section aria-labelledby="account-delete-stays" className="space-y-3">
-        <h3 id="account-delete-stays" className="font-semibold text-sm">
-          {m.account_delete_stays_title()}
-        </h3>
-        <ul className="list-disc space-y-2 ps-5 text-muted-foreground text-sm">
-          <li>{m.account_delete_stays_past_service()}</li>
-          <li>{m.account_delete_stays_logs()}</li>
-          <li>{m.account_delete_stays_others_text()}</li>
-          <li>{m.account_delete_stays_sent()}</li>
-          <li>{m.account_delete_stays_backups()}</li>
-          <li>{m.account_delete_stays_return()}</li>
-        </ul>
-      </section>
+        </section>
+      </div>
     </div>
   );
 }

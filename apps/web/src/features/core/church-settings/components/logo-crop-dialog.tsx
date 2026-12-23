@@ -1,7 +1,7 @@
 import { Radio } from '@base-ui/react/radio';
 import { RadioGroup } from '@base-ui/react/radio-group';
 import { m } from '@church/i18n/messages';
-import { Info, Minus, Plus, RotateCcw } from 'lucide-react';
+import { Info } from 'lucide-react';
 import * as React from 'react';
 import { ChurchLogoTile } from '@/components/church-logo-tile';
 import { Button } from '@/components/ui/button';
@@ -13,54 +13,41 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Label } from '@/components/ui/label';
 import { Switch } from '@/components/ui/switch';
 import { EmailHeaderPreview } from '@/features/core/church-settings/components/email-header-preview';
 import type {
   CropEditorProps,
-  DistanceInput,
   DrawLogoInput,
   LogoCropDialogProps,
   LogoPreviewsProps,
-  Offset,
-  Point,
   ProbeInput,
   SegmentedProps,
   SidebarPreviewProps,
 } from '@/features/core/church-settings/components/logo-crop-dialog.types';
 import {
-  type Crop,
   cropRect,
   fillColor,
   hasTransparency,
-  initialCrop,
   LOGO_SHAPES,
   type LogoFill,
   type LogoShape,
   logoLayout,
-  maxZoom,
   nearestShape,
-  type Rect,
-  type Size,
   settleCrop,
-  stageLayout,
 } from '@/features/core/church-settings/logo-crop';
-import { useControlSizes } from '@/features/core/church-settings/use-control-sizes';
 import { cn } from '@/lib/utils';
+import { ImageCropStage } from '@/shared/components/image-crop-stage';
+import type {
+  ImageCropLabels,
+  LoadedImage,
+} from '@/shared/components/image-crop-stage.types';
+import { useImageCrop } from '@/shared/hooks/use-image-crop';
 
-const ZOOM_STEP = 1.2;
-/** One arrow press moves the image by this share of the frame. */
-const PAN_STEP = 0.05;
-/** Wheel zoom: one notch (~100 px of deltaY) is about one +/− press. */
-const WHEEL_ZOOM_RATE = 0.0018;
-/** The editor stage's width/height. */
-const STAGE_ASPECT = 4 / 3;
 /** The mini-previews are drawn small: they redraw on every drag move. */
 const PREVIEW_MAX_SIDE = 160;
 /** Transparency is probed on a thumbnail: enough to find a transparent area. */
 const PROBE_MAX_SIDE = 64;
 const SHAPES: LogoShape[] = ['square', 'landscape'];
-const PERCENT = 100;
 
 /**
  * Frames a picked logo before upload: the admin picks a square or 4:3 frame,
@@ -146,18 +133,6 @@ function probeTransparency({ source, image }: ProbeInput): boolean {
   });
 }
 
-/** A rect of shares (0–1) as absolute CSS percentages. */
-function placed({ x, y, width, height }: Rect): React.CSSProperties {
-  return {
-    left: `${x * PERCENT}%`,
-    top: `${y * PERCENT}%`,
-    width: `${width * PERCENT}%`,
-    height: `${height * PERCENT}%`,
-  };
-}
-
-const distance = ({ a, b }: DistanceInput) => Math.hypot(a.x - b.x, a.y - b.y);
-
 function CropEditor({
   file,
   churchName,
@@ -165,29 +140,15 @@ function CropEditor({
   onConfirm,
   onCancel,
 }: CropEditorProps) {
-  const imageRef = React.useRef<HTMLImageElement>(null);
-  const stageRef = React.useRef<HTMLDivElement>(null);
-  /** Pointers down on the stage: one drags, two pinch. */
-  const pointers = React.useRef(new Map<number, Point>());
-  const [url, setUrl] = React.useState<string | null>(null);
-  const [image, setImage] = React.useState<Size | null>(null);
-  const [crop, setCrop] = React.useState<Crop | null>(null);
+  const editor = useImageCrop({ file, settle: settleCrop });
+  const { imageRef, image, crop, update } = editor;
   const [letterbox, setLetterbox] = React.useState(false);
   const [fill, setFill] = React.useState<LogoFill>('white');
   const [transparent, setTransparent] = React.useState(false);
   const [preview, setPreview] = React.useState<string | null>(null);
-  const sizes = useControlSizes();
-  const hintId = React.useId();
-  const zoomId = React.useId();
   const shapeId = React.useId();
   const fillId = React.useId();
   const wholeId = React.useId();
-
-  React.useEffect(() => {
-    const objectUrl = URL.createObjectURL(file);
-    setUrl(objectUrl);
-    return () => URL.revokeObjectURL(objectUrl);
-  }, [file]);
 
   const color = fillColor({ fill, accentColor });
   const showFill = letterbox || transparent;
@@ -203,93 +164,22 @@ function CropEditor({
       maxSide: PREVIEW_MAX_SIDE,
     });
     setPreview(drawLogo({ source, layout, color: paint }).toDataURL());
-  }, [image, crop, letterbox, paint]);
+  }, [imageRef, image, crop, letterbox, paint]);
 
   const rect = image && crop ? cropRect({ image, crop }) : null;
-  const deepest = image && crop ? maxZoom({ image, crop }) : 1;
-  const canZoom = !letterbox && deepest > 1;
   const shape: LogoShape =
     crop?.aspect === LOGO_SHAPES.square ? 'square' : 'landscape';
-  const update = (changes: Partial<Crop>) => {
-    if (image && crop)
-      setCrop(settleCrop({ image, crop: { ...crop, ...changes } }));
-  };
-  const reset = () => {
-    if (image) setCrop(initialCrop({ image, shape }));
-  };
-  const resetCrop = image ? initialCrop({ image, shape }) : null;
-  const isReset =
-    !crop ||
-    (crop.zoom === resetCrop?.zoom &&
-      crop.centerX === resetCrop.centerX &&
-      crop.centerY === resetCrop.centerY);
-  /** Moves the image by source pixels (the crop moves the other way). */
-  const moveImage = ({ dx, dy }: Offset) => {
-    if (crop && !letterbox)
-      update({ centerX: crop.centerX - dx, centerY: crop.centerY - dy });
-  };
-  const zoomBy = (factor: number) => {
-    if (crop && !letterbox) update({ zoom: crop.zoom * factor });
-  };
-  // The latest zoom for the native wheel listener, registered once.
-  const zoomByRef = React.useRef(zoomBy);
-  zoomByRef.current = zoomBy;
 
-  React.useEffect(() => {
-    const stage = stageRef.current;
-    if (!stage) return;
-    const onWheel = (event: WheelEvent) => {
-      event.preventDefault();
-      zoomByRef.current(Math.exp(-event.deltaY * WHEEL_ZOOM_RATE));
-    };
-    // Not React's onWheel: that one is passive and cannot stop the dialog scrolling.
-    stage.addEventListener('wheel', onWheel, { passive: false });
-    return () => stage.removeEventListener('wheel', onWheel);
-  }, []);
-
-  const layout =
-    image && crop
-      ? stageLayout({ image, crop, letterbox, stageAspect: STAGE_ASPECT })
-      : null;
-
-  const onKeyDown = (event: React.KeyboardEvent) => {
-    if (!rect) return;
-    const step = rect.width * PAN_STEP;
-    const moves: Record<string, Offset> = {
-      ArrowLeft: { dx: -step, dy: 0 },
-      ArrowRight: { dx: step, dy: 0 },
-      ArrowUp: { dx: 0, dy: -step },
-      ArrowDown: { dx: 0, dy: step },
-    };
-    const move = moves[event.key];
-    if (move) moveImage(move);
-    else if (event.key === '+' || event.key === '=') zoomBy(ZOOM_STEP);
-    else if (event.key === '-' || event.key === '_') zoomBy(1 / ZOOM_STEP);
-    else return;
-    event.preventDefault();
-  };
-
-  const onPointerMove = (event: React.PointerEvent<HTMLDivElement>) => {
-    const down = pointers.current;
-    const previous = down.get(event.pointerId);
-    const stageWidth = event.currentTarget.clientWidth;
-    if (!previous || !rect || !layout || !stageWidth) return;
-    const next = { x: event.clientX, y: event.clientY };
-    const other = [...down].find(([id]) => id !== event.pointerId)?.[1];
-    down.set(event.pointerId, next);
-    if (other) {
-      const before = distance({ a: previous, b: other });
-      if (before > 0) zoomBy(distance({ a: next, b: other }) / before);
-      return;
-    }
-    const scale = rect.width / (layout.frame.width * stageWidth);
-    moveImage({
-      dx: (next.x - previous.x) * scale,
-      dy: (next.y - previous.y) * scale,
+  const onImageLoad = ({ source, image: loaded }: LoadedImage) => {
+    const seeThrough =
+      file.type !== 'image/jpeg' &&
+      probeTransparency({ source, image: loaded });
+    editor.start({
+      image: loaded,
+      aspect: LOGO_SHAPES[nearestShape({ image: loaded })],
     });
-  };
-  const onPointerEnd = (event: React.PointerEvent) => {
-    pointers.current.delete(event.pointerId);
+    setTransparent(seeThrough);
+    setFill(seeThrough ? 'transparent' : 'white');
   };
 
   const confirmCrop = () => {
@@ -317,148 +207,31 @@ function CropEditor({
     square: m.church_settings_logo_crop_square(),
     landscape: m.church_settings_logo_crop_landscape(),
   };
+  const cropLabels: ImageCropLabels = {
+    area: m.church_settings_logo_crop_area(),
+    hint: m.church_settings_logo_crop_hint(),
+    zoom: m.church_settings_logo_crop_zoom(),
+    zoomIn: m.church_settings_logo_crop_zoom_in(),
+    zoomOut: m.church_settings_logo_crop_zoom_out(),
+    reset: m.church_settings_logo_crop_reset(),
+    zoomSmall: ({ width, height }) =>
+      m.church_settings_logo_crop_zoom_small({
+        width: String(width),
+        height: String(height),
+      }),
+  };
 
   return (
     <>
       <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[minmax(0,1fr)_18rem]">
-        <div className="grid content-start gap-3">
-          <div
-            ref={stageRef}
-            role="application"
-            // biome-ignore lint/a11y/noNoninteractiveTabindex: a pan/zoom surface with its own keys (arrows, +/−), named in its label.
-            tabIndex={0}
-            aria-label={m.church_settings_logo_crop_area()}
-            aria-describedby={hintId}
-            data-testid="logo-crop-stage"
-            className={cn(
-              'radius-surface relative w-full touch-none select-none overflow-hidden bg-muted outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2',
-              letterbox
-                ? 'cursor-default'
-                : 'cursor-grab active:cursor-grabbing',
-            )}
-            style={{ aspectRatio: STAGE_ASPECT }}
-            onKeyDown={onKeyDown}
-            onPointerDown={(event) => {
-              event.currentTarget.setPointerCapture?.(event.pointerId);
-              pointers.current.set(event.pointerId, {
-                x: event.clientX,
-                y: event.clientY,
-              });
-            }}
-            onPointerMove={onPointerMove}
-            onPointerUp={onPointerEnd}
-            onPointerCancel={onPointerEnd}
-          >
-            {layout && paint ? (
-              <div
-                className="absolute"
-                style={{ ...placed(layout.frame), background: paint }}
-              />
-            ) : null}
-            {url ? (
-              <img
-                ref={imageRef}
-                src={url}
-                alt=""
-                draggable={false}
-                data-testid="logo-crop-image"
-                className="pointer-events-none absolute max-w-none"
-                style={layout ? placed(layout.image) : { visibility: 'hidden' }}
-                onLoad={(event) => {
-                  const source = event.currentTarget;
-                  const loaded = {
-                    width: source.naturalWidth,
-                    height: source.naturalHeight,
-                  };
-                  const seeThrough =
-                    file.type !== 'image/jpeg' &&
-                    probeTransparency({ source, image: loaded });
-                  setImage(loaded);
-                  setCrop(
-                    initialCrop({
-                      image: loaded,
-                      shape: nearestShape({ image: loaded }),
-                    }),
-                  );
-                  setTransparent(seeThrough);
-                  setFill(seeThrough ? 'transparent' : 'white');
-                }}
-              />
-            ) : null}
-            {layout ? (
-              // The cut-away part stays visible, washed toward the page by the frame's spread
-              // shadow; a foreground outline on a background ring reads over any image.
-              <div
-                data-testid="logo-crop-frame"
-                className="pointer-events-none absolute shadow-[0_0_0_9999px_var(--color-background)] shadow-background/70 outline-2 outline-foreground ring-1 ring-background"
-                style={placed(layout.frame)}
-              />
-            ) : null}
-          </div>
-          <p id={hintId} className="text-muted-foreground text-xs">
-            {m.church_settings_logo_crop_hint()}
-          </p>
-          <div className="grid gap-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <Label htmlFor={zoomId}>
-                {m.church_settings_logo_crop_zoom()}
-              </Label>
-              <Button
-                type="button"
-                variant="ghost"
-                size={sizes.small}
-                disabled={letterbox || isReset}
-                onClick={reset}
-              >
-                <RotateCcw aria-hidden />
-                {m.church_settings_logo_crop_reset()}
-              </Button>
-            </div>
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="outline"
-                size={sizes.icon}
-                disabled={!canZoom || !crop || crop.zoom <= 1}
-                onClick={() => zoomBy(1 / ZOOM_STEP)}
-                aria-label={m.church_settings_logo_crop_zoom_out()}
-              >
-                <Minus aria-hidden />
-              </Button>
-              <input
-                id={zoomId}
-                type="range"
-                min={1}
-                max={deepest}
-                step="any"
-                disabled={!canZoom}
-                value={crop?.zoom ?? 1}
-                onChange={(event) =>
-                  update({ zoom: Number(event.target.value) })
-                }
-                className="h-11 min-w-0 flex-1 accent-primary md:h-8"
-              />
-              <Button
-                type="button"
-                variant="outline"
-                size={sizes.icon}
-                disabled={!canZoom || !crop || crop.zoom >= deepest}
-                onClick={() => zoomBy(ZOOM_STEP)}
-                aria-label={m.church_settings_logo_crop_zoom_in()}
-              >
-                <Plus aria-hidden />
-              </Button>
-            </div>
-            {image && deepest <= 1 && !letterbox ? (
-              <p className="text-muted-foreground text-xs">
-                {m.church_settings_logo_crop_zoom_small({
-                  width: String(image.width),
-                  height: String(image.height),
-                })}
-              </p>
-            ) : null}
-          </div>
-        </div>
+        <ImageCropStage
+          editor={editor}
+          labels={cropLabels}
+          onImageLoad={onImageLoad}
+          testIdPrefix="logo-crop"
+          letterbox={letterbox}
+          paint={paint}
+        />
         <div className="grid content-start gap-4">
           <div className="grid gap-1.5">
             <span id={shapeId} className="font-medium text-xs">

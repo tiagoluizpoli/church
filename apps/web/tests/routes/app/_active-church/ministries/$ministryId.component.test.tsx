@@ -9,8 +9,8 @@ import type { GetCallerCapabilities200 } from '@/infrastructure/api/churchAPI.sc
 import { DEFAULT_CHURCH_ID } from '@/tests/setup/active-church';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
+import { BROKEN_IMAGE_URL, stubImageLoading } from '@/tests/setup/fake-image';
 import { renderRoute } from '@/tests/setup/render-route';
-import { BROKEN_IMAGE, stubImages } from '@/tests/setup/stub-images';
 
 const getCallerCapabilities = vi.fn();
 const listMinistries = vi.fn();
@@ -1513,7 +1513,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
   });
 
   it('shows each candidate’s photo in the list, and initials without one or when it fails', async () => {
-    stubImages();
+    stubImageLoading({ broken: [BROKEN_IMAGE_URL] });
     onTestFinished(() => {
       vi.unstubAllGlobals();
     });
@@ -1530,7 +1530,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
           candidate({
             id: 'm-gil',
             name: 'Gil Horta',
-            photoUrl: `https://storage.test/${BROKEN_IMAGE}.webp`,
+            photoUrl: BROKEN_IMAGE_URL,
           }),
         ],
       }),
@@ -1561,7 +1561,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
   });
 
   it('keeps the picked person’s photo on the phone card', async () => {
-    stubImages();
+    stubImageLoading({ broken: [BROKEN_IMAGE_URL] });
     const desktop = window.matchMedia;
     window.matchMedia = ((query: string) => ({
       ...desktop(query),

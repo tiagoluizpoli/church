@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { OverdueBill } from '../billing-standing.types';
 
 export interface OverduePayButtonProps {
@@ -6,8 +7,20 @@ export interface OverduePayButtonProps {
   label?: string;
 }
 
-export interface OverduePayFlowProps {
+export interface OverduePayProviderProps {
+  children: ReactNode;
+}
+
+export interface OverduePayWindow {
+  /** As it was when the window opened. */
   bill: OverdueBill;
+  /** The button that opened it, which may be gone by the time it closes. */
+  trigger: HTMLElement;
+}
+
+export type OpenOverduePay = (opened: OverduePayWindow) => void;
+
+export interface OverduePayFlowProps extends OverduePayWindow {
   onClose: () => void;
 }
 

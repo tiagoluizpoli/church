@@ -2,6 +2,7 @@ import type { QueryKey } from '@tanstack/react-query';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { AppShell } from '@/components/app-shell';
 import { LockNotice } from '@/features/billing/components/lock-notice';
+import { OverduePayProvider } from '@/features/billing/components/overdue-pay-button';
 import { billingAccessReads } from '@/features/billing/utils/access-reads';
 import { useCycleBreadcrumb } from '@/features/core/calendar/hooks/use-cycle-breadcrumb';
 import { useCycleEventBreadcrumbs } from '@/features/core/calendar/hooks/use-cycle-event-breadcrumbs';
@@ -195,19 +196,21 @@ function ActiveChurchContents({
     ? [assignmentBreadcrumb]
     : [];
   return (
-    <AppShell
-      breadcrumbOverrides={[
-        ...breadcrumbOverrides,
-        ...schedulingBreadcrumbs,
-        ...preparationBreadcrumbs,
-        ...checkBreadcrumbs,
-        ...myScheduleBreadcrumbs,
-        ...assignmentBreadcrumbs,
-      ]}
-      notificationBell={<NotificationBell />}
-      notice={<LockNotice />}
-    >
-      <Outlet />
-    </AppShell>
+    <OverduePayProvider>
+      <AppShell
+        breadcrumbOverrides={[
+          ...breadcrumbOverrides,
+          ...schedulingBreadcrumbs,
+          ...preparationBreadcrumbs,
+          ...checkBreadcrumbs,
+          ...myScheduleBreadcrumbs,
+          ...assignmentBreadcrumbs,
+        ]}
+        notificationBell={<NotificationBell />}
+        notice={<LockNotice />}
+      >
+        <Outlet />
+      </AppShell>
+    </OverduePayProvider>
   );
 }

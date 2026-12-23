@@ -121,6 +121,8 @@ let bills: Overdue[];
 let standingReads: number;
 /** The Bills whose payment was read: the ones Pagar agora opened. */
 let paidBills: string[];
+/** Bills paid meanwhile: their payment is refused. */
+const paidMeanwhile = new Set<string>();
 let standingFails: boolean;
 let profile: GetBillingProfile200;
 /** A closed Pagar agora dialog finds the Bill paid. */
@@ -140,6 +142,7 @@ beforeEach(() => {
   bills = [overdueBill()];
   standingReads = 0;
   paidBills = [];
+  paidMeanwhile.clear();
   standingFails = false;
   profile = PROFILE;
   paidOnRead = false;
@@ -206,6 +209,12 @@ beforeEach(() => {
     http.get(`${API}/billing/profile`, () => HttpResponse.json(profile)),
     http.get(`${API}/billing/bills/:billId/payment`, ({ params }) => {
       paidBills.push(String(params.billId));
+      if (paidMeanwhile.has(String(params.billId))) {
+        return HttpResponse.json(
+          { error: 'BILL_NOT_PAYABLE', message: 'Esta fatura já foi paga.' },
+          { status: 409 },
+        );
+      }
       if (paidOnRead) state = 'paid';
       return HttpResponse.json({
         billId: 'b1',
@@ -508,6 +517,87 @@ describe('while something is overdue', () => {
     const last = standingReads;
     await act(() => vi.advanceTimersByTimeAsync(3 * MINUTE_MS));
     expect(standingReads).toBe(last);
+  });
+});
+
+describe('the Pagar agora window', () => {
+  const MINUTE_MS = 60_000;
+  const october = () =>
+    overdueBill({
+      billId: 'october',
+      month: '2026-10-01',
+      dueOn: '2026-10-12',
+    });
+
+  beforeEach(() => {
+    vi.useFakeTimers({
+      shouldAdvanceTime: true,
+      now: new Date('2026-11-20T15:00:00.000Z'),
+    });
+    bills = [october(), overdueBill({ billId: 'november' })];
+  });
+
+  /** Someone pays October elsewhere, and the minute's read sees it. */
+  async function payOctober() {
+    await screen.findByText('PIX');
+    paidMeanwhile.add('october');
+    bills = bills.filter(({ billId }) => billId !== 'october');
+    await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
+  }
+
+  async function expectStillOctober() {
+    expect(await screen.findByTestId('pay-now-not-payable')).toHaveTextContent(
+      'Esta fatura já foi paga.',
+    );
+    expect(screen.getByTestId('pay-now-dialog')).toHaveTextContent(
+      m.billing_pay_title({ month: 'Outubro 2026' }),
+    );
+    expect(screen.queryByText('PIX')).toBeNull();
+    expect(new Set(paidBills)).toEqual(new Set(['october']));
+  }
+
+  it('keeps its Bill when the banner moves on to the next one', async () => {
+    openCorePage();
+    await userEvent.click(
+      within(await banner()).getByRole('button', { name: m.billing_pay_now() }),
+    );
+    await payOctober();
+    await expectStillOctober();
+  });
+
+  it('stays after the banner is gone, until it is closed', async () => {
+    bills = [october()];
+    openCorePage();
+    await userEvent.click(
+      within(await banner()).getByRole('button', { name: m.billing_pay_now() }),
+    );
+    await payOctober();
+    await expectStillOctober();
+    await waitFor(() => expect(screen.queryByTestId('lock-banner')).toBeNull());
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() =>
+      expect(screen.queryByTestId('pay-now-dialog')).toBeNull(),
+    );
+    // Its button is gone: focus goes to the page's heading.
+    const heading = screen.getByRole('heading', { level: 1, hidden: true });
+    await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it("keeps its Bill when opened from Faturamento's alert", async () => {
+    openBilling();
+    const [first] = await screen.findAllByTestId('overdue-bill');
+    await userEvent.click(within(first as HTMLElement).getByRole('button'));
+    await payOctober();
+    await expectStillOctober();
+
+    await userEvent.keyboard('{Escape}');
+    const heading = screen.getByRole('heading', {
+      level: 1,
+      name: 'Faturamento',
+      hidden: true,
+    });
+    await waitFor(() => expect(heading).toHaveFocus());
   });
 });
 

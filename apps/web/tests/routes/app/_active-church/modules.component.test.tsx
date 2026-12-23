@@ -1286,27 +1286,6 @@ describe('the missing billing details alert', () => {
     caller = { isChurchAdmin: true, seesBills: true };
     stored.isOn = false;
     mswServer.use(
-      http.get(`${API}/billing/standing`, () => {
-        standingReads += 1;
-        return HttpResponse.json({
-          overdueBills: turnOnBlocked
-            ? [
-                {
-                  billId: 'b1',
-                  month: '2026-11-01',
-                  amountCentavos: 9900,
-                  dueOn: '2026-11-10',
-                  daysLate: 8,
-                  firstNoticeOn: '2026-11-15',
-                  reminderOn: '2026-11-17',
-                  lastNoticeOn: '2026-11-22',
-                  lockOn: '2026-11-25',
-                },
-              ]
-            : [],
-          nothingToLock: false,
-        });
-      }),
       http.get(`${API}/billing/profile`, () => {
         profileReads += 1;
         return HttpResponse.json({ ...UNSAVED, paidModuleOn: stored.isOn });

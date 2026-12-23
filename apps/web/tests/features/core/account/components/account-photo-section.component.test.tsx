@@ -361,11 +361,8 @@ describe('a change of person in another tab (#1773 B2)', () => {
 describe('a photo that could not be read (#1773 T6)', () => {
   it('offers neither add nor remove, only a retry, until the photo is known', async () => {
     const user = userEvent.setup();
-    api.getAccountPhoto.mockResolvedValue({ photoUrl: FIRST_PHOTO });
-    // The section and the menu share one read: it fails once.
-    api.getAccountPhoto.mockRejectedValueOnce(
-      apiError(503, 'SERVICE_UNAVAILABLE'),
-    );
+    // Every read fails until the retry: the menu mounts after the section and may read again.
+    api.getAccountPhoto.mockRejectedValue(apiError(503, 'SERVICE_UNAVAILABLE'));
     renderPage();
 
     const failed = await screen.findByTestId('account-photo-load-error');
@@ -378,9 +375,10 @@ describe('a photo that could not be read (#1773 T6)', () => {
     ).not.toBeInTheDocument();
     // The menu keeps its initials.
     expect(await menuPhoto()).toBeNull();
+    api.getAccountPhoto.mockResolvedValue({ photoUrl: FIRST_PHOTO });
 
     await user.click(
-      screen.getByRole('button', { name: m.event_templates_retry() }),
+      await screen.findByRole('button', { name: m.event_templates_retry() }),
     );
 
     expect(

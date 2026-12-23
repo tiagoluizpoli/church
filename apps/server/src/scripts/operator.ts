@@ -14,6 +14,7 @@ import {
   type PlatformOperator,
 } from './ensure-platform-operator';
 import { buildOperatorBilling } from './operator-billing';
+import { operatorWaive } from './operator-waive';
 import {
   type ProvisionChurchResult,
   provisionChurch,
@@ -28,6 +29,7 @@ import {
 } from '@/main/di/billing-provider';
 import type { BillingProviderSetting } from '@/main/di/billing-provider.types';
 import { PaymentHintRecorder } from '@/modules/billing/application/payment-hint-recorder';
+import type { IBillWaiver } from '@/modules/billing/domain/contracts/application/bill-waiver';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
 import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
@@ -49,6 +51,7 @@ const USAGE = [
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant> --reason <why>',
   `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}> [--paid-on <yyyy-MM-dd> with confirm] [--on <yyyy-MM-dd> with refund]`,
   '  operator register-payment-webhook --environment <env> --base-url <https server address> --alert-email <email>',
+  '  operator waive --environment <env> --church <slug> --month <yyyy-MM> --reason <why> [--confirm]',
   '',
   'Run setup-identity first: every other command refuses until it has run.',
   `--reason: why, up to ${REASON_MAX_LENGTH} characters, kept for good. Never a name, CPF, CNPJ or contact.`,
@@ -65,6 +68,8 @@ export interface RunOperatorCommandInput {
   paymentProvider?: OperatorPaymentProvider;
   /** Set only when BILLING_PROVIDER=asaas; unset refuses register-payment-webhook. */
   asaas?: OperatorAsaas;
+  /** Built only for `waive`, with the configured provider. */
+  waiver?: IBillWaiver;
 }
 
 export type OperatorPaymentProvider =
@@ -172,6 +177,7 @@ export async function runOperatorCommand({
   billing,
   paymentProvider,
   asaas,
+  waiver,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
   const [command, ...rest] = argv;
   const flags = parseFlags({ argv: rest });
@@ -299,6 +305,26 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'waive') {
+    const [requested, churchSlug, month] = requireFlags({
+      flags,
+      names: ['environment', 'church', 'month'],
+    }) as [string, string, string];
+    const reason = reasonOf({ flags });
+    assertTarget({ requested, connected });
+    if (!waiver) throw new Error('waive needs the billing wiring.');
+    const operator = await ensurePlatformOperatorExisting({ db });
+    await operatorWaive({
+      waiver,
+      churchSlug,
+      month,
+      operatorId: operator.id,
+      reason,
+      confirm: rest.includes('--confirm'),
+    });
+    return undefined;
+  }
+
   throw new Error(`Unknown command "${command ?? ''}".\n${USAGE}`);
 }
 
@@ -323,6 +349,9 @@ async function ensurePlatformOperatorExisting({
 
 if (import.meta.main) {
   const { env } = await import('@church/env/server');
+  const { flushErrorReports, initErrorReporting } = await import(
+    '@/modules/core/infrastructure/services/sentry-error-reporter'
+  );
   const db = createDb();
   const argv = process.argv.slice(2);
   const objectStorage = new S3ObjectStorage({
@@ -380,6 +409,26 @@ if (import.meta.main) {
           }
         : undefined;
   }
+  // Only waive needs the server's wiring; no other command builds it. A
+  // payment it applies may report an anomaly, so its reports are sent.
+  if (argv[0] === 'waive') {
+    initErrorReporting({
+      dsn: env.SENTRY_DSN,
+      enabled: env.ERROR_REPORTING_ENABLED,
+      environment: env.CHURCH_ENVIRONMENT,
+      revision: env.APP_REVISION,
+    });
+  }
+  const waiver =
+    argv[0] === 'waive'
+      ? (await import('@/main/di/composition-root')).createCompositionRoot({
+          db,
+        }).billWaiver
+      : undefined;
+  const exit = async (code: number) => {
+    await flushErrorReports();
+    process.exit(code);
+  };
   db.execute<{ database: string; role: string }>(
     sql.raw(CONNECTED_IDENTITY_QUERY),
   )
@@ -395,11 +444,12 @@ if (import.meta.main) {
         },
         paymentProvider,
         asaas,
+        waiver,
       }),
     )
-    .then(() => process.exit(0))
+    .then(() => exit(0))
     .catch((error) => {
       console.error('❌', error instanceof Error ? error.message : error);
-      process.exit(1);
+      return exit(1);
     });
 }

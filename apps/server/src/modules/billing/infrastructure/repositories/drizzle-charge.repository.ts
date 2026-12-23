@@ -10,9 +10,12 @@ import {
   and,
   asc,
   eq,
+  exists,
   gt,
   gte,
+  inArray,
   isNotNull,
+  ne,
   notExists,
   type SQL,
 } from 'drizzle-orm';
@@ -38,6 +41,7 @@ import type {
   SaveCustomerInput,
   SetChargeStateInput,
   StoredCharge,
+  WaiveBillInput,
 } from '../../domain/contracts/infrastructure/charge.repository';
 import type { ProviderCustomerReference } from '../../domain/contracts/infrastructure/payment-provider';
 import type { RecordedPayment } from '../../domain/services/payment/charge-payment.types';
@@ -363,6 +367,45 @@ export class DrizzleChargeRepository implements ChargeRepository {
       .update(bill)
       .set({ status: 'unpaid', backToUnpaidAt: toDate({ instant: at }) })
       .where(eq(bill.id, billId));
+  }
+
+  async waiveBill({ billId, chargeId, tx }: WaiveBillInput): Promise<boolean> {
+    const client = getClient({ db: this.db, tx });
+    const charges = (...conditions: SQL[]) =>
+      // list-order: an EXISTS sub-select; no row is read out
+      client
+        .select({ id: charge.id })
+        .from(charge)
+        .where(and(eq(charge.billId, bill.id), ...conditions));
+    const noOtherPayable = notExists(
+      charges(
+        eq(charge.state, 'payable'),
+        ...(chargeId ? [ne(charge.id, chargeId)] : []),
+      ),
+    );
+    // A cancel webhook may have marked it cancelled first; paid or refunded
+    // in the gap, it stops the Waiver.
+    const cancelledStillOpen = chargeId
+      ? exists(
+          charges(
+            eq(charge.id, chargeId),
+            inArray(charge.state, ['payable', 'cancelled']),
+          ),
+        )
+      : undefined;
+    const rows = await client
+      .update(bill)
+      .set({ status: 'forgiven', forgivenReason: 'waived' })
+      .where(
+        and(
+          eq(bill.id, billId),
+          eq(bill.status, 'unpaid'),
+          noOtherPayable,
+          cancelledStillOpen,
+        ),
+      )
+      .returning({ id: bill.id });
+    return rows.length > 0;
   }
 
   async listPayableCharges({

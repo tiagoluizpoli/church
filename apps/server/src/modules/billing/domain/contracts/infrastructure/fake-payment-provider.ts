@@ -93,6 +93,11 @@ export interface FakeWebhookBody {
 export interface FakePaymentProvider extends PaymentProvider {
   /** The payer paid, today or on the day given. */
   confirm(input: ConfirmChargeInput): Promise<FakePaymentEvent>;
+  /**
+   * A boleto paid before its charge was cancelled cleared after it (spec
+   * #1554 P1): the cancelled charge is paid, today or on the day given.
+   */
+  clearCancelledBoleto(input: ConfirmChargeInput): Promise<FakePaymentEvent>;
   /** A card payment was declined; the charge stays payable. */
   decline(input: ChargeInput): Promise<FakePaymentEvent>;
   /** Money returned, whole or in part, today or on the day given. */

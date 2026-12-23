@@ -3,6 +3,7 @@ import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type { ITimedWorkRunner } from '@lunalabs/timed-work';
 import type { PaymentWebhookWiring } from '../fastify/payment-webhook.types';
 import type { LocaleSettings } from '../fastify/setup.types';
+import type { IBillWaiver } from '@/modules/billing/domain/contracts/application/bill-waiver';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { IChurchDeletionBilling } from '@/modules/core/domain/contracts/application/church-deletion-billing';
 import type { IElapsedCycleResolver } from '@/modules/core/domain/contracts/application/elapsed-cycle-resolver';
@@ -24,6 +25,8 @@ export interface CompositionRoot {
   paymentWebhook: PaymentWebhookWiring | null;
   /** Billing's step in a whole Church's deletion (#1545 W8), in its transaction. */
   churchDeletionBilling: IChurchDeletionBilling;
+  /** `operator waive`: the operator script builds the root only for it. */
+  billWaiver: IBillWaiver;
 }
 
 /** Timed work's runner and how often its loop looks for due jobs. */

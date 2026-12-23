@@ -2,6 +2,9 @@ import type {
   BillIssuedEmail,
   BillingEmailModulePrice,
   BillingEmailRange,
+  BillOverdueEmail,
+  BillReopenedEmail,
+  DebtStillOwedEmail,
   MemberRangeApproachingEmail,
   MemberRangeCrossedEmail,
   PaymentAttemptFailedEmail,
@@ -123,5 +126,26 @@ export interface PaymentMethodStoppedContentInput {
 
 export interface PaymentMethodOnFileContentInput {
   payload: PaymentMethodOnFileEmail;
+  locale: EmailLocale;
+}
+
+export interface BillOverdueContentInput {
+  payload: BillOverdueEmail;
+  locale: EmailLocale;
+}
+
+export interface BillReopenedContentInput {
+  payload: BillReopenedEmail;
+  locale: EmailLocale;
+}
+
+export interface DebtStillOwedContentInput {
+  payload: DebtStillOwedEmail;
+  locale: EmailLocale;
+}
+
+export interface GraceLinesInput {
+  payload: Pick<BillOverdueEmail, 'nothingToLock' | 'hasPayer'> &
+    Partial<Pick<BillOverdueEmail, 'stage' | 'lockOn'>>;
   locale: EmailLocale;
 }

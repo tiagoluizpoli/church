@@ -1,4 +1,4 @@
-import type { CalendarDay } from '@lunalabs/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { BillStatus } from '../payment/charge-payment.types';
 
 /**
@@ -42,4 +42,21 @@ export interface IsOverdueInput {
   bill: OverdueBillFacts;
   /** Today in the Church's time zone. */
   today: CalendarDay;
+}
+
+/** An unpaid Bill of a Church as stored: its instants not yet the Church's days. */
+export interface StoredUnpaidBill {
+  dueOn: CalendarDay;
+  hasPayer: boolean;
+  /** When a payer was given to it after issue; null when issued with one, or with none. */
+  payerAttachedAt: Instant | null;
+  firstChargeAt: Instant | null;
+  /** When we learnt the refund or lost chargeback that last reopened it. */
+  backToUnpaidAt: Instant | null;
+}
+
+export interface UnpaidBillFactsOfInput {
+  bill: StoredUnpaidBill;
+  /** The Church's: every instant is read as its day there. */
+  timeZone: string;
 }

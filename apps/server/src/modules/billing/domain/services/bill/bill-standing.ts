@@ -1,4 +1,3 @@
-import { compareCalendarDays } from '@lunalabs/time';
 import type {
   BillStanding,
   BillStandingInput,
@@ -6,22 +5,19 @@ import type {
 } from './bill-standing.types';
 
 /**
- * The one place a Bill's standing is decided (#1790; B4's #1808 replaces
- * when it reads Vencida): an unpaid Bill is overdue once its due day has
- * passed, never on the due day itself.
+ * The one place a Bill's standing is decided (#1790): an unpaid Bill reads
+ * Vencida when the one overdue rule says so (#1552, O1), never before; one
+ * with no payer reads Sem dados de cobrança first.
  */
 export function billStandingOf({
   status,
-  dueOn,
   hasPayer,
-  today,
+  isOverdue,
 }: BillStandingInput): BillStanding {
   if (status === 'paid') return 'paid';
   if (status !== 'unpaid') return 'nothing-to-pay';
   if (!hasPayer) return 'no-payer';
-  return compareCalendarDays({ left: today, right: dueOn }) > 0
-    ? 'overdue'
-    : 'open';
+  return isOverdue ? 'overdue' : 'open';
 }
 
 /**

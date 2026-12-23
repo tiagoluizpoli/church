@@ -95,6 +95,9 @@ function targetQuery(row: InboxRow, userId: string, churchId: string) {
     case 'pix_automatic_unavailable':
     case 'payment_method_stopped':
     case 'payment_method_on_file':
+    case 'bill_overdue':
+    case 'bill_reopened':
+    case 'debt_still_owed':
       return sql`select false as ok`;
     // No recipe seeds one (spec #1544); were one seeded, it names its transfer.
     case 'ownership_transfer_started':
@@ -227,7 +230,7 @@ describe('development upcoming Cycle step', () => {
       order by n.created_at, n.id`);
 
     // Every kind no recipe seeds is left out: the Ownership Transfer three
-    // (spec #1544) and Billing's twelve notices (specs #1550, #1551), so development
+    // (spec #1544) and Billing's fifteen notices (specs #1550 to #1552), so development
     // seeds don't change. One of them turning up here fails too.
     const unseededKinds: NotificationKind[] = [
       'ownership_transfer_started',
@@ -245,6 +248,9 @@ describe('development upcoming Cycle step', () => {
       'pix_automatic_unavailable',
       'payment_method_stopped',
       'payment_method_on_file',
+      'bill_overdue',
+      'bill_reopened',
+      'debt_still_owed',
     ];
     expect([...new Set(rows.map(({ kind }) => kind))].sort()).toEqual(
       NOTIFICATION_KIND_OPTIONS.filter(

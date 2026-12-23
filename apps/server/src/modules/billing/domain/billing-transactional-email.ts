@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import {
   billIssuedNotificationDataSchema,
+  billOverdueNotificationDataSchema,
   paymentAttemptFailedNotificationDataSchema,
   paymentConfirmedNotificationDataSchema,
 } from './billing-notification-kinds';
@@ -35,6 +36,11 @@ export const billingTransactionalPayloadSchema = z.discriminatedUnion(
     paymentAttemptFailedNotificationDataSchema.extend({
       notice: z.literal('payment-attempt-failed'),
       paymentUrl,
+      ...addressed,
+    }),
+    // The three overdue notices only; a reopened Bill and the debt reminder go to members.
+    billOverdueNotificationDataSchema.extend({
+      notice: z.literal('bill-overdue'),
       ...addressed,
     }),
   ],

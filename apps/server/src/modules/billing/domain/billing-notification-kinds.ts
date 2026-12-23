@@ -190,6 +190,43 @@ export const paymentMethodOnFileNotificationDataSchema = z.object({
   method: z.enum(PAYMENT_METHOD_OPTIONS),
 });
 
+/** The three overdue notices of a Bill's Grace Period (spec #1552, section 11). */
+export const OVERDUE_NOTICE_STAGES = ['first', 'reminder', 'last'] as const;
+
+/** What every Grace Period notice of a Bill says beside its stage. */
+const graceBillShape = {
+  billId: z.uuid(),
+  /** The Bill's month, its 1st. */
+  month: calendarDaySchema,
+  amountCentavos: z.number().int().positive(),
+  /** No paid Module is on: nothing is locked, and none can be turned on until paid. */
+  nothingToLock: z.boolean(),
+  /** False without a payer: the notice asks for the Dados de cobrança. */
+  hasPayer: z.boolean(),
+};
+
+/** A Bill is overdue: its first notice, the reminder or the last notice. */
+export const billOverdueNotificationDataSchema = z.object({
+  ...graceBillShape,
+  dueOn: calendarDaySchema,
+  stage: z.enum(OVERDUE_NOTICE_STAGES),
+  /** The Lock date the last notice names; null on the others and with nothing to lock. */
+  lockOn: calendarDaySchema.nullable(),
+});
+
+/** A whole refund or a lost chargeback made a paid Bill unpaid: its first notice. */
+export const billReopenedNotificationDataSchema = z.object(graceBillShape);
+
+/** The 1st's reminder to a Church that still owes with no paid Module on. */
+export const debtStillOwedNotificationDataSchema = z.object({
+  /** The month whose 1st it went on. */
+  month: calendarDaySchema,
+  /** What the overdue Bills add up to. */
+  amountCentavos: z.number().int().positive(),
+  /** False when an overdue Bill has no payer: it asks for the Dados de cobrança. */
+  hasPayer: z.boolean(),
+});
+
 /**
  * Billing's inbox kinds: each kind's stored data, frozen at first delivery.
  * B3 (#1551) adds the money events and Pix Automático's here.
@@ -219,6 +256,12 @@ export const billingNotificationKindDataSchemas = {
   payment_method_stopped: paymentMethodStoppedNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_method_on_file: paymentMethodOnFileNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: billOverdueNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: billReopenedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: debtStillOwedNotificationDataSchema,
 } as const;
 
 export type BillingNotificationKind =
@@ -262,6 +305,12 @@ export const billingNotificationKindCategories: InboxKindCategories<
   payment_method_stopped: 'billing',
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_method_on_file: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: 'billing',
 };
 
 /** A billing notice names no Ministry, so no Ministry filter ever shows it. */
@@ -296,6 +345,12 @@ export const billingNotificationMinistryIdReaders: InboxMinistryIdReaders<
   payment_method_stopped: noMinistry,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_method_on_file: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: noMinistry,
 };
 
 /**
@@ -363,6 +418,18 @@ export const billingNotificationRequestDataSchemas = {
   payment_method_on_file: paymentMethodOnFileNotificationDataSchema.extend(
     requiredChurchIdentitySchema.shape,
   ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: billOverdueNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: billReopenedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: debtStillOwedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
 } as const satisfies ChurchScopedRequestSchemas<BillingNotificationKind>;
 
 export type BillingNotificationRequestSchemas =
@@ -419,6 +486,18 @@ export const billingNotificationDeliveryFactsSchemas = {
   payment_method_on_file: paymentMethodOnFileNotificationDataSchema.extend(
     emailFactsSchema.shape,
   ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: billOverdueNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: billReopenedNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: debtStillOwedNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
 } as const satisfies Record<BillingNotificationKind, z.ZodType>;
 
 export type TrialEndingDeliveryFacts = z.infer<
@@ -465,4 +544,16 @@ export type PaymentMethodStoppedDeliveryFacts = z.infer<
 
 export type PaymentMethodOnFileDeliveryFacts = z.infer<
   (typeof billingNotificationDeliveryFactsSchemas)['payment_method_on_file']
+>;
+
+export type BillOverdueDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['bill_overdue']
+>;
+
+export type BillReopenedDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['bill_reopened']
+>;
+
+export type DebtStillOwedDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['debt_still_owed']
 >;

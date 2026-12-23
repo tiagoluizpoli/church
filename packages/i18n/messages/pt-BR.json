@@ -3186,5 +3186,19 @@
   "notification_payment_method_on_file_title": "Há uma forma de pagamento cadastrada",
   "notification_payment_method_on_file_body": "As faturas da igreja são pagas por Pix Automático, configurado antes de você se tornar o Responsável. Você pode trocá-lo em Faturamento.",
   "error_pix_automatic_off": "O Pix Automático ainda não está disponível.",
-  "error_pix_automatic_active": "O Pix Automático já está ativo nesta igreja."
+  "error_pix_automatic_active": "O Pix Automático já está ativo nesta igreja.",
+  "notification_bill_overdue_first_title": "A fatura de {month} está atrasada",
+  "notification_bill_overdue_reminder_title": "Lembrete: a fatura de {month} ainda não foi paga",
+  "notification_bill_overdue_last_title": "Último aviso: a fatura de {month} ainda não foi paga",
+  "notification_bill_overdue_body": "{amount}, com vencimento em {date}.",
+  "notification_bill_overdue_already_paid": "Se você já pagou, desconsidere: o boleto pode levar alguns dias úteis para ser confirmado.",
+  "notification_bill_overdue_lock_on": "Se ela não for paga antes de {date}, os módulos pagos ficam só para leitura a partir desse dia.",
+  "notification_bill_overdue_pix_counts": "O Pix conta na hora; o boleto pode levar alguns dias úteis.",
+  "notification_grace_lock_threat": "Se ela não for paga, os módulos pagos vão ficar só para leitura.",
+  "notification_grace_nothing_to_lock": "Nenhum módulo pode ser ligado até a fatura ser paga.",
+  "notification_bill_reopened_title": "A fatura de {month} voltou a ficar em aberto",
+  "notification_bill_reopened_body": "O pagamento de {amount} foi devolvido ou contestado, então a fatura precisa ser paga de novo.",
+  "notification_debt_still_owed_title": "Ainda há uma fatura em aberto",
+  "notification_debt_still_owed_body": "A igreja ainda deve {amount}.",
+  "email_bill_overdue_link_in_issued_email": "O link para pagar está no e-mail que enviamos quando a fatura foi emitida."
 }

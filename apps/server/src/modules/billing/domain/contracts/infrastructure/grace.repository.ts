@@ -13,6 +13,8 @@ export interface ListUnpaidDueInput {
 /** The Bill's newest Grace timeline row; the rule uses it for its own start only. */
 export interface StoredGraceTimeline {
   startsOn: CalendarDay;
+  firstNoticeSentAt: Instant | null;
+  reminderSentAt: Instant | null;
   lastNoticeSentAt: Instant | null;
   namedLockOn: CalendarDay | null;
 }
@@ -42,8 +44,63 @@ export interface UnpaidDueBills {
   bills: UnpaidDueBill[];
 }
 
-/** What the overdue rule and the Grace Period read (spec #1552, sections 5 and 6). */
+export interface ListChurchesWithUnpaidDueInput {
+  /** Bills due before `at`'s day in UTC: each Church's own day is read later. */
+  at: Instant;
+  /** A batch's size and the last Church of the batch before. */
+  limit: number;
+  after?: ChurchId;
+}
+
+export interface HasFailedAttemptNoticeSinceInput {
+  churchId: ChurchId;
+  billId: string;
+  /** The timeline start: a failed attempt on it or later counts. */
+  since: CalendarDay;
+  tx: TransactionContext;
+}
+
+/** The notice that went out; the last one keeps the Lock date it named. */
+export type SentGraceNotice =
+  | { stage: 'first' | 'reminder' }
+  | { stage: 'last'; namedLockOn: CalendarDay };
+
+export interface RecordGraceNoticeInput {
+  billId: string;
+  /** The timeline it belongs to: a reopened Bill gets a new one. */
+  startsOn: CalendarDay;
+  notice: SentGraceNotice;
+  at: Instant;
+  /** The notice's own transaction: both commit, or neither. */
+  tx: TransactionContext;
+}
+
+export interface RecordDebtReminderInput {
+  churchId: ChurchId;
+  /** The month's 1st, in the Church's time zone. */
+  month: CalendarDay;
+  at: Instant;
+  tx: TransactionContext;
+}
+
+/** What the overdue rule and the Grace Period read and write (spec #1552, sections 5 and 6). */
 export interface GraceRepository {
+  /**
+   * Churches with an unpaid Bill whose due day has passed, read through the
+   * unpaid-Bill index, never from every Church; by id. A Bill whose Church was
+   * deleted is never listed.
+   */
+  listChurchesWithUnpaidDue(
+    input: ListChurchesWithUnpaidDueInput,
+  ): Promise<ChurchId[]>;
+  /** Whether a "payment attempt failed" notice about the Bill was queued for an attempt since `since`. */
+  hasFailedAttemptNoticeSince(
+    input: HasFailedAttemptNoticeSinceInput,
+  ): Promise<boolean>;
+  /** Writes when the notice went out on the Bill's timeline, creating the row. */
+  recordGraceNotice(input: RecordGraceNoticeInput): Promise<void>;
+  /** True when the month's row was written now; false when one already went. */
+  recordDebtReminder(input: RecordDebtReminderInput): Promise<boolean>;
   /**
    * The Church's unpaid Bills due by today, in one statement through the
    * unpaid-Bill index: a Church with nothing due reads one empty answer.

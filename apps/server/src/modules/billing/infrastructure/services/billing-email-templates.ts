@@ -9,6 +9,10 @@ import type {
   BillingModulePricesInput,
   BillingPriceInput,
   BillingRangeInput,
+  BillOverdueContentInput,
+  BillReopenedContentInput,
+  DebtStillOwedContentInput,
+  GraceLinesInput,
   LastAttemptFailedBodyInput,
   MemberRangeApproachingContentInput,
   MemberRangeCrossedContentInput,
@@ -42,6 +46,9 @@ export const billingEmailTemplates: EmailTemplates<BillingEmailPayload> = {
   },
   'billing.payment-method-stopped': { content: paymentMethodStoppedContent },
   'billing.payment-method-on-file': { content: paymentMethodOnFileContent },
+  'billing.bill-overdue': { content: billOverdueContent },
+  'billing.bill-reopened': { content: billReopenedContent },
+  'billing.debt-still-owed': { content: debtStillOwedContent },
 };
 
 /** A paid Module's name as Módulos shows it; its prefix for one this build doesn't know. */
@@ -432,6 +439,7 @@ function lastAttemptFailedBody({
         { locale },
       );
 }
+
 /** Pix Automático can't pay this month's Bill, to the Owner and Finance. */
 function pixAutomaticUnavailableContent({
   payload,
@@ -487,5 +495,116 @@ function paymentMethodOnFileContent({
     heading: subject,
     facts: [m.notification_payment_method_on_file_body({}, options)],
     footer: m.email_footer_billing({ churchName: payload.churchName }, options),
+  };
+}
+
+/** An overdue notice's subject, by its stage. */
+const OVERDUE_TITLES = {
+  first: m.notification_bill_overdue_first_title,
+  reminder: m.notification_bill_overdue_reminder_title,
+  last: m.notification_bill_overdue_last_title,
+} as const;
+
+/**
+ * What a Grace Period notice adds below the amount (spec #1552, section 11):
+ * "se você já pagou" on the first notice (O1); the Lock threat, its date and
+ * that Pix counts at once on the last; or, with nothing to lock, that no
+ * Module can be turned on; and the Dados de cobrança without a payer.
+ */
+export function graceLines({ payload, locale }: GraceLinesInput): string[] {
+  const options = { locale };
+  const { stage, lockOn, nothingToLock, hasPayer } = payload;
+  const lines: string[] = [];
+  if (stage === 'first') {
+    lines.push(m.notification_bill_overdue_already_paid({}, options));
+  }
+  if (nothingToLock) {
+    lines.push(m.notification_grace_nothing_to_lock({}, options));
+  } else if (lockOn) {
+    const date = formatCalendarDay({ day: lockOn });
+    lines.push(
+      m.notification_bill_overdue_lock_on({ date }, options),
+      m.notification_bill_overdue_pix_counts({}, options),
+    );
+  } else {
+    lines.push(m.notification_grace_lock_threat({}, options));
+  }
+  if (!hasPayer) {
+    lines.push(m.notification_bill_issued_no_profile({}, options));
+  }
+  return lines;
+}
+
+/** A Bill is overdue: its amount and due day, then what happens next. */
+function billOverdueContent({
+  payload,
+  locale,
+}: BillOverdueContentInput): EmailContent {
+  const options = { locale };
+  const subject = OVERDUE_TITLES[payload.stage](
+    { month: formatMonthYear({ day: payload.month, locale }) },
+    options,
+  );
+  const amount = billingCentavos({ centavos: payload.amountCentavos, locale });
+  const date = formatCalendarDay({ day: payload.dueOn });
+  return {
+    subject,
+    ...moneyEmailFrame({ payload, locale }),
+    heading: subject,
+    facts: [
+      m.notification_bill_overdue_body({ amount, date }, options),
+      ...graceLines({ payload, locale }),
+      // The billing email has no link here: it points to the Bill issued email.
+      ...(payload.toBillingEmail
+        ? [m.email_bill_overdue_link_in_issued_email({}, options)]
+        : []),
+    ],
+    ...moneyEmailAction({ payload, locale }),
+  };
+}
+
+/** A paid Bill is unpaid again: it must be paid once more. */
+function billReopenedContent({
+  payload,
+  locale,
+}: BillReopenedContentInput): EmailContent {
+  const options = { locale };
+  const subject = m.notification_bill_reopened_title(
+    { month: formatMonthYear({ day: payload.month, locale }) },
+    options,
+  );
+  const amount = billingCentavos({ centavos: payload.amountCentavos, locale });
+  return {
+    subject,
+    ...moneyEmailFrame({ payload, locale }),
+    heading: subject,
+    facts: [
+      m.notification_bill_reopened_body({ amount }, options),
+      ...graceLines({ payload, locale }),
+    ],
+    ...moneyEmailAction({ payload, locale }),
+  };
+}
+
+/** The 1st's reminder: what the Church still owes. */
+function debtStillOwedContent({
+  payload,
+  locale,
+}: DebtStillOwedContentInput): EmailContent {
+  const options = { locale };
+  const subject = m.notification_debt_still_owed_title({}, options);
+  const amount = billingCentavos({ centavos: payload.amountCentavos, locale });
+  return {
+    subject,
+    ...moneyEmailFrame({ payload, locale }),
+    heading: subject,
+    facts: [
+      m.notification_debt_still_owed_body({ amount }, options),
+      m.notification_grace_nothing_to_lock({}, options),
+      ...(payload.hasPayer
+        ? []
+        : [m.notification_bill_issued_no_profile({}, options)]),
+    ],
+    ...moneyEmailAction({ payload, locale }),
   };
 }

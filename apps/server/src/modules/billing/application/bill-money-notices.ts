@@ -9,6 +9,8 @@ import type {
   OwnedBillNotice,
   TellBillIssuedInput,
   TellContactsInput,
+  TellDebtStillOwedInput,
+  TellGraceNoticeInput,
   TellPaymentAttemptFailedInput,
   TellPaymentConfirmedInput,
 } from '../domain/contracts/application/bill-money-notices';
@@ -144,6 +146,65 @@ export class BillMoneyNotices implements IBillMoneyNotices {
       bill,
       event: { ...facts, notice: 'payment-attempt-failed', paymentUrl },
       tx,
+    });
+  }
+
+  async tellGraceNotice({
+    billId,
+    notice,
+    nothingToLock,
+    hasPayer,
+    tx,
+  }: TellGraceNoticeInput): Promise<boolean> {
+    const bill = this.owedNoticeOf({
+      bill: await this.repository.lockBillNotice({ billId, tx }),
+    });
+    if (!bill || bill.status !== 'unpaid') return false;
+    const to = await this.contacts({ churchId: bill.churchId, tx });
+    const facts = {
+      billId,
+      month: bill.month,
+      amountCentavos: bill.totalCentavos,
+      nothingToLock,
+      hasPayer,
+    };
+    if (notice.kind === 'reopened') {
+      await this.notifications.enqueue({
+        tx,
+        kind: 'bill_reopened',
+        to,
+        data: facts,
+      });
+      return true;
+    }
+    const { stage, lockOn } = notice;
+    const overdue = { ...facts, dueOn: bill.dueOn, stage, lockOn };
+    await this.notifications.enqueue({
+      tx,
+      kind: 'bill_overdue',
+      to,
+      data: overdue,
+    });
+    await this.emailBillingAddress({
+      bill,
+      event: { ...overdue, notice: 'bill-overdue' },
+      tx,
+    });
+    return true;
+  }
+
+  async tellDebtStillOwed({
+    churchId,
+    month,
+    amountCentavos,
+    hasPayer,
+    tx,
+  }: TellDebtStillOwedInput): Promise<void> {
+    await this.notifications.enqueue({
+      tx,
+      kind: 'debt_still_owed',
+      to: await this.contacts({ churchId, tx }),
+      data: { month, amountCentavos, hasPayer },
     });
   }
 

@@ -3186,5 +3186,19 @@
   "notification_payment_method_on_file_title": "A payment method is on file",
   "notification_payment_method_on_file_body": "The church's bills are paid by Pix Automático, set up before you became the Owner. You can replace it in Billing.",
   "error_pix_automatic_off": "Pix Automático isn't available yet.",
-  "error_pix_automatic_active": "Pix Automático is already on for this church."
+  "error_pix_automatic_active": "Pix Automático is already on for this church.",
+  "notification_bill_overdue_first_title": "The {month} bill is overdue",
+  "notification_bill_overdue_reminder_title": "Reminder: the {month} bill is still unpaid",
+  "notification_bill_overdue_last_title": "Last notice: the {month} bill is still unpaid",
+  "notification_bill_overdue_body": "{amount}, due on {date}.",
+  "notification_bill_overdue_already_paid": "If you've already paid, please ignore this: a boleto can take a few business days to be confirmed.",
+  "notification_bill_overdue_lock_on": "If it isn't paid before {date}, the paid modules become read-only on that day.",
+  "notification_bill_overdue_pix_counts": "Pix counts at once; a boleto can take a few business days.",
+  "notification_grace_lock_threat": "If it isn't paid, the paid modules will become read-only.",
+  "notification_grace_nothing_to_lock": "No module can be turned on until the bill is paid.",
+  "notification_bill_reopened_title": "The {month} bill is open again",
+  "notification_bill_reopened_body": "The {amount} payment was refunded or disputed, so the bill needs to be paid again.",
+  "notification_debt_still_owed_title": "There is still an unpaid bill",
+  "notification_debt_still_owed_body": "The church still owes {amount}.",
+  "email_bill_overdue_link_in_issued_email": "The payment link is in the email we sent when the bill was issued."
 }

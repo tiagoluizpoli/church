@@ -490,4 +490,50 @@ export const notificationKindCases: Record<
     category: 'billing',
     ministryIds: [],
   },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: {
+    payload: {
+      kind: 'bill_overdue',
+      data: {
+        billId: BILL_ID,
+        month: parseCalendarDay({ value: '2027-01-01' }),
+        amountCentavos: 9900,
+        nothingToLock: false,
+        hasPayer: true,
+        dueOn: parseCalendarDay({ value: '2027-01-10' }),
+        stage: 'last',
+        lockOn: parseCalendarDay({ value: '2027-01-25' }),
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: {
+    payload: {
+      kind: 'bill_reopened',
+      data: {
+        billId: BILL_ID,
+        month: parseCalendarDay({ value: '2027-01-01' }),
+        amountCentavos: 9900,
+        nothingToLock: false,
+        hasPayer: true,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: {
+    payload: {
+      kind: 'debt_still_owed',
+      data: {
+        month: parseCalendarDay({ value: '2027-03-01' }),
+        amountCentavos: 9900,
+        hasPayer: true,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
 };

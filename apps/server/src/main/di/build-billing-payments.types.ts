@@ -26,6 +26,9 @@ export interface BuildBillingPaymentsInput {
     | 'billNoticeRepository'
     | 'billingAudienceRepository'
     | 'churchRepository'
+    | 'graceRepository'
+    | 'platformSettingsRepository'
+    | 'churchAccessRepository'
     | 'unitOfWork'
   >;
   services: Pick<Services, 'errorReporter' | 'objectStorage'>;
@@ -50,7 +53,7 @@ export interface BillingPayments {
   /**
    * `billing.create-charges`, `.process-payment-events`,
    * `.reconcile-payments`, `.check-pix-automatic`, `.clean-provider`,
-   * `.notify-bills-issued`.
+   * `.notify-bills-issued`, `.apply-grace`.
    */
   jobs: TimedJob[];
 }

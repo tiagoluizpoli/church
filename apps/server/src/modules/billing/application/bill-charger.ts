@@ -226,7 +226,7 @@ export class BillCharger implements IBillCharger {
    * Cancels a charge at the provider. "Already paid" reads the charge again
    * and applies its state (it may have been refunded since): false.
    */
-  private async cancelAtProvider({
+  async cancelAtProvider({
     chargeId,
   }: CancelAtProviderInput): Promise<boolean> {
     const provider = this.paymentProvider;

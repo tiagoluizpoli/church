@@ -480,4 +480,17 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
       },
       destination: () => BILLING,
     },
+    // The Platform Operator's Waiver (#1554): never its reason.
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    bill_waived: {
+      words: ({ data }) => ({
+        title: m.notification_bill_waived_title({
+          month: monthOf(data.month),
+          amount: formatCentavos(data.amountCentavos),
+        }),
+        summary: m.notification_bill_waived_body(),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
   };

@@ -169,7 +169,8 @@ const moneyEvent = (
     | 'payment_attempt_failed'
     | 'bill_overdue'
     | 'bill_reopened'
-    | 'debt_still_owed',
+    | 'debt_still_owed'
+    | 'bill_waived',
   data: Record<string, unknown>,
   id: string = kind,
 ): GetNotifications200ItemsItem =>
@@ -1290,6 +1291,20 @@ describe('Notifications page', () => {
       expect(withoutPayer).toHaveTextContent(
         'A igreja ainda deve R$ 99,00. Nenhum módulo pode ser ligado até a fatura ser paga. Para pagar, adicione os dados de cobrança em Faturamento.',
       );
+    });
+
+    it('words a waived Bill with its month and amount, and nothing owed (spec #1554)', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([moneyEvent('bill_waived', { month: '2027-03-01' })]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('A fatura de Março 2027 (R$ 99,00) foi dispensada.'),
+      ).toHaveTextContent('Não há nada a pagar por ela.');
     });
 
     it('opens Faturamento from a money event', async () => {

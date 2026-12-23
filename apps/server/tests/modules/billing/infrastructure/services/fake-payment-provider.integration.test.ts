@@ -201,6 +201,25 @@ describe('the fake payment provider', () => {
     ).toEqual(['confirmed', 'chargeback-requested', 'chargeback-lost']);
   });
 
+  it('clears a boleto paid before its cancel: the cancelled charge is paid, and only a cancelled one', async () => {
+    const { chargeId } = await chargeOnce({ provider });
+    expect(
+      await refusalOf({ call: provider.clearCancelledBoleto({ chargeId }) }),
+    ).toBe('wrong-state');
+    await provider.cancelCharge({ chargeId });
+
+    const cleared = await provider.clearCancelledBoleto({
+      chargeId,
+      paidOn: parseCalendarDay({ value: '2027-03-12' }),
+    });
+
+    expect(cleared.type).toBe('confirmed');
+    expect((await provider.getCharge({ chargeId }))?.state).toEqual({
+      status: 'paid',
+      paidOn: '2027-03-12',
+    });
+  });
+
   it('refuses a control on a charge in the wrong state', async () => {
     const { chargeId } = await chargeOnce({ provider });
     expect(await refusalOf({ call: provider.refund({ chargeId }) })).toBe(

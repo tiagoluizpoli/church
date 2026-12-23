@@ -39,7 +39,14 @@ export interface RecordOperatorActionInput {
   tx: TransactionContext;
 }
 
-/** The Operator Action log: append-only, so it offers only the insert. */
+export interface FindBillWaivedAtInput {
+  billId: string;
+  tx: TransactionContext;
+}
+
+/** The Operator Action log: append-only, so its one write is the insert. */
 export interface OperatorActionRepository {
   record(input: RecordOperatorActionInput): Promise<void>;
+  /** When the Bill was waived, from its `bill_waived` record; null with none. */
+  findBillWaivedAt(input: FindBillWaivedAtInput): Promise<Instant | null>;
 }

@@ -16,6 +16,7 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
+import { BillWaiver } from '@/modules/billing/application/bill-waiver';
 import { BillingChurchDeletion } from '@/modules/billing/application/billing-church-deletion';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
@@ -23,6 +24,7 @@ import { NotifyCourtesyEndingJob } from '@/modules/billing/application/notify-co
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 
 export type { CompositionRootDependencies } from './dependencies.types';
 
@@ -183,6 +185,22 @@ export function createCompositionRoot(
     },
     churchDeletionBilling: new BillingChurchDeletion({
       providerCleanUpRepository,
+    }),
+    billWaiver: new BillWaiver({
+      churchRepository: repositories.churchRepository,
+      billRepository,
+      chargeRepository: repositories.chargeRepository,
+      churchAccessRepository,
+      churchModuleRepository,
+      billCharger: billingPayments?.billCharger ?? null,
+      provider: paymentProvider?.provider ?? 'off',
+      operatorActions: new DrizzleOperatorActionRepository(),
+      billingAudienceRepository,
+      notifications: managers.billingNotifications,
+      billSettler: managers.billSettler,
+      billingStanding: managers.billingStanding,
+      unitOfWork,
+      logError: (message) => console.error(message),
     }),
     locale: {
       localeCookieName: config.localeCookieName,

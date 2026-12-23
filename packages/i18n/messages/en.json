@@ -3212,6 +3212,8 @@
   "notification_billing_lock_applied_manager": "The church's Owner and Finance have been told.",
   "notification_billing_unlocked_title": "The paid modules are back to normal.",
   "notification_billing_unlocked_body": "You can change everything again.",
+  "notification_bill_waived_title": "The {month} bill ({amount}) was waived.",
+  "notification_bill_waived_body": "Nothing is owed for it.",
   "notification_module_turned_off_automatically_title": "Turned off automatically: {moduleName}",
   "notification_module_turned_off_automatically_body": "The module was read-only and was turned off on {when}.",
   "notification_module_turned_off_automatically_pay": "To turn it on again, first pay the overdue bills.",

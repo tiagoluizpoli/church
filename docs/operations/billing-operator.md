@@ -29,3 +29,22 @@ goes out 30 days before it.
   Always set an end unless it is meant to last.
 - A Courtesy granted on the 1st after 00:00 leaves that month's Bill standing;
   waive it if that month should be free too.
+
+## Waiver
+
+`operator waive --environment <env> --church <slug> --month <yyyy-MM> --reason <why> [--confirm]`
+forgives one whole unpaid Bill. Without `--confirm` it only prints what it
+would do. `--reason` is required, as on every changing command.
+
+- **When to waive:** a Bill that was our mistake, a goodwill gesture after a
+  dispute, a Church leaving on good terms. One whole Bill at a time; never to
+  give a discount.
+- **A payment that arrives after a Waiver:** `billing-status` lists it under
+  Review; refund it whole by hand in Asaas; the Bill stays "Dispensada"; the
+  line clears when the refund is learnt.
+- **A command that says "Run it again":** nothing was written, or the Bill
+  changed meanwhile; run the same command again. If the provider keeps
+  failing, wait; the daily reconciliation catches a cancel our side missed.
+  When it says "Not waived" with a cause, the charge is already cancelled at
+  the provider: fix the cause (a missing price, for one), then run it again.
+- **Paid twice:** refund the extra payment by hand in Asaas.

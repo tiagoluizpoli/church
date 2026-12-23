@@ -15,6 +15,7 @@ import type {
 import type { EndedAuthorizationState } from '@/modules/billing/domain/services/payment/pix-automatic-state.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface StartPixAutomaticInput {
@@ -95,6 +96,8 @@ export interface PixAutomaticManagerDependencies {
   paymentApplier: IPaymentApplier;
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   unitOfWork: UnitOfWork;
+  /** A first payment the provider answered for another customer or amount is reported. */
+  errorReporter: ErrorReporter;
   policy: Pick<AppConfig['billing'], 'pixAutomaticEnabled'>;
 }
 

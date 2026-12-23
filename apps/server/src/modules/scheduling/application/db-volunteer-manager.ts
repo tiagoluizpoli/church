@@ -1,4 +1,5 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import {
   compareCalendarDays,
   compareInstants,
@@ -70,6 +71,7 @@ import {
   expandWholeDayShiftIds,
   resolveShiftAvailability,
 } from '../domain/services/scheduling/unavailable-shifts';
+import { accountPhotoUrl } from '@/modules/core/application/account-photo-url';
 import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -211,6 +213,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     'decidePermission'
   >;
   private readonly unitOfWork: UnitOfWork;
+  private readonly objectStorage: Pick<ObjectStorage, 'publicUrl'>;
 
   constructor({
     volunteerRepo,
@@ -227,6 +230,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     churchRepo,
     authorityManager,
     unitOfWork,
+    objectStorage,
   }: DbVolunteerManagerDependencies) {
     this.volunteerRepo = volunteerRepo;
     this.assignmentRepo = assignmentRepo;
@@ -242,6 +246,7 @@ export class DbVolunteerManager implements IVolunteerManager {
     this.authorityManager = authorityManager;
     this.availabilityCheckRepo = availabilityCheckRepo;
     this.unitOfWork = unitOfWork;
+    this.objectStorage = objectStorage;
   }
 
   async getPublishedSchedule(
@@ -810,6 +815,22 @@ export class DbVolunteerManager implements IVolunteerManager {
     const namesById = new Map(
       people.map((person) => [person.id as string, person.name]),
     );
+    // Photos only where Home shows this team: the reader still on a Shift yet to end (P1).
+    const showsPhotos =
+      !coveredSpot &&
+      compareInstants({ left: shift.endTime, right: nowInstant() }) > 0;
+    const photoUrlsById = new Map(
+      people.map(({ id, userId: personUserId, photoKey }) => [
+        id as string,
+        showsPhotos
+          ? accountPhotoUrl({
+              objectStorage: this.objectStorage,
+              userId: personUserId,
+              key: photoKey,
+            })
+          : null,
+      ]),
+    );
     const roleNames = new Map(
       roles.map((role) => [role.id as string, role.name]),
     );
@@ -837,6 +858,7 @@ export class DbVolunteerManager implements IVolunteerManager {
                 ? null
                 : (namesById.get(item.volunteerId as string) ?? ''),
             isYou: item.volunteerId === volunteerId,
+            photoUrl: photoUrlsById.get(item.volunteerId as string) ?? null,
           })),
           openCount,
         };

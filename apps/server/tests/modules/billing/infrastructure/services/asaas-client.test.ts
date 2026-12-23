@@ -105,6 +105,60 @@ describe('AsaasClient', () => {
     });
   });
 
+  describe('a removal Asaas does not confirm', () => {
+    /** Asaas answering 200 with `body` to every request. */
+    const answering = (body: unknown) =>
+      new AsaasClient({
+        apiKey: DOCS_API_KEY,
+        http: async () => Response.json(body),
+      });
+
+    it.each([
+      ['deleted: false', { deleted: false, id: 'pay_000000000001' }],
+      ['another id', { deleted: true, id: 'pay_000000000002' }],
+    ])('fails a charge removal answered with %s', async (_, body) => {
+      await expect(
+        answering(body).deletePayment({ id: 'pay_000000000001' }),
+      ).rejects.toThrow(
+        'Asaas did not confirm DELETE /payments/pay_000000000001.',
+      );
+    });
+
+    it.each([
+      ['deleted: false', { deleted: false, id: 'cus_000000000001' }],
+      ['another id', { deleted: true, id: 'cus_000000000002' }],
+    ])('fails a customer removal answered with %s', async (_, body) => {
+      await expect(
+        answering(body).deleteCustomer({ id: 'cus_000000000001' }),
+      ).rejects.toThrow(
+        'Asaas did not confirm DELETE /customers/cus_000000000001.',
+      );
+    });
+
+    it('fails an authorization cancel answered for another authorization', async () => {
+      const client = answering({
+        id: 'auth_000000000002',
+        status: 'CANCELLED',
+        contractId: 'c4444444178944448444444444444444',
+        customerId: 'cus_000000000001',
+      });
+
+      await expect(
+        client.cancelPixAutomaticAuthorization({ id: 'auth_000000000001' }),
+      ).rejects.toThrow(
+        'Asaas did not confirm DELETE /pix/automatic/authorizations/auth_000000000001.',
+      );
+    });
+
+    it('accepts a removal confirmed for the id it named', async () => {
+      await expect(
+        answering({ deleted: true, id: 'pay_000000000001' }).deletePayment({
+          id: 'pay_000000000001',
+        }),
+      ).resolves.toBeUndefined();
+    });
+  });
+
   it('refuses to start without a key', () => {
     expect(() => new AsaasClient({ apiKey: '' })).toThrow('ASAAS_API_KEY');
   });

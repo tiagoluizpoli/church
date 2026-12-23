@@ -112,6 +112,7 @@ async function issueBill({
       kind: 'ordinary',
       state: 'cancelled',
       createdAt: new Date(`${month}T03:01:00.000Z`),
+      stateReadAt: new Date(`${month}T03:01:00.000Z`),
     });
   }
   if (charged) {
@@ -122,6 +123,7 @@ async function issueBill({
       kind: 'ordinary',
       state: 'payable',
       createdAt: new Date(`${month}T03:01:00.000Z`),
+      stateReadAt: new Date(`${month}T03:01:00.000Z`),
     });
   }
   return id;
@@ -460,6 +462,19 @@ describe('listBills', () => {
     expect(second.json()).toEqual({
       bills: [shown(august, '2026-08-01', 'no-payer', false)],
     });
+  });
+
+  it("never lists this month's Bill, whatever the cursor", async () => {
+    await issueBill({ month: NOVEMBER, charged: true });
+    const october = await issueBill({ month: '2026-10-01', charged: true });
+
+    for (const cursor of ['2026-11-02', '2027-01-01']) {
+      const res = await get('fin', `/billing/bills?cursor=${cursor}`);
+
+      expect(res.json()).toEqual({
+        bills: [shown(october, '2026-10-01', 'overdue', true)],
+      });
+    }
   });
 
   it('answers an empty page with no Bills', async () => {

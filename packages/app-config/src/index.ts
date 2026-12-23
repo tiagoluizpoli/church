@@ -53,6 +53,11 @@ export const appConfigSchema = z.object({
     windowMs: positiveInt,
     maxRequests: positiveInt,
   }),
+  /** Account photo uploads, per signed-in account; removing is never limited (#1773). */
+  accountPhotoUploadRateLimit: z.object({
+    windowMs: positiveInt,
+    maxRequests: positiveInt,
+  }),
   /** Sign-in-free Public Church Profile reads, per client IP. */
   publicProfileRateLimit: z.object({
     windowMs: positiveInt,
@@ -137,7 +142,11 @@ export const appConfigSchema = z.object({
     reconcileIntervalMs: positiveInt,
     /** How far back reconciliation lists refunded and charged-back charges, in days. */
     reconcileReversalDays: positiveInt,
-    /** How often the `billing.clean-provider` timed job removes a deleted Church's customers. */
+    /**
+     * How often the `billing.clean-provider` timed job makes the provider calls
+     * owed: a deleted Church's customers and authorization, and the charges
+     * no Bill keeps.
+     */
     cleanProviderIntervalMs: positiveInt,
     /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
     notifyBillsIssuedIntervalMs: positiveInt,
@@ -277,6 +286,7 @@ export const appConfig = appConfigSchema.parse({
     perIp: { windowMs: MINUTE_MS, maxRequests: 1_000 },
   },
   volunteerTransferRateLimit: { windowMs: MINUTE_MS, maxRequests: 30 },
+  accountPhotoUploadRateLimit: { windowMs: HOUR_MS, maxRequests: 10 },
   publicProfileRateLimit: { windowMs: MINUTE_MS, maxRequests: 60 },
   errorReportTunnel: {
     path: '/api/error-reports',

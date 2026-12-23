@@ -19,8 +19,11 @@ import type {
   ProviderCustomerReference,
 } from '../domain/contracts/infrastructure/payment-provider';
 import type { PixAutomaticRepository } from '../domain/contracts/infrastructure/pix-automatic.repository';
+import { billPaymentAnomalyReport } from '../domain/errors/bill-payment-anomaly-error';
+import { chargeAdoptionAnomalyOf } from '../domain/services/payment/charge-adoption';
 import { authorizationStoppedWorking } from '../domain/services/payment/pix-automatic-state';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /**
@@ -52,6 +55,7 @@ export class PixAutomaticManager implements IPixAutomaticManager {
   private readonly paymentApplier: IPaymentApplier;
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   private readonly unitOfWork: UnitOfWork;
+  private readonly errorReporter: ErrorReporter;
   private readonly policy: Pick<AppConfig['billing'], 'pixAutomaticEnabled'>;
 
   constructor({
@@ -63,6 +67,7 @@ export class PixAutomaticManager implements IPixAutomaticManager {
     paymentApplier,
     notifications,
     unitOfWork,
+    errorReporter,
     policy,
   }: PixAutomaticManagerDependencies) {
     this.paymentProvider = paymentProvider;
@@ -73,6 +78,7 @@ export class PixAutomaticManager implements IPixAutomaticManager {
     this.paymentApplier = paymentApplier;
     this.notifications = notifications;
     this.unitOfWork = unitOfWork;
+    this.errorReporter = errorReporter;
     this.policy = policy;
   }
 
@@ -128,6 +134,7 @@ export class PixAutomaticManager implements IPixAutomaticManager {
     }
     if (!customer) return { kind: 'not-payable' };
     const day = today({ instant: now(), timeZone });
+    const readAt = now();
     const created = await provider.createAuthorization({
       customer,
       contractId: churchId.replaceAll('-', ''),
@@ -141,15 +148,37 @@ export class PixAutomaticManager implements IPixAutomaticManager {
       firstCharge.reference === billId &&
       firstCharge.state.status !== 'cancelled';
     // Checked again under the Bill's lock: it may have been paid, waived or
-    // charged by another request while the provider answered.
-    const isStored = await this.unitOfWork.run(async (tx) => {
-      if (!isOwnFirstPayment) return false;
+    // charged by another request while the provider answered. Kept only as
+    // the customer's we hold, for the Bill's total, as any charge we adopt.
+    const kept = await this.unitOfWork.run(async (tx) => {
+      if (!isOwnFirstPayment) return 'not-kept' as const;
       const locked = await charges.lockBill({ billId, tx });
       if (locked?.status !== 'unpaid' || locked.churchId === null) {
-        return false;
+        return 'not-kept' as const;
+      }
+      const anomaly = chargeAdoptionAnomalyOf({
+        churchId: locked.churchId,
+        ourCustomer: customer,
+        totalCentavos: locked.totalCentavos,
+        customer: firstCharge.customer,
+        amountCents: firstCharge.amountCents,
+      });
+      if (anomaly) {
+        this.errorReporter.report(
+          billPaymentAnomalyReport({
+            anomaly,
+            billId,
+            churchId,
+            chargeReference: firstCharge.chargeId,
+            month: locked.month,
+          }),
+        );
+        return 'reported' as const;
       }
       const other = await charges.findPayableCharge({ billId, tx });
-      if (other && other.reference !== firstCharge.chargeId) return false;
+      if (other && other.reference !== firstCharge.chargeId) {
+        return 'not-kept' as const;
+      }
       const stored = await this.pixAutomaticRepository.saveAuthorization({
         churchId,
         provider: provider.provider,
@@ -164,6 +193,7 @@ export class PixAutomaticManager implements IPixAutomaticManager {
         reference: firstCharge.chargeId,
         state: firstCharge.state.status,
         createdAt: now(),
+        readAt,
         kind: 'pix-automatic',
         authorizationId: stored.id,
         tx,
@@ -176,26 +206,21 @@ export class PixAutomaticManager implements IPixAutomaticManager {
         authorizationId: stored.id,
         tx,
       });
-      return true;
+      return 'stored' as const;
     });
-    if (!isStored) {
+    if (kept !== 'stored') {
       await provider.cancelAuthorization({
         authorizationId: authorization.authorizationId,
       });
-      // Another Bill's charge is that Bill's to settle: left as it is.
-      if (firstCharge.reference !== billId) return { kind: 'not-payable' };
-      const result = await provider.cancelCharge({
-        chargeId: firstCharge.chargeId,
-      });
-      if (result.outcome === 'already-paid') {
-        const read = await provider.getCharge({
-          chargeId: firstCharge.chargeId,
-        });
-        if (read) await this.paymentApplier.apply({ charge: read });
+      // Another Bill's charge is that Bill's to settle, and one reported is
+      // the operator's to look at: left as it is.
+      if (firstCharge.reference !== billId || kept === 'reported') {
+        return { kind: 'not-payable' };
       }
+      await this.paymentApplier.cancel({ reference: firstCharge.chargeId });
       return { kind: 'not-payable' };
     }
-    await this.paymentApplier.apply({ charge: firstCharge });
+    await this.paymentApplier.apply({ charge: firstCharge, readAt });
     return {
       kind: 'awaiting-payment',
       billId,

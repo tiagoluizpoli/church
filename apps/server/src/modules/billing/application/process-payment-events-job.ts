@@ -85,10 +85,11 @@ export class ProcessPaymentEventsJob implements TimedJob {
       });
       return;
     }
+    const readAt = now();
     const charge = await this.paymentProvider.getCharge({
       chargeId: target.chargeId,
     });
     // A charge the provider doesn't know names no Bill of ours.
-    if (charge) await this.paymentApplier.apply({ charge });
+    if (charge) await this.paymentApplier.apply({ charge, readAt });
   }
 }

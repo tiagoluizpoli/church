@@ -169,13 +169,30 @@ describe('outbox sent pruning', () => {
 });
 
 describe('billing config', () => {
-  it('gives a 30-day Trial with notices 7 and 1 days ahead looked for hourly, counts members every 6 hours and warns at 90% of a Range', () => {
+  it('ships a 30-day Trial, the billing job intervals, the payment webhook limits and Pix Automático off', () => {
     expect(appConfig.billing).toEqual({
       trialDays: 30,
       trialNoticeDays: [7, 1],
       trialNoticeIntervalMs: 60 * 60 * 1000,
       memberCountIntervalMs: 6 * 60 * 60 * 1000,
       rangeApproachingRatio: 0.9,
+      issueBillsIntervalMs: 15 * 60 * 1000,
+      createChargesIntervalMs: 60 * 1000,
+      processPaymentEventsIntervalMs: 60 * 1000,
+      reconcileIntervalMs: 24 * 60 * 60 * 1000,
+      reconcileReversalDays: 180,
+      cleanProviderIntervalMs: 60 * 1000,
+      notifyBillsIssuedIntervalMs: 60 * 1000,
+      billIssuedFallbackHours: 6,
+      pixAutomaticEnabled: false,
+      pixAutomaticRetryDays: [1, 3, 6],
+      checkPixAutomaticIntervalMs: 60 * 60 * 1000,
+      applyGraceIntervalMs: 60 * 1000,
+      paymentWebhook: {
+        path: '/webhooks/payments/asaas',
+        windowMs: 60 * 1000,
+        maxRequests: 600,
+      },
     });
   });
 

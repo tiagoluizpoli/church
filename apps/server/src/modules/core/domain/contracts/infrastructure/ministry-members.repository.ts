@@ -2,6 +2,7 @@ import type { ChurchId } from '../../branded-ids/church-id';
 import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type {
+  MinistryCandidate,
   MinistryCandidatesPage,
   MinistryMembersFilters,
   MinistryMembersPage,
@@ -29,6 +30,18 @@ export interface ListMinistryCandidatesInput {
   limit: number;
 }
 
+/** A candidate as stored: the manager turns the last two into `photoUrl`. */
+export interface StoredMinistryCandidate
+  extends Omit<MinistryCandidate, 'photoUrl'> {
+  userId: UserId;
+  photoKey: string | null;
+}
+
+export interface StoredMinistryCandidatesPage
+  extends Omit<MinistryCandidatesPage, 'items'> {
+  items: StoredMinistryCandidate[];
+}
+
 export interface SummarizeMinistryInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -46,7 +59,7 @@ export interface MinistryMembersRepository {
    */
   listCandidates(
     input: ListMinistryCandidatesInput,
-  ): Promise<MinistryCandidatesPage | undefined>;
+  ): Promise<StoredMinistryCandidatesPage | undefined>;
   /** Active members of a live Ministry of the Church ordered by name then member id; undefined for a missing, archived or foreign Ministry. */
   list(
     input: ListMinistryMembersInput,

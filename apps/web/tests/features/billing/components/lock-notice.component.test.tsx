@@ -4,6 +4,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { NEXT_BILL_KEY } from '@/features/billing/billing-queries';
 import type {
   GetBillingProfile200,
   GetBillingStanding200,
@@ -396,6 +397,26 @@ describe('the banner for the Owner and Finance', () => {
     await screen.findByTestId('pay-now-dialog');
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByTestId('lock-banner')).toBeNull());
+  });
+
+  it('reads the next Bill again once paid, drafted previews too', async () => {
+    paidOnRead = true;
+    const shown = [...NEXT_BILL_KEY, 'church-1', []];
+    const drafted = [...NEXT_BILL_KEY, 'church-1', [{ module: 'scheduling' }]];
+    queryClient.setQueryData(shown, {});
+    queryClient.setQueryData(drafted, {});
+    const user = userEvent.setup();
+    openCorePage();
+    await user.click(
+      within(await banner()).getByRole('button', { name: m.billing_pay_now() }),
+    );
+    await screen.findByTestId('pay-now-dialog');
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByTestId('lock-banner')).toBeNull());
+    await waitFor(() => {
+      expect(queryClient.getQueryState(shown)?.isInvalidated).toBe(true);
+      expect(queryClient.getQueryState(drafted)?.isInvalidated).toBe(true);
+    });
   });
 });
 

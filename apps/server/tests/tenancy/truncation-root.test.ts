@@ -747,6 +747,7 @@ async function seedEveryTenantedTable(): Promise<void> {
     kind: 'ordinary',
     state: 'paid',
     createdAt: new Date('2026-06-01T03:05:00Z'),
+    stateReadAt: new Date('2026-06-01T03:05:00Z'),
   });
   await testDb.insert(paymentHistory).values({
     billId: IDS.bill,
@@ -773,8 +774,8 @@ async function seedEveryTenantedTable(): Promise<void> {
   // No foreign key: it outlives the Church whose customer it deletes.
   await testDb.insert(providerCleanUp).values({
     provider: 'fake',
-    kind: 'delete-customer',
-    reference: 'truncation-root-deleted-customer',
+    kind: 'delete-church-customers',
+    reference: 'truncation-root-deleted-church',
     requestedAt: new Date('2026-06-06T12:00:00Z'),
   });
   await testDb.insert(graceTimeline).values({

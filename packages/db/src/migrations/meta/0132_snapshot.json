@@ -1,5 +1,5 @@
 {
-  "id": "3f69b3fd-b0ff-4dac-9f2a-15417303eeca",
+  "id": "8e1f249d-3ed7-4901-a6ad-3ffe01c2c9d0",
   "prevId": "d92cc79e-72e3-44aa-b439-ac2a247de9ce",
   "version": "7",
   "dialect": "postgresql",
@@ -605,6 +605,12 @@
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
+        },
+        "state_read_at": {
+          "name": "state_read_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
         }
       },
       "indexes": {
@@ -1709,7 +1715,7 @@
         },
         "provider_clean_up_kind_check": {
           "name": "provider_clean_up_kind_check",
-          "value": "\"provider_clean_up\".\"kind\" in ('delete-customer', 'cancel-authorization')"
+          "value": "\"provider_clean_up\".\"kind\" in ('delete-church-customers', 'cancel-authorization', 'cancel-charge')"
         }
       },
       "isRLSEnabled": false

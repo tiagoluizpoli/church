@@ -118,6 +118,9 @@ export class BillingProfileController implements FastifyController {
         if (outcome.kind === 'document-invalid') {
           throw new RefusalError({ code: 'DOCUMENT_INVALID' });
         }
+        if (outcome.kind === 'forbidden') {
+          throw new RefusalError({ code: 'FORBIDDEN' });
+        }
         const paidModuleOn = requestModulesOn({ request }).length > 0;
         return reply.send(responseOf({ read: outcome.read, paidModuleOn }));
       },

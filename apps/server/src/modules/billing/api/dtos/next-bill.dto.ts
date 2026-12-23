@@ -43,6 +43,8 @@ export const nextBillResponseSchema = z.object({
       unitPriceReais: z.number().int(),
       /** Rounded half-up to the centavo, line by line. */
       amountCentavos: z.number().int(),
+      /** O3: a locked Module's last day charged, the day before its Lock. */
+      throughDay: calendarDaySchema.optional(),
     }),
   ),
   /**

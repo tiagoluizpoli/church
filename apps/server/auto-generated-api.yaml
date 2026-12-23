@@ -13030,6 +13030,10 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
+                        throughDay:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                       required:
                         - module
                         - kind
@@ -17997,12 +18001,16 @@ paths:
                           type: boolean
                         volunteersInAnotherChurch:
                           type: boolean
+                        photoUrl:
+                          nullable: true
+                          type: string
                       required:
                         - id
                         - name
                         - email
                         - isSelf
                         - volunteersInAnotherChurch
+                        - photoUrl
                       additionalProperties: false
                   nextCursor:
                     type: string
@@ -23518,11 +23526,15 @@ paths:
                           enum:
                             - leader
                             - volunteer
+                        photoUrl:
+                          nullable: true
+                          type: string
                       required:
                         - volunteerId
                         - volunteerName
                         - qualifiedRoleIds
                         - ministryAccessLevel
+                        - photoUrl
                       additionalProperties: false
                   roles:
                     type: array
@@ -36673,6 +36685,304 @@ paths:
                   - error
                   - message
                 additionalProperties: false
+  /api/v1/account/photo:
+    get:
+      operationId: getAccountPhoto
+      summary: Read my Account photo
+      tags:
+        - account
+      description: "The caller's own Account photo by its address, or null without
+        one. Its address is public and can't be guessed (spec #1773, P1)."
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  photoUrl:
+                    nullable: true
+                    type: string
+                required:
+                  - photoUrl
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - UNAUTHORIZED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+    put:
+      operationId: uploadAccountPhoto
+      summary: Set my Account photo
+      tags:
+        - account
+      description: Replaces the caller's own Account photo, in every Church. PNG, JPEG
+        or WebP by content, at most 5 MB, square, longest side at least 128 px;
+        stored as one WebP of at most 256 px without metadata, and the previous
+        file is deleted. At most 10 an hour.
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              type: object
+              properties:
+                file:
+                  type: string
+                  format: binary
+              required:
+                - file
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  photoUrl:
+                    nullable: true
+                    type: string
+                required:
+                  - photoUrl
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - UNAUTHORIZED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - FORBIDDEN
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "413":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "415":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "429":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - RATE_LIMITED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+    delete:
+      operationId: removeAccountPhoto
+      summary: Remove my Account photo
+      tags:
+        - account
+      description: Takes the caller's own Account photo away and deletes its file;
+        their initials show again. Never limited.
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  photoUrl:
+                    nullable: true
+                    type: string
+                required:
+                  - photoUrl
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - UNAUTHORIZED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - FORBIDDEN
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
   /api/v1/redemption/church/{invitationId}/debug-code:
     get:
       operationId: debugGetChurchInvitationVerificationCode
@@ -40670,9 +40980,13 @@ paths:
                                 type: string
                               isYou:
                                 type: boolean
+                              photoUrl:
+                                nullable: true
+                                type: string
                             required:
                               - name
                               - isYou
+                              - photoUrl
                             additionalProperties: false
                         openCount:
                           type: number

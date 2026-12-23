@@ -6,4 +6,5 @@ export type VolunteerRow = InferSelectModel<typeof volunteer>;
 export interface MapVolunteerInput {
   row: VolunteerRow;
   name?: string | null;
+  photoKey?: string | null;
 }

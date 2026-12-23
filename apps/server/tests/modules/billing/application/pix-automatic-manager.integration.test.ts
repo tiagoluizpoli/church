@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ANOMALY_TAG,
+  BILL_TAG,
+  CHARGE_TAG,
+} from '@/modules/billing/domain/errors/bill-payment-anomaly-error';
+import { BILL_MONTH_TAG } from '@/modules/billing/domain/errors/bill-price-missing-error';
+import {
+  APRIL,
   APRIL_TOTAL,
   CHURCH,
   chargesHarness,
@@ -32,6 +39,7 @@ const {
   billIdOf,
   chargedApril,
   deliver,
+  anomalies,
 } = harness;
 
 const startAsOwner = () =>
@@ -442,6 +450,50 @@ describe('Pix Automático, at its edges', () => {
     ).toEqual(['ordinary cancelled']);
   });
 
+  it('keeps no first payment for another amount than the Bill’s, and reports it (#1551 final review S1)', async () => {
+    const { billId } = await chargedApril();
+    let answered = '';
+    let first = '';
+    steerable.steer('createAuthorization', async (input) => {
+      const created = await fake.createAuthorization({
+        ...input,
+        amountCents: input.amountCents - 100,
+      });
+      answered = created.authorization.authorizationId;
+      first = created.firstCharge.chargeId;
+      return created;
+    });
+    at('2027-04-02 10:00');
+
+    const response = await startAsOwner();
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: 'BILL_NOT_PAYABLE' });
+    expect(await authorizations()).toEqual([]);
+    expect(
+      (await fake.getAuthorization({ authorizationId: answered }))?.status,
+    ).toBe('cancelled');
+    expect(
+      (await routedChargesOf(billId)).map(
+        ({ kind, state }) => `${kind} ${state}`,
+      ),
+    ).toEqual(['ordinary cancelled']);
+    expect(
+      anomalies().map(({ anomaly, chargeReference }) => ({
+        anomaly,
+        chargeReference,
+      })),
+    ).toEqual([{ anomaly: 'other-amount', chargeReference: first }]);
+    expect(reporter.reports.map(({ tags }) => tags)).toEqual([
+      {
+        [BILL_TAG]: billId,
+        [CHARGE_TAG]: first,
+        [BILL_MONTH_TAG]: APRIL,
+        [ANOMALY_TAG]: 'other-amount',
+      },
+    ]);
+  });
+
   it('keeps the first payment Pix Automático when billing.create-charges stored it in between', async () => {
     const { billId } = await chargedApril();
     steerable.steer('createAuthorization', async (input) => {
@@ -530,7 +582,12 @@ describe('Pix Automático, at its edges', () => {
         nextAttemptOn: '2027-05-11',
         paymentUrl: null,
       },
-      { attemptedOn: '2027-05-10', nextAttemptOn: null, paymentUrl: null },
+      {
+        attemptedOn: '2027-05-10',
+        nextAttemptOn: null,
+        // The fake's page of the ordinary charge that took over.
+        paymentUrl: `https://payments.fake.invalid/charges/${ordinary?.reference}`,
+      },
     ]);
   });
 

@@ -62,6 +62,7 @@ export function buildBillingPayments({
     chargeRepository,
     churchAccessRepository,
     billSettler,
+    providerCleanUpRepository,
     unitOfWork,
     errorReporter,
     moneyNotices,
@@ -71,6 +72,7 @@ export function buildBillingPayments({
     chargeRepository,
     pixAutomaticRepository,
     paymentApplier,
+    providerCleanUpRepository,
     unitOfWork,
     policy,
   });
@@ -83,6 +85,7 @@ export function buildBillingPayments({
     paymentApplier,
     notifications,
     unitOfWork,
+    errorReporter,
     policy,
   });
   return {
@@ -141,6 +144,7 @@ export function buildBillingPayments({
       }),
       new CleanProviderJob({
         paymentProvider,
+        paymentApplier,
         providerCleanUpRepository,
         policy,
       }),

@@ -38,7 +38,7 @@ import {
 } from '@/components/ui/select';
 import type { SocialLinkDraft } from '@/features/core/church-settings/church-settings-form.types';
 import { GroupField } from '@/features/core/church-settings/components/group-field';
-import { useControlSizes } from '@/features/core/church-settings/use-control-sizes';
+import { useControlSizes } from '@/shared/hooks/use-control-sizes';
 
 /** The network a typed URL belongs to, or `null` while it is empty, unfinished or refused; the row's selector shows this and nothing else. */
 export function detectedNetwork({

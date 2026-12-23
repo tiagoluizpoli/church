@@ -1119,4 +1119,46 @@ describe('the next Bill', () => {
     ).toBeVisible();
     expect(total(region)).toHaveTextContent('TotalNada a pagar');
   });
+
+  it('is asked again once a save lands, as the Modules now stand', async () => {
+    caller = OWNER;
+    open();
+    const region = await panel();
+    await waitFor(() =>
+      expect(total(region)).toHaveTextContent('TotalR$ 99,00'),
+    );
+
+    await flip();
+    await userEvent.click(button(CONFIRM_ONE));
+
+    await waitFor(() =>
+      expect(total(region)).toHaveTextContent('TotalNada a pagar'),
+    );
+    // Without the read after the save, the Bill as it stood would show again.
+    expect(region.querySelector('s')).toBeNull();
+  });
+
+  it('is asked again once a cancelled turn-off settles, even a failed one', async () => {
+    caller = OWNER;
+    stored.turningOff = WAITING;
+    mswServer.use(
+      http.delete(`${MODULES}/scheduling/turn-off`, () =>
+        HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 500 }),
+      ),
+    );
+    open();
+    await panel();
+    await waitFor(() => expect(previews).toEqual([{ changes: [] }]));
+
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cancelar desligamento' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível cancelar. Tente novamente.',
+    );
+    await waitFor(() =>
+      expect(previews).toEqual([{ changes: [] }, { changes: [] }]),
+    );
+  });
 });

@@ -1,14 +1,10 @@
 import { m } from '@church/i18n/messages';
-import { getLocale } from '@church/i18n/runtime';
 import { CreditCard } from 'lucide-react';
 import { useId } from 'react';
 import { useBillingProfile, useMemberRange } from '../billing-queries';
-import type {
-  BillingPageProps,
-  MemberRangeTextInput,
-} from './billing-profile.types';
+import type { BillingPageProps } from './billing-profile.types';
 import { BillingProfilePanel } from './billing-profile-panel';
-import { HeaderStatChip } from '@/components/header-stat-chip';
+import { RangeChips } from './range-chips';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -16,41 +12,6 @@ import {
   WorkspacePage,
 } from '@/components/workspace-page';
 import { RetryAlert } from '@/shared/components/retry-alert';
-
-const formatCount = (count: number) =>
-  new Intl.NumberFormat(getLocale()).format(count);
-
-/** "151 a 500 membros", as the Módulos range chip reads. */
-function rangeValue({ from, upTo }: MemberRangeTextInput['memberRange']) {
-  if (upTo === null) {
-    return m.church_modules_range_value_last({ above: formatCount(from - 1) });
-  }
-  return from === 0
-    ? m.church_modules_range_value_first({ upTo: formatCount(upTo) })
-    : m.church_modules_range_value_between({
-        from: formatCount(from),
-        upTo: formatCount(upTo),
-      });
-}
-
-/** The Member Range and this month's highest member count, as Módulos shows them (#1768). */
-function RangeChips({ memberCount, memberRange }: MemberRangeTextInput) {
-  return (
-    <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
-      <HeaderStatChip
-        testId="billing-range-chip"
-        label={m.church_modules_range_label()}
-        value={rangeValue(memberRange)}
-      />
-      <HeaderStatChip
-        testId="billing-count-chip"
-        label={m.church_modules_highest_label()}
-        value={formatCount(memberCount)}
-        valueClassName="tabular-nums"
-      />
-    </div>
-  );
-}
 
 function MissingProfileAlert() {
   const titleId = useId();
@@ -85,7 +46,9 @@ export function BillingPage({ children }: BillingPageProps) {
         description={m.billing_description()}
         autoFocusTitle
       >
-        {range.data ? <RangeChips {...range.data} /> : null}
+        {range.data ? (
+          <RangeChips {...range.data} testIdPrefix="billing" />
+        ) : null}
       </WorkspaceIntroPanel>
       {data && !data.saved && data.paidModuleOn ? (
         <MissingProfileAlert />

@@ -33,6 +33,10 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_bill_price_missing,
   },
+  BILL_NOT_PAYABLE: {
+    status: 409,
+    message: m.error_bill_not_payable,
+  },
   DOCUMENT_INVALID: { status: 422, message: m.error_document_invalid },
   NOT_FOUND: { status: 404, message: m.error_not_found },
   ACTIVE_CHURCH_SELECTION_REQUIRED: {

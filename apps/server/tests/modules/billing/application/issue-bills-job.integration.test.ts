@@ -1,9 +1,11 @@
+import { bill as billTable } from '@church/db';
 import {
   parseCalendarDay,
   resetClock,
   setTestClock,
   toDate,
 } from '@lunalabs/time';
+import { and, eq, isNotNull } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -17,7 +19,10 @@ import {
   BILL_MONTH_TAG,
   BillPriceMissingError,
 } from '@/modules/billing/domain/errors/bill-price-missing-error';
-import { truncateAll } from '@/tests/integration/repositories/setup';
+import {
+  testDb as db,
+  truncateAll,
+} from '@/tests/integration/repositories/setup';
 import { RecordingErrorReporter } from '@/tests/test-support/bill-issuer';
 import {
   billedMonthsOf,
@@ -413,6 +418,42 @@ describe('billing.issue-bills', () => {
         proRatedLine(day('2027-03-10'), day('2027-03-31'), 22, 7026),
       ]),
     );
+  });
+
+  it("forgives a Bill below the fake's minimum, keeping its line and total (N1)", async () => {
+    await buildPaying();
+    at('2027-01-15 12:00');
+    await turnOff();
+    await tick('2027-02-01 00:00');
+    at('2027-03-31 09:00');
+    expect((await turnOn()).statusCode).toBe(200);
+    at('2027-03-31 10:00');
+    await turnOff();
+
+    await tick('2027-04-01 00:00');
+
+    // R$ 99 × 1/31 = 319,35 → 319 centavos, under the fake's R$ 5,00.
+    expect(await billFor(CHURCH, day('2027-04-01'))).toEqual({
+      ...bill('2027-04-01', 319, [
+        proRatedLine(day('2027-03-31'), day('2027-03-31'), 1, 319),
+      ]),
+      status: 'forgiven',
+    });
+    // April's is the Church's only forgiven Bill: the turn-off's and turn-on's
+    // Bills are issued with no reason.
+    expect(
+      await db
+        .select({ month: billTable.month, reason: billTable.forgivenReason })
+        .from(billTable)
+        .where(
+          and(
+            eq(billTable.churchId, CHURCH),
+            isNotNull(billTable.forgivenReason),
+          ),
+        ),
+    ).toEqual([
+      { month: new Date('2027-04-01T00:00:00.000Z'), reason: 'below_minimum' },
+    ]);
   });
 
   it('stores R$ 0 as nothing-to-pay for a paying Module turned off on 15/03', async () => {

@@ -12,10 +12,13 @@ import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/appl
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
+import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
+import type { PaymentHintRepository } from '@/modules/billing/domain/contracts/infrastructure/payment-hint.repository';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
+import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contracts/infrastructure/provider-clean-up.repository';
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contracts/application/active-church-selection-manager';
@@ -186,6 +189,9 @@ export interface CompositionRootDependencies {
   billingProfileRepository: BillingProfileRepository;
   churchLegalDetailsRepository: ChurchLegalDetailsRepository;
   billRepository: BillRepository;
+  chargeRepository: ChargeRepository;
+  paymentHintRepository: PaymentHintRepository;
+  providerCleanUpRepository: ProviderCleanUpRepository;
   unitOfWork: UnitOfWork;
   // Services
   emailSender: EmailSender;

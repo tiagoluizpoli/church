@@ -68,6 +68,8 @@ export function buildOperatorBilling({
     errorReporter: new SentryErrorReporter(),
     switchableModules: SWITCHABLE_MODULES,
     issuesBills: false,
+    // Never read: with issuesBills false this issuer issues no Bill.
+    minimumChargeCents: 0,
   });
   return new BillingAnnouncements({
     priceTableRepository,

@@ -106,6 +106,7 @@ export class DrizzleBillRepository implements BillRepository {
           churchName: issued.churchName,
           ...(payer && payerColumnsOf({ payer })),
           status: issued.status,
+          forgivenReason: issued.forgivenReason ?? null,
         })
         .returning({ id: bill.id });
       if (!saved) throw new Error('The Bill was not saved.');

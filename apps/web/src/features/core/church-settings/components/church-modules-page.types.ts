@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type {
   GetChurchModules200,
   GetChurchModules200ModulesItem,
@@ -45,6 +46,18 @@ export interface ModulesListProps {
   onChanges: (changes: ModuleChange[]) => void;
   /** Only for who may see the Church's bills. */
   proRated: ProRatedAmounts;
+  onModulesChanged: () => void;
+}
+
+export interface ChurchModulesPageProps
+  extends Pick<
+    ModulesListProps,
+    'onChanges' | 'proRated' | 'onModulesChanged'
+  > {
+  /** The next Bill beside the list; null for who may not see the Church's bills. */
+  billPanel: ReactNode;
+  /** The header's Member Range and member count. */
+  renderRange: (range: ChurchRange) => ReactNode;
 }
 
 /** An unsaved switch, as `previewNextBill` and `updateChurchModules` take it. */
@@ -73,6 +86,7 @@ export interface ModuleRowProps {
   proRatedCentavos: number | undefined;
   onFlip: () => void;
   onNotice: (notice: ModuleNotice | undefined) => void;
+  onModulesChanged: () => void;
 }
 
 export interface TrialMeaningInput {

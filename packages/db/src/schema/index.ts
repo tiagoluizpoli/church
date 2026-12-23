@@ -3,6 +3,7 @@ export * from './billing/bills';
 export * from './billing/fake-payment-provider';
 export * from './billing/member-count';
 export * from './billing/module-trial';
+export * from './billing/payments';
 export * from './billing/price-table';
 export * from './billing/terms';
 export * from './core/actually-serves';

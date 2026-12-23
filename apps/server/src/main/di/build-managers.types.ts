@@ -2,6 +2,7 @@ import type { Auth } from './build-auth.types';
 import type { Repositories } from './build-repositories.types';
 import type { Services } from './build-services.types';
 import type { CompositionRootDependencies } from './dependencies.types';
+import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 
 export type Managers = Pick<
   CompositionRootDependencies,
@@ -60,6 +61,6 @@ export interface BuildManagersInput {
   repositories: Repositories;
   services: Services;
   auth: Auth;
-  /** False with `BILLING_PROVIDER=off`: no Bill is issued, no month settled. */
-  issuesBills: boolean;
+  /** The payment seam; null with `BILLING_PROVIDER=off`: no Bill is issued, no month settled. */
+  paymentProvider: PaymentProvider | null;
 }

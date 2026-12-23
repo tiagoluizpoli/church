@@ -5,6 +5,7 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
+  GetBillPayment200,
   GetBillingProfile200,
   SaveBillingProfile200,
   SaveBillingProfileBody
@@ -17,6 +18,18 @@ import { apiClient } from '../../utils/api-client';
 
   export const getBilling = () => {
 /**
+ * The payment instructions of the Bill's payable charge: the Pix copy-and-paste code and QR image, the boleto's line, PDF and last day, and the card page when the provider has one, with the Bill's total in centavos. Once the boleto's last day has passed (the Pix QR lasts as long), the charge is cancelled at the provider and replaced by one due today, with no fine or interest. A Bill that isn't unpaid, or whose charge isn't created yet, is refused as `BILL_NOT_PAYABLE`. A Bill of another Church is not found. Only who may see the Church's bills: the Owner and Finance.
+ * @summary How to pay one of the Active Church's Bills
+ */
+const getBillPayment = (
+    billId: string,
+ ) => {
+      return apiClient<GetBillPayment200>(
+      {url: `/api/v1/billing/bills/${billId}/payment`, method: 'GET'
+    },
+      );
+    }
+  /**
  * Who pays the Church's Bills: the saved Billing Profile, or, while none is saved, a prefill from the Church Legal Profile and Main Address marked not saved. Reading writes nothing. Only who may see the Church's bills: the Owner and Finance, who need no access to the Church settings for the prefill.
  * @summary Read the Active Church's Billing Profile
  */
@@ -42,6 +55,7 @@ const saveBillingProfile = (
     },
       );
     }
-  return {getBillingProfile,saveBillingProfile}};
+  return {getBillPayment,getBillingProfile,saveBillingProfile}};
+export type GetBillPaymentResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillPayment']>>>
 export type GetBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingProfile']>>>
 export type SaveBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['saveBillingProfile']>>>

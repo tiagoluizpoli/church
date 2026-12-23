@@ -552,7 +552,8 @@ export class DrizzleMinistryInvitationRepository
       })
       .from(ministryInvitation)
       .innerJoin(church, eq(church.id, ministryInvitation.churchId))
-      .innerJoin(inviter, eq(inviter.id, ministryInvitation.inviterId))
+      // Left: an offer whose sender deleted their account stays valid.
+      .leftJoin(inviter, eq(inviter.id, ministryInvitation.inviterId))
       .innerJoin(organization, eq(organization.id, church.id))
       .innerJoin(ministry, eq(ministry.id, ministryInvitation.ministryId))
       .leftJoin(
@@ -647,7 +648,8 @@ export class DrizzleMinistryInvitationRepository
       })
       .from(ministryInvitation)
       .innerJoin(ministry, eq(ministry.id, ministryInvitation.ministryId))
-      .innerJoin(user, eq(user.id, ministryInvitation.inviterId))
+      // Left: a half whose sender deleted their account is still granted.
+      .leftJoin(user, eq(user.id, ministryInvitation.inviterId))
       .leftJoin(
         ministryInvitationRole,
         eq(ministryInvitationRole.ministryInvitationId, ministryInvitation.id),

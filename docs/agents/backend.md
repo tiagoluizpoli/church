@@ -362,8 +362,11 @@ doc comment has them in general words):
   [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). And counting
   off Modules' data towards deletion (`modules.retain-off-data`, spec #1555): a
   warning due today must not wait for a later run, and an off Module that
-  waits stays in the list. Without a reason like that, leave the rest for the
-  next run.
+  waits stays in the list. And clearing a year-old name from the logs
+  (`logs.clear-expired-names`): it runs once a day, so a backlog left for the
+  next run would keep names for days past their year (spec
+  [#1545](https://github.com/tiagoluizpoli/church/issues/1545), section 11).
+  Without a reason like that, leave the rest for the next run.
 - **Check again.** It reads the current state when it runs, and does nothing
   if it isn't needed.
 - **Module state.** Timed work never checks it; the job does. A paid Module's

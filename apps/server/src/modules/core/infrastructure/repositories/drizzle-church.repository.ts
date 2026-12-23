@@ -842,11 +842,13 @@ export class DrizzleChurchRepository implements ChurchRepository {
     }
   }
 
-  async saveLogoKey({ id, logoKey }: SaveChurchLogoKeyInput): Promise<void> {
-    await getClient({ db: this.db })
+  async saveLogoKey({ id, logoKey }: SaveChurchLogoKeyInput): Promise<boolean> {
+    const saved = await getClient({ db: this.db })
       .update(church)
       .set({ logoKey })
-      .where(eq(church.id, id));
+      .where(eq(church.id, id))
+      .returning({ id: church.id });
+    return saved.length > 0;
   }
 
   async findPublicIdentityBySlug({

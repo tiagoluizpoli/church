@@ -267,7 +267,7 @@ describe('Pix Automático, with the setting on', () => {
   });
 
   it.each([
-    { reason: 'revoked', state: 'cancelled', end: 'revokeAuthorization' },
+    { reason: 'revoked', state: 'revoked', end: 'revokeAuthorization' },
     { reason: 'expired', state: 'expired', end: 'expireAuthorization' },
   ] as const)('goes back to Pix or boleto when the authorization is $reason, with the notice', async ({
     reason,
@@ -350,6 +350,28 @@ describe('Pix Automático, with the setting on', () => {
     expect(await payableChargeOf(await billIdOf(MAY))).toMatchObject({
       kind: 'ordinary',
     });
+  });
+
+  it('keeps our own cancel as cancelled, untold, when the provider tells of it late', async () => {
+    const { authorization } = await activeOnApril();
+    const { reference } = authorization;
+    at('2027-04-20 10:00');
+    const response = await app().call({
+      as: OWNER,
+      church: CHURCH,
+      method: 'DELETE',
+      path: '/billing/pix-automatic',
+    });
+    expect(response.statusCode).toBe(204);
+    const events = await fake.listAuthorizationEvents({
+      authorizationId: reference,
+    });
+    expect(events.map(({ type }) => type)).toContain('authorization-cancelled');
+
+    await deliverAuthorizationEvents(reference, '2027-04-20 10:02');
+
+    expect(await onlyAuthorization()).toMatchObject({ state: 'cancelled' });
+    expect(await stopNotices()).toEqual([]);
   });
 });
 

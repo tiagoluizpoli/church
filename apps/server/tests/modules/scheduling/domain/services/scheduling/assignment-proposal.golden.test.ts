@@ -66,8 +66,14 @@ function refusalGrid({ input, check, additions }: RefusalGridInput): string[] {
   const cancelled = new Set(input.cancelledShiftIds);
   const booked = new Map<string, Shift[]>();
   const filled = new Map<string, number>();
-  const book = (volunteerId: string, shift: Shift, needId: string): void => {
-    booked.set(volunteerId, [...(booked.get(volunteerId) ?? []), shift]);
+  // A place a deleted account holds fills its need and books nobody.
+  const book = (
+    volunteerId: string | null,
+    shift: Shift,
+    needId: string,
+  ): void => {
+    if (volunteerId !== null)
+      booked.set(volunteerId, [...(booked.get(volunteerId) ?? []), shift]);
     filled.set(needId, (filled.get(needId) ?? 0) + 1);
   };
   for (const { assignment, shift } of input.assignments)

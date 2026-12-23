@@ -12230,15 +12230,13 @@ paths:
       description: "Each Module the Active Church can turn on or off: whether it is
         on, whether it is locked (read-only) or a Lock waits, the turn-off that
         waits for a running time block, if any, with its kind (`requested` by a
-        person or `automatic`) and the latest time it applies, its list price
-        per month for the Church's Member Range, null with no price in effect,
-        and how long its data is kept while it is off: the period in months, the
-        deletion day the Owner was told once the first warning reached them, and
-        the day the data was deleted in this time off. With them, the Church's
-        member count and Member Range, the Open Cycles that haven't ended in the
-        Church's own day, and the Terms of Use in effect: their version, whether
-        the Church accepted them, whether the caller may (only the Owner) and
-        the next version announced, if any. Only the Owner and Admins."
+        person or `automatic`) and the latest time it applies, and its list
+        price per month for the Church's Member Range, null with no price in
+        effect. With them, the Church's member count and Member Range, the Open
+        Cycles that haven't ended in the Church's own day, and the Terms of Use
+        in effect: their version, whether the Church accepted them, whether the
+        caller may (only the Owner) and the next version announced, if any. Only
+        the Owner and Admins."
       responses:
         "200":
           description: Default Response
@@ -12333,29 +12331,6 @@ paths:
                           type: string
                           format: date
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                        dataRetention:
-                          nullable: true
-                          type: object
-                          properties:
-                            periodMonths:
-                              type: integer
-                              minimum: -9007199254740991
-                              maximum: 9007199254740991
-                            toldDeletionOn:
-                              nullable: true
-                              type: string
-                              format: date
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                            deletedOn:
-                              nullable: true
-                              type: string
-                              format: date
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                          required:
-                            - periodMonths
-                            - toldDeletionOn
-                            - deletedOn
-                          additionalProperties: false
                       required:
                         - module
                         - isOn
@@ -12365,7 +12340,6 @@ paths:
                         - listPriceReais
                         - trial
                         - chargeableFrom
-                        - dataRetention
                       additionalProperties: false
                   openCycles:
                     type: array
@@ -12643,29 +12617,6 @@ paths:
                           type: string
                           format: date
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                        dataRetention:
-                          nullable: true
-                          type: object
-                          properties:
-                            periodMonths:
-                              type: integer
-                              minimum: -9007199254740991
-                              maximum: 9007199254740991
-                            toldDeletionOn:
-                              nullable: true
-                              type: string
-                              format: date
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                            deletedOn:
-                              nullable: true
-                              type: string
-                              format: date
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                          required:
-                            - periodMonths
-                            - toldDeletionOn
-                            - deletedOn
-                          additionalProperties: false
                       required:
                         - module
                         - isOn
@@ -12675,7 +12626,6 @@ paths:
                         - listPriceReais
                         - trial
                         - chargeableFrom
-                        - dataRetention
                       additionalProperties: false
                   openCycles:
                     type: array
@@ -13090,23 +13040,36 @@ paths:
                   notes:
                     type: array
                     items:
-                      type: object
-                      properties:
-                        module:
-                          type: string
-                        chargeableFrom:
-                          type: string
-                          format: date
-                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                        firstBillOn:
-                          type: string
-                          format: date
-                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                      required:
-                        - module
-                        - chargeableFrom
-                        - firstBillOn
-                      additionalProperties: false
+                      anyOf:
+                        - type: object
+                          properties:
+                            module:
+                              type: string
+                            chargeableFrom:
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                            firstBillOn:
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                          required:
+                            - module
+                            - chargeableFrom
+                            - firstBillOn
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            module:
+                              type: string
+                            locked:
+                              type: boolean
+                              enum:
+                                - true
+                          required:
+                            - module
+                            - locked
+                          additionalProperties: false
                   totalCentavos:
                     type: integer
                     minimum: -9007199254740991
@@ -13236,10 +13199,15 @@ paths:
       description: "This month's Bill in the Church's time zone, or null: its total,
         month, issued and due days, lines, standing and whether Pagar agora is
         offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue
-        is unpaid past its due day. The payment method, and the Member Range
-        alerts (approaching the next Range, crossed into a higher one) while a
-        paid Module is on. The next Bill is `previewNextBill`'s. Calls no
-        provider. Only who may see the Church's bills: the Owner and Finance."
+        is unpaid past its due day. The payment method (Pix Automático while it
+        is active) and Pix Automático's state, null while the deployment's
+        setting is off or it has no payment provider: not set up (never,
+        cancelled, or a QR code nobody paid), pending its first payment, active,
+        or stopped (the bank refused it, or it expired or was revoked at the
+        bank after it worked). The Member Range alerts (approaching the next
+        Range, crossed into a higher one) while a paid Module is on. The next
+        Bill is `previewNextBill`'s. Calls no provider. Only who may see the
+        Church's bills: the Owner and Finance."
       responses:
         "200":
           description: Default Response
@@ -13344,6 +13312,15 @@ paths:
                     type: string
                     enum:
                       - pix-or-boleto-monthly
+                      - pix-automatic
+                  pixAutomatic:
+                    nullable: true
+                    type: string
+                    enum:
+                      - not-set-up
+                      - pending
+                      - active
+                      - stopped
                   alerts:
                     type: array
                     items:
@@ -13420,6 +13397,7 @@ paths:
                 required:
                   - currentBill
                   - paymentMethod
+                  - pixAutomatic
                   - alerts
                 additionalProperties: false
         "401":
@@ -23424,6 +23402,7 @@ paths:
                                           shiftId:
                                             type: string
                                           volunteerId:
+                                            nullable: true
                                             type: string
                                           roleId:
                                             type: string
@@ -23727,6 +23706,7 @@ paths:
                         assignmentId:
                           type: string
                         actorId:
+                          nullable: true
                           type: string
                         action:
                           type: string
@@ -24949,6 +24929,7 @@ paths:
                       shiftId:
                         type: string
                       volunteerId:
+                        nullable: true
                         type: string
                       roleId:
                         type: string
@@ -25336,6 +25317,7 @@ paths:
                   shiftId:
                     type: string
                   volunteerId:
+                    nullable: true
                     type: string
                   roleId:
                     type: string
@@ -25533,6 +25515,7 @@ paths:
                   shiftId:
                     type: string
                   volunteerId:
+                    nullable: true
                     type: string
                   roleId:
                     type: string
@@ -26130,6 +26113,10 @@ paths:
                                                               type: string
                                                             role:
                                                               type: string
+                                                            deletedAccount:
+                                                              type: boolean
+                                                              enum:
+                                                                - true
                                                           required:
                                                             - name
                                                             - role
@@ -26226,6 +26213,10 @@ paths:
                                                   type: string
                                                 role:
                                                   type: string
+                                                deletedAccount:
+                                                  type: boolean
+                                                  enum:
+                                                    - true
                                               required:
                                                 - name
                                                 - role
@@ -27689,6 +27680,7 @@ paths:
                                 churchTimezone:
                                   type: string
                                 inviterName:
+                                  nullable: true
                                   type: string
                                 ministryAccessLevel:
                                   type: string
@@ -29451,6 +29443,10 @@ paths:
                                     churchTimezone:
                                       type: string
                                       minLength: 1
+                                    reason:
+                                      type: string
+                                      enum:
+                                        - automatic
                                     audience:
                                       type: string
                                       enum:
@@ -29479,6 +29475,10 @@ paths:
                                     churchTimezone:
                                       type: string
                                       minLength: 1
+                                    reason:
+                                      type: string
+                                      enum:
+                                        - automatic
                                     audience:
                                       type: string
                                       enum:
@@ -29837,120 +29837,6 @@ paths:
                             kind:
                               type: string
                               enum:
-                                - module_data_deletion_soon
-                            category:
-                              type: string
-                              enum:
-                                - schedules
-                                - availability
-                                - swaps
-                                - ministries
-                                - events
-                                - church
-                                - billing
-                            data:
-                              type: object
-                              properties:
-                                module:
-                                  type: string
-                                  minLength: 1
-                                offSince:
-                                  type: string
-                                  format: date-time
-                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                                deletionOn:
-                                  type: string
-                                  format: date
-                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                                hasOverdueBill:
-                                  type: boolean
-                              required:
-                                - module
-                                - offSince
-                                - deletionOn
-                                - hasOverdueBill
-                              additionalProperties: false
-                            createdAt:
-                              type: string
-                              format: date-time
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                            readAt:
-                              type: string
-                              format: date-time
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                          required:
-                            - id
-                            - kind
-                            - category
-                            - data
-                            - createdAt
-                          additionalProperties: false
-                        - type: object
-                          properties:
-                            id:
-                              type: string
-                              format: uuid
-                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                            kind:
-                              type: string
-                              enum:
-                                - module_data_deletion_week
-                            category:
-                              type: string
-                              enum:
-                                - schedules
-                                - availability
-                                - swaps
-                                - ministries
-                                - events
-                                - church
-                                - billing
-                            data:
-                              type: object
-                              properties:
-                                module:
-                                  type: string
-                                  minLength: 1
-                                offSince:
-                                  type: string
-                                  format: date-time
-                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                                deletionOn:
-                                  type: string
-                                  format: date
-                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                                hasOverdueBill:
-                                  type: boolean
-                              required:
-                                - module
-                                - offSince
-                                - deletionOn
-                                - hasOverdueBill
-                              additionalProperties: false
-                            createdAt:
-                              type: string
-                              format: date-time
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                            readAt:
-                              type: string
-                              format: date-time
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                          required:
-                            - id
-                            - kind
-                            - category
-                            - data
-                            - createdAt
-                          additionalProperties: false
-                        - type: object
-                          properties:
-                            id:
-                              type: string
-                              format: uuid
-                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                            kind:
-                              type: string
-                              enum:
                                 - bill_issued
                             category:
                               type: string
@@ -30259,6 +30145,302 @@ paths:
                                     - pix-automatic
                               required:
                                 - method
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - bill_overdue
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                billId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                month:
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                amountCentavos:
+                                  type: integer
+                                  minimum: 0
+                                  exclusiveMinimum: true
+                                  maximum: 9007199254740991
+                                nothingToLock:
+                                  type: boolean
+                                hasPayer:
+                                  type: boolean
+                                dueOn:
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                stage:
+                                  type: string
+                                  enum:
+                                    - first
+                                    - reminder
+                                    - last
+                                lockOn:
+                                  nullable: true
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              required:
+                                - billId
+                                - month
+                                - amountCentavos
+                                - nothingToLock
+                                - hasPayer
+                                - dueOn
+                                - stage
+                                - lockOn
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - bill_reopened
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                billId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                month:
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                amountCentavos:
+                                  type: integer
+                                  minimum: 0
+                                  exclusiveMinimum: true
+                                  maximum: 9007199254740991
+                                nothingToLock:
+                                  type: boolean
+                                hasPayer:
+                                  type: boolean
+                              required:
+                                - billId
+                                - month
+                                - amountCentavos
+                                - nothingToLock
+                                - hasPayer
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - debt_still_owed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                month:
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                amountCentavos:
+                                  type: integer
+                                  minimum: 0
+                                  exclusiveMinimum: true
+                                  maximum: 9007199254740991
+                                hasPayer:
+                                  type: boolean
+                              required:
+                                - month
+                                - amountCentavos
+                                - hasPayer
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - billing_lock_applied
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                audience:
+                                  type: string
+                                  enum:
+                                    - billing
+                                    - manager
+                                lockedAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                churchTimezone:
+                                  type: string
+                                  minLength: 1
+                              required:
+                                - audience
+                                - lockedAt
+                                - churchTimezone
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - billing_unlocked
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                unlockedAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              required:
+                                - unlockedAt
                               additionalProperties: false
                             createdAt:
                               type: string
@@ -30900,8 +31082,10 @@ paths:
                           type: object
                           properties:
                             id:
+                              nullable: true
                               type: string
                             name:
+                              nullable: true
                               type: string
                           required:
                             - id
@@ -30935,8 +31119,10 @@ paths:
                               type: object
                               properties:
                                 id:
+                                  nullable: true
                                   type: string
                                 name:
+                                  nullable: true
                                   type: string
                               required:
                                 - id
@@ -31252,8 +31438,10 @@ paths:
                     type: object
                     properties:
                       id:
+                        nullable: true
                         type: string
                       name:
+                        nullable: true
                         type: string
                     required:
                       - id
@@ -31289,8 +31477,10 @@ paths:
                         type: object
                         properties:
                           id:
+                            nullable: true
                             type: string
                           name:
+                            nullable: true
                             type: string
                         required:
                           - id
@@ -35183,6 +35373,7 @@ paths:
                               items:
                                 type: string
                             inviterName:
+                              nullable: true
                               type: string
                             expiresAt:
                               type: string
@@ -35226,6 +35417,7 @@ paths:
                       churchTimeZone:
                         type: string
                       inviterName:
+                        nullable: true
                         type: string
                       ministryName:
                         type: string
@@ -36081,6 +36273,340 @@ paths:
                       - error
                       - message
                     additionalProperties: {}
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "429":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - RATE_LIMITED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+  /api/v1/account/deletion:
+    get:
+      operationId: getAccountDeletion
+      summary: Read what deleting my account does
+      tags:
+        - account
+      description: "What deleting the caller's account would do in each of their
+        Churches, and what stops it now: a Church they own, the Platform
+        Operator's account, or a Module's refusal."
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  refusals:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        module:
+                          type: string
+                        reason:
+                          type: string
+                        churchId:
+                          nullable: true
+                          type: string
+                        churchName:
+                          nullable: true
+                          type: string
+                      required:
+                        - module
+                        - reason
+                        - churchId
+                        - churchName
+                      additionalProperties: false
+                  churches:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        churchId:
+                          type: string
+                        churchName:
+                          type: string
+                        timezone:
+                          type: string
+                        endedMinistries:
+                          type: array
+                          items:
+                            type: string
+                        leaderlessMinistries:
+                          type: array
+                          items:
+                            type: string
+                        withdrawnAssignments:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              assignmentId:
+                                type: string
+                              eventName:
+                                type: string
+                              shiftStart:
+                                type: string
+                                format: date-time
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              roleName:
+                                type: string
+                            required:
+                              - assignmentId
+                              - eventName
+                              - shiftStart
+                              - roleName
+                            additionalProperties: false
+                      required:
+                        - churchId
+                        - churchName
+                        - timezone
+                        - endedMinistries
+                        - leaderlessMinistries
+                        - withdrawnAssignments
+                      additionalProperties: false
+                  privacyEmail:
+                    type: string
+                required:
+                  - refusals
+                  - churches
+                  - privacyEmail
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - UNAUTHORIZED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+    post:
+      operationId: deleteAccount
+      summary: Delete my account
+      tags:
+        - account
+      description: Deletes the caller's account after checking their password.
+        Refused, naming the Churches, while they own one.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                password:
+                  type: string
+                  minLength: 8
+              required:
+                - password
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                oneOf:
+                  - type: object
+                    properties:
+                      kind:
+                        type: string
+                        enum:
+                          - deleted
+                    required:
+                      - kind
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      kind:
+                        type: string
+                        enum:
+                          - password-mismatch
+                    required:
+                      - kind
+                    additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - UNAUTHORIZED
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - FORBIDDEN
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACCOUNT_DELETION_REFUSED
+                      message:
+                        type: string
+                      refusals:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            module:
+                              type: string
+                            reason:
+                              type: string
+                            churchId:
+                              nullable: true
+                              type: string
+                            churchName:
+                              nullable: true
+                              type: string
+                          required:
+                            - module
+                            - reason
+                            - churchId
+                            - churchName
+                          additionalProperties: false
+                    required:
+                      - error
+                      - message
+                      - refusals
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACCOUNT_DELETION_TRY_AGAIN
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
         "422":
           description: Default Response
           content:
@@ -37105,6 +37631,7 @@ paths:
                                 churchTimezone:
                                   type: string
                                 inviterName:
+                                  nullable: true
                                   type: string
                                 ministryAccessLevel:
                                   type: string
@@ -38867,6 +39394,10 @@ paths:
                                     churchTimezone:
                                       type: string
                                       minLength: 1
+                                    reason:
+                                      type: string
+                                      enum:
+                                        - automatic
                                     audience:
                                       type: string
                                       enum:
@@ -38895,6 +39426,10 @@ paths:
                                     churchTimezone:
                                       type: string
                                       minLength: 1
+                                    reason:
+                                      type: string
+                                      enum:
+                                        - automatic
                                     audience:
                                       type: string
                                       enum:
@@ -39253,120 +39788,6 @@ paths:
                             kind:
                               type: string
                               enum:
-                                - module_data_deletion_soon
-                            category:
-                              type: string
-                              enum:
-                                - schedules
-                                - availability
-                                - swaps
-                                - ministries
-                                - events
-                                - church
-                                - billing
-                            data:
-                              type: object
-                              properties:
-                                module:
-                                  type: string
-                                  minLength: 1
-                                offSince:
-                                  type: string
-                                  format: date-time
-                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                                deletionOn:
-                                  type: string
-                                  format: date
-                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                                hasOverdueBill:
-                                  type: boolean
-                              required:
-                                - module
-                                - offSince
-                                - deletionOn
-                                - hasOverdueBill
-                              additionalProperties: false
-                            createdAt:
-                              type: string
-                              format: date-time
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                            readAt:
-                              type: string
-                              format: date-time
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                          required:
-                            - id
-                            - kind
-                            - category
-                            - data
-                            - createdAt
-                          additionalProperties: false
-                        - type: object
-                          properties:
-                            id:
-                              type: string
-                              format: uuid
-                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                            kind:
-                              type: string
-                              enum:
-                                - module_data_deletion_week
-                            category:
-                              type: string
-                              enum:
-                                - schedules
-                                - availability
-                                - swaps
-                                - ministries
-                                - events
-                                - church
-                                - billing
-                            data:
-                              type: object
-                              properties:
-                                module:
-                                  type: string
-                                  minLength: 1
-                                offSince:
-                                  type: string
-                                  format: date-time
-                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                                deletionOn:
-                                  type: string
-                                  format: date
-                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
-                                hasOverdueBill:
-                                  type: boolean
-                              required:
-                                - module
-                                - offSince
-                                - deletionOn
-                                - hasOverdueBill
-                              additionalProperties: false
-                            createdAt:
-                              type: string
-                              format: date-time
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                            readAt:
-                              type: string
-                              format: date-time
-                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                          required:
-                            - id
-                            - kind
-                            - category
-                            - data
-                            - createdAt
-                          additionalProperties: false
-                        - type: object
-                          properties:
-                            id:
-                              type: string
-                              format: uuid
-                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
-                            kind:
-                              type: string
-                              enum:
                                 - bill_issued
                             category:
                               type: string
@@ -39691,6 +40112,302 @@ paths:
                             - data
                             - createdAt
                           additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - bill_overdue
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                billId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                month:
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                amountCentavos:
+                                  type: integer
+                                  minimum: 0
+                                  exclusiveMinimum: true
+                                  maximum: 9007199254740991
+                                nothingToLock:
+                                  type: boolean
+                                hasPayer:
+                                  type: boolean
+                                dueOn:
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                stage:
+                                  type: string
+                                  enum:
+                                    - first
+                                    - reminder
+                                    - last
+                                lockOn:
+                                  nullable: true
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              required:
+                                - billId
+                                - month
+                                - amountCentavos
+                                - nothingToLock
+                                - hasPayer
+                                - dueOn
+                                - stage
+                                - lockOn
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - bill_reopened
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                billId:
+                                  type: string
+                                  format: uuid
+                                  pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                                month:
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                amountCentavos:
+                                  type: integer
+                                  minimum: 0
+                                  exclusiveMinimum: true
+                                  maximum: 9007199254740991
+                                nothingToLock:
+                                  type: boolean
+                                hasPayer:
+                                  type: boolean
+                              required:
+                                - billId
+                                - month
+                                - amountCentavos
+                                - nothingToLock
+                                - hasPayer
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - debt_still_owed
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                month:
+                                  type: string
+                                  format: date
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                amountCentavos:
+                                  type: integer
+                                  minimum: 0
+                                  exclusiveMinimum: true
+                                  maximum: 9007199254740991
+                                hasPayer:
+                                  type: boolean
+                              required:
+                                - month
+                                - amountCentavos
+                                - hasPayer
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - billing_lock_applied
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                audience:
+                                  type: string
+                                  enum:
+                                    - billing
+                                    - manager
+                                lockedAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                                churchTimezone:
+                                  type: string
+                                  minLength: 1
+                              required:
+                                - audience
+                                - lockedAt
+                                - churchTimezone
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            id:
+                              type: string
+                              format: uuid
+                              pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                            kind:
+                              type: string
+                              enum:
+                                - billing_unlocked
+                            category:
+                              type: string
+                              enum:
+                                - schedules
+                                - availability
+                                - swaps
+                                - ministries
+                                - events
+                                - church
+                                - billing
+                            data:
+                              type: object
+                              properties:
+                                unlockedAt:
+                                  type: string
+                                  format: date-time
+                                  pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                              required:
+                                - unlockedAt
+                              additionalProperties: false
+                            createdAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                            readAt:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - id
+                            - kind
+                            - category
+                            - data
+                            - createdAt
+                          additionalProperties: false
                   defaultMinistryId:
                     type: string
                   ministryOptions:
@@ -39949,6 +40666,7 @@ paths:
                             type: object
                             properties:
                               name:
+                                nullable: true
                                 type: string
                               isYou:
                                 type: boolean
@@ -40277,6 +40995,7 @@ paths:
                               cancelled:
                                 type: boolean
                               volunteerDisplayName:
+                                nullable: true
                                 type: string
                               isYou:
                                 type: boolean
@@ -41987,6 +42706,7 @@ paths:
                               assignmentId:
                                 type: string
                               volunteerName:
+                                nullable: true
                                 type: string
                               eventTitle:
                                 type: string
@@ -42017,6 +42737,7 @@ paths:
                                 type: object
                                 properties:
                                   name:
+                                    nullable: true
                                     type: string
                                   isMine:
                                     type: boolean
@@ -42253,8 +42974,10 @@ paths:
                     format: date-time
                     pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
                   coveredBy:
+                    nullable: true
                     type: string
                   resolvedBy:
+                    nullable: true
                     type: string
                   resolvedAt:
                     type: string

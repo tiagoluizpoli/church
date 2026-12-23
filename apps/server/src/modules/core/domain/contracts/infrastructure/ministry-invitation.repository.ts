@@ -262,8 +262,8 @@ export interface MinistryInvitationContext {
   churchTimeZone: string;
   ministryName: string;
   roleNames: string[];
-  /** Who sent it. */
-  inviterName: string;
+  /** Who sent it; null once they deleted their account (spec #1545). */
+  inviterName: string | null;
   /** Null until it is accepted. */
   acceptedAt: Date | null;
 }

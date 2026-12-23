@@ -153,6 +153,58 @@ export interface PaymentMethodOnFileEmail extends BillingEmailBase {
   method: 'pix-automatic';
 }
 
+/** What the Grace Period's emails say of the Bill (spec #1552, section 11). */
+interface GraceBillEmailBase extends BillingMoneyEmailBase {
+  month: CalendarDay;
+  /** No paid Module is on: no Lock is threatened. */
+  nothingToLock: boolean;
+  /** False without a payer: it asks for the Dados de cobrança. */
+  hasPayer: boolean;
+  /** Faturamento for the Owner and Finance; null for the Billing Profile's email. */
+  actionUrl: string | null;
+}
+
+/** A Bill is overdue: the first notice, the reminder or the last notice. */
+export interface BillOverdueEmail extends GraceBillEmailBase {
+  kind: 'billing.bill-overdue';
+  dueOn: CalendarDay;
+  stage: 'first' | 'reminder' | 'last';
+  /** The Lock date the last notice names; null otherwise. */
+  lockOn: CalendarDay | null;
+}
+
+/** A refund or a lost chargeback made a paid Bill unpaid again. */
+export interface BillReopenedEmail extends GraceBillEmailBase {
+  kind: 'billing.bill-reopened';
+}
+
+/** The 1st's reminder: the Church still owes, with no paid Module on. */
+export interface DebtStillOwedEmail extends BillingMoneyEmailBase {
+  kind: 'billing.debt-still-owed';
+  /** False without a payer: it asks for the Dados de cobrança. */
+  hasPayer: boolean;
+  actionUrl: string;
+}
+
+/** The Billing Lock applied: the paid Modules are read-only until the Bills are paid. */
+export interface BillingLockAppliedEmail extends BillingEmailBase {
+  kind: 'billing.lock-applied';
+  lockedAt: Instant;
+  churchTimezone: string;
+  actionUrl: string;
+}
+
+/** A locked paid Module was turned off at the month's start. */
+export interface ModuleTurnedOffAutomaticallyEmail extends BillingEmailBase {
+  kind: 'billing.module-turned-off-automatically';
+  module: string;
+  appliedAt: Instant;
+  churchTimezone: string;
+  /** Whole reais a month it no longer charges; null with no price in effect. */
+  priceReais: number | null;
+  actionUrl: string;
+}
+
 export type BillingEmailPayload =
   | TrialEndingEmail
   | ModuleDataDeletionEmail
@@ -165,4 +217,9 @@ export type BillingEmailPayload =
   | PaymentAttemptFailedEmail
   | PixAutomaticUnavailableEmail
   | PaymentMethodStoppedEmail
-  | PaymentMethodOnFileEmail;
+  | PaymentMethodOnFileEmail
+  | BillOverdueEmail
+  | BillReopenedEmail
+  | DebtStillOwedEmail
+  | BillingLockAppliedEmail
+  | ModuleTurnedOffAutomaticallyEmail;

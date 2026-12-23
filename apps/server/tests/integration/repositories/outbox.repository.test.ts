@@ -77,6 +77,7 @@ describe('DrizzleOutboxRepository', () => {
     await unitOfWork.run((tx) =>
       outboxRepository.markSent({
         id: claimed.id,
+        claimToken: claimed.claimToken,
         providerMessageId: 'provider-123',
         sentAt: new Date(),
         tx,
@@ -110,6 +111,7 @@ describe('DrizzleOutboxRepository', () => {
     await unitOfWork.run((tx) =>
       outboxRepository.markFailed({
         id: claimed.id,
+        claimToken: claimed.claimToken,
         lastError: 'timeout',
         attempts: claimed.attempts + 1,
         status: 'pending',
@@ -156,6 +158,7 @@ describe('DrizzleOutboxRepository', () => {
     await unitOfWork.run((tx) =>
       outboxRepository.markFailed({
         id: claimed.id,
+        claimToken: claimed.claimToken,
         lastError: 'invalid recipient',
         attempts: claimed.attempts + 1,
         status: 'failed',
@@ -256,6 +259,7 @@ describe('DrizzleMinistryInvitationRepository.findLatestStatusForMinistryInvitat
     await unitOfWork.run((tx) =>
       outboxRepository.markSent({
         id: claimed.id,
+        claimToken: claimed.claimToken,
         providerMessageId: 'provider-123',
         sentAt: new Date(),
         tx,
@@ -285,6 +289,7 @@ describe('DrizzleMinistryInvitationRepository.findLatestStatusForMinistryInvitat
     await unitOfWork.run((tx) =>
       outboxRepository.markSent({
         id: claimed.id,
+        claimToken: claimed.claimToken,
         providerMessageId: 'provider-123',
         sentAt: new Date(),
         tx,

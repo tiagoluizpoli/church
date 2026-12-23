@@ -33,7 +33,12 @@ describe('notification kinds', () => {
       'availability_opened',
       'availability_reminder',
       'bill_issued',
+      'bill_overdue',
+      'bill_reopened',
+      'billing_lock_applied',
+      'billing_unlocked',
       'cycle_ready_to_prepare',
+      'debt_still_owed',
       'event_cancelled',
       'event_changed',
       'member_range_approaching',
@@ -139,6 +144,20 @@ describe('inbox data stored before a field existed (owner decided in #1537)', ()
   });
 });
 
+describe('inbox data naming a Person who deleted their account (spec #1545)', () => {
+  it('keeps an invitation whose sender deleted their account, unnamed', () => {
+    const { data } = notificationKindCases.ministry_invitation.payload;
+    const unnamed = { ...data, inviterName: null };
+
+    const parsed = notificationKindDataSchemas.ministry_invitation.safeParse(
+      JSON.parse(JSON.stringify(unnamed)),
+    );
+
+    expect(parsed.success).toBe(true);
+    expect(parsed.data?.inviterName).toBeNull();
+  });
+});
+
 describe('category and Ministry ids on every inbox kind (type-checked)', () => {
   it('refuses a kind left without a category', () => {
     const { event_cancelled: _cancelled, ...withoutCancelled } =
@@ -174,7 +193,7 @@ describe('the API order the composition root writes out', () => {
     );
   });
 
-  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing fourteen', () => {
+  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing nineteen', () => {
     const [invitation, ...rest] = NOTIFICATION_KIND_OPTIONS;
 
     expect(invitation).toBe('ministry_invitation');
@@ -200,6 +219,11 @@ describe('the API order the composition root writes out', () => {
       'pix_automatic_unavailable',
       'payment_method_stopped',
       'payment_method_on_file',
+      'bill_overdue',
+      'bill_reopened',
+      'debt_still_owed',
+      'billing_lock_applied',
+      'billing_unlocked',
     ]);
   });
 
@@ -252,5 +276,44 @@ describe('the turn-off bell as queued (spec #1550, section 8)', () => {
           .success,
       ).toBe(false);
     }
+  });
+});
+
+describe('the automatic turn-off and the Lock as queued (spec #1552)', () => {
+  const queued = {
+    module: 'scheduling',
+    appliedAt: '2027-02-01T04:30:00.000Z',
+    churchTimezone: 'America/Sao_Paulo',
+    churchLogoUrl: null,
+    churchAccent: null,
+  };
+
+  it('keeps an automatic turn-off’s reason, and leaves a requested one without', () => {
+    const schema = billingNotificationRequestDataSchemas.module_turned_off;
+    const automatic = { ...queued, audience: 'manager', reason: 'automatic' };
+
+    expect(schema.parse(automatic)).toMatchObject({ reason: 'automatic' });
+    expect(schema.parse({ ...queued, audience: 'manager' })).not.toHaveProperty(
+      'reason',
+    );
+    expect(
+      schema.safeParse({ ...queued, audience: 'manager', reason: 'requested' })
+        .success,
+    ).toBe(false);
+  });
+
+  it('refuses a Lock bell for nobody in particular', () => {
+    const schema = billingNotificationRequestDataSchemas.billing_lock_applied;
+    const lock = {
+      lockedAt: '2027-01-25T03:00:00.000Z',
+      churchTimezone: 'America/Sao_Paulo',
+      churchLogoUrl: null,
+      churchAccent: null,
+    };
+
+    expect(schema.safeParse({ ...lock, audience: 'billing' }).success).toBe(
+      true,
+    );
+    expect(schema.safeParse(lock).success).toBe(false);
   });
 });

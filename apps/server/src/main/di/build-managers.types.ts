@@ -15,6 +15,9 @@ export type Managers = Pick<
   | 'invitationVerificationCodeManager'
   | 'redemptionManager'
   | 'volunteerTransferManager'
+  | 'accountDeletionShares'
+  | 'accountDeletionManager'
+  | 'churchDeletionBilling'
   | 'outboxDrainer'
   | 'elapsedCycleResolver'
   | 'undoWindows'
@@ -53,6 +56,7 @@ export type Managers = Pick<
   | 'billingProfileManager'
   | 'billIssuer'
   | 'billingStanding'
+  | 'billSettler'
   | 'ownershipTransferManager'
   | 'ministryMembershipManager'
 >;

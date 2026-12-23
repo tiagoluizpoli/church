@@ -39,12 +39,6 @@ export interface BillingStandingView {
   nothingToLock: boolean;
 }
 
-export interface FactsOfInput {
-  bill: UnpaidDueBill;
-  /** The Church's: every instant is read as its day there. */
-  timeZone: string;
-}
-
 /** A Church's overdue Bills now; never empty. */
 export interface OverdueBillsNow {
   timeZone: string;

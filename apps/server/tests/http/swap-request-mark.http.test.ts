@@ -10,6 +10,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
@@ -93,6 +94,7 @@ function makeManager(database: typeof db = db) {
       schemas: schedulingNotificationRequestDataSchemas,
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
+      namedFields: notificationNamedFields,
     }),
     undoWindows: new UndoWindows({
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
@@ -105,6 +107,7 @@ function makeManager(database: typeof db = db) {
         schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db: database }),
+        namedFields: notificationNamedFields,
       }),
     }),
     authorityManager: new DbAuthorityManager({

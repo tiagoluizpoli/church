@@ -56,6 +56,7 @@ function createManager(
     repo: repo as never,
     roleRepository: roleRepository as never,
     ministryRepository: ministryRepository as never,
+    churchAccessRepository: { lockChurch: vi.fn() },
     authorityManager: authorityManager as never,
     unitOfWork: unitOfWork as never,
     notifications,

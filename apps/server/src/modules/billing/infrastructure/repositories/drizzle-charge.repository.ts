@@ -201,6 +201,19 @@ export class DrizzleChargeRepository implements ChargeRepository {
       });
   }
 
+  async findBillChurch({
+    billId,
+    tx,
+  }: LockBillInput): Promise<ChurchId | null> {
+    if (!UUID.safeParse(billId).success) return null;
+    // list-order: one Bill by primary key, no lock
+    const [row] = await getClient({ db: this.db, tx })
+      .select({ churchId: bill.churchId })
+      .from(bill)
+      .where(eq(bill.id, billId));
+    return row?.churchId ? ChurchId.from(row.churchId) : null;
+  }
+
   async lockBill({ billId, tx }: LockBillInput): Promise<LockedBill | null> {
     if (!UUID.safeParse(billId).success) return null;
     // list-order: a row lock by primary key

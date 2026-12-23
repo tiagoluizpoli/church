@@ -32,6 +32,7 @@ export class BillingProfileManager implements IBillingProfileManager {
     ChurchAccessRepository,
     'lockChurch'
   >;
+  private readonly billSettler: BillingProfileManagerDependencies['billSettler'];
   private readonly unitOfWork: UnitOfWork;
 
   constructor({
@@ -39,12 +40,14 @@ export class BillingProfileManager implements IBillingProfileManager {
     churchLegalDetailsRepository,
     billRepository,
     churchAccessRepository,
+    billSettler,
     unitOfWork,
   }: BillingProfileManagerDependencies) {
     this.billingProfileRepository = billingProfileRepository;
     this.churchLegalDetailsRepository = churchLegalDetailsRepository;
     this.billRepository = billRepository;
     this.churchAccessRepository = churchAccessRepository;
+    this.billSettler = billSettler;
     this.unitOfWork = unitOfWork;
   }
 
@@ -93,6 +96,8 @@ export class BillingProfileManager implements IBillingProfileManager {
         at,
         tx,
       });
+      // Asked after every change to the Church's Bills: does nothing while one is overdue.
+      await this.billSettler.settle({ churchId, tx });
     });
     return {
       kind: 'saved',

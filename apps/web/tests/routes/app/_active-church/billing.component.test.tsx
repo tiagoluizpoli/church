@@ -157,6 +157,8 @@ beforeEach(() => {
   billing = {
     currentBill: bill(),
     paymentMethod: 'pix-or-boleto-monthly',
+    // The deployment's setting is off: the server sends no state.
+    pixAutomatic: null,
     alerts: [],
   };
   pastPages = { '': { bills: [] } };
@@ -297,9 +299,10 @@ describe('Dados de cobrança', () => {
       ),
     ).toBeVisible();
     expect(within(region).getByText('Não informado')).toBeVisible();
-    expect(screen.getByRole('status', { name: ALERT })).toHaveTextContent(
-      m.billing_profile_alert_description(),
-    );
+    const alert = screen.getByRole('status', { name: ALERT });
+    expect(alert).toHaveTextContent(m.billing_profile_alert_description());
+    // Dados de cobrança is on this page: no link away from it.
+    expect(within(alert).queryByRole('link')).toBeNull();
   });
 
   it('asks for nothing while no paid Module is on', async () => {
@@ -565,11 +568,30 @@ describe('Fatura atual', () => {
       'Nada a pagar',
     );
     expect(region).toHaveTextContent(
-      'Nada a pagar: abaixo do valor mínimo de cobrança.',
+      'Abaixo do valor mínimo de cobrança: esta fatura não é cobrada.',
     );
+    // The state's name is one catalog entry, the badge's: an answer changes one string.
+    expect(within(region).getAllByText(/Nada a pagar/)).toHaveLength(1);
     expect(
       within(region).queryByRole('button', { name: 'Pagar agora' }),
     ).toBeNull();
+  });
+
+  it('gives a waived Bill its reason without naming the state twice', async () => {
+    billing = {
+      ...billing,
+      currentBill: bill({
+        standing: 'nothing-to-pay',
+        forgivenReason: 'waived',
+        totalCentavos: 9900,
+        canPay: false,
+      }),
+    };
+    open();
+
+    const region = await current();
+    expect(region).toHaveTextContent('Esta fatura foi dispensada.');
+    expect(within(region).getAllByText(/Nada a pagar/)).toHaveLength(1);
   });
 
   it('says there is no bill this month in one line', async () => {
@@ -810,12 +832,16 @@ describe('alerts, payment method and the next Bill', () => {
     expect(screen.queryByTestId('range-alert-crossed')).toBeNull();
   });
 
-  it('says how the Church pays', async () => {
+  it('says how the Church pays, and nothing of Pix Automático while its setting is off', async () => {
     open();
 
-    expect(await screen.findByTestId('payment-method')).toHaveTextContent(
-      'Forma de pagamentoPix ou boleto a cada mês: você paga cada fatura pelo Pix ou boleto até o dia 10.',
+    const panel = await screen.findByTestId('payment-method');
+    // Exactly #1790's panel: the title and one sentence, with no action.
+    expect(panel).toHaveTextContent(
+      /^Forma de pagamentoPix ou boleto a cada mês: você paga cada fatura pelo Pix ou boleto até o dia 10\.$/,
     );
+    expect(within(panel).queryByRole('button')).toBeNull();
+    expect(within(panel).queryByTestId('pix-automatic')).toBeNull();
   });
 
   it('shows the next Bill, which can still change until the 1st', async () => {
@@ -824,6 +850,298 @@ describe('alerts, payment method and the next Bill', () => {
     expect(
       await screen.findByRole('region', { name: 'Próxima fatura' }),
     ).toHaveTextContent('A faixa ainda pode mudar até o dia 1º.');
+  });
+});
+
+describe('Pix Automático, with its setting on', () => {
+  /** Pagar e ativar and Desativar requests; a refusal or failure set answers the next one. */
+  let starts: number;
+  let cancels: number;
+  let startRefusal: string | null;
+  /** While set, Pagar e ativar's request answers only once it settles. */
+  let startHeld: Promise<void> | null;
+  let cancelStatus: number;
+  const START = `${API}/billing/pix-automatic`;
+
+  beforeEach(() => {
+    starts = 0;
+    cancels = 0;
+    startRefusal = null;
+    startHeld = null;
+    cancelStatus = 204;
+    billing = { ...billing, pixAutomatic: 'not-set-up' };
+    mswServer.use(
+      http.post(START, async () => {
+        starts += 1;
+        await startHeld;
+        if (startRefusal) {
+          return HttpResponse.json(
+            { error: startRefusal, message: 'Recusado pelo servidor.' },
+            { status: 409 },
+          );
+        }
+        billing = { ...billing, pixAutomatic: 'pending' };
+        return HttpResponse.json({
+          billId: bill().id,
+          totalCentavos: 9900,
+          pix: {
+            copyPaste: 'PIX-AUTOMATICO-1793',
+            qrImagePngBase64: 'iVBORw0KGgo=',
+          },
+        });
+      }),
+      http.delete(START, () => {
+        cancels += 1;
+        if (cancelStatus !== 204) {
+          return HttpResponse.json(
+            { error: 'SERVICE_UNAVAILABLE', message: 'Fora do ar.' },
+            { status: cancelStatus },
+          );
+        }
+        billing = {
+          ...billing,
+          paymentMethod: 'pix-or-boleto-monthly',
+          pixAutomatic: 'not-set-up',
+        };
+        return new HttpResponse(null, { status: 204 });
+      }),
+    );
+  });
+
+  const option = () => screen.findByTestId('pix-automatic');
+  const START_LABEL = 'Pagar e ativar Pix Automático';
+
+  it.each([
+    {
+      state: 'not-set-up',
+      method: 'Pix ou boleto a cada mês',
+      badge: null,
+      detail: 'Você ativa ao pagar uma fatura pelo QR code',
+      start: true,
+      cancel: false,
+    },
+    {
+      state: 'pending',
+      method: 'Pix ou boleto a cada mês',
+      badge: 'Ainda não ativado',
+      detail: 'e o banco confirma a autorização',
+      start: true,
+      cancel: true,
+    },
+    {
+      state: 'active',
+      method: 'Pix Automático: o banco paga cada fatura no vencimento',
+      badge: 'Ativo',
+      detail: 'Para voltar ao Pix ou boleto, desative.',
+      start: false,
+      cancel: true,
+    },
+    {
+      state: 'stopped',
+      method: 'Pix ou boleto a cada mês',
+      badge: 'Parou de funcionar',
+      detail: 'O banco encerrou ou recusou a autorização.',
+      start: true,
+      cancel: false,
+    },
+  ] as const)('shows $state with its actions', async ({
+    state,
+    method,
+    badge,
+    detail,
+    start,
+    cancel,
+  }) => {
+    billing = {
+      ...billing,
+      paymentMethod:
+        state === 'active' ? 'pix-automatic' : 'pix-or-boleto-monthly',
+      pixAutomatic: state,
+    };
+    open();
+
+    const shown = await option();
+    expect(await screen.findByTestId('payment-method')).toHaveTextContent(
+      method,
+    );
+    expect(shown).toHaveTextContent(detail);
+    for (const label of ['Ainda não ativado', 'Ativo', 'Parou de funcionar']) {
+      if (label === badge) {
+        expect(within(shown).getByText(label)).toBeVisible();
+      } else {
+        expect(within(shown).queryByText(label)).toBeNull();
+      }
+    }
+    expect(
+      within(shown).queryByRole('button', { name: START_LABEL }) !== null,
+    ).toBe(start);
+    expect(
+      within(shown).queryByRole('button', { name: 'Desativar' }) !== null,
+    ).toBe(cancel);
+  });
+
+  it('offers no Pagar e ativar without a Bill that can be paid, saying when it is set up', async () => {
+    billing = { ...billing, currentBill: bill({ canPay: false }) };
+    open();
+
+    const shown = await option();
+    expect(shown).toHaveTextContent(
+      'Você ativa o Pix Automático ao pagar a próxima fatura.',
+    );
+    expect(within(shown).queryByRole('button')).toBeNull();
+  });
+
+  it('offers only Desativar on a pending one without a Bill that can be paid', async () => {
+    billing = {
+      ...billing,
+      currentBill: bill({ canPay: false }),
+      pixAutomatic: 'pending',
+    };
+    open();
+
+    const shown = await option();
+    expect(within(shown).getByText('Ainda não ativado')).toBeVisible();
+    expect(shown).not.toHaveTextContent('ao pagar a próxima fatura');
+    expect(
+      within(shown).queryByRole('button', { name: START_LABEL }),
+    ).toBeNull();
+    expect(
+      within(shown).getByRole('button', { name: 'Desativar' }),
+    ).toBeVisible();
+  });
+
+  it('opens the QR code of startPixAutomatic from Pagar e ativar, then reads Faturamento again', async () => {
+    const user = userEvent.setup();
+    open();
+    await user.click(
+      within(await option()).getByRole('button', { name: START_LABEL }),
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: START_LABEL });
+    expect(
+      await within(dialog).findByRole('img', { name: 'QR code do Pix' }),
+    ).toHaveAttribute('src', 'data:image/png;base64,iVBORw0KGgo=');
+    expect(within(dialog).getByTestId('pix-code')).toHaveTextContent(
+      'PIX-AUTOMATICO-1793',
+    );
+    expect(dialog).toHaveTextContent('R$ 99,00: pague pelo QR code');
+    expect(within(dialog).queryByTestId('boleto-line')).toBeNull();
+    expect(starts).toBe(1);
+
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(await screen.findByText('Ainda não ativado')).toBeVisible();
+    expect(starts).toBe(1);
+  });
+
+  it('reads Faturamento again when Pagar e ativar answers after its dialog was closed', async () => {
+    let answer = () => {};
+    startHeld = new Promise((resolve) => {
+      answer = resolve;
+    });
+    const user = userEvent.setup();
+    open();
+    await user.click(
+      within(await option()).getByRole('button', { name: START_LABEL }),
+    );
+    await screen.findByRole('dialog', { name: START_LABEL });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(starts).toBe(1);
+    expect(within(await option()).queryByText('Ainda não ativado')).toBeNull();
+
+    answer();
+
+    expect(await screen.findByText('Ainda não ativado')).toBeVisible();
+    expect(starts).toBe(1);
+  });
+
+  it("gives the server's sentence when Pagar e ativar is refused for good", async () => {
+    startRefusal = 'PIX_AUTOMATIC_ACTIVE';
+    const user = userEvent.setup();
+    open();
+    await user.click(
+      within(await option()).getByRole('button', { name: START_LABEL }),
+    );
+
+    const dialog = await screen.findByRole('dialog', { name: START_LABEL });
+    expect(
+      await within(dialog).findByTestId('pix-automatic-refused'),
+    ).toHaveTextContent('Recusado pelo servidor.');
+    expect(within(dialog).queryByRole('img')).toBeNull();
+  });
+
+  it('calls cancelPixAutomatic from Desativar after its confirmation, then reads Faturamento again', async () => {
+    billing = {
+      ...billing,
+      paymentMethod: 'pix-automatic',
+      pixAutomatic: 'active',
+    };
+    const user = userEvent.setup();
+    open();
+    await user.click(
+      within(await option()).getByRole('button', { name: 'Desativar' }),
+    );
+
+    const confirm = await screen.findByRole('alertdialog', {
+      name: 'Desativar o Pix Automático?',
+    });
+    expect(confirm).toHaveTextContent(
+      'A fatura em aberto, se houver, e as próximas voltam a ser pagas por você, por Pix ou boleto.',
+    );
+    expect(cancels).toBe(0);
+    await user.click(
+      within(confirm).getByRole('button', { name: 'Desativar' }),
+    );
+
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(cancels).toBe(1);
+    expect(await screen.findByText('Pix Automático desativado.')).toBeVisible();
+    expect(await screen.findByTestId('payment-method')).toHaveTextContent(
+      'Pix ou boleto a cada mês',
+    );
+    expect(within(await option()).queryByText('Ativo')).toBeNull();
+  });
+
+  it('keeps Pix Automático on when Manter is chosen, and says so when Desativar fails', async () => {
+    billing = { ...billing, pixAutomatic: 'pending' };
+    cancelStatus = 503;
+    const user = userEvent.setup();
+    open();
+    await user.click(
+      within(await option()).getByRole('button', { name: 'Desativar' }),
+    );
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: 'Manter',
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(cancels).toBe(0);
+
+    await user.click(
+      within(await option()).getByRole('button', { name: 'Desativar' }),
+    );
+    const confirm = await screen.findByRole('alertdialog');
+    await user.click(
+      within(confirm).getByRole('button', { name: 'Desativar' }),
+    );
+
+    expect(await within(confirm).findByRole('alert')).toHaveTextContent(
+      'Não foi possível desativar. Fora do ar.',
+    );
+    expect(cancels).toBe(1);
+
+    await user.click(within(confirm).getByRole('button', { name: 'Manter' }));
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    await user.click(
+      within(await option()).getByRole('button', { name: 'Desativar' }),
+    );
+    expect(
+      within(await screen.findByRole('alertdialog')).queryByRole('alert'),
+    ).toBeNull();
+    expect(cancels).toBe(1);
   });
 });
 

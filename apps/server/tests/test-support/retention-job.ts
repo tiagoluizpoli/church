@@ -1,4 +1,5 @@
 import { appConfig } from '@church/app-config';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { RETENTION_SHARES } from '@/main/di/retention-shares';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
@@ -37,13 +38,15 @@ export function buildRetentionJob({
     outboxRepository: new DrizzleOutboxRepository({ db }),
     churchIdentity: nullChurchIdentity,
     schemas: billingNotificationRequestDataSchemas,
+    namedFields: notificationNamedFields,
   });
   const billingAudienceRepository = new DrizzleBillingAudienceRepository({
     db,
   });
   const moduleTrialRepository = new DrizzleModuleTrialRepository({ db });
+  const churchModuleRepository = new DrizzleChurchModuleRepository({ db });
   return new RetainOffModuleDataJob({
-    churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+    churchModuleRepository,
     churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     platformSettingsRepository: new DrizzleRuntimeConfigurationRepository({
       db,
@@ -61,6 +64,7 @@ export function buildRetentionJob({
       notifications,
       billIssuer: buildBillIssuer({ switchableModules: ['scheduling'] }),
       billingStanding: buildBillingStanding(),
+      churchModuleRepository,
       config: appConfig,
     }),
     shares,

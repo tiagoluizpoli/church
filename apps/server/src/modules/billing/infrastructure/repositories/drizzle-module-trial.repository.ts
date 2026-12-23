@@ -1,6 +1,6 @@
 import { church, churchModule, moduleTrial } from '@church/db';
 import { fromDate, fromDateColumn, toDate, toDateColumn } from '@lunalabs/time';
-import { and, asc, between, eq, exists, sql } from 'drizzle-orm';
+import { and, asc, between, eq, exists, isNull, sql } from 'drizzle-orm';
 import type {
   ListModuleTrialsInput,
   ListTrialNoticeStatesInput,
@@ -62,6 +62,8 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
           eq(churchModule.churchId, moduleTrial.churchId),
           eq(churchModule.module, moduleTrial.module),
           eq(churchModule.isOn, true),
+          // A locked Module gets no line on the next Bill: no Trial-ending notice (#1552, O3).
+          isNull(churchModule.lockedSince),
         ),
       )
       .where(

@@ -10,6 +10,7 @@ import {
 } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import {
   CountMembersJob,
   MEMBER_COUNT_BATCH_SIZE,
@@ -54,6 +55,7 @@ const job = new CountMembersJob({
     outboxRepository: new DrizzleOutboxRepository({ db }),
     churchIdentity: nullChurchIdentity,
     schemas: billingNotificationRequestDataSchemas,
+    namedFields: notificationNamedFields,
   }),
   unitOfWork,
   policy: appConfig.billing,

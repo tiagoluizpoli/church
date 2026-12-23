@@ -32,6 +32,15 @@ export const appConfigSchema = z.object({
     maxAttempts: positiveInt,
   }),
   passwordReset: z.object({ ttlMs: positiveInt }),
+  /** Where a person writes about their data; the Account deletion screen and email name it. */
+  privacyEmail: z.email(),
+  /** The names an Account deletion leaves in the logs, kept for a year (spec #1545). */
+  logNames: z.object({
+    /** How often the `logs.clear-expired-names` timed job runs. */
+    clearIntervalMs: positiveInt,
+    /** How many entries of one log a statement clears; a run clears every batch. */
+    clearBatchSize: positiveInt,
+  }),
   /** Invitation links: limits follow the person, not the network (#1583). */
   redemptionRateLimit: z.object({
     /** Per invitation and action, or per account once signed in. */
@@ -139,6 +148,8 @@ export const appConfigSchema = z.object({
     cleanProviderIntervalMs: positiveInt,
     /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
     notifyBillsIssuedIntervalMs: positiveInt,
+    /** How often the `billing.apply-grace` timed job sends the Grace Period notices. */
+    applyGraceIntervalMs: positiveInt,
     /** Hours after issue with no charge before "Bill issued" goes without the link. */
     billIssuedFallbackHours: positiveInt,
     /**
@@ -265,6 +276,9 @@ export const appConfig = appConfigSchema.parse({
     maxAttempts: 5,
   },
   passwordReset: { ttlMs: HOUR_MS },
+  // shortcut: a placeholder address; the real one comes with the platform domain (#1371), before launch.
+  privacyEmail: 'privacidade@church.local',
+  logNames: { clearIntervalMs: DAY_MS, clearBatchSize: 500 },
   redemptionRateLimit: {
     perPerson: { windowMs: MINUTE_MS, maxRequests: 30 },
     perIp: { windowMs: MINUTE_MS, maxRequests: 1_000 },
@@ -314,6 +328,7 @@ export const appConfig = appConfigSchema.parse({
     reconcileReversalDays: 180,
     cleanProviderIntervalMs: MINUTE_MS,
     notifyBillsIssuedIntervalMs: MINUTE_MS,
+    applyGraceIntervalMs: MINUTE_MS,
     billIssuedFallbackHours: 6,
     pixAutomaticEnabled: false,
     pixAutomaticRetryDays: [1, 3, 6],

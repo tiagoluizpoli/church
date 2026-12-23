@@ -19,6 +19,7 @@ import { Route as TermsVersionRouteImport } from './routes/terms.$version'
 import { Route as AppSwitchChurchConfirmRouteImport } from './routes/app/switch-church-confirm'
 import { Route as AppSelectChurchRouteImport } from './routes/app/select-church'
 import { Route as AppNoAccessRouteImport } from './routes/app/no-access'
+import { Route as AppAccountRouteImport } from './routes/app/account'
 import { Route as AppActiveChurchRouteImport } from './routes/app/_active-church'
 import { Route as AppActiveChurchIndexRouteImport } from './routes/app/_active-church/index'
 import { Route as InvitationsChurchInvitationIdRouteImport } from './routes/invitations/church/$invitationId'
@@ -114,6 +115,11 @@ const AppSelectChurchRoute = AppSelectChurchRouteImport.update({
 const AppNoAccessRoute = AppNoAccessRouteImport.update({
   id: '/no-access',
   path: '/no-access',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAccountRoute = AppAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
   getParentRoute: () => AppRoute,
 } as any)
 const AppActiveChurchRoute = AppActiveChurchRouteImport.update({
@@ -397,6 +403,7 @@ export interface FileRoutesByFullPath {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/app/account': typeof AppAccountRoute
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
@@ -453,6 +460,7 @@ export interface FileRoutesByTo {
   '/forgot-password': typeof ForgotPasswordRoute
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/app/account': typeof AppAccountRoute
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
@@ -506,6 +514,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/reset-password': typeof ResetPasswordRoute
   '/app/_active-church': typeof AppActiveChurchRouteWithChildren
+  '/app/account': typeof AppAccountRoute
   '/app/no-access': typeof AppNoAccessRoute
   '/app/select-church': typeof AppSelectChurchRoute
   '/app/switch-church-confirm': typeof AppSwitchChurchConfirmRoute
@@ -565,6 +574,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/reset-password'
+    | '/app/account'
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
@@ -621,6 +631,7 @@ export interface FileRouteTypes {
     | '/forgot-password'
     | '/login'
     | '/reset-password'
+    | '/app/account'
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
@@ -673,6 +684,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/app/_active-church'
+    | '/app/account'
     | '/app/no-access'
     | '/app/select-church'
     | '/app/switch-church-confirm'
@@ -805,6 +817,13 @@ declare module '@tanstack/react-router' {
       path: '/no-access'
       fullPath: '/app/no-access'
       preLoaderRoute: typeof AppNoAccessRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/app/account': {
+      id: '/app/account'
+      path: '/account'
+      fullPath: '/app/account'
+      preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRoute
     }
     '/app/_active-church': {
@@ -1329,6 +1348,7 @@ const AppActiveChurchRouteWithChildren = AppActiveChurchRoute._addFileChildren(
 
 interface AppRouteChildren {
   AppActiveChurchRoute: typeof AppActiveChurchRouteWithChildren
+  AppAccountRoute: typeof AppAccountRoute
   AppNoAccessRoute: typeof AppNoAccessRoute
   AppSelectChurchRoute: typeof AppSelectChurchRoute
   AppSwitchChurchConfirmRoute: typeof AppSwitchChurchConfirmRoute
@@ -1338,6 +1358,7 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppActiveChurchRoute: AppActiveChurchRouteWithChildren,
+  AppAccountRoute: AppAccountRoute,
   AppNoAccessRoute: AppNoAccessRoute,
   AppSelectChurchRoute: AppSelectChurchRoute,
   AppSwitchChurchConfirmRoute: AppSwitchChurchConfirmRoute,

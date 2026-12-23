@@ -1,13 +1,7 @@
-import {
-  calendarDaysBetween,
-  compareCalendarDays,
-  now,
-  today,
-} from '@lunalabs/time';
+import { calendarDaysBetween, now, today } from '@lunalabs/time';
 import type {
   BillingStandingDependencies,
   BillingStandingView,
-  FactsOfInput,
   GetBillingStandingInput,
   HasOverdueBillInput,
   IBillingStanding,
@@ -25,26 +19,8 @@ import {
 import {
   graceTimelineStartOf,
   isOverdue,
+  unpaidBillFactsOf,
 } from '../domain/services/grace/overdue';
-import type { OverdueBillFacts } from '../domain/services/grace/overdue.types';
-
-/** A listed Bill as the overdue rule reads it, its instants made the Church's days. */
-function factsOf({ bill, timeZone }: FactsOfInput): OverdueBillFacts {
-  const { firstChargeAt, backToUnpaidAt, payerAttachedAt } = bill;
-  const attachedOn =
-    payerAttachedAt && today({ instant: payerAttachedAt, timeZone });
-  return {
-    status: 'unpaid',
-    hasChurch: true,
-    dueOn: bill.dueOn,
-    hadPayerOnDueDay:
-      bill.hasPayer &&
-      (attachedOn === null ||
-        compareCalendarDays({ left: attachedOn, right: bill.dueOn }) <= 0),
-    firstChargeOn: firstChargeAt && today({ instant: firstChargeAt, timeZone }),
-    reopenedOn: backToUnpaidAt && today({ instant: backToUnpaidAt, timeZone }),
-  };
-}
 
 /**
  * The overdue rule for one Church (spec #1552, sections 5 and 6): the
@@ -100,7 +76,10 @@ export class BillingStanding implements IBillingStanding {
     if (timeZone === null) return null;
     const churchToday = today({ instant: at, timeZone });
     const overdue = bills.filter((bill) =>
-      isOverdue({ bill: factsOf({ bill, timeZone }), today: churchToday }),
+      isOverdue({
+        bill: unpaidBillFactsOf({ bill, timeZone }),
+        today: churchToday,
+      }),
     );
     if (overdue.length === 0) return null;
     return { timeZone, today: churchToday, hasPaidModuleOn, bills: overdue };
@@ -112,7 +91,9 @@ export class BillingStanding implements IBillingStanding {
     graceDays,
   }: OverdueBillViewInput): OverdueBillView {
     const { timeZone, today: churchToday } = overdue;
-    const start = graceTimelineStartOf({ bill: factsOf({ bill, timeZone }) });
+    const start = graceTimelineStartOf({
+      bill: unpaidBillFactsOf({ bill, timeZone }),
+    });
     if (!start) {
       throw new Error(`Bill ${bill.billId} is listed overdue without a start.`);
     }

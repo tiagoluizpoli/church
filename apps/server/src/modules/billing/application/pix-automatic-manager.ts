@@ -19,12 +19,17 @@ import type {
   ProviderCustomerReference,
 } from '../domain/contracts/infrastructure/payment-provider';
 import type { PixAutomaticRepository } from '../domain/contracts/infrastructure/pix-automatic.repository';
+import { authorizationStoppedWorking } from '../domain/services/payment/pix-automatic-state';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
-/** How an ended authorization's notice names why it stopped. */
+/**
+ * How an ended authorization's notice names why it stopped. Our own
+ * `cancelled` is never told: it reads as revoked only to keep the map whole.
+ */
 const STOP_REASONS = {
   cancelled: 'revoked',
+  revoked: 'revoked',
   expired: 'expired',
   refused: 'refused',
 } as const;
@@ -243,9 +248,11 @@ export class PixAutomaticManager implements IPixAutomaticManager {
       });
       return;
     }
+    // The provider's cancel of one we still hold live is the payer's, at
+    // the bank: ours were stored `cancelled` already and stay as they ended.
     await this.endAuthorization({
       authorization: stored,
-      state: read.status,
+      state: read.status === 'cancelled' ? 'revoked' : read.status,
       tell: true,
     });
   }
@@ -253,9 +260,9 @@ export class PixAutomaticManager implements IPixAutomaticManager {
   /**
    * Ends ours, then gives each charge that went through it an ordinary one.
    * The Owner and Finance are told in the same transaction, the first time,
-   * only for one that had worked (active) or that the bank refused: a QR
-   * code nobody paid, expired or cancelled, is not news. Safe to run again:
-   * an ended authorization stays as it ended.
+   * only for one that stopped working (`authorizationStoppedWorking`, the
+   * rule Faturamento shows too): a QR code nobody paid is not news. Safe to
+   * run again: an ended authorization stays as it ended.
    */
   private async endAuthorization({
     authorization,
@@ -272,7 +279,10 @@ export class PixAutomaticManager implements IPixAutomaticManager {
           tx,
         },
       );
-      const isNews = endedFrom === 'active' || state === 'refused';
+      const isNews = authorizationStoppedWorking({
+        state,
+        wasActive: endedFrom === 'active',
+      });
       if (endedFrom === null || !tell || !isNews) return;
       const contacts = await this.billingAudienceRepository.listBillingContacts(
         { churchId, tx },

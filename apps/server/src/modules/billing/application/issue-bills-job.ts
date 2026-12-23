@@ -17,7 +17,9 @@ export const ISSUE_BILLS_BATCH_SIZE = 20;
  * settled under its lock, once. A run reads every batch, because a Church
  * whose price is missing stays due and must not hide those behind it; each
  * Church has its own transaction, and the run then fails with the first
- * error, so Timed work reports a failure that keeps coming back.
+ * error, so Timed work reports a failure that keeps coming back. A Module
+ * the Bill left out as locked is turned off automatically, in the same
+ * transaction (spec #1552, section 8).
  */
 export class IssueBillsJob implements TimedJob {
   readonly name = 'billing.issue-bills';
@@ -28,6 +30,7 @@ export class IssueBillsJob implements TimedJob {
     'lockChurch'
   >;
   private readonly billIssuer: IBillIssuer;
+  private readonly moduleLockCommands: IssueBillsJobDependencies['moduleLockCommands'];
   private readonly unitOfWork: UnitOfWork;
   private readonly issuesBills: boolean;
 
@@ -35,6 +38,7 @@ export class IssueBillsJob implements TimedJob {
     billRepository,
     churchAccessRepository,
     billIssuer,
+    moduleLockCommands,
     unitOfWork,
     issuesBills,
     policy,
@@ -42,6 +46,7 @@ export class IssueBillsJob implements TimedJob {
     this.billRepository = billRepository;
     this.churchAccessRepository = churchAccessRepository;
     this.billIssuer = billIssuer;
+    this.moduleLockCommands = moduleLockCommands;
     this.unitOfWork = unitOfWork;
     this.issuesBills = issuesBills;
     this.intervalMs = policy.issueBillsIntervalMs;
@@ -62,7 +67,21 @@ export class IssueBillsJob implements TimedJob {
         try {
           const outcome = await this.unitOfWork.run(async (tx) => {
             await this.churchAccessRepository.lockChurch({ churchId, tx });
-            return this.billIssuer.issueMissing({ churchId, at, tx });
+            const issued = await this.billIssuer.issueMissing({
+              churchId,
+              at,
+              tx,
+            });
+            // Every path that issues asks it: here, and Core's own issue-first question.
+            if (issued.kind === 'issued' && issued.lockedModules.length > 0) {
+              await this.moduleLockCommands.turnOffAutomatically({
+                churchId,
+                modules: issued.lockedModules,
+                at,
+                tx,
+              });
+            }
+            return issued;
           });
           if (outcome.kind === 'price-missing') failures.push(outcome.error);
         } catch (error) {

@@ -14,16 +14,19 @@ import {
   coreNotificationKindCategories,
   coreNotificationKindDataSchemas,
   coreNotificationMinistryIdReaders,
+  coreNotificationNamedFields,
   type InboxCategoryInput,
   type InboxDataInput,
   type InboxKindInput,
   type InboxKinds,
   type InboxPayloadInput,
 } from '@/modules/core/domain/notification-kinds';
+import type { NamedFieldsByKind } from '@/modules/core/domain/services/notifications/named-people.types';
 import {
   schedulingNotificationKindCategories,
   schedulingNotificationKindDataSchemas,
   schedulingNotificationMinistryIdReaders,
+  schedulingNotificationNamedFields,
 } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 
 const core = coreNotificationKindDataSchemas;
@@ -33,7 +36,7 @@ const billing = billingNotificationKindDataSchemas;
 /**
  * Every Module's inbox kinds, in the order the API publishes them: the
  * Ministry invitation, Scheduling's 11, Core's other three, Core's three
- * Ownership Transfer notices, then Billing's nine. A kind a
+ * Ownership Transfer notices, then Billing's seventeen. A kind a
  * Module registers but this order leaves out fails type-checking.
  */
 export const notificationKindDataSchemas = {
@@ -101,6 +104,16 @@ export const notificationKindDataSchemas = {
   payment_method_stopped: billing.payment_method_stopped,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_method_on_file: billing.payment_method_on_file,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: billing.bill_overdue,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: billing.bill_reopened,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: billing.debt_still_owed,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: billing.billing_lock_applied,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: billing.billing_unlocked,
 } as const satisfies Record<
   keyof typeof core | keyof typeof scheduling | keyof typeof billing,
   z.ZodType
@@ -130,6 +143,15 @@ export const notificationKindCategories: NotificationKindCategories = {
   ...coreNotificationKindCategories,
   ...schedulingNotificationKindCategories,
   ...billingNotificationKindCategories,
+};
+
+/**
+ * Which fields of each kind name a person, every Module's (spec #1545,
+ * section 8). Billing's kinds name nobody.
+ */
+export const notificationNamedFields: NamedFieldsByKind = {
+  ...coreNotificationNamedFields,
+  ...schedulingNotificationNamedFields,
 };
 
 export const notificationMinistryIdReaders: NotificationMinistryIdReaders = {

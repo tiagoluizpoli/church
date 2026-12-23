@@ -160,8 +160,9 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
       )
       .innerJoin(sector, eq(sector.id, shiftRequirement.sectorId))
       .innerJoin(role, eq(role.id, assignment.roleId))
-      .innerJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
-      .innerJoin(user, eq(user.id, volunteer.userId))
+      // Left: a place whose Person deleted their account keeps its request.
+      .leftJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
+      .leftJoin(user, eq(user.id, volunteer.userId))
       .leftJoin(looker, eq(looker.id, swapRequest.lookingBy))
       .where(
         and(
@@ -192,15 +193,15 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
       sectorName: facts.sectorName,
       startsAt: fromDate({ date: facts.startsAt }),
       endsAt: fromDate({ date: facts.endsAt }),
-      looking:
-        request.lookingBy && request.lookingSince && lookerName
-          ? {
-              userId: request.lookingBy as UserId,
-              name: lookerName,
-              since: fromDate({ date: request.lookingSince }),
-              shared: request.lookingShared,
-            }
-          : undefined,
+      // A mark whose leader deleted their account keeps its time without them.
+      looking: request.lookingSince
+        ? {
+            userId: request.lookingBy as UserId | null,
+            name: request.lookingBy ? lookerName : null,
+            since: fromDate({ date: request.lookingSince }),
+            shared: request.lookingShared,
+          }
+        : undefined,
       earlierKeptAt: earlierKeptAt
         ? fromDate({ date: earlierKeptAt })
         : undefined,
@@ -247,6 +248,15 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
       );
     if (!row) return null;
     const { request } = row;
+    // Every close but an expiry records who did it, and a cover its new
+    // Assignment: an empty link there is a Person who deleted their account.
+    const closerDeleted =
+      request.closedAt !== null &&
+      request.closedBy === null &&
+      request.status !== 'expired';
+    const replacementDeleted =
+      request.replacementVolunteerId === null &&
+      request.replacementAssignmentId !== null;
     return {
       id: request.id as SwapRequestId,
       status: request.status as SwapRequestStatus,
@@ -258,8 +268,9 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
         ? fromDate({ date: request.closedAt })
         : undefined,
       volunteerName: row.volunteerName,
-      replacementName: row.replacementName ?? undefined,
-      closedByName: row.closedByName ?? undefined,
+      replacementName:
+        row.replacementName ?? (replacementDeleted ? null : undefined),
+      closedByName: row.closedByName ?? (closerDeleted ? null : undefined),
       eventTitle: row.eventTitle,
       roleName: row.roleName,
       sectorName: row.sectorName,

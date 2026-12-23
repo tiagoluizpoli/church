@@ -182,6 +182,11 @@ export interface TurnOffAutomaticallyInput extends BillingCommandInput {
   modules: readonly string[];
 }
 
+export interface AskAutomaticTurnOffsInput extends TurnOffAutomaticallyInput {
+  /** The change's clearance: the issue-first question was asked. */
+  clearance: ModulesChangeClearance;
+}
+
 export interface MayChangeModulesInput extends ChurchModuleRequest {
   tx: TransactionContext;
 }

@@ -1,4 +1,4 @@
-import { shiftRequirement } from '@church/db';
+import { assignment, shiftRequirement } from '@church/db';
 import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -346,5 +346,89 @@ describe('DrizzleAssignmentRepository (extra coverage)', () => {
     });
 
     expect(scope.map(({ assignmentId }) => assignmentId)).toEqual([active?.id]);
+  });
+
+  it('keeps a place whose Person deleted their account in the move and cancellation scopes, unnamed', async () => {
+    const seed = await seedSchedulingPhase3Base();
+    const graph = await seedEventGraph(seed.churchAId, seed.ministryAId);
+    const repo = new DrizzleAssignmentRepository({ db: schedulingTestDb });
+    const shiftRow = await buildShift({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      start: fromDate({ date: graph.eventTimeBlock.startTime }),
+      end: fromDate({ date: graph.eventTimeBlock.endTime }),
+    });
+    const roleRow = await buildRole({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      name: 'Greeter',
+    });
+    const requirement = await seedRequirement({
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      shiftId: shiftRow.id,
+      roleId: roleRow.id,
+      peopleNeeded: 2,
+    });
+    const user = await buildUser({
+      db: schedulingTestDb,
+      id: 'user-deleted',
+      name: 'Deleted Later',
+      email: 'deleted-later@test.com',
+    });
+    const deleted = await buildVolunteer({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      userId: user.id,
+    });
+    const [, theirs] = await Promise.all(
+      [seed.adminVolunteerId, deleted.id].map((volunteerId) =>
+        buildAssignment({
+          db: schedulingTestDb,
+          churchId: seed.churchAId,
+          participationId: graph.participation.id,
+          shiftId: shiftRow.id,
+          shiftRequirementId: requirement.id,
+          volunteerId,
+          roleId: roleRow.id,
+          status: 'pending',
+        }),
+      ),
+    );
+    const scopeInput = {
+      churchId: ChurchId.from(seed.churchAId),
+      eventId: EventId.from(graph.event.id),
+    };
+    const moveBefore = await repo.listMoveScopeAssignments(scopeInput);
+    const cancelBefore =
+      await repo.listCancellationScopeAssignments(scopeInput);
+
+    await schedulingTestDb
+      .update(assignment)
+      .set({ volunteerId: null })
+      .where(eq(assignment.id, theirs?.id ?? ''));
+    const moveAfter = await repo.listMoveScopeAssignments(scopeInput);
+    const cancelAfter = await repo.listCancellationScopeAssignments(scopeInput);
+
+    // The same places in the same order; the deleted account's names nobody.
+    expect(moveBefore).toHaveLength(2);
+    expect(moveAfter).toEqual(
+      moveBefore.map((row) =>
+        row.assignmentId === theirs?.id
+          ? { ...row, volunteerId: null, volunteerName: null }
+          : row,
+      ),
+    );
+    expect(cancelBefore).toHaveLength(2);
+    expect(cancelAfter).toEqual(
+      cancelBefore.map((row) =>
+        row.assignmentId === theirs?.id
+          ? { ...row, volunteerId: null, userId: null }
+          : row,
+      ),
+    );
   });
 });

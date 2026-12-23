@@ -78,6 +78,12 @@ export interface ChurchBillSummary {
   hasPayer: boolean;
   /** It has a payable charge at the provider. */
   hasPayableCharge: boolean;
+  /** When a payer was given to it after issue; null when issued with one, or with none. */
+  payerAttachedAt: Instant | null;
+  /** When its first charge was created; null with none. */
+  firstChargeAt: Instant | null;
+  /** When we learnt the refund or lost chargeback that last reopened it. */
+  backToUnpaidAt: Instant | null;
   /** By first day, then Module, then id. */
   lines: ChurchBillLine[];
 }

@@ -2,6 +2,7 @@ import {
   addCalendarDays,
   type CalendarDay,
   compareCalendarDays,
+  today as dayOf,
 } from '@lunalabs/time';
 import {
   addBusinessDays,
@@ -11,7 +12,9 @@ import type {
   GraceTimelineStart,
   GraceTimelineStartInput,
   IsOverdueInput,
+  OverdueBillFacts,
   OverdueFromInput,
+  UnpaidBillFactsOfInput,
 } from './overdue.types';
 
 /**
@@ -77,4 +80,25 @@ export function isOverdue({ bill, today }: IsOverdueInput): boolean {
   if (!start) return false;
   const from = overdueFromOf({ start });
   return compareCalendarDays({ left: today, right: from }) >= 0;
+}
+
+/** A Church's unpaid Bill as the overdue rule reads it, its instants made the Church's days. */
+export function unpaidBillFactsOf({
+  bill,
+  timeZone,
+}: UnpaidBillFactsOfInput): OverdueBillFacts {
+  const { firstChargeAt, backToUnpaidAt, payerAttachedAt } = bill;
+  const attachedOn =
+    payerAttachedAt && dayOf({ instant: payerAttachedAt, timeZone });
+  return {
+    status: 'unpaid',
+    hasChurch: true,
+    dueOn: bill.dueOn,
+    hadPayerOnDueDay:
+      bill.hasPayer &&
+      (attachedOn === null ||
+        compareCalendarDays({ left: attachedOn, right: bill.dueOn }) <= 0),
+    firstChargeOn: firstChargeAt && dayOf({ instant: firstChargeAt, timeZone }),
+    reopenedOn: backToUnpaidAt && dayOf({ instant: backToUnpaidAt, timeZone }),
+  };
 }

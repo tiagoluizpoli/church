@@ -284,6 +284,29 @@ describe('prepareEmail — member Ministry Invitation (N1)', () => {
     expect(request.from).toBe('"Grace & <Truth>" <church@example.com>');
   });
 
+  it('names a sender who deleted their account as Conta excluída, in the locale', () => {
+    const payload = { ...memberInvitation, inviterName: null };
+    const offer = {
+      churchName: 'Grace & <Truth>',
+      ministryName: '<b>Worship</b>',
+    };
+    const pt = prepareEmail({ payload, from, locale: 'pt-BR', appName });
+    const en = prepareEmail({ payload, from, locale: 'en', appName });
+
+    expect(pt.request.text).toContain(
+      m.email_invitation_serve_body_inviter(
+        { ...offer, inviterName: 'Conta excluída' },
+        ptBR,
+      ),
+    );
+    expect(en.request.text).toContain(
+      m.email_invitation_serve_body_inviter(
+        { ...offer, inviterName: 'Deleted account' },
+        { locale: 'en' },
+      ),
+    );
+  });
+
   it('escapes interpolated facts once so they never become markup', () => {
     const { html } = prepare().request;
 
@@ -761,6 +784,42 @@ describe('prepareEmail — password reset (T3)', () => {
 
     expect(request.from).toBe('"Igreja <Fé> & \\"Paz\\"" <hi@church.test>');
     expect(request).not.toHaveProperty('replyTo');
+  });
+});
+
+describe('prepareEmail — account deleted', () => {
+  const ptBR = { locale: 'pt-BR' } as const;
+  const appName = 'Church';
+  const prepare = () =>
+    prepareEmail({
+      payload: {
+        kind: 'auth.account-deleted',
+        to: 'gone@example.com',
+        privacyEmail: 'privacidade@church.test',
+      },
+      from: 'Church <hi@church.test>',
+      locale: 'pt-BR',
+      appName,
+    });
+
+  it('says the account is gone, what stays, and where to write about the data', () => {
+    const { request } = prepare();
+    const email = 'gone@example.com';
+
+    expect(request.subject).toBe(
+      m.email_account_deleted_subject({ appName }, ptBR),
+    );
+    for (const fact of [
+      m.email_account_deleted_body({ email }, ptBR),
+      m.email_account_deleted_kept({}, ptBR),
+      m.email_account_deleted_privacy(
+        { privacyEmail: 'privacidade@church.test' },
+        ptBR,
+      ),
+      m.email_footer_account_deleted({ email, appName }, ptBR),
+    ]) {
+      expect(request.text).toContain(fact);
+    }
   });
 });
 

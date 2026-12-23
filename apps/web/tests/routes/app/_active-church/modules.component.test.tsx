@@ -1151,6 +1151,29 @@ describe('the next Bill', () => {
     expect(total(region)).toHaveTextContent('TotalNada a pagar');
   });
 
+  it('says a locked Module stays off the Bill while it is read-only', async () => {
+    caller = OWNER;
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, () =>
+        HttpResponse.json({
+          ...billFor({ changes: [] }),
+          lines: [],
+          notes: [{ module: 'scheduling', locked: true }],
+          totalCentavos: 0,
+        }),
+      ),
+    );
+    open();
+
+    const region = await panel();
+    expect(
+      await within(region).findByText(
+        'Escala de voluntários fica fora da fatura se ainda estiver só para leitura no dia 1º.',
+      ),
+    ).toBeVisible();
+    expect(total(region)).toHaveTextContent('TotalNada a pagar');
+  });
+
   it('is asked again once a save lands, as the Modules now stand', async () => {
     caller = OWNER;
     open();
@@ -1207,9 +1230,12 @@ describe('the missing billing details alert', () => {
     billingProfile = UNSAVED;
     open();
 
+    const alert = await screen.findByRole('status', { name: ALERT });
+    expect(alert).toHaveTextContent(m.billing_profile_alert_description());
+    // Módulos has no Dados de cobrança of its own: the alert links to Faturamento.
     expect(
-      await screen.findByRole('status', { name: ALERT }),
-    ).toHaveTextContent(m.billing_profile_alert_description());
+      within(alert).getByRole('link', { name: 'Abrir Faturamento' }),
+    ).toHaveAttribute('href', '/app/billing');
   });
 
   it('is not there for an Admin without bills, and nothing asks for the profile', async () => {

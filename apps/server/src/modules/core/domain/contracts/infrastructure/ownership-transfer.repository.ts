@@ -60,9 +60,10 @@ export interface FindOwnershipTransferNoticeInput {
 
 /** A transfer as its Notifications and emails tell it, read at delivery. */
 export interface OwnershipTransferNotice {
-  requestedById: UserId;
-  requesterName: string;
-  receiverName: string;
+  /** Each null once that person deleted their account (spec #1545). */
+  requestedById: UserId | null;
+  requesterName: string | null;
+  receiverName: string | null;
   /** Null once the receiver is no longer a Church Member. */
   receiverMemberId: string | null;
   effectiveAt: Instant;

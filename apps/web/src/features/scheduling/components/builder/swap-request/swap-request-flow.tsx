@@ -16,6 +16,7 @@ import type {
   SwapRequestFlowState,
   UseSwapRequestDraftInput,
 } from './swap-request-flow.types';
+import { DeletedAccountName } from '@/components/deleted-account-name';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import { useFormControlSize } from '@/components/ui/form-control-size';
@@ -39,7 +40,13 @@ import {
 } from '@/shared/utils/http-status';
 import { adminApi } from '@/utils/api-instances';
 
-export const firstName = (name: string) => name.split(' ')[0] ?? name;
+/** A null name: the Person deleted their account (spec #1545), read whole. */
+export const firstName = (name: string | null) =>
+  name === null ? m.person_deleted_account() : (name.split(' ')[0] ?? name);
+
+/** Who an undo toast says will be told: never a deleted account. */
+const toldOf = (names: (string | null)[]) =>
+  names.flatMap((name) => (name === null ? [] : [name]));
 
 /** "em 3 dias", "em 5 horas"; empty once the Shift has started. */
 export function useStartsIn(
@@ -105,7 +112,9 @@ export function Facts({ request }: SwapRequestFactsProps) {
   });
   return (
     <div>
-      <p className="font-semibold">{request.volunteerName}</p>
+      <p className="font-semibold">
+        {request.volunteerName ?? <DeletedAccountName />}
+      </p>
       <p className="text-muted-foreground">
         {m.swap_board_spot({
           sector: request.sectorName,
@@ -164,11 +173,14 @@ function LookingMark({ request }: SwapRequestProps) {
         : m.swap_board_mark_hint_mine({ name: first })
       : looking.shared
         ? m.swap_board_mark_hint_other_shared({
-            name: looking.name,
+            name: looking.name ?? m.person_deleted_account(),
             since,
             requester: first,
           })
-        : m.swap_board_mark_hint_other({ name: looking.name, since });
+        : m.swap_board_mark_hint_other({
+            name: looking.name ?? m.person_deleted_account(),
+            since,
+          });
   return (
     <div className="space-y-2 border-t pt-3">
       <div className="flex items-center justify-between gap-3">
@@ -263,7 +275,7 @@ function KeepStep({ flow }: SwapRequestFlowProps) {
     onSuccess: ({ undoKey, endsAt }) => {
       showUndoToast({
         message: m.swap_board_kept_toast({ name: first }),
-        recipients: [request.volunteerName],
+        recipients: toldOf([request.volunteerName]),
         endsAt,
         onUndo: () => void undo(undoKey),
       });
@@ -416,9 +428,11 @@ function ConfirmStep({ flow }: SwapRequestFlowProps) {
         message: replacement
           ? m.swap_board_covered_toast({ name: first, replacement })
           : m.swap_board_removed_toast({ name: first }),
-        recipients: pick
-          ? [request.volunteerName, pick.volunteerName]
-          : [request.volunteerName],
+        recipients: toldOf(
+          pick
+            ? [request.volunteerName, pick.volunteerName]
+            : [request.volunteerName],
+        ),
         endsAt,
         onUndo: () => void undo(undoKey),
       });

@@ -92,16 +92,19 @@ export class DbScheduleChangeReader implements IScheduleChangeReader {
         );
         if (!shift || !requirement)
           throw new NotFoundError('Assignment Shift or requirement not found');
+        const { volunteerId } = assignment;
+        // A Person who deleted their account is told nothing.
+        if (volunteerId === null) continue;
         const role = await this.roleRepository.getById({
           churchId: input.churchId,
           id: assignment.roleId,
           tx,
         });
-        const own = byVolunteer.get(assignment.volunteerId) ?? [];
+        const own = byVolunteer.get(volunteerId) ?? [];
         own.push(
           toAssignmentSnapshot({ assignment, event, shift, requirement, role }),
         );
-        byVolunteer.set(assignment.volunteerId, own);
+        byVolunteer.set(volunteerId, own);
       }
     }
     return byVolunteer;
@@ -385,25 +388,30 @@ export class DbScheduleChangeReader implements IScheduleChangeReader {
       requirements.map((requirement) => [requirement.id, requirement]),
     );
     const rolesById = new Map(roles.map((role) => [role.id, role]));
-    return assignments.map((assignment) => {
+    return assignments.flatMap((assignment) => {
+      const { volunteerId } = assignment;
+      // A Person who deleted their account is told of no change.
+      if (volunteerId === null) return [];
       const found = scheduled.get(assignment.participationId);
       if (!found) throw new NotFoundError('Schedule Event not found');
       const { participation, event } = found;
       const role = rolesById.get(assignment.roleId);
       if (!role) throw new NotFoundError('Assignment Role not found');
-      return {
-        participationId: participation.id,
-        volunteerId: assignment.volunteerId,
-        snapshot: toAssignmentSnapshot({
-          assignment,
-          event,
-          shift: assignment.shiftId && shiftsById.get(assignment.shiftId),
-          requirement:
-            assignment.shiftRequirementId &&
-            requirementsById.get(assignment.shiftRequirementId),
-          role,
-        }),
-      };
+      return [
+        {
+          participationId: participation.id,
+          volunteerId,
+          snapshot: toAssignmentSnapshot({
+            assignment,
+            event,
+            shift: assignment.shiftId && shiftsById.get(assignment.shiftId),
+            requirement:
+              assignment.shiftRequirementId &&
+              requirementsById.get(assignment.shiftRequirementId),
+            role,
+          }),
+        },
+      ];
     });
   }
 }

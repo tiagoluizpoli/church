@@ -13,6 +13,7 @@ import type { ResendThrottleState } from '../../services/invitations/resend-thro
 import type { IAuthorityManager } from './authority-manager';
 import type { ChurchIdentitySnapshotter } from './church-identity-snapshotter';
 import type { IChurchNotifications } from './church-notifications';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
@@ -174,6 +175,8 @@ export interface EnqueueMemberNotificationInput {
   churchId: ChurchId;
   userId: UserId;
   ministryInvitationId: string;
+  /** Who sent it, recorded as the one it names (spec #1545). */
+  inviterId: UserId | null;
   tx: TransactionContext;
 }
 
@@ -192,6 +195,8 @@ export interface DbMinistryInvitationManagerDependencies {
   repo: MinistryInvitationRepository;
   roleRepository: RoleRepository;
   ministryRepository: MinistryRepository;
+  /** Resend and revoke take the Church lock first, as Account deletion does. */
+  churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
   authorityManager: IAuthorityManager;
   unitOfWork: UnitOfWork;
   notifications: IChurchNotifications<CoreNotificationRequestSchemas>;

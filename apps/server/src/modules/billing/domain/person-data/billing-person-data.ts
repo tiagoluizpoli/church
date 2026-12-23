@@ -6,6 +6,8 @@ import type { PersonDataDeclaration } from '@/modules/core/domain/person-data/pe
  * proof (ADR-0027). The Billing Profile holds a payer's name and document,
  * maybe a CPF that is no User's, and links to no User or Person: nobody's
  * account deletion reaches it, and it goes with its Church (spec #1551).
+ * The fake payment provider's tables hold no payer name or document and link
+ * to no Person (spec #1551 section 5).
  */
 export const BILLING_PERSON_DATA: PersonDataDeclaration = {
   module: 'billing',
@@ -16,6 +18,9 @@ export const BILLING_PERSON_DATA: PersonDataDeclaration = {
       // A payer's name and CPF or CNPJ, no User's: no link to a Person.
       columns: { stays: ['legal_name', 'document', 'email'] },
     },
+    { table: 'fake_provider_charge', mark: 'stays' },
+    { table: 'fake_provider_customer', mark: 'stays' },
+    { table: 'fake_provider_event', mark: 'stays' },
     { table: 'member_count', mark: 'stays' },
     { table: 'module_trial', mark: 'stays' },
     { table: 'price_table', mark: 'stays' },

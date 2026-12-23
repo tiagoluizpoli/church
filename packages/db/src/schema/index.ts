@@ -1,4 +1,5 @@
 export * from './billing/billing-profile';
+export * from './billing/fake-payment-provider';
 export * from './billing/member-count';
 export * from './billing/module-trial';
 export * from './billing/price-table';

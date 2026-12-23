@@ -12,6 +12,7 @@ import type { BillingAudienceRepository } from '@/modules/billing/domain/contrac
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
+import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
@@ -253,4 +254,6 @@ export interface CompositionRootDependencies {
   publicChurchProfileManager: IPublicChurchProfileManager;
   publicEventManager: IPublicEventManager;
   ministryMembershipManager: IMinistryMembershipManager;
+  /** The payment seam BILLING_PROVIDER selects; null when it is off. */
+  paymentProvider: PaymentProvider | null;
 }

@@ -54,6 +54,10 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
       ERROR_REPORTING_ENABLED: ${ERROR_REPORTING_ENABLED:-}
       UNDO_WINDOW_SECONDS: ${UNDO_WINDOW_SECONDS:-}
+      # Who takes payments (spec #1551): fake on development, modules and
+      # staging, off on production. Required: the server refuses to start
+      # without it in a deployed environment.
+      BILLING_PROVIDER: ${BILLING_PROVIDER:?BILLING_PROVIDER must be off, fake or asaas}
     healthcheck:
       test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:3000/api/health'); process.exit(r.ok ? 0 : 1)"]
       interval: 10s

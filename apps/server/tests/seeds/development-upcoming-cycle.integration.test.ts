@@ -224,7 +224,7 @@ describe('development upcoming Cycle step', () => {
       order by n.created_at, n.id`);
 
     // Every kind no recipe seeds is left out: the Ownership Transfer three
-    // (spec #1544) and Billing's six notices (spec #1550), so development
+    // (spec #1544) and Billing's nine notices (specs #1550, #1551), so development
     // seeds don't change. One of them turning up here fails too.
     const unseededKinds: NotificationKind[] = [
       'ownership_transfer_started',
@@ -236,6 +236,9 @@ describe('development upcoming Cycle step', () => {
       'member_range_crossed',
       'price_change',
       'terms_version',
+      'bill_issued',
+      'payment_confirmed',
+      'payment_attempt_failed',
     ];
     expect([...new Set(rows.map(({ kind }) => kind))].sort()).toEqual(
       NOTIFICATION_KIND_OPTIONS.filter(

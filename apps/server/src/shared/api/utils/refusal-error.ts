@@ -8,10 +8,12 @@ import type { RefusalErrorInput } from './refusal-error.types';
  */
 export class RefusalError extends Error {
   readonly code: RefusalCode;
+  readonly sentence: RefusalErrorInput['sentence'];
 
-  constructor({ code }: RefusalErrorInput) {
+  constructor({ code, sentence }: RefusalErrorInput) {
     super(code);
     this.name = 'RefusalError';
     this.code = code;
+    this.sentence = sentence;
   }
 }

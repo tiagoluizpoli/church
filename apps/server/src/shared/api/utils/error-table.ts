@@ -6,6 +6,7 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
   UNAUTHORIZED: { status: 401, message: m.error_unauthorized },
   FORBIDDEN: { status: 403, message: m.error_forbidden },
   MODULE_OFF: { status: 403, message: m.error_module_off },
+  MODULE_LOCKED: { status: 403, message: m.error_module_locked },
   MODULE_NOT_SWITCHABLE: {
     status: 422,
     message: m.error_module_not_switchable,
@@ -13,6 +14,12 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
   MODULE_TURN_OFF_NOT_PENDING: {
     status: 409,
     message: m.error_module_turn_off_not_pending,
+  },
+  // Without a word about money: the controller words it for one who may see
+  // the Church's billing.
+  MODULE_TURN_OFF_AUTOMATIC: {
+    status: 409,
+    message: m.error_module_turn_off_automatic,
   },
   TERMS_NOT_ACCEPTED: {
     status: 409,

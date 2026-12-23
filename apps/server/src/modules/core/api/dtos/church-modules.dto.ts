@@ -29,13 +29,22 @@ export const churchModulesResponseSchema = z.object({
        */
       turningOff: z
         .object({
+          /** `requested` by the Owner or an Admin; `automatic`, never cancelled here. */
+          kind: z.enum(['requested', 'automatic']),
           requestedAt: instantSchema,
           /** The earliest it applies: the month's end once it costs money. */
           appliesNotBefore: instantSchema,
-          /** The latest time it applies, within about a minute. */
+          /**
+           * The latest time it applies, within about a minute: planned as its
+           * earliest plus the cap until the first run that finds it due.
+           */
           latestAt: instantSchema,
         })
         .nullable(),
+      /** On, but read-only: every change of it is refused. */
+      locked: z.boolean(),
+      /** A Lock waits for a running time block. */
+      lockWaiting: z.boolean(),
       /**
        * Its price per month for the Church's Member Range, in whole reais, tax
        * included; null with no price in effect, and then it can't be turned on.

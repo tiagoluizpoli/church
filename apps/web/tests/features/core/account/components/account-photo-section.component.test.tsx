@@ -18,6 +18,7 @@ vi.mock('@tanstack/react-router', () => ({
     </a>
   ),
   useNavigate: () => vi.fn(),
+  useRouter: () => ({ invalidate }),
 }));
 
 vi.mock('@/lib/auth-client', () => ({
@@ -43,6 +44,7 @@ const SECOND_PHOTO =
 const MB = 1024 * 1024;
 const api = vi.mocked(accountApi);
 const drawImage = vi.fn();
+const invalidate = vi.hoisted(() => vi.fn());
 let canvasSizes: [number, number][] = [];
 
 beforeEach(() => {
@@ -78,9 +80,11 @@ afterEach(() => {
 });
 
 /** The section and the user menu on one cache, as "Minha conta" shows them. */
-function renderPage() {
+function renderPage(
+  client = new QueryClient({ defaultOptions: { queries: { retry: false } } }),
+) {
   render(
-    <QueryClientProvider client={new QueryClient()}>
+    <QueryClientProvider client={client}>
       <UserMenu />
       <AccountPhotoSection userId={USER.id} name={USER.name} />
     </QueryClientProvider>,
@@ -191,6 +195,15 @@ describe('the Foto section on "Minha conta"', () => {
     expect(api.getAccountPhoto).toHaveBeenCalledTimes(reads);
   });
 
+  it('outlines the whole square the crop saves around its round frame, and says so', async () => {
+    renderPage();
+
+    await openCrop();
+
+    expect(await screen.findByTestId('photo-crop-square')).toBeInTheDocument();
+    expect(screen.getByText(m.account_photo_crop_description())).toBeVisible();
+  });
+
   it('changes the photo, and the menu shows the new one', async () => {
     const user = userEvent.setup();
     api.getAccountPhoto.mockResolvedValue({ photoUrl: FIRST_PHOTO });
@@ -277,5 +290,114 @@ describe('the Foto section on "Minha conta"', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message());
     expect(await menuPhoto()).toBeNull();
+  });
+});
+
+describe('a change of person in another tab (#1773 B2)', () => {
+  const OTHER = { id: 'user-joao', name: 'João Reis', email: 'j@example.test' };
+
+  function signInElsewhere(user: typeof OTHER | null) {
+    vi.mocked(authClient.getSession).mockResolvedValue({
+      data: user ? { user, session: {} } : null,
+      error: null,
+    } as never);
+  }
+
+  it('sends no upload, drops the crop and says why', async () => {
+    const user = userEvent.setup();
+    renderPage();
+    await screen.findByRole('button', { name: m.account_photo_add() });
+    await openCrop();
+    signInElsewhere(OTHER);
+
+    await user.click(
+      screen.getByRole('button', { name: m.account_photo_crop_confirm() }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.account_photo_signed_in_elsewhere(),
+    );
+    expect(api.uploadAccountPhoto).not.toHaveBeenCalled();
+    expect(screen.queryByTestId('photo-crop-stage')).not.toBeInTheDocument();
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it('sends no removal and says why', async () => {
+    const user = userEvent.setup();
+    api.getAccountPhoto.mockResolvedValue({ photoUrl: FIRST_PHOTO });
+    renderPage();
+    const removeButton = await screen.findByRole('button', {
+      name: m.account_photo_remove(),
+    });
+    signInElsewhere(OTHER);
+
+    await user.click(removeButton);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.account_photo_signed_in_elsewhere(),
+    );
+    expect(api.removeAccountPhoto).not.toHaveBeenCalled();
+    expect(invalidate).toHaveBeenCalled();
+  });
+
+  it('sends nothing and shows the usual failure when the session cannot be read', async () => {
+    const user = userEvent.setup();
+    api.getAccountPhoto.mockResolvedValue({ photoUrl: FIRST_PHOTO });
+    renderPage();
+    const removeButton = await screen.findByRole('button', {
+      name: m.account_photo_remove(),
+    });
+    vi.mocked(authClient.getSession).mockRejectedValue(new Error('offline'));
+
+    await user.click(removeButton);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.account_photo_failed(),
+    );
+    expect(api.removeAccountPhoto).not.toHaveBeenCalled();
+  });
+});
+
+describe('a photo that could not be read (#1773 T6)', () => {
+  it('offers neither add nor remove while the photo is still being read', async () => {
+    api.getAccountPhoto.mockReturnValue(new Promise(() => {}));
+    renderPage();
+
+    expect(
+      await screen.findByRole('heading', { name: m.account_photo_title() }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: m.account_photo_add() }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: m.account_photo_remove() }),
+    ).not.toBeInTheDocument();
+  });
+
+  it('offers neither add nor remove, only a retry, until the photo is known', async () => {
+    const user = userEvent.setup();
+    // Every read fails until the retry: the menu mounts after the section and may read again.
+    api.getAccountPhoto.mockRejectedValue(apiError(503, 'SERVICE_UNAVAILABLE'));
+    renderPage();
+
+    const failed = await screen.findByTestId('account-photo-load-error');
+    expect(failed).toHaveTextContent(m.account_photo_load_error());
+    expect(
+      screen.queryByRole('button', { name: m.account_photo_add() }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole('button', { name: m.account_photo_remove() }),
+    ).not.toBeInTheDocument();
+    // The menu keeps its initials.
+    expect(await menuPhoto()).toBeNull();
+    api.getAccountPhoto.mockResolvedValue({ photoUrl: FIRST_PHOTO });
+
+    await user.click(
+      await screen.findByRole('button', { name: m.event_templates_retry() }),
+    );
+
+    expect(
+      await screen.findByRole('button', { name: m.account_photo_remove() }),
+    ).toBeVisible();
   });
 });

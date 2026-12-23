@@ -64,8 +64,14 @@ export class AccountController implements FastifyController {
     _opts: Record<string, unknown>,
   ): void {
     // Past 5 MB the stream stops being read: the photo is refused, never held whole.
+    // One part, no text fields: nothing besides the photo is buffered.
     app.register(multipart, {
-      limits: { fileSize: ACCOUNT_PHOTO_MAX_BYTES, files: 1 },
+      limits: {
+        fileSize: ACCOUNT_PHOTO_MAX_BYTES,
+        files: 1,
+        fields: 0,
+        parts: 1,
+      },
     });
 
     app.get(
@@ -216,7 +222,9 @@ export class AccountController implements FastifyController {
           limit: this.photoUploadLimit,
         });
         const file = await request.file().catch(() => undefined);
-        if (!file) throw new AccountPhotoUnsupportedTypeError();
+        if (file?.fieldname !== 'file') {
+          throw new AccountPhotoUnsupportedTypeError();
+        }
         const bytes = await file.toBuffer().catch((error: unknown) => {
           if (error instanceof app.multipartErrors.RequestFileTooLargeError) {
             throw new AccountPhotoTooLargeError();

@@ -80,8 +80,9 @@ How long deleted data can stay in a backup at most:
 | app files volume (daily, keep 7) | 7 days: a deleted Church's logo files, a deleted or replaced Account photo |
 
 After a restore, deletions made since the backup was taken come back; repeat
-them from the log ([account-deletion.md](account-deletion.md#after-a-restore)),
-which removes their Account photo files again too.
+them from the log ([account-deletion.md](account-deletion.md#after-a-restore)).
+After any restore, of files, database or both, delete every Account photo
+file no User's `image` names before access is reopened (step 5 there).
 Each deletion's log line must be kept **32 days**: the oldest restorable
 backup's 31 days and the replay's hour of overlap. The logs keep only 30 days
 (7 in development), so the deletion register keeps the lines, exported every
@@ -236,6 +237,9 @@ Before access is reopened, remove the logo prefix of each Church ID in the
 `[AccountDeletion] deleted` lines from one hour before the archive's timestamp,
 also when the User lookup finds no account
 ([account-deletion.md](account-deletion.md#after-a-restore), step 4).
+It brings back Account photos too: of deleted accounts, and ones living Users
+removed or replaced after the archive. Before access is reopened, delete
+every file under `public/users/` that no User's `image` names (step 5 there).
 
 The dumps carry no owners or grants (`--no-owner --no-acl`). Restoring over a
 real environment database therefore restores as that environment's role
@@ -283,7 +287,9 @@ window with the Church before starting.
    or with `--role=church_<environment>` (see above), never another
    environment's database or dump. Then rerun
    `db:provision:environment <environment>` to reapply ownership and the
-   CONNECT restriction.
+   CONNECT restriction. Before step 6 starts the compose again, follow
+   [after a restore](account-deletion.md#after-a-restore): its step 5 deletes
+   the Account photo files no User's `image` names.
 6. **Match the application to the restored schema.** Compare
    `drizzle.__drizzle_migrations` with the journals of verified revisions.
    Start the compose only with images whose migrations are all in the

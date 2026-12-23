@@ -18,6 +18,7 @@ import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { churchLogoKey } from '@/modules/core/domain/church-logo';
 import { DrizzleAccountPhotoRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-photo.repository';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   testDb as db,
   truncateAll,
@@ -245,6 +246,31 @@ describe('refusals: nothing stored, nothing saved', () => {
   });
 });
 
+describe('the one-file form', () => {
+  it.each([
+    ['a file under another name', { field: 'photo' }],
+    ['a text part before the file', { textBefore: 'x'.repeat(1024) }],
+  ])('refuses %s and keeps the current photo', async (_label, form) => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    const before = await onlyPhoto(who);
+
+    const response = await uploadPhoto({
+      app: server.app,
+      cookie: who.cookie,
+      bytes: await picture({ width: 256, height: 256, red: 20 }),
+      ...form,
+    });
+
+    expect(response.statusCode).toBe(415);
+    expect(response.json()).toMatchObject({
+      error: 'ACCOUNT_PHOTO_UNSUPPORTED_TYPE',
+    });
+    expect(await filesOf({ server, id: who.id })).toEqual([before.key]);
+    expect(await storedKey(who.id)).toBe(before.key);
+  });
+});
+
 describe('replace, remove and read', () => {
   it('reads none before a photo is set', async () => {
     const who = await person();
@@ -368,6 +394,161 @@ describe('the save step', () => {
     expect(response.statusCode).toBe(500);
     expect(await filesOf({ server, id: who.id })).toEqual([before.key]);
     expect(await storedKey(who.id)).toBe(before.key);
+  });
+
+  /** The save commits, then its reply is lost, as when the connection drops. */
+  function loseTheCommitReply() {
+    const run = DrizzleUnitOfWork.prototype.run;
+    vi.spyOn(DrizzleUnitOfWork.prototype, 'run').mockImplementationOnce(
+      async function (this: DrizzleUnitOfWork, work) {
+        await run.call(this, work);
+        throw new Error('connection lost');
+      },
+    );
+  }
+
+  it('answers as saved when the save committed but its reply was lost', async () => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    loseTheCommitReply();
+
+    const response = await uploadAs({
+      who,
+      bytes: await picture({ width: 256, height: 256, red: 20 }),
+    });
+
+    expect(response.statusCode, response.body).toBe(200);
+    const saved = await storedKey(who.id);
+    expect(response.json()).toEqual({ photoUrl: addressOf(saved ?? '') });
+    // The new file stays, the old one goes.
+    expect(await filesOf({ server, id: who.id })).toEqual([saved]);
+  });
+
+  it('removes the photo when the removal committed but its reply was lost', async () => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    loseTheCommitReply();
+
+    const response = await removePhoto({ app: server.app, cookie: who.cookie });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(response.json()).toEqual({ photoUrl: null });
+    expect(await storedKey(who.id)).toBeNull();
+    expect(await filesOf({ server, id: who.id })).toEqual([]);
+  });
+
+  it('deletes the file a lost-reply save replaced when a newer save came first', async () => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    loseTheCommitReply();
+    const findKey = DrizzleAccountPhotoRepository.prototype.findKey;
+    vi.spyOn(
+      DrizzleAccountPhotoRepository.prototype,
+      'findKey',
+    ).mockImplementationOnce(async function (
+      this: DrizzleAccountPhotoRepository,
+      input,
+    ) {
+      // Another upload saves before this one reads its outcome again.
+      await uploadAs({
+        who,
+        bytes: await picture({ width: 256, height: 256, red: 90 }),
+      });
+      return findKey.call(this, input);
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await uploadAs({
+      who,
+      bytes: await picture({ width: 256, height: 256, red: 20 }),
+    });
+
+    expect(response.statusCode).toBe(500);
+    // Only the newer save's file is left: neither the first photo nor the lost one.
+    expect(await filesOf({ server, id: who.id })).toEqual([
+      await storedKey(who.id),
+    ]);
+  });
+
+  it('keeps both files and reports them when the save outcome cannot be read', async () => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    const old = await onlyPhoto(who);
+    loseTheCommitReply();
+    vi.spyOn(
+      DrizzleAccountPhotoRepository.prototype,
+      'findKey',
+    ).mockRejectedValueOnce(new Error('database down'));
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const response = await uploadAs({
+      who,
+      bytes: await picture({ width: 256, height: 256, red: 20 }),
+    });
+
+    expect(response.statusCode).toBe(500);
+    const saved = await storedKey(who.id);
+    expect((await filesOf({ server, id: who.id })).sort()).toEqual(
+      [old.key, saved].sort(),
+    );
+    expect(warn).toHaveBeenCalledWith(
+      '[AccountPhoto] photo file left in storage',
+      JSON.stringify({
+        userId: who.id,
+        after: 'save-unknown',
+        errorName: 'Error',
+      }),
+    );
+  });
+
+  it('deletes a file storage kept though it answered with a failure', async () => {
+    const who = await person();
+    await uploadAs({ who, bytes: await picture({ width: 256, height: 256 }) });
+    const before = await onlyPhoto(who);
+    const put = server.storage.put.bind(server.storage);
+    vi.spyOn(server.storage, 'put').mockImplementationOnce(async (input) => {
+      await put(input);
+      throw new Error('reply lost');
+    });
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+
+    const response = await uploadAs({
+      who,
+      bytes: await picture({ width: 256, height: 256, red: 20 }),
+    });
+
+    expect(response.statusCode).toBe(500);
+    expect(await filesOf({ server, id: who.id })).toEqual([before.key]);
+    expect(await storedKey(who.id)).toBe(before.key);
+  });
+
+  it('reports a file storage may hold when its removal after a failed write fails too', async () => {
+    const who = await person();
+    vi.spyOn(server.storage, 'put').mockRejectedValueOnce(
+      new Error('reply lost'),
+    );
+    vi.spyOn(server.storage, 'delete').mockRejectedValueOnce(
+      new Error('storage down'),
+    );
+    vi.spyOn(console, 'error').mockImplementation(() => undefined);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+
+    const response = await uploadAs({
+      who,
+      bytes: await picture({ width: 256, height: 256 }),
+    });
+
+    expect(response.statusCode).toBe(500);
+    expect(await storedKey(who.id)).toBeNull();
+    expect(warn).toHaveBeenCalledWith(
+      '[AccountPhoto] photo file left in storage',
+      JSON.stringify({
+        userId: who.id,
+        after: 'put-failed',
+        errorName: 'Error',
+      }),
+    );
   });
 
   it('reports a file it could not delete, and the save stands', async () => {

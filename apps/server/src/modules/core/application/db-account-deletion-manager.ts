@@ -14,6 +14,7 @@ import type {
   DbAccountDeletionManagerDependencies,
   DeleteAccountInput,
   DeleteAccountOutcome,
+  DeleteUnderInput,
   DescribeAccountDeletionInput,
   IAccountDeletionManager,
   NamedAccountDeletionRefusal,
@@ -383,10 +384,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     const failures: ChurchId[] = [];
     for (const churchId of deletedChurchIds) {
       try {
-        const prefix = churchLogoPrefix({ churchId });
-        for (const key of await this.objectStorage.list({ prefix })) {
-          await this.objectStorage.delete({ key });
-        }
+        await this.deleteUnder({ prefix: churchLogoPrefix({ churchId }) });
       } catch (error) {
         failures.push(churchId);
         this.deletionLog.recordLogoRemovalFailure({
@@ -408,10 +406,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     userId,
   }: RemoveAccountPhotosInput): Promise<boolean> {
     try {
-      const prefix = accountPhotoPrefix({ userId });
-      for (const key of await this.objectStorage.list({ prefix })) {
-        await this.objectStorage.delete({ key });
-      }
+      await this.deleteUnder({ prefix: accountPhotoPrefix({ userId }) });
       return false;
     } catch (error) {
       this.deletionLog.recordPhotoRemovalFailure({
@@ -420,5 +415,16 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       });
       return true;
     }
+  }
+
+  /** Every file under the prefix, going on past one that fails; then throws the first failure. */
+  private async deleteUnder({ prefix }: DeleteUnderInput): Promise<void> {
+    const failures: unknown[] = [];
+    for (const key of await this.objectStorage.list({ prefix })) {
+      await this.objectStorage
+        .delete({ key })
+        .catch((error: unknown) => failures.push(error));
+    }
+    if (failures.length > 0) throw failures[0];
   }
 }

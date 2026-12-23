@@ -132,31 +132,53 @@ Its `after` says which clean-up it needs:
 | `replaced` | A new photo was saved; the old file stayed | the living account's, below |
 | `removed` | The photo was removed; its file stayed | the living account's, below |
 | `save-failed` | The save failed; the file just written stayed | the living account's, below |
+| `put-failed` | Storage answered the write with a failure but may hold the file anyway | the living account's, below |
+| `save-unknown` | Whether the save held could not be read; the new and the old file both stayed | the living account's, below |
 | `user-gone` | The account was deleted during the upload; the file just written stayed | the whole prefix, as after an account deletion above |
 
 For `user-gone` first check that the account is gone (no `user` row with that
 ID), then delete everything under `public/users/<User ID>/` as above.
 
 The living account's clean-up: the person still has their account, so keep
-their current photo, whose key is the User's `image`. Delete every file under
-`public/users/<User ID>/photo/` except that one key; when `image` is empty,
-every file there goes. Their next upload or removal deletes only the file
-their `image` names, so nothing else ever removes a file left this way while
-the account lives.
+their current photo, whose key is the User's `image`
+(`SELECT image FROM "user" WHERE id = '<User ID>';`). Delete only files
+**older than one hour**, so an upload under way, written but not yet saved,
+is never touched:
+
+```sh
+mc find church/church-production/public/users/<User ID>/photo/ --older-than 1h
+mc rm   church/church-production/public/users/<User ID>/photo/<file>.webp   # each listed file but the image's
+```
+
+Every listed file goes except the one key `image` names; when `image` is
+empty, every listed file goes. A file newer than an hour waits for the next
+look. Their next upload or removal deletes only the file their `image` names,
+so nothing else ever removes a file left this way while the account lives.
 
 ## Removing an inappropriate photo
 
 On a complaint, the Platform Operator removes a person's photo (there is no
-moderation screen; spec #1773, Out of Scope). Two steps, in this order:
+moderation screen; spec #1773, Out of Scope). Two steps, in this order, so a
+photo the person sets meanwhile is never left without its key:
 
-1. Delete the file under the person's prefix, as above:
-   `mc rm --recursive --force church/church-production/public/users/<User ID>/photo/`.
+1. Clear the key, only if it is still the one complained about, in the
+   environment's own database. The key is the photo address's path after the
+   bucket, `public/users/<User ID>/photo/<file>.webp`:
+
+   ```sql
+   UPDATE "user" SET image = NULL
+   WHERE id = '<User ID>' AND image = '<key complained about>'
+   RETURNING id;
+   ```
+
+   No row back means the person has changed or removed it since: the address
+   complained about is no longer handed out. Look at the photo `image` names
+   now before doing anything about it.
+2. Delete that exact file, and nothing else:
+   `mc rm church/church-production/<key complained about>`.
    Everyone sees their initials from then on: a missing photo shows the
    initials, and a browser that already showed it keeps its own copy for at
    most a day (`private, max-age=86400`).
-2. Clear the key, so the server stops handing out the address, in the
-   environment's database:
-   `UPDATE "user" SET image = NULL WHERE id = '<User ID>';`
 
 Tell the person, and keep the complaint and the date on its issue. They can set
 another photo; repeat if needed.
@@ -198,12 +220,47 @@ the date, who deleted it and the Churches deleted with it:
    then brings back logos of Churches whose rows stay deleted, public under
    `public/*` while they are there. A prefix that holds nothing was already
    clean.
-5. Each repeated deletion removes the person's photo files again too, as any
-   deletion does. If the app files were restored as well, check that
-   `public/users/<User ID>/` is empty for every repeated deletion, an account
-   that was not found included, and remove what is left as above.
-6. Keep the list of repeated deletions and of removed logo prefixes on the
-   restore's incident issue.
+5. After **any** restore, of the app files, the database or both, and
+   **before access is reopened**: delete every file under `public/users/`
+   that no User's `image` names. This removes the photos of accounts deleted
+   after the backup (an account step 2 did not find included), a files-only
+   restore's photos of deleted accounts, and photos living Users removed or
+   replaced after the archive. Nobody can upload while access is closed. List
+   first, then delete, in an empty folder of your own, with the
+   environment's bucket in place of `church-production`:
+
+   ```sh
+   # Every key a User's image names, under that User's own prefix:
+   psql "<the environment's DATABASE_URL>" -At -c \
+     "SELECT image FROM \"user\" WHERE image LIKE 'public/users/' || id || '/photo/%'" \
+     | sort > named-keys.txt
+   # Every file under public/users/ in the restored storage:
+   mc find church/church-production/public/users/ \
+     | sed 's|^church/church-production/||' | sort > stored-keys.txt
+   # No key read means stop: an empty list would delete every photo.
+   rm -f orphan-keys.txt
+   if [ -s named-keys.txt ]; then
+     comm -23 stored-keys.txt named-keys.txt > orphan-keys.txt
+   else
+     echo 'STOP: no photo key read from the database' >&2
+   fi
+   cat orphan-keys.txt   # read the list: only keys under public/users/
+   ```
+
+   Read the list. Only once it holds nothing but files nobody should see,
+   delete them:
+
+   ```sh
+   while read -r key; do mc rm "church/church-production/$key"; done < orphan-keys.txt
+   ```
+
+   If `named-keys.txt` is empty, stop and find out why before deleting
+   anything: a failed read looks the same as a database without photos.
+   What stays: when the database is restored too, a photo removed after that
+   backup comes back with it, since the restored `image` names it again. The
+   person removes it again; tell them if they asked for its removal.
+6. Keep the list of repeated deletions, of removed logo prefixes and of
+   removed photo files on the restore's incident issue.
 
 **Keep every line 32 days.** A pre-deployment backup can be restored until it
 is 31 days old

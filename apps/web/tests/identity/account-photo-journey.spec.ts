@@ -1,7 +1,10 @@
 import { m } from '@church/i18n/messages';
 import { expect, type Page, test } from '@playwright/test';
 import { signInPersonaPage } from '@/tests/fixtures/journeys/assign-church';
-import { signIn } from '@/tests/fixtures/journeys/identity-actions';
+import {
+  type SignInCredentials,
+  signIn,
+} from '@/tests/fixtures/journeys/identity-actions';
 import { loadMinistryWorkspaceIndexJourney } from '@/tests/fixtures/journeys/ministry-workspace-index';
 
 const PT = { locale: 'pt-BR' } as const;
@@ -15,6 +18,11 @@ interface PageInput {
 
 interface MenuInput extends PageInput {
   name: string;
+}
+
+interface SwitchPersonInput extends PageInput {
+  from: string;
+  to: SignInCredentials;
 }
 
 /** A 400×400 PNG drawn by the browser, so the spec needs no binary fixture. */
@@ -38,6 +46,18 @@ function menuTrigger({ page, name }: MenuInput) {
   return page
     .getByRole('button', { name: m.user_menu_account_label({ name }, PT) })
     .filter({ visible: true });
+}
+
+/** In another tab of the same browser, signs the one person out and the other in. */
+async function switchPerson({ page, from, to }: SwitchPersonInput) {
+  await page.goto('/app');
+  await menuTrigger({ page, name: from }).click();
+  await page
+    .getByRole('menuitem', { name: m.user_menu_sign_out({}, PT) })
+    .click();
+  await expect(page).toHaveURL(/\/login/);
+  await signIn({ page, persona: to });
+  await expect(page).toHaveURL(/\/app/);
 }
 
 // #1803 — a person sets their Account photo on "Minha conta" and sees it in
@@ -101,5 +121,79 @@ test.describe('#1803 — the Account photo on Minha conta and in the user menu',
     await expect(leaderMenu).toBeVisible();
     await expect(leaderMenu.locator('img')).toHaveCount(0);
     await expect(page.locator(`img[src="${adminPhotoUrl}"]`)).toHaveCount(0);
+  });
+
+  // #1773 B2 — a crop or a removal left open in one tab while another person
+  // signs in on another tab of the same browser never reaches that person.
+  test('another person signed in on another tab: nothing is removed or uploaded', async ({
+    page,
+  }, testInfo) => {
+    const journey = loadMinistryWorkspaceIndexJourney({ testInfo });
+    const { admin, ministryLeader } = journey.personas;
+    await page.setViewportSize(DESKTOP);
+    await signInPersonaPage({ page, persona: admin });
+    await page.goto('/app/account');
+    const fileInput = page.getByLabel(m.account_photo_file({}, PT));
+    await fileInput.setInputFiles({
+      name: 'photo.png',
+      mimeType: 'image/png',
+      buffer: await photoPng({ page }),
+    });
+    await page
+      .getByRole('button', { name: m.account_photo_crop_confirm({}, PT) })
+      .click();
+    await expect(page.getByText(m.account_photo_updated({}, PT))).toBeVisible();
+    const adminPhotoUrl = await menuTrigger({ page, name: admin.name })
+      .locator('img')
+      .getAttribute('src');
+    const writes: string[] = [];
+    page.on('request', (request) => {
+      if (request.url().includes('/api/v1/account/photo')) {
+        if (request.method() !== 'GET') writes.push(request.method());
+      }
+    });
+    const otherTab = await page.context().newPage();
+    const elsewhere = page.getByText(
+      m.account_photo_signed_in_elsewhere({}, PT),
+    );
+
+    // Removal: the admin's page, the leader signed in meanwhile.
+    await switchPerson({
+      page: otherTab,
+      from: admin.name,
+      to: ministryLeader,
+    });
+    await page
+      .getByRole('button', { name: m.account_photo_remove({}, PT) })
+      .click();
+    await expect(elsewhere).toBeVisible();
+    await expect(
+      menuTrigger({ page, name: ministryLeader.name }),
+    ).toBeVisible();
+    expect(writes).toEqual([]);
+
+    // Upload: the leader's crop open, the admin signed in meanwhile.
+    await fileInput.setInputFiles({
+      name: 'photo.png',
+      mimeType: 'image/png',
+      buffer: await photoPng({ page }),
+    });
+    await switchPerson({
+      page: otherTab,
+      from: ministryLeader.name,
+      to: admin,
+    });
+    await page
+      .getByRole('button', { name: m.account_photo_crop_confirm({}, PT) })
+      .click();
+    await expect(elsewhere).toBeVisible();
+    await expect(
+      page.getByRole('dialog', { name: m.account_photo_crop_title({}, PT) }),
+    ).toBeHidden();
+    expect(writes).toEqual([]);
+    // The page shows the admin again, with their photo as it was.
+    await expect(
+      menuTrigger({ page, name: admin.name }).locator('img'),
+    ).toHaveAttribute('src', adminPhotoUrl ?? '');
   });
 });

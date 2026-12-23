@@ -748,7 +748,7 @@ export const coreNotificationNamedFields = {
 function ownershipTransferPeople() {
   return {
     requester: { names: ['requesterName'] },
-    receiver: { names: ['receiverName'] },
+    receiver: { names: ['receiverName'], ids: ['receiverMemberId'] },
   } as const;
 }
 

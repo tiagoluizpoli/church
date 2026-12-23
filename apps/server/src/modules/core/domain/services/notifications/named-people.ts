@@ -69,6 +69,9 @@ export function withoutName({
     if (nested === undefined) {
       if (field in cleaned) cleaned[field] = deletedName;
     } else if (Array.isArray(current)) {
+      // shortcut: a list item is matched by the name it shows, so an older
+      // name or a namesake is missed or caught; freeze each item's user ID
+      // if lists ever name more than one person.
       cleaned[field] = current.map((item) =>
         isRecord(item) && item[nested] === name
           ? { ...item, [nested]: deletedName }

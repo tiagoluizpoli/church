@@ -137,7 +137,9 @@ export class DrizzleOutboxRepository implements OutboxRepository {
     await getClient({ db: this.db, tx })
       .update(outboxMessage)
       .set({ status, attempts, lastError, scheduledFor, channelOutcomes })
-      .where(eq(outboxMessage.id, id));
+      // A message an account deletion handed back keeps its new retry, so a
+      // refused attempt never counts toward the last one (spec #1545).
+      .where(and(eq(outboxMessage.id, id), isBeingSent));
   }
 
   async recordEmailPrepared(

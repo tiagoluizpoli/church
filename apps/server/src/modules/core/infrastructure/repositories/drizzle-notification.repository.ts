@@ -1,4 +1,4 @@
-import { notification, outboxMessage } from '@church/db';
+import { notification, outboxMessage, user } from '@church/db';
 import {
   type CountUnreadNotificationsInput,
   type CreateNotificationInput,
@@ -70,6 +70,14 @@ export class DrizzleNotificationRepository implements NotificationRepository {
   }: CreateNotificationInput<NotificationPayload, TransactionContext>) {
     const row = await getClient({ db: this.db, tx }).transaction(
       async (client) => {
+        // The recipient before the message, the order an account deletion
+        // takes them in, so deleting the recipient never deadlocks with this.
+        // list-order: one User by primary key
+        await client
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.id, recipientId))
+          .for('key share');
         // Held until the insert commits: an account deletion cleaning the
         // message waits, or has already handed it back (spec #1545).
         // list-order: one outbox message by primary key

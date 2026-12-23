@@ -1400,10 +1400,10 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
     // Somebody else's photo key is as foreign as an outside address.
     await setAccountImage({ userId: 'eve', image: photoKeyOf('pat') });
 
-    const { res, body } = await candidates();
+    const { res, items } = await candidates();
 
     const photos = Object.fromEntries(
-      body.items.map(({ name, photoUrl }) => [name, photoUrl]),
+      items.map(({ name, photoUrl }) => [name, photoUrl]),
     );
     expect(photos).toMatchObject({
       'Pat Plain': photoUrlOf('pat'),

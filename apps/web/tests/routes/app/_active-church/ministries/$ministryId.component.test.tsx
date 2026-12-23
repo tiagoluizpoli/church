@@ -1514,7 +1514,9 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
 
   it('shows each candidate’s photo in the list, and initials without one or when it fails', async () => {
     stubImages();
-    onTestFinished(() => vi.unstubAllGlobals());
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
     asAdmin();
     listMinistryAddCandidates.mockResolvedValue(
       candidatesPage({

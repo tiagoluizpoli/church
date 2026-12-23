@@ -2,6 +2,14 @@ import { bill } from '@church/db';
 import { parseCalendarDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import type { BillPaymentAnomaly } from '@/modules/billing/domain/errors/bill-payment-anomaly-error';
+import {
+  ANOMALY_TAG,
+  BILL_TAG,
+  BillPaymentAnomalyError,
+  CHARGE_TAG,
+} from '@/modules/billing/domain/errors/bill-payment-anomaly-error';
+import { BILL_MONTH_TAG } from '@/modules/billing/domain/errors/bill-price-missing-error';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { testDb as db } from '@/tests/integration/repositories/setup';
 import {
@@ -30,7 +38,6 @@ const {
   billIdOf,
   chargedApril,
   deliver,
-  anomalies,
 } = chargesHarness();
 
 describe('billing.reconcile-payments', () => {
@@ -133,11 +140,26 @@ describe('billing.reconcile-payments', () => {
     }
 
     const reported = () =>
-      anomalies().map(({ anomaly, billId, chargeReference }) => ({
-        anomaly,
-        billId,
-        chargeReference,
-      }));
+      reporter.reports.flatMap(({ error, tags }) =>
+        error instanceof BillPaymentAnomalyError
+          ? [{ anomaly: error.anomaly, billId: error.billId, tags }]
+          : [],
+      );
+
+    /** The report of one not kept: all four tags, April's month among them. */
+    const notKept = (
+      anomaly: BillPaymentAnomaly,
+      { billId, lost }: { billId: string; lost: string },
+    ) => ({
+      anomaly,
+      billId,
+      tags: {
+        [BILL_TAG]: billId,
+        [CHARGE_TAG]: lost,
+        [BILL_MONTH_TAG]: APRIL,
+        [ANOMALY_TAG]: anomaly,
+      },
+    });
 
     it('keeps nothing of one for another amount, and reports it', async () => {
       const { billId, lost } = await lostCharge(async (input) => {
@@ -151,9 +173,7 @@ describe('billing.reconcile-payments', () => {
       await reconcile('2027-04-06 03:00');
 
       expect(await chargesOf(billId)).toEqual([]);
-      expect(reported()).toEqual([
-        { anomaly: 'other-amount', billId, chargeReference: lost },
-      ]);
+      expect(reported()).toEqual([notKept('other-amount', { billId, lost })]);
     });
 
     it('keeps nothing of one of another customer, and reports it', async () => {
@@ -170,9 +190,7 @@ describe('billing.reconcile-payments', () => {
       await reconcile('2027-04-06 03:00');
 
       expect(await chargesOf(billId)).toEqual([]);
-      expect(reported()).toEqual([
-        { anomaly: 'other-customer', billId, chargeReference: lost },
-      ]);
+      expect(reported()).toEqual([notKept('other-customer', { billId, lost })]);
     });
 
     it('keeps nothing of one paid on a Bill whose Church was deleted, and reports it', async () => {
@@ -188,9 +206,7 @@ describe('billing.reconcile-payments', () => {
 
       expect(await chargesOf(billId)).toEqual([]);
       expect(await billStateOf(billId)).toMatchObject({ status: 'unpaid' });
-      expect(reported()).toEqual([
-        { anomaly: 'church-gone', billId, chargeReference: lost },
-      ]);
+      expect(reported()).toEqual([notKept('church-gone', { billId, lost })]);
     });
   });
 

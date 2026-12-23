@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import {
+  ANOMALY_TAG,
+  BILL_TAG,
+  CHARGE_TAG,
+} from '@/modules/billing/domain/errors/bill-payment-anomaly-error';
+import { BILL_MONTH_TAG } from '@/modules/billing/domain/errors/bill-price-missing-error';
+import {
+  APRIL,
   APRIL_TOTAL,
   CHURCH,
   chargesHarness,
@@ -477,6 +484,14 @@ describe('Pix Automático, at its edges', () => {
         chargeReference,
       })),
     ).toEqual([{ anomaly: 'other-amount', chargeReference: first }]);
+    expect(reporter.reports.map(({ tags }) => tags)).toEqual([
+      {
+        [BILL_TAG]: billId,
+        [CHARGE_TAG]: first,
+        [BILL_MONTH_TAG]: APRIL,
+        [ANOMALY_TAG]: 'other-amount',
+      },
+    ]);
   });
 
   it('keeps the first payment Pix Automático when billing.create-charges stored it in between', async () => {

@@ -11,6 +11,7 @@ import type {
   WaiverPreview,
   WaiverPreviewInput,
 } from '../domain/contracts/application/bill-waiver';
+import type { ChurchSlug } from '@/modules/core/domain/entities/church';
 
 /**
  * `operator waive` (spec #1554 section 3). Everything is read again on
@@ -25,7 +26,9 @@ export class BillWaiver implements IBillWaiver {
 
   async waive(input: WaiveInput): Promise<WaiveOutcome> {
     const { churchRepository, billRepository, chargeRepository } = this.deps;
-    const church = await churchRepository.getBySlug({ slug: input.churchSlug });
+    // The operator's text: the lookup refuses a slug no Church has.
+    const slug = input.churchSlug as ChurchSlug;
+    const church = await churchRepository.getBySlug({ slug });
     const bill = await billRepository.findChurchBillOfMonth({
       churchId: church.id,
       month: input.month,

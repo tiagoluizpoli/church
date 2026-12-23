@@ -11,6 +11,7 @@ import {
   formatInstant,
   formatInstantPrecise,
   formatLongCalendarDay,
+  formatMonthName,
   formatMonthShort,
   formatMonthYear,
   formatRecency,
@@ -54,6 +55,17 @@ describe('formatMonthShort', () => {
     );
     expect(formatMonthShort({ day: day('2026-11-30'), locale: 'en' })).toBe(
       'Nov',
+    );
+  });
+});
+
+describe('formatMonthName', () => {
+  it('names the month as a sentence writes it', () => {
+    expect(formatMonthName({ day: day('2026-12-01'), locale: 'pt-BR' })).toBe(
+      'dezembro',
+    );
+    expect(formatMonthName({ day: day('2026-12-31'), locale: 'en' })).toBe(
+      'December',
     );
   });
 });

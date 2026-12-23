@@ -1,5 +1,12 @@
 import { m } from '@church/i18n/messages';
-import { addCalendarMonths, firstOfMonth, now, today } from '@lunalabs/time';
+import { getLocale } from '@church/i18n/runtime';
+import {
+  addCalendarMonths,
+  firstOfMonth,
+  formatMonthName,
+  now,
+  today,
+} from '@lunalabs/time';
 import { CircleAlert } from 'lucide-react';
 import { useId } from 'react';
 import {
@@ -35,7 +42,7 @@ export function OverdueSection() {
     }),
   });
   const unlocking = {
-    month: billMonth(nextMonth),
+    month: formatMonthName({ day: nextMonth, locale: getLocale() }),
   };
   const overdueTitle = several
     ? m.billing_overdue_title_many()

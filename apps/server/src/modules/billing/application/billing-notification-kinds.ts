@@ -6,6 +6,7 @@ import {
   type BillingUnlockedDeliveryFacts,
   type BillOverdueDeliveryFacts,
   type BillReopenedDeliveryFacts,
+  type BillWaivedDeliveryFacts,
   billIssuedNotificationDataSchema,
   billingLockAppliedNotificationDataSchema,
   billingNotificationDeliveryFactsSchemas,
@@ -13,6 +14,7 @@ import {
   billingUnlockedNotificationDataSchema,
   billOverdueNotificationDataSchema,
   billReopenedNotificationDataSchema,
+  billWaivedNotificationDataSchema,
   type DebtStillOwedDeliveryFacts,
   debtStillOwedNotificationDataSchema,
   type MemberRangeApproachingDeliveryFacts,
@@ -615,6 +617,22 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
+    // Bell only, no email: the Waiver is no money event (#1554 section 5).
+    const waived: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'bill_waived'>,
+      BillWaivedDeliveryFacts
+    > = {
+      kind: 'bill_waived',
+      dataSchema: billingNotificationRequestDataSchemas.bill_waived,
+      factsSchema: billingNotificationDeliveryFactsSchemas.bill_waived,
+      loadFacts: async ({ data }) => ({ status: 'loaded', facts: data }),
+      inbox: ({ data }) => ({
+        kind: 'bill_waived',
+        data: billWaivedNotificationDataSchema.parse(data),
+      }),
+    };
+
     // The Owner and Finance's email beside the automatic turn-off's bell.
     const turnedOffAutomaticallyEmail: NotificationKindHandler<
       ChurchRecipient,
@@ -665,6 +683,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       lockApplied,
       lockAppliedEmail,
       unlocked,
+      waived,
       turnedOffAutomaticallyEmail,
     ];
   }

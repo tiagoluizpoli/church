@@ -10,6 +10,7 @@ import {
   and,
   asc,
   eq,
+  exists,
   gt,
   gte,
   isNotNull,
@@ -38,6 +39,7 @@ import type {
   SaveCustomerInput,
   SetChargeStateInput,
   StoredCharge,
+  WaiveBillInput,
 } from '../../domain/contracts/infrastructure/charge.repository';
 import type { ProviderCustomerReference } from '../../domain/contracts/infrastructure/payment-provider';
 import type { RecordedPayment } from '../../domain/services/payment/charge-payment.types';
@@ -363,6 +365,34 @@ export class DrizzleChargeRepository implements ChargeRepository {
       .update(bill)
       .set({ status: 'unpaid', backToUnpaidAt: toDate({ instant: at }) })
       .where(eq(bill.id, billId));
+  }
+
+  async waiveBill({ billId, chargeId, tx }: WaiveBillInput): Promise<boolean> {
+    const client = getClient({ db: this.db, tx });
+    const payable = (id?: string) =>
+      client
+        .select({ id: charge.id })
+        .from(charge)
+        .where(
+          and(
+            eq(charge.billId, bill.id),
+            eq(charge.state, 'payable'),
+            id ? eq(charge.id, id) : undefined,
+          ),
+        );
+    // At most one payable charge per Bill: "still it" or "still none".
+    const rows = await client
+      .update(bill)
+      .set({ status: 'forgiven', forgivenReason: 'waived' })
+      .where(
+        and(
+          eq(bill.id, billId),
+          eq(bill.status, 'unpaid'),
+          chargeId ? exists(payable(chargeId)) : notExists(payable()),
+        ),
+      )
+      .returning({ id: bill.id });
+    return rows.length > 0;
   }
 
   async listPayableCharges({

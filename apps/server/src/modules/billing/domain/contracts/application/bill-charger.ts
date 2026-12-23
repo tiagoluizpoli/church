@@ -68,6 +68,12 @@ export interface IBillCharger {
    * is confirmed: true. "Already paid" goes through the apply step: false.
    */
   cancelCharge(input: CancelChargeOfInput): Promise<boolean>;
+  /**
+   * Cancels the charge at the provider only, outside any transaction, and
+   * leaves our row as it is: true. "Already paid" reads the charge again and
+   * applies it: false. The Waiver marks its row in its own commit.
+   */
+  cancelAtProvider(input: CancelAtProviderInput): Promise<boolean>;
 }
 
 export interface BillChargerDependencies {

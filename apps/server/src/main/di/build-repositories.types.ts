@@ -50,6 +50,7 @@ export type Repositories = Pick<
   | 'ministryMembershipRepository'
   | 'membershipSchedulingRepository'
   | 'accountDeletionRepository'
+  | 'accountPhotoRepository'
   | 'namedMessageRepository'
   | 'schedulingAccountDeletionRepository'
   | 'schedulingMinistryRepository'

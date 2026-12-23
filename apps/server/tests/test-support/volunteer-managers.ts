@@ -6,12 +6,13 @@ import type {
   DbVolunteerManagerDependencies,
   SchedulingVolunteerHomeAnswerDependencies,
 } from '@/modules/scheduling/domain/contracts/application/volunteer-manager';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 
 export type BuildVolunteerManagersInput = Omit<
   DbVolunteerHomeManagerDependencies,
   'homeAnswers'
 > &
-  DbVolunteerManagerDependencies &
+  Omit<DbVolunteerManagerDependencies, 'objectStorage'> &
   SchedulingVolunteerHomeAnswerDependencies;
 
 /** Core's Home manager with Scheduling's answer, and Scheduling's manager, wired as the composition root does. */
@@ -21,6 +22,9 @@ export function buildVolunteerManagers(deps: BuildVolunteerManagersInput) {
       ...deps,
       homeAnswers: [new SchedulingVolunteerHomeAnswer(deps)],
     }),
-    volunteerManager: new DbVolunteerManager(deps),
+    volunteerManager: new DbVolunteerManager({
+      ...deps,
+      objectStorage: new InMemoryObjectStorage(),
+    }),
   };
 }

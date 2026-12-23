@@ -1,3 +1,4 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import { compareInstants, fromDate, type Instant } from '@lunalabs/time';
 import type { IParticipationReader } from '../domain/contracts/application/participation-reader';
 import type {
@@ -17,6 +18,7 @@ import type {
   ListEligibleForShiftsInput,
   ListEligibleVolunteersInput,
   ListQualifiedVolunteersForShiftInput,
+  PhotoUrlsByVolunteerInput,
   QualifiedVolunteerRef,
   RangesOverlapInput,
   SortEligibleVolunteersInput,
@@ -27,6 +29,7 @@ import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.r
 import type { Assignment } from '../domain/entities/assignment';
 import type { Shift } from '../domain/entities/shift';
 import type { ShiftRequirement } from '../domain/entities/shift-requirement';
+import { accountPhotoUrl } from '@/modules/core/application/account-photo-url';
 import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
@@ -296,6 +299,7 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
   private readonly volunteerRepository: VolunteerRepository;
   private readonly participationReader: IParticipationReader;
   private readonly scheduleChangeReader: IScheduleChangeReader;
+  private readonly objectStorage: Pick<ObjectStorage, 'publicUrl'>;
 
   constructor({
     cycleRepository,
@@ -308,6 +312,7 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
     volunteerRepository,
     participationReader,
     scheduleChangeReader,
+    objectStorage,
   }: DbScheduleBuilderReaderDependencies) {
     this.cycleRepository = cycleRepository;
     this.eventRepository = eventRepository;
@@ -319,6 +324,7 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
     this.volunteerRepository = volunteerRepository;
     this.participationReader = participationReader;
     this.scheduleChangeReader = scheduleChangeReader;
+    this.objectStorage = objectStorage;
   }
 
   async getCycleBuilderData(
@@ -445,7 +451,15 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
         name: role.name,
       }));
 
-      return { cycle, events, roles: roleOptions, affectedVolunteerCount };
+      const photoUrls = this.photoUrlsByVolunteer({ volunteersByRole });
+
+      return {
+        cycle,
+        events,
+        photoUrls,
+        roles: roleOptions,
+        affectedVolunteerCount,
+      };
     });
   }
 
@@ -544,6 +558,22 @@ export class DbScheduleBuilderReader implements IScheduleBuilderReader {
       requirements.flatMap(
         ({ roleId }) => volunteersByRole.get(roleId as string) ?? [],
       ),
+    );
+  }
+
+  private photoUrlsByVolunteer({
+    volunteersByRole,
+  }: PhotoUrlsByVolunteerInput): CycleBuilderView['photoUrls'] {
+    const volunteers = [...volunteersByRole.values()].flat();
+    return new Map(
+      volunteers.map(({ id, userId, photoKey }) => [
+        id,
+        accountPhotoUrl({
+          objectStorage: this.objectStorage,
+          userId,
+          key: photoKey,
+        }),
+      ]),
     );
   }
 

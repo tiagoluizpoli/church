@@ -53,6 +53,11 @@ export const appConfigSchema = z.object({
     windowMs: positiveInt,
     maxRequests: positiveInt,
   }),
+  /** Account photo uploads, per signed-in account; removing is never limited (#1773). */
+  accountPhotoUploadRateLimit: z.object({
+    windowMs: positiveInt,
+    maxRequests: positiveInt,
+  }),
   /** Sign-in-free Public Church Profile reads, per client IP. */
   publicProfileRateLimit: z.object({
     windowMs: positiveInt,
@@ -279,6 +284,7 @@ export const appConfig = appConfigSchema.parse({
     perIp: { windowMs: MINUTE_MS, maxRequests: 1_000 },
   },
   volunteerTransferRateLimit: { windowMs: MINUTE_MS, maxRequests: 30 },
+  accountPhotoUploadRateLimit: { windowMs: HOUR_MS, maxRequests: 10 },
   publicProfileRateLimit: { windowMs: MINUTE_MS, maxRequests: 60 },
   errorReportTunnel: {
     path: '/api/error-reports',

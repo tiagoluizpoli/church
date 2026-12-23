@@ -89,6 +89,8 @@ export type OperatorDeleteAccountOutcome =
       deletedChurchIds: ChurchId[];
       /** Deleted Churches whose logo files could not all be removed: the runbook removes them. */
       logoRemovalFailures: ChurchId[];
+      /** The person's Account photo files could not all be removed: the runbook removes them. */
+      photoRemovalFailed: boolean;
     }
   | { kind: 'refused'; refusals: NamedAccountDeletionRefusal[] }
   | { kind: 'try-again' }
@@ -132,7 +134,7 @@ export interface DbAccountDeletionManagerDependencies {
   identityGateway: Pick<RedemptionIdentityGateway, 'verifyPassword'>;
   emailSender: Pick<EmailSender, 'send'>;
   deletionLog: AccountDeletionLog;
-  /** Removes a Church's logo files after it is deleted whole. */
+  /** Removes a Church's logo files after it is deleted whole, and the person's Account photo files. */
   objectStorage: Pick<ObjectStorage, 'list' | 'delete'>;
   config: Pick<AppConfig, 'privacyEmail' | 'defaultLocale'>;
 }
@@ -165,6 +167,14 @@ export type AccountDeletionRunOutcome = Exclude<
   AccountDeletionAttemptOutcome,
   { kind: 'churches-changed' }
 >;
+
+export interface DeleteUnderInput {
+  prefix: string;
+}
+
+export interface RemoveAccountPhotosInput {
+  userId: UserId;
+}
 
 export interface RemoveChurchFilesInput {
   userId: UserId;

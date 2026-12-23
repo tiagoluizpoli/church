@@ -16,6 +16,7 @@ import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/re
 import { DrizzleProviderCleanUpRepository } from '@/modules/billing/infrastructure/repositories/drizzle-provider-clean-up.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { DrizzleAccountDeletionRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-deletion.repository';
+import { DrizzleAccountPhotoRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-photo.repository';
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
@@ -246,6 +247,9 @@ export function buildRepositories({
   const accountDeletionRepository =
     overrides.accountDeletionRepository ??
     new DrizzleAccountDeletionRepository({ db: database });
+  const accountPhotoRepository =
+    overrides.accountPhotoRepository ??
+    new DrizzleAccountPhotoRepository({ db: database });
   const namedMessageRepository =
     overrides.namedMessageRepository ??
     new DrizzleNamedMessageRepository({ db: database });
@@ -317,6 +321,7 @@ export function buildRepositories({
     ministryMembershipRepository,
     membershipSchedulingRepository,
     accountDeletionRepository,
+    accountPhotoRepository,
     namedMessageRepository,
     schedulingAccountDeletionRepository,
     schedulingMinistryRepository,

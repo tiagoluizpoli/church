@@ -92,6 +92,10 @@ export type CoreDomainCode =
   | 'LOGO_BAD_ASPECT_RATIO'
   | 'LOGO_UNSUPPORTED_TYPE'
   | 'LOGO_KEY_INVALID'
+  | 'ACCOUNT_PHOTO_TOO_LARGE'
+  | 'ACCOUNT_PHOTO_TOO_SMALL'
+  | 'ACCOUNT_PHOTO_NOT_SQUARE'
+  | 'ACCOUNT_PHOTO_UNSUPPORTED_TYPE'
   | 'VALIDATION_ERROR';
 
 /** The codes this table answers: refusals and Core's domain codes. */

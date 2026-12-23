@@ -1073,6 +1073,7 @@ describe('someone accepts an admin invitation while the operator deletes the Chu
       kind: 'deleted',
       deletedChurchIds: [CHURCH_A],
       logoRemovalFailures: [],
+      photoRemovalFailed: false,
     });
     expect(accepted.statusCode, accepted.body).toBe(200);
     expect(accepted.json()).toEqual({
@@ -1458,6 +1459,7 @@ describe('the only member uploads a logo while the operator deletes her Church (
     kind: 'deleted',
     deletedChurchIds: [CHURCH_A],
     logoRemovalFailures: [],
+    photoRemovalFailed: false,
   };
 
   async function logoFiles(): Promise<string[]> {

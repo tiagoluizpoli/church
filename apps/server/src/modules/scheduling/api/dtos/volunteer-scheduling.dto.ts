@@ -236,7 +236,11 @@ export const assignmentDetailResponseSchema = z.object({
       roleName: z.string(),
       people: z.array(
         // A null name: a Person who deleted their account fills the place.
-        z.object({ name: z.string().nullable(), isYou: z.boolean() }),
+        z.object({
+          name: z.string().nullable(),
+          isYou: z.boolean(),
+          photoUrl: z.string().nullable(),
+        }),
       ),
       openCount: z.number(),
     }),

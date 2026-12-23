@@ -33,7 +33,10 @@ describe('notification kinds', () => {
       'availability_opened',
       'availability_reminder',
       'bill_issued',
+      'bill_overdue',
+      'bill_reopened',
       'cycle_ready_to_prepare',
+      'debt_still_owed',
       'event_cancelled',
       'event_changed',
       'member_range_approaching',
@@ -169,7 +172,7 @@ describe('the API order the composition root writes out', () => {
     );
   });
 
-  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing nine', () => {
+  it('publishes the Ministry invitation, Scheduling 11, Core other three, the Ownership Transfer three, then Billing twelve', () => {
     const [invitation, ...rest] = NOTIFICATION_KIND_OPTIONS;
 
     expect(invitation).toBe('ministry_invitation');
@@ -190,6 +193,9 @@ describe('the API order the composition root writes out', () => {
       'bill_issued',
       'payment_confirmed',
       'payment_attempt_failed',
+      'bill_overdue',
+      'bill_reopened',
+      'debt_still_owed',
     ]);
   });
 

@@ -2,6 +2,7 @@ import type {
   BillingPayments,
   BuildBillingPaymentsInput,
 } from './build-billing-payments.types';
+import { ApplyGraceJob } from '@/modules/billing/application/apply-grace-job';
 import { BillCharger } from '@/modules/billing/application/bill-charger';
 import { BillMoneyNotices } from '@/modules/billing/application/bill-money-notices';
 import { BillPaymentReader } from '@/modules/billing/application/bill-payment-reader';
@@ -34,6 +35,9 @@ export function buildBillingPayments({
     billNoticeRepository,
     billingAudienceRepository,
     churchRepository,
+    graceRepository,
+    platformSettingsRepository,
+    churchAccessRepository,
     unitOfWork,
   } = repositories;
   const { errorReporter, objectStorage } = services;
@@ -108,6 +112,15 @@ export function buildBillingPayments({
         moneyNotices,
         unitOfWork,
         policy,
+      }),
+      new ApplyGraceJob({
+        graceRepository,
+        platformSettingsRepository,
+        churchAccessRepository,
+        moneyNotices,
+        unitOfWork,
+        policy,
+        logError,
       }),
     ],
   };

@@ -1,5 +1,19 @@
-import { bill, charge, church, churchModule, graceTimeline } from '@church/db';
-import { fromDate, fromDateColumn, toDate } from '@lunalabs/time';
+import {
+  bill,
+  charge,
+  church,
+  churchModule,
+  debtReminder,
+  graceTimeline,
+  outboxMessage,
+} from '@church/db';
+import {
+  fromDate,
+  fromDateColumn,
+  toDate,
+  toDateColumn,
+  today,
+} from '@lunalabs/time';
 import {
   and,
   asc,
@@ -7,16 +21,22 @@ import {
   exists,
   gt,
   isNotNull,
+  lt,
   notExists,
   sql,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type {
   GraceRepository,
+  HasFailedAttemptNoticeSinceInput,
+  ListChurchesWithUnpaidDueInput,
   ListUnpaidDueInput,
+  RecordDebtReminderInput,
+  RecordGraceNoticeInput,
   UnpaidDueBills,
 } from '../../domain/contracts/infrastructure/grace.repository';
 import type { DrizzleGraceRepositoryInput } from './drizzle-grace.repository.types';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -69,6 +89,8 @@ export class DrizzleGraceRepository implements GraceRepository {
         firstChargeAt: sql`(${firstCharge})`.mapWith(charge.createdAt),
         backToUnpaidAt: bill.backToUnpaidAt,
         timelineStartsOn: graceTimeline.startsOn,
+        firstNoticeSentAt: graceTimeline.firstNoticeSentAt,
+        reminderSentAt: graceTimeline.reminderSentAt,
         lastNoticeSentAt: graceTimeline.lastNoticeSentAt,
         namedLockOn: graceTimeline.namedLockOn,
         timeZone: church.timezone,
@@ -108,6 +130,11 @@ export class DrizzleGraceRepository implements GraceRepository {
         timeline: row.timelineStartsOn
           ? {
               startsOn: fromDateColumn({ date: row.timelineStartsOn }),
+              firstNoticeSentAt:
+                row.firstNoticeSentAt &&
+                fromDate({ date: row.firstNoticeSentAt }),
+              reminderSentAt:
+                row.reminderSentAt && fromDate({ date: row.reminderSentAt }),
               lastNoticeSentAt:
                 row.lastNoticeSentAt &&
                 fromDate({ date: row.lastNoticeSentAt }),
@@ -117,5 +144,97 @@ export class DrizzleGraceRepository implements GraceRepository {
           : null,
       })),
     };
+  }
+
+  async listChurchesWithUnpaidDue({
+    at,
+    limit,
+    after,
+  }: ListChurchesWithUnpaidDueInput): Promise<ChurchId[]> {
+    // A day early in a time zone ahead of UTC: overdue is days later anyway.
+    const utcToday = today({ instant: at, timeZone: 'UTC' });
+    // list-order: distinct Church ids, ordered by that one column: the batch cursor
+    const rows = await this.db
+      .selectDistinct({ churchId: bill.churchId })
+      .from(bill)
+      .where(
+        and(
+          eq(bill.status, 'unpaid'),
+          lt(bill.dueOn, toDateColumn({ day: utcToday })),
+          isNotNull(bill.churchId),
+          after ? gt(bill.churchId, after) : undefined,
+        ),
+      )
+      .orderBy(asc(bill.churchId))
+      .limit(limit);
+    return rows.flatMap(({ churchId }) =>
+      churchId ? [ChurchId.from(churchId)] : [],
+    );
+  }
+
+  async hasFailedAttemptNoticeSince({
+    billId,
+    since,
+    tx,
+  }: HasFailedAttemptNoticeSinceInput): Promise<boolean> {
+    // shortcut: reads the queued notice in the outbox, unindexed; asked only when a
+    // first notice is due. Give the notice its own record if the outbox grows large.
+    const [found] = await getClient({ db: this.db, tx })
+      .select({ id: outboxMessage.id })
+      .from(outboxMessage)
+      .where(
+        and(
+          eq(outboxMessage.kind, 'notification'),
+          sql`${outboxMessage.payload}->>'kind' = 'payment_attempt_failed'`,
+          sql`${outboxMessage.payload}->'data'->>'billId' = ${billId}`,
+          sql`${outboxMessage.payload}->'data'->>'attemptedOn' >= ${since}`,
+        ),
+      )
+      .limit(1);
+    return found !== undefined;
+  }
+
+  async recordGraceNotice({
+    billId,
+    startsOn,
+    notice,
+    at,
+    tx,
+  }: RecordGraceNoticeInput): Promise<void> {
+    const sentAt = toDate({ instant: at });
+    const sent =
+      notice.stage === 'first'
+        ? { firstNoticeSentAt: sentAt }
+        : notice.stage === 'reminder'
+          ? { reminderSentAt: sentAt }
+          : {
+              lastNoticeSentAt: sentAt,
+              namedLockOn: toDateColumn({ day: notice.namedLockOn }),
+            };
+    await getClient({ db: this.db, tx })
+      .insert(graceTimeline)
+      .values({ billId, startsOn: toDateColumn({ day: startsOn }), ...sent })
+      .onConflictDoUpdate({
+        target: [graceTimeline.billId, graceTimeline.startsOn],
+        set: sent,
+      });
+  }
+
+  async recordDebtReminder({
+    churchId,
+    month,
+    at,
+    tx,
+  }: RecordDebtReminderInput): Promise<boolean> {
+    const written = await getClient({ db: this.db, tx })
+      .insert(debtReminder)
+      .values({
+        churchId,
+        month: toDateColumn({ day: month }),
+        sentAt: toDate({ instant: at }),
+      })
+      .onConflictDoNothing()
+      .returning({ churchId: debtReminder.churchId });
+    return written.length > 0;
   }
 }

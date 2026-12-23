@@ -37,7 +37,7 @@ const coreKinds = [
   'ownership-transfer.cancelled',
 ];
 
-/** Specs #1550 and #1551's billing emails, in the order the Module lists them. */
+/** Specs #1550, #1551 and #1552's billing emails, in the order the Module lists them. */
 const billingKinds = [
   'billing.trial-ending',
   'billing.member-range-approaching',
@@ -47,6 +47,9 @@ const billingKinds = [
   'billing.bill-issued',
   'billing.payment-confirmed',
   'billing.payment-attempt-failed',
+  'billing.bill-overdue',
+  'billing.bill-reopened',
+  'billing.debt-still-owed',
 ];
 
 describe('email templates', () => {

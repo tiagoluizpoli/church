@@ -1,9 +1,15 @@
 import {
   type BillIssuedDeliveryFacts,
   type BillingNotificationRequestDataOf,
+  type BillOverdueDeliveryFacts,
+  type BillReopenedDeliveryFacts,
   billIssuedNotificationDataSchema,
   billingNotificationDeliveryFactsSchemas,
   billingNotificationRequestDataSchemas,
+  billOverdueNotificationDataSchema,
+  billReopenedNotificationDataSchema,
+  type DebtStillOwedDeliveryFacts,
+  debtStillOwedNotificationDataSchema,
   type MemberRangeApproachingDeliveryFacts,
   type MemberRangeCrossedDeliveryFacts,
   type ModuleTurnedOffDeliveryFacts,
@@ -344,6 +350,106 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
+    // The Grace Period's notices (spec #1552, section 11): bell and email.
+    const billOverdue: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'bill_overdue'>,
+      BillOverdueDeliveryFacts
+    > = {
+      kind: 'bill_overdue',
+      dataSchema: billingNotificationRequestDataSchemas.bill_overdue,
+      factsSchema: billingNotificationDeliveryFactsSchemas.bill_overdue,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.bill-overdue',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        toBillingEmail: false,
+        amountCentavos: data.amountCentavos,
+        month: data.month,
+        dueOn: data.dueOn,
+        stage: data.stage,
+        lockOn: data.lockOn,
+        nothingToLock: data.nothingToLock,
+        hasPayer: data.hasPayer,
+        actionUrl: this.billingUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'bill_overdue',
+        data: billOverdueNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const billReopened: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'bill_reopened'>,
+      BillReopenedDeliveryFacts
+    > = {
+      kind: 'bill_reopened',
+      dataSchema: billingNotificationRequestDataSchemas.bill_reopened,
+      factsSchema: billingNotificationDeliveryFactsSchemas.bill_reopened,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.bill-reopened',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        toBillingEmail: false,
+        amountCentavos: data.amountCentavos,
+        month: data.month,
+        nothingToLock: data.nothingToLock,
+        hasPayer: data.hasPayer,
+        actionUrl: this.billingUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'bill_reopened',
+        data: billReopenedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const debtStillOwed: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'debt_still_owed'>,
+      DebtStillOwedDeliveryFacts
+    > = {
+      kind: 'debt_still_owed',
+      dataSchema: billingNotificationRequestDataSchemas.debt_still_owed,
+      factsSchema: billingNotificationDeliveryFactsSchemas.debt_still_owed,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.debt-still-owed',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        toBillingEmail: false,
+        amountCentavos: data.amountCentavos,
+        actionUrl: this.billingUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'debt_still_owed',
+        data: debtStillOwedNotificationDataSchema.parse(data),
+      }),
+    };
+
     return [
       trialEnding,
       moduleTurnedOff,
@@ -354,6 +460,9 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       billIssued,
       paymentConfirmed,
       paymentAttemptFailed,
+      billOverdue,
+      billReopened,
+      debtStillOwed,
     ];
   }
 
@@ -431,6 +540,19 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
           attemptedOn: payload.attemptedOn,
           nextAttemptOn: payload.nextAttemptOn,
           actionUrl: payload.paymentUrl,
+        };
+      case 'bill-overdue':
+        return {
+          ...base,
+          kind: 'billing.bill-overdue',
+          month: payload.month,
+          dueOn: payload.dueOn,
+          stage: payload.stage,
+          lockOn: payload.lockOn,
+          nothingToLock: payload.nothingToLock,
+          hasPayer: payload.hasPayer,
+          // shortcut: no provider page; the payer pays the Pix or boleto already sent. Add it when asked.
+          actionUrl: null,
         };
     }
   }

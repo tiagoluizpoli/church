@@ -124,6 +124,37 @@ export interface PaymentAttemptFailedEmail extends BillingMoneyEmailBase {
   actionUrl: string | null;
 }
 
+/** What the Grace Period's emails say of the Bill (spec #1552, section 11). */
+interface GraceBillEmailBase extends BillingMoneyEmailBase {
+  month: CalendarDay;
+  /** No paid Module is on: no Lock is threatened. */
+  nothingToLock: boolean;
+  /** False without a payer: it asks for the Dados de cobrança. */
+  hasPayer: boolean;
+  /** Faturamento for the Owner and Finance; null for the Billing Profile's email. */
+  actionUrl: string | null;
+}
+
+/** A Bill is overdue: the first notice, the reminder or the last notice. */
+export interface BillOverdueEmail extends GraceBillEmailBase {
+  kind: 'billing.bill-overdue';
+  dueOn: CalendarDay;
+  stage: 'first' | 'reminder' | 'last';
+  /** The Lock date the last notice names; null otherwise. */
+  lockOn: CalendarDay | null;
+}
+
+/** A refund or a lost chargeback made a paid Bill unpaid again. */
+export interface BillReopenedEmail extends GraceBillEmailBase {
+  kind: 'billing.bill-reopened';
+}
+
+/** The 1st's reminder: the Church still owes, with no paid Module on. */
+export interface DebtStillOwedEmail extends BillingMoneyEmailBase {
+  kind: 'billing.debt-still-owed';
+  actionUrl: string;
+}
+
 export type BillingEmailPayload =
   | TrialEndingEmail
   | MemberRangeApproachingEmail
@@ -132,4 +163,7 @@ export type BillingEmailPayload =
   | TermsVersionEmail
   | BillIssuedEmail
   | PaymentConfirmedEmail
-  | PaymentAttemptFailedEmail;
+  | PaymentAttemptFailedEmail
+  | BillOverdueEmail
+  | BillReopenedEmail
+  | DebtStillOwedEmail;

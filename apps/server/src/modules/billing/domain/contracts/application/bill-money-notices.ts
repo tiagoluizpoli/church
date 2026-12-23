@@ -1,6 +1,9 @@
 import type { AppConfig } from '@church/app-config';
 import type { CalendarDay } from '@lunalabs/time';
-import type { BillingNotificationRequestSchemas } from '../../billing-notification-kinds';
+import type {
+  BillingNotificationRequestSchemas,
+  OVERDUE_NOTICE_STAGES,
+} from '../../billing-notification-kinds';
 import type { BillingTransactionalPayload } from '../../billing-transactional-email';
 import type {
   BillNotice,
@@ -48,6 +51,37 @@ export interface TellPaymentAttemptFailedInput {
   tx: TransactionContext;
 }
 
+/** A Grace Period notice about one Bill (spec #1552, section 11). */
+export type GraceNotice =
+  | {
+      kind: 'overdue';
+      stage: (typeof OVERDUE_NOTICE_STAGES)[number];
+      /** The Lock date the last notice names; null otherwise and with nothing to lock. */
+      lockOn: CalendarDay | null;
+    }
+  /** A whole refund or a lost chargeback: the reopened Bill's first notice. */
+  | { kind: 'reopened' };
+
+export interface TellGraceNoticeInput {
+  billId: string;
+  notice: GraceNotice;
+  /** No paid Module is on: the notice threatens no Lock. */
+  nothingToLock: boolean;
+  /** False without a payer: the notice asks for the Dados de cobrança. */
+  hasPayer: boolean;
+  /** The job's transaction, which holds the Church's lock and writes the timeline. */
+  tx: TransactionContext;
+}
+
+export interface TellDebtStillOwedInput {
+  churchId: ChurchId;
+  /** The month whose 1st it goes on. */
+  month: CalendarDay;
+  /** What the Church's overdue Bills add up to. */
+  amountCentavos: number;
+  tx: TransactionContext;
+}
+
 /**
  * The money-event Notifications and Transactional emails (spec #1551 section
  * 9). Each queues in the caller's transaction, to the Owner and Finance, never
@@ -70,6 +104,15 @@ export interface IBillMoneyNotices {
   tellPaymentConfirmed(input: TellPaymentConfirmedInput): Promise<void>;
   /** Payment attempt failed, for a still unpaid Bill (#1792's Pix Automático). */
   tellPaymentAttemptFailed(input: TellPaymentAttemptFailedInput): Promise<void>;
+  /**
+   * A Grace Period notice, decided again under the Bill's lock: false, and
+   * nothing sent, once it was paid, forgiven or its Church deleted since the
+   * caller's read. The overdue notices also go to the billing email; a
+   * reopened Bill's only to the Owner and Finance.
+   */
+  tellGraceNotice(input: TellGraceNoticeInput): Promise<boolean>;
+  /** The 1st's debt reminder, to the Owner and Finance only. */
+  tellDebtStillOwed(input: TellDebtStillOwedInput): Promise<void>;
 }
 
 export interface BillMoneyNoticesDependencies {

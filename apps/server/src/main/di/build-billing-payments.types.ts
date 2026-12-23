@@ -24,6 +24,9 @@ export interface BuildBillingPaymentsInput {
     | 'billNoticeRepository'
     | 'billingAudienceRepository'
     | 'churchRepository'
+    | 'graceRepository'
+    | 'platformSettingsRepository'
+    | 'churchAccessRepository'
     | 'unitOfWork'
   >;
   services: Pick<Services, 'errorReporter' | 'objectStorage'>;
@@ -43,6 +46,6 @@ export interface BillingPayments {
   billPaymentReader: IBillPaymentReader;
   /** The webhook route and the operator's `simulate-payment`. */
   paymentHintRecorder: IPaymentHintRecorder;
-  /** `billing.create-charges`, `.process-payment-events`, `.reconcile-payments`, `.clean-provider`, `.notify-bills-issued`. */
+  /** `billing.create-charges`, `.process-payment-events`, `.reconcile-payments`, `.clean-provider`, `.notify-bills-issued`, `.apply-grace`. */
   jobs: TimedJob[];
 }

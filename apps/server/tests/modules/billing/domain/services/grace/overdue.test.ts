@@ -1,12 +1,20 @@
-import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
+import {
+  type CalendarDay,
+  parseCalendarDay,
+  parseInstant,
+} from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import {
   graceTimelineStartOf,
   isOverdue,
   ON_TIME_CLEARING_BUSINESS_DAYS,
   overdueFromOf,
+  unpaidBillFactsOf,
 } from '@/modules/billing/domain/services/grace/overdue';
-import type { OverdueBillFacts } from '@/modules/billing/domain/services/grace/overdue.types';
+import type {
+  OverdueBillFacts,
+  StoredUnpaidBill,
+} from '@/modules/billing/domain/services/grace/overdue.types';
 
 const day = (value: string): CalendarDay => parseCalendarDay({ value });
 
@@ -168,5 +176,56 @@ describe('the overdue rule', () => {
 
     expect(graceTimelineStartOf({ bill })).toBeNull();
     expect(isOverdue({ bill, today: day('2027-03-01') })).toBe(false);
+  });
+});
+
+describe('a stored unpaid Bill as the overdue rule reads it', () => {
+  const instant = (value: string) => parseInstant({ value });
+  const stored = (bill: Partial<StoredUnpaidBill>): StoredUnpaidBill => ({
+    dueOn: day('2027-01-10'),
+    hasPayer: true,
+    payerAttachedAt: null,
+    firstChargeAt: null,
+    backToUnpaidAt: null,
+    ...bill,
+  });
+  const factsOf = (bill: Partial<StoredUnpaidBill>) =>
+    unpaidBillFactsOf({ bill: stored(bill), timeZone: 'America/Sao_Paulo' });
+
+  it('reads each instant as its day in the Church’s time zone', () => {
+    // 01:30Z on 11/01 is still 10/01 in São Paulo.
+    expect(
+      factsOf({
+        firstChargeAt: instant('2027-01-02T01:30:00.000Z'),
+        backToUnpaidAt: instant('2027-03-04T01:30:00.000Z'),
+      }),
+    ).toEqual({
+      status: 'unpaid',
+      hasChurch: true,
+      dueOn: day('2027-01-10'),
+      hadPayerOnDueDay: true,
+      firstChargeOn: day('2027-01-01'),
+      reopenedOn: day('2027-03-03'),
+    });
+  });
+
+  it('had a payer on its due day when issued with one, or given one by that day', () => {
+    expect(factsOf({}).hadPayerOnDueDay).toBe(true);
+    expect(
+      factsOf({ payerAttachedAt: instant('2027-01-11T02:59:00.000Z') })
+        .hadPayerOnDueDay,
+    ).toBe(true);
+    expect(
+      factsOf({ payerAttachedAt: instant('2027-01-11T03:00:00.000Z') })
+        .hadPayerOnDueDay,
+    ).toBe(false);
+    expect(factsOf({ hasPayer: false }).hadPayerOnDueDay).toBe(false);
+  });
+
+  it('has no charge day and no reopen day without them', () => {
+    expect(factsOf({})).toMatchObject({
+      firstChargeOn: null,
+      reopenedOn: null,
+    });
   });
 });

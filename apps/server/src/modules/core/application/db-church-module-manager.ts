@@ -153,7 +153,14 @@ export class DbChurchModuleManager implements IChurchModuleManager {
           acceptedTermsVersion: accepted,
         });
         if (!answer.allowed) {
-          return { kind: 'refused', module, reason: answer.reason };
+          // Only one who may see the Church's billing is told a Bill is overdue.
+          const hidesBilling =
+            answer.reason === 'BILL_OVERDUE' &&
+            !(await billing.maySeeBilling({ churchId, actorId, tx }));
+          const reason = hidesBilling
+            ? 'MODULE_TURN_ON_BLOCKED'
+            : answer.reason;
+          return { kind: 'refused', module, reason };
         }
       }
       const turnOffs = needed.filter(({ isOn }) => !isOn);
@@ -459,6 +466,11 @@ export class DbChurchModuleManager implements IChurchModuleManager {
     const terms = await this.billing.findTerms({ churchId, at: now(), tx });
     const mayAccept = await this.isOwner({ churchId, actorId, tx });
     const waitMs = await this.findMaxTurnOffWaitMs({ tx });
+    const turnOnBlocked = await this.billing.isTurnOnBlocked({
+      churchId,
+      at: now(),
+      tx,
+    });
     return {
       memberCount,
       memberRange,
@@ -490,6 +502,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       }),
       openCycles: openCycles.map(({ name, endDate }) => ({ name, endDate })),
       terms: terms && { ...terms, mayAccept },
+      turnOnBlocked,
     };
   }
 

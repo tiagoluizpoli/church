@@ -69,6 +69,8 @@ export interface ChurchModulesView {
   openCycles: OpenCycleView[];
   /** Null with no version in effect: then no paid Module turns on. */
   terms: ChurchModulesTermsView | null;
+  /** Billing's neutral answer: no Module may be turned on now (#1552). */
+  turnOnBlocked: boolean;
 }
 
 export interface ModuleChange {
@@ -94,8 +96,15 @@ export interface UpdateChurchModulesRequest extends ChurchModuleRequest {
 export type UpdateChurchModulesOutcome =
   | { kind: 'forbidden' }
   | { kind: 'not-switchable' }
-  /** Billing refused to turn `module` on: nothing changed. */
-  | { kind: 'refused'; module: string; reason: TurnOnRefusalReason }
+  /**
+   * Billing refused to turn `module` on: nothing changed. An overdue Bill is
+   * `MODULE_TURN_ON_BLOCKED` to a caller who may not see the Church's billing.
+   */
+  | {
+      kind: 'refused';
+      module: string;
+      reason: TurnOnRefusalReason | 'MODULE_TURN_ON_BLOCKED';
+    }
   /** This month's Bill couldn't be issued first: nothing changed. */
   | { kind: 'bill-not-issued'; reason: ModulesChangeRefusalReason }
   | { kind: 'applied'; view: ChurchModulesView };

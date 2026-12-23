@@ -3113,5 +3113,7 @@
   "billing_profile_alert_description": "The church has a paid module on. Save who pays its bills under Billing details.",
   "billing_finance_role_title": "Your Finance role",
   "error_bill_price_missing": "A price is missing, so the bill can't be calculated. We've told the team; try again later.",
-  "error_bill_not_payable": "This bill can't be paid now: it is already settled, or its payment isn't ready yet. Try again in a few minutes."
+  "error_bill_not_payable": "This bill can't be paid now: it is already settled, or its payment isn't ready yet. Try again in a few minutes.",
+  "error_bill_overdue": "A bill is overdue. Once it's paid, you can turn modules on again.",
+  "error_module_turn_on_blocked": "Modules can't be turned on right now. Talk to the church's Owner."
 }

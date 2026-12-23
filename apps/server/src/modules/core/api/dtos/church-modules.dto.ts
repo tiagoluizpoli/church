@@ -79,6 +79,8 @@ export const churchModulesResponseSchema = z.object({
         .nullable(),
     })
     .nullable(),
+  /** No Module may be turned on now, whatever its Terms and price; it names no reason. */
+  turnOnBlocked: z.boolean(),
 });
 
 export const churchModuleParamsSchema = z.object({ module: moduleNameSchema });

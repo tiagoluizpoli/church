@@ -98,6 +98,7 @@ describe("the list price for the Church's Member Range", () => {
         mayAccept: as === 'olga',
         announced: null,
       },
+      turnOnBlocked: false,
     });
   });
 

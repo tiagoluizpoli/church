@@ -32,11 +32,18 @@ export interface MayTurnOnInput extends ModuleSwitchBillingInput {
   acceptedTermsVersion?: string;
 }
 
-/**
- * Why a Module may not be turned on now; it is the refusal's code. Billing
- * adds overdue later.
- */
-export type TurnOnRefusalReason = 'TERMS_NOT_ACCEPTED' | 'MODULE_PRICE_MISSING';
+/** Why a Module may not be turned on now; it is the refusal's code. */
+export type TurnOnRefusalReason =
+  | 'TERMS_NOT_ACCEPTED'
+  | 'MODULE_PRICE_MISSING'
+  | 'BILL_OVERDUE';
+
+/** Asked for the Modules screen, inside a change's transaction or outside any. */
+export interface IsTurnOnBlockedInput {
+  churchId: ChurchId;
+  at: Instant;
+  tx?: TransactionContext;
+}
 
 export type MayTurnOnAnswer =
   | { allowed: true }
@@ -156,10 +163,16 @@ export interface IModuleSwitchBilling {
   /** The Terms in effect and whether the Church accepted them; null with none. */
   findTerms(input: FindTermsInput): Promise<ChurchTermsView | null>;
   /**
-   * Whether this Church may turn this Module on now: only with the Terms in
-   * effect accepted, before or with this change.
+   * Whether this Church may turn this Module on now: never while a Bill is
+   * overdue, and only with the Terms in effect accepted, before or with this
+   * change.
    */
   mayTurnOn(input: MayTurnOnInput): Promise<MayTurnOnAnswer>;
+  /**
+   * Whether no Module of this Church may be turned on now, whatever its Terms
+   * and price: while a Bill is overdue (#1552). It names no reason.
+   */
+  isTurnOnBlocked(input: IsTurnOnBlockedInput): Promise<boolean>;
   /**
    * The Owner accepts the Terms, in the change's transaction. A version that
    * isn't the one in effect, or one already accepted, changes nothing.

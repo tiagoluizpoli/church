@@ -125,6 +125,7 @@ describe('reading the Modules', () => {
       modules: [ON],
       openCycles: [],
       terms: TERMS,
+      turnOnBlocked: false,
     });
   });
 
@@ -181,6 +182,7 @@ describe('a change with nothing running', () => {
       modules: [OFF],
       openCycles: [],
       terms: TERMS,
+      turnOnBlocked: false,
     });
     expect(await stateOf()).toEqual({
       churchId: CHURCH,

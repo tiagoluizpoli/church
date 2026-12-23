@@ -27,7 +27,12 @@ function AccountRoute() {
   if (!user) return null;
 
   const page = (
-    <AccountPage name={user.name} email={user.email} onDeleted={onDeleted} />
+    <AccountPage
+      userId={user.id}
+      name={user.name}
+      email={user.email}
+      onDeleted={onDeleted}
+    />
   );
 
   // Nothing to choose between yet: a wrong guess would flash the other frame.

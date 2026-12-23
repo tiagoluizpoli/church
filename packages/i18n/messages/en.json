@@ -3157,5 +3157,18 @@
   "billing_pay_pix_code": "Pix copy-and-paste code",
   "billing_pay_preparing": "The payment is being prepared. Try again in a few minutes.",
   "billing_pay_summary_overdue": "{amount} · was due on {due}",
-  "billing_bill_dates_overdue": "Issued on {issued} · was due on {due}"
+  "billing_bill_dates_overdue": "Issued on {issued} · was due on {due}",
+  "notification_bill_issued_title": "{month} bill issued",
+  "notification_bill_issued_body": "{amount}, due on {date}.",
+  "notification_bill_issued_no_profile": "To pay it, add the billing details in Billing.",
+  "notification_bill_issued_link_later": "The payment is still being prepared and will show in Billing shortly.",
+  "notification_payment_confirmed_title": "Payment of the {month} bill confirmed",
+  "notification_payment_confirmed_body": "We received {amount}, paid on {date}.",
+  "notification_payment_attempt_failed_title": "We couldn't charge the bill",
+  "notification_payment_attempt_failed_body": "The {amount} charge on {date} wasn't paid. We'll try again on {nextDate}.",
+  "notification_payment_attempt_failed_body_last": "The {amount} charge on {date} wasn't paid. Pay the bill by Pix or boleto in Billing.",
+  "email_action_pay_bill": "Pay the bill",
+  "email_footer_billing_email": "You're getting this because it is {churchName}'s billing email.",
+  "notification_payment_attempt_failed_body_last_email": "The {amount} charge on {date} wasn't paid. Pay the bill by Pix or boleto.",
+  "email_action_open_billing": "Open Billing"
 }

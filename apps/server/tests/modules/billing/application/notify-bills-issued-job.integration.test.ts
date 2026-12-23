@@ -1,0 +1,603 @@
+import { appConfig } from '@church/app-config';
+import { bill, billingProfile, charge, outboxMessage } from '@church/db';
+import { m } from '@church/i18n/messages';
+import { parseCalendarDay } from '@lunalabs/time';
+import { eq } from 'drizzle-orm';
+import { describe, expect, it } from 'vitest';
+import type { PaymentInstructions } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import { billingCentavos } from '@/modules/billing/infrastructure/services/billing-email-templates';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
+import { testDb as db } from '@/tests/integration/repositories/setup';
+import { runTimedWorkAt, saoPaulo } from '@/tests/test-support/bills';
+import {
+  APRIL,
+  APRIL_TOTAL,
+  CHURCH,
+  type ChargedBill,
+  chargesHarness,
+  OWNER,
+  SLUG,
+} from '@/tests/test-support/charges-harness';
+import {
+  connect,
+  waitForWaiters,
+} from '@/tests/test-support/church-lock-holder';
+import { buildPerson } from '@/tests/test-support/church-modules';
+import {
+  buildPayments,
+  chargesOf,
+  PAYER_PROFILE,
+  saveBillingProfile,
+} from '@/tests/test-support/payments';
+import {
+  startUserHeaderApp,
+  type UserHeaderApp,
+} from '@/tests/test-support/user-header-app';
+
+const {
+  fake,
+  steerable,
+  reporter,
+  app,
+  at,
+  tick,
+  buildPaying,
+  billIdOf,
+  deliver,
+} = chargesHarness();
+
+const FINANCE = `${SLUG}-finance`;
+const ADMIN = `${SLUG}-admin`;
+
+/** The paying Church, with a Finance holder beside its Owner and Admin. */
+async function buildPayingWithFinance() {
+  await buildPaying();
+  await buildPerson({ key: FINANCE, church: CHURCH, roles: ['finance'] });
+}
+
+/** As chargedApril, with the Finance holder there before April's Bill is issued. */
+async function chargedAprilWithFinance(): Promise<ChargedBill> {
+  await buildPayingWithFinance();
+  at('2027-03-20 10:00');
+  await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+  await tick('2027-04-01 00:05');
+  await tick('2027-04-01 00:07');
+  const billId = await billIdOf(APRIL);
+  const [stored] = await chargesOf(billId);
+  if (!stored) throw new Error('April’s Bill was not charged');
+  return { billId, chargeId: stored.reference };
+}
+
+interface QueuedRow {
+  /** `bill_issued → charges-a-owner`, or `billing.transactional bill-issued → address`. */
+  to: string;
+  data: Record<string, unknown>;
+}
+
+interface NotificationPayload {
+  kind: string;
+  to: { userId: string };
+  data: Record<string, unknown>;
+}
+
+/** Every money notice queued so far, by kind and addressee, in a stable order. */
+async function queued(): Promise<QueuedRow[]> {
+  // list-order: sorted below by what each row says, not by when it was queued
+  const rows = await db
+    .select({ kind: outboxMessage.kind, payload: outboxMessage.payload })
+    .from(outboxMessage);
+  return rows
+    .map(({ kind, payload }) => {
+      if (kind === 'billing.transactional') {
+        const { to, notice, ...data } = payload as Record<string, unknown>;
+        return { to: `${kind} ${notice} → ${to}`, data };
+      }
+      const notification = payload as NotificationPayload;
+      return {
+        to: `${notification.kind} → ${notification.to.userId}`,
+        data: notification.data,
+      };
+    })
+    .toSorted((a, b) => a.to.localeCompare(b.to));
+}
+
+const addressees = async () => (await queued()).map(({ to }) => to);
+
+/** In queued()'s order. */
+const toOwnerAndFinance = (kind: string) =>
+  [`${kind} → ${OWNER}`, `${kind} → ${FINANCE}`].toSorted();
+
+const TRANSACTIONAL_BILL_ISSUED = `billing.transactional bill-issued → ${PAYER_PROFILE.email}`;
+
+const providerDown = () =>
+  steerable.steer('createCharge', async () => {
+    throw new Error('The provider is down.');
+  });
+
+/** The provider's page of a charge, as Asaas has one (the fake has none). */
+const pageOf = (reference: string) => `https://pay.example.test/${reference}`;
+
+/**
+ * The provider answers each charge with its page; `beforeAnswer` runs first,
+ * on each read, with the charge's reference.
+ */
+function steerPages(
+  beforeAnswer: (reference: string) => Promise<void> = async () => {},
+) {
+  let instructions: PaymentInstructions | undefined;
+  steerable.steer('getPaymentInstructions', async (input) => {
+    instructions ??= await fake.getPaymentInstructions(input);
+    await beforeAnswer(input.chargeId);
+    return { ...instructions, cardPageUrl: pageOf(input.chargeId) };
+  });
+}
+
+/** The Transactional Bill issued emails queued so far: the page each carries. */
+const billIssuedPages = async () =>
+  (await queued())
+    .filter(({ to }) => to === TRANSACTIONAL_BILL_ISSUED)
+    .map(({ data }) => data.paymentUrl);
+
+describe('billing.notify-bills-issued', () => {
+  it('queues Bill issued only once the charge exists, with the link, then the Transactional email', async () => {
+    providerDown();
+    await buildPayingWithFinance();
+    at('2027-03-20 10:00');
+    await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+    await tick('2027-04-01 00:05');
+    await tick('2027-04-01 00:07');
+    const billId = await billIdOf(APRIL);
+    expect(await chargesOf(billId)).toEqual([]);
+    expect(await queued()).toEqual([]);
+
+    steerable.release('createCharge');
+    // The charging job backs off a few minutes after its failures.
+    for (const wallClock of ['00:20', '00:40', '01:10']) {
+      await tick(`2027-04-01 ${wallClock}`);
+    }
+    expect(await chargesOf(billId)).toHaveLength(1);
+
+    const notice = {
+      billId,
+      month: APRIL,
+      amountCentavos: APRIL_TOTAL,
+      dueOn: '2027-04-10',
+      link: 'ready',
+      churchLogoUrl: null,
+      churchAccent: null,
+    };
+    // The bell opens Faturamento: only the Transactional email holds the page.
+    expect(await queued()).toEqual(
+      [
+        ...toOwnerAndFinance('bill_issued').map((to) => ({
+          to,
+          data: notice,
+        })),
+        {
+          to: TRANSACTIONAL_BILL_ISSUED,
+          data: { ...notice, paymentUrl: null },
+        },
+      ].toSorted((a, b) => a.to.localeCompare(b.to)),
+    );
+    expect(await addressees()).not.toContain(`bill_issued → ${ADMIN}`);
+
+    // Once each: later runs queue nothing more.
+    await tick('2027-04-01 02:00');
+    expect(await queued()).toHaveLength(3);
+  });
+
+  it('tells the Owner and Finance at once with no Billing Profile, with the add-profile line', async () => {
+    await buildPayingWithFinance();
+    await tick('2027-04-01 00:05');
+    await tick('2027-04-01 00:07');
+
+    expect(await queued()).toEqual(
+      toOwnerAndFinance('bill_issued').map((to) => ({
+        to,
+        data: expect.objectContaining({ link: 'no-profile' }),
+      })),
+    );
+  });
+
+  it('tells without the link 6 hours after issue with no charge, and sends the Transactional email once the charge exists', async () => {
+    providerDown();
+    await buildPayingWithFinance();
+    at('2027-03-20 10:00');
+    await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+    await tick('2027-04-01 00:05');
+    // Issued at 00:05: still waiting a moment before 06:05.
+    await tick('2027-04-01 06:04');
+    expect(await queued()).toEqual([]);
+
+    await tick('2027-04-01 06:06');
+    expect(await queued()).toEqual(
+      toOwnerAndFinance('bill_issued').map((to) => ({
+        to,
+        data: expect.objectContaining({ link: 'later' }),
+      })),
+    );
+
+    steerable.release('createCharge');
+    for (const wallClock of ['07:10', '08:15', '09:20']) {
+      await tick(`2027-04-01 ${wallClock}`);
+    }
+    expect(await chargesOf(await billIdOf(APRIL))).toHaveLength(1);
+    expect(await addressees()).toEqual(
+      [
+        ...toOwnerAndFinance('bill_issued'),
+        TRANSACTIONAL_BILL_ISSUED,
+      ].toSorted(),
+    );
+  });
+
+  it('skips the Transactional email when the billing email is a Finance member’s, in any case', async () => {
+    await buildPayingWithFinance();
+    at('2027-03-20 10:00');
+    await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+    await db
+      .update(billingProfile)
+      .set({ email: `${FINANCE}@MODULES.test` })
+      .where(eq(billingProfile.churchId, CHURCH));
+    await tick('2027-04-01 00:05');
+    await tick('2027-04-01 00:07');
+
+    expect(await addressees()).toEqual(toOwnerAndFinance('bill_issued'));
+    await tick('2027-04-01 00:09');
+    expect(await addressees()).toEqual(toOwnerAndFinance('bill_issued'));
+  });
+
+  it('puts the payable charge’s provider page in the Transactional email', async () => {
+    steerPages();
+    const { chargeId } = await chargedAprilWithFinance();
+    await tick('2027-04-01 00:09');
+
+    expect(await billIssuedPages()).toEqual([pageOf(chargeId)]);
+  });
+
+  it('tells the Owner and Finance while the provider’s page can’t be read, and emails it once it can', async () => {
+    steerable.steer('getPaymentInstructions', async () => {
+      throw new Error('The provider is down.');
+    });
+    const { chargeId } = await chargedAprilWithFinance();
+    await tick('2027-04-01 00:09');
+
+    expect(await queued()).toEqual(
+      toOwnerAndFinance('bill_issued').map((to) => ({
+        to,
+        data: expect.objectContaining({ link: 'ready' }),
+      })),
+    );
+
+    steerPages();
+    // The job backs off a few minutes after its failures.
+    for (const wallClock of ['00:20', '00:40', '01:10', '02:00']) {
+      await tick(`2027-04-01 ${wallClock}`);
+    }
+    expect(await billIssuedPages()).toEqual([pageOf(chargeId)]);
+    expect(await addressees()).toEqual(
+      [
+        ...toOwnerAndFinance('bill_issued'),
+        TRANSACTIONAL_BILL_ISSUED,
+      ].toSorted(),
+    );
+  });
+
+  it('sends the page of the charge payable when the email goes, not one replaced meanwhile', async () => {
+    const references: string[] = [];
+    // The first read races Pagar agora: the payable charge is another by the lock.
+    steerPages(async (reference) => {
+      references.push(reference);
+      if (references.length > 1) return;
+      await db
+        .update(charge)
+        .set({ reference: `${reference}-replaced` })
+        .where(eq(charge.reference, reference));
+    });
+    const { chargeId } = await chargedAprilWithFinance();
+    for (const wallClock of ['00:09', '00:11', '00:13']) {
+      await tick(`2027-04-01 ${wallClock}`);
+    }
+
+    // The first read can come in the charge's own tick, so chargeId may already be the new one.
+    const [first] = references;
+    expect(references).toEqual([first, `${first}-replaced`]);
+    expect(chargeId).toBe(`${first}-replaced`);
+    expect(await billIssuedPages()).toEqual([pageOf(`${first}-replaced`)]);
+  });
+
+  it('sends nothing when the charge is replaced while the email waits for the Bill’s lock', async () => {
+    steerable.steer('getPaymentInstructions', async () => {
+      throw new Error('The provider is down.');
+    });
+    const { billId, chargeId } = await chargedAprilWithFinance();
+    await tick('2027-04-01 00:09');
+    const payments = buildPayments({
+      provider: steerable.provider,
+      errorReporter: reporter,
+    });
+
+    // Pagar agora holds the Bill's lock while it replaces the payable charge.
+    const holder = await connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query('SELECT id FROM bill WHERE id = $1 FOR UPDATE', [
+        billId,
+      ]);
+      const emailing = new DrizzleUnitOfWork({ db }).run((tx) =>
+        payments.moneyNotices.emailBillIssued({
+          billId,
+          chargeReference: chargeId,
+          paymentUrl: pageOf(chargeId),
+          tx,
+        }),
+      );
+      await waitForWaiters({
+        holder,
+        count: 1,
+        query: 'from "bill"%for update',
+      });
+      await holder.query(
+        `UPDATE charge SET reference = reference || '-replaced'
+         WHERE bill_id = $1 AND state = 'payable'`,
+        [billId],
+      );
+      await holder.query('COMMIT');
+      await emailing;
+    } finally {
+      await holder.end();
+    }
+
+    expect(await billIssuedPages()).toEqual([]);
+    // list-order: one Bill by primary key
+    const [row] = await db
+      .select({ emailedAt: bill.issuedEmailedAt })
+      .from(bill)
+      .where(eq(bill.id, billId));
+    expect(row?.emailedAt).toBeNull();
+  });
+
+  it('sends nothing for a forgiven Bill, a R$ 0 one, or one whose Church was deleted (Q24)', async () => {
+    providerDown();
+    await buildPayingWithFinance();
+    at('2027-03-20 10:00');
+    await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+    await tick('2027-04-01 00:05');
+    const billId = await billIdOf(APRIL);
+
+    // Each past the 6 hours, when an unpaid Bill would be told of without the link.
+    for (const [wallClock, change] of [
+      ['07:00', { status: 'forgiven', forgivenReason: 'below_minimum' }],
+      [
+        '07:02',
+        { status: 'nothing-to-pay', forgivenReason: null, totalCentavos: 0 },
+      ],
+      [
+        '07:04',
+        { status: 'unpaid', totalCentavos: APRIL_TOTAL, churchId: null },
+      ],
+    ] as const) {
+      await db.update(bill).set(change).where(eq(bill.id, billId));
+      await tick(`2027-04-01 ${wallClock}`);
+      expect(await queued(), wallClock).toEqual([]);
+    }
+  });
+});
+
+describe('payment confirmed', () => {
+  it('is queued once per Bill becoming paid: a bell to the Owner and Finance and the Transactional email', async () => {
+    const { billId, chargeId } = await chargedAprilWithFinance();
+    await tick('2027-04-01 00:09');
+
+    at('2027-04-05 10:00');
+    const { eventId } = await fake.confirm({ chargeId });
+    await deliver(eventId);
+    await tick('2027-04-05 10:02');
+    // The same event again, and a reconciling read: the Bill is already paid.
+    await deliver(eventId);
+    await tick('2027-04-05 10:04');
+
+    const facts = {
+      billId,
+      month: APRIL,
+      amountCentavos: APRIL_TOTAL,
+      paidOn: '2027-04-05',
+      churchLogoUrl: null,
+      churchAccent: null,
+    };
+    expect((await queued()).filter(({ to }) => to.includes('payment'))).toEqual(
+      [
+        ...toOwnerAndFinance('payment_confirmed').map((to) => ({
+          to,
+          data: facts,
+        })),
+        {
+          to: `billing.transactional payment-confirmed → ${PAYER_PROFILE.email}`,
+          data: facts,
+        },
+      ].toSorted((a, b) => a.to.localeCompare(b.to)),
+    );
+    expect(reporter.reports).toEqual([]);
+  });
+
+  it('is not queued when one apply learns the Bill was paid and refunded', async () => {
+    const { chargeId } = await chargedAprilWithFinance();
+    await tick('2027-04-01 00:09');
+
+    at('2027-04-05 10:00');
+    const confirmed = await fake.confirm({ chargeId });
+    const refunded = await fake.refund({ chargeId });
+    await deliver(confirmed.eventId);
+    await deliver(refunded.eventId);
+    await tick('2027-04-05 10:02');
+
+    expect(await addressees()).not.toContainEqual(
+      expect.stringContaining('payment'),
+    );
+  });
+});
+
+describe('payment attempt failed', () => {
+  it('queues a bell and email to the Owner and Finance and the Transactional email, never for a forgiven Bill', async () => {
+    const { billId } = await chargedAprilWithFinance();
+    await tick('2027-04-01 00:09');
+    const payments = buildPayments({
+      provider: steerable.provider,
+      errorReporter: reporter,
+    });
+    const unitOfWork = new DrizzleUnitOfWork({ db });
+    const fail = () =>
+      unitOfWork.run((tx) =>
+        payments.moneyNotices.tellPaymentAttemptFailed({
+          billId,
+          attemptedOn: parseCalendarDay({ value: '2027-04-10' }),
+          nextAttemptOn: parseCalendarDay({ value: '2027-04-13' }),
+          paymentUrl: null,
+          tx,
+        }),
+      );
+
+    await fail();
+    const facts = {
+      billId,
+      amountCentavos: APRIL_TOTAL,
+      attemptedOn: '2027-04-10',
+      nextAttemptOn: '2027-04-13',
+      churchLogoUrl: null,
+      churchAccent: null,
+    };
+    const failed = async () =>
+      (await queued()).filter(({ to }) => to.includes('attempt'));
+    expect(await failed()).toEqual(
+      [
+        ...toOwnerAndFinance('payment_attempt_failed').map((to) => ({
+          to,
+          data: facts,
+        })),
+        {
+          to: `billing.transactional payment-attempt-failed → ${PAYER_PROFILE.email}`,
+          data: { ...facts, paymentUrl: null },
+        },
+      ].toSorted((a, b) => a.to.localeCompare(b.to)),
+    );
+
+    await db
+      .update(bill)
+      .set({ status: 'forgiven', forgivenReason: 'waived' })
+      .where(eq(bill.id, billId));
+    await fail();
+    expect(await failed()).toHaveLength(3);
+  });
+
+  it('gives the billing email the provider’s page as its button, and the bell no page', async () => {
+    const { billId, chargeId } = await chargedAprilWithFinance();
+    await tick('2027-04-01 00:09');
+    const payments = buildPayments({
+      provider: steerable.provider,
+      errorReporter: reporter,
+    });
+    const paymentUrl = pageOf(chargeId);
+    await new DrizzleUnitOfWork({ db }).run((tx) =>
+      payments.moneyNotices.tellPaymentAttemptFailed({
+        billId,
+        attemptedOn: parseCalendarDay({ value: '2027-04-10' }),
+        nextAttemptOn: null,
+        paymentUrl,
+        tx,
+      }),
+    );
+
+    const failed = (await queued()).filter(({ to }) => to.includes('attempt'));
+    expect(
+      failed.map(({ to, data }) => ({ to, paymentUrl: data.paymentUrl })),
+    ).toEqual(
+      [
+        ...toOwnerAndFinance('payment_attempt_failed').map((to) => ({
+          to,
+          paymentUrl: undefined,
+        })),
+        {
+          to: `billing.transactional payment-attempt-failed → ${PAYER_PROFILE.email}`,
+          paymentUrl,
+        },
+      ].toSorted((a, b) => a.to.localeCompare(b.to)),
+    );
+
+    const drained = await app().root.outboxDrainer.drainOnce({ limit: 50 });
+    expect(drained.failed).toBe(0);
+    const [email] = app().emailSender.delivered.filter(
+      ({ payload }) =>
+        payload.kind === 'billing.payment-attempt-failed' &&
+        payload.to === PAYER_PROFILE.email,
+    );
+    // The billing email's reader may have no login: no "em Faturamento".
+    expect(email?.request.text).toContain(
+      `${m.email_action_pay_bill()}: ${paymentUrl}`,
+    );
+    expect(email?.request.text).toContain(
+      m.notification_payment_attempt_failed_body_last_email({
+        amount: billingCentavos({ centavos: APRIL_TOTAL, locale: 'pt-BR' }),
+        date: '10/04/2027',
+      }),
+    );
+    expect(email?.request.text).not.toContain('Faturamento');
+  });
+});
+
+describe('the Transactional email', () => {
+  it('goes out in the Church’s language, with the link, and never to a member', async () => {
+    let english: UserHeaderApp | undefined;
+    try {
+      english = await startUserHeaderApp({
+        config: { ...appConfig, defaultLocale: 'en' },
+        errorReporter: reporter,
+        paymentProvider: steerable.provider,
+      });
+      const server = english;
+      await buildPayingWithFinance();
+      at('2027-03-20 10:00');
+      await saveBillingProfile({ server, as: OWNER, church: CHURCH });
+      for (const wallClock of ['00:05', '00:07', '00:09']) {
+        await runTimedWorkAt(server, saoPaulo(`2027-04-01 ${wallClock}`));
+      }
+      const drained = await server.root.outboxDrainer.drainOnce({ limit: 50 });
+      expect(drained.failed).toBe(0);
+
+      const subject = m.notification_bill_issued_title(
+        { month: 'April 2027' },
+        { locale: 'en' },
+      );
+      const sent = server.emailSender.delivered.map(({ payload, request }) => ({
+        to: payload.to,
+        kind: payload.kind,
+        subject: request.subject,
+        footer: request.text.includes(
+          m.email_footer_billing_email({ churchName: SLUG }, { locale: 'en' }),
+        ),
+      }));
+      expect(
+        sent.toSorted((a, b) => String(a.to).localeCompare(String(b.to))),
+      ).toEqual([
+        {
+          to: `${FINANCE}@modules.test`,
+          kind: 'billing.bill-issued',
+          subject,
+          footer: false,
+        },
+        {
+          to: `${OWNER}@modules.test`,
+          kind: 'billing.bill-issued',
+          subject,
+          footer: false,
+        },
+        {
+          to: PAYER_PROFILE.email,
+          kind: 'billing.bill-issued',
+          subject,
+          footer: true,
+        },
+      ]);
+    } finally {
+      await english?.app.close();
+    }
+  });
+});

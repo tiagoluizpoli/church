@@ -3157,5 +3157,18 @@
   "billing_pay_pix_code": "Código Pix copia e cola",
   "billing_pay_preparing": "O pagamento está sendo preparado. Tente de novo em alguns minutos.",
   "billing_pay_summary_overdue": "{amount} · venceu em {due}",
-  "billing_bill_dates_overdue": "Emitida em {issued} · venceu em {due}"
+  "billing_bill_dates_overdue": "Emitida em {issued} · venceu em {due}",
+  "notification_bill_issued_title": "Fatura de {month} emitida",
+  "notification_bill_issued_body": "Valor de {amount}, com vencimento em {date}.",
+  "notification_bill_issued_no_profile": "Para pagar, adicione os dados de cobrança em Faturamento.",
+  "notification_bill_issued_link_later": "O pagamento ainda está sendo preparado e aparece em Faturamento em seguida.",
+  "notification_payment_confirmed_title": "Pagamento da fatura de {month} confirmado",
+  "notification_payment_confirmed_body": "Recebemos {amount}, pagos em {date}.",
+  "notification_payment_attempt_failed_title": "Não conseguimos cobrar a fatura",
+  "notification_payment_attempt_failed_body": "A cobrança de {amount} em {date} não foi paga. Vamos tentar de novo em {nextDate}.",
+  "notification_payment_attempt_failed_body_last": "A cobrança de {amount} em {date} não foi paga. Pague a fatura pelo Pix ou boleto em Faturamento.",
+  "email_action_pay_bill": "Pagar fatura",
+  "email_footer_billing_email": "Você recebeu este e-mail porque ele é o e-mail de cobrança de {churchName}.",
+  "notification_payment_attempt_failed_body_last_email": "A cobrança de {amount} em {date} não foi paga. Pague a fatura pelo Pix ou boleto.",
+  "email_action_open_billing": "Abrir Faturamento"
 }

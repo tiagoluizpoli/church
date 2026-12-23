@@ -54,6 +54,7 @@ export async function insertDueBill({
       totalCentavos: 9900,
       churchName: 'Overdue Church',
       status,
+      forgivenReason: status === 'forgiven' ? 'waived' : null,
       ...(chargedAt ? PAYER : {}),
       payerAttachedAt: payerAttachedAt
         ? toDate({ instant: payerAttachedAt })

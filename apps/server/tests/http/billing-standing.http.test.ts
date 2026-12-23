@@ -264,7 +264,7 @@ describe('turning a Module on while a Bill is overdue', () => {
     expect(
       (await turn({ as: OWNER, church: CHURCH, isOn: false })).statusCode,
     ).toBe(200);
-    expect((await cancel({ as: OWNER, church: CHURCH })).statusCode).toBe(200);
+    expect((await cancel({ as: OWNER, church: CHURCH })).statusCode).toBe(204);
     expect((await stateOf(CHURCH))?.isOn).toBe(before?.isOn);
   });
 });

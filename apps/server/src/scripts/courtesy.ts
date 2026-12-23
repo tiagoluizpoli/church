@@ -1,4 +1,5 @@
 import { isCalendarDay, parseCalendarDay } from '@lunalabs/time';
+import { printable } from './printable';
 import type {
   CourtesyOutcome,
   CourtesyPlan,
@@ -70,21 +71,23 @@ function linesOf({ outcome, command }: LinesOfInput): string[] {
         `Preview: nothing changed. Run again with --confirm to ${command === 'grant-courtesy' ? 'grant' : 'end'} it.`,
         ...planLines(outcome.plan),
       ];
-    case 'done':
+    case 'done': {
+      const name = printable(outcome.plan.churchName);
       return [
         command === 'end-courtesy'
-          ? `Courtesy of ${outcome.plan.churchName} now ends on ${outcome.plan.until}.`
+          ? `Courtesy of ${name} now ends on ${outcome.plan.until}.`
           : outcome.plan.running
-            ? `Courtesy of ${outcome.plan.churchName} changed.`
-            : `Courtesy granted to ${outcome.plan.churchName}.`,
+            ? `Courtesy of ${name} changed.`
+            : `Courtesy granted to ${name}.`,
         ...planLines(outcome.plan),
       ];
+    }
   }
 }
 
 function planLines(plan: CourtesyPlan): string[] {
   return [
-    `Church: ${plan.churchName}.`,
+    `Church: ${printable(plan.churchName)}.`,
     plan.firstFreeMonth === null
       ? 'No month is free.'
       : `First free month: ${monthOf(plan.firstFreeMonth)}.`,
@@ -103,6 +106,11 @@ function planLines(plan: CourtesyPlan): string[] {
       ? []
       : [
           `Locked: ${plan.lockedModules.join(', ')}. The Lock stays; locked Modules are turned off on the 1st.`,
+        ]),
+    ...(plan.lockWaitingModules.length === 0
+      ? []
+      : [
+          `A Lock waits: ${plan.lockWaitingModules.join(', ')}. It still applies: the Lock stays, and locked Modules are turned off on the 1st.`,
         ]),
   ];
 }

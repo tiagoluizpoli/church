@@ -1,7 +1,10 @@
 import type { AppConfig } from '@church/app-config';
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { MemberRange } from '../../services/pricing/member-range.types';
-import type { ReviewLine } from '../../services/report/review.types';
+import type {
+  ReviewLine,
+  ReviewRefundDue,
+} from '../../services/report/review.types';
 import type {
   BillingStatusRepository,
   ReportedChurch,
@@ -59,6 +62,19 @@ export interface ChurchBillingStatus {
   review: ReviewLine[];
 }
 
+/** Money to refund on a Bill whose Church was deleted: no name, no payer. */
+export interface DeletedChurchRefund {
+  billId: string;
+  line: ReviewRefundDue;
+}
+
+export interface BillingStatusReport {
+  /** Every Church, by name. */
+  churches: ChurchBillingStatus[];
+  /** Apart from the Churches and their totals, by month as read. */
+  deletedChurchRefunds: DeletedChurchRefund[];
+}
+
 export interface BillingStatusReaderDependencies {
   billingStatusRepository: BillingStatusRepository;
   switchableModules: readonly string[];
@@ -67,7 +83,7 @@ export interface BillingStatusReaderDependencies {
 
 export interface IBillingStatusReader {
   /** Every Church, by name, in the same statements for any number of them. */
-  read(): Promise<ChurchBillingStatus[]>;
+  read(): Promise<BillingStatusReport>;
 }
 
 export interface StatusOfInput {
@@ -105,4 +121,9 @@ export interface OverdueOfInput {
 export interface ReviewOfInput {
   payments: ReportedPayment[];
   today: CalendarDay;
+}
+
+export interface DeletedChurchRefundsOfInput {
+  payments: ReportedPayment[];
+  at: Instant;
 }

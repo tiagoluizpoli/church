@@ -41,10 +41,7 @@ export class NotifyCourtesyEndingJob implements TimedJob {
     CourtesyRepository,
     'listEndingsDue' | 'markNoticeSent'
   >;
-  private readonly churchModuleRepository: Pick<
-    ChurchModuleRepository,
-    'listOn'
-  >;
+  private readonly churchModuleRepository: Pick<ChurchModuleRepository, 'list'>;
   private readonly listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
   private readonly priceTableRepository: Pick<
     PriceTableRepository,
@@ -120,7 +117,11 @@ export class NotifyCourtesyEndingJob implements TimedJob {
       });
       if (!isMarked) return;
       const firstBillOn = firstBillAfterCourtesy({ day: until });
-      const on = await this.churchModuleRepository.listOn({ churchId, tx });
+      // A turn-off waiting applies by the 1st, before the first Bill; a Lock
+      // alone turns nothing off before it.
+      const on = (await this.churchModuleRepository.list({ churchId, tx }))
+        .filter(({ isOn, turningOff }) => isOn && turningOff === null)
+        .map(({ module }) => module);
       const modules = [];
       if (on.length > 0) {
         const { memberCount } = await this.listPrices.findListPrices({

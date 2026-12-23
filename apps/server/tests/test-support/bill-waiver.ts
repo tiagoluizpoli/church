@@ -38,6 +38,8 @@ export interface WaiveCommandInput {
   /** Null leaves `--reason` out. */
   reason?: string | null;
   confirm?: boolean;
+  /** Typed after the rest, as given. */
+  extra?: string[];
 }
 
 /** `operator waive` as typed, its printed lines; a refused run throws its sentence (exit 1). */
@@ -47,6 +49,7 @@ export async function waiveCommand({
   month,
   reason = WAIVER_REASON,
   confirm = true,
+  extra = [],
 }: WaiveCommandInput): Promise<string> {
   const argv = [
     'waive',
@@ -58,6 +61,7 @@ export async function waiveCommand({
     month,
     ...(reason === null ? [] : ['--reason', reason]),
     ...(confirm ? ['--confirm'] : []),
+    ...extra,
   ];
   const log = vi.spyOn(console, 'log').mockImplementation(() => {});
   try {

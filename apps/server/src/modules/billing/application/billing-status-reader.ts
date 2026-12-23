@@ -8,10 +8,13 @@ import {
 import type {
   BillingState,
   BillingStatusReaderDependencies,
+  BillingStatusReport,
   ChurchBillingStatus,
   ChurchLock,
   ChurchModuleStanding,
   ChurchOverdue,
+  DeletedChurchRefund,
+  DeletedChurchRefundsOfInput,
   IBillingStatusReader,
   IsNearBoundaryInput,
   LockOfInput,
@@ -55,7 +58,7 @@ export class BillingStatusReader implements IBillingStatusReader {
     this.approachingRatio = policy.rangeApproachingRatio;
   }
 
-  async read(): Promise<ChurchBillingStatus[]> {
+  async read(): Promise<BillingStatusReport> {
     const at = now();
     const repository = this.repository;
     const modules = this.switchableModules;
@@ -76,7 +79,7 @@ export class BillingStatusReader implements IBillingStatusReader {
     const billsOf = Map.groupBy(bills, ({ churchId }) => churchId);
     const countsOf = Map.groupBy(counts, ({ churchId }) => churchId);
     const paymentsOf = Map.groupBy(payments, ({ bill }) => bill.churchId);
-    return churches.map((church) => {
+    const statuses = churches.map((church) => {
       const { churchId, timeZone } = church;
       const month = memberCountMonthOf({ at, timeZone });
       const count = countsOf.get(churchId)?.find((row) => row.month === month);
@@ -90,6 +93,13 @@ export class BillingStatusReader implements IBillingStatusReader {
         payments: paymentsOf.get(churchId) ?? [],
       });
     });
+    return {
+      churches: statuses,
+      deletedChurchRefunds: deletedChurchRefundsOf({
+        payments: paymentsOf.get(null) ?? [],
+        at,
+      }),
+    };
   }
 
   private statusOf({
@@ -216,6 +226,24 @@ function overdueOf({
     totalCentavos: overdue.reduce((sum, row) => sum + row.totalCentavos, 0),
     days: Math.max(...overdue.map(({ days }) => days)),
   };
+}
+
+/**
+ * Money to refund on the Bills of deleted Churches, Bill by Bill in the order
+ * read. Only refunds owed: a partial refund is listed by the Church's own day.
+ */
+function deletedChurchRefundsOf({
+  payments,
+  at,
+}: DeletedChurchRefundsOfInput): DeletedChurchRefund[] {
+  // Any time zone: the day decides only which partial refunds are listed.
+  const today = dayOf({ instant: at, timeZone: 'UTC' });
+  const byBill = Map.groupBy(payments, ({ bill }) => bill.billId);
+  return [...byBill].flatMap(([billId, rows]) =>
+    reviewOf({ payments: rows, today }).flatMap((line) =>
+      line.kind === 'partial-refund' ? [] : [{ billId, line }],
+    ),
+  );
 }
 
 /** The Church's Review lines, Bill by Bill in the order read. */

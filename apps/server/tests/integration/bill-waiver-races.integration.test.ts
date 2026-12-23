@@ -166,6 +166,7 @@ async function waitForBillLockWaiter() {
 
 const waived = (month: string) => ({
   kind: 'waived',
+  church: { name: SLUG, slug: SLUG },
   month,
   totalCentavos: 9900,
   settled: 'nothing-locked',

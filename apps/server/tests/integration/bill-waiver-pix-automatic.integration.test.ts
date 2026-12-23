@@ -32,7 +32,9 @@ describe('operator waive on a Pix Automático charge (spec #1554)', () => {
       month: '2027-05',
     });
 
-    expect(output).toBe('Bill 2027-05 waived: R$ 99.00.');
+    expect(output).toBe(
+      `Church: ${SLUG} (${SLUG}).\nBill 2027-05 waived: R$ 99.00.`,
+    );
     expect(await waiverStateOf(mayId)).toEqual({
       status: 'forgiven',
       forgivenReason: 'waived',

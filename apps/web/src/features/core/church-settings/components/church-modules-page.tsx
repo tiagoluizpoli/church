@@ -348,7 +348,7 @@ function ModuleRow({
       <Switch
         ref={switchRef}
         id={`${id}-switch`}
-        aria-describedby={`${id}-description ${id}-state ${id}-price`}
+        aria-describedby={`${id}-description ${id}-state ${id}-price ${id}-courtesy`}
         checked={unsaved ? !isOn : isOn}
         // Not disabled, so it keeps the focus; while a turn-off waits only Cancelar cancels it.
         readOnly={
@@ -411,7 +411,11 @@ function ModuleRow({
                 : m.church_modules_already_changed()}
             </p>
           ) : null}
-          {courtesyText ? <p className="font-medium">{courtesyText}</p> : null}
+          {courtesyText ? (
+            <p id={`${id}-courtesy`} className="font-medium">
+              {courtesyText}
+            </p>
+          ) : null}
           {trialText ? <p className="font-medium">{trialText}</p> : null}
           {unsaved && isOn ? <TurnOffMeaning openCycles={openCycles} /> : null}
           {unsaved && !isOn ? (

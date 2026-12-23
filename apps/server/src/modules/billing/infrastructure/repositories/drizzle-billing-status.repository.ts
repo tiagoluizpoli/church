@@ -169,12 +169,8 @@ export class DrizzleBillingStatusRepository implements BillingStatusRepository {
       })
       .from(paymentHistory)
       .innerJoin(bill, eq(bill.id, paymentHistory.billId))
-      .where(
-        and(
-          isNotNull(bill.churchId),
-          or(eq(bill.status, 'forgiven'), inArray(bill.id, flagged)),
-        ),
-      )
+      // A deleted Church's Bills too: money to refund outlives the Church.
+      .where(or(eq(bill.status, 'forgiven'), inArray(bill.id, flagged)))
       // list-order: by month, then as it happened, then by id for a tie
       .orderBy(
         asc(bill.month),
@@ -183,24 +179,19 @@ export class DrizzleBillingStatusRepository implements BillingStatusRepository {
         asc(paymentHistory.learntAt),
         asc(paymentHistory.id),
       );
-    return rows.flatMap((row) => {
-      if (row.churchId === null) return [];
-      return [
-        {
-          bill: {
-            churchId: ChurchId.from(row.churchId),
-            billId: row.billId,
-            month: fromDateColumn({ date: row.month }),
-            status: row.status,
-            forgivenReason: row.forgivenReason,
-            totalCentavos: row.totalCentavos,
-          },
-          chargeId: row.chargeId,
-          kind: row.kind,
-          amountCentavos: row.amountCentavos,
-          happenedOn: fromDateColumn({ date: row.happenedOn }),
-        },
-      ];
-    });
+    return rows.map((row) => ({
+      bill: {
+        churchId: row.churchId === null ? null : ChurchId.from(row.churchId),
+        billId: row.billId,
+        month: fromDateColumn({ date: row.month }),
+        status: row.status,
+        forgivenReason: row.forgivenReason,
+        totalCentavos: row.totalCentavos,
+      },
+      chargeId: row.chargeId,
+      kind: row.kind,
+      amountCentavos: row.amountCentavos,
+      happenedOn: fromDateColumn({ date: row.happenedOn }),
+    }));
   }
 }

@@ -1,5 +1,6 @@
 import { type Instant, today, toTimeOfDay } from '@lunalabs/time';
 import { reais } from './operator-waive';
+import { printable } from './printable';
 import {
   BILLING_STATES,
   type ChurchBillingStatus,
@@ -59,11 +60,6 @@ function reviewText(line: ReviewLine): string {
   return `${month} ${what}, ${amount} to refund`;
 }
 
-/** The Church types its name: no control character of it reaches the terminal. */
-function printable(name: string): string {
-  return name.replace(/\p{Cc}/gu, ' ');
-}
-
 function cellsOf(status: ChurchBillingStatus): string[] {
   const { name, slug, timeZone, state, overdue, lock, courtesy } = status;
   const { modules, members, memberRange, isNearBoundary, review } = status;
@@ -107,7 +103,7 @@ export interface BillingStatusCommandInput {
 export async function billingStatusCommand({
   reader,
 }: BillingStatusCommandInput): Promise<string[]> {
-  const statuses = await reader.read();
+  const { churches: statuses, deletedChurchRefunds } = await reader.read();
   const rows = [HEADERS, ...statuses.map(cellsOf)];
   const widths = HEADERS.map((_, column) =>
     Math.max(...rows.map((row) => row[column]?.length ?? 0)),
@@ -118,5 +114,15 @@ export async function billingStatusCommand({
       .join(' | ')
       .trimEnd(),
   );
-  return [...table, footerOf(statuses)];
+  // Apart and after the footer: no Church, so in no Church's totals.
+  const refunds =
+    deletedChurchRefunds.length === 0
+      ? []
+      : [
+          'To refund on Bills of deleted Churches:',
+          ...deletedChurchRefunds.map(
+            ({ billId, line }) => `Bill ${billId}: ${reviewText(line)}`,
+          ),
+        ];
+  return [...table, footerOf(statuses), ...refunds];
 }

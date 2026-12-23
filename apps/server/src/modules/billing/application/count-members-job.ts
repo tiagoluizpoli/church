@@ -13,7 +13,10 @@ import type {
   MemberCountRepository,
 } from '../domain/contracts/infrastructure/member-count.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
-import { waitsForEndingNotice } from '../domain/services/courtesy/courtesy';
+import {
+  firstBilledMonthFrom,
+  waitsForEndingNotice,
+} from '../domain/services/courtesy/courtesy';
 import {
   isMemberCountDue,
   memberCountMonthOf,
@@ -136,13 +139,20 @@ export class CountMembersJob implements TimedJob {
       approachingRatio: this.approachingRatio,
     });
     if (notices.length === 0) return;
+    // The next Bill keeps the prices in effect on its issue date: the first
+    // month after this one that gets a Bill, past any free one.
+    const issuedOn = firstBilledMonthFrom({
+      periods,
+      month: addCalendarMonths({ day: month, months: 1 }),
+      timeZone,
+    });
+    // An open-ended Courtesy in force waits for its ending notice above.
+    if (issuedOn === null) return;
     const contacts = await this.billingAudienceRepository.listBillingContacts({
       churchId,
       tx,
     });
     const to = contacts.map((userId) => ({ userId, churchId }));
-    // The next Bill keeps the prices in effect on its issue date.
-    const issuedOn = addCalendarMonths({ day: month, months: 1 });
     const billAt = calendarDayBounds({ day: issuedOn, timeZone }).start;
     for (const notice of notices) {
       const { key } = notice;

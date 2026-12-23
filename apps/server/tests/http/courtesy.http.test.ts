@@ -349,6 +349,36 @@ describe('a Courtesy with a Bill owed', () => {
   });
 });
 
+describe('a Courtesy granted while a Lock waits', () => {
+  // Asked Sun 31/01 21:45 during the vigil, applying once the block ends at
+  // 23:30; the grant is previewed at 22:00, before it applies.
+  it('names the waiting Lock and what it does, and changes it not', async () => {
+    await buildChurchAt('2026-01-01');
+    const lockRequestedAt = toDate({ instant: saoPaulo('2027-01-31 21:45') });
+    const lockLatestAt = toDate({ instant: saoPaulo('2027-01-31 23:30') });
+    await db
+      .update(churchModule)
+      .set({ lockRequestedAt, lockLatestAt })
+      .where(eq(churchModule.churchId, CHURCH));
+    at('2027-01-31 22:00');
+
+    const lines = await grant('2027-06-30', { confirm: false });
+
+    expect(lines).toContain(
+      'A Lock waits: scheduling. It still applies: the Lock stays, and locked Modules are turned off on the 1st.',
+    );
+    expect(lines.filter((line) => line.startsWith('Locked:'))).toEqual([]);
+    const [state] = await db
+      .select({
+        lockRequestedAt: churchModule.lockRequestedAt,
+        lockLatestAt: churchModule.lockLatestAt,
+      })
+      .from(churchModule)
+      .where(eq(churchModule.churchId, CHURCH));
+    expect(state).toEqual({ lockRequestedAt, lockLatestAt });
+  });
+});
+
 describe('the 1st of a free month', () => {
   it('settles it with no price in effect', async () => {
     await buildPaying();
@@ -484,6 +514,50 @@ describe("a Courtesy's end", () => {
     );
     expect(await periods()).toEqual([]);
     expect(await courtesyActions()).toEqual([]);
+  });
+
+  // Started Mon 01/03 10:00, after the month's first instant: 31/03 would
+  // hold no 1st at 00:00, so the earliest end is the next 1st.
+  it('granted on Mon 01/03 at 10:00: refuses ending on 31/03, accepts 01/04', async () => {
+    await buildPaying();
+    at('2027-03-01 10:00');
+    await expect(grant('2027-03-31')).rejects.toThrow(
+      'Earliest end: 2027-04-01',
+    );
+    expect(await periods()).toEqual([]);
+    expect(await courtesyActions()).toEqual([]);
+
+    await grant('2027-04-01');
+    expect(await periods()).toEqual([
+      { until: '2027-04-01', noticeSent: false },
+    ]);
+  });
+
+  it('granted open-ended on Mon 01/03 at 10:00 and ended that day with no day: ends 01/04', async () => {
+    await buildPaying();
+    at('2027-03-01 10:00');
+    await grant();
+
+    expect(await end()).toContain(
+      'Courtesy of cortesia now ends on 2027-04-01.',
+    );
+    expect(await periods()).toEqual([
+      { until: '2027-04-01', noticeSent: false },
+    ]);
+  });
+
+  it('running since February and ended on Mon 01/03 with no day: still ends 31/03', async () => {
+    await buildChurchAt('2026-01-01');
+    at('2027-02-10 10:00');
+    await grant();
+    at('2027-03-01 10:00');
+
+    expect(await end()).toContain(
+      'Courtesy of cortesia now ends on 2027-03-31.',
+    );
+    expect(await periods()).toEqual([
+      { until: '2027-03-31', noticeSent: false },
+    ]);
   });
 
   it('ends at the earliest end with no day, and sends the ending notice that day', async () => {
@@ -644,7 +718,8 @@ describe('the arguments of the Courtesy commands', () => {
     [
       '--until followed by another flag',
       'grant-courtesy',
-      ['--until', '--confirm'],
+      // Not --confirm: the run already gives it, and a repeat is refused first.
+      ['--until', '--on', '2027-06-30'],
       '--until needs a day',
     ],
     ['--on with no day', 'end-courtesy', ['--on'], '--on needs a day'],
@@ -673,6 +748,12 @@ describe('the arguments of the Courtesy commands', () => {
       '--until is given twice.',
     ],
     [
+      '--confirm given twice',
+      'grant-courtesy',
+      ['--confirm'],
+      '--confirm is given twice.',
+    ],
+    [
       'a day without its flag',
       'grant-courtesy',
       ['2027-06-30'],
@@ -699,6 +780,27 @@ describe('the arguments of the Courtesy commands', () => {
     ).rejects.toThrow(error);
     expect(await periods()).toEqual(before.periods);
     expect(await courtesyActions()).toEqual(before.actions);
+  });
+});
+
+describe('a Church name with control characters', () => {
+  it('prints in the preview and the answer without them', async () => {
+    await buildPaying();
+    await db
+      .update(organization)
+      .set({ name: 'Igreja\nNova\u001b[31m' })
+      .where(eq(organization.id, CHURCH));
+    at('2027-04-20 10:00');
+
+    expect(await grant('2027-08-31', { confirm: false })).toContain(
+      'Church: Igreja Nova [31m.',
+    );
+    const done = await grant('2027-08-31');
+    expect(done.slice(0, 2)).toEqual([
+      'Courtesy granted to Igreja Nova [31m.',
+      'Church: Igreja Nova [31m.',
+    ]);
+    expect(done.filter((line) => /\p{Cc}/u.test(line))).toEqual([]);
   });
 });
 

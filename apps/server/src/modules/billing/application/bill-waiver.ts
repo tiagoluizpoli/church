@@ -183,6 +183,7 @@ export class BillWaiver implements IBillWaiver {
       const settled = await billSettler.settle({ churchId, tx });
       return {
         kind: 'waived',
+        church: { name: church.name, slug: church.slug },
         month: bill.month,
         totalCentavos: bill.totalCentavos,
         settled: settled.kind,
@@ -228,6 +229,7 @@ export class BillWaiver implements IBillWaiver {
       logError,
     });
     return {
+      church: { name: church.name, slug: church.slug },
       month: bill.month,
       totalCentavos: bill.totalCentavos,
       dueOn: bill.dueOn,

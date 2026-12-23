@@ -45,8 +45,15 @@ export interface WaiveInput {
   confirm: boolean;
 }
 
+/** The Church the slug resolved to. */
+export interface WaivedChurch {
+  name: string;
+  slug: string;
+}
+
 /** What the operator reads before `--confirm`. */
 export interface WaiverPreview {
+  church: WaivedChurch;
   month: CalendarDay;
   totalCentavos: number;
   dueOn: CalendarDay;
@@ -74,6 +81,7 @@ export type WaiveOutcome =
   | { kind: 'preview'; preview: WaiverPreview }
   | {
       kind: 'waived';
+      church: WaivedChurch;
       month: CalendarDay;
       totalCentavos: number;
       settled: SettleOutcome['kind'];

@@ -1486,6 +1486,19 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     expect(item).not.toHaveTextContent('grátis');
   });
 
+  it("says the cost in the switch's description, before and after Space", async () => {
+    const cost = /Sem custo até 30\/06\/2027\. Depois, R\$\s99\/mês\./;
+    open();
+    const toggle = await theSwitch();
+    expect(toggle).toHaveAccessibleDescription(cost);
+
+    toggle.focus();
+    await userEvent.keyboard(' ');
+
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(cost);
+  });
+
   it('names no day or price while open-ended', async () => {
     caller = OWNER;
     stored = { ...stored, free: { lastDay: null } };

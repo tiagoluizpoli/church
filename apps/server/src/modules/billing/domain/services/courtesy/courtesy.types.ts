@@ -27,6 +27,14 @@ export interface CourtesyDayInput {
   day: CalendarDay;
 }
 
+export interface EarliestCourtesyEndInput {
+  /** The day of the change. */
+  day: CalendarDay;
+  /** The period's start: the running one's, or the change's own instant for a new one. */
+  startedAt: Instant;
+  timeZone: string;
+}
+
 export interface TrialUsedByCourtesyInput {
   /** The turn-on. */
   at: Instant;

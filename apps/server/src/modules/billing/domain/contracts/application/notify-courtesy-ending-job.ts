@@ -18,7 +18,7 @@ export interface NotifyCourtesyEndingJobDependencies {
     'listEndingsDue' | 'markNoticeSent'
   >;
   /** Which paid Modules are on: the notice prices each. */
-  churchModuleRepository: Pick<ChurchModuleRepository, 'listOn'>;
+  churchModuleRepository: Pick<ChurchModuleRepository, 'list'>;
   /** Billing's own list prices, for this month's Member Range count. */
   listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
   priceTableRepository: Pick<PriceTableRepository, 'findPriceInEffect'>;

@@ -1,4 +1,4 @@
--- rollback-compatible: it adds the operator_action table and its enum, and the courtesy_period table, which the previous application never reads or writes.
+-- rollback-incompatible: the previous application ignores Courtesy periods and months settled without a Bill, so after a rollback it would bill them.
 CREATE TYPE "public"."operator_action_kind" AS ENUM('church_provisioned', 'price_set', 'terms_announced', 'bill_waived', 'courtesy_granted', 'courtesy_ended');--> statement-breakpoint
 CREATE TABLE "courtesy_period" (
 	"id" uuid PRIMARY KEY DEFAULT gen_random_uuid() NOT NULL,

@@ -6,9 +6,9 @@ import type {
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { billingApi, churchSettingsApi } from '@/utils/api-instances';
 
-const BILLING_PROFILE_KEY = ['billing-profile'] as const;
+export const BILLING_PROFILE_KEY = ['billing-profile'] as const;
 /** Módulos reads the same preview, with the same key, as it stands. */
-const NEXT_BILL_KEY = ['next-bill'] as const;
+export const NEXT_BILL_KEY = ['next-bill'] as const;
 const AS_THEY_STAND: [] = [];
 
 /** The Active Church's Billing Profile, or its prefill marked not saved. */

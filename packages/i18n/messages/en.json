@@ -3107,5 +3107,6 @@
   "billing_profile_saved_toast": "Billing details saved.",
   "billing_profile_load_error": "The billing details couldn't be loaded.",
   "billing_profile_alert_title": "Add the billing details",
-  "billing_profile_alert_description": "The church has a paid module on. Save who pays its bills under Billing details."
+  "billing_profile_alert_description": "The church has a paid module on. Save who pays its bills under Billing details.",
+  "billing_finance_role_title": "Your Finance role"
 }

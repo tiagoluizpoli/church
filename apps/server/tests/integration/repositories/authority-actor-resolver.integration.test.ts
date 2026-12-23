@@ -44,6 +44,8 @@ const leaderUserId = UserId.from('authority-leader-user');
 const volunteerUserId = UserId.from('authority-volunteer-user');
 const strandedUserId = UserId.from('authority-stranded-user');
 const retiredUserId = UserId.from('authority-retired-user');
+const adminMemberId = 'authority-admin-member';
+const retiredMemberId = 'authority-retired-member';
 const ministryId = MinistryId.from('33333333-3333-4333-8333-a33333333331');
 const teamId = TeamId.from('55555555-5555-4555-8555-a55555555551');
 const roleId = RoleId.from('66666666-6666-4666-8666-a66666666661');
@@ -107,6 +109,7 @@ async function seed(): Promise<void> {
     db: testDb,
     churchId,
     userId: adminUserId,
+    id: adminMemberId,
     accessLevel: 'admin',
   });
   await buildChurchMembership({
@@ -125,6 +128,7 @@ async function seed(): Promise<void> {
     db: testDb,
     churchId,
     userId: retiredUserId,
+    id: retiredMemberId,
     accessLevel: 'member',
   });
   // strandedUserId deliberately gets no Church Membership and no Volunteer row.
@@ -230,6 +234,7 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     expect(actor.volunteerId).toBeNull();
     expect(actor.churchMembership).toEqual({
       churchId,
+      memberId: adminMemberId,
       accessRoles: ['owner'],
       modulesOn: ['scheduling'],
     });
@@ -412,6 +417,7 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     expect(actor.volunteerId).toBeNull();
     expect(actor.churchMembership).toEqual({
       churchId,
+      memberId: retiredMemberId,
       accessRoles: [],
       modulesOn: ['scheduling'],
     });

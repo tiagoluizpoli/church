@@ -50,6 +50,7 @@ it('exposes the gatekeeper object decision through the controller guard', async 
         volunteerId: null,
         churchMembership: {
           churchId,
+          memberId: 'member_1',
           accessRoles: ['admin'],
           modulesOn: ['scheduling'],
         },

@@ -184,11 +184,12 @@ export class DbAuthorityManager<
     });
     // A stale or missing Church Membership tells nothing about this Church.
     const { churchMembership } = actor;
-    const modulesOn =
-      churchMembership?.churchId === churchId ? churchMembership.modulesOn : [];
+    const membership =
+      churchMembership?.churchId === churchId ? churchMembership : null;
     return {
       churchId,
-      modulesOn,
+      memberId: membership?.memberId ?? null,
+      modulesOn: membership?.modulesOn ?? [],
       rules: access.toRules({ scopeId: churchId }),
     };
   }

@@ -3107,5 +3107,6 @@
   "billing_profile_saved_toast": "Dados de cobrança salvos.",
   "billing_profile_load_error": "Não foi possível carregar os dados de cobrança.",
   "billing_profile_alert_title": "Adicione os dados de cobrança",
-  "billing_profile_alert_description": "A igreja tem um módulo pago ligado. Salve em Dados de cobrança quem paga as faturas."
+  "billing_profile_alert_description": "A igreja tem um módulo pago ligado. Salve em Dados de cobrança quem paga as faturas.",
+  "billing_finance_role_title": "Seu perfil Financeiro"
 }

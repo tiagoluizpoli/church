@@ -39,6 +39,8 @@ export function callerCapabilitiesSchema({
 }: CallerCapabilitiesSchemaInput) {
   return z.object({
     churchId: idSchema,
+    /** The caller's own Church Member id; null without a Church Membership. */
+    memberId: z.string().min(1).nullable(),
     /** The Church's Modules that are on; Core and Billing are always on and never listed. */
     modulesOn: z.array(z.string()).readonly(),
     rules: z.object({

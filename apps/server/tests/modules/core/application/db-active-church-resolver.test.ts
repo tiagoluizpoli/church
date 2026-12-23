@@ -23,6 +23,7 @@ function actorWithMembership(input: ActorWithMembershipInput): AuthorityActor {
     activeChurchId: input.churchId,
     churchMembership: {
       churchId: input.churchId,
+      memberId: 'member_1',
       accessRoles: input.accessLevel === 'admin' ? ['admin'] : [],
       modulesOn: ['scheduling'],
     },

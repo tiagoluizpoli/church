@@ -1,6 +1,7 @@
 import type { QueryKey } from '@tanstack/react-query';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { AppShell } from '@/components/app-shell';
+import { billingAccessReads } from '@/features/billing/utils/access-reads';
 import { useCycleBreadcrumb } from '@/features/core/calendar/hooks/use-cycle-breadcrumb';
 import { useCycleEventBreadcrumbs } from '@/features/core/calendar/hooks/use-cycle-event-breadcrumbs';
 import { useTemplateBreadcrumb } from '@/features/core/calendar/hooks/use-template-breadcrumb';
@@ -35,7 +36,10 @@ import { isModuleOff } from '@/shared/utils/module-state';
 import { activeChurchApi } from '@/utils/api-instances';
 
 /** Every Module's reads that follow a person's access, refreshed or dropped by Core. */
-const accessReads: readonly QueryKey[] = [...schedulingAccessReads];
+const accessReads: readonly QueryKey[] = [
+  ...schedulingAccessReads,
+  ...billingAccessReads,
+];
 
 export const Route = createFileRoute('/app/_active-church')({
   component: ActiveChurchLayout,

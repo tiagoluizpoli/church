@@ -126,6 +126,7 @@ function signIn(persona: Persona = 'admin') {
     volunteerId: null,
     churchMembership: {
       churchId: ChurchId.from(CHURCH_A),
+      memberId: 'member_1',
       accessRoles: persona === 'admin' ? ['admin'] : [],
       modulesOn: ['scheduling'],
     },

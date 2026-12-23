@@ -189,6 +189,47 @@ describe('what a charge’s state does to its Bill', () => {
         { kind: 'reopened' },
       ]);
     });
+
+    it('reopens when the extra payment is refunded after the first one was', () => {
+      const history = [
+        recorded('paid', OTHER_CHARGE),
+        recorded('paid-twice'),
+        recorded('refunded', OTHER_CHARGE),
+      ];
+
+      expect(of(refunded(AMOUNT), history, 'paid')).toEqual({
+        record: [
+          { kind: 'refunded', amountCentavos: AMOUNT, happenedOn: REFUNDED_ON },
+        ],
+        changes: [{ kind: 'reopened' }],
+        anomalies: [],
+      });
+    });
+
+    it('reopens when the extra payment is lost to a chargeback after the first was refunded', () => {
+      const state: ProviderChargeState = {
+        status: 'chargeback-lost',
+        paidOn: PAID_ON,
+        lostOn: LOST_ON,
+      };
+      const history = [
+        recorded('paid', OTHER_CHARGE),
+        recorded('paid-twice'),
+        recorded('refunded', OTHER_CHARGE),
+      ];
+
+      expect(of(state, history, 'paid')).toEqual({
+        record: [
+          {
+            kind: 'chargeback-lost',
+            amountCentavos: AMOUNT,
+            happenedOn: LOST_ON,
+          },
+        ],
+        changes: [{ kind: 'reopened' }],
+        anomalies: [],
+      });
+    });
   });
 
   describe('chargebacks', () => {

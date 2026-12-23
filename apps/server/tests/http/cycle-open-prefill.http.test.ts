@@ -152,6 +152,7 @@ beforeAll(async () => {
   const ministryManager = new DbMinistryManager({
     ministryRepo: managers.ministryRepository,
     invitationRepo: {} as never,
+    churchAccessRepository: {} as never,
     unitOfWork: new DrizzleUnitOfWork({ db }),
     sectorRepo: {} as never,
     roleRepo: {} as never,

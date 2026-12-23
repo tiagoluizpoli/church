@@ -51,9 +51,10 @@ export const ministryInvitation = pgTable(
       'ministry_access_level',
     ).notNull(),
     status: ministryInvitationStatusEnum('status').default('pending').notNull(),
-    inviterId: text('inviter_id')
-      .notNull()
-      .references(() => user.id, { onDelete: 'restrict' }),
+    /** Empty once the sender deletes their account (spec #1545): the invitation stays valid. */
+    inviterId: text('inviter_id').references(() => user.id, {
+      onDelete: 'restrict',
+    }),
     expiresAt: timestamp('expires_at', {
       withTimezone: true,
       mode: 'date',
@@ -100,9 +101,12 @@ export const ministryInvitation = pgTable(
     uniqueIndex('ministry_invitation_ministry_church_invitation_pending_idx')
       .on(table.ministryId, table.churchInvitationId)
       .where(sql`${table.status} = 'pending'`),
+    // Never both addressees, and a pending one has exactly one: an Account
+    // deletion cancels an invitation sent to the person, then empties its link
+    // (spec #1545, W3).
     check(
-      'ministry_invitation_exactly_one_addressee_check',
-      sql`(${table.inviteeUserId} IS NOT NULL) <> (${table.churchInvitationId} IS NOT NULL)`,
+      'ministry_invitation_one_addressee_check',
+      sql`NOT (${table.inviteeUserId} IS NOT NULL AND ${table.churchInvitationId} IS NOT NULL) AND (${table.status} <> 'pending' OR ${table.inviteeUserId} IS NOT NULL OR ${table.churchInvitationId} IS NOT NULL)`,
     ),
   ],
 );
@@ -327,14 +331,19 @@ export const identityAudit = pgTable('identity_audit', {
     () => ministryInvitation.id,
     { onDelete: 'cascade' },
   ),
-  actorId: text('actor_id')
-    .notNull()
-    .references(() => user.id, { onDelete: 'restrict' }),
+  /** Empty once the actor deletes their account (spec #1545). */
+  actorId: text('actor_id').references(() => user.id, {
+    onDelete: 'restrict',
+  }),
+  /** The actor's name, written only by their Account deletion and kept for a year. */
+  actorName: text('actor_name'),
   action: identityAuditActionEnum('action').notNull(),
   /** The User the act was done to, when not the actor; null on older actions. */
   subjectId: text('subject_id').references(() => user.id, {
     onDelete: 'restrict',
   }),
+  /** The subject's name, written only by their Account deletion and kept for a year. */
+  subjectName: text('subject_name'),
   details: jsonb('details').$type<IdentityAuditDetails>(),
   reason: text('reason'),
   correlationId: text('correlation_id').notNull(),
@@ -362,6 +371,8 @@ export const securityLog = pgTable('security_log', {
   actorId: text('actor_id').references(() => user.id, {
     onDelete: 'restrict',
   }),
+  /** The actor's name, written only by their Account deletion and kept for a year. */
+  actorName: text('actor_name'),
   event: securityLogEventEnum('event').notNull(),
   correlationId: text('correlation_id').notNull(),
   timestamp: timestamp('timestamp', { withTimezone: true, mode: 'date' })

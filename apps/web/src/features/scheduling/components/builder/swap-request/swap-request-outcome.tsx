@@ -22,9 +22,12 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantOf } from '@/shared/utils/church-time';
 
 function outcomeLine({ status, coveredBy }: SwapRequestOutcome): string {
+  // Absent: left open. Null: covered by a Person who deleted their account.
   if (status === 'covered')
-    return coveredBy
-      ? m.swap_board_outcome_covered({ name: coveredBy })
+    return coveredBy !== undefined
+      ? m.swap_board_outcome_covered({
+          name: coveredBy ?? m.person_deleted_account(),
+        })
       : m.swap_board_outcome_left_open();
   if (status === 'kept') return m.swap_board_outcome_kept();
   if (status === 'withdrawn') return m.swap_board_outcome_withdrawn();
@@ -40,10 +43,10 @@ function OutcomeBody({ outcome }: SwapRequestOutcomeProps) {
       <Facts request={outcome} />
       <div>
         <p className="font-semibold">{outcomeLine(outcome)}</p>
-        {resolvedBy && resolvedAt ? (
+        {resolvedBy !== undefined && resolvedAt ? (
           <p className="text-muted-foreground">
             {m.swap_board_outcome_by({
-              name: resolvedBy,
+              name: resolvedBy ?? m.person_deleted_account(),
               when: formatInstantOf({ value: resolvedAt, timeZone }),
             })}
           </p>
@@ -62,7 +65,7 @@ function OutcomeBody({ outcome }: SwapRequestOutcomeProps) {
           })}
         </p>
       ) : null}
-      {placedMessage && coveredBy ? (
+      {placedMessage && coveredBy !== undefined ? (
         <p>
           {m.swap_board_outcome_message({
             name: firstName(coveredBy),

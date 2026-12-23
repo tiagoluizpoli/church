@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import type { CycleBuilderData } from '../../hooks/use-cycle-builder';
+import { DeletedAccountName } from '@/components/deleted-account-name';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
@@ -93,10 +94,16 @@ export function AuditLogPanel({
             </p>
           ) : null}
           {auditQuery.data?.items.map((item) => {
+            const held = assignments.find(
+              (assignment) => assignment.id === item.assignmentId,
+            );
+            // No Volunteer: the Person deleted their account (spec #1545).
             const volunteerName =
-              assignments.find(
-                (assignment) => assignment.id === item.assignmentId,
-              )?.volunteerName ?? item.assignmentId;
+              held && held.volunteerId === null ? (
+                <DeletedAccountName />
+              ) : (
+                (held?.volunteerName ?? item.assignmentId)
+              );
 
             return (
               <div key={item.id} className="rounded border p-2">
@@ -110,7 +117,10 @@ export function AuditLogPanel({
                     value: item.timestamp,
                     timeZone: churchTimezone,
                   })}{' '}
-                  · {m.builder_ui_audit_by({ actor: item.actorId })}
+                  ·{' '}
+                  {m.builder_ui_audit_by({
+                    actor: item.actorId ?? m.person_deleted_account(),
+                  })}
                 </div>
               </div>
             );

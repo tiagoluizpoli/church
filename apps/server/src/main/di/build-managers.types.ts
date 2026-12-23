@@ -14,6 +14,8 @@ export type Managers = Pick<
   | 'invitationVerificationCodeManager'
   | 'redemptionManager'
   | 'volunteerTransferManager'
+  | 'accountDeletionShares'
+  | 'accountDeletionManager'
   | 'outboxDrainer'
   | 'elapsedCycleResolver'
   | 'undoWindows'

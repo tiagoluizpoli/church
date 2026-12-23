@@ -77,6 +77,7 @@ export class SchedulingMinistryMembershipChange
   }: PreviewTransferredEndInput): Promise<TransferredEndPreviewAssignment[]> {
     return this.repository.listTransferredEndPreview({
       volunteerId,
+      cut: 'time-block-start',
       at: toDate({ instant: at }),
     });
   }
@@ -234,6 +235,9 @@ export class SchedulingMinistryMembershipChange
       volunteerId: change.volunteerId,
       actorId: membership.subjectUserId,
       correlationId: change.correlationId,
+      reason: `Volunteer Transfer ${change.correlationId}`,
+      // The event time block's start, not the Shift's or the event date (§8.4).
+      cut: 'time-block-start',
       withdrawnAt: toDate({ instant: at }),
       tx,
     });

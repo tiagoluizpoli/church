@@ -6,6 +6,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useState } from 'react';
+import { DeletedAccountName } from '@/components/deleted-account-name';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
@@ -297,7 +298,8 @@ function AcceptedInvitationReview({
           </h1>
           <p className="text-pretty text-muted-foreground">
             {m.ministry_invitation_accepted_from({
-              inviterName: status.inviterName,
+              // No name: the sender deleted their account (spec #1545).
+              inviterName: status.inviterName ?? m.person_deleted_account(),
               ministryName: status.ministryName,
             })}
           </p>
@@ -395,7 +397,7 @@ function ReviewedMinistryGrant({ ministry }: ReviewedMinistryGrantProps) {
         />
         <InvitationFact
           label={m.ministry_invitation_inviter_label()}
-          value={ministry.inviterName}
+          value={ministry.inviterName ?? <DeletedAccountName />}
         />
         <InvitationFact
           label={m.ministry_invitation_expires_label()}

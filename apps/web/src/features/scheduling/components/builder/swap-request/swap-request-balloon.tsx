@@ -42,12 +42,19 @@ export const SWAP_BALLOON_QUERY = '(min-width: 768px)';
  */
 function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
   const soon = useStartsIn(request);
-  const { looking, volunteerName: name } = request;
+  const { looking } = request;
+  // No name: a Person who deleted their account (spec #1545).
+  const deleted = m.person_deleted_account();
+  const name = request.volunteerName ?? deleted;
   const label = !looking
     ? m.swap_board_tag_label({ name, soon })
     : looking.isMine
       ? m.swap_board_tag_label_mine({ name, soon })
-      : m.swap_board_tag_label_other({ name, soon, looker: looking.name });
+      : m.swap_board_tag_label_other({
+          name,
+          soon,
+          looker: looking.name ?? deleted,
+        });
   return (
     <button
       type="button"
@@ -64,7 +71,9 @@ function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
       {looking ? (
         <span className="inline-flex items-center gap-0.5 text-muted-foreground">
           <Eye className="size-3" aria-hidden />
-          {looking.isMine ? m.swap_board_tag_you() : looking.name}
+          {looking.isMine
+            ? m.swap_board_tag_you()
+            : (looking.name ?? m.person_deleted_account())}
         </span>
       ) : null}
     </button>
@@ -128,7 +137,7 @@ function BalloonContent({ request, board }: BalloonContentProps) {
         collisionBoundary={board ?? undefined}
         initialFocus={false}
         aria-label={m.swap_board_cover_strip_label({
-          name: request.volunteerName,
+          name: request.volunteerName ?? m.person_deleted_account(),
         })}
         className="swap-request-strip w-auto p-2 text-sm"
         data-testid="swap-request-strip"

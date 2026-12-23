@@ -23,6 +23,8 @@ export type CatalogLink = {
   references: string;
   /** pg_constraint.confdeltype: `c` is ON DELETE CASCADE. */
   onDelete: string;
+  /** False for a `not null` column, which a deletion could never clear. */
+  nullable: boolean;
 };
 
 /** What the migrated database holds, read from its catalog. */
@@ -49,7 +51,8 @@ export async function readCatalog({ db }: ReadCatalogInput): Promise<Catalog> {
     order by table_name, column_name`);
   const links = await db.execute<CatalogLink>(sql`
     select source.relname as "table", attribute.attname as "column",
-      target.relname as "references", foreign_key.confdeltype as "onDelete"
+      target.relname as "references", foreign_key.confdeltype as "onDelete",
+      not attribute.attnotnull as "nullable"
     from pg_constraint foreign_key
     join pg_class source on source.oid = foreign_key.conrelid
     join pg_class target on target.oid = foreign_key.confrelid
@@ -71,11 +74,11 @@ export interface FindUnansweredInput {
 }
 
 /**
- * Test 1's four rules, plus the two ways a mark goes wrong: every table is
+ * Test 1's four rules, plus the ways a mark goes wrong: every table is
  * marked by exactly one Module; every link to a Person, every JSON column and
  * every text column of a table with such a link is marked; a link marked
- * anything but delete does not cascade; a mark names a table and column that
- * exist. One line per problem, so a failure says what to fix.
+ * anything but delete does not cascade and can be empty; a mark names a table
+ * and column that exist. One line per problem, so a failure says what to fix.
  */
 export function findUnanswered({
   catalog,
@@ -129,7 +132,7 @@ export function findUnanswered({
   const linkColumns = new Set(
     personLinks.map(({ table, column }) => `${table}.${column}`),
   );
-  for (const { table, column, references, onDelete } of personLinks) {
+  for (const { table, column, references, onDelete, nullable } of personLinks) {
     const mark = marks.get(`${table}.${column}`);
     if (!mark) {
       problems.push(`${table}.${column}: links to ${references}, no mark`);
@@ -139,6 +142,8 @@ export function findUnanswered({
       problems.push(
         `${table}.${column}: marked ${mark}, cascades from ${references}`,
       );
+    } else if (mark !== 'delete' && !nullable) {
+      problems.push(`${table}.${column}: marked ${mark}, cannot be empty`);
     }
   }
   for (const { table, column, dataType } of catalog.columns) {

@@ -73,6 +73,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   private readonly repo: MinistryInvitationRepository;
   private readonly roleRepository: RoleRepository;
   private readonly ministryRepository: MinistryRepository;
+  private readonly churchAccessRepository: DbMinistryInvitationManagerDependencies['churchAccessRepository'];
   private readonly authorityManager: IAuthorityManager;
   private readonly unitOfWork: UnitOfWork;
   private readonly notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
@@ -87,6 +88,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     repo,
     roleRepository,
     ministryRepository,
+    churchAccessRepository,
     authorityManager,
     unitOfWork,
     notifications,
@@ -96,6 +98,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     this.repo = repo;
     this.roleRepository = roleRepository;
     this.ministryRepository = ministryRepository;
+    this.churchAccessRepository = churchAccessRepository;
     this.authorityManager = authorityManager;
     this.unitOfWork = unitOfWork;
     this.notifications = notifications;
@@ -297,7 +300,8 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   ): Promise<ChurchInvitationResend | null> {
     const { churchId, churchInvitationId } = input;
     return this.unitOfWork.run(async (tx) => {
-      // Lock order: Church Invitation row, then its Ministry Invitation rows.
+      // Lock order: Church, Church Invitation row, then its Ministry Invitation rows.
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
       const parent = await this.lockChurchRow({
         churchId,
         churchInvitationId,
@@ -361,7 +365,10 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
   async revokeChurch(input: RevokeChurchInvitationInput): Promise<boolean> {
     const { churchId, churchInvitationId, callerId } = input;
     return this.unitOfWork.run(async (tx) => {
-      // Lock order: Church Invitation row, then its Ministry Invitation rows.
+      // Lock order: Church, Church Invitation row, then its Ministry Invitation rows.
+      // The Church first, as Account deletion takes it: revoking writes the
+      // caller's User ID, which waits on a deletion's lock on that User.
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
       const parent = await this.lockChurchRow({
         churchId,
         churchInvitationId,
@@ -394,8 +401,10 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     });
 
     return this.unitOfWork.run(async (tx) => {
-      // Lock order (see `acquireChurchOfferLock`): Ministry, Church Invitation
-      // row, then Ministry Invitation rows. Facts are re-read under the locks.
+      // Lock order: Church, Ministry, Church Invitation row, then Ministry
+      // Invitation rows. Facts are re-read under the locks. The Church first,
+      // as Account deletion takes it, so a resend it would miss waits for it.
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
       await this.lockActiveMinistry({ churchId, ministryId, tx });
       // Scope first: Access Level, Ministry and pairing never change, so an
       // unlocked read decides authority without revealing lifecycle facts.
@@ -518,6 +527,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
           churchId,
           userId: invitation.inviteeUserId,
           ministryInvitationId: invitation.id,
+          inviterId: invitation.inviterId,
           tx,
         });
       } else {
@@ -550,7 +560,8 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     });
 
     await this.unitOfWork.run(async (tx) => {
-      // Same lock order as resend: Ministry, Church Invitation, then halves.
+      // Same lock order as resend: Church, Ministry, Church Invitation, then halves.
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
       await this.lockActiveMinistry({ churchId, ministryId, tx });
       const target = await this.repo.findById({
         churchId,
@@ -624,6 +635,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     churchId,
     userId,
     ministryInvitationId,
+    inviterId,
     tx,
   }: EnqueueMemberNotificationInput): Promise<void> {
     await this.notifications.enqueue({
@@ -631,6 +643,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       kind: 'ministry_invitation',
       to: [{ userId, churchId }],
       data: { ministryInvitationId },
+      named: { inviter: inviterId },
     });
   }
 
@@ -659,6 +672,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       churchId,
       userId: inviteeUserId,
       ministryInvitationId: invitation.id,
+      inviterId,
       tx,
     });
     return invitation;

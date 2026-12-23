@@ -77,6 +77,7 @@ const memberships = new DbMinistryMembershipManager({
   unitOfWork,
 });
 const redemptions = new DbRedemptionManager({
+  churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
   churchRepository,
   identityGateway: {} as never,
   invitationRepository: ministryInvitationRepository,
@@ -92,6 +93,7 @@ const redemptions = new DbRedemptionManager({
   membershipChanges,
 });
 const transfers = new DbVolunteerTransferManager({
+  churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
   churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
   churchRepository,
   // The password is not under test here.

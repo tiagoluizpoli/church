@@ -27,6 +27,7 @@ const coreKinds = [
   'invitation.ministry',
   'invitation.verification-code',
   'auth.password-reset',
+  'auth.account-deleted',
   'ministry.added',
   'ministry.removed',
   'ministry.leader-level-changed',

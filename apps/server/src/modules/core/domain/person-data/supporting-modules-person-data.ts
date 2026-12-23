@@ -13,14 +13,17 @@ export const NOTIFICATIONS_PERSON_DATA: PersonDataDeclaration = {
     {
       table: 'notification',
       mark: 'delete',
-      columns: { delete: ['user_id', 'kind'], anonymise: ['data'] },
+      columns: {
+        delete: ['user_id', 'kind'],
+        anonymise: ['data', 'named_people'],
+      },
     },
     // Messages addressed to them go; stored emails that name them are cleaned (W2).
     {
       table: 'outbox_message',
       mark: 'delete',
       columns: {
-        anonymise: ['payload', 'email_request'],
+        anonymise: ['payload', 'email_request', 'named_people'],
         stays: [
           'email_delivery_mode',
           'email_confirmed_destinations',

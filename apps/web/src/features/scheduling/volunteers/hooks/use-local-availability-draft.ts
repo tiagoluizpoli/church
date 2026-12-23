@@ -12,26 +12,12 @@ import {
   createInitialUnavailableShiftDraft,
   type UnavailableShiftDraft,
 } from '../lib/unavailable-shifts';
-import type { GetAvailabilityCheck200 } from '@/infrastructure/api/churchAPI.schemas';
-
-interface LocalAvailabilityDraftInput {
-  check: GetAvailabilityCheck200;
-  userId: string;
-  timeZone: string;
-  hasFreshDetail: boolean;
-}
-
-interface DraftSnapshot {
-  check: GetAvailabilityCheck200;
-  timeZone: string;
-  draft: UnavailableShiftDraft;
-  awaitingBaseline: boolean;
-}
-
-interface InitialDraft {
-  draft: UnavailableShiftDraft;
-  fromStorage: boolean;
-}
+import type {
+  DraftSnapshot,
+  InitialDraft,
+  LocalAvailabilityDraftInput,
+} from './use-local-availability-draft.types';
+import { AVAILABILITY_DRAFT_STORAGE_PREFIX } from '@/shared/utils/availability-draft-storage';
 
 const storedMarksSchema = z.array(z.string());
 
@@ -41,7 +27,7 @@ export function useLocalAvailabilityDraft({
   timeZone,
   hasFreshDetail,
 }: LocalAvailabilityDraftInput) {
-  const storageKey = `availability-draft:${userId}:${check.id}`;
+  const storageKey = `${AVAILABILITY_DRAFT_STORAGE_PREFIX}:${userId}:${check.id}`;
   const editableShifts = useMemo(() => answerableShifts(check), [check]);
   const serverDraft = useMemo(
     () =>

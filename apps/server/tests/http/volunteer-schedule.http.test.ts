@@ -615,6 +615,126 @@ describe('GET /volunteer/ministries/:ministryId/schedule (database-backed)', () 
   });
 });
 
+interface NamedScheduleRow {
+  volunteerDisplayName?: string | null;
+}
+
+interface SeedTwoPlacesInput {
+  /** When the Shift starts, from now; negative for one already over. */
+  shiftStartOffsetMs?: number;
+}
+
+describe('Volunteer reads of a place whose Person deleted their account', () => {
+  async function seedTwoPlaces({
+    shiftStartOffsetMs = DAY_MS,
+  }: SeedTwoPlacesInput = {}) {
+    const world = await seedWorld();
+    const { churchId, ministryId, role } = world;
+    const cycle = await seedCycle({
+      churchId,
+      name: 'Current',
+      startOffsetMs: -5 * DAY_MS,
+      endOffsetMs: 20 * DAY_MS,
+    });
+    const seeded = await seedShiftGraph({
+      churchId,
+      ministryId,
+      cycleId: cycle.id,
+      title: 'Morning',
+      startOffsetMs: shiftStartOffsetMs,
+      endOffsetMs: shiftStartOffsetMs + HOUR_MS,
+    });
+    const mine = await world.assignMe(seeded);
+    const joao = await seedVolunteerMembership({
+      churchId,
+      ministryId,
+      name: 'Joao Pereira',
+      email: 'joao@test.com',
+      ministryAccessLevel: 'volunteer',
+    });
+    const theirs = await buildAssignment({
+      db,
+      churchId,
+      participationId: seeded.graph.participation.id,
+      shiftId: seeded.shift.id,
+      volunteerId: joao.volunteer.id,
+      roleId: role.id,
+      shiftRequirementId: mine.shiftRequirementId,
+      status: 'pending',
+    });
+    const emptyTheirLink = () =>
+      db
+        .update(assignment)
+        .set({ volunteerId: null })
+        .where(eq(assignment.id, theirs.id));
+    return { ...world, cycle, mine, theirs, emptyTheirLink };
+  }
+
+  it.each([
+    ['an upcoming', DAY_MS],
+    ['a past', -2 * DAY_MS],
+  ] as const)('keeps the place filled and unnamed in the Ministry schedule of %s Shift, with the same rows and order', async (_when, shiftStartOffsetMs) => {
+    const { ministryId, cycle, emptyTheirLink } = await seedTwoPlaces({
+      shiftStartOffsetMs,
+    });
+    const url = `/api/v1/volunteer/ministries/${ministryId}/schedule?cycleId=${cycle.id}`;
+    const before = (await app.inject({ method: 'GET', url })).json();
+
+    await emptyTheirLink();
+    const after = (await app.inject({ method: 'GET', url })).json();
+
+    const [event] = before.events;
+    const names = event.rows.map(
+      (row: NamedScheduleRow) => row.volunteerDisplayName,
+    );
+    expect(names).toEqual(['Joao Pereira', 'Maria Souza Lima']);
+    expect(after).toEqual({
+      ...before,
+      events: [
+        {
+          ...event,
+          rows: [
+            { ...event.rows[0], volunteerDisplayName: null },
+            event.rows[1],
+          ],
+        },
+      ],
+    });
+  });
+
+  it('keeps the place in the Assignment roster, unnamed', async () => {
+    const { mine, emptyTheirLink } = await seedTwoPlaces();
+    const url = `/api/v1/volunteer/assignments/${mine.id}`;
+    const before = (await app.inject({ method: 'GET', url })).json();
+
+    await emptyTheirLink();
+    const after = (await app.inject({ method: 'GET', url })).json();
+
+    const unnamed = JSON.parse(
+      JSON.stringify(before.roster).replace(
+        '"name":"Joao Pereira"',
+        '"name":null',
+      ),
+    );
+    expect(JSON.stringify(before.roster)).toContain('Joao Pereira');
+    expect(after).toEqual({ ...before, roster: unnamed });
+  });
+
+  it("never opens a deleted account's place as the caller's own", async () => {
+    const { theirs, emptyTheirLink } = await seedTwoPlaces();
+    const url = `/api/v1/volunteer/assignments/${theirs.id}`;
+    const before = await app.inject({ method: 'GET', url });
+
+    await emptyTheirLink();
+    const after = await app.inject({ method: 'GET', url });
+
+    // Anyone else's Assignment is hidden as not found, and stays so once unnamed.
+    expect(before.statusCode).toBe(404);
+    expect(after.statusCode).toBe(404);
+    expect(after.json().error).toBe(before.json().error);
+  });
+});
+
 describe('Volunteer reads after an admin cancellation', () => {
   /**
    * Live, a cancelled Event and a scheduled Event whose block is cancelled.

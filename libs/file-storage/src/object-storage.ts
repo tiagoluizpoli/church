@@ -9,6 +9,11 @@ export interface ObjectKeyInput {
   key: string;
 }
 
+export interface ListObjectsInput {
+  /** Matched from the key's start: end it with `/` to list one folder. */
+  prefix: string;
+}
+
 /**
  * Generic object storage (S3-compatible). Objects under `public/` are
  * anonymously readable; callers persist keys, never URLs.
@@ -20,6 +25,8 @@ export interface ObjectStorage {
   get(input: ObjectKeyInput): Promise<Uint8Array | null>;
   /** Whether an object is stored at `key`. */
   exists(input: ObjectKeyInput): Promise<boolean>;
+  /** Every key that starts with `prefix`, in key order. */
+  list(input: ListObjectsInput): Promise<string[]>;
   /** The anonymous URL of `key`, from the configured public base. */
   publicUrl(input: ObjectKeyInput): string;
 }

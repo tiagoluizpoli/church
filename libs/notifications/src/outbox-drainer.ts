@@ -283,6 +283,7 @@ export class OutboxDrainer<
       await this.unitOfWork.run((tx) =>
         this.outboxRepository.recordDeliveryFacts({
           id: message.id,
+          claimToken: message.claimToken,
           facts: frozenFacts,
           tx,
         }),
@@ -294,6 +295,7 @@ export class OutboxDrainer<
       kind,
       data: facts,
       deliveryId: message.id,
+      claimToken: message.claimToken,
       settledSinks: Object.keys(message.channelOutcomes),
     });
 
@@ -319,6 +321,7 @@ export class OutboxDrainer<
       await this.unitOfWork.run((tx) =>
         this.outboxRepository.markFailed({
           id: message.id,
+          claimToken: message.claimToken,
           lastError: failures.join('; '),
           attempts,
           status: 'pending',
@@ -336,6 +339,7 @@ export class OutboxDrainer<
       await this.unitOfWork.run((tx) =>
         this.outboxRepository.markFailed({
           id: message.id,
+          claimToken: message.claimToken,
           lastError:
             failures.length > 0
               ? failures.join('; ')
@@ -351,6 +355,7 @@ export class OutboxDrainer<
     await this.unitOfWork.run((tx) =>
       this.outboxRepository.markSent({
         id: message.id,
+        claimToken: message.claimToken,
         sentAt: nowAsDate(),
         channelOutcomes,
         tx,
@@ -372,6 +377,7 @@ export class OutboxDrainer<
     await this.unitOfWork.run((tx) =>
       this.outboxRepository.markSent({
         id: message.id,
+        claimToken: message.claimToken,
         sentAt: nowAsDate(),
         channelOutcomes: {
           [SINK_NAMES.email]: 'skipped',
@@ -397,6 +403,7 @@ export class OutboxDrainer<
     const delivery = await this.unitOfWork.run((tx) =>
       this.outboxRepository.recordEmailPrepared({
         id: message.id,
+        claimToken: message.claimToken,
         email,
         idempotencyKey: emailIdempotencyKeyFor({ message }),
         firstAttemptAt: now(),
@@ -451,6 +458,7 @@ export class OutboxDrainer<
         });
         await this.outboxRepository.markSent({
           id: message.id,
+          claimToken: message.claimToken,
           providerMessageId: result.providerMessageId,
           sentAt: nowAsDate(),
           tx,
@@ -475,6 +483,7 @@ export class OutboxDrainer<
     await this.unitOfWork.run((tx) =>
       this.outboxRepository.markSent({
         id: message.id,
+        claimToken: message.claimToken,
         providerMessageId: message.providerMessageId,
         sentAt: nowAsDate(),
         tx,
@@ -496,6 +505,7 @@ export class OutboxDrainer<
       await this.unitOfWork.run((tx) =>
         this.outboxRepository.markFailed({
           id: message.id,
+          claimToken: message.claimToken,
           lastError: reason,
           attempts,
           status: 'pending',
@@ -542,6 +552,7 @@ export class OutboxDrainer<
     await this.unitOfWork.run((tx) =>
       this.outboxRepository.markFailed({
         id: message.id,
+        claimToken: message.claimToken,
         lastError: reason,
         attempts,
         status: 'failed',

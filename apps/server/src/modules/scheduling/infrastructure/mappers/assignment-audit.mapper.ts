@@ -13,7 +13,7 @@ export function mapAssignmentAudit(row: AssignmentAuditRow): AssignmentAudit {
   const props: AssignmentAuditProps = {
     churchId: row.churchId as ChurchId,
     assignmentId: row.assignmentId as AssignmentId,
-    actorId: row.actorId as UserId,
+    actorId: row.actorId as UserId | null,
     action: row.action as AssignmentAuditProps['action'],
     reason: row.reason ?? undefined,
     occurredAt: fromDate({ date: row.timestamp }),

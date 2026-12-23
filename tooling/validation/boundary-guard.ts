@@ -61,6 +61,7 @@ const SEPARATE_CORE = SEPARATE_CORE_MODULES.join('|');
 
 /** Every folder under the web's `features/core/` (ADR-0024). */
 const CORE_WEB_AREAS = [
+  'account',
   'calendar',
   'church-settings',
   'home',

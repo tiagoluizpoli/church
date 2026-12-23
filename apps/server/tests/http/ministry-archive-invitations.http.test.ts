@@ -25,6 +25,7 @@ import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
@@ -89,6 +90,7 @@ async function buildApp({ wrapRepo = (repo) => repo }: BuildAppInput = {}) {
     ministryManager: new DbMinistryManager({
       ministryRepo: harness.ministryRepository,
       invitationRepo: wrapRepo(harness.ministryInvitationRepository),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
       unitOfWork: harness.unitOfWork,
       sectorRepo: {} as never,
       roleRepo: {} as never,

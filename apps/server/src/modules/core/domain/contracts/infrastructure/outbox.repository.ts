@@ -1,4 +1,5 @@
 import type {
+  EnqueueNotificationOutboxMessageInput,
   OutboxMessageBase,
   NotificationOutboxMessage as PackageNotificationOutboxMessage,
   OutboxRepository as PackageOutboxRepository,
@@ -8,6 +9,7 @@ import type {
   NotificationDeliveryData,
   NotificationRequest,
 } from '../../notification-kinds';
+import type { NamedPerson } from '../../services/notifications/named-people.types';
 import type { PreparedEmail } from './email-sender';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -86,9 +88,23 @@ export type OutboxMessage =
   | ChurchBootstrapOutboxMessage
   | NotificationOutboxMessage;
 
-/** The package's outbox storage, with the Church's rows and transaction. */
-export type OutboxRepository = PackageOutboxRepository<
-  TransactionContext,
-  OutboxMessage,
-  PreparedEmail
->;
+/** A Notification's row as Church code queues it: with who it names (spec #1545). */
+export type EnqueueChurchNotificationInput =
+  EnqueueNotificationOutboxMessageInput<
+    TransactionContext,
+    NotificationOutboxMessage['payload']
+  > & {
+    namedPeople?: NamedPerson[];
+  };
+
+/**
+ * The package's outbox storage, with the Church's rows and transaction. Its
+ * writes made while a row is sent refuse once the row is no longer being
+ * sent, so an account deletion that cleaned it meanwhile is never undone.
+ */
+export type OutboxRepository = Omit<
+  PackageOutboxRepository<TransactionContext, OutboxMessage, PreparedEmail>,
+  'enqueueNotification'
+> & {
+  enqueueNotification(input: EnqueueChurchNotificationInput): Promise<void>;
+};

@@ -58,8 +58,11 @@ export interface ChurchRepository {
   legalDocumentHeldElsewhere(
     input: LegalDocumentHeldElsewhereInput,
   ): Promise<boolean>;
-  /** Points the Church at a logo key, or at none; objects are never touched. */
-  saveLogoKey(input: SaveChurchLogoKeyInput): Promise<void>;
+  /**
+   * Points the Church at a logo key, or at none; objects are never touched.
+   * `false` when no such Church is left to point.
+   */
+  saveLogoKey(input: SaveChurchLogoKeyInput): Promise<boolean>;
   /**
    * The public identity of the Church whose live slug, or one of whose old
    * slugs, is `slug`; always carries the current slug. `null` when no Church

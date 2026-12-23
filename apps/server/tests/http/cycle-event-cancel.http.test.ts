@@ -27,6 +27,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
@@ -107,6 +108,7 @@ const notifications = new FlakyNotifications({
   schemas: schedulingNotificationRequestDataSchemas,
   churchIdentity: nullChurchIdentity,
   outboxRepository: new DrizzleOutboxRepository({ db }),
+  namedFields: notificationNamedFields,
 });
 
 let app: FastifyTypedInstance;

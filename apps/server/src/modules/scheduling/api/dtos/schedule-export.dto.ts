@@ -11,9 +11,11 @@ import {
 } from '@/modules/core/api/dtos/id.dto';
 
 const personSchema = z.object({
-  /** Null for an empty spot, shown on a draft only. */
+  /** Null for an empty spot, shown on a draft only, or a deleted account. */
   name: z.string().nullable(),
   role: z.string(),
+  /** True: a Person who deleted their account fills the spot; else absent. */
+  deletedAccount: z.literal(true).optional(),
 });
 
 const sectorSchema = z.object({

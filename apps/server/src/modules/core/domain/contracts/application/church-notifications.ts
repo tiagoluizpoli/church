@@ -1,6 +1,10 @@
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { EnqueueData, RequestSchemas } from '../../notification-kinds';
+import type {
+  NamedFieldsByKind,
+  NamedRoles,
+} from '../../services/notifications/named-people.types';
 import type { UndoWindow } from './undo-window';
 import type { ChurchIdentitySnapshotter } from '@/modules/core/domain/contracts/application/church-identity-snapshotter';
 import type { OutboxRepository } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
@@ -27,6 +31,11 @@ export interface EnqueueNotificationInput<
    * its key, so cancelling the window removes them. Absent, they are due now.
    */
   hold?: UndoWindow;
+  /**
+   * Who plays each part the kind declares it names (spec #1545, section 8),
+   * recorded on each row so an account deletion can clean it.
+   */
+  named?: NamedRoles;
 }
 
 /**
@@ -49,4 +58,6 @@ export interface ChurchNotificationsDependencies<S extends RequestSchemas> {
   churchIdentity: ChurchIdentitySnapshotter;
   /** The Module's stored schema per kind, each carrying the Church identity. */
   schemas: S;
+  /** Which fields of each kind name a person, so a deletion can clean them. */
+  namedFields: NamedFieldsByKind;
 }

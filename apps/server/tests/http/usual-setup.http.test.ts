@@ -84,6 +84,7 @@ beforeAll(async () => {
     ministryManager: new DbMinistryManager({
       ministryRepo,
       invitationRepo: {} as never,
+      churchAccessRepository: {} as never,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       sectorRepo: {} as never,
       roleRepo: {} as never,

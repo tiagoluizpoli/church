@@ -408,6 +408,31 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeNull();
   });
 
+  it('names a sender who deleted their account as Conta excluída, muted, and still accepts', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const [ministry] = REDEEMABLE.ministries;
+    getMinistryInvitationStatus.mockResolvedValue({
+      ...REDEEMABLE,
+      ministries: [{ ...ministry, inviterName: null }],
+    });
+    acceptMinistryInvitation.mockReturnValue(new Promise(() => {}));
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+
+    const name = await screen.findByText(m.person_deleted_account());
+    expect(name).toHaveClass('text-muted-foreground');
+    expect(name.closest('a')).toBeNull();
+    expect(name.closest('dd')).not.toBeNull();
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole('button', { name: m.ministry_invitation_accept() }),
+    );
+    expect(acceptMinistryInvitation).toHaveBeenCalledWith('invitation-1', {
+      idempotencyKey: expect.any(String),
+      reviewToken: 'token-1',
+    });
+  });
+
   it('accepts with the review token of the offer on screen', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
     getMinistryInvitationStatus.mockResolvedValue(BUNDLE);
@@ -1142,6 +1167,25 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
+  });
+
+  it('says an accepted invitation came from Conta excluída once its sender deleted their account', async () => {
+    getMinistryInvitationStatus.mockResolvedValue({
+      ...ACCEPTED,
+      inviterName: null,
+    });
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+
+    expect(
+      await screen.findByText(
+        m.ministry_invitation_accepted_from({
+          inviterName: m.person_deleted_account(),
+          ministryName: 'Recepção',
+        }),
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/null/)).toBeNull();
   });
 
   it('says a volunteer acceptance granted no Roles rather than leaving the field empty', async () => {

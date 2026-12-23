@@ -129,6 +129,27 @@ function renderCell(
 }
 
 describe('CycleBuilderCell', () => {
+  it('keeps a place whose Person deleted their account, reading Conta excluída', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const [grace, ada] = assignments;
+    const deleted = { ...grace, volunteerId: null, volunteerName: undefined };
+    renderCell({ assignments: [deleted, ada] });
+
+    // The same place, in the same order, with its name muted and no link.
+    expect(
+      screen.getByTestId('cycle-assignment-assignment-1'),
+    ).toBeInTheDocument();
+    const name = screen.getByText(m.person_deleted_account());
+    expect(name).toHaveClass('text-muted-foreground');
+    expect(name.closest('a')).toBeNull();
+    expect(screen.queryByText('volunteer-1')).toBeNull();
+    expect(screen.queryByText('Grace Hopper')).toBeNull();
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    const chips = screen.getAllByTestId('assignment-chip');
+    expect(chips).toHaveLength(2);
+    expect(chips[0]).toHaveTextContent(m.person_deleted_account());
+  });
+
   it('renders started shifts without assignment actions or drop targets', () => {
     setTestClock({
       instant: parseInstant({ value: '2026-08-02T09:00:00.000Z' }),

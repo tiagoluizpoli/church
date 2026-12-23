@@ -1,7 +1,9 @@
 import { type TenancyWriter, user } from '@church/db';
 import { eq } from 'drizzle-orm';
+import { PLATFORM_OPERATOR_EMAIL } from '@/modules/core/domain/platform-operator';
 
-export const PLATFORM_OPERATOR_EMAIL = 'platform-operator@local.church';
+export { PLATFORM_OPERATOR_EMAIL };
+
 const PLATFORM_OPERATOR_NAME = 'Local Platform Operator';
 
 export interface EnsurePlatformOperatorInput {

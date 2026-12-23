@@ -591,6 +591,42 @@ describe('the cut at the Shift start', () => {
   });
 });
 
+describe('the Shifts it lists', () => {
+  it('lists each later Shift at its own start, one line each', async () => {
+    const person = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'member' }],
+    });
+    // A block running since 11:00, two later Shifts of the same Role.
+    const assignmentIds = await scheduleShifts({
+      userId: person.id,
+      blockStart: '2026-11-15T11:00:00Z',
+      shiftStarts: ['2026-11-15T12:15:00Z', '2026-11-15T12:30:00Z'],
+    });
+
+    const read = await readDeletion({ app: server.app, ...person });
+
+    expect(read.json().churches).toEqual([
+      expect.objectContaining({
+        withdrawnAssignments: [
+          {
+            assignmentId: assignmentIds[0],
+            eventName: 'Culto',
+            shiftStart: '2026-11-15T12:15:00.000Z',
+            roleName: 'Voz',
+          },
+          {
+            assignmentId: assignmentIds[1],
+            eventName: 'Culto',
+            shiftStart: '2026-11-15T12:30:00.000Z',
+            roleName: 'Voz',
+          },
+        ],
+      }),
+    ]);
+  });
+});
+
 describe('the password and the sessions', () => {
   it('answers a wrong password as Volunteer Transfer does, deleting nothing', async () => {
     const person = await signedInPerson({ name: 'Marta Leme' });

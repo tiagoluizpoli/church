@@ -81,8 +81,10 @@ How long deleted data can stay in a backup at most:
 
 After a restore, deletions made since the backup was taken come back; repeat
 them from the log ([account-deletion.md](account-deletion.md#after-a-restore)).
-The logs keep 30 days (7 in development), a day less than a pre-deployment
-backup may live; that runbook says what to do about it.
+Each deletion's log line must be kept **32 days**: the oldest restorable
+backup's 31 days and the replay's hour of overlap. The logs keep only 30 days
+(7 in development), so the deletion register keeps the lines, exported every
+week ([account-deletion.md](account-deletion.md#after-a-restore)).
 
 `check` sees a missing lifecycle rule only once a backup has outlived it: a new
 environment without the rule passes for its first month. Check the rule itself
@@ -226,6 +228,13 @@ Include the app files in the exercise, also in isolation:
 Restoring over the live volume means stopping `Shared/rustfs`, restoring the
 archive (Dokploy volume backup **Restore**), and starting it again. Logos
 uploaded after the archive are lost; their database keys then 404.
+
+A restore of the volume, with or without the database, also brings back the
+logos of every Church deleted with an account after the archive was written.
+Before access is reopened, remove the logo prefix of each Church ID in the
+`[AccountDeletion] deleted` lines from one hour before the archive's timestamp,
+also when the User lookup finds no account
+([account-deletion.md](account-deletion.md#after-a-restore), step 4).
 
 The dumps carry no owners or grants (`--no-owner --no-acl`). Restoring over a
 real environment database therefore restores as that environment's role

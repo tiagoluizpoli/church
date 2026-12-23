@@ -24,6 +24,4 @@ export interface NotificationsAccountDeletionShareDependencies {
 export interface CleanNamedValueInput {
   value: unknown;
   entries: NamedPerson[];
-  /** Their account's name. */
-  name: string;
 }

@@ -465,6 +465,23 @@ export class DrizzleAccountDeletionRepository
       .update(session)
       .set({ activeOrganizationId: null })
       .where(eq(session.activeOrganizationId, churchId));
+    // A Volunteer Transfer into this Church left a profile elsewhere pointing at
+    // one that goes with it (NO ACTION): that profile and its service stay, unlinked.
+    await db
+      .update(volunteer)
+      .set({ successorVolunteerId: null })
+      .where(
+        and(
+          ne(volunteer.churchId, churchId),
+          inArray(
+            volunteer.successorVolunteerId,
+            db
+              .select({ id: volunteer.id })
+              .from(volunteer)
+              .where(eq(volunteer.churchId, churchId)),
+          ),
+        ),
+      );
     // The organization, not the Church row: the Church row, the members and
     // the invitations all cascade from it.
     await db.delete(organization).where(eq(organization.id, churchId));
@@ -476,7 +493,11 @@ export class DrizzleAccountDeletionRepository
       .where(eq(user.id, userId));
   }
 
-  /** Every ID of theirs an audit's JSON can hold: Church and Ministry memberships, Volunteer profiles. */
+  /**
+   * Every ID of theirs an audit's JSON can hold: Church and Ministry
+   * memberships, Volunteer profiles. Read before the logs lose their subject,
+   * so a membership already gone (an undone add) is found through its logs.
+   */
   private async listPersonIds({
     db,
     userId,
@@ -495,6 +516,20 @@ export class DrizzleAccountDeletionRepository
         .from(ministryMembership)
         .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
         .where(eq(volunteer.userId, userId)),
+      ...(['churchMembershipId', 'ministryMembershipId'] as const).map((key) =>
+        // list-order: a branch of the union, which is ordered by id
+        db
+          .select({
+            id: sql<string>`${identityAudit.details} ->> ${key}`.as('id'),
+          })
+          .from(identityAudit)
+          .where(
+            and(
+              eq(identityAudit.subjectId, userId),
+              sql`${identityAudit.details} ->> ${key} is not null`,
+            ),
+          ),
+      ),
     ).orderBy(sql`id`);
     return rows.map((row) => row.id);
   }

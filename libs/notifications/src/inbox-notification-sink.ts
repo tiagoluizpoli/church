@@ -38,6 +38,7 @@ export class InboxNotificationSink<
   async deliver({
     address,
     deliveryId,
+    claimToken,
     render,
   }: SinkDeliverInput<
     TRecipient,
@@ -51,6 +52,7 @@ export class InboxNotificationSink<
       payload,
       tags: this.tagsOf({ payload }),
       sourceOutboxId: deliveryId,
+      claimToken,
     });
     return { status: 'delivered' };
   }

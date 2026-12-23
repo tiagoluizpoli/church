@@ -14,7 +14,11 @@ export interface WithdrawnMinistryAssignments {
 
 /** One Assignment a transferred end would withdraw, for the transfer preview. */
 export interface TransferredEndPreviewAssignment {
+  assignmentId: string;
   eventName: string;
+  /** What a Volunteer Transfer shows, by its block-start cut. */
   eventTimeBlockStart: Date;
+  /** What an account deletion shows, by its Shift-start cut (spec #1545, sections 4 and 9). */
+  shiftStart: Date;
   roleName: string;
 }

@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
+  assignment,
+  assignmentAudit,
   assignmentProposalApplication,
+  churchAddress,
   invitation as churchInvitation,
   churchModule,
   identityAudit,
@@ -102,6 +105,9 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
   const formerVolunteerId = randomUUID();
   const membershipId = randomUUID();
   const formerMembershipId = randomUUID();
+  // Added to Louvor directly and undone: the membership is gone, its ID stays in both logs.
+  const undoneMembershipId = randomUUID();
+  const undoneAddCorrelationId = randomUUID();
 
   await seedAccount({ id: userId, name, email });
   await seedSocialAccount({ userId, marker: userId });
@@ -166,6 +172,18 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
         group: 'Secretaria',
       },
     ],
+  });
+  await db.insert(churchAddress).values({
+    churchId,
+    label: `Casa de ${name}`,
+    street: 'Rua das Flores',
+    number: '10',
+    complement: `Aos cuidados de ${name}`,
+    bairro: 'Centro',
+    city: 'Curitiba',
+    uf: 'PR',
+    isMain: true,
+    position: 0,
   });
 
   // Igreja Beta: the profile and membership she left behind.
@@ -339,12 +357,18 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
   });
 
   // The logs: as actor, as subject, and her IDs in the details.
+  const undoneAdd = {
+    churchMembershipId: memberId,
+    ministryMembershipId: undoneMembershipId,
+    ministryId: ministry.id,
+  };
   await db.insert(identityAudit).values([
     {
       churchId,
       actorId: userId,
       subjectId: otherId,
       action: 'ministry_access_changed',
+      reason: `${name} asked to stay a volunteer`,
       details: {
         churchMembershipId: randomUUID(),
         ministryMembershipId: otherMembership.id,
@@ -374,6 +398,27 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
         ],
       },
       correlationId: randomUUID(),
+    },
+    {
+      churchId,
+      actorId: ownerId,
+      subjectId: userId,
+      action: 'ministry_membership_added',
+      details: {
+        ...undoneAdd,
+        accessLevel: 'volunteer',
+        roleIds: [],
+        createdVolunteerProfile: false,
+      },
+      correlationId: undoneAddCorrelationId,
+    },
+    {
+      churchId,
+      actorId: ownerId,
+      subjectId: userId,
+      action: 'ministry_membership_add_undone',
+      details: { ...undoneAdd, removedVolunteerProfile: false },
+      correlationId: undoneAddCorrelationId,
     },
   ]);
   await db.insert(securityLog).values({
@@ -500,6 +545,16 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
     action: 'created',
     occurredAt: instant('2026-11-10T12:00:00Z'),
   });
+  // Reasons typed by whoever changed the Assignment stay with it (W4).
+  const coveringFor = `Covering for ${name}`;
+  await db
+    .update(assignment)
+    .set({ reason: coveringFor })
+    .where(eq(assignment.id, otherAssignment.id));
+  await db
+    .update(assignmentAudit)
+    .set({ reason: coveringFor })
+    .where(eq(assignmentAudit.assignmentId, otherAssignment.id));
   await db.insert(assignmentProposalApplication).values({
     churchId,
     applicationKey: randomUUID(),
@@ -554,6 +609,7 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
       replacementVolunteerId: volunteerId,
       coverRestore: { volunteerId, userId },
       reply: `${name} covers it`,
+      placedMessage: `${name} placed you here`,
     },
   ]);
 
@@ -692,6 +748,7 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
       [formerVolunteerId, 'former Volunteer id'],
       [membershipId, 'Ministry Membership id'],
       [formerMembershipId, 'former Ministry Membership id'],
+      [undoneMembershipId, 'undone Ministry Membership id'],
     ]),
     ownRowMarkers: [
       name,

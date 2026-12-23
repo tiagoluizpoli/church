@@ -45,6 +45,7 @@ export interface EmailNotificationSinkDependencies<
 
 export interface PrepareInput<TContent, TLocale> {
   deliveryId: string;
+  claimToken: string;
   payload: TContent;
   address: EmailRecipientAddress<TLocale>;
 }

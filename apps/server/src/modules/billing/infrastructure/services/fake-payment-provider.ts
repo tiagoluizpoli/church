@@ -187,6 +187,7 @@ function chargeOf({ row }: FakeChargeRowInput): ProviderCharge {
  * told what the payer or the bank did. It makes no network call.
  */
 export class DbFakePaymentProvider implements FakePaymentProvider {
+  readonly provider = 'fake' as const;
   private readonly db: DbFakePaymentProviderInput['db'];
   private readonly minimumCents: number;
   private readonly boletoValidityDays: number;

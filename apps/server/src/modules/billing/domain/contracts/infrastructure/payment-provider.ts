@@ -7,6 +7,9 @@ import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
  * the contract suite. Ticket 8a (#1792) adds the Pix Automático operations.
  */
 
+/** Which provider a stored customer, charge or hint belongs to. */
+export type PaymentProviderName = 'fake' | 'asaas';
+
 /** The provider's id for a customer, kept per Church. */
 export type ProviderCustomerReference = string;
 
@@ -223,6 +226,8 @@ export interface RefusedWebhook {
 }
 
 export interface PaymentProvider {
+  /** Which provider this is: every row Billing keeps of it names it. */
+  readonly provider: PaymentProviderName;
   /**
    * Creates the Church's customer, or updates the one it has, with the
    * provider's notices off, then reads its notices and switches off any

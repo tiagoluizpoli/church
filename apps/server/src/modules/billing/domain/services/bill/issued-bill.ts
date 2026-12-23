@@ -26,8 +26,9 @@ function lineDaysOf({
 
 /**
  * The Bill to store for a month, or null when there is none: no line and no
- * paid Module on (spec #1551, section 4). R$ 0 is `nothing-to-pay`. Due on the
- * 10th, or nine days after a late issue.
+ * paid Module on (spec #1551, section 4). R$ 0 is `nothing-to-pay`; below the
+ * provider's minimum it is forgiven, keeping its lines and total, and gets no
+ * charge (N1). Due on the 10th, or nine days after a late issue.
  */
 export function issuedBillOf({
   bill,
@@ -36,11 +37,12 @@ export function issuedBillOf({
   hasPaidModuleOn,
   churchName,
   payer,
+  minimumChargeCents,
 }: IssuedBillOfInput): IssuedBill | null {
   const { issuedOn: month, lines, totalCentavos } = bill;
   if (lines.length === 0 && !hasPaidModuleOn) return null;
   const issuedOn = today({ instant: issuedAt, timeZone });
-  return {
+  const issued = {
     month,
     issuedAt,
     dueOn: billDueDayOf({ month, issuedOn }),
@@ -50,6 +52,10 @@ export function issuedBillOf({
     totalCentavos,
     churchName,
     payer,
-    status: totalCentavos === 0 ? 'nothing-to-pay' : 'unpaid',
   };
+  if (totalCentavos === 0) return { ...issued, status: 'nothing-to-pay' };
+  if (totalCentavos < minimumChargeCents) {
+    return { ...issued, status: 'forgiven', forgivenReason: 'below_minimum' };
+  }
+  return { ...issued, status: 'unpaid' };
 }

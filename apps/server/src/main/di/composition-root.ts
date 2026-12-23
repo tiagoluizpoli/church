@@ -8,6 +8,7 @@ import {
   selectBillingProvider,
 } from './billing-provider';
 import { buildAuth } from './build-auth';
+import { buildBillingPayments } from './build-billing-payments';
 import { buildControllers } from './build-controllers';
 import { buildManagers } from './build-managers';
 import { buildRepositories } from './build-repositories';
@@ -15,6 +16,7 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
+import { BillingChurchDeletion } from '@/modules/billing/application/billing-church-deletion';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
@@ -58,13 +60,17 @@ export function createCompositionRoot(
     repositories,
     services,
     auth,
-    issuesBills,
+    paymentProvider,
   });
+  const billingPayments =
+    paymentProvider &&
+    buildBillingPayments({ config, paymentProvider, repositories, services });
   const controllers = buildControllers({
     config,
     managers,
     services,
     auth,
+    billingPayments,
   });
 
   // Every job Timed work runs: adding one is one entry here. These are Core's
@@ -81,6 +87,7 @@ export function createCompositionRoot(
     termsRepository,
     billRepository,
     churchAccessRepository,
+    providerCleanUpRepository,
     unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
@@ -122,6 +129,7 @@ export function createCompositionRoot(
       issuesBills,
       policy: config.billing,
     }),
+    ...(billingPayments?.jobs ?? []),
   ];
   const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =
     config.timedWork;
@@ -144,6 +152,13 @@ export function createCompositionRoot(
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
     paymentProvider,
+    paymentWebhook: billingPayments && {
+      recorder: billingPayments.paymentHintRecorder,
+      settings: config.billing.paymentWebhook,
+    },
+    churchDeletionBilling: new BillingChurchDeletion({
+      providerCleanUpRepository,
+    }),
     locale: {
       localeCookieName: config.localeCookieName,
       defaultLocale: config.defaultLocale,

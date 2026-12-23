@@ -27,8 +27,11 @@ import {
   selectBillingProvider,
 } from '@/main/di/billing-provider';
 import type { BillingProviderSetting } from '@/main/di/billing-provider.types';
+import { PaymentHintRecorder } from '@/modules/billing/application/payment-hint-recorder';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
+import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
 import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
+import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
 import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
@@ -70,6 +73,8 @@ export interface OperatorPaymentProviderWithoutFake {
 export interface OperatorPaymentProviderFake {
   provider: 'fake';
   fake: FakePaymentProvider;
+  /** Stores the fake event's hint, as the webhook route would. */
+  recorder: IPaymentHintRecorder;
 }
 
 /** BILLING_PROVIDER=asaas with its secrets: register-payment-webhook needs it. */
@@ -216,12 +221,13 @@ export async function runOperatorCommand({
     const { chargeId, event: emitted } = await simulatePayment({
       db,
       fake: paymentProvider.fake,
+      recorder: paymentProvider.recorder,
       church,
       month,
       event,
     });
     console.log(
-      `Simulated ${event} on charge ${chargeId}: event ${emitted.eventId} (${emitted.type}).`,
+      `Simulated ${event} on charge ${chargeId}: event ${emitted.eventId} (${emitted.type}), its hint stored for billing.process-payment-events.`,
     );
     return undefined;
   }
@@ -301,10 +307,16 @@ if (import.meta.main) {
         webhookToken: env.ASAAS_WEBHOOK_TOKEN,
       },
     });
-    paymentProvider =
-      provider === 'fake'
-        ? { provider, fake: buildFakePaymentProvider({ database: db }) }
-        : { provider };
+    if (provider === 'fake') {
+      const fake = buildFakePaymentProvider({ database: db });
+      const recorder = new PaymentHintRecorder({
+        paymentProvider: fake,
+        paymentHintRepository: new DrizzlePaymentHintRepository({ db }),
+      });
+      paymentProvider = { provider, fake, recorder };
+    } else {
+      paymentProvider = { provider };
+    }
   }
   let asaas: OperatorAsaas | undefined;
   if (argv[0] === 'register-payment-webhook') {

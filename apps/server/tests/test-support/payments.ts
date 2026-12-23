@@ -1,0 +1,184 @@
+import { appConfig } from '@church/app-config';
+import { bill, charge, paymentHint, paymentHistory } from '@church/db';
+import { asc, eq } from 'drizzle-orm';
+import { buildFakePaymentProvider } from '@/main/di/billing-provider';
+import { buildBillingPayments } from '@/main/di/build-billing-payments';
+import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
+import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
+import { DrizzleProviderCleanUpRepository } from '@/modules/billing/infrastructure/repositories/drizzle-provider-clean-up.repository';
+import type { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
+import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
+import { testDb as db } from '@/tests/integration/repositories/setup';
+import type { UserHeaderApp } from '@/tests/test-support/user-header-app';
+
+/** The fake on the test database, as the composition root builds it. */
+export const buildTestFake = (): DbFakePaymentProvider =>
+  buildFakePaymentProvider({ database: db });
+
+/**
+ * The provider with some calls answered by the test instead: a provider that
+ * is down, or a charge paid in the instant before its cancel. Every other
+ * call reaches the provider itself.
+ */
+export class SteerableProvider {
+  readonly provider: PaymentProvider;
+  private readonly steered = new Map<string, (...args: never[]) => unknown>();
+
+  constructor(target: PaymentProvider) {
+    const { steered } = this;
+    this.provider = new Proxy(target, {
+      get(object, key, receiver) {
+        const steer = typeof key === 'string' ? steered.get(key) : undefined;
+        if (steer) return steer;
+        const value = Reflect.get(object, key, receiver);
+        return typeof value === 'function' ? value.bind(object) : value;
+      },
+    });
+  }
+
+  /** From now on `method` answers through `answer`. */
+  steer<K extends keyof PaymentProvider>(
+    method: K,
+    answer: PaymentProvider[K],
+  ): void {
+    this.steered.set(method, answer as (...args: never[]) => unknown);
+  }
+
+  /** `method` reaches the provider again. */
+  release(method: keyof PaymentProvider): void {
+    this.steered.delete(method);
+  }
+}
+
+/** A payer as Billing Profile saves it: Igreja Semente's CNPJ, made up. */
+export const PAYER_PROFILE = {
+  legalName: 'Igreja Semente',
+  documentType: 'cnpj',
+  document: '11.222.333/0001-81',
+  email: 'tesouraria@semente.test',
+  address: {
+    street: 'Rua das Flores',
+    number: '120',
+    complement: null,
+    bairro: 'Centro',
+    city: 'Campinas',
+    uf: 'SP',
+    cep: '13010001',
+  },
+} as const;
+
+/** The CNPJ as the payer snapshot keeps it, digits only: no log may hold it. */
+export const PAYER_DOCUMENT_DIGITS = '11222333000181';
+
+export interface SaveBillingProfileInput {
+  server: UserHeaderApp;
+  as: string;
+  church: string;
+}
+
+/** The Owner attaches a payer through the API, as Configurações does. */
+export async function saveBillingProfile({
+  server,
+  as,
+  church,
+}: SaveBillingProfileInput): Promise<void> {
+  const response = await server.call({
+    as,
+    church,
+    method: 'PUT',
+    path: '/billing/profile',
+    payload: PAYER_PROFILE,
+  });
+  if (response.statusCode !== 200) {
+    throw new Error(`Billing Profile not saved: ${response.body}`);
+  }
+}
+
+const dayOf = (date: Date | null) =>
+  date === null ? null : date.toISOString().slice(0, 10);
+
+/** The Bill's status and its paid and reopened facts. */
+export async function billStateOf(billId: string) {
+  // list-order: a lookup by primary key
+  const [row] = await db
+    .select({
+      churchId: bill.churchId,
+      status: bill.status,
+      paidOn: bill.paidOn,
+      paidLearntAt: bill.paidLearntAt,
+      backToUnpaidAt: bill.backToUnpaidAt,
+    })
+    .from(bill)
+    .where(eq(bill.id, billId));
+  if (!row) return undefined;
+  return {
+    status: row.status,
+    paidOn: dayOf(row.paidOn),
+    paidLearntAt: row.paidLearntAt?.toISOString() ?? null,
+    backToUnpaid: row.backToUnpaidAt !== null,
+  };
+}
+
+/** The Bill's charges as we keep them, oldest first. */
+export async function chargesOf(billId: string) {
+  return await db
+    .select({ reference: charge.reference, state: charge.state })
+    .from(charge)
+    .where(eq(charge.billId, billId))
+    .orderBy(asc(charge.createdAt), asc(charge.id));
+}
+
+/** The Bill's payment history, as it was learnt. */
+export async function historyOf(billId: string) {
+  const rows = await db
+    .select({
+      reference: charge.reference,
+      kind: paymentHistory.kind,
+      amountCentavos: paymentHistory.amountCentavos,
+      happenedOn: paymentHistory.happenedOn,
+    })
+    .from(paymentHistory)
+    .innerJoin(charge, eq(charge.id, paymentHistory.chargeId))
+    .where(eq(paymentHistory.billId, billId))
+    .orderBy(asc(paymentHistory.learntAt), asc(paymentHistory.id));
+  return rows.map(({ happenedOn, ...row }) => ({
+    ...row,
+    happenedOn: dayOf(happenedOn),
+  }));
+}
+
+/** Every stored webhook hint, oldest first. */
+export async function hintsStored() {
+  return await db
+    .select({
+      eventId: paymentHint.eventId,
+      type: paymentHint.type,
+      chargeReference: paymentHint.chargeReference,
+      churchId: paymentHint.churchId,
+      processed: paymentHint.processedAt,
+    })
+    .from(paymentHint)
+    .orderBy(asc(paymentHint.receivedAt), asc(paymentHint.id));
+}
+
+export interface BuildPaymentsInput {
+  provider: PaymentProvider;
+  errorReporter: ErrorReporter;
+}
+
+/** Billing's payment side alone, on the test database, as the composition root builds it. */
+export function buildPayments({ provider, errorReporter }: BuildPaymentsInput) {
+  return buildBillingPayments({
+    config: appConfig,
+    paymentProvider: provider,
+    repositories: {
+      chargeRepository: new DrizzleChargeRepository({ db }),
+      paymentHintRepository: new DrizzlePaymentHintRepository({ db }),
+      providerCleanUpRepository: new DrizzleProviderCleanUpRepository({ db }),
+      unitOfWork: new DrizzleUnitOfWork({ db }),
+    },
+    services: { errorReporter },
+  });
+}

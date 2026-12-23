@@ -1,0 +1,384 @@
+import {
+  bill,
+  charge,
+  church,
+  paymentHistory,
+  providerCustomer,
+} from '@church/db';
+import { fromDateColumn, toDate, toDateColumn } from '@lunalabs/time';
+import {
+  and,
+  asc,
+  eq,
+  gt,
+  gte,
+  isNotNull,
+  notExists,
+  type SQL,
+} from 'drizzle-orm';
+import { z } from 'zod';
+import type {
+  AddHistoryInput,
+  ChargeableBill,
+  ChargeRepository,
+  ChurchBill,
+  FindChargeableBillInput,
+  FindChargeInput,
+  FindChurchBillInput,
+  FindCustomerInput,
+  FindPayableChargeInput,
+  ListChargeableBillsInput,
+  ListHistoryInput,
+  ListPayableChargesInput,
+  LockBillInput,
+  LockedBill,
+  MarkBillPaidInput,
+  ReopenBillInput,
+  SaveChargeInput,
+  SaveCustomerInput,
+  SetChargeStateInput,
+  StoredCharge,
+} from '../../domain/contracts/infrastructure/charge.repository';
+import type { ProviderCustomerReference } from '../../domain/contracts/infrastructure/payment-provider';
+import type { RecordedPayment } from '../../domain/services/payment/charge-payment.types';
+import type {
+  ChargeableBillRow,
+  ChargeableBillRowInput,
+  ChargeableWhereInput,
+  ChargeRowInput,
+  DrizzleChargeRepositoryInput,
+} from './drizzle-charge.repository.types';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+
+const UUID = z.uuid();
+
+const CHARGE_COLUMNS = {
+  id: charge.id,
+  billId: charge.billId,
+  provider: charge.provider,
+  reference: charge.reference,
+  state: charge.state,
+};
+
+const CHARGEABLE_COLUMNS = {
+  billId: bill.id,
+  churchId: bill.churchId,
+  totalCentavos: bill.totalCentavos,
+  dueOn: bill.dueOn,
+  timeZone: church.timezone,
+  payerName: bill.payerLegalName,
+  payerDocument: bill.payerDocument,
+};
+
+function storedChargeOf({ row }: ChargeRowInput): StoredCharge {
+  return { ...row };
+}
+
+function chargeableOf({ row }: ChargeableBillRowInput): ChargeableBill {
+  const { billId, churchId, totalCentavos, dueOn, timeZone } = row;
+  const { payerName, payerDocument } = row;
+  if (churchId === null || payerName === null || payerDocument === null) {
+    throw new Error(
+      `Bill ${billId} was read as chargeable without its Church or payer.`,
+    );
+  }
+  return {
+    billId,
+    churchId: ChurchId.from(churchId),
+    totalCentavos,
+    dueOn: fromDateColumn({ date: dueOn }),
+    timeZone,
+    payer: { name: payerName, document: payerDocument },
+  };
+}
+
+/**
+ * Unpaid, of a Church, with a payer and at least the minimum, and no payable
+ * charge: a Bill with no Church is never charged (Q24).
+ */
+function chargeableWhere({
+  db,
+  minimumChargeCents,
+}: ChargeableWhereInput): SQL | undefined {
+  return and(
+    eq(bill.status, 'unpaid'),
+    isNotNull(bill.churchId),
+    isNotNull(bill.payerLegalName),
+    gte(bill.totalCentavos, minimumChargeCents),
+    notExists(
+      db
+        .select({ id: charge.id })
+        .from(charge)
+        .where(and(eq(charge.billId, bill.id), eq(charge.state, 'payable'))),
+    ),
+  );
+}
+
+export class DrizzleChargeRepository implements ChargeRepository {
+  private readonly db: AnyDrizzleDb;
+
+  constructor({ db }: DrizzleChargeRepositoryInput) {
+    this.db = db;
+  }
+
+  async listChargeableBills({
+    minimumChargeCents,
+    limit,
+    after,
+  }: ListChargeableBillsInput): Promise<ChargeableBill[]> {
+    const rows: ChargeableBillRow[] = await this.db
+      .select(CHARGEABLE_COLUMNS)
+      .from(bill)
+      .innerJoin(church, eq(church.id, bill.churchId))
+      .where(
+        and(
+          chargeableWhere({ db: this.db, minimumChargeCents }),
+          after ? gt(bill.id, after) : undefined,
+        ),
+      )
+      .orderBy(asc(bill.id))
+      .limit(limit);
+    return rows.map((row) => chargeableOf({ row }));
+  }
+
+  async findChargeableBill({
+    billId,
+    minimumChargeCents,
+  }: FindChargeableBillInput): Promise<ChargeableBill | null> {
+    // list-order: a lookup by primary key
+    const [row] = await this.db
+      .select(CHARGEABLE_COLUMNS)
+      .from(bill)
+      .innerJoin(church, eq(church.id, bill.churchId))
+      .where(
+        and(
+          eq(bill.id, billId),
+          chargeableWhere({ db: this.db, minimumChargeCents }),
+        ),
+      );
+    return row ? chargeableOf({ row }) : null;
+  }
+
+  async findCustomer({
+    churchId,
+    provider,
+  }: FindCustomerInput): Promise<ProviderCustomerReference | null> {
+    // list-order: one customer per Church and provider (primary key)
+    const [row] = await this.db
+      .select({ reference: providerCustomer.reference })
+      .from(providerCustomer)
+      .where(
+        and(
+          eq(providerCustomer.churchId, churchId),
+          eq(providerCustomer.provider, provider),
+        ),
+      );
+    return row?.reference ?? null;
+  }
+
+  async saveCustomer({
+    churchId,
+    provider,
+    customer,
+    noticesCheckedAt,
+  }: SaveCustomerInput): Promise<void> {
+    const checkedAt = toDate({ instant: noticesCheckedAt });
+    await this.db
+      .insert(providerCustomer)
+      .values({
+        churchId,
+        provider,
+        reference: customer,
+        noticesCheckedAt: checkedAt,
+      })
+      .onConflictDoUpdate({
+        target: [providerCustomer.churchId, providerCustomer.provider],
+        set: { reference: customer, noticesCheckedAt: checkedAt },
+      });
+  }
+
+  async lockBill({ billId, tx }: LockBillInput): Promise<LockedBill | null> {
+    if (!UUID.safeParse(billId).success) return null;
+    // list-order: a row lock by primary key
+    const [row] = await getClient({ db: this.db, tx })
+      .select({ billId: bill.id, churchId: bill.churchId, status: bill.status })
+      .from(bill)
+      .where(eq(bill.id, billId))
+      .for('update');
+    if (!row) return null;
+    const { churchId } = row;
+    return {
+      ...row,
+      churchId: churchId === null ? null : ChurchId.from(churchId),
+    };
+  }
+
+  async saveCharge({
+    billId,
+    provider,
+    reference,
+    state,
+    createdAt,
+    tx,
+  }: SaveChargeInput): Promise<StoredCharge> {
+    const client = getClient({ db: this.db, tx });
+    await client
+      .insert(charge)
+      .values({
+        billId,
+        provider,
+        reference,
+        kind: 'ordinary',
+        state,
+        createdAt: toDate({ instant: createdAt }),
+      })
+      .onConflictDoNothing({ target: [charge.provider, charge.reference] });
+    const saved = await this.findCharge({ provider, reference, tx });
+    if (!saved) throw new Error(`Charge ${reference} was not saved.`);
+    return saved;
+  }
+
+  async findCharge({
+    provider,
+    reference,
+    tx,
+  }: FindChargeInput): Promise<StoredCharge | null> {
+    // list-order: one charge per provider and reference (unique key)
+    const [row] = await getClient({ db: this.db, tx })
+      .select(CHARGE_COLUMNS)
+      .from(charge)
+      .where(
+        and(eq(charge.provider, provider), eq(charge.reference, reference)),
+      );
+    return row ? storedChargeOf({ row }) : null;
+  }
+
+  async findPayableCharge({
+    billId,
+    tx,
+  }: FindPayableChargeInput): Promise<StoredCharge | null> {
+    // list-order: one payable charge per Bill (the partial unique index)
+    const [row] = await getClient({ db: this.db, tx })
+      .select(CHARGE_COLUMNS)
+      .from(charge)
+      .where(and(eq(charge.billId, billId), eq(charge.state, 'payable')));
+    return row ? storedChargeOf({ row }) : null;
+  }
+
+  async setChargeState({
+    chargeId,
+    state,
+    at,
+    tx,
+  }: SetChargeStateInput): Promise<void> {
+    const cancelledAt = state === 'cancelled' ? toDate({ instant: at }) : null;
+    await getClient({ db: this.db, tx })
+      .update(charge)
+      .set({ state, cancelledAt })
+      .where(eq(charge.id, chargeId));
+  }
+
+  async listHistory({
+    billId,
+    tx,
+  }: ListHistoryInput): Promise<RecordedPayment[]> {
+    return await getClient({ db: this.db, tx })
+      .select({
+        chargeId: paymentHistory.chargeId,
+        kind: paymentHistory.kind,
+        amountCentavos: paymentHistory.amountCentavos,
+      })
+      .from(paymentHistory)
+      .where(eq(paymentHistory.billId, billId))
+      .orderBy(asc(paymentHistory.learntAt), asc(paymentHistory.id));
+  }
+
+  async addHistory({
+    billId,
+    chargeId,
+    payments,
+    learntAt,
+    tx,
+  }: AddHistoryInput): Promise<void> {
+    if (payments.length === 0) return;
+    const learnt = toDate({ instant: learntAt });
+    await getClient({ db: this.db, tx })
+      .insert(paymentHistory)
+      .values(
+        payments.map(({ kind, amountCentavos, happenedOn }) => ({
+          billId,
+          chargeId,
+          kind,
+          amountCentavos,
+          happenedOn: toDateColumn({ day: happenedOn }),
+          learntAt: learnt,
+        })),
+      );
+  }
+
+  async markBillPaid({
+    billId,
+    paidOn,
+    learntAt,
+    tx,
+  }: MarkBillPaidInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .update(bill)
+      .set({
+        status: 'paid',
+        paidOn: toDateColumn({ day: paidOn }),
+        paidLearntAt: toDate({ instant: learntAt }),
+      })
+      .where(eq(bill.id, billId));
+  }
+
+  async reopenBill({ billId, at, tx }: ReopenBillInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .update(bill)
+      .set({ status: 'unpaid', backToUnpaidAt: toDate({ instant: at }) })
+      .where(eq(bill.id, billId));
+  }
+
+  async listPayableCharges({
+    provider,
+    limit,
+    after,
+  }: ListPayableChargesInput): Promise<StoredCharge[]> {
+    const rows = await this.db
+      .select(CHARGE_COLUMNS)
+      .from(charge)
+      .innerJoin(bill, eq(bill.id, charge.billId))
+      .where(
+        and(
+          eq(charge.provider, provider),
+          eq(charge.state, 'payable'),
+          eq(bill.status, 'unpaid'),
+          after ? gt(charge.id, after) : undefined,
+        ),
+      )
+      .orderBy(asc(charge.id))
+      .limit(limit);
+    return rows.map((row) => storedChargeOf({ row }));
+  }
+
+  async findChurchBill({
+    churchId,
+    billId,
+  }: FindChurchBillInput): Promise<ChurchBill | null> {
+    if (!UUID.safeParse(billId).success) return null;
+    // list-order: a lookup by primary key
+    const [row] = await this.db
+      .select({
+        billId: bill.id,
+        status: bill.status,
+        totalCentavos: bill.totalCentavos,
+        timeZone: church.timezone,
+      })
+      .from(bill)
+      .innerJoin(church, eq(church.id, bill.churchId))
+      .where(and(eq(bill.id, billId), eq(bill.churchId, churchId)));
+    return row ?? null;
+  }
+}

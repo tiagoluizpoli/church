@@ -120,6 +120,22 @@ export const appConfigSchema = z.object({
     rangeApproachingRatio: z.number().gt(0).lt(1),
     /** How often the `billing.issue-bills` timed job issues the month's Bills. */
     issueBillsIntervalMs: positiveInt,
+    /** How often the `billing.create-charges` timed job charges unpaid Bills. */
+    createChargesIntervalMs: positiveInt,
+    /** How often the `billing.process-payment-events` timed job applies webhook hints. */
+    processPaymentEventsIntervalMs: positiveInt,
+    /** How often the `billing.reconcile-payments` timed job reads every charge again. */
+    reconcileIntervalMs: positiveInt,
+    /** How far back reconciliation lists refunded and charged-back charges, in days. */
+    reconcileReversalDays: positiveInt,
+    /** How often the `billing.clean-provider` timed job removes a deleted Church's customers. */
+    cleanProviderIntervalMs: positiveInt,
+    /** The payment provider's webhook (spec #1551 section 7), outside `/api/v1`. */
+    paymentWebhook: z.object({
+      path: z.string().startsWith('/'),
+      windowMs: positiveInt,
+      maxRequests: positiveInt,
+    }),
   }),
   /** The Owner handing the Church on (spec #1544). */
   ownershipTransfer: z.object({
@@ -255,6 +271,16 @@ export const appConfig = appConfigSchema.parse({
     memberCountIntervalMs: 6 * HOUR_MS,
     rangeApproachingRatio: 0.9,
     issueBillsIntervalMs: 15 * MINUTE_MS,
+    createChargesIntervalMs: MINUTE_MS,
+    processPaymentEventsIntervalMs: MINUTE_MS,
+    reconcileIntervalMs: DAY_MS,
+    reconcileReversalDays: 180,
+    cleanProviderIntervalMs: MINUTE_MS,
+    paymentWebhook: {
+      path: '/webhooks/payments/asaas',
+      windowMs: MINUTE_MS,
+      maxRequests: 600,
+    },
   },
   ownershipTransfer: {
     defaultWaitHours: 24,

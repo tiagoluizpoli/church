@@ -58,6 +58,7 @@ export class BillIssuer implements IBillIssuer {
   private readonly errorReporter: ErrorReporter;
   private readonly switchableModules: readonly string[];
   private readonly issuesBills: boolean;
+  private readonly minimumChargeCents: number;
 
   constructor({
     churchRepository,
@@ -70,6 +71,7 @@ export class BillIssuer implements IBillIssuer {
     errorReporter,
     switchableModules,
     issuesBills,
+    minimumChargeCents,
   }: BillIssuerDependencies) {
     this.churchRepository = churchRepository;
     this.churchModuleRepository = churchModuleRepository;
@@ -81,6 +83,7 @@ export class BillIssuer implements IBillIssuer {
     this.errorReporter = errorReporter;
     this.switchableModules = switchableModules;
     this.issuesBills = issuesBills;
+    this.minimumChargeCents = minimumChargeCents;
   }
 
   async issueMissing({
@@ -146,6 +149,7 @@ export class BillIssuer implements IBillIssuer {
       hasPaidModuleOn: modules.some(({ isOn }) => isOn),
       churchName: church.name,
       payer: saved?.profile ?? null,
+      minimumChargeCents: this.minimumChargeCents,
     });
     await repository.saveBilledMonth({
       churchId,

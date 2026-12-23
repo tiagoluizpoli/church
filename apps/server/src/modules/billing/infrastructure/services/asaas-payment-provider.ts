@@ -118,6 +118,7 @@ const CURSOR = /^(\d+)\.(\d+)$/;
  * while one is live.
  */
 export class AsaasPaymentProvider implements PaymentProvider {
+  readonly provider = 'asaas' as const;
   private readonly client: AsaasApi;
   private readonly webhookTokenDigest: Buffer;
 

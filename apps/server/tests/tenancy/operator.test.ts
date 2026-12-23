@@ -1,4 +1,6 @@
 import {
+  bill,
+  charge,
   createChurch,
   invitation,
   organization,
@@ -11,6 +13,8 @@ import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
 import { count, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { buildFakePaymentProvider } from '@/main/di/billing-provider';
+import { PaymentHintRecorder } from '@/modules/billing/application/payment-hint-recorder';
+import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
 import { AsaasClient } from '@/modules/billing/infrastructure/services/asaas-client';
 import type { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -26,6 +30,7 @@ import {
   DOCS_API_KEY,
   DOCS_WEBHOOK_TOKEN,
 } from '@/tests/modules/billing/infrastructure/services/asaas-docs-server';
+import { RecordingErrorReporter } from '@/tests/test-support/bill-issuer';
 import {
   buildModuleChurches,
   buildPerson,
@@ -34,6 +39,11 @@ import {
   OTHER_CHURCH,
 } from '@/tests/test-support/church-modules';
 import { operatorBilling } from '@/tests/test-support/operator-billing';
+import {
+  billStateOf,
+  buildPayments,
+  hintsStored,
+} from '@/tests/test-support/payments';
 
 const PROVISION = [
   'provision-church',
@@ -448,8 +458,11 @@ describe('operator commands', () => {
       '--event',
       event,
     ];
+    /** March's Bill: R$ 100,00, made up, its charge's amount. */
+    const BILL_ID = 'b111c0de-0000-4000-8000-0000000000a1';
     let fake: DbFakePaymentProvider;
     let chargeId: string;
+    let paymentProvider: OperatorPaymentProvider;
 
     beforeEach(async () => {
       setTestClock({ instant: NOW });
@@ -467,10 +480,42 @@ describe('operator commands', () => {
       });
       ({ chargeId } = await fake.createCharge({
         customer,
-        reference: 'b111c0de-0000-4000-8000-0000000000a1',
+        reference: BILL_ID,
         amountCents: 10_000,
         dueDay: parseCalendarDay({ value: '2027-03-10' }),
       }));
+      await testDb.insert(bill).values({
+        id: BILL_ID,
+        churchId: CHURCH_ID,
+        month: new Date('2027-03-01T00:00:00Z'),
+        issuedAt: new Date('2027-03-01T03:00:00Z'),
+        dueOn: new Date('2027-03-10T00:00:00Z'),
+        memberCount: 40,
+        memberRange: 1,
+        memberRangeFrom: 0,
+        memberRangeUpTo: 150,
+        totalCentavos: 10_000,
+        churchName: 'Paying Church',
+        status: 'unpaid',
+      });
+      await testDb.insert(charge).values({
+        billId: BILL_ID,
+        provider: 'fake',
+        reference: chargeId,
+        kind: 'ordinary',
+        state: 'payable',
+        createdAt: new Date('2027-03-01T03:05:00Z'),
+      });
+      paymentProvider = {
+        provider: 'fake',
+        fake,
+        recorder: new PaymentHintRecorder({
+          paymentProvider: fake,
+          paymentHintRepository: new DrizzlePaymentHintRepository({
+            db: testDb,
+          }),
+        }),
+      };
     });
 
     it.each([
@@ -490,10 +535,7 @@ describe('operator commands', () => {
     });
 
     it("confirms the month's charge, writing the event its webhook carries", async () => {
-      await run({
-        argv: simulate('confirm'),
-        paymentProvider: { provider: 'fake', fake },
-      });
+      await run({ argv: simulate('confirm'), paymentProvider });
 
       expect((await fake.getCharge({ chargeId }))?.state).toEqual({
         status: 'paid',
@@ -516,11 +558,39 @@ describe('operator commands', () => {
       });
     });
 
+    it('turns the Bill paid through the hint path: the fake charge, its hint, the process job', async () => {
+      await run({ argv: simulate('confirm'), paymentProvider });
+
+      expect(await hintsStored()).toEqual([
+        {
+          eventId: expect.any(String),
+          type: 'confirmed',
+          chargeReference: chargeId,
+          churchId: CHURCH_ID,
+          processed: null,
+        },
+      ]);
+      expect(await billStateOf(BILL_ID)).toMatchObject({ status: 'unpaid' });
+
+      setTestClock({
+        instant: parseInstant({ value: '2027-03-16T13:00:00.000Z' }),
+      });
+      const job = buildPayments({
+        provider: fake,
+        errorReporter: new RecordingErrorReporter(),
+      }).jobs.find(({ name }) => name === 'billing.process-payment-events');
+      await job?.run();
+
+      expect(await billStateOf(BILL_ID)).toEqual({
+        status: 'paid',
+        paidOn: '2027-03-15',
+        paidLearntAt: '2027-03-16T13:00:00.000Z',
+        backToUnpaid: false,
+      });
+      expect((await hintsStored())[0]?.processed).not.toBeNull();
+    });
+
     it("fails, refunds and takes a chargeback on the fake's charge", async () => {
-      const paymentProvider: OperatorPaymentProvider = {
-        provider: 'fake',
-        fake,
-      };
       await run({ argv: simulate('fail'), paymentProvider });
       expect((await fake.getCharge({ chargeId }))?.state).toEqual({
         status: 'payable',
@@ -541,10 +611,6 @@ describe('operator commands', () => {
     });
 
     it('takes a chargeback request on a paid charge, which stays paid', async () => {
-      const paymentProvider: OperatorPaymentProvider = {
-        provider: 'fake',
-        fake,
-      };
       await run({ argv: simulate('confirm'), paymentProvider });
       await run({ argv: simulate('chargeback'), paymentProvider });
       expect((await fake.getCharge({ chargeId }))?.state).toEqual({
@@ -554,10 +620,6 @@ describe('operator commands', () => {
     });
 
     it('loses a requested chargeback on "refund", as Asaas reports it refunded', async () => {
-      const paymentProvider: OperatorPaymentProvider = {
-        provider: 'fake',
-        fake,
-      };
       await run({ argv: simulate('confirm'), paymentProvider });
       await run({ argv: simulate('chargeback'), paymentProvider });
       await run({ argv: simulate('refund'), paymentProvider });
@@ -572,10 +634,6 @@ describe('operator commands', () => {
     });
 
     it('refuses an unknown event, a month with no charge and an unknown Church', async () => {
-      const paymentProvider: OperatorPaymentProvider = {
-        provider: 'fake',
-        fake,
-      };
       await expect(
         run({ argv: simulate('pay'), paymentProvider }),
       ).rejects.toThrow(
@@ -583,7 +641,7 @@ describe('operator commands', () => {
       );
       const april = simulate('confirm').with(6, '2027-04');
       await expect(run({ argv: april, paymentProvider })).rejects.toThrow(
-        `Church "${SLUG}" has no charge due in 2027-04.`,
+        `Church "${SLUG}" has no charge for its Bill of 2027-04.`,
       );
       const stranger = simulate('confirm').with(4, 'no-such-church');
       await expect(run({ argv: stranger, paymentProvider })).rejects.toThrow(

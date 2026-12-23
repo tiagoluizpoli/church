@@ -3109,5 +3109,6 @@
   "billing_profile_alert_title": "Adicione os dados de cobrança",
   "billing_profile_alert_description": "A igreja tem um módulo pago ligado. Salve em Dados de cobrança quem paga as faturas.",
   "billing_finance_role_title": "Seu perfil Financeiro",
-  "error_bill_price_missing": "Falta um preço para calcular a fatura. Avisamos a equipe; tente de novo mais tarde."
+  "error_bill_price_missing": "Falta um preço para calcular a fatura. Avisamos a equipe; tente de novo mais tarde.",
+  "error_bill_not_payable": "Esta fatura não pode ser paga agora: ela já está quitada ou o pagamento ainda está sendo preparado. Tente de novo em alguns minutos."
 }

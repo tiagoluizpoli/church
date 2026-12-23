@@ -2,6 +2,7 @@ import {
   bill,
   billedMonth,
   billLine,
+  charge,
   organization,
   paymentHistory,
 } from '@church/db';
@@ -52,8 +53,21 @@ describe('a Church deleted whole (Q24)', () => {
       .from(bill)
       .where(eq(bill.churchId, CHURCH));
     if (!issued) throw new Error('April’s Bill was not issued');
+    const [paidCharge] = await db
+      .insert(charge)
+      .values({
+        billId: issued.id,
+        provider: 'fake',
+        reference: 'fake-charge-of-april',
+        kind: 'ordinary',
+        state: 'paid',
+        createdAt: new Date('2027-04-01T03:05:00.000Z'),
+      })
+      .returning({ id: charge.id });
+    if (!paidCharge) throw new Error('April’s charge was not stored');
     await db.insert(paymentHistory).values({
       billId: issued.id,
+      chargeId: paidCharge.id,
       kind: 'paid',
       amountCentavos: 9900,
       happenedOn: new Date('2027-04-08T00:00:00.000Z'),
@@ -77,6 +91,12 @@ describe('a Church deleted whole (Q24)', () => {
         .from(paymentHistory)
         .where(eq(paymentHistory.billId, issued.id)),
     ).toEqual([{ kind: 'paid' }]);
+    expect(
+      await db
+        .select({ state: charge.state })
+        .from(charge)
+        .where(eq(charge.billId, issued.id)),
+    ).toEqual([{ state: 'paid' }]);
     expect(
       await db
         .select()

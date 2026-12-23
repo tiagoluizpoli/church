@@ -1,0 +1,192 @@
+import type { CalendarDay, Instant } from '@lunalabs/time';
+import type {
+  PaymentProviderName,
+  ProviderChargeStatus,
+  ProviderCustomerReference,
+  ProviderPayer,
+} from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import type {
+  BillStatus,
+  NewPayment,
+  RecordedPayment,
+} from '@/modules/billing/domain/services/payment/charge-payment.types';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+
+/** An unpaid Bill of a Church that is owed through a charge. */
+export interface ChargeableBill {
+  billId: string;
+  churchId: ChurchId;
+  totalCentavos: number;
+  dueOn: CalendarDay;
+  /** The Church's time zone: "today" for the provider due day. */
+  timeZone: string;
+  /** From the Bill's payer snapshot: only the name and the document. */
+  payer: ProviderPayer;
+}
+
+export interface ListChargeableBillsInput {
+  /** The provider's smallest charge: a Bill below it is never charged. */
+  minimumChargeCents: number;
+  limit: number;
+  /** The last Bill of the batch before; omitted for the first batch. */
+  after?: string;
+}
+
+export interface FindChargeableBillInput {
+  billId: string;
+  minimumChargeCents: number;
+}
+
+export interface FindCustomerInput {
+  churchId: ChurchId;
+  provider: PaymentProviderName;
+}
+
+export interface SaveCustomerInput extends FindCustomerInput {
+  customer: ProviderCustomerReference;
+  noticesCheckedAt: Instant;
+}
+
+export interface LockBillInput {
+  billId: string;
+  tx: TransactionContext;
+}
+
+/** A Bill as a payment sees it, locked for the change. */
+export interface LockedBill {
+  billId: string;
+  /** Null once the Church was deleted whole: the Bill stays for our books. */
+  churchId: ChurchId | null;
+  status: BillStatus;
+}
+
+/** A charge as we keep it. */
+export interface StoredCharge {
+  id: string;
+  billId: string;
+  provider: PaymentProviderName;
+  /** The provider's id for the charge. */
+  reference: string;
+  state: ProviderChargeStatus;
+}
+
+export interface SaveChargeInput {
+  billId: string;
+  provider: PaymentProviderName;
+  reference: string;
+  state: ProviderChargeStatus;
+  createdAt: Instant;
+  tx: TransactionContext;
+}
+
+export interface FindChargeInput {
+  provider: PaymentProviderName;
+  reference: string;
+  tx?: TransactionContext;
+}
+
+export interface FindPayableChargeInput {
+  billId: string;
+  tx?: TransactionContext;
+}
+
+export interface SetChargeStateInput {
+  chargeId: string;
+  state: ProviderChargeStatus;
+  /** When we learnt it; kept as the cancel's time for a cancelled charge. */
+  at: Instant;
+  tx: TransactionContext;
+}
+
+export interface ListHistoryInput {
+  billId: string;
+  tx: TransactionContext;
+}
+
+export interface AddHistoryInput {
+  billId: string;
+  chargeId: string;
+  payments: NewPayment[];
+  learntAt: Instant;
+  tx: TransactionContext;
+}
+
+export interface MarkBillPaidInput {
+  billId: string;
+  paidOn: CalendarDay;
+  learntAt: Instant;
+  tx: TransactionContext;
+}
+
+export interface ReopenBillInput {
+  billId: string;
+  at: Instant;
+  tx: TransactionContext;
+}
+
+export interface ListPayableChargesInput {
+  provider: PaymentProviderName;
+  limit: number;
+  /** The last charge of the batch before; omitted for the first batch. */
+  after?: string;
+}
+
+export interface FindChurchBillInput {
+  churchId: ChurchId;
+  billId: string;
+}
+
+/** A Church's own Bill, as Pagar agora reads it. */
+export interface ChurchBill {
+  billId: string;
+  status: BillStatus;
+  totalCentavos: number;
+  timeZone: string;
+}
+
+/**
+ * Billing's charges, its customers at the provider and each Bill's payment
+ * history (spec #1551 sections 3 and 6). A Bill with no Church is never
+ * charged and is no Church's.
+ */
+export interface ChargeRepository {
+  /**
+   * Unpaid Bills of a Church, with a payer and at least the minimum, that
+   * have no payable charge, by id.
+   */
+  listChargeableBills(
+    input: ListChargeableBillsInput,
+  ): Promise<ChargeableBill[]>;
+  /** The same question for one Bill; null when it is not chargeable. */
+  findChargeableBill(
+    input: FindChargeableBillInput,
+  ): Promise<ChargeableBill | null>;
+  /** The Church's customer at the provider; null for none yet. */
+  findCustomer(
+    input: FindCustomerInput,
+  ): Promise<ProviderCustomerReference | null>;
+  /** Writes the Church's customer, or the time its notices were checked. */
+  saveCustomer(input: SaveCustomerInput): Promise<void>;
+  /** Locks the Bill for a payment change; null for a Bill we don't have. */
+  lockBill(input: LockBillInput): Promise<LockedBill | null>;
+  /** Writes the charge, or answers the one already kept with its reference. */
+  saveCharge(input: SaveChargeInput): Promise<StoredCharge>;
+  findCharge(input: FindChargeInput): Promise<StoredCharge | null>;
+  /** The Bill's one payable charge; null with none. */
+  findPayableCharge(
+    input: FindPayableChargeInput,
+  ): Promise<StoredCharge | null>;
+  setChargeState(input: SetChargeStateInput): Promise<void>;
+  /** The Bill's payment history, of every charge, oldest first. */
+  listHistory(input: ListHistoryInput): Promise<RecordedPayment[]>;
+  addHistory(input: AddHistoryInput): Promise<void>;
+  /** The payer paid: the day they paid, apart from when we learnt it. */
+  markBillPaid(input: MarkBillPaidInput): Promise<void>;
+  /** A paid Bill goes back to unpaid, keeping when. */
+  reopenBill(input: ReopenBillInput): Promise<void>;
+  /** Payable charges of unpaid Bills, by charge id, for reconciliation. */
+  listPayableCharges(input: ListPayableChargesInput): Promise<StoredCharge[]>;
+  /** The Church's Bill with that id; null for another Church's or none. */
+  findChurchBill(input: FindChurchBillInput): Promise<ChurchBill | null>;
+}

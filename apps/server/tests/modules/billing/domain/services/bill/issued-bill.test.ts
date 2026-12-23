@@ -52,6 +52,24 @@ const APRIL: NextBill = {
 
 const NOTHING: NextBill = { ...APRIL, lines: [], totalCentavos: 0 };
 
+/** The provider's smallest charge, R$ 5,00 (the fake's and the Asaas adapter's). */
+const MINIMUM_CHARGE_CENTS = 500;
+
+/** 31/03 alone, pro-rated: R$ 99 × 1 / 31 = 319.35, rounded half-up to 319 centavos. */
+const LAST_DAY_ONLY: NextBill = {
+  ...APRIL,
+  lines: [
+    {
+      module: 'scheduling',
+      kind: 'pro-rated',
+      days: 1,
+      unitPriceReais: 99,
+      amountCentavos: 319,
+    },
+  ],
+  totalCentavos: 319,
+};
+
 const issue = (
   bill: NextBill,
   hasPaidModuleOn = true,
@@ -64,6 +82,7 @@ const issue = (
     hasPaidModuleOn,
     churchName: 'Igreja Esperança',
     payer: PAYER,
+    minimumChargeCents: MINIMUM_CHARGE_CENTS,
   });
 
 describe('the Bill issued for a month', () => {
@@ -122,5 +141,31 @@ describe('the Bill issued for a month', () => {
     };
 
     expect(issue(bill, false)?.totalCentavos).toBe(5429);
+  });
+
+  it("is forgiven below the provider's minimum, keeping its lines and total (N1)", () => {
+    expect(issue(LAST_DAY_ONLY, false)).toEqual(
+      expect.objectContaining({
+        lines: [
+          {
+            ...LAST_DAY_ONLY.lines[0],
+            firstDay: '2027-03-31',
+            lastDay: '2027-03-31',
+          },
+        ],
+        totalCentavos: 319,
+        status: 'forgiven',
+        forgivenReason: 'below_minimum',
+      }),
+    );
+  });
+
+  it('owes a Bill of exactly the minimum', () => {
+    const bill = { ...LAST_DAY_ONLY, totalCentavos: MINIMUM_CHARGE_CENTS };
+
+    expect(issue(bill)).toEqual(
+      expect.not.objectContaining({ forgivenReason: expect.anything() }),
+    );
+    expect(issue(bill)?.status).toBe('unpaid');
   });
 });

@@ -3109,5 +3109,6 @@
   "billing_profile_alert_title": "Add the billing details",
   "billing_profile_alert_description": "The church has a paid module on. Save who pays its bills under Billing details.",
   "billing_finance_role_title": "Your Finance role",
-  "error_bill_price_missing": "A price is missing, so the bill can't be calculated. We've told the team; try again later."
+  "error_bill_price_missing": "A price is missing, so the bill can't be calculated. We've told the team; try again later.",
+  "error_bill_not_payable": "This bill can't be paid now: it is already settled, or its payment isn't ready yet. Try again in a few minutes."
 }

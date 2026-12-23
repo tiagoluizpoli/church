@@ -7323,6 +7323,8 @@ export type ListMinistryAddCandidates200ItemsItem = {
   email: string;
   isSelf: boolean;
   volunteersInAnotherChurch: boolean;
+  /** @nullable */
+  photoUrl: string | null;
 };
 
 export type ListMinistryAddCandidates200 = {
@@ -9607,6 +9609,8 @@ export type GetCycleBuilderData200VolunteersItem = {
   volunteerName: string;
   qualifiedRoleIds: string[];
   ministryAccessLevel: GetCycleBuilderData200VolunteersItemMinistryAccessLevel;
+  /** @nullable */
+  photoUrl: string | null;
 };
 
 export type GetCycleBuilderData200RolesItem = {
@@ -15943,6 +15947,8 @@ export type GetAssignmentDetail200RosterItemPeopleItem = {
   /** @nullable */
   name: string | null;
   isYou: boolean;
+  /** @nullable */
+  photoUrl: string | null;
 };
 
 export type GetAssignmentDetail200RosterItem = {

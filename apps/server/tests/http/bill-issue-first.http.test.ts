@@ -1,5 +1,11 @@
 import { churchModule } from '@church/db';
-import { resetClock, setTestClock, toDate } from '@lunalabs/time';
+import {
+  type CalendarDay,
+  parseCalendarDay,
+  resetClock,
+  setTestClock,
+  toDate,
+} from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -37,6 +43,8 @@ import {
   startUserHeaderApp,
   type UserHeaderApp,
 } from '@/tests/test-support/user-header-app';
+
+const day = (value: string) => parseCalendarDay({ value });
 
 const CHURCH = 'b2222222-2222-4222-8222-222222222222';
 const SLUG = 'bills-b';
@@ -98,11 +106,19 @@ async function buildKidsPrices() {
 async function buildMissingRange3({
   trialStartDay,
 }: {
-  trialStartDay: '2026-01-01' | '2027-02-13';
+  trialStartDay: CalendarDay;
 }) {
   await buildBillChurch({ id: CHURCH, slug: SLUG, trialStartDay });
-  await setHighestCount({ churchId: CHURCH, month: '2027-02-01', count: 212 });
-  await setHighestCount({ churchId: CHURCH, month: '2027-03-01', count: 600 });
+  await setHighestCount({
+    churchId: CHURCH,
+    month: day('2027-02-01'),
+    count: 212,
+  });
+  await setHighestCount({
+    churchId: CHURCH,
+    month: day('2027-03-01'),
+    count: 600,
+  });
   await dropPrice({ memberRange: 3 });
 }
 
@@ -130,7 +146,7 @@ afterEach(() => {
 
 describe('a price missing for the month’s Bill', () => {
   it('refuses a turn-on and a turn-off request, changes nothing, and reports each', async () => {
-    await buildMissingRange3({ trialStartDay: '2026-01-01' });
+    await buildMissingRange3({ trialStartDay: day('2026-01-01') });
     const before = await stateOf(CHURCH);
     at('2027-04-10 12:00');
 
@@ -153,7 +169,7 @@ describe('a price missing for the month’s Bill', () => {
 
   it('refuses a cancel and leaves the turn-off waiting, then applies it once the price exists', async () => {
     // Costs money from 15/03; the turn-off asked on 20/03 waits for 1/04.
-    await buildMissingRange3({ trialStartDay: '2027-02-13' });
+    await buildMissingRange3({ trialStartDay: day('2027-02-13') });
     at('2027-03-20 12:00');
     expect(
       (await turn({ as: ADMIN, church: CHURCH, isOn: false })).statusCode,
@@ -177,7 +193,7 @@ describe('a price missing for the month’s Bill', () => {
     expect(refusalOf(cancelled)).toEqual(REFUSED);
     expect(await stateOf(CHURCH)).toEqual(waiting);
     expect(reportsSinceLast()).toEqual([PRICE_MISSING_REPORT]);
-    expect(await billFor(CHURCH, '2027-04-01')).toBeUndefined();
+    expect(await billFor(CHURCH, day('2027-04-01'))).toBeUndefined();
 
     await buildPrice({
       memberRange: 3,
@@ -189,7 +205,7 @@ describe('a price missing for the month’s Bill', () => {
     expect((await stateOf(CHURCH))?.isOn).toBe(false);
     expect(reportsSinceLast()).toEqual([]);
     // R$ 139 × 17/31 = 7622,58 → 7623, issued on 2/04 and due on 11/04.
-    expect(await billFor(CHURCH, '2027-04-01')).toEqual({
+    expect(await billFor(CHURCH, day('2027-04-01'))).toEqual({
       month: '2027-04-01',
       status: 'unpaid',
       dueOn: '2027-04-11',
@@ -197,7 +213,9 @@ describe('a price missing for the month’s Bill', () => {
       memberRange: 3,
       totalCentavos: 7623,
       payerLegalName: null,
-      lines: [proRatedLine('2027-03-15', '2027-03-31', 17, 7623, 139)],
+      lines: [
+        proRatedLine(day('2027-03-15'), day('2027-03-31'), 17, 7623, 139),
+      ],
     });
   });
 });
@@ -208,12 +226,12 @@ describe('a price missing for the next Bill', () => {
     await buildBillChurch({
       id: CHURCH,
       slug: SLUG,
-      trialStartDay: '2026-01-01',
+      trialStartDay: day('2026-01-01'),
     });
     await tick('2027-04-01 00:00');
     await setHighestCount({
       churchId: CHURCH,
-      month: '2027-04-01',
+      month: day('2027-04-01'),
       count: 600,
     });
     await dropPrice({ memberRange: 3 });
@@ -263,14 +281,16 @@ describe('Q3: the first Billing Profile saved', () => {
     await buildBillChurch({
       id: CHURCH,
       slug: SLUG,
-      trialStartDay: '2026-01-01',
+      trialStartDay: day('2026-01-01'),
     });
     await tick('2027-04-01 00:00');
-    expect((await billFor(CHURCH, '2027-04-01'))?.payerLegalName).toBeNull();
+    expect(
+      (await billFor(CHURCH, day('2027-04-01')))?.payerLegalName,
+    ).toBeNull();
 
     at('2027-04-15 12:00');
     expect((await save('Igreja Semente')).statusCode).toBe(200);
-    expect((await billFor(CHURCH, '2027-04-01'))?.payerLegalName).toBe(
+    expect((await billFor(CHURCH, day('2027-04-01')))?.payerLegalName).toBe(
       'Igreja Semente',
     );
 

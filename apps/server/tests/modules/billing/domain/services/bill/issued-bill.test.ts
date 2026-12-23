@@ -115,7 +115,11 @@ describe('the Bill issued for a month', () => {
   });
 
   it('exists for a pro-rated part alone with no paid Module on', () => {
-    const bill = { ...APRIL, lines: [APRIL.lines[0]], totalCentavos: 5429 };
+    const bill = {
+      ...APRIL,
+      lines: APRIL.lines.slice(0, 1),
+      totalCentavos: 5429,
+    };
 
     expect(issue(bill, false)?.totalCentavos).toBe(5429);
   });

@@ -1,4 +1,9 @@
-import { resetClock, setTestClock, toDate } from '@lunalabs/time';
+import {
+  parseCalendarDay,
+  resetClock,
+  setTestClock,
+  toDate,
+} from '@lunalabs/time';
 import {
   afterAll,
   afterEach,
@@ -35,6 +40,8 @@ import {
   type UserHeaderApp,
 } from '@/tests/test-support/user-header-app';
 
+const day = (value: string) => parseCalendarDay({ value });
+
 // Every amount below is worked by hand in the ticket's amounts sheet (spec
 // #1551, ticket #1787), Range 151–500 at R$ 99 unless a test says otherwise.
 
@@ -64,12 +71,12 @@ const preview = () =>
 /** The months' highest counts: 212, in 151–500. */
 async function countsOf212() {
   for (const month of [
-    '2027-01-01',
-    '2027-02-01',
-    '2027-03-01',
-    '2027-04-01',
-    '2027-05-01',
-  ] as const) {
+    day('2027-01-01'),
+    day('2027-02-01'),
+    day('2027-03-01'),
+    day('2027-04-01'),
+    day('2027-05-01'),
+  ]) {
     await setHighestCount({ churchId: CHURCH, month, count: 212 });
   }
 }
@@ -79,7 +86,7 @@ async function buildChargeableFromMarch15() {
   await buildBillChurch({
     id: CHURCH,
     slug: SLUG,
-    trialStartDay: '2027-02-13',
+    trialStartDay: day('2027-02-13'),
   });
   await countsOf212();
 }
@@ -89,7 +96,7 @@ async function buildPaying() {
   await buildBillChurch({
     id: CHURCH,
     slug: SLUG,
-    trialStartDay: '2026-01-01',
+    trialStartDay: day('2026-01-01'),
   });
   await countsOf212();
 }
@@ -142,7 +149,7 @@ describe('case a: chargeable from 15/03, turned off at the month’s end', () =>
     expect(await billsOf(CHURCH)).toEqual([
       bill('2027-03-01', 0, []),
       bill('2027-04-01', 5429, [
-        proRatedLine('2027-03-15', '2027-03-31', 17, 5429),
+        proRatedLine(day('2027-03-15'), day('2027-03-31'), 17, 5429),
       ]),
     ]);
   });
@@ -158,18 +165,18 @@ describe('case b: turned on again at 00:05 on 1/04', () => {
     at('2027-04-01 00:05');
 
     expect((await turnOn()).statusCode).toBe(200);
-    expect(await billFor(CHURCH, '2027-04-01')).toEqual(
+    expect(await billFor(CHURCH, day('2027-04-01'))).toEqual(
       bill('2027-04-01', 5429, [
-        proRatedLine('2027-03-15', '2027-03-31', 17, 5429),
+        proRatedLine(day('2027-03-15'), day('2027-03-31'), 17, 5429),
       ]),
     );
 
     await tick('2027-05-01 00:00');
     // April's Bill covers no day of April: 30/30 × R$ 99, then all of May.
-    expect(await billFor(CHURCH, '2027-05-01')).toEqual(
+    expect(await billFor(CHURCH, day('2027-05-01'))).toEqual(
       bill('2027-05-01', 19800, [
-        proRatedLine('2027-04-01', '2027-04-30', 30, 9900),
-        fullLine('2027-05-01', '2027-05-31', 31),
+        proRatedLine(day('2027-04-01'), day('2027-04-30'), 30, 9900),
+        fullLine(day('2027-05-01'), day('2027-05-31'), 31),
       ]),
     );
   });
@@ -205,11 +212,11 @@ describe('case c: the server is down across midnight until 10:00 on 2/04', () =>
     await runFirst();
 
     // Issued on 2/04: due on the later of 10/04 and 2/04 + 9.
-    expect(await billFor(CHURCH, '2027-04-01')).toEqual(
+    expect(await billFor(CHURCH, day('2027-04-01'))).toEqual(
       bill(
         '2027-04-01',
         5429,
-        [proRatedLine('2027-03-15', '2027-03-31', 17, 5429)],
+        [proRatedLine(day('2027-03-15'), day('2027-03-31'), 17, 5429)],
         '2027-04-11',
       ),
     );
@@ -227,15 +234,15 @@ describe('case d: a waiting turn-off cancelled at 00:30 on 1/04', () => {
 
     expect((await cancelTurnOff()).statusCode).toBe(204);
     // The turn-off still waited at 23:59:59.999 on 31/03: no full line.
-    expect(await billFor(CHURCH, '2027-04-01')).toEqual(
+    expect(await billFor(CHURCH, day('2027-04-01'))).toEqual(
       bill('2027-04-01', 0, []),
     );
 
     await tick('2027-05-01 00:00');
-    expect(await billFor(CHURCH, '2027-05-01')).toEqual(
+    expect(await billFor(CHURCH, day('2027-05-01'))).toEqual(
       bill('2027-05-01', 19800, [
-        proRatedLine('2027-04-01', '2027-04-30', 30, 9900),
-        fullLine('2027-05-01', '2027-05-31', 31),
+        proRatedLine(day('2027-04-01'), day('2027-04-30'), 30, 9900),
+        fullLine(day('2027-05-01'), day('2027-05-31'), 31),
       ]),
     );
   });
@@ -253,8 +260,12 @@ describe('the controls', () => {
     await tick('2027-04-01 00:00');
 
     expect(await billsOf(CHURCH)).toEqual([
-      bill('2027-03-01', 9900, [fullLine('2027-03-01', '2027-03-31', 31)]),
-      bill('2027-04-01', 9900, [fullLine('2027-04-01', '2027-04-30', 30)]),
+      bill(day('2027-03-01'), 9900, [
+        fullLine(day('2027-03-01'), day('2027-03-31'), 31),
+      ]),
+      bill(day('2027-04-01'), 9900, [
+        fullLine(day('2027-04-01'), day('2027-04-30'), 30),
+      ]),
     ]);
   });
 
@@ -264,7 +275,7 @@ describe('the controls', () => {
       await buildBillChurch({
         id: CHURCH,
         slug: SLUG,
-        trialStartDay: '2027-01-30',
+        trialStartDay: day('2027-01-30'),
       });
       await countsOf212();
       at('2027-02-20 12:00');
@@ -283,16 +294,18 @@ describe('the controls', () => {
       ]);
 
       await tick('2027-04-01 00:00');
-      expect(await billFor(CHURCH, '2027-04-01')).toEqual(
+      expect(await billFor(CHURCH, day('2027-04-01'))).toEqual(
         bill('2027-04-01', 19800, [
-          proRatedLine('2027-03-01', '2027-03-31', 31, 9900),
-          fullLine('2027-04-01', '2027-04-30', 30),
+          proRatedLine(day('2027-03-01'), day('2027-03-31'), 31, 9900),
+          fullLine(day('2027-04-01'), day('2027-04-30'), 30),
         ]),
       );
 
       await tick('2027-05-01 00:00');
-      expect(await billFor(CHURCH, '2027-05-01')).toEqual(
-        bill('2027-05-01', 9900, [fullLine('2027-05-01', '2027-05-31', 31)]),
+      expect(await billFor(CHURCH, day('2027-05-01'))).toEqual(
+        bill(day('2027-05-01'), 9900, [
+          fullLine(day('2027-05-01'), day('2027-05-31'), 31),
+        ]),
       );
     });
 
@@ -302,7 +315,7 @@ describe('the controls', () => {
       const previewed = (await preview()).json();
 
       await tick('2027-04-01 00:00');
-      const issued = await billFor(CHURCH, '2027-04-01');
+      const issued = await billFor(CHURCH, day('2027-04-01'));
 
       expect(previewed.totalCentavos).toBe(19800);
       expect(previewed.totalCentavos).toBe(issued?.totalCentavos);
@@ -327,7 +340,7 @@ describe('billing.issue-bills', () => {
     await buildBillChurch({
       id: CHURCH,
       slug: SLUG,
-      trialStartDay: '2027-03-10',
+      trialStartDay: day('2027-03-10'),
       createdAt: toDate({ instant: saoPaulo('2027-03-10 12:00') }),
     });
     await countsOf212();
@@ -348,7 +361,7 @@ describe('billing.issue-bills', () => {
     await buildBillChurch({
       id: CHURCH,
       slug: SLUG,
-      trialStartDay: '2027-03-31',
+      trialStartDay: day('2027-03-31'),
       createdAt: toDate({ instant: saoPaulo('2027-03-31 22:00') }),
     });
     at('2027-04-01 09:00');
@@ -371,11 +384,11 @@ describe('billing.issue-bills', () => {
 
     await tick('2027-04-02 10:00');
 
-    expect(await billFor(CHURCH, '2027-04-01')).toEqual(
+    expect(await billFor(CHURCH, day('2027-04-01'))).toEqual(
       bill(
         '2027-04-01',
         9900,
-        [fullLine('2027-04-01', '2027-04-30', 30)],
+        [fullLine(day('2027-04-01'), day('2027-04-30'), 30)],
         '2027-04-11',
       ),
     );
@@ -395,9 +408,9 @@ describe('billing.issue-bills', () => {
     await tick('2027-04-01 00:00');
 
     // R$ 99 × 22/31 = 7025,81 → 7026 half-up (truncation would give 7025).
-    expect(await billFor(CHURCH, '2027-04-01')).toEqual(
+    expect(await billFor(CHURCH, day('2027-04-01'))).toEqual(
       bill('2027-04-01', 7026, [
-        proRatedLine('2027-03-10', '2027-03-31', 22, 7026),
+        proRatedLine(day('2027-03-10'), day('2027-03-31'), 22, 7026),
       ]),
     );
   });
@@ -410,7 +423,7 @@ describe('billing.issue-bills', () => {
 
     await tick('2027-04-01 00:00');
 
-    expect(await billFor(CHURCH, '2027-04-01')).toEqual(
+    expect(await billFor(CHURCH, day('2027-04-01'))).toEqual(
       bill('2027-04-01', 0, []),
     );
   });
@@ -420,13 +433,15 @@ describe('billing.issue-bills', () => {
     await tick('2027-04-01 00:00');
     const issued = await billsOf(CHURCH);
     expect(issued).toEqual([
-      bill('2027-04-01', 9900, [fullLine('2027-04-01', '2027-04-30', 30)]),
+      bill(day('2027-04-01'), 9900, [
+        fullLine(day('2027-04-01'), day('2027-04-30'), 30),
+      ]),
     ]);
 
     // A higher count, a new price, the job again and a change of Modules.
     await setHighestCount({
       churchId: CHURCH,
-      month: '2027-03-01',
+      month: day('2027-03-01'),
       count: 600,
     });
     await buildPrice({
@@ -448,7 +463,7 @@ describe('billing.issue-bills', () => {
     await buildPaying();
     await setHighestCount({
       churchId: CHURCH,
-      month: '2027-03-01',
+      month: day('2027-03-01'),
       count: 600,
     });
     await dropPrice({ memberRange: 3 });

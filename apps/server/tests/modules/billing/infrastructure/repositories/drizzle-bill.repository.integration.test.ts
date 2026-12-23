@@ -5,7 +5,7 @@ import {
   organization,
   paymentHistory,
 } from '@church/db';
-import { resetClock, setTestClock } from '@lunalabs/time';
+import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import {
@@ -19,6 +19,8 @@ import {
   saoPaulo,
   setHighestCount,
 } from '@/tests/test-support/bills';
+
+const day = (value: string) => parseCalendarDay({ value });
 
 const CHURCH = 'b4444444-4444-4444-8444-444444444444';
 
@@ -36,11 +38,11 @@ describe('a Church deleted whole (Q24)', () => {
     await buildBillChurch({
       id: CHURCH,
       slug: 'bills-outlive',
-      trialStartDay: '2026-01-01',
+      trialStartDay: day('2026-01-01'),
     });
     await setHighestCount({
       churchId: CHURCH,
-      month: '2027-03-01',
+      month: day('2027-03-01'),
       count: 212,
     });
     setTestClock({ instant: saoPaulo('2027-04-01 00:00') });

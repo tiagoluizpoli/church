@@ -1,4 +1,9 @@
-import { type CalendarDay, resetClock, setTestClock } from '@lunalabs/time';
+import {
+  type CalendarDay,
+  parseCalendarDay,
+  resetClock,
+  setTestClock,
+} from '@lunalabs/time';
 import {
   afterAll,
   afterEach,
@@ -25,6 +30,8 @@ import {
   type UserHeaderApp,
 } from '@/tests/test-support/user-header-app';
 
+const day = (value: string) => parseCalendarDay({ value });
+
 const CHURCH = 'b3333333-3333-4333-8333-333333333333';
 const SLUG = 'bills-off';
 const ADMIN = `${SLUG}-admin`;
@@ -39,7 +46,7 @@ const tick = (wallClock: string) => runTimedWorkAt(server, saoPaulo(wallClock));
 /** The Church, then its counts of 212 for February and March. */
 const buildChurchOf212 = async (trialStartDay: CalendarDay) => {
   await buildBillChurch({ id: CHURCH, slug: SLUG, trialStartDay });
-  for (const month of ['2027-02-01', '2027-03-01'] as const) {
+  for (const month of [day('2027-02-01'), day('2027-03-01')]) {
     await setHighestCount({ churchId: CHURCH, month, count: 212 });
   }
 };
@@ -64,7 +71,7 @@ afterEach(() => {
 
 describe('BILLING_PROVIDER=off', () => {
   it('issues no Bill and settles no month, from the job or before a change', async () => {
-    await buildChurchOf212('2026-01-01');
+    await buildChurchOf212(day('2026-01-01'));
 
     await tick('2027-04-01 00:00');
     at('2027-04-01 00:00');
@@ -81,7 +88,7 @@ describe('BILLING_PROVIDER=off', () => {
 
   it('previews what B2 previews: case 9’s April at R$ 99, not 198', async () => {
     // Trial 30/01 to 28/02, turned off inside it, on again at 09:00 on 1/03.
-    await buildChurchOf212('2027-01-30');
+    await buildChurchOf212(day('2027-01-30'));
     at('2027-02-20 12:00');
     await turn({ as: ADMIN, church: CHURCH, isOn: false });
     await tick('2027-03-01 00:00');

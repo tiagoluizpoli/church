@@ -39,6 +39,12 @@ import {
   seedVolunteerMembership,
 } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import {
+  FOREIGN_IMAGE,
+  photoKeyOf,
+  photoUrlOf,
+  setAccountImage,
+} from '@/tests/test-support/stored-account-image';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn(), setActiveOrganization: vi.fn() } },
@@ -234,8 +240,8 @@ describe('Volunteer Assignment detail', () => {
           roleName: 'Teacher',
           // Alphabetical for everyone; the caller is flagged, not moved first.
           people: [
-            { name: 'Joao Pereira', isYou: false },
-            { name: 'Maria Souza Lima', isYou: true },
+            { name: 'Joao Pereira', isYou: false, photoUrl: null },
+            { name: 'Maria Souza Lima', isYou: true, photoUrl: null },
           ],
           openCount: 1,
         },
@@ -244,6 +250,53 @@ describe('Volunteer Assignment detail', () => {
       swapRequest: null,
       replacing: null,
     });
+  });
+
+  it('gives each person on the roster their photo, and nothing else about them', async () => {
+    const {
+      mine,
+      me,
+      other,
+      leader,
+      churchId,
+      graph,
+      shift,
+      role,
+      requirement,
+    } = await seedGraph();
+    await buildAssignment({
+      db,
+      churchId,
+      participationId: graph.participation.id,
+      shiftId: shift.id,
+      volunteerId: leader.volunteer.id,
+      roleId: role.id,
+      shiftRequirementId: requirement.id,
+      status: 'pending',
+    });
+    const myUserId = me.volunteer.userId;
+    await setAccountImage({ userId: myUserId, image: photoKeyOf(myUserId) });
+    await setAccountImage({
+      userId: other.volunteer.userId,
+      image: FOREIGN_IMAGE,
+    });
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `${ROOT}/${mine.id}`,
+    });
+
+    // Exactly these three fields: no id, and never the key.
+    expect(response.json().roster[0].people).toEqual([
+      { name: 'Ana Leader', isYou: false, photoUrl: null },
+      { name: 'Joao Pereira', isYou: false, photoUrl: null },
+      {
+        name: 'Maria Souza Lima',
+        isYou: true,
+        photoUrl: photoUrlOf(myUserId),
+      },
+    ]);
+    expect(response.body).not.toContain(FOREIGN_IMAGE);
   });
 
   it('exposes no contact details', async () => {
@@ -372,7 +425,7 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
         {
           sectorName: 'Geral',
           roleName: 'Teacher',
-          people: [{ name: 'Joao Pereira', isYou: false }],
+          people: [{ name: 'Joao Pereira', isYou: false, photoUrl: null }],
           openCount: 2,
         },
       ],
@@ -520,7 +573,7 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
         {
           sectorName: 'Geral',
           roleName: 'Usher',
-          people: [{ name: 'Maria Souza Lima', isYou: true }],
+          people: [{ name: 'Maria Souza Lima', isYou: true, photoUrl: null }],
           openCount: 1,
         },
       ],

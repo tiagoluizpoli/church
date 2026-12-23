@@ -14,7 +14,7 @@ import type {
   VolunteerCardProps,
   WorkloadLineProps,
 } from './volunteer-card.types';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
@@ -299,6 +299,11 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
         {/* 40px at every size: the initials are the only thing identifying a
             person at a glance, and the rail's audience skews older. */}
         <Avatar size="lg">
+          {volunteer.photoUrl ? (
+            // Not draggable: the browser's own image drag would take the
+            // pointer from the grip.
+            <AvatarImage src={volunteer.photoUrl} alt="" draggable={false} />
+          ) : null}
           <AvatarFallback className="bg-primary/12 font-semibold text-primary text-xs">
             {formatVolunteerInitials({
               volunteerName: volunteer.volunteerName,

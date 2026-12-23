@@ -16338,12 +16338,16 @@ paths:
                           type: boolean
                         volunteersInAnotherChurch:
                           type: boolean
+                        photoUrl:
+                          nullable: true
+                          type: string
                       required:
                         - id
                         - name
                         - email
                         - isSelf
                         - volunteersInAnotherChurch
+                        - photoUrl
                       additionalProperties: false
                   nextCursor:
                     type: string
@@ -21859,11 +21863,15 @@ paths:
                           enum:
                             - leader
                             - volunteer
+                        photoUrl:
+                          nullable: true
+                          type: string
                       required:
                         - volunteerId
                         - volunteerName
                         - qualifiedRoleIds
                         - ministryAccessLevel
+                        - photoUrl
                       additionalProperties: false
                   roles:
                     type: array
@@ -38009,9 +38017,13 @@ paths:
                                 type: string
                               isYou:
                                 type: boolean
+                              photoUrl:
+                                nullable: true
+                                type: string
                             required:
                               - name
                               - isYou
+                              - photoUrl
                             additionalProperties: false
                         openCount:
                           type: number

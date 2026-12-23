@@ -1,3 +1,4 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { Instant } from '@lunalabs/time';
 import type { ShiftId } from '../../branded-ids/shift-id';
 import type { Assignment } from '../../entities/assignment';
@@ -29,6 +30,7 @@ import type {
   EventWithEventTimeBlocks,
 } from '@/modules/core/domain/entities/event';
 import type { MinistryAccessLevel } from '@/modules/core/domain/entities/ministry-membership';
+import type { Volunteer } from '@/modules/core/domain/entities/volunteer';
 import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
 import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -80,6 +82,8 @@ export interface CycleBuilderView {
   affectedVolunteerCount: number;
   cycle: Cycle;
   events: CycleBuilderEventView[];
+  /** Each listed Volunteer's Account photo address; null without one. */
+  photoUrls: Map<VolunteerId, string | null>;
   roles: CycleBuilderRoleOption[];
 }
 
@@ -146,6 +150,10 @@ export interface SortEligibleVolunteersInput {
   assignments: Assignment[];
 }
 
+export interface PhotoUrlsByVolunteerInput {
+  volunteersByRole: Map<string, Volunteer[]>;
+}
+
 export interface ListEligibleForShiftsInput {
   candidateFacts: CandidateFacts;
   shifts: Shift[];
@@ -193,6 +201,7 @@ export interface DbScheduleBuilderReaderDependencies {
   volunteerRepository: VolunteerRepository;
   participationReader: IParticipationReader;
   scheduleChangeReader: IScheduleChangeReader;
+  objectStorage: Pick<ObjectStorage, 'publicUrl'>;
 }
 
 export interface IScheduleBuilderReader {

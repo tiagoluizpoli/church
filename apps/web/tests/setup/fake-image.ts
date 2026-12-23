@@ -1,23 +1,27 @@
 import { vi } from 'vitest';
 
+/** An address a test hands to `broken` to see an image fail. */
+export const BROKEN_IMAGE_URL = 'https://storage.test/broken.webp';
+
 interface FakeImageOptions {
   /** The decoded size every picture reports. */
-  width: number;
-  height: number;
+  width?: number;
+  height?: number;
   /** Addresses that fail to load or decode. */
   broken?: string[];
 }
 
 /**
  * jsdom never loads images. This stands `window.Image` in for one that loads
- * every address but the broken ones a tick later, at the given size: what
+ * every address but the broken ones a tick later (undo with
+ * `vi.unstubAllGlobals()`), at the given size: what
  * Base UI's `AvatarImage` and the photo picker's decode wait for.
  */
 export function stubImageLoading({
-  width,
-  height,
+  width = 256,
+  height = 256,
   broken = [],
-}: FakeImageOptions) {
+}: FakeImageOptions = {}) {
   /** Each address that failed, once its error fired: proof it was tried. */
   const failed: string[] = [];
   class FakeImage {

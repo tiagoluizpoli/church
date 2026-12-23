@@ -510,6 +510,7 @@ export function buildManagers({
       churchRepo: churchRepository,
       authorityManager,
       unitOfWork,
+      objectStorage,
     });
   const swapRequestListManager =
     overrides.swapRequestListManager ??
@@ -610,6 +611,7 @@ export function buildManagers({
       volunteerRepository,
       scheduleChangeReader,
       participationReader,
+      objectStorage,
     });
   const assignmentProposalManager =
     overrides.assignmentProposalManager ??
@@ -802,7 +804,11 @@ export function buildManagers({
     });
   const ministryMembersListManager =
     overrides.ministryMembersListManager ??
-    new DbMinistryMembersListManager({ ministryMembersRepository, config });
+    new DbMinistryMembersListManager({
+      ministryMembersRepository,
+      objectStorage,
+      config,
+    });
 
   const setupProgressManager =
     overrides.setupProgressManager ??

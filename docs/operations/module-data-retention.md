@@ -1,0 +1,118 @@
+# An off Module's data: retention
+
+When a paid Module is turned off, its Church's data in that Module is kept for
+the retention period, then deleted (spec
+[#1555](https://github.com/tiagoluizpoli/church/issues/1555)). The Owner and
+Finance are warned twice before. The timed job `modules.retain-off-data` runs
+every hour, counts the time off and queues the warnings. **This version deletes
+nothing**: the deletion comes with ticket 3. The dry run below shows what it
+would do.
+
+## The settings
+
+Both are rows of `runtime_configuration`, one for the whole platform, read on
+every run: there is no settings page, cache or restart.
+
+- `module_retention_months`: a JSON number, whole months from 12 to 60. With no
+  row, or any other value (11, 61, a fraction, text, `null`), it is 12, and
+  each run logs
+  `[ModuleRetention] module_retention_months is not a whole number of months from 12 to 60; using 12`
+  at error level (the value itself is never logged).
+- `module_retention_paused`: `true` pauses the job; no row or `false` doesn't.
+  Anything else (`"yes"`, `1`, an object) also pauses it, and each run logs
+  `[ModuleRetention] module_retention_paused is neither true nor false; paused`
+  at error level. While paused, the job sends no warning and deletes nothing,
+  and logs one line per run: `[ModuleRetention] paused by module_retention_paused: no warning sent, nothing deleted`.
+
+Set either with SQL, connected to the environment's own database. It works the
+same while the app is down, and the job reads the row before its first write
+after the app starts:
+
+```sql
+INSERT INTO runtime_configuration (code, value)
+VALUES ('module_retention_paused', 'true')
+ON CONFLICT (code) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
+```
+
+Use `'false'` to lift the pause, and `'module_retention_months', '18'` to
+change the period. The value has no inner quotes: `'"true"'` is text, and
+pauses with an error. When this ships, store `12` and `false` so that neither
+is reported as missing.
+
+## The dates
+
+- The deletion day is the day the Module went off, in the Church's time zone,
+  plus the period. A deletion day on the 1st moves to the 2nd.
+- The first warning is due 30 days before, the second 7 days before; one due
+  on a 1st goes the day before.
+- A warning counts once the Owner's bell is stored. It counts for 30 (or 7)
+  days, so a warning sent late moves the deletion day later. The second
+  warning waits for the first to count, and the deletion waits for the second.
+- The first counted warning fixes the day: a shorter period later never moves
+  it earlier. A longer period drops both warnings, and they start again for
+  the new day.
+- Turning the Module on stops the count; turning it off again starts a new
+  one, and the old warnings count for nothing.
+
+## The dry run: `operator retention-status`
+
+```sh
+bun run --cwd apps/server operator -- retention-status --environment <environment>
+```
+
+It refuses any environment but the one it is connected to, writes nothing (no
+row, no Operator Action) and prints no person's data. It prints the period and
+whether the job is paused, then each Church with a paid Module off:
+
+- `Church <slug> (<id>), Module <module>` and `off since`;
+- `deletion day` (the day the warnings name) and `deletes from` (the first day
+  a deletion may run, later if a warning counted late);
+- each warning: `not queued`; `queued <time>, not counted yet`; or
+  `counted <time> (queued <time>)`. `<n> copies failed for good` means
+  the outbox gave up on those copies;
+- what the job would do now: `waits: <reason>`, `would queue the first/last
+  warning, naming <day>`, or `would delete`; prefixed `paused; held:` while
+  paused;
+- or `skipped: <rule>` instead: `no-retention-share` (the Module has no share
+  in retention yet), `turn-off-waiting`, `on`, `never-turned-on`,
+  `already-deleted` (with `data deleted at`);
+- `rows a deletion would take`: the Church's row count in each table the
+  Module marks `delete`.
+
+## A warning that failed for good
+
+If the Owner's copy failed for good (the dry run's `copies failed for good`
+with `not counted yet`), the warning never counts and nothing is deleted. To
+send it again, fix the cause (usually the Owner's email or the outbox), then
+clear its queued mark; the next run queues it again for the Owner and Finance:
+
+```sql
+-- first warning; use retention_last_queued_at for the second
+UPDATE church_module
+SET retention_first_queued_at = NULL
+WHERE church_id = '<church id>' AND module = '<module>'
+  AND retention_first_warned_at IS NULL;
+```
+
+## After a database restore
+
+A restore can bring back a Module that was turned on after the backup as off,
+with its warnings counted, so the job might delete data the Church kept. The
+[restore steps](backups.md#database-restoration) therefore pause the job
+before the app starts:
+
+1. Before starting the compose, set `module_retention_paused` to `true` with
+   the SQL above.
+2. Start the app and run the dry run.
+3. For each Church it lists, compare with what the Church had before the
+   restore (the incident's notes, the Church's own word). Turn a Module that
+   was on again on by hand, as the Owner would, in Módulos.
+4. Set `module_retention_paused` back to `false`.
+
+## A Church asks for its data after the deletion
+
+The deleted rows are gone from the database. They are in the backups taken
+before the deletion day only for as long as those backups are kept
+([recovery pools](backups.md#recovery-pools)), and restoring one Church from a
+whole-environment backup is not supported: tell the Church its data was
+deleted on that day after two warnings, and that it cannot be recovered.

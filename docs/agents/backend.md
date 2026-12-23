@@ -197,6 +197,17 @@ on (`churchMembership.modulesOn`).
   `modules.apply-turn-offs` applies it. Its latest time is set once, by whoever
   first finds it due (the request, Billing's command, or the job's first due
   run, with a conditional write under the Church lock), and never moved.
+- An off Module's data is kept for the retention period, then deleted
+  ([runbook](../operations/module-data-retention.md), spec #1555). One rule,
+  `decideRetention`, gives the dates and what is due; `modules.retain-off-data`
+  asks it before and again under the Church lock, writes only the retention
+  marks (`writeRetention`, the one write of `church_module` that needs no
+  clearance), and has Billing queue the warnings through
+  `IModuleSwitchBilling.queueRetentionWarning`. A warning counts when the
+  Owner's bell is stored: the kind's `onInboxStored` answer runs in the bell's
+  transaction and must be safe to run twice. A Module takes part through a
+  `ModuleRetentionShare` and a `retention` mark on each table it declares;
+  test 1 fails on a switchable Module's table without one.
 - Billing drives a Lock and an automatic turn-off through Core's commands
   (`ModuleLockCommands`: `requestLock`, `unlock`, `turnOffAutomatically`),
   in Billing's own transaction, which may already hold the Church lock. They

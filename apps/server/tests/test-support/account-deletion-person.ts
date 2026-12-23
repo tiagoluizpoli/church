@@ -1,6 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import {
+  assignment,
+  assignmentAudit,
   assignmentProposalApplication,
+  churchAddress,
   invitation as churchInvitation,
   churchModule,
   identityAudit,
@@ -169,6 +172,18 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
         group: 'Secretaria',
       },
     ],
+  });
+  await db.insert(churchAddress).values({
+    churchId,
+    label: `Casa de ${name}`,
+    street: 'Rua das Flores',
+    number: '10',
+    complement: `Aos cuidados de ${name}`,
+    bairro: 'Centro',
+    city: 'Curitiba',
+    uf: 'PR',
+    isMain: true,
+    position: 0,
   });
 
   // Igreja Beta: the profile and membership she left behind.
@@ -353,6 +368,7 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
       actorId: userId,
       subjectId: otherId,
       action: 'ministry_access_changed',
+      reason: `${name} asked to stay a volunteer`,
       details: {
         churchMembershipId: randomUUID(),
         ministryMembershipId: otherMembership.id,
@@ -529,6 +545,16 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
     action: 'created',
     occurredAt: instant('2026-11-10T12:00:00Z'),
   });
+  // Reasons typed by whoever changed the Assignment stay with it (W4).
+  const coveringFor = `Covering for ${name}`;
+  await db
+    .update(assignment)
+    .set({ reason: coveringFor })
+    .where(eq(assignment.id, otherAssignment.id));
+  await db
+    .update(assignmentAudit)
+    .set({ reason: coveringFor })
+    .where(eq(assignmentAudit.assignmentId, otherAssignment.id));
   await db.insert(assignmentProposalApplication).values({
     churchId,
     applicationKey: randomUUID(),
@@ -583,6 +609,7 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
       replacementVolunteerId: volunteerId,
       coverRestore: { volunteerId, userId },
       reply: `${name} covers it`,
+      placedMessage: `${name} placed you here`,
     },
   ]);
 

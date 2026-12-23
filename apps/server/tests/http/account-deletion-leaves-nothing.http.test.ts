@@ -46,6 +46,65 @@ function readMarks(): { columns: Marks; tables: Marks } {
 }
 
 const { columns: columnMarks, tables: tableMarks } = readMarks();
+
+/**
+ * Text people type that stays with the Church or its plans, though it may
+ * name her (W4), each with the value of hers it holds in test 2. Every text
+ * column marked "stays" is here or in `NOT_TYPED`, and the Church's contacts
+ * and addresses, which link to nobody, are here too.
+ */
+const RETAINED_TEXT: Record<string, 'name' | 'email'> = {
+  'assignment.reason': 'name',
+  'assignment_audit.reason': 'name',
+  'church_address.complement': 'name',
+  'church_address.label': 'name',
+  'church_contact.description': 'name',
+  'church_contact.value': 'email',
+  'identity_audit.reason': 'name',
+  'swap_request.placed_message': 'name',
+  'swap_request.reply': 'name',
+};
+
+/** Text columns marked "stays" that hold a code, an ID or a state, never typed text. */
+const NOT_TYPED = new Set([
+  'assignment_audit.correlation_id',
+  'assignment_proposal_application.review_token',
+  'church_module.module',
+  'identity_audit.correlation_id',
+  'invitation.id',
+  'invitation.offered_access_role',
+  'invitation.role',
+  'invitation.status',
+  'ministry_invitation.church_invitation_id',
+  'security_log.correlation_id',
+  'swap_request.status',
+  'terms_acceptance.version',
+]);
+
+const TEXT_TYPES = new Set(['text', 'character varying', 'character']);
+
+/** The text columns marked "stays" that people type into, read from the migrated database. */
+async function typedStayingText(): Promise<string[]> {
+  const catalog = await readCatalog({ db: testDb });
+  return catalog.columns
+    .filter(({ dataType }) => TEXT_TYPES.has(dataType))
+    .map(({ table, column }) => `${table}.${column}`)
+    .filter((key) => columnMarks.get(key) === 'stays' && !NOT_TYPED.has(key));
+}
+
+/** The retained text columns that hold none of her values, so they could not fail the search. */
+async function findUnwitnessed(person: DeletablePerson): Promise<string[]> {
+  const unwitnessed: string[] = [];
+  for (const [key, held] of Object.entries(RETAINED_TEXT)) {
+    const [table = '', column = ''] = key.split('.');
+    const value = held === 'name' ? person.name : person.email;
+    const { rows } = await testDb.execute<Count>(sql`
+      select count(*)::int as count from ${quoted(table)}
+      where ${quoted(column)} ilike ${`%${value}%`}`);
+    if ((rows[0]?.count ?? 0) === 0) unwitnessed.push(key);
+  }
+  return unwitnessed;
+}
 const isLogName = (key: string) =>
   columnMarks.get(key) === 'log' && key.endsWith('_name');
 
@@ -175,6 +234,14 @@ describe.each([
     const cookie = await signIn({ app: server.app, email: person.email });
     await signIn({ app: server.app, email: person.email });
     expect(await findUnfilled(person)).toEqual([]);
+    expect(await typedStayingText()).toEqual(
+      Object.keys(RETAINED_TEXT).filter(
+        (key) =>
+          !key.startsWith('church_address.') &&
+          !key.startsWith('church_contact.'),
+      ),
+    );
+    expect(await findUnwitnessed(person)).toEqual([]);
 
     const response = await requestDeletion({ app: server.app, cookie });
 
@@ -184,13 +251,12 @@ describe.each([
       await testDb.select().from(user).where(eq(user.id, person.userId)),
     ).toEqual([]);
     expect(await findUnwrittenLogNames(person)).toEqual([]);
-    expect(await search(person)).toEqual({
-      leftovers: [],
-      stays: [
-        'church_contact.description: name',
-        'church_contact.value: email',
-        'swap_request.reply: name',
-      ],
-    });
+    const found = await search(person);
+    expect(found.leftovers).toEqual([]);
+    expect(found.stays.toSorted()).toEqual(
+      Object.entries(RETAINED_TEXT)
+        .map(([key, held]) => `${key}: ${held}`)
+        .toSorted(),
+    );
   });
 });

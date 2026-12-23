@@ -465,6 +465,23 @@ export class DrizzleAccountDeletionRepository
       .update(session)
       .set({ activeOrganizationId: null })
       .where(eq(session.activeOrganizationId, churchId));
+    // A Volunteer Transfer into this Church left a profile elsewhere pointing at
+    // one that goes with it (NO ACTION): that profile and its service stay, unlinked.
+    await db
+      .update(volunteer)
+      .set({ successorVolunteerId: null })
+      .where(
+        and(
+          ne(volunteer.churchId, churchId),
+          inArray(
+            volunteer.successorVolunteerId,
+            db
+              .select({ id: volunteer.id })
+              .from(volunteer)
+              .where(eq(volunteer.churchId, churchId)),
+          ),
+        ),
+      );
     // The organization, not the Church row: the Church row, the members and
     // the invitations all cascade from it.
     await db.delete(organization).where(eq(organization.id, churchId));

@@ -73,13 +73,17 @@ export function CycleBuilderDateStrip({
     anchorRef.current = date;
     if (range && from !== -1) {
       const span = dates.slice(Math.min(from, to), Math.max(from, to) + 1);
-      onSelectedDatesChange([...new Set([...selectedDates, ...span])].sort());
+      onSelectedDatesChange(
+        // list-order: the user's local day selection, not a server list
+        [...new Set([...selectedDates, ...span])].sort(),
+      );
       return;
     }
     onSelectedDatesChange(
       selected.has(date)
         ? selectedDates.filter((day) => day !== date)
-        : [...selectedDates, date].sort(),
+        : // list-order: the user's local day selection, not a server list
+          [...selectedDates, date].sort(),
     );
   };
 

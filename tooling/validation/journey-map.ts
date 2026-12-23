@@ -133,6 +133,12 @@ const ACCOUNT_DELETION_SPEC_PATHS = [
   'tests/identity/account-deletion-journey.spec.ts',
 ];
 
+// #1803 — the Account photo: the picker, the crop, "Minha conta" and the user
+// menu, through real storage and two sign-ins on one browser.
+const ACCOUNT_PHOTO_SPEC_PATHS = [
+  'tests/identity/account-photo-journey.spec.ts',
+];
+
 // #216 — the dashboard shell and its shared hooks/lib feed all three of the
 // Availability, Assignment, and Ministry Schedule sections at once, so a
 // change there is verified by all three specs together. #218 — the same
@@ -917,6 +923,19 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: ACCOUNT_DELETION_SPEC_PATHS,
+  })),
+  ...[
+    'apps/web/src/features/core/account/',
+    'apps/web/src/routes/app/account.tsx',
+    'apps/web/src/components/user-menu.tsx',
+    'apps/web/src/shared/utils/account-photo-query.ts',
+    'apps/web/src/shared/components/image-crop-stage.tsx',
+    'apps/web/src/shared/hooks/use-image-crop.ts',
+    'apps/web/src/shared/utils/image-crop.ts',
+    'apps/server/src/modules/core/application/db-account-photo-manager.ts',
+  ].map((sourcePathPrefix) => ({
+    sourcePathPrefix,
+    specPaths: ACCOUNT_PHOTO_SPEC_PATHS,
   })),
   // #216 — Volunteer dashboard Availability and Assignment journeys: the
   // "Availability needed" task/editor and the "I cannot serve" assignment

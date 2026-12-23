@@ -40,6 +40,8 @@ export interface AccountDeletionApp {
   emailSender: CaptureEmailSender;
   /** Its Timed work and outbox, for a test that runs a job or a delivery. */
   root: CompositionRoot;
+  /** What the app stored: Church logos and Account photos. */
+  storage: InMemoryObjectStorage;
 }
 
 export interface StartAccountDeletionAppInput {
@@ -75,7 +77,7 @@ export async function startAccountDeletionApp({
     { prefix: '/api/v1' },
   );
   await app.ready();
-  return { app, emailSender, root };
+  return { app, emailSender, root, storage: objectStorage };
 }
 
 /** The app's own shares, over the app's database, for a test that adds one. */

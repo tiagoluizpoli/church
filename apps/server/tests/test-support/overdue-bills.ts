@@ -71,6 +71,7 @@ export async function insertDueBill({
       kind: 'ordinary',
       state: 'payable',
       createdAt: toDate({ instant: chargedAt }),
+      stateReadAt: toDate({ instant: chargedAt }),
     });
   }
   return row.id;

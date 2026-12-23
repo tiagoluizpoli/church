@@ -37,6 +37,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -75,6 +76,7 @@ beforeAll(async () => {
   const controller = new MinistryMembersController({
     sessionGateway: testSessionGateway(),
     ministryMembersListManager: new DbMinistryMembersListManager({
+      objectStorage: new InMemoryObjectStorage(),
       ministryMembersRepository: new DrizzleMinistryMembersRepository({ db }),
       config: PEOPLE_CONFIG,
     }),

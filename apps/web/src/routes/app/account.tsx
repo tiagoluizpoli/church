@@ -28,6 +28,7 @@ function AccountRoute() {
 
   const page = (
     <AccountPage
+      userId={user.id}
       name={user.name}
       email={user.email}
       onDeleted={() => onDeleted({ userId: user.id })}

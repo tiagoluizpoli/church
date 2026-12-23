@@ -3,6 +3,7 @@ import type {
   AccountDeletionEntry,
   AccountDeletionLog,
   AccountDeletionLogoRemovalFailure,
+  AccountDeletionPhotoRemovalFailure,
 } from '../../domain/contracts/infrastructure/account-deletion-log';
 
 export class ConsoleAccountDeletionLog implements AccountDeletionLog {
@@ -17,6 +18,13 @@ export class ConsoleAccountDeletionLog implements AccountDeletionLog {
   recordLogoRemovalFailure(entry: AccountDeletionLogoRemovalFailure): void {
     console.warn(
       '[AccountDeletion] logo files left in storage',
+      JSON.stringify(entry),
+    );
+  }
+
+  recordPhotoRemovalFailure(entry: AccountDeletionPhotoRemovalFailure): void {
+    console.warn(
+      '[AccountDeletion] photo files left in storage',
       JSON.stringify(entry),
     );
   }

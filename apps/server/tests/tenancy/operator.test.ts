@@ -505,6 +505,7 @@ describe('operator commands', () => {
         kind: 'ordinary',
         state: 'payable',
         createdAt: new Date('2027-03-01T03:05:00Z'),
+        stateReadAt: new Date('2027-03-01T03:05:00Z'),
       });
       paymentProvider = {
         provider: 'fake',

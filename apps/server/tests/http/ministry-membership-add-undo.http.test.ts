@@ -80,6 +80,7 @@ import {
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
@@ -130,6 +131,7 @@ beforeAll(async () => {
   const controller = new MinistryMembersController({
     sessionGateway: testSessionGateway(),
     ministryMembersListManager: new DbMinistryMembersListManager({
+      objectStorage: new InMemoryObjectStorage(),
       ministryMembersRepository: new DrizzleMinistryMembersRepository({ db }),
       config: appConfig,
     }),

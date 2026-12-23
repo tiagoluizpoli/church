@@ -52,8 +52,8 @@ const DETAIL: GetAssignmentDetail200 = {
       sectorName: 'Babies Room',
       roleName: 'Teacher',
       people: [
-        { name: 'Maria L.', isYou: true },
-        { name: 'Joao P.', isYou: false },
+        { name: 'Maria L.', isYou: true, photoUrl: null },
+        { name: 'Joao P.', isYou: false, photoUrl: null },
       ],
       openCount: 1,
     },
@@ -122,8 +122,8 @@ describe('AssignmentDetailPage', () => {
         {
           ...group,
           people: [
-            { name: 'Maria L.', isYou: true },
-            { name: null, isYou: false },
+            { name: 'Maria L.', isYou: true, photoUrl: null },
+            { name: null, isYou: false, photoUrl: null },
           ],
         },
       ],
@@ -594,7 +594,7 @@ describe('AssignmentDetailPage', () => {
       {
         sectorName: 'Babies Room',
         roleName: 'Teacher',
-        people: [{ name: 'Joao P.', isYou: false }],
+        people: [{ name: 'Joao P.', isYou: false, photoUrl: null }],
         openCount: 2,
       },
     ],

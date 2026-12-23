@@ -55,6 +55,7 @@ export interface CycleBuilderRequirementSummary {
 export interface CycleBuilderEligibleVolunteerSummary {
   volunteerId: string;
   volunteerName: string;
+  photoUrl?: string | null;
   answerState: 'available' | 'unanswered' | 'not_asked' | 'unavailable';
   conflict: {
     assignmentId: string;

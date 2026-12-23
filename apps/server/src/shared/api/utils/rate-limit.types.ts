@@ -9,7 +9,8 @@ export type RateLimitBucket =
   | 'error-report'
   | 'volunteer-transfer-confirm'
   | 'payment-webhook'
-  | 'account-deletion';
+  | 'account-deletion'
+  | 'account-photo-upload';
 
 /** The configured window: at most `maxRequests` attempts per `windowMs`. */
 export interface RateLimitPolicy {

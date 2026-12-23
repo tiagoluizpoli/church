@@ -1,6 +1,8 @@
 import type { GetAccountDeletion200 } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface AccountPageProps {
+  /** The signed-in User: the photo read is theirs alone. */
+  userId: string;
   name: string;
   email: string;
   /** After the account is gone: leave for sign-in and clear this browser. */
@@ -47,4 +49,10 @@ export interface DeletionConfirmFormProps {
 export interface DescribeDeleteErrorInput {
   error: unknown;
   mismatched: boolean;
+}
+
+export interface AccountPhotoSectionProps {
+  userId: string;
+  /** For the initials while there is no photo. */
+  name: string;
 }

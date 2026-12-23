@@ -1040,6 +1040,81 @@ describe('Notifications page', () => {
       expect(await categoryOptions()).not.toContain('Faturamento');
     });
 
+    it('words the Lock, the unlock and an automatic turn-off, the manager’s copies with no money words', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      const locked = (audience: 'billing' | 'manager') =>
+        ({
+          id: `lock-${audience}`,
+          kind: 'billing_lock_applied',
+          category: 'billing',
+          data: {
+            audience,
+            lockedAt: '2027-01-25T03:00:00.000Z',
+            churchTimezone: TIME_ZONE,
+          },
+          createdAt: '2027-01-25T03:00:00.000Z',
+        }) as GetNotifications200ItemsItem;
+      const automatic = (audience: 'billing' | 'manager') => {
+        const bell = turnedOff(audience);
+        return {
+          ...bell,
+          id: `automatic-${audience}`,
+          data: { ...bell.data, reason: 'automatic' },
+        } as GetNotifications200ItemsItem;
+      };
+      getNotifications.mockResolvedValue(
+        page([
+          locked('billing'),
+          locked('manager'),
+          {
+            id: 'unlocked',
+            kind: 'billing_unlocked',
+            category: 'billing',
+            data: { unlockedAt: '2027-01-26T13:00:00.000Z' },
+            createdAt: '2027-01-26T13:00:00.000Z',
+          } as GetNotifications200ItemsItem,
+          automatic('billing'),
+          automatic('manager'),
+        ]),
+      );
+      renderPage();
+
+      const rowsTitled = async (title: string) => {
+        await desktopRow(title);
+        return within(await table())
+          .getAllByRole('row')
+          .filter((row) => within(row).queryByText(title));
+      };
+      const [lockToBilling, lockToManager] = await rowsTitled(
+        'Os módulos pagos ficaram só para leitura',
+      );
+      expect(lockToBilling).toHaveTextContent(
+        'Eles voltam ao normal assim que as faturas atrasadas forem pagas.',
+      );
+      expect(lockToManager).toHaveTextContent(
+        'O Responsável e o Financeiro da igreja já foram avisados.',
+      );
+      expect(lockToManager).not.toHaveTextContent(/fatura|R\$/);
+      expect(
+        await desktopRow('Os módulos pagos voltaram ao normal.'),
+      ).toHaveTextContent('Já dá para alterar tudo de novo.');
+      expect(
+        await desktopRow('Os módulos pagos voltaram ao normal.'),
+      ).not.toHaveTextContent(/pagamento|confirmad/);
+      const [offToBilling, offToManager] = await rowsTitled(
+        'Desligado automaticamente: Escala de voluntários',
+      );
+      expect(offToBilling).toHaveTextContent(
+        'Para ligá-lo de novo, primeiro pague as faturas atrasadas. As próximas faturas não cobram mais R$ 50 por mês.',
+      );
+      expect(offToManager).toHaveTextContent(
+        'O módulo estava só para leitura e foi desligado em',
+      );
+      expect(offToManager).not.toHaveTextContent(/fatura|R\$/);
+    });
+
     it('words the Range, price and Terms notices from their data', async () => {
       callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
         callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),

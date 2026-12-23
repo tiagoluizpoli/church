@@ -2,11 +2,13 @@ import type {
   BillIssuedEmail,
   BillingEmailModulePrice,
   BillingEmailRange,
+  BillingLockAppliedEmail,
   BillOverdueEmail,
   BillReopenedEmail,
   DebtStillOwedEmail,
   MemberRangeApproachingEmail,
   MemberRangeCrossedEmail,
+  ModuleTurnedOffAutomaticallyEmail,
   PaymentAttemptFailedEmail,
   PaymentConfirmedEmail,
   PaymentMethodOnFileEmail,
@@ -136,6 +138,16 @@ export interface BillOverdueContentInput {
 
 export interface BillReopenedContentInput {
   payload: BillReopenedEmail;
+  locale: EmailLocale;
+}
+
+export interface BillingLockAppliedContentInput {
+  payload: BillingLockAppliedEmail;
+  locale: EmailLocale;
+}
+
+export interface ModuleTurnedOffAutomaticallyContentInput {
+  payload: ModuleTurnedOffAutomaticallyEmail;
   locale: EmailLocale;
 }
 

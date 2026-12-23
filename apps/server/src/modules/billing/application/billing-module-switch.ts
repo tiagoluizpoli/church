@@ -4,6 +4,8 @@ import type { IBillIssuer } from '../domain/contracts/application/bill-issuer';
 import type {
   BillingModuleSwitchDependencies,
   FindMemberRangeCountInput,
+  SwitchAudience,
+  SwitchAudienceOfInput,
 } from '../domain/contracts/application/billing-module-switch';
 import type { IBillingStanding } from '../domain/contracts/application/billing-standing';
 import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
@@ -57,6 +59,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   private readonly billIssuer: IBillIssuer;
   private readonly billingStanding: IBillingStanding;
+  private readonly churchModuleRepository: BillingModuleSwitchDependencies['churchModuleRepository'];
   private readonly trialDays: number;
 
   constructor({
@@ -70,6 +73,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     notifications,
     billIssuer,
     billingStanding,
+    churchModuleRepository,
     config,
   }: BillingModuleSwitchDependencies) {
     this.authorityManager = authorityManager;
@@ -82,12 +86,14 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     this.notifications = notifications;
     this.billIssuer = billIssuer;
     this.billingStanding = billingStanding;
+    this.churchModuleRepository = churchModuleRepository;
     this.trialDays = config.billing.trialDays;
   }
 
   /**
    * Issues the month's missing Bill first, so no change after midnight alters
-   * it. A missing price refuses the change; it was reported.
+   * it, and names the Modules it left out as locked. A missing price refuses
+   * the change; it was reported.
    */
   async beforeModulesChange({
     churchId,
@@ -97,6 +103,10 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     const outcome = await this.billIssuer.issueMissing({ churchId, at, tx });
     if (outcome.kind === 'price-missing') {
       return { ready: false, reason: 'BILL_PRICE_MISSING' };
+    }
+    // The 1st's Bill left out the locked Modules: Core turns them off (spec #1552, section 8).
+    if (outcome.kind === 'issued') {
+      return { ready: true, turnOffAutomatically: outcome.lockedModules };
     }
     return { ready: true };
   }
@@ -277,7 +287,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
    * The turn-off bell (spec #1550, section 8): the Owner and Finance are told
    * the monthly price the Church no longer pays; every other Owner or Admin
    * who manages the Church is told it happened, without amounts. An automatic
-   * one has its own bell (#1809), never this one.
+   * one (spec #1552, section 8) says so, and emails the Owner and Finance too.
    */
   async onTurnOffApplied({
     churchId,
@@ -286,10 +296,81 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     at,
     tx,
   }: TurnOffAppliedInput): Promise<void> {
-    if (kind === 'automatic') return;
     const {
       modules: [price],
     } = await this.findListPrices({ churchId, modules: [module], at, tx });
+    const priceReais = price?.priceReais ?? null;
+    const { billingContacts, managers, churchTimezone } = await this.audienceOf(
+      { churchId, tx },
+    );
+    const notice = { module, appliedAt: at, churchTimezone };
+    const reason = kind === 'automatic' ? { reason: kind } : {};
+    await this.notifications.enqueue({
+      tx,
+      kind: 'module_turned_off',
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: { ...notice, ...reason, audience: 'billing', priceReais },
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: 'module_turned_off',
+      to: managers.map((userId) => ({ userId, churchId })),
+      data: { ...notice, ...reason, audience: 'manager' },
+    });
+    if (kind !== 'automatic') return;
+    await this.notifications.enqueue({
+      tx,
+      kind: 'module_turned_off_automatically_email',
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: { ...notice, priceReais },
+    });
+  }
+
+  /**
+   * The Lock bells (spec #1552, section 11), once per Lock: the Owner and
+   * Finance get a bell and an email; every other manager a bell with no money
+   * words. A Module locked before this one already sent them.
+   */
+  async onLockApplied({
+    churchId,
+    module,
+    at,
+    tx,
+  }: ModuleSwitchBillingInput): Promise<void> {
+    const stored = await this.churchModuleRepository.list({ churchId, tx });
+    const lockedBefore = stored.some(
+      (state) => state.module !== module && state.lockedSince !== null,
+    );
+    if (lockedBefore) return;
+    const { billingContacts, managers, churchTimezone } = await this.audienceOf(
+      { churchId, tx },
+    );
+    const notice = { lockedAt: at, churchTimezone };
+    await this.notifications.enqueue({
+      tx,
+      kind: 'billing_lock_applied',
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: { ...notice, audience: 'billing' },
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: 'billing_lock_applied_email',
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: notice,
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: 'billing_lock_applied',
+      to: managers.map((userId) => ({ userId, churchId })),
+      data: { ...notice, audience: 'manager' },
+    });
+  }
+
+  /** The Owner and Finance, then every other Owner or Admin, and the Church's time zone. */
+  private async audienceOf({
+    churchId,
+    tx,
+  }: SwitchAudienceOfInput): Promise<SwitchAudience> {
     const billingContacts =
       await this.billingAudienceRepository.listBillingContacts({
         churchId,
@@ -299,32 +380,16 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
       id: churchId,
       tx,
     });
-    const managers = admins.filter((id) => !billingContacts.includes(id));
     const { timezone: churchTimezone } = await this.churchRepository.getById({
       id: churchId,
       tx,
     });
-    const notice = { module, appliedAt: at, churchTimezone };
-    await this.notifications.enqueue({
-      tx,
-      kind: 'module_turned_off',
-      to: billingContacts.map((userId) => ({ userId, churchId })),
-      data: {
-        ...notice,
-        audience: 'billing',
-        priceReais: price?.priceReais ?? null,
-      },
-    });
-    await this.notifications.enqueue({
-      tx,
-      kind: 'module_turned_off',
-      to: managers.map((userId) => ({ userId, churchId })),
-      data: { ...notice, audience: 'manager' },
-    });
+    return {
+      billingContacts,
+      managers: admins.filter((id) => !billingContacts.includes(id)),
+      churchTimezone,
+    };
   }
-
-  /** The Lock bells are #1809's; ticket #1805 only calls it. */
-  async onLockApplied(_input: ModuleSwitchBillingInput): Promise<void> {}
 
   /** Those who hold `billing:bills.view`: the Owner and Finance. */
   async maySeeBilling({

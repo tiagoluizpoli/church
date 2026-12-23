@@ -9,6 +9,7 @@ import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds } from './notification-kinds';
 import { SWITCHABLE_MODULES } from './switchable-modules';
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
+import { BillSettler } from '@/modules/billing/application/bill-settler';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { BillingOwnershipTransfer } from '@/modules/billing/application/billing-ownership-transfer';
 import { BillingProfileManager } from '@/modules/billing/application/billing-profile-manager';
@@ -232,6 +233,7 @@ export function buildManagers({
       notifications: billingNotifications,
       billIssuer,
       billingStanding,
+      churchModuleRepository,
       config,
     });
   // Undoable actions hold their Notifications under it (`notifications`'
@@ -793,6 +795,16 @@ export function buildManagers({
       churchModuleRepository,
       policy: config.billing,
     });
+  // Built after Core's switch: it unlocks through Core's command.
+  const billSettler =
+    overrides.billSettler ??
+    new BillSettler({
+      churchAccessRepository,
+      billingStanding,
+      moduleLockCommands: churchModuleManager,
+      billingAudienceRepository,
+      notifications: billingNotifications,
+    });
   const billingProfileManager =
     overrides.billingProfileManager ??
     new BillingProfileManager({
@@ -800,6 +812,7 @@ export function buildManagers({
       churchLegalDetailsRepository,
       billRepository,
       churchAccessRepository,
+      billSettler,
       unitOfWork,
     });
   const peopleListManager =
@@ -912,6 +925,7 @@ export function buildManagers({
     billingProfileManager,
     billIssuer,
     billingStanding,
+    billSettler,
     ministryMembershipManager,
   };
 }

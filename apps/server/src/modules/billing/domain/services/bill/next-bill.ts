@@ -8,6 +8,7 @@ import {
   compareCalendarDays,
   compareInstants,
   firstOfMonth,
+  type Instant,
   today,
 } from '@lunalabs/time';
 import { BillPriceMissingError } from '../../errors/bill-price-missing-error';
@@ -15,6 +16,7 @@ import { memberRangeOf } from '../pricing/member-range';
 import { billDueDayOf } from './bill-due-day';
 import type {
   FirstBillOnInput,
+  LockedFromOfInput,
   NextBill,
   NextBillLine,
   NextBillNote,
@@ -23,6 +25,11 @@ import type {
   UncoveredFromInput,
 } from './next-bill.types';
 import { proRate } from './pro-rating';
+
+/** When a Module was locked, or its waiting Lock asked; null with neither. */
+export function lockedFromOf({ state }: LockedFromOfInput): Instant | null {
+  return state?.lockedSince ?? state?.lockWaiting?.requestedAt ?? null;
+}
 
 /** Whether `left` comes before `right`. */
 function isBefore(days: CalendarDayComparisonInput): boolean {
@@ -97,7 +104,9 @@ function uncoveredFrom({
  * turn-off waits, and a note for a Trial that runs past the 1st. Every line is
  * priced at this month's Range, as in effect on the issue date. Days this
  * month's issued Bill covers are never charged again, and a line with no
- * price throws `BillPriceMissingError` (spec #1551, section 4).
+ * price throws `BillPriceMissingError` (spec #1551, section 4). A Module
+ * locked at `at`, or whose Lock waits, gets no full line, a pro-rated line
+ * that ends the day before the Lock (O3), and a note (spec #1552, section 8).
  */
 export function nextBillOf({
   at,
@@ -118,9 +127,19 @@ export function nextBillOf({
   const lines: NextBillLine[] = [];
   const notes: NextBillNote[] = [];
   for (const state of modules) {
-    const { module, isOn, offAppliesNotBefore, chargeableFrom } = state;
-    if (!isOn || chargeableFrom === null) continue;
+    const { module, isOn, offAppliesNotBefore, chargeableFrom, lockedFrom } =
+      state;
+    if (!isOn) continue;
+    // A Lock asked later, after an outage of ours, doesn't count: the Bill stands.
+    const lockDay =
+      lockedFrom !== null &&
+      compareInstants({ left: lockedFrom, right: at }) <= 0
+        ? today({ instant: lockedFrom, timeZone })
+        : null;
+    if (lockDay !== null) notes.push({ module, locked: true });
+    if (chargeableFrom === null) continue;
     if (isBefore({ left: issuedOn, right: chargeableFrom })) {
+      if (lockDay !== null) continue;
       if (offAppliesNotBefore !== null) continue;
       const firstBillOn = firstBillOnOf({ chargeableFrom });
       notes.push({ module, chargeableFrom, firstBillOn });
@@ -134,14 +153,18 @@ export function nextBillOf({
       chargeableFrom,
       billedThisMonth,
     });
+    // O3: days no Bill covers yet are charged up to the day before the Lock.
+    const throughDay =
+      lockDay === null ? null : addCalendarDays({ day: lockDay, days: -1 });
     // Never past a turn-off's day: the hours it waits past midnight are free.
     const proRatesFrom =
       from !== null &&
       isBefore({ left: from, right: issuedOn }) &&
-      (offDay === null || isBefore({ left: from, right: offDay }))
+      (offDay === null || isBefore({ left: from, right: offDay })) &&
+      (throughDay === null || !isBefore({ left: throughDay, right: from }))
         ? from
         : null;
-    const chargesFull = offAppliesNotBefore === null;
+    const chargesFull = offAppliesNotBefore === null && lockDay === null;
     if (proRatesFrom === null && !chargesFull) continue;
     const unitPriceReais = priceOn({
       prices,
@@ -156,9 +179,12 @@ export function nextBillOf({
       });
     }
     if (proRatesFrom !== null) {
+      // The key only on an O3 line: every other line keeps its B2/B3 shape.
+      const endsEarly = throughDay === null ? {} : { through: throughDay };
       const { days, amountCentavos } = proRate({
         priceReais: unitPriceReais,
         from: proRatesFrom,
+        ...endsEarly,
       });
       lines.push({
         module,
@@ -166,6 +192,7 @@ export function nextBillOf({
         days,
         unitPriceReais,
         amountCentavos,
+        ...(throughDay === null ? {} : { throughDay }),
       });
     }
     if (!chargesFull) continue;

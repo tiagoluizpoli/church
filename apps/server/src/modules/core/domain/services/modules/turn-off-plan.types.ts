@@ -25,3 +25,9 @@ export interface RunPlan {
   capping: ChurchModule[];
   applyingLocks: ChurchModule[];
 }
+
+export interface TurningOffOfInput {
+  stored: readonly ChurchModule[];
+  /** The paid Modules Billing names. */
+  modules: readonly string[];
+}

@@ -3200,5 +3200,15 @@
   "notification_bill_reopened_body": "The {amount} payment was refunded or disputed, so the bill needs to be paid again.",
   "notification_debt_still_owed_title": "There is still an unpaid bill",
   "notification_debt_still_owed_body": "The church still owes {amount}.",
-  "email_bill_overdue_link_in_issued_email": "The payment link is in the email we sent when the bill was issued."
+  "email_bill_overdue_link_in_issued_email": "The payment link is in the email we sent when the bill was issued.",
+  "notification_billing_lock_applied_title": "The paid modules are read-only",
+  "notification_billing_lock_applied_body": "Since {when}, you can see everything in the paid modules, but not change it.",
+  "notification_billing_lock_applied_pay": "They go back to normal as soon as the overdue bills are paid.",
+  "notification_billing_lock_applied_manager": "The church's Owner and Finance have been told.",
+  "notification_billing_unlocked_title": "The paid modules are back to normal.",
+  "notification_billing_unlocked_body": "You can change everything again.",
+  "notification_module_turned_off_automatically_title": "Turned off automatically: {moduleName}",
+  "notification_module_turned_off_automatically_body": "The module was read-only and was turned off on {when}.",
+  "notification_module_turned_off_automatically_pay": "To turn it on again, first pay the overdue bills.",
+  "next_bill_locked_note": "{module} stays off the bill if it is still read-only on the 1st."
 }

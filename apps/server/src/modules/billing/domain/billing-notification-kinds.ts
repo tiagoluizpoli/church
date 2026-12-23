@@ -91,6 +91,11 @@ const turnedOffBaseSchema = z.object({
   appliedAt: instantSchema,
   /** The Church Timezone `appliedAt` is read in. */
   churchTimezone: z.string().min(1),
+  /**
+   * Set when Billing turned it off at the month's start after a Lock (spec
+   * #1552); absent for one the Church asked for.
+   */
+  reason: z.literal('automatic').optional(),
 });
 
 /** Who a turn-off bell is for: the Owner and Finance, or whoever else manages the Church. */
@@ -227,6 +232,28 @@ export const debtStillOwedNotificationDataSchema = z.object({
   hasPayer: z.boolean(),
 });
 
+/** Who a Billing Lock bell is for: the Owner and Finance, or whoever else manages the Church. */
+export const LOCK_AUDIENCE_OPTIONS = ['billing', 'manager'] as const;
+
+/**
+ * The Billing Lock applied (spec #1552, section 8): the paid Modules are
+ * read-only. The manager's copy says nothing of money.
+ */
+export const billingLockAppliedNotificationDataSchema = z.object({
+  audience: z.enum(LOCK_AUDIENCE_OPTIONS),
+  lockedAt: instantSchema,
+  /** The Church Timezone `lockedAt` is read in. */
+  churchTimezone: z.string().min(1),
+});
+
+/**
+ * The settle step cleared a Lock that had applied. A Waiver can do it too,
+ * so it never says a payment was confirmed.
+ */
+export const billingUnlockedNotificationDataSchema = z.object({
+  unlockedAt: instantSchema,
+});
+
 /**
  * Billing's inbox kinds: each kind's stored data, frozen at first delivery.
  * B3 (#1551) adds the money events and Pix Automático's here.
@@ -262,6 +289,10 @@ export const billingNotificationKindDataSchemas = {
   bill_reopened: billReopenedNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   debt_still_owed: debtStillOwedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: billingLockAppliedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: billingUnlockedNotificationDataSchema,
 } as const;
 
 export type BillingNotificationKind =
@@ -311,6 +342,10 @@ export const billingNotificationKindCategories: InboxKindCategories<
   bill_reopened: 'billing',
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   debt_still_owed: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: 'billing',
 };
 
 /** A billing notice names no Ministry, so no Ministry filter ever shows it. */
@@ -351,6 +386,10 @@ export const billingNotificationMinistryIdReaders: InboxMinistryIdReaders<
   bill_reopened: noMinistry,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   debt_still_owed: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: noMinistry,
 };
 
 /**
@@ -368,6 +407,27 @@ const moduleTurnedOffRequestSchema = turnedOffBaseSchema
       (audience === 'billing') === (priceReais !== undefined),
     { message: 'only the Owner and Finance are told the amount' },
   );
+
+/**
+ * Billing's email-only kinds: the Owner and Finance's email beside a bell
+ * the managers also get, so the bell's own kind sends none (as Core's
+ * Ownership Transfer `_email` kinds do). The inbox stores no row for them.
+ */
+const billingEmailOnlyDataSchemas = {
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied_email: billingLockAppliedNotificationDataSchema.omit({
+    audience: true,
+  }),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_turned_off_automatically_email: turnedOffBaseSchema
+    .omit({ reason: true })
+    .extend({ priceReais: priceReaisSchema }),
+} as const;
+
+/** Every kind Billing enqueues: its inbox kinds and its email-only ones. */
+export type BillingNotificationRequestKind =
+  | BillingNotificationKind
+  | keyof typeof billingEmailOnlyDataSchemas;
 
 /** What is persisted per kind: the facts the job knew, plus the Church identity. */
 export const billingNotificationRequestDataSchemas = {
@@ -430,13 +490,31 @@ export const billingNotificationRequestDataSchemas = {
   debt_still_owed: debtStillOwedNotificationDataSchema.extend(
     requiredChurchIdentitySchema.shape,
   ),
-} as const satisfies ChurchScopedRequestSchemas<BillingNotificationKind>;
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: billingLockAppliedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: billingUnlockedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied_email:
+    billingEmailOnlyDataSchemas.billing_lock_applied_email.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_turned_off_automatically_email:
+    billingEmailOnlyDataSchemas.module_turned_off_automatically_email.extend(
+      requiredChurchIdentitySchema.shape,
+    ),
+} as const satisfies ChurchScopedRequestSchemas<BillingNotificationRequestKind>;
 
 export type BillingNotificationRequestSchemas =
   typeof billingNotificationRequestDataSchemas;
 
 export type BillingNotificationRequestDataOf<
-  K extends BillingNotificationKind,
+  K extends BillingNotificationRequestKind,
 > = z.infer<BillingNotificationRequestSchemas[K]>;
 
 /** What a frozen row must hold to render a Billing kind's email or notice. */
@@ -498,7 +576,25 @@ export const billingNotificationDeliveryFactsSchemas = {
   debt_still_owed: debtStillOwedNotificationDataSchema.extend(
     emailFactsSchema.shape,
   ),
-} as const satisfies Record<BillingNotificationKind, z.ZodType>;
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: billingLockAppliedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: billingUnlockedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied_email:
+    billingEmailOnlyDataSchemas.billing_lock_applied_email.extend(
+      emailFactsSchema.shape,
+    ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_turned_off_automatically_email:
+    billingEmailOnlyDataSchemas.module_turned_off_automatically_email.extend(
+      emailFactsSchema.shape,
+    ),
+} as const satisfies Record<BillingNotificationRequestKind, z.ZodType>;
 
 export type TrialEndingDeliveryFacts = z.infer<
   (typeof billingNotificationDeliveryFactsSchemas)['trial_ending']
@@ -556,4 +652,18 @@ export type BillReopenedDeliveryFacts = z.infer<
 
 export type DebtStillOwedDeliveryFacts = z.infer<
   (typeof billingNotificationDeliveryFactsSchemas)['debt_still_owed']
+>;
+
+export type BillingLockAppliedDeliveryFacts =
+  BillingNotificationRequestDataOf<'billing_lock_applied'>;
+
+export type BillingUnlockedDeliveryFacts =
+  BillingNotificationRequestDataOf<'billing_unlocked'>;
+
+export type BillingLockAppliedEmailDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['billing_lock_applied_email']
+>;
+
+export type ModuleTurnedOffAutomaticallyEmailDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['module_turned_off_automatically_email']
 >;

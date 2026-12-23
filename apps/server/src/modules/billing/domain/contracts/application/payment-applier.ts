@@ -1,9 +1,11 @@
 import type { IBillMoneyNotices } from '@/modules/billing/domain/contracts/application/bill-money-notices';
+import type { IBillSettler } from '@/modules/billing/domain/contracts/application/bill-settler';
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
 import type {
   PaymentProvider,
   ProviderCharge,
 } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -27,6 +29,10 @@ export interface IPaymentApplier {
 export interface PaymentApplierDependencies {
   paymentProvider: Pick<PaymentProvider, 'provider'>;
   chargeRepository: ChargeRepository;
+  /** Taken before the Bill's lock, as every path that settles takes them. */
+  churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
+  /** The settle step, after every change to the Bill, in its transaction. */
+  billSettler: IBillSettler;
   unitOfWork: UnitOfWork;
   errorReporter: ErrorReporter;
   /** "Payment confirmed", queued in the transaction that marks the Bill paid. */

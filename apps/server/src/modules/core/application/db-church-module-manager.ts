@@ -8,6 +8,7 @@ import {
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type {
   ApplyModuleTurnOffsInput,
+  AskAutomaticTurnOffsInput,
   CancelModuleTurnOffOutcome,
   CancelModuleTurnOffRequest,
   ChurchModulesView,
@@ -42,6 +43,7 @@ import {
   isDue,
   isIdle,
   planRun,
+  turningOffOf,
 } from '../domain/services/modules/turn-off-plan';
 import {
   HOUR_MS,
@@ -371,14 +373,27 @@ export class DbChurchModuleManager implements IChurchModuleManager {
   }: TurnOffAutomaticallyInput): Promise<void> {
     await this.churchAccessRepository.lockChurch({ churchId, tx });
     const stored = await this.churchModuleRepository.list({ churchId, tx });
-    // One already waiting keeps its own turn-off, and its kind.
-    const turning = stored.filter(
-      ({ module, isOn, turningOff }) =>
-        modules.includes(module) && isOn && !turningOff,
-    );
-    if (turning.length === 0) return;
+    if (turningOffOf({ stored, modules }).length === 0) return;
+    // Its issue-first question may ask these itself; asking twice writes once.
     const clearance = await this.clearForBilling({ churchId, at, tx });
-    // It applies from now: asking it is the first look that finds it due.
+    await this.askAutomaticTurnOffs({ churchId, modules, at, clearance, tx });
+  }
+
+  /**
+   * Asks each Module named, if on with no turn-off waiting, to turn off
+   * automatically from now: asking it is the first look that finds it due.
+   * One already waiting keeps its own turn-off, and its kind.
+   */
+  private async askAutomaticTurnOffs({
+    churchId,
+    modules,
+    at,
+    clearance,
+    tx,
+  }: AskAutomaticTurnOffsInput): Promise<void> {
+    const stored = await this.churchModuleRepository.list({ churchId, tx });
+    const turning = turningOffOf({ stored, modules });
+    if (turning.length === 0) return;
     const waitMs = await this.findMaxTurnOffWaitMs({ tx });
     const latestAt = addMilliseconds({ instant: at, milliseconds: waitMs });
     for (const { module } of turning) {
@@ -416,7 +431,12 @@ export class DbChurchModuleManager implements IChurchModuleManager {
   }: ClearBeforeChangeInput): Promise<ModulesChangeClearanceAnswer> {
     const answer = await this.billing.beforeModulesChange({ churchId, at, tx });
     if (!answer.ready) return { kind: 'refused', reason: answer.reason };
-    return { kind: 'cleared', clearance: clearModulesChange({ churchId, tx }) };
+    const clearance = clearModulesChange({ churchId, tx });
+    const modules = answer.turnOffAutomatically ?? [];
+    if (modules.length > 0) {
+      await this.askAutomaticTurnOffs({ churchId, modules, at, clearance, tx });
+    }
+    return { kind: 'cleared', clearance };
   }
 
   /** How long after its earliest a turn-off that waits applies at the latest. */

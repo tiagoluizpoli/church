@@ -35,10 +35,15 @@ const UUID = z.uuid();
  * apply queues its "payment confirmed" in that transaction. A Bill paid twice, or
  * money on a Bill that owes nothing, is reported after the commit. A Bill
  * whose Church was deleted is still applied: its refund is recorded on it.
+ * Under the Church's lock taken first, a change to the Bill then settles the
+ * Church in the same transaction (spec #1552, section 7): nothing overdue,
+ * it is unlocked with the payment or not at all.
  */
 export class PaymentApplier implements IPaymentApplier {
   private readonly provider: PaymentProviderName;
   private readonly chargeRepository: ChargeRepository;
+  private readonly churchAccessRepository: PaymentApplierDependencies['churchAccessRepository'];
+  private readonly billSettler: PaymentApplierDependencies['billSettler'];
   private readonly unitOfWork: UnitOfWork;
   private readonly errorReporter: ErrorReporter;
   private readonly moneyNotices: Pick<
@@ -49,12 +54,16 @@ export class PaymentApplier implements IPaymentApplier {
   constructor({
     paymentProvider,
     chargeRepository,
+    churchAccessRepository,
+    billSettler,
     unitOfWork,
     errorReporter,
     moneyNotices,
   }: PaymentApplierDependencies) {
     this.provider = paymentProvider.provider;
     this.chargeRepository = chargeRepository;
+    this.churchAccessRepository = churchAccessRepository;
+    this.billSettler = billSettler;
     this.unitOfWork = unitOfWork;
     this.errorReporter = errorReporter;
     this.moneyNotices = moneyNotices;
@@ -68,6 +77,12 @@ export class PaymentApplier implements IPaymentApplier {
     const learntOn = today({ instant: learntAt, timeZone: PROVIDER_TIME_ZONE });
     const applied = await this.unitOfWork.run(async (tx) => {
       const { billId } = stored;
+      // The Church's lock before the Bill's, as every other path takes them:
+      // settling under it in this transaction then never deadlocks.
+      const churchId = await repository.findBillChurch({ billId, tx });
+      if (churchId) {
+        await this.churchAccessRepository.lockChurch({ churchId, tx });
+      }
       const bill = await repository.lockBill({ billId, tx });
       if (!bill) return null;
       const { state } = charge;
@@ -107,6 +122,14 @@ export class PaymentApplier implements IPaymentApplier {
       if (last?.kind === 'paid') {
         const { paidOn } = last;
         await this.moneyNotices.tellPaymentConfirmed({ billId, paidOn, tx });
+      }
+      // Its Church still the one locked above: a Church deleted since has nothing to unlock.
+      if (
+        payment.changes.length > 0 &&
+        churchId &&
+        bill.churchId === churchId
+      ) {
+        await this.billSettler.settle({ churchId, tx });
       }
       return { bill, anomalies: payment.anomalies };
     });

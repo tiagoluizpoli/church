@@ -6,11 +6,13 @@ import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain
 import type { IBillCharger } from '@/modules/billing/domain/contracts/application/bill-charger';
 import type { IBillMoneyNotices } from '@/modules/billing/domain/contracts/application/bill-money-notices';
 import type { IBillPaymentReader } from '@/modules/billing/domain/contracts/application/bill-payment-reader';
+import type { IBillSettler } from '@/modules/billing/domain/contracts/application/bill-settler';
 import type { LogError } from '@/modules/billing/domain/contracts/application/charge-failure-line';
 import type { IPaymentApplier } from '@/modules/billing/domain/contracts/application/payment-applier';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
 import type { IPixAutomaticManager } from '@/modules/billing/domain/contracts/application/pix-automatic-manager';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import type { ModuleLockCommands } from '@/modules/core/domain/contracts/application/church-module-manager';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 
 export interface BuildBillingPaymentsInput {
@@ -34,6 +36,10 @@ export interface BuildBillingPaymentsInput {
   services: Pick<Services, 'errorReporter' | 'objectStorage'>;
   /** Billing's enqueue, for the money-event Notifications and Pix Automático's. */
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
+  /** The settle step, after every payment applied. */
+  billSettler: IBillSettler;
+  /** Core's commands: `billing.apply-grace` asks the Lock through them. */
+  moduleLockCommands: Pick<ModuleLockCommands, 'requestLock'>;
   /** The charging jobs' line for each Bill that fails. */
   logError: LogError;
 }

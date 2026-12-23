@@ -1,10 +1,23 @@
 import { compareInstants } from '@lunalabs/time';
+import type { ChurchModule } from '../../entities/church-module';
 import type {
   IsDueInput,
   MayApplyInput,
   PlanRunInput,
   RunPlan,
+  TurningOffOfInput,
 } from './turn-off-plan.types';
+
+/** The Modules named that an automatic turn-off may be asked of: on, none waiting. */
+export function turningOffOf({
+  stored,
+  modules,
+}: TurningOffOfInput): ChurchModule[] {
+  return stored.filter(
+    ({ module, isOn, turningOff }) =>
+      modules.includes(module) && isOn && !turningOff,
+  );
+}
 
 /** Due once `from` has come. */
 export function isDue({ from, at }: IsDueInput): boolean {

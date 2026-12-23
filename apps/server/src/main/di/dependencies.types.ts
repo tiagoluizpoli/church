@@ -7,6 +7,7 @@ import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
+import type { IBillSettler } from '@/modules/billing/domain/contracts/application/bill-settler';
 import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
 import type { IBillingReader } from '@/modules/billing/domain/contracts/application/billing-reader';
 import type { IBillingStanding } from '@/modules/billing/domain/contracts/application/billing-standing';
@@ -273,6 +274,8 @@ export interface CompositionRootDependencies {
   billIssuer: IBillIssuer;
   /** The overdue rule: the turn-on refusal and `getBillingStanding` (#1552). */
   billingStanding: IBillingStanding;
+  /** The settle step: the one path that unlocks a Church (#1552). */
+  billSettler: IBillSettler;
   ownershipTransferManager: IOwnershipTransferManager;
   churchSettingsManager: IChurchSettingsManager;
   publicChurchProfileManager: IPublicChurchProfileManager;

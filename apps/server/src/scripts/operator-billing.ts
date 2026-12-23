@@ -102,6 +102,8 @@ export function buildOperatorBilling({
           db,
         }),
       }),
+      // Never read: this switch only lists prices.
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       config: appConfig,
     }),
     notifications,

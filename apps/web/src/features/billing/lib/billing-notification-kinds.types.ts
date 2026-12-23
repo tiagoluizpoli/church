@@ -14,7 +14,9 @@ export type BillingNotificationKind =
   | 'payment_method_on_file'
   | 'bill_overdue'
   | 'bill_reopened'
-  | 'debt_still_owed';
+  | 'debt_still_owed'
+  | 'billing_lock_applied'
+  | 'billing_unlocked';
 
 /** What a late Bill's notice says next. */
 export interface GraceLinesInput {

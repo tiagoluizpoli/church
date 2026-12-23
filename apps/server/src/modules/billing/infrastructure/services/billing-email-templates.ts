@@ -1,10 +1,16 @@
 import { m } from '@church/i18n/messages';
-import { formatCalendarDay, formatMonthYear, today } from '@lunalabs/time';
+import {
+  formatCalendarDay,
+  formatInstant,
+  formatMonthYear,
+  today,
+} from '@lunalabs/time';
 import type { BillingEmailPayload } from '../../domain/contracts/infrastructure/billing-email-sender';
 import type {
   BillIssuedContentInput,
   BillingCentavosInput,
   BillingGreetingInput,
+  BillingLockAppliedContentInput,
   BillingModuleNameInput,
   BillingModulePricesInput,
   BillingPriceInput,
@@ -16,6 +22,7 @@ import type {
   LastAttemptFailedBodyInput,
   MemberRangeApproachingContentInput,
   MemberRangeCrossedContentInput,
+  ModuleTurnedOffAutomaticallyContentInput,
   MoneyEmailActionInput,
   MoneyEmailFrame,
   MoneyEmailFrameInput,
@@ -49,6 +56,10 @@ export const billingEmailTemplates: EmailTemplates<BillingEmailPayload> = {
   'billing.bill-overdue': { content: billOverdueContent },
   'billing.bill-reopened': { content: billReopenedContent },
   'billing.debt-still-owed': { content: debtStillOwedContent },
+  'billing.lock-applied': { content: lockAppliedContent },
+  'billing.module-turned-off-automatically': {
+    content: moduleTurnedOffAutomaticallyContent,
+  },
 };
 
 /** A paid Module's name as Módulos shows it; its prefix for one this build doesn't know. */
@@ -606,5 +617,66 @@ function debtStillOwedContent({
         : [m.notification_bill_issued_no_profile({}, options)]),
     ],
     ...moneyEmailAction({ payload, locale }),
+  };
+}
+
+/** The Billing Lock applied: read-only from when, and that paying clears it. */
+function lockAppliedContent({
+  payload,
+  locale,
+}: BillingLockAppliedContentInput): EmailContent {
+  const options = { locale };
+  const { churchName, actionUrl } = payload;
+  const subject = m.notification_billing_lock_applied_title({}, options);
+  const when = formatInstant({
+    instant: payload.lockedAt,
+    timeZone: payload.churchTimezone,
+  });
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [
+      m.notification_billing_lock_applied_body({ when }, options),
+      m.notification_billing_lock_applied_pay({}, options),
+    ],
+    action: { label: m.email_action_open_billing({}, options), url: actionUrl },
+    footer: m.email_footer_billing({ churchName }, options),
+  };
+}
+
+/** A locked Module went off at the month's start: when, and what it no longer costs. */
+function moduleTurnedOffAutomaticallyContent({
+  payload,
+  locale,
+}: ModuleTurnedOffAutomaticallyContentInput): EmailContent {
+  const options = { locale };
+  const { churchName, module, priceReais, actionUrl } = payload;
+  const subject = m.notification_module_turned_off_automatically_title(
+    { moduleName: billingModuleName({ module, locale }) },
+    options,
+  );
+  const when = formatInstant({
+    instant: payload.appliedAt,
+    timeZone: payload.churchTimezone,
+  });
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [
+      m.notification_module_turned_off_automatically_body({ when }, options),
+      m.notification_module_turned_off_automatically_pay({}, options),
+      ...(priceReais === null
+        ? []
+        : [
+            m.notification_module_turned_off_price(
+              { price: billingPrice({ priceReais, locale }) },
+              options,
+            ),
+          ]),
+    ],
+    action: { label: m.email_action_open_billing({}, options), url: actionUrl },
+    footer: m.email_footer_billing({ churchName }, options),
   };
 }

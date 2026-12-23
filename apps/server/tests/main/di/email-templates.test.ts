@@ -53,6 +53,8 @@ const billingKinds = [
   'billing.bill-overdue',
   'billing.bill-reopened',
   'billing.debt-still-owed',
+  'billing.lock-applied',
+  'billing.module-turned-off-automatically',
 ];
 
 describe('email templates', () => {

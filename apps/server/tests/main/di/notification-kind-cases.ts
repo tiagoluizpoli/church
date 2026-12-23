@@ -536,4 +536,28 @@ export const notificationKindCases: Record<
     category: 'billing',
     ministryIds: [],
   },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: {
+    payload: {
+      kind: 'billing_lock_applied',
+      data: {
+        audience: 'manager',
+        lockedAt: parseInstant({ value: '2027-01-25T03:00:00.000Z' }),
+        churchTimezone: TIMEZONE,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: {
+    payload: {
+      kind: 'billing_unlocked',
+      data: {
+        unlockedAt: parseInstant({ value: '2027-01-26T13:00:00.000Z' }),
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
 };

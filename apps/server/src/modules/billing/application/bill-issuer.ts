@@ -25,7 +25,7 @@ import {
   BillPriceMissingError,
 } from '../domain/errors/bill-price-missing-error';
 import { issuedBillOf } from '../domain/services/bill/issued-bill';
-import { nextBillOf } from '../domain/services/bill/next-bill';
+import { lockedFromOf, nextBillOf } from '../domain/services/bill/next-bill';
 import type {
   NextBill,
   NextBillModule,
@@ -45,7 +45,9 @@ const SETTLED: IssueMissingBillOutcome = { kind: 'settled' };
  * they still stand, at the price in effect at the month's first instant, with
  * the month before's highest count (a live count without one). A month with a
  * Billed-month row is never recalculated. Every change of the Church's
- * Modules asks this first, so whatever runs first issues the same Bill.
+ * Modules asks this first, so whatever runs first issues the same Bill. A
+ * Module locked then, or whose Lock waits, is answered back: the caller asks
+ * Core to turn it off automatically (spec #1552, section 8).
  */
 export class BillIssuer implements IBillIssuer {
   private readonly churchRepository: ChurchRepository;
@@ -141,16 +143,25 @@ export class BillIssuer implements IBillIssuer {
       });
       return { kind: 'price-missing', error };
     }
+    // Locked at the month's first instant minus one: its Lock wins over the month.
+    const lockedModules = calculated.notes.flatMap((note) =>
+      'locked' in note ? [note.module] : [],
+    );
     const saved = await this.billingProfileRepository.find({ churchId, tx });
     const bill = issuedBillOf({
       bill: calculated,
       issuedAt: at,
       timeZone,
-      hasPaidModuleOn: modules.some(({ isOn }) => isOn),
+      // A locked Module is on but billed no more: with nothing else, no Bill.
+      hasPaidModuleOn: modules.some(
+        ({ module, isOn }) => isOn && !lockedModules.includes(module),
+      ),
       churchName: church.name,
       payer: saved?.profile ?? null,
       minimumChargeCents: this.minimumChargeCents,
     });
+    // Written before the caller asks the automatic turn-off: that request's own
+    // issue-first question then finds this row and issues nothing again.
     await repository.saveBilledMonth({
       churchId,
       month,
@@ -158,7 +169,7 @@ export class BillIssuer implements IBillIssuer {
       settledAt: at,
       tx,
     });
-    return SETTLED;
+    return { kind: 'issued', lockedModules };
   }
 
   /** Each paid Module as stored: on, its waiting turn-off and its charging. */
@@ -176,6 +187,7 @@ export class BillIssuer implements IBillIssuer {
         isOn: state?.isOn ?? false,
         offAppliesNotBefore: state?.turningOff?.appliesNotBefore ?? null,
         chargeableFrom: trial?.chargeableFrom ?? null,
+        lockedFrom: lockedFromOf({ state }),
       };
     });
   }

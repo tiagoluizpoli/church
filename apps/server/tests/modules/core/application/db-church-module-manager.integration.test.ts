@@ -77,6 +77,7 @@ const buildBilling = () =>
     }),
     billIssuer: buildBillIssuer({ switchableModules: ['scheduling', 'kids'] }),
     billingStanding: buildBillingStanding(),
+    churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
     config: appConfig,
   });
 

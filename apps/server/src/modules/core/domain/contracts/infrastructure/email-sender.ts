@@ -12,6 +12,7 @@ import type {
   OwnershipTransferEmailFacts,
   TransferDigestDeliveryFacts,
 } from '../../notification-kinds';
+import type { NamedPerson } from '../../services/notifications/named-people.types';
 import type {
   ModuleEmailTemplates,
   PlatformBranding,
@@ -305,6 +306,11 @@ export interface PreparedEmail extends DeliverableEmail {
   payload: EmailPayload;
   locale: EmailLocale;
   request: EmailRequest;
+  /**
+   * Who the email names and where, known only once prepared: written to the
+   * message's record, never stored with the email (spec #1545, section 8).
+   */
+  namedPeople?: NamedPerson[];
 }
 
 export interface PrepareEmailInput {

@@ -740,9 +740,8 @@ export const coreNotificationNamedFields = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ownership_transfer_cancelled_email: ownershipTransferCancelPeople(),
   'invitation.chained': { inviter: { names: ['inviterName'] } },
-  'invitation.church-bootstrap': {
-    inviter: { names: ['ministryOffers.inviterName'] },
-  },
+  // 'invitation.church-bootstrap' lists several senders: preparing it records
+  // each one's entries by position (`namedListEntries`).
 } as const satisfies NamedFieldsByKind;
 
 function ownershipTransferPeople() {

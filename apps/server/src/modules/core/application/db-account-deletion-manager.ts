@@ -181,7 +181,6 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     await this.afterDeletion({
       userId,
       email: account.email,
-      at: now,
       by: 'person',
       deletedChurchIds: [],
     });
@@ -208,7 +207,6 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     await this.afterDeletion({
       userId,
       email: account.email,
-      at: now,
       by: 'operator',
       deletedChurchIds: outcome.deletedChurchIds,
     });
@@ -342,13 +340,15 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
   private async afterDeletion({
     userId,
     email,
-    at,
     by,
     deletedChurchIds,
   }: AfterDeletionInput): Promise<void> {
+    // Read after the commit, not when it was asked: a backup taken while the
+    // deletion waited on a lock still holds the account (W7).
+    const committedAt = nowAsDate();
     this.deletionLog.recordDeletion({
       userId,
-      deletedAt: fromDate({ date: at }),
+      deletedAt: fromDate({ date: committedAt }),
       by,
       deletedChurchIds,
     });

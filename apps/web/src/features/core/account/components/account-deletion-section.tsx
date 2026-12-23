@@ -297,11 +297,12 @@ function ChurchConsequences({ church }: ChurchConsequencesProps) {
           </p>
           <ul className="space-y-1 text-muted-foreground text-sm">
             {withdrawnAssignments.map((assignment) => {
-              const { eventName, eventTimeBlockStart, roleName } = assignment;
-              const instant = parseInstant({ value: eventTimeBlockStart });
+              const { assignmentId, eventName, shiftStart, roleName } =
+                assignment;
+              const instant = parseInstant({ value: shiftStart });
               const when = formatInstant({ instant, timeZone: timezone });
               return (
-                <li key={`${eventName}-${eventTimeBlockStart}-${roleName}`}>
+                <li key={assignmentId}>
                   {eventName} · <span className="tabular-nums">{when}</span> ·{' '}
                   {roleName}
                 </li>

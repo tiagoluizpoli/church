@@ -1,4 +1,5 @@
 import type {
+  NamedListEntriesInput,
   NamedPeopleWithoutInput,
   NamedPerson,
   ResolveNamedPeopleInput,
@@ -33,6 +34,30 @@ export function resolveNamedPeople({
   return people;
 }
 
+/**
+ * The record for a list that names several people, one per item: each person
+ * with the exact items that show their name, as `listPath.<index>.field`.
+ */
+export function namedListEntries({
+  listPath,
+  field,
+  userIds,
+}: NamedListEntriesInput): NamedPerson[] {
+  const people = new Map<string, NamedPerson>();
+  userIds.forEach((userId, index) => {
+    if (!userId) return;
+    const person = people.get(userId) ?? {
+      userId,
+      names: [],
+      words: [],
+      ids: [],
+    };
+    person.names.push(`${listPath}.${index}.${field}`);
+    people.set(userId, person);
+  });
+  return [...people.values()];
+}
+
 /** The record without the deleted person's entries. */
 export function namedPeopleWithout({
   namedPeople,
@@ -48,14 +73,12 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 /**
  * The value as it reads once the person is deleted: each name field reads
  * `deletedName`, their own words are gone and their IDs are null. A path
- * `list.field` reaches into each object of an array; there the name is
- * replaced only where it is theirs, since others may share the list.
+ * `list.<index>.field` reaches the one item of an array that shows their name.
  */
 export function withoutName({
   value,
   entry,
   deletedName,
-  name,
 }: WithoutNameInput): unknown {
   if (!isRecord(value)) return value;
   const cleaned: Record<string, unknown> = { ...value };
@@ -64,16 +87,14 @@ export function withoutName({
     if (id in cleaned) cleaned[id] = null;
   }
   for (const path of entry.names) {
-    const [field = '', nested] = path.split('.');
+    const [field = '', position, nested] = path.split('.');
     const current = cleaned[field];
-    if (nested === undefined) {
+    if (position === undefined) {
       if (field in cleaned) cleaned[field] = deletedName;
-    } else if (Array.isArray(current)) {
-      // shortcut: a list item is matched by the name it shows, so an older
-      // name or a namesake is missed or caught; freeze each item's user ID
-      // if lists ever name more than one person.
-      cleaned[field] = current.map((item) =>
-        isRecord(item) && item[nested] === name
+    } else if (Array.isArray(current) && nested !== undefined) {
+      const index = Number(position);
+      cleaned[field] = current.map((item, at) =>
+        at === index && isRecord(item) && nested in item
           ? { ...item, [nested]: deletedName }
           : item,
       );

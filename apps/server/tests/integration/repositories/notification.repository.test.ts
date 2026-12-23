@@ -213,6 +213,7 @@ describe('DrizzleNotificationRepository', () => {
       payload,
       tags: ministryIds,
       sourceOutboxId,
+      claimToken: randomUUID(),
     });
     await repo.markRead({ ...inbox, notificationId: created.id });
     const replay = await repo.create({
@@ -220,6 +221,7 @@ describe('DrizzleNotificationRepository', () => {
       payload: invitation({ ministryId: seed.ministryAId, name: 'Renamed' }),
       tags: ministryIds,
       sourceOutboxId,
+      claimToken: randomUUID(),
     });
 
     expect(replay.id).toBe(created.id);

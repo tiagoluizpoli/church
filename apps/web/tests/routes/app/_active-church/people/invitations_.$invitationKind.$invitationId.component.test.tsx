@@ -291,6 +291,35 @@ describe('Invitation page', () => {
     );
   });
 
+  it('titles an invitation, and its breadcrumb, Conta excluída when its addressee deleted their account', async () => {
+    getInvitation.mockResolvedValue(
+      invitation({
+        email: '',
+        status: 'canceled',
+        displayStatus: 'revoked',
+        canResend: false,
+        canRevoke: false,
+      }),
+    );
+    open();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: m.person_deleted_account(),
+      }),
+    ).toBeVisible();
+    expect(
+      JSON.parse(
+        screen.getByTestId('breadcrumb-overrides').textContent ?? '[]',
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        { segment: OFFER_ID, label: m.person_deleted_account() },
+      ]),
+    );
+  });
+
   it('shows an invitation revoked at rollout as replaced by direct add, with no actor', async () => {
     getInvitation.mockResolvedValue(
       invitation({

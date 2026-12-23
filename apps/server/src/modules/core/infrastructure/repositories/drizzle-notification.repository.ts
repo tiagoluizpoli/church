@@ -65,6 +65,7 @@ export class DrizzleNotificationRepository implements NotificationRepository {
     payload,
     tags,
     sourceOutboxId,
+    claimToken,
     createdAt,
     tx,
   }: CreateNotificationInput<NotificationPayload, TransactionContext>) {
@@ -84,12 +85,16 @@ export class DrizzleNotificationRepository implements NotificationRepository {
         const [source] = await client
           .select({
             status: outboxMessage.status,
+            claimToken: outboxMessage.claimToken,
             namedPeople: outboxMessage.namedPeople,
           })
           .from(outboxMessage)
           .where(eq(outboxMessage.id, sourceOutboxId))
           .for('share');
-        if (source && source.status !== 'processing') {
+        if (
+          source &&
+          (source.status !== 'processing' || source.claimToken !== claimToken)
+        ) {
           throw new Error(`Outbox message ${sourceOutboxId} is not being sent`);
         }
         const [inserted] = await client

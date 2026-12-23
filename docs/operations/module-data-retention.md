@@ -4,9 +4,9 @@ When a paid Module is turned off, its Church's data in that Module is kept for
 the retention period, then deleted (spec
 [#1555](https://github.com/tiagoluizpoli/church/issues/1555)). The Owner and
 Finance are warned twice before. The timed job `modules.retain-off-data` runs
-every hour, counts the time off and queues the warnings. **This version deletes
-nothing**: the deletion comes with ticket 3. The dry run below shows what it
-would do.
+every hour, counts the time off, queues the warnings and, on the deletion day,
+deletes the data once ([ADR-0030](../adr/0030-module-retention-deletes-once-and-keeps-empty-shells.md)).
+The dry run below shows what it would do.
 
 ## The settings
 
@@ -133,6 +133,45 @@ before the app starts:
    the restore (each warning queued, with its day). Turn a Module that
    was on again on by hand, as the Owner would, in Módulos.
 4. Set `module_retention_paused` back to `false`.
+
+## The deletion
+
+On the deletion day the job deletes the Module's data of that Church in one
+transaction, under the Church lock, the calendar lock and the Module's own
+locks, after reading the rule again under them. A failure rolls the whole
+Church back, the next Church is still deleted, and Timed work tries the failed
+one again later; it reports after 5 failures (`timedWork.reportAfterFailures`).
+After the commit the job logs:
+
+```text
+[ModuleRetention] deleted scheduling for church <churchId> off since <YYYY-MM-DD>
+```
+
+The record is `church_module.data_deleted_at` and one `identity_audit` row of
+action `module_data_deleted`, with no actor (the job) and these details:
+
+```json
+{
+  "module": "scheduling",
+  "changedAt": "<when it was turned off>",
+  "firstWarnedAt": "<the 30-day warning's bell>",
+  "lastWarnedAt": "<the 7-day warning's bell>",
+  "rows": { "<table or step>": 0 }
+}
+```
+
+`rows` counts what each step removed, added or reset. The dry run then
+answers `skipped: already-deleted` for that Church until it turns the Module
+on and off again.
+
+To check one:
+
+```sql
+select church_id, module, data_deleted_at from church_module
+where data_deleted_at is not null;
+select church_id, timestamp, details from identity_audit
+where action = 'module_data_deleted' order by timestamp desc;
+```
 
 ## A Church asks for its data after the deletion
 

@@ -1,7 +1,10 @@
 import { type AppConfig, appConfig } from '@church/app-config';
 import { buildChurchNotifier } from '@/main/di/build-church-notifier';
 import { buildNotificationKinds } from '@/main/di/build-notification-kinds';
-import { inboxKinds } from '@/main/di/notification-kinds';
+import {
+  inboxKinds,
+  notificationNamedFields,
+} from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
@@ -96,11 +99,13 @@ export function createMinistryInvitationTestHarness({
     schemas: coreNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity,
+    namedFields: notificationNamedFields,
   });
   const schedulingNotifications = new ChurchNotifications({
     schemas: schedulingNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity,
+    namedFields: notificationNamedFields,
   });
   const schedulingFacts = new SchedulingNotificationFacts({
     churchRepository,

@@ -65,6 +65,7 @@ import type { MinistryRepository } from '@/modules/core/domain/contracts/infrast
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { MinistryMembersRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-members.repository';
 import type { MinistryMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-membership.repository';
+import type { NamedMessageRepository } from '@/modules/core/domain/contracts/infrastructure/named-message.repository';
 import type { NotificationRepository } from '@/modules/core/domain/contracts/infrastructure/notification.repository';
 import type { OutboxRepository } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
 import type { OwnershipTransferRepository } from '@/modules/core/domain/contracts/infrastructure/ownership-transfer.repository';
@@ -174,6 +175,7 @@ export interface CompositionRootDependencies {
   ministryMembershipRepository: MinistryMembershipRepository;
   membershipSchedulingRepository: MembershipSchedulingRepository;
   accountDeletionRepository: AccountDeletionRepository;
+  namedMessageRepository: NamedMessageRepository;
   schedulingAccountDeletionRepository: SchedulingAccountDeletionRepository;
   schedulingMinistryRepository: SchedulingMinistryRepository;
   priceTableRepository: PriceTableRepository;

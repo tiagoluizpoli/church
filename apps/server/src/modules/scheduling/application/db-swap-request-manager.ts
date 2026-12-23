@@ -287,6 +287,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
           },
           note: swapRequest.note,
         },
+        named: { requester: userId },
       });
     });
     return {
@@ -413,6 +414,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
           },
           reply: trimmed,
         },
+        named: { leader: userId },
         hold: window,
       });
     });

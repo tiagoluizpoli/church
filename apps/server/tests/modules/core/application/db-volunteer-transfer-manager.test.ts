@@ -456,6 +456,8 @@ describe('DbVolunteerTransferManager', () => {
           transferCorrelationId: IDEMPOTENCY_KEY,
           withdrawnAssignments: [WITHDRAWN_SHIFT],
         },
+        // The mover, so an account deletion can clean the digest (#1777).
+        named: { mover: USER_ID },
       });
     });
 

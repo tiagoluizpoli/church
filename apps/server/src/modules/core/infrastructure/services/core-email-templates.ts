@@ -415,21 +415,26 @@ function transferDigestContent({
 }: TransferDigestContentInput): EmailContent {
   const options = { locale };
   const { churchName, churchTimezone, ministryName, volunteerName } = payload;
-  const subject = m.email_transfer_digest_subject(
-    { volunteerName, ministryName },
-    options,
-  );
+  // An Account deletion's notice names nobody and says why (spec #1545, section 7).
+  const { accountDeleted } = payload;
+  const subject = accountDeleted
+    ? m.email_account_deleted_digest_subject({ ministryName }, options)
+    : m.email_transfer_digest_subject({ volunteerName, ministryName }, options);
   const { withdrawnAssignments } = payload;
   const list = (withdrawnAssignments ?? []).map((line) =>
     formatShiftLine({ ...line, churchTimezone, locale }),
   );
-  const noShifts = withdrawnAssignments
-    ? m.email_transfer_digest_no_assignments({}, options)
-    : m.email_transfer_digest_moved({}, options);
+  const noShifts = accountDeleted
+    ? m.email_account_deleted_digest_no_assignments({}, options)
+    : withdrawnAssignments
+      ? m.email_transfer_digest_no_assignments({}, options)
+      : m.email_transfer_digest_moved({}, options);
   const withdrawals: [string] | [string, string] =
     list.length > 0
       ? [
-          m.email_transfer_digest_body({}, options),
+          accountDeleted
+            ? m.email_account_deleted_digest_body({}, options)
+            : m.email_transfer_digest_body({}, options),
           m.email_transfer_digest_timezone(
             { timeZone: churchTimezone },
             options,

@@ -476,6 +476,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
           ministries: ministries.filter(({ id }) => ministryIds.includes(id)),
           change: { kind: 'add', start: event.start, end: event.end },
         },
+        named: { admin: actingUserId },
       });
     }
   }
@@ -556,6 +557,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
             })),
           },
         },
+        named: { admin: actingUserId },
       });
     }
   }
@@ -658,6 +660,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
             impacts,
           },
         },
+        named: { admin: actingUserId },
       });
     }
   }

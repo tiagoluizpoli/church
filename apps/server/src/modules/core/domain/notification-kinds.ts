@@ -8,6 +8,7 @@ import {
   type MinistryAccessLevel,
 } from './entities/ministry-membership';
 import { OWNERSHIP_TRANSFER_CANCEL_REASON_OPTIONS } from './entities/ownership-transfer';
+import type { NamedFieldsByKind } from './services/notifications/named-people.types';
 
 /** The offer facts N1 renders (Spec 15): who invited, as what, until when. */
 const ministryInvitationOfferFactsSchema = z.object({
@@ -333,7 +334,13 @@ const withdrawnAssignmentLineSchema = z.object({
  */
 const transferDigestRequestDataSchema = z.object({
   ministryId: z.uuid().transform((id) => MinistryId.from(id)),
-  volunteerId: z.uuid().transform((id) => VolunteerId.from(id)),
+  /** Null once its person deleted their account, or for a deletion's own notice. */
+  volunteerId: z
+    .uuid()
+    .transform((id) => VolunteerId.from(id))
+    .nullable(),
+  /** The notice of an Account deletion (spec #1545, section 7), not a move. */
+  accountDeleted: z.literal(true).optional(),
   transferCorrelationId: z.string().min(1),
   withdrawnAssignments: z.array(withdrawnAssignmentLineSchema).optional(),
 });
@@ -351,7 +358,8 @@ const ownershipTransferEmailRequestSchema = z.object({
 
 /** Who cancelled it, read at delivery: the Owner who asked, another Owner or nobody (the job). */
 const ownershipTransferCancelActorSchema = z.object({
-  actorId: z.string().min(1),
+  /** Null once they deleted their account (spec #1545). */
+  actorId: z.string().min(1).nullable(),
 });
 
 /**
@@ -371,16 +379,16 @@ const notificationEnqueueDataSchemas = {
     .object({
       membershipId: z.uuid(),
       ministryId: z.uuid(),
-      /** The adder's User id; never the recipient. */
-      actorId: z.string().min(1),
+      /** The adder's User id; never the recipient. Null once they deleted their account. */
+      actorId: z.string().min(1).nullable(),
     })
     .extend(ministryAddedOpenSchema.shape),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   ministry_removed: z.object({
     membershipId: z.uuid(),
     ministryId: z.uuid(),
-    /** The remover's User id; never the recipient. */
-    actorId: z.string().min(1),
+    /** The remover's User id; never the recipient. Null once they deleted their account. */
+    actorId: z.string().min(1).nullable(),
     message: z.string().optional(),
   }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
@@ -585,6 +593,8 @@ export interface TransferDigestDeliveryFacts {
   recipientFirstName: string;
   ministryName: string;
   volunteerName: string;
+  /** The notice of an Account deletion: it says so, not that they moved. */
+  accountDeleted?: true;
   /** Absent: nothing was said of them when queued, so the email says nothing. */
   withdrawnAssignments?: WithdrawnAssignmentEmailLine[];
   /** Absolute `/schedules` link. */
@@ -607,6 +617,7 @@ const transferDigestDeliveryFactsSchema = z.object({
   recipientFirstName: z.string(),
   ministryName: z.string(),
   volunteerName: z.string(),
+  accountDeleted: z.literal(true).optional(),
   withdrawnAssignments: z.array(withdrawnAssignmentLineSchema).optional(),
   actionUrl: z.string(),
 });
@@ -692,3 +703,59 @@ export type OwnershipTransferEmailFacts = z.infer<
 export type OwnershipTransferCancelledEmailFacts = z.infer<
   (typeof coreNotificationDeliveryFactsSchemas)['ownership_transfer_cancelled_email']
 >;
+
+/**
+ * Who each Core kind names, and where (spec #1545, section 8): the fields of
+ * its data, its frozen facts and its prepared email that hold each person's
+ * name, own words and IDs. The direct invitation emails name their sender
+ * only in the prepared email.
+ */
+export const coreNotificationNamedFields = {
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_invitation: { inviter: { names: ['inviterName'] } },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_added: { actor: { names: ['actorName'], ids: ['actorId'] } },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ministry_removed: {
+    actor: { names: ['actorName'], words: ['message'], ids: ['actorId'] },
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  transfer_ministry_digest: {
+    mover: { names: ['volunteerName'], ids: ['volunteerId'] },
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  transfer_leaderless_ministry: {
+    mover: { names: ['volunteerName'], ids: ['volunteerId'] },
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started: ownershipTransferPeople(),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed: ownershipTransferPeople(),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled: ownershipTransferCancelPeople(),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_started_email: ownershipTransferPeople(),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_completed_email: ownershipTransferPeople(),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  ownership_transfer_cancelled_email: ownershipTransferCancelPeople(),
+  'invitation.chained': { inviter: { names: ['inviterName'] } },
+  'invitation.church-bootstrap': {
+    inviter: { names: ['ministryOffers.inviterName'] },
+  },
+} as const satisfies NamedFieldsByKind;
+
+function ownershipTransferPeople() {
+  return {
+    requester: { names: ['requesterName'] },
+    receiver: { names: ['receiverName'], ids: ['receiverMemberId'] },
+  } as const;
+}
+
+/** Who cancelled it is named only when it was someone other than who asked. */
+function ownershipTransferCancelPeople() {
+  return {
+    ...ownershipTransferPeople(),
+    actor: { names: ['cancelledByName'], ids: ['actorId'] },
+  } as const;
+}

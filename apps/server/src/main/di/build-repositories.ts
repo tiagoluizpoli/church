@@ -24,6 +24,7 @@ import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/reposit
 import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
 import { DrizzleMinistryMembersRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-members.repository';
 import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleNamedMessageRepository } from '@/modules/core/infrastructure/repositories/drizzle-named-message.repository';
 import { DrizzleNotificationRepository } from '@/modules/core/infrastructure/repositories/drizzle-notification.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleOwnershipTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-ownership-transfer.repository';
@@ -215,6 +216,9 @@ export function buildRepositories({
   const accountDeletionRepository =
     overrides.accountDeletionRepository ??
     new DrizzleAccountDeletionRepository({ db: database });
+  const namedMessageRepository =
+    overrides.namedMessageRepository ??
+    new DrizzleNamedMessageRepository({ db: database });
   const schedulingAccountDeletionRepository =
     overrides.schedulingAccountDeletionRepository ??
     new DrizzleSchedulingAccountDeletionRepository({ db: database });
@@ -283,6 +287,7 @@ export function buildRepositories({
     ministryMembershipRepository,
     membershipSchedulingRepository,
     accountDeletionRepository,
+    namedMessageRepository,
     schedulingAccountDeletionRepository,
     schedulingMinistryRepository,
     priceTableRepository,

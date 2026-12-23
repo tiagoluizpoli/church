@@ -20,6 +20,9 @@ import {
 } from '@church/db';
 import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
+import { emailTemplates } from '@/main/di/email-templates';
+import type { MinistryRemovedEmail } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
 import {
   buildChurch,
   buildChurchContactGroups,
@@ -592,6 +595,80 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
     kind: 'swap.covered',
     data: { volunteerName: name },
     sourceOutboxId: outboxId,
+  });
+  // Vicente's messages that name her (W2, #1777): one sent, with its stored
+  // email and his Notification, and one waiting with its email prepared.
+  const namesHer = [
+    { userId, names: ['actorName'], words: ['message'], ids: ['actorId'] },
+  ];
+  const message = `${name} thanks you for serving`;
+  const removedFacts = {
+    membershipId: otherMembership.id,
+    ministryId: ministry.id,
+    ministryName: 'Louvor',
+    actorName: name,
+    message,
+    churchName: 'Igreja Alfa',
+    churchLogoUrl: null,
+    churchAccent: null,
+    actionUrl: 'http://localhost/app',
+  };
+  const removedEmail: MinistryRemovedEmail = {
+    kind: 'ministry.removed',
+    to: 'vicente.lago@other.test',
+    recipientFirstName: 'Vicente',
+    churchName: removedFacts.churchName,
+    churchLogoUrl: null,
+    churchAccent: null,
+    ministryName: removedFacts.ministryName,
+    actorName: name,
+    message,
+    actionUrl: removedFacts.actionUrl,
+  };
+  const storedEmail = new CaptureEmailSender({
+    appName: 'Church',
+    templates: emailTemplates,
+  }).prepare({ payload: removedEmail, locale: 'pt-BR' });
+  const sentToHimId = randomUUID();
+  const waitingForHimId = randomUUID();
+  for (const [id, status] of [
+    [sentToHimId, 'sent'],
+    [waitingForHimId, 'pending'],
+  ] as const) {
+    await db.insert(outboxMessage).values({
+      id,
+      churchId,
+      kind: 'notification',
+      status,
+      payload: {
+        to: { userId: otherId, churchId },
+        kind: 'ministry_removed',
+        data: {
+          membershipId: otherMembership.id,
+          ministryId: ministry.id,
+          actorId: userId,
+          message,
+        },
+        facts: removedFacts,
+      },
+      namedPeople: namesHer,
+      scheduledFor: date('2026-11-14T12:00:00Z'),
+      correlationId: randomUUID(),
+      emailRequest: storedEmail,
+      emailIdempotencyKey: `outbox-message/${id}`,
+      emailFirstAttemptAt: date('2026-11-14T12:00:00Z'),
+      ...(status === 'sent' && {
+        emailDeliveredAt: date('2026-11-14T12:00:01Z'),
+      }),
+    });
+  }
+  await db.insert(notification).values({
+    userId: otherId,
+    churchId,
+    kind: 'ministry_removed',
+    data: removedFacts,
+    namedPeople: namesHer,
+    sourceOutboxId: sentToHimId,
   });
   await db.insert(verification).values({
     id: randomUUID(),

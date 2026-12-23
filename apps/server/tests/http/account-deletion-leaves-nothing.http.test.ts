@@ -22,7 +22,8 @@ import {
  * Test 2 (spec #1545): one person fills every marked column, deletes their
  * account over HTTP, and a search of every column of every table finds only
  * the names in the logs and the columns marked "stays". Other people's
- * Notifications that name them are ticket 5's (#1777), which adds them here.
+ * Notifications and messages that name them, sent and waiting, are searched
+ * too (#1777).
  */
 
 type Marks = Map<string, PersonDataMark>;

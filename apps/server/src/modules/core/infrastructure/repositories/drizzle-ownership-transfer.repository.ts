@@ -131,8 +131,7 @@ export class DrizzleOwnershipTransferRepository
     // list-order: one transfer by primary key, and at most one membership per person
     const [row] = await this.db
       .select({
-        // Through the inner join, which reads it as never empty. A notice
-        // without both people is ticket 5's (spec #1545).
+        // Either person may have deleted their account since (spec #1545).
         requestedById: requester.id,
         requesterName: requester.name,
         receiverName: receiver.name,
@@ -141,8 +140,8 @@ export class DrizzleOwnershipTransferRepository
         cancelReason: ownershipTransfer.cancelReason,
       })
       .from(ownershipTransfer)
-      .innerJoin(requester, eq(requester.id, ownershipTransfer.requestedById))
-      .innerJoin(receiver, eq(receiver.id, ownershipTransfer.receiverId))
+      .leftJoin(requester, eq(requester.id, ownershipTransfer.requestedById))
+      .leftJoin(receiver, eq(receiver.id, ownershipTransfer.receiverId))
       .leftJoin(
         member,
         and(
@@ -159,7 +158,9 @@ export class DrizzleOwnershipTransferRepository
     return (
       row && {
         ...row,
-        requestedById: UserId.from(row.requestedById),
+        requestedById: row.requestedById
+          ? UserId.from(row.requestedById)
+          : null,
         effectiveAt: fromDate({ date: row.effectiveAt }),
       }
     );

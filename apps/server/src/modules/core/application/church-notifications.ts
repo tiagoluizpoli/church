@@ -13,6 +13,8 @@ import type {
   NotificationRequest,
   RequestSchemas,
 } from '../domain/notification-kinds';
+import { resolveNamedPeople } from '../domain/services/notifications/named-people';
+import type { NamedFieldsByKind } from '../domain/services/notifications/named-people.types';
 
 export class ChurchNotifications<S extends RequestSchemas>
   implements IChurchNotifications<S>
@@ -20,15 +22,18 @@ export class ChurchNotifications<S extends RequestSchemas>
   private readonly outboxRepository: OutboxRepository;
   private readonly churchIdentity: ChurchIdentitySnapshotter;
   private readonly schemas: S;
+  private readonly namedFields: NamedFieldsByKind;
 
   constructor({
     outboxRepository,
     churchIdentity,
     schemas,
+    namedFields,
   }: ChurchNotificationsDependencies<S>) {
     this.outboxRepository = outboxRepository;
     this.churchIdentity = churchIdentity;
     this.schemas = schemas;
+    this.namedFields = namedFields;
   }
 
   async enqueue<K extends keyof S & string>({
@@ -37,7 +42,13 @@ export class ChurchNotifications<S extends RequestSchemas>
     to,
     data,
     hold,
+    named,
   }: EnqueueNotificationInput<S, K>): Promise<void> {
+    const namedPeople = resolveNamedPeople({
+      declared: this.namedFields,
+      kind,
+      named,
+    });
     const recipients = new Map(
       to.map((recipient) => [
         `${recipient.churchId}/${recipient.userId}`,
@@ -65,6 +76,7 @@ export class ChurchNotifications<S extends RequestSchemas>
         // Held rows wait for their undo window; the drainer claims only due rows.
         scheduledFor: hold ? toDate({ instant: hold.endsAt }) : nowAsDate(),
         undoKey: hold?.undoKey,
+        namedPeople,
         tx,
       });
     }

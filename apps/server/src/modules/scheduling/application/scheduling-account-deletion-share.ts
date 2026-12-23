@@ -4,6 +4,7 @@ import type { MembershipSchedulingRepository } from '../domain/contracts/infrast
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
 import type { SchedulingAccountDeletionRepository } from '../domain/contracts/infrastructure/scheduling-account-deletion.repository';
 import { SCHEDULING_MODULE } from '../domain/scheduling-module';
+import type { IAccountDeletionLeaderNotice } from '@/modules/core/domain/contracts/application/account-deletion-leader-notice';
 import type {
   AccountDeletionChurchPart,
   AccountDeletionRefusal,
@@ -27,17 +28,20 @@ export class SchedulingAccountDeletionShare implements IAccountDeletionShare {
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly membershipScheduling: MembershipSchedulingRepository;
   private readonly repository: SchedulingAccountDeletionRepository;
+  private readonly leaderNotice: IAccountDeletionLeaderNotice;
 
   constructor({
     cycleRepository,
     participationRepository,
     membershipScheduling,
     repository,
+    leaderNotice,
   }: SchedulingAccountDeletionShareDependencies) {
     this.cycleRepository = cycleRepository;
     this.participationRepository = participationRepository;
     this.membershipScheduling = membershipScheduling;
     this.repository = repository;
+    this.leaderNotice = leaderNotice;
   }
 
   /** The calendar lock of each Church, then the Schedules of each of their Ministries. */
@@ -109,15 +113,23 @@ export class SchedulingAccountDeletionShare implements IAccountDeletionShare {
       tx,
     });
     for (const { churchId, volunteerId } of volunteers) {
-      // shortcut: the withdrawn lines aren't told to leaders yet; ticket 5 (#1777) sends that notice.
-      await this.membershipScheduling.withdrawTransferredAssignments({
+      const withdrawn =
+        await this.membershipScheduling.withdrawTransferredAssignments({
+          churchId,
+          volunteerId,
+          actorId: userId,
+          correlationId,
+          reason: 'Account deletion',
+          cut: 'shift-start',
+          withdrawnAt,
+          tx,
+        });
+      // Read before Core's share ends their Memberships: they are still a leader here.
+      await this.leaderNotice.tell({
         churchId,
-        volunteerId,
-        actorId: userId,
+        userId,
         correlationId,
-        reason: 'Account deletion',
-        cut: 'shift-start',
-        withdrawnAt,
+        withdrawn,
         tx,
       });
     }

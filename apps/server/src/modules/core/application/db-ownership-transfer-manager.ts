@@ -268,23 +268,32 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
     const { requester, receiver } = partiesOf(transfer);
     const kind = `ownership_transfer_${moment}` as const;
     const data = { ownershipTransferId, actorId };
+    // Who each one names, so an account deletion can clean it (spec #1545).
+    const named = {
+      requester: transfer.requestedById,
+      receiver: transfer.receiverId,
+      ...(moment === 'cancelled' && { actor: actorId }),
+    };
     await this.notifications.enqueue({
       tx,
       kind,
       to: requester,
       data: { ...data, audience: 'requester' },
+      named,
     });
     await this.notifications.enqueue({
       tx,
       kind,
       to: receiver,
       data: { ...data, audience: 'receiver' },
+      named,
     });
     await this.notifications.enqueue({
       tx,
       kind: `${kind}_email`,
       to: requester,
       data,
+      named,
     });
   }
 

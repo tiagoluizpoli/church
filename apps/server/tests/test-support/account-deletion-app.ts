@@ -1,3 +1,4 @@
+import { appConfig } from '@church/app-config';
 import { account, db } from '@church/db';
 import { env } from '@church/env/server';
 import { hashPassword } from 'better-auth/crypto';
@@ -6,11 +7,20 @@ import { buildAccountDeletionShares } from '@/main/di/account-deletion-shares';
 import { createCompositionRoot } from '@/main/di/composition-root';
 import type { CompositionRoot } from '@/main/di/composition-root.types';
 import { emailTemplates } from '@/main/di/email-templates';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
+import { AccountDeletionLeaderNotice } from '@/modules/core/application/account-deletion-leader-notice';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
 import type { IAccountDeletionShare } from '@/modules/core/domain/contracts/application/account-deletion-share';
+import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
 import { DrizzleAccountDeletionRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-deletion.repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleNamedMessageRepository } from '@/modules/core/infrastructure/repositories/drizzle-named-message.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleVolunteerTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
 import { DrizzleMembershipSchedulingRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-membership-scheduling.repository';
 import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
@@ -69,6 +79,7 @@ export async function startAccountDeletionApp({
 export function appAccountDeletionShares(): IAccountDeletionShare[] {
   return buildAccountDeletionShares({
     accountDeletionRepository: new DrizzleAccountDeletionRepository({ db }),
+    namedMessageRepository: new DrizzleNamedMessageRepository({ db }),
     cycleRepository: new DrizzleCycleRepository({ db }),
     ministryParticipationRepository: new DrizzleMinistryParticipationRepository(
       { db },
@@ -78,6 +89,25 @@ export function appAccountDeletionShares(): IAccountDeletionShare[] {
     }),
     schedulingAccountDeletionRepository:
       new DrizzleSchedulingAccountDeletionRepository({ db }),
+    config: appConfig,
+    emailPreparer: new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    }),
+    leaderNotice: new AccountDeletionLeaderNotice({
+      volunteerTransferRepository: new DrizzleVolunteerTransferRepository({
+        db,
+      }),
+      notifications: new ChurchNotifications({
+        outboxRepository: new DrizzleOutboxRepository({ db }),
+        churchIdentity: new DbChurchIdentitySnapshotter({
+          churchRepository: new DrizzleChurchRepository({ db }),
+          objectStorage: new InMemoryObjectStorage(),
+        }),
+        schemas: coreNotificationRequestDataSchemas,
+        namedFields: notificationNamedFields,
+      }),
+    }),
   });
 }
 

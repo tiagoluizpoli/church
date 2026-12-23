@@ -518,6 +518,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
           churchId,
           userId: invitation.inviteeUserId,
           ministryInvitationId: invitation.id,
+          inviterId: invitation.inviterId,
           tx,
         });
       } else {
@@ -624,6 +625,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     churchId,
     userId,
     ministryInvitationId,
+    inviterId,
     tx,
   }: EnqueueMemberNotificationInput): Promise<void> {
     await this.notifications.enqueue({
@@ -631,6 +633,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       kind: 'ministry_invitation',
       to: [{ userId, churchId }],
       data: { ministryInvitationId },
+      named: { inviter: inviterId },
     });
   }
 
@@ -659,6 +662,7 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
       churchId,
       userId: inviteeUserId,
       ministryInvitationId: invitation.id,
+      inviterId,
       tx,
     });
     return invitation;

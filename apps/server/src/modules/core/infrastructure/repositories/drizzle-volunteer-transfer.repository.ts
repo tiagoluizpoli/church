@@ -457,7 +457,7 @@ export class DrizzleVolunteerTransferRepository
   }: ListDeletionDigestsInput): Promise<TransferDigest[]> {
     const db = getClient({ db: this.db, tx });
     // list-order: a set of ids; order unused
-    const led = await db
+    const memberOf = await db
       .select({ id: ministryMembership.ministryId })
       .from(ministryMembership)
       .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
@@ -465,29 +465,29 @@ export class DrizzleVolunteerTransferRepository
         and(
           eq(volunteer.userId, userId),
           eq(ministryMembership.churchId, churchId),
-          isMinistryLeaderForInformationOnly({
-            userId,
-            churchId,
-            ministryId: ministryMembership.ministryId,
-          }),
         ),
       );
-    const ledIds = new Set(led.map(({ id }) => id));
     const reopened = new Set<string>(reopenedMinistryIds);
-    const others = (ids: UserId[]) => ids.filter((id) => id !== userId);
     const digests: TransferDigest[] = [];
-    for (const ministryId of new Set([...reopened, ...ledIds])) {
-      const leaderUserIds = others(
-        await listActiveLeaderUserIds({ db, churchId, ministryId }),
-      );
+    for (const ministryId of new Set([
+      ...reopened,
+      ...memberOf.map(({ id }) => id),
+    ])) {
+      const leaders = await listActiveLeaderUserIds({
+        db,
+        churchId,
+        ministryId,
+      });
+      const led = leaders.includes(userId);
+      const leaderUserIds = leaders.filter((id) => id !== userId);
       // As a transfer escalates: only when they themselves were its last leader.
-      if (ledIds.has(ministryId) && leaderUserIds.length === 0) {
+      if (led && leaderUserIds.length === 0) {
         digests.push({
           kind: 'transfer_leaderless_ministry',
           ministryId: MinistryId.from(ministryId),
-          recipientUserIds: others(
-            await listChurchAdminUserIds({ db, churchId }),
-          ),
+          recipientUserIds: (
+            await listChurchAdminUserIds({ db, churchId })
+          ).filter((id) => id !== userId),
         });
       } else if (reopened.has(ministryId)) {
         // Unlike a transfer, nobody is told of a Ministry where nothing reopened.

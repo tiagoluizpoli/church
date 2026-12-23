@@ -104,10 +104,14 @@ the date, who deleted it and the Churches deleted with it:
 [AccountDeletion] deleted {"userId":"<User ID>","deletedAt":"2026-11-15T12:00:00.000Z","by":"person","deletedChurchIds":[]}
 ```
 
-1. Find every `[AccountDeletion] deleted` line whose `deletedAt` is after the
-   restored backup's timestamp: in the server's logs
-   ([observability.md](observability.md)) for the deletions people made
-   themselves, and in the deletion register for the Platform Operator's.
+1. Find every `[AccountDeletion] deleted` line whose `deletedAt` is later than
+   **one hour before** the restored backup's timestamp: in the server's logs
+   ([observability.md](observability.md)) and the deletion register for the
+   deletions people made themselves, and in the deletion register for the
+   Platform Operator's. `deletedAt` is the time the deletion committed. The hour
+   of overlap covers a backup whose dump began before the time in its file name
+   and a deletion that committed while the dump ran. A line from that hour whose
+   deletion the backup already holds finds no account: nothing to repeat.
 2. For each, oldest first, run the preview with `--user-id`, then the deletion
    with `--confirm <User ID>`, and `--delete-churches` with the line's
    `deletedChurchIds` when it has any. An account that is not found was
@@ -120,13 +124,29 @@ the date, who deleted it and the Churches deleted with it:
    The person asked once already: do not ask them again.
 4. Keep the list of repeated deletions on the restore's incident issue.
 
-**Logs can expire first.** Loki keeps logs 30 days in production and staging
-and 7 days in development, but a pre-deployment backup can be up to 31 days old
-([backups.md](backups.md#thirty-days-for-pre-deployment-and-reset-backups-w7)).
-Restoring an older backup than the logs cover can bring back a person's own
-deletion that no line is left to repeat. Restore production from its daily pool
-where you can (5 days). Otherwise, before restoring an older backup, export the
-`[AccountDeletion] deleted` lines that are still in Loki.
+**Keep every line 32 days.** A pre-deployment backup can be restored until it
+is 31 days old
+([backups.md](backups.md#thirty-days-for-pre-deployment-and-reset-backups-w7)),
+and the replay reaches one hour further back. So each `[AccountDeletion]
+deleted` line must be kept at least **32 days**, in every environment. Loki
+keeps logs only 30 days in production and staging and 7 days in development
+([observability.md](observability.md#retention)), so the deletion register keeps
+them:
+
+- The Platform Operator's lines go into the register when the command runs
+  (step 6 above).
+- The lines of people who deleted their own account are exported from Loki into
+  the register **every week**, in every environment, with the environment's
+  name. A week is under development's 7 days of logs, so no line expires before
+  it is copied. Search `{environment="<environment>", service="server"} |= "[AccountDeletion] deleted"`
+  over the last 8 days; a line copied twice is harmless.
+- Lines older than the oldest backup that can still be restored, 32 days, may
+  be removed from the register.
+
+Until Loki itself keeps the server's logs 32 days in every environment, the
+weekly export is what keeps the promise on the account page that a restored
+account is deleted again. Restore production from its daily pool where you can
+(5 days).
 
 The final email goes again with each repeated deletion. The person has already
 had one; say so on the incident issue.

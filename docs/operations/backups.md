@@ -81,8 +81,10 @@ How long deleted data can stay in a backup at most:
 
 After a restore, deletions made since the backup was taken come back; repeat
 them from the log ([account-deletion.md](account-deletion.md#after-a-restore)).
-The logs keep 30 days (7 in development), a day less than a pre-deployment
-backup may live; that runbook says what to do about it.
+Each deletion's log line must be kept **32 days**: the oldest restorable
+backup's 31 days and the replay's hour of overlap. The logs keep only 30 days
+(7 in development), so the deletion register keeps the lines, exported every
+week ([account-deletion.md](account-deletion.md#after-a-restore)).
 
 `check` sees a missing lifecycle rule only once a backup has outlived it: a new
 environment without the rule passes for its first month. Check the rule itself

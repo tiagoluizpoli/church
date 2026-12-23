@@ -31,6 +31,7 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
@@ -67,8 +68,10 @@ import {
   startAccountDeletionApp,
 } from '@/tests/test-support/account-deletion-app';
 import {
+  connect,
   raceOnChurchLock,
   raceOnLock,
+  waitForWaiters,
 } from '@/tests/test-support/church-lock-holder';
 import { churchesWithoutOneOwner } from '@/tests/test-support/churches-without-one-owner';
 
@@ -1232,6 +1235,55 @@ describe('another session of theirs revokes an invitation they sent', () => {
     expect((await offers.offersNow()).rows).toEqual([
       { status: 'pending', inviter: null, by: null },
       { status: 'pending', inviter: null, by: null },
+    ]);
+  });
+});
+
+describe('the deletion waits on a lock (W7)', () => {
+  it('logs the time it committed, not the time it was asked', async () => {
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    const marta = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'member' }],
+    });
+    const committedAt = addMilliseconds({
+      instant: NOW,
+      milliseconds: HOUR_MS,
+    });
+    const holder = await connect();
+    let deleting: Promise<Reply> | undefined;
+    try {
+      await holder.query('BEGIN');
+      await holder.query(
+        'SELECT id FROM church WHERE id = $1 FOR NO KEY UPDATE',
+        [CHURCH_A],
+      );
+      deleting = deleteAccount(marta)();
+      await waitForWaiters({
+        holder,
+        count: 1,
+        query: 'from "church"%for no key update',
+      });
+      // A backup taken now still holds the account: the line must not predate it.
+      setTestClock({ instant: committedAt });
+      await holder.query('COMMIT');
+      expect((await deleting).json()).toEqual({ kind: 'deleted' });
+    } finally {
+      await holder.end();
+      await deleting?.catch(() => undefined);
+    }
+
+    const lines = info.mock.calls
+      .filter(([tag]) => tag === '[AccountDeletion] deleted')
+      .map(([, entry]) => JSON.parse(String(entry)));
+    info.mockRestore();
+    expect(lines).toEqual([
+      {
+        userId: marta.id,
+        deletedAt: toDate({ instant: committedAt }).toISOString(),
+        by: 'person',
+        deletedChurchIds: [],
+      },
     ]);
   });
 });

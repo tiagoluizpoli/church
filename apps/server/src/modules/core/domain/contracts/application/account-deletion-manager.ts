@@ -176,7 +176,6 @@ export interface NameRefusalsInput {
 export interface AfterDeletionInput {
   userId: UserId;
   email: string;
-  at: Date;
   by: AccountDeletionBy['by'];
   deletedChurchIds: ChurchId[];
 }

@@ -2,10 +2,10 @@ import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
-import { toast } from 'sonner';
 import { BILLING_KEY, BILLS_KEY, useBillPayment } from '../billing-queries';
 import { billDay, billMonth, billPastDue } from './bill-text';
 import type { PayNowButtonProps, PayNowDialogProps } from './bills.types';
+import { PixSection } from './pix-section';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -19,16 +19,6 @@ import {
   requestErrorCode,
   requestErrorMessage,
 } from '@/shared/utils/request-error-message';
-
-async function copyPix(code: string) {
-  try {
-    await navigator.clipboard.writeText(code);
-    toast.success(m.billing_pay_pix_copied());
-  } catch {
-    // A non-secure origin (http:// on a phone) or a denied permission.
-    toast.error(m.billing_pay_copy_failed());
-  }
-}
 
 /**
  * Pagar agora (spec #1551, section 10): the amount and due day, Pix copia e
@@ -67,31 +57,7 @@ export function PayNowDialog({ bill, onClose }: PayNowDialogProps) {
     >
       {data ? (
         <div className="grid gap-6 pt-2 sm:grid-cols-2 md:pt-0">
-          <section className="space-y-3">
-            <h3 className="font-semibold text-base">
-              {m.billing_pay_pix_title()}
-            </h3>
-            <img
-              src={`data:image/png;base64,${data.pix.qrImagePngBase64}`}
-              alt={m.billing_pay_pix_qr()}
-              className="size-40 rounded-md bg-white p-2"
-            />
-            <Button
-              type="button"
-              className="min-h-11 w-full md:min-h-0"
-              onClick={() => void copyPix(data.pix.copyPaste)}
-            >
-              {m.billing_pay_pix_copy()}
-            </Button>
-            <div className="space-y-1">
-              <p className="text-muted-foreground text-sm">
-                {m.billing_pay_pix_code()}
-              </p>
-              <p className="break-all font-mono text-sm" data-testid="pix-code">
-                {data.pix.copyPaste}
-              </p>
-            </div>
-          </section>
+          <PixSection pix={data.pix} />
           <section className="space-y-3">
             {data.boleto ? (
               <>

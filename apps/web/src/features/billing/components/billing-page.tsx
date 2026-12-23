@@ -10,6 +10,7 @@ import { CurrentBillPanel } from './current-bill-panel';
 import { MissingProfileAlert } from './missing-profile-alert';
 import { NextBillPanel } from './next-bill-panel';
 import { PastBillsPanel } from './past-bills-panel';
+import { PaymentMethodPanel } from './payment-method-panel';
 import { RangeAlerts } from './range-alerts';
 import { RangeChips } from './range-chips';
 import { Pending } from '@/components/ui/pending';
@@ -66,16 +67,7 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
         )}
         <NextBillPanel changes={NO_CHANGES} nameOf={nameOf} />
       </div>
-      {billing.data ? (
-        <section
-          aria-label={m.billing_method_title()}
-          className="surface-panel max-w-3xl space-y-1 p-4"
-          data-testid="payment-method"
-        >
-          <h2 className="font-semibold text-lg">{m.billing_method_title()}</h2>
-          <p className="text-pretty text-sm">{m.billing_method_monthly()}</p>
-        </section>
-      ) : null}
+      {billing.data ? <PaymentMethodPanel billing={billing.data} /> : null}
       <div className="max-w-3xl">
         {data ? (
           <BillingProfilePanel profile={data} />

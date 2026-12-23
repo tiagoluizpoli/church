@@ -22,7 +22,7 @@ import { apiClient } from '../../utils/api-client';
 
   export const getBilling = () => {
 /**
- * This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method, and the Member Range alerts (approaching the next Range, crossed into a higher one) while a paid Module is on. The next Bill is `previewNextBill`'s. Calls no provider. Only who may see the Church's bills: the Owner and Finance.
+ * This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method (Pix Automático while it is active) and Pix Automático's state, null while the deployment's setting is off or it has no payment provider: not set up (never, cancelled, or a QR code nobody paid), pending its first payment, active, or stopped (the bank refused it, or it expired or was revoked at the bank after it worked). The Member Range alerts (approaching the next Range, crossed into a higher one) while a paid Module is on. The next Bill is `previewNextBill`'s. Calls no provider. Only who may see the Church's bills: the Owner and Finance.
  * @summary The Active Church's Faturamento
  */
 const getBilling = (

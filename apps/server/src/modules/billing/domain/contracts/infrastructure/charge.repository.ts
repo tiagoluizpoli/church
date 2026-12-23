@@ -185,7 +185,10 @@ export interface ChargeRepository {
   markBillPaid(input: MarkBillPaidInput): Promise<void>;
   /** A paid Bill goes back to unpaid, keeping when. */
   reopenBill(input: ReopenBillInput): Promise<void>;
-  /** Payable charges of unpaid Bills, by charge id, for reconciliation. */
+  /**
+   * Every payable charge, whatever its Bill's status, by charge id, for
+   * reconciliation: a payable charge on a Bill nobody owes is cancelled.
+   */
   listPayableCharges(input: ListPayableChargesInput): Promise<StoredCharge[]>;
   /** The Church's Bill with that id; null for another Church's or none. */
   findChurchBill(input: FindChurchBillInput): Promise<ChurchBill | null>;

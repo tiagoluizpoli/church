@@ -349,12 +349,10 @@ export class DrizzleChargeRepository implements ChargeRepository {
     const rows = await this.db
       .select(CHARGE_COLUMNS)
       .from(charge)
-      .innerJoin(bill, eq(bill.id, charge.billId))
       .where(
         and(
           eq(charge.provider, provider),
           eq(charge.state, 'payable'),
-          eq(bill.status, 'unpaid'),
           after ? gt(charge.id, after) : undefined,
         ),
       )

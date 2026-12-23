@@ -1,5 +1,9 @@
-import { parseCalendarDay } from '@lunalabs/time';
+import { randomUUID } from 'node:crypto';
+import { charge } from '@church/db';
+import { now, parseCalendarDay, toDate } from '@lunalabs/time';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
+import { testDb as db } from '@/tests/integration/repositories/setup';
 import {
   APRIL_TOTAL,
   CHURCH,
@@ -14,6 +18,29 @@ import {
 
 const { fake, steerable, app, at, tick, anomalies, chargedApril, deliver } =
   chargesHarness();
+
+/**
+ * Another Pagar agora charges the Bill meanwhile: the provider's charge, and
+ * our payable row of it. A reference of its own, so the fake answers a new
+ * charge to the request under test too.
+ */
+async function anotherRequestCharges(
+  input: Parameters<typeof fake.createCharge>[0],
+): Promise<string> {
+  const { chargeId } = await fake.createCharge({
+    ...input,
+    reference: randomUUID(),
+  });
+  await db.insert(charge).values({
+    billId: input.reference,
+    provider: 'fake',
+    reference: chargeId,
+    kind: 'ordinary',
+    state: 'payable',
+    createdAt: toDate({ instant: now() }),
+  });
+  return chargeId;
+}
 
 describe('one payable charge per Bill', () => {
   /** 2027-04-10 + 365 days, through 29/02/2028: the boleto's last day is 2028-04-09. */
@@ -185,5 +212,72 @@ describe('one payable charge per Bill', () => {
         chargeReference,
       })),
     ).toEqual([{ anomaly: 'paid-twice', id: billId, chargeReference: first }]);
+  });
+
+  describe('Pagar agora twice on an expired charge', () => {
+    it('answers the charge another request stored after the cancel, creating none', async () => {
+      const { billId, chargeId: first } = await chargedApril();
+      const read = await fake.getCharge({ chargeId: first });
+      if (!read) throw new Error('April’s charge is not at the fake');
+      let theirs = '';
+      let created = 0;
+      // The other request cancelled April's charge too, kept it cancelled
+      // first, then charged the Bill.
+      steerable.steer('cancelCharge', async (input) => {
+        const cancelled = await fake.cancelCharge(input);
+        await db
+          .update(charge)
+          .set({ state: 'cancelled', cancelledAt: toDate({ instant: now() }) })
+          .where(eq(charge.reference, input.chargeId));
+        theirs = await anotherRequestCharges({
+          customer: read.customer,
+          reference: billId,
+          amountCents: APRIL_TOTAL,
+          dueDay: parseCalendarDay({ value: '2028-04-10' }),
+        });
+        return cancelled;
+      });
+      steerable.steer('createCharge', async (input) => {
+        created += 1;
+        return await fake.createCharge(input);
+      });
+      at(EXPIRED);
+
+      const response = await pay(billId);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().pix.copyPaste).toBe(`FAKE-PIX-${theirs}`);
+      expect(created).toBe(0);
+      expect(await chargesOf(billId)).toEqual([
+        { reference: first, state: 'cancelled' },
+        { reference: theirs, state: 'payable' },
+      ]);
+    });
+
+    it('keeps the charge another request stored first, and cancels its own after the commit', async () => {
+      const { billId, chargeId: first } = await chargedApril();
+      let theirs = '';
+      let ours = '';
+      steerable.steer('createCharge', async (input) => {
+        theirs = await anotherRequestCharges(input);
+        const created = await fake.createCharge(input);
+        ours = created.chargeId;
+        return created;
+      });
+      at(EXPIRED);
+
+      const response = await pay(billId);
+
+      expect(response.statusCode).toBe(200);
+      expect(response.json().pix.copyPaste).toBe(`FAKE-PIX-${theirs}`);
+      expect(await chargesOf(billId)).toEqual([
+        { reference: first, state: 'cancelled' },
+        { reference: theirs, state: 'payable' },
+      ]);
+      expect(ours).not.toBe(theirs);
+      expect((await fake.getCharge({ chargeId: ours }))?.state).toEqual({
+        status: 'cancelled',
+      });
+    });
   });
 });

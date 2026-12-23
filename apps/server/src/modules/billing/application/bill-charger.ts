@@ -1,7 +1,9 @@
 import { compareCalendarDays, now, today } from '@lunalabs/time';
 import type {
   BillChargerDependencies,
+  CancelAtProviderInput,
   CancelChargeOfInput,
+  CancelUnowedChargeInput,
   ChargeBillInput,
   IBillCharger,
   ReplaceChargeInput,
@@ -66,9 +68,12 @@ export class BillCharger implements IBillCharger {
       dueDay: lateDueDay ? day : dueOn,
     });
     // Checked again under the Bill's lock: it may have been waived or paid
-    // while the provider answered (#1554 rule 3).
+    // while the provider answered (#1554 rule 3), or charged by another
+    // request (Pagar agora twice), whose charge it keeps.
     const kept = await this.unitOfWork.run(async (tx) => {
       const locked = await repository.lockBill({ billId, tx });
+      const payable = await repository.findPayableCharge({ billId, tx });
+      if (payable && payable.reference !== created.chargeId) return null;
       const stored = await repository.saveCharge({
         billId,
         provider: provider.provider,
@@ -80,6 +85,14 @@ export class BillCharger implements IBillCharger {
       const owed = locked?.status === 'unpaid' && locked.churchId !== null;
       return { stored, owed };
     });
+    if (!kept) {
+      if (created.state.status === 'payable') {
+        await this.cancelAtProvider({ chargeId: created.chargeId });
+      } else {
+        await this.paymentApplier.apply({ charge: created });
+      }
+      return;
+    }
     const { stored, owed } = kept;
     if (!owed && created.state.status === 'payable') {
       await this.cancelChargeOf({ charge: stored });
@@ -92,36 +105,46 @@ export class BillCharger implements IBillCharger {
     charge,
   }: ReplaceChargeInput): Promise<ReplaceChargeOutcome> {
     const cancelled = await this.cancelChargeOf({ charge });
-    if (!cancelled) return 'not-payable';
-    const bill = await this.chargeRepository.findChargeableBill({
-      billId: charge.billId,
-      minimumChargeCents: this.paymentProvider.minimumChargeCents(),
-    });
-    if (!bill) return 'not-payable';
+    // Charged only while still chargeable: another request may have
+    // charged it since, or it was paid or waived.
+    const bill = cancelled
+      ? await this.chargeRepository.findChargeableBill({
+          billId: charge.billId,
+          minimumChargeCents: this.paymentProvider.minimumChargeCents(),
+        })
+      : null;
     // Past our due day, the later of today and it is today.
-    await this.chargeBill({ bill });
+    if (bill) await this.chargeBill({ bill });
+    // Whoever charged it, the Bill's payable charge is the answer.
     const replaced = await this.chargeRepository.findPayableCharge({
       billId: charge.billId,
     });
     return replaced ? 'replaced' : 'not-payable';
   }
 
+  async cancelUnowedCharge({ charge }: CancelUnowedChargeInput): Promise<void> {
+    const repository = this.chargeRepository;
+    const { billId } = charge;
+    const unowed = await this.unitOfWork.run(async (tx) => {
+      const locked = await repository.lockBill({ billId, tx });
+      const payable = await repository.findPayableCharge({ billId, tx });
+      if (payable?.id !== charge.id) return false;
+      return locked?.status !== 'unpaid' || locked.churchId === null;
+    });
+    if (unowed) await this.cancelChargeOf({ charge });
+  }
+
   /**
    * Cancels the charge at the provider and keeps it cancelled once the cancel
-   * is confirmed. "Already paid" reads the charge again and applies its state
-   * (it may have been refunded since): false.
+   * is confirmed: true. "Already paid" goes through the apply step: false.
    */
   private async cancelChargeOf({
     charge,
   }: CancelChargeOfInput): Promise<boolean> {
-    const provider = this.paymentProvider;
-    const { reference: chargeId } = charge;
-    const result = await provider.cancelCharge({ chargeId });
-    if (result.outcome === 'already-paid') {
-      const read = await provider.getCharge({ chargeId });
-      if (read) await this.paymentApplier.apply({ charge: read });
-      return false;
-    }
+    const cancelled = await this.cancelAtProvider({
+      chargeId: charge.reference,
+    });
+    if (!cancelled) return false;
     await this.unitOfWork.run(async (tx) => {
       await this.chargeRepository.setChargeState({
         chargeId: charge.id,
@@ -131,5 +154,20 @@ export class BillCharger implements IBillCharger {
       });
     });
     return true;
+  }
+
+  /**
+   * Cancels a charge at the provider. "Already paid" reads the charge again
+   * and applies its state (it may have been refunded since): false.
+   */
+  private async cancelAtProvider({
+    chargeId,
+  }: CancelAtProviderInput): Promise<boolean> {
+    const provider = this.paymentProvider;
+    const result = await provider.cancelCharge({ chargeId });
+    if (result.outcome !== 'already-paid') return true;
+    const read = await provider.getCharge({ chargeId });
+    if (read) await this.paymentApplier.apply({ charge: read });
+    return false;
   }
 }

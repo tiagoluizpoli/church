@@ -32,7 +32,9 @@ const REVERSED: ProviderChargeStatus[] = [
 /**
  * Catches what a lost webhook missed (spec #1551 section 7), daily: Asaas
  * deletes undelivered events after 14 days, and "paid" isn't final.
- * - It reads again every payable charge of an unpaid Bill.
+ * - It reads again every payable charge, whatever its Bill's status, and
+ *   cancels one still payable on a Bill nobody owes (paid through an older
+ *   charge, forgiven, or of a deleted Church).
  * - It finds a charge our side lost by the Bill's reference: the provider's
  *   create answers a Bill's live charge, so a chargeable Bill with no
  *   payable charge is charged through the same step as
@@ -88,10 +90,17 @@ export class ReconcilePaymentsJob implements TimedJob {
         limit: RECONCILE_BATCH_SIZE,
         after,
       });
-      for (const { reference: chargeId } of batch) {
+      for (const stored of batch) {
         try {
-          const charge = await provider.getCharge({ chargeId });
-          if (charge) await this.paymentApplier.apply({ charge });
+          const charge = await provider.getCharge({
+            chargeId: stored.reference,
+          });
+          if (!charge) continue;
+          await this.paymentApplier.apply({ charge });
+          // A payable charge must not stay on a Bill nobody owes.
+          if (charge.state.status === 'payable') {
+            await this.billCharger.cancelUnowedCharge({ charge: stored });
+          }
         } catch (error) {
           failures.push(error);
         }

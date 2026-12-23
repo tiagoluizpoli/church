@@ -1,6 +1,9 @@
+import { bill } from '@church/db';
 import { parseCalendarDay } from '@lunalabs/time';
+import { eq } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { testDb as db } from '@/tests/integration/repositories/setup';
 import {
   APRIL,
   CHURCH,
@@ -99,6 +102,79 @@ describe('billing.reconcile-payments', () => {
     expect((await historyOf(billId)).at(-1)).toMatchObject({
       kind: 'refunded',
       happenedOn: '2027-06-01',
+    });
+  });
+
+  describe('a payable charge on a Bill nobody owes', () => {
+    /** 2027-04-10 + 365 days, through 29/02/2028: the boleto's last day is 2028-04-09. */
+    const EXPIRED = '2028-04-10 09:00';
+    const pay = (billId: string) =>
+      app().call({
+        as: OWNER,
+        church: CHURCH,
+        method: 'GET',
+        path: `/billing/bills/${billId}/payment`,
+      });
+
+    it('cancels the new charge of a Bill paid through the charge it replaced', async () => {
+      const { billId, chargeId: first } = await chargedApril();
+      at(EXPIRED);
+      expect((await pay(billId)).statusCode).toBe(200);
+      const [, renewed] = await chargesOf(billId);
+      const second = renewed?.reference ?? '';
+      // The cancelled charge's Pix QR was paid anyway: the provider says so.
+      const read = await fake.getCharge({ chargeId: first });
+      steerable.steer('getCharge', async ({ chargeId }) =>
+        chargeId === first && read
+          ? {
+              ...read,
+              state: {
+                status: 'paid',
+                paidOn: parseCalendarDay({ value: '2028-04-11' }),
+              },
+            }
+          : await fake.getCharge({ chargeId }),
+      );
+      const [cancelledEvent] = (
+        await fake.listEvents({ chargeId: first })
+      ).filter(({ type }) => type === 'cancelled');
+      at('2028-04-11 10:00');
+      await deliver(cancelledEvent?.eventId ?? '');
+      await tick('2028-04-11 10:02');
+      expect(await billStateOf(billId)).toMatchObject({ status: 'paid' });
+
+      await reconcile('2028-04-12 03:00');
+
+      expect(await chargesOf(billId)).toEqual([
+        { reference: first, state: 'paid' },
+        { reference: second, state: 'cancelled' },
+      ]);
+      expect((await fake.getCharge({ chargeId: second }))?.state).toEqual({
+        status: 'cancelled',
+      });
+      expect(await billStateOf(billId)).toMatchObject({
+        status: 'paid',
+        paidOn: '2028-04-11',
+      });
+    });
+
+    it('cancels the payable charge of a forgiven Bill', async () => {
+      const { billId, chargeId } = await chargedApril();
+      // The Platform Operator waives the Bill after it was charged.
+      await db
+        .update(bill)
+        .set({ status: 'forgiven', forgivenReason: 'waived' })
+        .where(eq(bill.id, billId));
+
+      await reconcile('2027-04-06 03:00');
+
+      expect(await chargesOf(billId)).toEqual([
+        { reference: chargeId, state: 'cancelled' },
+      ]);
+      expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+        status: 'cancelled',
+      });
+      expect(await billStateOf(billId)).toMatchObject({ status: 'forgiven' });
     });
   });
 });

@@ -32,8 +32,17 @@ export interface IBillCharger {
    * cancelled (#1554 rule 3).
    */
   chargeBill(input: ChargeBillInput): Promise<void>;
-  /** Cancels the charge, confirmed, then charges the Bill anew, due today. */
+  /**
+   * Cancels the charge, confirmed, then charges the Bill anew, due today,
+   * while it is still chargeable. It answers from the Bill's payable charge,
+   * whoever stored it.
+   */
   replaceCharge(input: ReplaceChargeInput): Promise<ReplaceChargeOutcome>;
+  /**
+   * Cancels the Bill's payable charge, confirmed, when nobody owes the Bill:
+   * it is not unpaid, or its Church was deleted. "Already paid" is applied.
+   */
+  cancelUnowedCharge(input: CancelUnowedChargeInput): Promise<void>;
 }
 
 export interface BillChargerDependencies {
@@ -45,4 +54,14 @@ export interface BillChargerDependencies {
 
 export interface CancelChargeOfInput {
   charge: StoredCharge;
+}
+
+export interface CancelUnowedChargeInput {
+  /** A payable charge, as reconciliation read it. */
+  charge: StoredCharge;
+}
+
+export interface CancelAtProviderInput {
+  /** The provider's id for the charge. */
+  chargeId: string;
 }

@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import {
   accessGrant,
   assignment,
+  church,
   churchModule,
   identityAudit,
   member,
@@ -31,6 +32,8 @@ import {
   expect,
   it,
 } from 'vitest';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildChurchInvitation } from '@/seeds/builders/invitation';
 import {
@@ -72,7 +75,8 @@ import { churchesWithoutOneOwner } from '@/tests/test-support/churches-without-o
 /**
  * The races of spec #1545 (Testing Decisions): two real connections, one held
  * at the lock both take, each row in both orders. The racer named first goes
- * first. The row of a Church deleted whole (W8) is ticket 6's.
+ * first. The Platform Operator's deletion of a Church whose only member is
+ * its Owner (W8) has its own row.
  */
 
 const NOW = parseInstant({ value: '2026-11-15T12:00:00Z' });
@@ -929,5 +933,114 @@ describe('another session of theirs declines an invitation', () => {
       reason: 'INVITATION_UNAVAILABLE',
     });
     expect(await addressedTo(marta.id)).toEqual([]);
+  });
+});
+
+describe('someone accepts an admin invitation while the operator deletes the Church’s only member (W8)', () => {
+  /** Owner Otília is Igreja Alfa's only member; she invited Ana as an Admin, who has read the offer. */
+  async function invitedAdmin() {
+    const owner = await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const ana = await signedInPerson({ name: 'Ana Lima' });
+    const invitationId = randomUUID();
+    await buildChurchInvitation({
+      db,
+      id: invitationId,
+      churchId: CHURCH_A,
+      email: ana.email,
+      accessLevel: 'admin',
+      inviterId: owner.id,
+      createdAt: new Date('2026-11-14T12:00:00Z'),
+      // Better Auth reads the wall clock, not the test clock.
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    });
+    const headers = { cookie: ana.cookie, origin: env.CORS_ORIGIN };
+    const review = await server.app.inject({
+      method: 'GET',
+      url: `/api/v1/redemption/church/${invitationId}/review`,
+      headers,
+    });
+    expect(review.json()).toMatchObject({ kind: 'redeemable' });
+    const { reviewToken } = review.json();
+    const accept = () =>
+      server.app.inject({
+        method: 'POST',
+        url: `/api/v1/redemption/church/${invitationId}/accept`,
+        headers,
+        payload: { idempotencyKey: randomUUID(), reviewToken },
+      });
+    // The operator confirmed Igreja Alfa from the preview, when Otília was alone in it.
+    const operatorDeletes = () =>
+      server.root.operatorAccountDeletion.deleteAccountByOperator({
+        userId: UserId.from(owner.id),
+        deletedChurchIds: [ChurchId.from(CHURCH_A)],
+      });
+    return { owner, ana, accept, operatorDeletes };
+  }
+
+  async function churchExists(churchId: string): Promise<boolean> {
+    const rows = await db
+      .select({ id: church.id })
+      .from(church)
+      .where(eq(church.id, churchId));
+    return rows.length > 0;
+  }
+
+  it('accepted first: the Church has another member, and the deletion is refused', async () => {
+    const { owner, ana, accept, operatorDeletes } = await invitedAdmin();
+
+    const [accepted, deleted] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [accept, operatorDeletes],
+    })) as [Reply, unknown];
+
+    expect(accepted.json()).toMatchObject({ kind: 'full-success' });
+    expect(deleted).toEqual({
+      kind: 'refused',
+      refusals: [
+        {
+          module: 'core',
+          reason: 'church-owner',
+          churchId: CHURCH_A,
+          churchName: 'Igreja Alfa',
+        },
+        {
+          module: 'core',
+          reason: 'not-sole-member',
+          churchId: CHURCH_A,
+          churchName: 'Igreja Alfa',
+        },
+      ],
+    });
+    expect(await churchExists(CHURCH_A)).toBe(true);
+    expect(await membersOf(CHURCH_A)).toEqual([owner.id, ana.id].sort());
+    expect(await ownersOf(CHURCH_A)).toEqual([owner.id]);
+    expect(await userExists(owner.id)).toBe(true);
+  });
+
+  it('deleted first: the Church is gone, and the invitation is unavailable', async () => {
+    const { owner, ana, accept, operatorDeletes } = await invitedAdmin();
+
+    const [deleted, accepted] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [operatorDeletes, accept],
+    })) as [unknown, Reply];
+
+    expect(deleted).toEqual({
+      kind: 'deleted',
+      deletedChurchIds: [CHURCH_A],
+      logoRemovalFailures: [],
+    });
+    expect(accepted.statusCode, accepted.body).toBe(200);
+    expect(accepted.json()).toEqual({
+      kind: 'terminal-failure',
+      reason: 'INVITATION_UNAVAILABLE',
+    });
+    expect(await churchExists(CHURCH_A)).toBe(false);
+    expect(await membersOf(CHURCH_A)).toEqual([]);
+    expect(await userExists(owner.id)).toBe(false);
+    expect(await userExists(ana.id)).toBe(true);
   });
 });

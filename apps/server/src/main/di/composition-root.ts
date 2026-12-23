@@ -14,7 +14,10 @@ import { buildServerConfig } from './server-config';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
+import { ClearExpiredLogNamesJob } from '@/modules/core/application/clear-expired-log-names-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
+import { DrizzleExpiredLogNameRepository } from '@/modules/core/infrastructure/repositories/drizzle-expired-log-name.repository';
+import { DrizzleSchedulingExpiredLogNameRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-expired-log-name.repository';
 
 export type { CompositionRootDependencies } from './dependencies.types';
 
@@ -91,6 +94,13 @@ export function createCompositionRoot(
       unitOfWork,
       policy: config.billing,
     }),
+    new ClearExpiredLogNamesJob({
+      logs: [
+        new DrizzleExpiredLogNameRepository({ db: database }),
+        new DrizzleSchedulingExpiredLogNameRepository({ db: database }),
+      ],
+      policy: config.logNames,
+    }),
   ];
   const { pollIntervalMs, runLimitMs, backoffCapMinutes, reportAfterFailures } =
     config.timedWork;
@@ -113,6 +123,7 @@ export function createCompositionRoot(
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
     sessionGateway: services.sessionGateway,
+    operatorAccountDeletion: managers.accountDeletionManager,
     locale: {
       localeCookieName: config.localeCookieName,
       defaultLocale: config.defaultLocale,

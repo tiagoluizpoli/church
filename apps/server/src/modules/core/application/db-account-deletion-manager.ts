@@ -1,8 +1,14 @@
 import type { AppConfig } from '@church/app-config';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import { fromDate, nowAsDate } from '@lunalabs/time';
+import type { ChurchId } from '../domain/branded-ids/church-id';
+import { churchLogoPrefix } from '../domain/church-logo';
 import type {
   AccountDeletionAttemptInput,
+  AccountDeletionAttemptOutcome,
   AccountDeletionConsequences,
+  AccountDeletionRunInput,
+  AccountDeletionRunOutcome,
   AfterDeletionInput,
   DbAccountDeletionManagerDependencies,
   DeleteAccountInput,
@@ -11,6 +17,10 @@ import type {
   IAccountDeletionManager,
   NamedAccountDeletionRefusal,
   NameRefusalsInput,
+  OperatorAccountDeletionPreview,
+  OperatorDeleteAccountInput,
+  OperatorDeleteAccountOutcome,
+  RemoveChurchFilesInput,
 } from '../domain/contracts/application/account-deletion-manager';
 import type {
   AccountDeletionChurchPart,
@@ -18,7 +28,10 @@ import type {
   IAccountDeletionShare,
 } from '../domain/contracts/application/account-deletion-share';
 import type { IOwnershipTransferManager } from '../domain/contracts/application/ownership-transfer-manager';
-import type { AccountDeletionRepository } from '../domain/contracts/infrastructure/account-deletion.repository';
+import type {
+  AccountDeletionChurchName,
+  AccountDeletionRepository,
+} from '../domain/contracts/infrastructure/account-deletion.repository';
 import type { AccountDeletionLog } from '../domain/contracts/infrastructure/account-deletion-log';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
 import type {
@@ -26,6 +39,11 @@ import type {
   EmailSender,
 } from '../domain/contracts/infrastructure/email-sender';
 import type { RedemptionIdentityGateway } from '../domain/contracts/infrastructure/redemption-identity-gateway';
+import {
+  decideWholeChurches,
+  isSoleMemberRefusal,
+  soleMemberChurchIds,
+} from '../domain/services/account-deletion/whole-churches';
 import { recipientLocale } from '../domain/services/notifications/recipient-locale';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -52,6 +70,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
   >;
   private readonly emailSender: Pick<EmailSender, 'send'>;
   private readonly deletionLog: AccountDeletionLog;
+  private readonly objectStorage: Pick<ObjectStorage, 'list' | 'delete'>;
   private readonly privacyEmail: string;
   private readonly defaultLocale: AppConfig['defaultLocale'];
 
@@ -64,6 +83,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     identityGateway,
     emailSender,
     deletionLog,
+    objectStorage,
     config,
   }: DbAccountDeletionManagerDependencies) {
     this.unitOfWork = unitOfWork;
@@ -74,6 +94,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     this.identityGateway = identityGateway;
     this.emailSender = emailSender;
     this.deletionLog = deletionLog;
+    this.objectStorage = objectStorage;
     this.privacyEmail = config.privacyEmail;
     this.defaultLocale = config.defaultLocale;
   }
@@ -111,6 +132,24 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     };
   }
 
+  async describeForOperator(
+    input: DescribeAccountDeletionInput,
+  ): Promise<OperatorAccountDeletionPreview> {
+    const { refusals, churches } = await this.describe(input);
+    const deletedChurchIds = soleMemberChurchIds({ refusals });
+    const deleted = ({ churchId }: AccountDeletionChurchName) =>
+      deletedChurchIds.includes(churchId);
+    return {
+      refusals: refusals.filter((refusal) => !isSoleMemberRefusal(refusal)),
+      deletedChurches: churches
+        .map(({ churchId, churchName }) => ({ churchId, name: churchName }))
+        .filter(deleted),
+      churches: churches.filter(
+        (church) => !deletedChurchIds.includes(church.churchId),
+      ),
+    };
+  }
+
   async deleteAccount({
     userId,
     password,
@@ -125,32 +164,74 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     });
     if (!valid) return { kind: 'password-mismatch' };
 
+    const outcome = await this.run({
+      by: 'person',
+      userId,
+      name: account.name,
+      at: now,
+    });
+    if (outcome.kind !== 'deleted') return outcome;
+    await this.afterDeletion({
+      userId,
+      email: account.email,
+      at: now,
+      by: 'person',
+      deletedChurchIds: [],
+    });
+    return { kind: 'deleted' };
+  }
+
+  async deleteAccountByOperator({
+    userId,
+    deletedChurchIds,
+    now = nowAsDate(),
+  }: OperatorDeleteAccountInput): Promise<OperatorDeleteAccountOutcome> {
+    const account = await this.repository.findAccount({ userId });
+    if (!account) return { kind: 'gone' };
+    // No password: the Platform Operator answers a request that came by email.
+    const outcome = await this.run({
+      by: 'operator',
+      deletedChurchIds,
+      userId,
+      name: account.name,
+      at: now,
+    });
+    if (outcome.kind !== 'deleted') return outcome;
+    await this.afterDeletion({
+      userId,
+      email: account.email,
+      at: now,
+      by: 'operator',
+      deletedChurchIds: outcome.deletedChurchIds,
+    });
+    const logoRemovalFailures = await this.removeChurchFiles({
+      userId,
+      deletedChurchIds: outcome.deletedChurchIds,
+    });
+    return {
+      kind: 'deleted',
+      deletedChurchIds: outcome.deletedChurchIds,
+      logoRemovalFailures,
+    };
+  }
+
+  /** Step 5's start over, at most `MAX_TRIES` times. */
+  private async run(
+    input: AccountDeletionRunInput,
+  ): Promise<AccountDeletionRunOutcome> {
     const correlationId = crypto.randomUUID();
     for (let attempt = 0; attempt < MAX_TRIES; attempt++) {
-      const outcome = await this.attempt({
-        userId,
-        name: account.name,
-        at: now,
-        correlationId,
-      });
-      if (outcome === 'churches-changed') continue;
-      if (outcome.kind === 'deleted') {
-        await this.afterDeletion({ userId, email: account.email, at: now });
-      }
-      return outcome;
+      const outcome = await this.attempt({ ...input, correlationId });
+      if (outcome.kind !== 'churches-changed') return outcome;
     }
     return { kind: 'try-again' };
   }
 
   /** Steps 2 to 10 in one transaction; nothing is written before the re-read and the refusals. */
-  private attempt({
-    userId,
-    name,
-    at,
-    correlationId,
-  }: AccountDeletionAttemptInput): Promise<
-    DeleteAccountOutcome | 'churches-changed'
-  > {
+  private attempt(
+    input: AccountDeletionAttemptInput,
+  ): Promise<AccountDeletionAttemptOutcome> {
+    const { userId, name, at, correlationId } = input;
     return this.unitOfWork.run(async (tx) => {
       const churchIds = await this.repository.listChurches({ userId, tx });
       for (const churchId of churchIds) {
@@ -164,13 +245,20 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       }
       const again = await this.repository.listChurches({ userId, tx });
       if (again.some((churchId) => !churchIds.includes(churchId))) {
-        return 'churches-changed';
+        return { kind: 'churches-changed' };
       }
 
-      const refusals: AccountDeletionRefusal[] = [];
+      const asked: AccountDeletionRefusal[] = [];
       for (const share of this.shares) {
-        refusals.push(...(await share.refuse({ userId, churchIds, tx })));
+        asked.push(...(await share.refuse({ userId, churchIds, tx })));
       }
+      // W8, decided here under the Church locks: only the operator deletes a
+      // sole member's Church, and only the ones it confirmed.
+      const { refusals, deletedChurchIds } = decideWholeChurches({
+        refusals: asked,
+        confirmedChurchIds:
+          input.by === 'operator' ? input.deletedChurchIds : [],
+      });
       if (refusals.length > 0) {
         return {
           kind: 'refused',
@@ -178,7 +266,19 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
         };
       }
 
-      for (const churchId of churchIds) {
+      for (const churchId of deletedChurchIds) {
+        // TODO(#1551): ask Billing first, in this transaction and before the
+        // Church row goes, so the Church's Bills stay (owner, item 23):
+        // IChurchDeletionBilling.beforeChurchDeleted({ churchId, tx }).
+        for (const share of this.shares) {
+          await share.deleteChurch?.({ churchId, tx });
+        }
+        await this.repository.deleteChurch({ churchId, tx });
+      }
+      const kept = churchIds.filter(
+        (churchId) => !deletedChurchIds.includes(churchId),
+      );
+      for (const churchId of kept) {
         await this.ownershipTransferManager.cancelForDepartedReceiver({
           churchId,
           userId,
@@ -189,7 +289,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       for (const share of this.shares) {
         await share.delete({
           userId,
-          churchIds,
+          churchIds: kept,
           name,
           at: instant,
           correlationId,
@@ -198,7 +298,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       }
       const ownerless = await this.repository.listChurchesWithoutOwner({
         userId,
-        churchIds,
+        churchIds: kept,
         tx,
       });
       if (ownerless.length > 0) {
@@ -208,7 +308,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
         );
       }
       await this.repository.deleteUser({ userId, tx });
-      return { kind: 'deleted' };
+      return { kind: 'deleted', deletedChurchIds };
     });
   }
 
@@ -233,12 +333,14 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     userId,
     email,
     at,
+    by,
+    deletedChurchIds,
   }: AfterDeletionInput): Promise<void> {
     this.deletionLog.recordDeletion({
       userId,
       deletedAt: fromDate({ date: at }),
-      by: 'person',
-      deletedChurchIds: [],
+      by,
+      deletedChurchIds,
     });
     const locale = recipientLocale({
       recipient: { email },
@@ -257,5 +359,33 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
         errorName: error instanceof Error ? error.name : 'Error',
       });
     }
+  }
+
+  /**
+   * After the commit: every logo file of each Church deleted whole, replaced
+   * ones too. Storage isn't in the transaction, so a failure is reported, the
+   * deletion stands, and the runbook removes what is left.
+   */
+  private async removeChurchFiles({
+    userId,
+    deletedChurchIds,
+  }: RemoveChurchFilesInput): Promise<ChurchId[]> {
+    const failures: ChurchId[] = [];
+    for (const churchId of deletedChurchIds) {
+      try {
+        const prefix = churchLogoPrefix({ churchId });
+        for (const key of await this.objectStorage.list({ prefix })) {
+          await this.objectStorage.delete({ key });
+        }
+      } catch (error) {
+        failures.push(churchId);
+        this.deletionLog.recordLogoRemovalFailure({
+          userId,
+          churchId,
+          errorName: error instanceof Error ? error.name : 'Error',
+        });
+      }
+    }
+    return failures;
   }
 }

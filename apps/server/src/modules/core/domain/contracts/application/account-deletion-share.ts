@@ -40,14 +40,21 @@ export interface DeleteAccountShareInput extends AccountDeletionSubject {
   tx: TransactionContext;
 }
 
+export interface DeleteWholeChurchShareInput {
+  /** A Church deleted whole with the account (W8), its row not yet gone. */
+  churchId: ChurchId;
+  tx: TransactionContext;
+}
+
 /** Why the account can't be deleted now. Nothing is changed. */
 export interface AccountDeletionRefusal {
   /** The Module that refuses. */
   module: string;
   /**
    * Its reason. Core's: `church-owner`, `sole-member-owner` (the Owner is the
-   * Church's only member, which only the operator command may delete whole)
-   * and `platform-operator`.
+   * Church's only member, which only the operator command may delete whole),
+   * `platform-operator`, and `not-sole-member` (a Church the operator named
+   * to delete whole that has another member by then).
    */
   reason: string;
   /** The Church it is about; null for the platform's own. */
@@ -84,6 +91,12 @@ export interface IAccountDeletionShare {
   ): Promise<AccountDeletionChurchPart[]>;
   /** Its share of the deletion, in the one transaction; a throw undoes it all. */
   delete(input: DeleteAccountShareInput): Promise<void>;
+  /**
+   * W8: what of a Church deleted whole must go before its row, which the
+   * cascade from the Church cannot take. Under the share's locks, in the one
+   * transaction. Absent: the cascade takes all of it.
+   */
+  deleteChurch?(input: DeleteWholeChurchShareInput): Promise<void>;
 }
 
 /** What Core's and the Notifications share are built from. */

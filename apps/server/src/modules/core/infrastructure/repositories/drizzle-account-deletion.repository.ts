@@ -12,6 +12,7 @@ import {
   outboxMessage,
   ownershipTransfer,
   securityLog,
+  session,
   user,
   verification,
   volunteer,
@@ -41,6 +42,7 @@ import type {
   AccountDeletionUserInput,
   AccountDeletionUserTxInput,
   DeletedAccount,
+  DeleteWholeChurchInput,
   EraseCoreShareInput,
   OwnedChurch,
 } from '../../domain/contracts/infrastructure/account-deletion.repository';
@@ -448,6 +450,18 @@ export class DrizzleAccountDeletionRepository
       )
       .orderBy(asc(church.id));
     return rows.map((row) => ChurchId.from(row.id));
+  }
+
+  async deleteChurch({ churchId, tx }: DeleteWholeChurchInput): Promise<void> {
+    const db = getClient({ db: this.db, tx });
+    // A session names its active Church without a foreign key.
+    await db
+      .update(session)
+      .set({ activeOrganizationId: null })
+      .where(eq(session.activeOrganizationId, churchId));
+    // The organization, not the Church row: the Church row, the members and
+    // the invitations all cascade from it.
+    await db.delete(organization).where(eq(organization.id, churchId));
   }
 
   async deleteUser({ userId, tx }: AccountDeletionUserTxInput): Promise<void> {

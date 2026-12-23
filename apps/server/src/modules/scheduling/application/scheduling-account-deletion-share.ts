@@ -9,6 +9,7 @@ import type {
   AccountDeletionChurchPart,
   AccountDeletionRefusal,
   DeleteAccountShareInput,
+  DeleteWholeChurchShareInput,
   DescribeAccountDeletionShareInput,
   IAccountDeletionShare,
   LockAccountDeletionShareInput,
@@ -139,5 +140,13 @@ export class SchedulingAccountDeletionShare implements IAccountDeletionShare {
       at,
       tx,
     });
+  }
+
+  /** W8: the Church's Assignments, before the cascade takes their Volunteers. */
+  async deleteChurch({
+    churchId,
+    tx,
+  }: DeleteWholeChurchShareInput): Promise<void> {
+    await this.repository.deleteChurchAssignments({ churchId, tx });
   }
 }

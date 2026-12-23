@@ -746,6 +746,7 @@ export function buildManagers({
       identityGateway: redemptionIdentityGateway,
       emailSender,
       deletionLog: new ConsoleAccountDeletionLog(),
+      objectStorage,
       config,
     });
   const switchableModules = SWITCHABLE_MODULES;

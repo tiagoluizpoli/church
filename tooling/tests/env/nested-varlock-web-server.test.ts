@@ -72,6 +72,7 @@ describe('the E2E web server under an enclosing server-schema Varlock run', () =
         encoding: 'utf8',
         env: {
           PATH: process.env.PATH,
+          DO_NOT_TRACK: '1',
           HOME: process.env.HOME,
           ...CI_ENVIRONMENT,
         },

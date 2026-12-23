@@ -44,6 +44,9 @@ const billingKinds = [
   'billing.member-range-crossed',
   'billing.price-change',
   'billing.terms-version',
+  'billing.pix-automatic-unavailable',
+  'billing.payment-method-stopped',
+  'billing.payment-method-on-file',
 ];
 
 describe('email templates', () => {

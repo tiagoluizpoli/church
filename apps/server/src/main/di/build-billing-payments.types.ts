@@ -9,6 +9,7 @@ import type { IBillPaymentReader } from '@/modules/billing/domain/contracts/appl
 import type { LogError } from '@/modules/billing/domain/contracts/application/charge-failure-line';
 import type { IPaymentApplier } from '@/modules/billing/domain/contracts/application/payment-applier';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
+import type { IPixAutomaticManager } from '@/modules/billing/domain/contracts/application/pix-automatic-manager';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 
@@ -20,6 +21,7 @@ export interface BuildBillingPaymentsInput {
     Repositories,
     | 'chargeRepository'
     | 'paymentHintRepository'
+    | 'pixAutomaticRepository'
     | 'providerCleanUpRepository'
     | 'billNoticeRepository'
     | 'billingAudienceRepository'
@@ -27,7 +29,7 @@ export interface BuildBillingPaymentsInput {
     | 'unitOfWork'
   >;
   services: Pick<Services, 'errorReporter' | 'objectStorage'>;
-  /** Billing's enqueue, for the money-event Notifications. */
+  /** Billing's enqueue, for the money-event Notifications and Pix Automático's. */
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   /** The charging jobs' line for each Bill that fails. */
   logError: LogError;
@@ -39,10 +41,16 @@ export interface BillingPayments {
   moneyNotices: IBillMoneyNotices;
   paymentApplier: IPaymentApplier;
   billCharger: IBillCharger;
+  /** `startPixAutomatic`, `cancelPixAutomatic`. */
+  pixAutomaticManager: IPixAutomaticManager;
   /** `getBillPayment`. */
   billPaymentReader: IBillPaymentReader;
   /** The webhook route and the operator's `simulate-payment`. */
   paymentHintRecorder: IPaymentHintRecorder;
-  /** `billing.create-charges`, `.process-payment-events`, `.reconcile-payments`, `.clean-provider`, `.notify-bills-issued`. */
+  /**
+   * `billing.create-charges`, `.process-payment-events`,
+   * `.reconcile-payments`, `.check-pix-automatic`, `.clean-provider`,
+   * `.notify-bills-issued`.
+   */
   jobs: TimedJob[];
 }

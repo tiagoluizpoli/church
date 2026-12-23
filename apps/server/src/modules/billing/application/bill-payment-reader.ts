@@ -23,6 +23,8 @@ const NOT_PAYABLE: BillPaymentOutcome = { kind: 'not-payable' };
  * The provider gives the boleto's last day; the Pix QR lasts as long (12
  * months after the due day), so once that day has passed the charge is
  * replaced by a new one due today, under the one-payable-charge rule (Q10).
+ * A Pix-only charge has no boleto and is never replaced here: opening Pagar
+ * agora must not switch this month's Pix Automático payment off.
  */
 export class BillPaymentReader implements IBillPaymentReader {
   private readonly paymentProvider: PaymentProvider;
@@ -55,8 +57,11 @@ export class BillPaymentReader implements IBillPaymentReader {
     let instructions = await this.instructionsOf(charge);
     if (!instructions) return NOT_PAYABLE;
     const day = today({ instant: now(), timeZone: bill.timeZone });
-    const { validUntil } = instructions.boleto;
-    if (compareCalendarDays({ left: validUntil, right: day }) < 0) {
+    const validUntil = instructions.boleto?.validUntil ?? null;
+    const isPastValidity =
+      validUntil !== null &&
+      compareCalendarDays({ left: validUntil, right: day }) < 0;
+    if (isPastValidity) {
       const replaced = await this.billCharger.replaceCharge({ charge });
       if (replaced === 'not-payable') return NOT_PAYABLE;
       charge = await repository.findPayableCharge({ billId });

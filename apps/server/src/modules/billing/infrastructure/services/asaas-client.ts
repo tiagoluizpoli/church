@@ -9,6 +9,10 @@ import {
   asaasNotificationSchema,
   asaasPaymentListSchema,
   asaasPaymentSchema,
+  asaasPixAutomaticAuthorizationListSchema,
+  asaasPixAutomaticAuthorizationSchema,
+  asaasPixAutomaticInstructionListSchema,
+  asaasPixAutomaticInstructionSchema,
   asaasPixQrCodeSchema,
   asaasWebhookSchema,
 } from './asaas-client.schemas';
@@ -17,6 +21,7 @@ import type {
   AsaasClientInput,
   AsaasCreateCustomerInput,
   AsaasCreatePaymentInput,
+  AsaasCreatePixAutomaticAuthorizationInput,
   AsaasCreateWebhookInput,
   AsaasCustomer,
   AsaasCustomerList,
@@ -26,15 +31,23 @@ import type {
   AsaasListCustomersInput,
   AsaasListNotificationsInput,
   AsaasListPaymentsInput,
+  AsaasListPixAutomaticAuthorizationsInput,
+  AsaasListPixAutomaticInstructionsInput,
   AsaasNotification,
   AsaasNotificationList,
   AsaasPayment,
   AsaasPaymentList,
+  AsaasPixAutomaticAuthorization,
+  AsaasPixAutomaticAuthorizationList,
+  AsaasPixAutomaticInstruction,
+  AsaasPixAutomaticInstructionList,
   AsaasPixQrCode,
   AsaasReplyTextInput,
   AsaasRequestInput,
+  AsaasRetryPixAutomaticInstructionInput,
   AsaasUpdateCustomerInput,
   AsaasUpdateNotificationInput,
+  AsaasUpdatePaymentInput,
   AsaasWebhook,
 } from './asaas-client.types';
 import { AsaasRequestError } from './asaas-request-error';
@@ -194,13 +207,22 @@ export class AsaasClient implements AsaasApi {
   async listPayments({
     externalReference,
     status,
+    customer,
+    billingType,
     offset,
     limit,
   }: AsaasListPaymentsInput): Promise<AsaasPaymentList> {
     return await this.send({
       method: 'GET',
       path: '/payments',
-      query: { externalReference, status, offset, limit },
+      query: {
+        externalReference,
+        status,
+        customer,
+        billingType,
+        offset,
+        limit,
+      },
       schema: asaasPaymentListSchema,
     });
   }
@@ -243,6 +265,98 @@ export class AsaasClient implements AsaasApi {
       path: '/webhooks',
       body,
       schema: asaasWebhookSchema,
+    });
+  }
+
+  /** https://docs.asaas.com/reference/atualizar-cobranca-existente */
+  async updatePayment({
+    id,
+    body,
+  }: AsaasUpdatePaymentInput): Promise<AsaasPayment> {
+    return await this.send({
+      method: 'PUT',
+      path: `/payments/${encodeURIComponent(id)}`,
+      body,
+      schema: asaasPaymentSchema,
+    });
+  }
+
+  /**
+   * https://docs.asaas.com/reference/criar-uma-autorizacao-pix-automatico.
+   * No idempotency header here either: a retry looks the authorization up
+   * by its `contractId` first.
+   */
+  async createPixAutomaticAuthorization({
+    body,
+  }: AsaasCreatePixAutomaticAuthorizationInput): Promise<AsaasPixAutomaticAuthorization> {
+    return await this.send({
+      method: 'POST',
+      path: '/pix/automatic/authorizations',
+      body,
+      schema: asaasPixAutomaticAuthorizationSchema,
+    });
+  }
+
+  /** https://docs.asaas.com/reference/recuperar-uma-unica-autorizacao-pix-automatico */
+  async getPixAutomaticAuthorization({
+    id,
+  }: AsaasIdInput): Promise<AsaasPixAutomaticAuthorization | null> {
+    return await this.read({
+      method: 'GET',
+      path: `/pix/automatic/authorizations/${encodeURIComponent(id)}`,
+      schema: asaasPixAutomaticAuthorizationSchema,
+    });
+  }
+
+  /** https://docs.asaas.com/reference/listar-autorizacoes-pix-automatico */
+  async listPixAutomaticAuthorizations({
+    customerId,
+    offset,
+    limit,
+  }: AsaasListPixAutomaticAuthorizationsInput): Promise<AsaasPixAutomaticAuthorizationList> {
+    return await this.send({
+      method: 'GET',
+      path: '/pix/automatic/authorizations',
+      query: { customerId, offset, limit },
+      schema: asaasPixAutomaticAuthorizationListSchema,
+    });
+  }
+
+  /** https://docs.asaas.com/reference/cancelar-uma-autorizacao-pix-automatico */
+  async cancelPixAutomaticAuthorization({
+    id,
+  }: AsaasIdInput): Promise<AsaasPixAutomaticAuthorization> {
+    return await this.send({
+      method: 'DELETE',
+      path: `/pix/automatic/authorizations/${encodeURIComponent(id)}`,
+      schema: asaasPixAutomaticAuthorizationSchema,
+    });
+  }
+
+  /** https://docs.asaas.com/reference/listar-instrucoes-de-pagamento-pix-automatico */
+  async listPixAutomaticInstructions({
+    paymentId,
+    offset,
+    limit,
+  }: AsaasListPixAutomaticInstructionsInput): Promise<AsaasPixAutomaticInstructionList> {
+    return await this.send({
+      method: 'GET',
+      path: '/pix/automatic/paymentInstructions',
+      query: { paymentId, offset, limit },
+      schema: asaasPixAutomaticInstructionListSchema,
+    });
+  }
+
+  /** https://docs.asaas.com/reference/criar-retentativa-de-instrucao-de-pagamento-pix-automatico */
+  async retryPixAutomaticInstruction({
+    id,
+    body,
+  }: AsaasRetryPixAutomaticInstructionInput): Promise<AsaasPixAutomaticInstruction> {
+    return await this.send({
+      method: 'POST',
+      path: `/pix/automatic/paymentInstructions/${encodeURIComponent(id)}/retries`,
+      body,
+      schema: asaasPixAutomaticInstructionSchema,
     });
   }
 

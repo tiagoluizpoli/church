@@ -1,5 +1,12 @@
-import type { AsaasApi, AsaasPayment, AsaasRefund } from './asaas-client.types';
 import type {
+  AsaasApi,
+  AsaasPayment,
+  AsaasPixAutomaticAuthorization,
+  AsaasPixAutomaticInstruction,
+  AsaasRefund,
+} from './asaas-client.types';
+import type {
+  ProviderAuthorizationId,
   ProviderChargeState,
   ProviderChargeStatus,
   ProviderCustomerReference,
@@ -63,4 +70,29 @@ export interface AsaasMessageInput {
 
 export interface AsaasChurchInput {
   churchId: ChurchId;
+}
+
+export interface AsaasContractInput {
+  customer: ProviderCustomerReference;
+  contractId: string;
+}
+
+export interface AsaasAuthorizationInput {
+  authorizationId: ProviderAuthorizationId;
+  customer: ProviderCustomerReference;
+}
+
+export interface AsaasAuthorizationReplyInput {
+  authorization: AsaasPixAutomaticAuthorization;
+}
+
+export interface AsaasInstructionInput {
+  instruction: AsaasPixAutomaticInstruction;
+}
+
+export interface AsaasFirstPaymentInput {
+  customer: ProviderCustomerReference;
+  /** The Bill's id. */
+  reference: string;
+  amountCents: number;
 }

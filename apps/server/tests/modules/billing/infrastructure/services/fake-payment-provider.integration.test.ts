@@ -54,6 +54,20 @@ describePaymentProviderContract({
     },
     forgedWebhook: () => ({ headers: {}, body: { eventId: randomUUID() } }),
     today: providerToday,
+    scheduleInstruction: async (input) => {
+      await fake.scheduleInstruction(input);
+    },
+    refuseAttempt: async (input) => {
+      await fake.refuseAttempt(input);
+    },
+    revokeAuthorization: async (input) => {
+      await fake.revokeAuthorization(input);
+    },
+    latestAuthorizationWebhook: async (input) => {
+      const latest = (await fake.listAuthorizationEvents(input)).at(-1);
+      if (!latest) throw new Error('the fake emitted no authorization event');
+      return { headers: {}, body: { eventId: latest.eventId } };
+    },
   },
 });
 
@@ -121,7 +135,9 @@ describe('the fake payment provider', () => {
       amountCents: 1234,
     });
     const { boleto } = await configured.getPaymentInstructions({ chargeId });
-    expect(boleto.validUntil).toBe(addCalendarDays({ day: DUE_DAY, days: 30 }));
+    expect(boleto?.validUntil).toBe(
+      addCalendarDays({ day: DUE_DAY, days: 30 }),
+    );
   });
 
   it('keeps a declined charge payable and tells of the decline', async () => {

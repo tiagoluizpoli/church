@@ -131,6 +131,8 @@ describe('POST /webhooks/payments/asaas, the store failing', () => {
         throw new Error('The database is down.');
       },
       findChurchOfCharge: (input) => stored.findChurchOfCharge(input),
+      findChurchOfAuthorization: (input) =>
+        stored.findChurchOfAuthorization(input),
       listUnprocessed: (input) => stored.listUnprocessed(input),
       markProcessed: (input) => stored.markProcessed(input),
     };

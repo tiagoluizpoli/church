@@ -61,6 +61,13 @@ export interface LockedBill {
   status: BillStatus;
 }
 
+/**
+ * Ordinary: the payer chooses Pix, boleto or card. Pix Automático: settled
+ * by the payer's bank through the Church's authorization (spec #1551
+ * section 8).
+ */
+export type ChargeKind = 'ordinary' | 'pix-automatic';
+
 /** A charge as we keep it. */
 export interface StoredCharge {
   id: string;
@@ -68,6 +75,9 @@ export interface StoredCharge {
   provider: PaymentProviderName;
   /** The provider's id for the charge. */
   reference: string;
+  kind: ChargeKind;
+  /** Our id of the authorization a Pix Automático charge goes through. */
+  authorizationId: string | null;
   state: ProviderChargeStatus;
 }
 
@@ -77,6 +87,10 @@ export interface SaveChargeInput {
   reference: string;
   state: ProviderChargeStatus;
   createdAt: Instant;
+  /** Ordinary when omitted. */
+  kind?: ChargeKind;
+  /** Our id of the authorization, for a Pix Automático charge. */
+  authorizationId?: string;
   tx: TransactionContext;
 }
 

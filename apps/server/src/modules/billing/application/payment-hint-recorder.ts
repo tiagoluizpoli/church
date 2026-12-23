@@ -12,9 +12,9 @@ import type {
 
 /**
  * Stores a webhook's hint once it is authentic (spec #1551 section 7): the
- * event id, its type and the charge to read again, never the payload. The
- * webhook route and the operator's `simulate-payment` both go through it;
- * `billing.process-payment-events` applies it.
+ * event id, its type and the charge or authorization to read again, never
+ * the payload. The webhook route and the operator's `simulate-payment` both
+ * go through it; `billing.process-payment-events` applies it.
  */
 export class PaymentHintRecorder implements IPaymentHintRecorder {
   private readonly paymentProvider: Pick<
@@ -44,7 +44,10 @@ export class PaymentHintRecorder implements IPaymentHintRecorder {
             provider,
             reference: target.chargeId,
           })
-        : null;
+        : await repository.findChurchOfAuthorization({
+            provider,
+            reference: target.authorizationId,
+          });
     const stored = await repository.store({
       provider,
       hint,

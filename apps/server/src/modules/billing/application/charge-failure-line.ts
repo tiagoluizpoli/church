@@ -13,8 +13,9 @@ export function chargeFailureLine({
   chargeReference,
   error,
 }: ChargeFailureLineInput): string {
+  const church = churchId ? ` church=${churchId}` : '';
   const charge = chargeReference ? ` charge=${chargeReference}` : '';
-  return `[${job}] charging failed church=${churchId} bill=${billId}${charge} error=${errorNameOf(error)}`;
+  return `[${job}] charging failed${church} bill=${billId}${charge} error=${errorNameOf(error)}`;
 }
 
 /** As Timed work names it: drizzle leaves its errors named plain "Error". */

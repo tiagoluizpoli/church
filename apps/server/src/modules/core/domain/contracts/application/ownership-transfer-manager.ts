@@ -13,6 +13,7 @@ import type {
   ChurchRecipient,
   IChurchNotifications,
 } from './church-notifications';
+import type { IOwnershipTransferBilling } from './ownership-transfer-billing';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type {
   DueOwnershipTransfer,
@@ -125,6 +126,8 @@ export interface DbOwnershipTransferManagerDependencies {
   /** Queues the notices and the Owner's email in the change's own transaction. */
   notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   config: Pick<AppConfig, 'ownershipTransfer'>;
+  /** Billing's side of a completed transfer; absent with no payment provider. */
+  ownershipTransferBilling?: IOwnershipTransferBilling;
 }
 
 interface TellOwnershipTransferChangeInput {

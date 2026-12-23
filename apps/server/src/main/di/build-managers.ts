@@ -10,6 +10,7 @@ import { inboxKinds } from './notification-kinds';
 import { SWITCHABLE_MODULES } from './switchable-modules';
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
+import { BillingOwnershipTransfer } from '@/modules/billing/application/billing-ownership-transfer';
 import { BillingProfileManager } from '@/modules/billing/application/billing-profile-manager';
 import { BillingReader } from '@/modules/billing/application/billing-reader';
 import { NextBillPreviewer } from '@/modules/billing/application/next-bill-previewer';
@@ -142,6 +143,7 @@ export function buildManagers({
     billingAudienceRepository,
     termsRepository,
     billingProfileRepository,
+    pixAutomaticRepository,
     churchLegalDetailsRepository,
     billRepository,
     unitOfWork,
@@ -731,6 +733,16 @@ export function buildManagers({
       unitOfWork,
       notifications: coreNotifications,
       config,
+      // No provider, no authorization: nothing can be on file.
+      ...(paymentProvider
+        ? {
+            ownershipTransferBilling: new BillingOwnershipTransfer({
+              paymentProvider,
+              pixAutomaticRepository,
+              notifications: billingNotifications,
+            }),
+          }
+        : {}),
     });
   const churchModuleManager =
     overrides.churchModuleManager ??

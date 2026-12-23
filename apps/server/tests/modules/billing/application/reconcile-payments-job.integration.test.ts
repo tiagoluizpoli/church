@@ -15,6 +15,7 @@ import {
   buildPayments,
   chargesOf,
   historyOf,
+  PAYER_PROFILE,
   saveBillingProfile,
 } from '@/tests/test-support/payments';
 
@@ -52,6 +53,30 @@ describe('billing.reconcile-payments', () => {
       status: 'paid',
       paidOn: '2027-04-05',
     });
+  });
+
+  it('writes a line naming the Bill and the charge when reading a payable charge fails, and goes on', async () => {
+    const { billId, chargeId } = await chargedApril();
+    const lines: string[] = [];
+    // The provider's message echoes the payer: it must never reach the line.
+    steerable.steer('getCharge', async () => {
+      throw new Error(`Refused for ${PAYER_PROFILE.legalName}.`);
+    });
+    at('2027-04-06 03:00');
+    const job = buildPayments({
+      provider: steerable.provider,
+      errorReporter: reporter,
+      logError: (line) => lines.push(line),
+    }).jobs.find(({ name }) => name === 'billing.reconcile-payments');
+
+    await expect(job?.run()).rejects.toThrow('Refused for');
+
+    expect(
+      lines.filter((line) => line.startsWith('[billing.reconcile-payments]')),
+    ).toEqual([
+      `[billing.reconcile-payments] charging failed bill=${billId} charge=${chargeId} error=Error`,
+    ]);
+    expect(JSON.stringify(lines)).not.toContain(PAYER_PROFILE.legalName);
   });
 
   it('finds a charge our side lost, by the Bill’s reference, and applies it', async () => {

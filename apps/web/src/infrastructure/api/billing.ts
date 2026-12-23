@@ -11,7 +11,8 @@ import type {
   ListBills200,
   ListBillsParams,
   SaveBillingProfile200,
-  SaveBillingProfileBody
+  SaveBillingProfileBody,
+  StartPixAutomatic200
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -46,7 +47,7 @@ const listBills = (
       );
     }
   /**
- * The payment instructions of the Bill's payable charge: the Pix copy-and-paste code and QR image, the boleto's line, PDF and last day, and the card page when the provider has one, with the Bill's total in centavos. Once the boleto's last day has passed (the Pix QR lasts as long), the charge is cancelled at the provider and replaced by one due today, with no fine or interest. A Bill that isn't unpaid, or whose charge isn't created yet, is refused as `BILL_NOT_PAYABLE`. A Bill of another Church is not found. Only who may see the Church's bills: the Owner and Finance.
+ * The payment instructions of the Bill's payable charge: the Pix copy-and-paste code and QR image, the boleto's line, PDF and last day, and the card page when the provider has one, with the Bill's total in centavos. Once the boleto's last day has passed (the Pix QR lasts as long), the charge is cancelled at the provider and replaced by one due today, with no fine or interest. A Pix Automático charge is Pix only: `boleto` is null and the charge is never replaced here. A Bill that isn't unpaid, or whose charge isn't created yet, is refused as `BILL_NOT_PAYABLE`. A Bill of another Church is not found. Only who may see the Church's bills: the Owner and Finance.
  * @summary How to pay one of the Active Church's Bills
  */
 const getBillPayment = (
@@ -83,9 +84,35 @@ const saveBillingProfile = (
     },
       );
     }
-  return {getBilling,listBills,getBillPayment,getBillingProfile,saveBillingProfile}};
+  /**
+ * "Pagar e ativar": creates the Pix Automático authorization whose first payment is the Church's latest unpaid Bill, and answers its Pix QR code; paying it pays the Bill and activates the authorization, and each later Bill is then settled by the payer's bank on its due day. The Bill's ordinary charge is cancelled first, so it has one payable charge. Asked again while the authorization is pending, it answers the same QR code. Refused as `PIX_AUTOMATIC_OFF` while the deployment's setting is off, as `PIX_AUTOMATIC_ACTIVE` while an authorization is active, and as `BILL_NOT_PAYABLE` with no unpaid Bill to pay. Only who may change the Church's bills: the Owner and Finance.
+ * @summary Pay the current Bill and turn on Pix Automático
+ */
+const startPixAutomatic = (
+
+ ) => {
+      return apiClient<StartPixAutomatic200>(
+      {url: `/api/v1/billing/pix-automatic/`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * Cancels the Church's pending or active Pix Automático authorization at the provider; each Bill it was to settle gets an ordinary charge, paid by Pix or boleto. With none, it changes nothing. Refused as `PIX_AUTOMATIC_OFF` while the deployment's setting is off. Only who may change the Church's bills: the Owner and Finance.
+ * @summary Turn off Pix Automático
+ */
+const cancelPixAutomatic = (
+
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/billing/pix-automatic/`, method: 'DELETE'
+    },
+      );
+    }
+  return {getBilling,listBills,getBillPayment,getBillingProfile,saveBillingProfile,startPixAutomatic,cancelPixAutomatic}};
 export type GetBillingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBilling']>>>
 export type ListBillsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['listBills']>>>
 export type GetBillPaymentResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillPayment']>>>
 export type GetBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingProfile']>>>
 export type SaveBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['saveBillingProfile']>>>
+export type StartPixAutomaticResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['startPixAutomatic']>>>
+export type CancelPixAutomaticResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['cancelPixAutomatic']>>>

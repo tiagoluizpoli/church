@@ -277,4 +277,40 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
       },
       destination: () => BILLING,
     },
+    // Pix Automático's three open Faturamento, where the Bill is paid.
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    pix_automatic_unavailable: {
+      words: ({ data }) => ({
+        title: m.notification_pix_automatic_unavailable_title(),
+        summary: m.notification_pix_automatic_unavailable_body({
+          date: formatCalendarDay({
+            day: parseCalendarDay({ value: data.dueOn }),
+          }),
+        }),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    payment_method_stopped: {
+      words: ({ data }) => ({
+        title: m.notification_payment_method_stopped_title(),
+        summary: {
+          revoked: m.notification_payment_method_stopped_body_revoked,
+          expired: m.notification_payment_method_stopped_body_expired,
+          refused: m.notification_payment_method_stopped_body_refused,
+        }[data.reason](),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    payment_method_on_file: {
+      words: () => ({
+        title: m.notification_payment_method_on_file_title(),
+        summary: m.notification_payment_method_on_file_body(),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
   };

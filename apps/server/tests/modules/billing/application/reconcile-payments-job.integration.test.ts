@@ -30,6 +30,7 @@ const {
   billIdOf,
   chargedApril,
   deliver,
+  anomalies,
 } = chargesHarness();
 
 describe('billing.reconcile-payments', () => {
@@ -110,6 +111,89 @@ describe('billing.reconcile-payments', () => {
     });
   });
 
+  describe('a charge our side never kept, naming a Bill (#1551 final review S1)', () => {
+    const STRANGER = ChurchId.from('c0ffee00-0000-4000-8000-000000000003');
+
+    /** April's Bill issued, its charge made by `make` and its answer lost. */
+    async function lostCharge(
+      make: (input: Parameters<typeof fake.createCharge>[0]) => Promise<string>,
+    ): Promise<{ billId: string; lost: string }> {
+      await buildPaying();
+      at('2027-03-20 10:00');
+      await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+      let lost = '';
+      steerable.steer('createCharge', async (input) => {
+        lost = await make(input);
+        throw new Error('The answer was lost.');
+      });
+      await tick('2027-04-01 00:05');
+      await tick('2027-04-01 00:07');
+      steerable.release('createCharge');
+      return { billId: await billIdOf(APRIL), lost };
+    }
+
+    const reported = () =>
+      anomalies().map(({ anomaly, billId, chargeReference }) => ({
+        anomaly,
+        billId,
+        chargeReference,
+      }));
+
+    it('keeps nothing of one for another amount, and reports it', async () => {
+      const { billId, lost } = await lostCharge(async (input) => {
+        const made = await fake.createCharge({
+          ...input,
+          amountCents: input.amountCents - 100,
+        });
+        return made.chargeId;
+      });
+
+      await reconcile('2027-04-06 03:00');
+
+      expect(await chargesOf(billId)).toEqual([]);
+      expect(reported()).toEqual([
+        { anomaly: 'other-amount', billId, chargeReference: lost },
+      ]);
+    });
+
+    it('keeps nothing of one of another customer, and reports it', async () => {
+      const { billId, lost } = await lostCharge(async (input) => {
+        const { customer } = await fake.ensureCustomer({
+          churchId: STRANGER,
+          customer: null,
+          payer: { name: 'Igreja Vizinha', document: '11444777000161' },
+        });
+        const made = await fake.createCharge({ ...input, customer });
+        return made.chargeId;
+      });
+
+      await reconcile('2027-04-06 03:00');
+
+      expect(await chargesOf(billId)).toEqual([]);
+      expect(reported()).toEqual([
+        { anomaly: 'other-customer', billId, chargeReference: lost },
+      ]);
+    });
+
+    it('keeps nothing of one paid on a Bill whose Church was deleted, and reports it', async () => {
+      const { billId, lost } = await lostCharge(async (input) => {
+        const made = await fake.createCharge(input);
+        return made.chargeId;
+      });
+      await db.update(bill).set({ churchId: null }).where(eq(bill.id, billId));
+      at('2027-04-05 10:00');
+      await deliver((await fake.confirm({ chargeId: lost })).eventId);
+
+      await tick('2027-04-05 10:02');
+
+      expect(await chargesOf(billId)).toEqual([]);
+      expect(await billStateOf(billId)).toMatchObject({ status: 'unpaid' });
+      expect(reported()).toEqual([
+        { anomaly: 'church-gone', billId, chargeReference: lost },
+      ]);
+    });
+  });
+
   it('reopens a Bill whose refund webhook was lost, from the reversals of the last 180 days', async () => {
     const { billId, chargeId } = await chargedApril();
     at('2027-04-05 10:00');
@@ -180,6 +264,74 @@ describe('billing.reconcile-payments', () => {
       expect(await billStateOf(billId)).toMatchObject({
         status: 'paid',
         paidOn: '2028-04-11',
+      });
+    });
+
+    describe('a payment the provider took on a cancelled charge (#1551 final review S6)', () => {
+      /** April's charge renewed; the cancelled one's Pix QR is then paid anyway. */
+      async function paidAfterItsCancel() {
+        const { billId, chargeId: first } = await chargedApril();
+        at(EXPIRED);
+        expect((await pay(billId)).statusCode).toBe(200);
+        const [, renewed] = await chargesOf(billId);
+        const read = await fake.getCharge({ chargeId: first });
+        steerable.steer('getCharge', async ({ chargeId }) =>
+          chargeId === first && read
+            ? {
+                ...read,
+                state: {
+                  status: 'paid',
+                  paidOn: parseCalendarDay({ value: '2028-04-11' }),
+                },
+              }
+            : await fake.getCharge({ chargeId }),
+        );
+        return { billId, first, second: renewed?.reference ?? '' };
+      }
+
+      it('is learnt without its webhook, and the charge beside it cancelled', async () => {
+        const { billId, first, second } = await paidAfterItsCancel();
+
+        await reconcile('2028-04-12 03:00');
+
+        expect(await billStateOf(billId)).toMatchObject({
+          status: 'paid',
+          paidOn: '2028-04-11',
+        });
+        expect(await chargesOf(billId)).toEqual([
+          { reference: first, state: 'paid' },
+          { reference: second, state: 'cancelled' },
+        ]);
+        expect((await fake.getCharge({ chargeId: second }))?.state).toEqual({
+          status: 'cancelled',
+        });
+      });
+
+      it('cancels the charge beside it in the run that applies it, not a day later', async () => {
+        const { billId, first, second } = await paidAfterItsCancel();
+        const [cancelledEvent] = (
+          await fake.listEvents({ chargeId: first })
+        ).filter(({ type }) => type === 'cancelled');
+        at('2028-04-11 10:00');
+        await deliver(cancelledEvent?.eventId ?? '');
+
+        // Only the hint job: billing.reconcile-payments would cancel it too.
+        at('2028-04-11 10:02');
+        await buildPayments({
+          provider: steerable.provider,
+          errorReporter: reporter,
+        })
+          .jobs.find(({ name }) => name === 'billing.process-payment-events')
+          ?.run();
+
+        expect(await billStateOf(billId)).toMatchObject({ status: 'paid' });
+        expect((await fake.getCharge({ chargeId: second }))?.state).toEqual({
+          status: 'cancelled',
+        });
+        expect(await chargesOf(billId)).toEqual([
+          { reference: first, state: 'paid' },
+          { reference: second, state: 'cancelled' },
+        ]);
       });
     });
 

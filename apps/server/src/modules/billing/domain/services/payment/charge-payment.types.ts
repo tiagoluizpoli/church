@@ -79,3 +79,24 @@ export interface StandsInput {
 export interface HasKindInput extends StandsInput {
   kind: PaymentKind;
 }
+
+/**
+ * Why a charge we never kept is not kept now, told to the Platform Operator:
+ * its Bill's Church was deleted, it is another customer's, or its amount is
+ * not the Bill's total (#1551 final review S1).
+ */
+export type ChargeAdoptionAnomaly =
+  | 'church-gone'
+  | 'other-customer'
+  | 'other-amount';
+
+export interface ChargeAdoptionAnomalyInput {
+  /** The Bill's Church; null once it was deleted whole. */
+  churchId: string | null;
+  /** The customer we hold for that Church at the provider; null for none. */
+  ourCustomer: string | null;
+  totalCentavos: number;
+  /** The provider's charge naming the Bill. */
+  customer: string;
+  amountCents: number;
+}

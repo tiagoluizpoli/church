@@ -779,7 +779,10 @@ export function buildManagers({
   // The same step for the person's own deletion and the operator's command.
   const churchDeletionBilling =
     overrides.churchDeletionBilling ??
-    new BillingChurchDeletion({ providerCleanUpRepository });
+    new BillingChurchDeletion({
+      providerCleanUpRepository,
+      provider: paymentProvider?.provider ?? null,
+    });
   const accountDeletionManager =
     overrides.accountDeletionManager ??
     new DbAccountDeletionManager({

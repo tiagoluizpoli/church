@@ -360,6 +360,7 @@ beforeEach(async () => {
   await buildPrices();
   reporter.reports.length = 0;
   steerable.release('deleteCustomer');
+  steerable.release('ensureCustomer');
 });
 
 afterEach(() => {
@@ -402,12 +403,12 @@ describe('a Church deleted whole: Billing’s step (#1545 W8, Q24)', () => {
     ).toEqual([]);
     expect(await db.select().from(paymentHint)).toEqual([]);
     expect(await db.select().from(providerCustomer)).toEqual([]);
-    // Only the provider's reference: no name, no document.
+    // Only the provider's reference and the Church's id: no name, no document.
     expect(await cleanUps()).toEqual([
       {
         provider: 'fake',
-        kind: 'delete-customer',
-        reference: arranged.customer,
+        kind: 'delete-church-customers',
+        reference: CHURCH,
       },
     ]);
   });
@@ -460,8 +461,8 @@ describe('a Church deleted whole: Billing’s step (#1545 W8, Q24)', () => {
       },
       {
         provider: 'fake',
-        kind: 'delete-customer',
-        reference: arranged.customer,
+        kind: 'delete-church-customers',
+        reference: CHURCH,
       },
     ]);
     await tick('2027-05-03 10:02');
@@ -498,6 +499,99 @@ describe('a Church deleted whole: Billing’s step (#1545 W8, Q24)', () => {
     await tick('2027-05-03 10:14');
     expect(await cleanUps()).toEqual([]);
     expect(await fakeCustomerDeleted(arranged.customer)).toBe(true);
+  });
+
+  it('deletes a hint stored before its charge was, naming the Church’s charge with no Church', async () => {
+    const arranged = await arrange();
+    const hint = (eventId: string, chargeReference: string) => ({
+      provider: 'fake' as const,
+      eventId,
+      type: 'PAYMENT_UPDATED',
+      chargeReference,
+      churchId: null,
+      receivedAt: new Date('2027-05-02T13:00:00.000Z'),
+    });
+    await db
+      .insert(paymentHint)
+      .values([
+        hint('evt-church-charge', arranged.mayCharge),
+        hint('evt-stranger', 'pay_000000000999'),
+      ]);
+
+    await deleteChurchWhole('2027-05-03 10:00');
+
+    expect(
+      await db
+        .select({ eventId: paymentHint.eventId })
+        .from(paymentHint)
+        .orderBy(asc(paymentHint.eventId)),
+    ).toEqual([{ eventId: 'evt-stranger' }]);
+  });
+
+  it('removes the customer the provider created while our save was lost, found by the Church’s id', async () => {
+    await buildBillChurch({
+      id: CHURCH,
+      slug: SLUG,
+      trialStartDay: day('2026-01-01'),
+    });
+    await setHighestCount({
+      churchId: CHURCH,
+      month: day('2027-03-01'),
+      count: 212,
+    });
+    at('2027-03-20 10:00');
+    await saveBillingProfile({ server, as: `${SLUG}-owner`, church: CHURCH });
+    let created = '';
+    steerable.steer('ensureCustomer', async (input) => {
+      created = (await fake.ensureCustomer(input)).customer;
+      throw new Error('The answer was lost.');
+    });
+    await tick('2027-04-01 00:05');
+    await tick('2027-04-01 00:07');
+    expect(await db.select().from(providerCustomer)).toEqual([]);
+    expect(created).not.toBe('');
+
+    await deleteChurchWhole('2027-05-03 10:00');
+
+    expect(await cleanUps()).toEqual([
+      { provider: 'fake', kind: 'delete-church-customers', reference: CHURCH },
+    ]);
+    await tick('2027-05-03 10:02');
+    expect(await fakeCustomerDeleted(created)).toBe(true);
+    expect(await cleanUps()).toEqual([]);
+  });
+
+  it('removes the customer the provider created for a Church deleted while it answered', async () => {
+    await buildBillChurch({
+      id: CHURCH,
+      slug: SLUG,
+      trialStartDay: day('2026-01-01'),
+    });
+    await setHighestCount({
+      churchId: CHURCH,
+      month: day('2027-03-01'),
+      count: 212,
+    });
+    at('2027-03-20 10:00');
+    await saveBillingProfile({ server, as: `${SLUG}-owner`, church: CHURCH });
+    let created = '';
+    steerable.steer('ensureCustomer', async (input) => {
+      await deleteChurchWhole('2027-04-01 00:05');
+      // billing.clean-provider ran meanwhile, before the customer existed.
+      await db.delete(providerCleanUp);
+      const ensured = await fake.ensureCustomer(input);
+      created = ensured.customer;
+      return ensured;
+    });
+
+    // April's Bill is issued and charged in this tick.
+    await tick('2027-04-01 00:05');
+    await tick('2027-04-01 00:07');
+
+    expect(created).not.toBe('');
+    expect(await db.select().from(providerCustomer)).toEqual([]);
+    expect(await fakeCustomerDeleted(created)).toBe(true);
+    expect(await cleanUps()).toEqual([]);
   });
 
   it('never charges a kept Bill with no Church, nor shows it in any Church’s reads', async () => {

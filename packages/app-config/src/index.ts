@@ -137,7 +137,11 @@ export const appConfigSchema = z.object({
     reconcileIntervalMs: positiveInt,
     /** How far back reconciliation lists refunded and charged-back charges, in days. */
     reconcileReversalDays: positiveInt,
-    /** How often the `billing.clean-provider` timed job removes a deleted Church's customers. */
+    /**
+     * How often the `billing.clean-provider` timed job makes the provider calls
+     * owed: a deleted Church's customers and authorization, and the charges
+     * no Bill keeps.
+     */
     cleanProviderIntervalMs: positiveInt,
     /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
     notifyBillsIssuedIntervalMs: positiveInt,

@@ -32,6 +32,7 @@ const {
   billIdOf,
   chargedApril,
   deliver,
+  anomalies,
 } = harness;
 
 const startAsOwner = () =>
@@ -440,6 +441,42 @@ describe('Pix Automático, at its edges', () => {
         ({ kind, state }) => `${kind} ${state}`,
       ),
     ).toEqual(['ordinary cancelled']);
+  });
+
+  it('keeps no first payment for another amount than the Bill’s, and reports it (#1551 final review S1)', async () => {
+    const { billId } = await chargedApril();
+    let answered = '';
+    let first = '';
+    steerable.steer('createAuthorization', async (input) => {
+      const created = await fake.createAuthorization({
+        ...input,
+        amountCents: input.amountCents - 100,
+      });
+      answered = created.authorization.authorizationId;
+      first = created.firstCharge.chargeId;
+      return created;
+    });
+    at('2027-04-02 10:00');
+
+    const response = await startAsOwner();
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({ error: 'BILL_NOT_PAYABLE' });
+    expect(await authorizations()).toEqual([]);
+    expect(
+      (await fake.getAuthorization({ authorizationId: answered }))?.status,
+    ).toBe('cancelled');
+    expect(
+      (await routedChargesOf(billId)).map(
+        ({ kind, state }) => `${kind} ${state}`,
+      ),
+    ).toEqual(['ordinary cancelled']);
+    expect(
+      anomalies().map(({ anomaly, chargeReference }) => ({
+        anomaly,
+        chargeReference,
+      })),
+    ).toEqual([{ anomaly: 'other-amount', chargeReference: first }]);
   });
 
   it('keeps the first payment Pix Automático when billing.create-charges stored it in between', async () => {

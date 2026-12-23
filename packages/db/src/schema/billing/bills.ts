@@ -307,6 +307,14 @@ export const charge = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
+    /**
+     * When the provider read whose state the charge holds began: an older
+     * read changes nothing.
+     */
+    stateReadAt: timestamp('state_read_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).notNull(),
   },
   (table) => [
     unique('charge_reference_unique').on(table.provider, table.reference),

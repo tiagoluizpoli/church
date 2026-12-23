@@ -15,6 +15,7 @@ import type {
   OwnershipTransferFacts,
   OwnershipTransferNoticeFactsInput,
   PreparedInput,
+  SenderName,
   SenderNameOfInput,
   TransferDigestEmailInput,
 } from '../domain/contracts/application/core-notification-kinds';
@@ -128,7 +129,17 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
           churchLocality: data.churchLocality,
         });
         if (resolved) return withQueuedIdentity({ resolved, data });
-        return { status: 'refused', reason: 'Invitation is no longer pending' };
+        const stillPending = await this.invitationRepository.findById({
+          churchId: to.churchId,
+          ministryInvitationId: data.ministryInvitationId,
+        });
+        return {
+          status: 'refused',
+          reason:
+            stillPending?.status === 'pending'
+              ? 'Invitation inviter could not be resolved'
+              : 'Invitation is no longer pending',
+        };
       },
       email: ({ data, address }) => ({
         kind: 'invitation.ministry',
@@ -474,7 +485,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
         return {
           status: 'ready',
           prepare: async () => {
-            const [church, ministry, email, inviterName] = await Promise.all([
+            const [church, ministry, email, sender] = await Promise.all([
               this.churchRepository.getById({ id: message.scopeId }),
               this.ministryRepository.getById({
                 churchId: message.scopeId,
@@ -494,6 +505,15 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
               ),
             );
 
+            if (sender.status === 'unresolved') {
+              // T1 names who invited, or says their account was deleted; a
+              // linked account with no name leaves nothing correct to send.
+              return {
+                status: 'refused',
+                reason: 'Invitation inviter could not be resolved',
+              };
+            }
+
             const payload: ChainedInvitationEmail = {
               kind: message.kind,
               to: email,
@@ -504,7 +524,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
               ministryName: ministry.name,
               ministryAccessLevel: invitation.ministryAccessLevel,
               roleNames: roles.map((role) => role.name),
-              inviterName,
+              inviterName: sender.inviterName,
               expiresAt: invitation.expiresAt,
               churchTimezone: church.timezone,
               redemptionUrl: webLink({
@@ -551,8 +571,9 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
                   }),
               ),
             ]);
-            // A half that closed meanwhile is left out; the offer itself being
-            // pending is what makes this T1 worth sending.
+            // A half that closed meanwhile, or whose linked inviter has no name, is
+            // left out; the offer itself being pending is what makes this T1 worth
+            // sending.
             const ministryOffers = halves.filter((half) => half !== null);
             if (ministryOffers.length !== halves.length) {
               console.warn(
@@ -615,7 +636,8 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
   }
 
   /** The invitation's display facts, read now; `null` once it is no longer
-   * pending. A sender who deleted their account reads as null (spec #1545). */
+   * pending or its linked inviter has no name. A sender who deleted their
+   * account reads as a null `inviterName` (spec #1545). */
   private async loadPendingInvitationFacts({
     churchId,
     ministryInvitationId,
@@ -626,7 +648,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       ministryInvitationId,
     });
     if (!invitation || invitation.status !== 'pending') return null;
-    const [church, ministry, roles, inviterName] = await Promise.all([
+    const [church, ministry, roles, sender] = await Promise.all([
       this.churchRepository.getById({ id: churchId }),
       this.ministryRepository.getById({ churchId, id: invitation.ministryId }),
       Promise.all(
@@ -636,6 +658,8 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       ),
       this.senderNameOf({ inviterId: invitation.inviterId }),
     ]);
+    // N1 names who invited, as T1 does; a nameless linked account is bad data.
+    if (sender.status === 'unresolved') return null;
     return {
       ministryInvitationId: invitation.id,
       ministryId: invitation.ministryId,
@@ -643,7 +667,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       churchName: church.name,
       churchLocality,
       churchTimezone: church.timezone,
-      inviterName,
+      inviterName: sender.inviterName,
       ministryAccessLevel: invitation.ministryAccessLevel,
       roleNames: roles.map((role) => role.name),
       expiresAt: invitation.expiresAt,
@@ -654,12 +678,17 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
     };
   }
 
-  /** Who sent an invitation; null once they deleted their account. */
+  /** Who sent an invitation; a null name once they deleted their account. */
   private async senderNameOf({
     inviterId,
-  }: SenderNameOfInput): Promise<string | null> {
-    if (inviterId === null) return null;
-    return this.churchRepository.findUserName({ userId: inviterId });
+  }: SenderNameOfInput): Promise<SenderName> {
+    if (inviterId === null) return { status: 'resolved', inviterName: null };
+    const inviterName = await this.churchRepository.findUserName({
+      userId: inviterId,
+    });
+    return inviterName === null
+      ? { status: 'unresolved' }
+      : { status: 'resolved', inviterName };
   }
 
   /** The Ministry named now; `null` when it is gone. */

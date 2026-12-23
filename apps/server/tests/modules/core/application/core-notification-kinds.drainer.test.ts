@@ -210,6 +210,26 @@ describe('OutboxDrainer.drainOnce', () => {
     expect(outboxRepository.markFailed).not.toHaveBeenCalled();
   });
 
+  it('fails terminally without sending when a linked inviter has no name', async () => {
+    const message = buildMessage();
+    outboxRepository.claimPending.mockResolvedValue([message]);
+    invitationRepository.findById.mockResolvedValue(buildInvitation());
+    churchRepository.findUserName.mockResolvedValue(null);
+
+    const result = await createDrainer().drainOnce({ limit: 10 });
+
+    expect(result).toEqual({ claimed: 1, sent: 0, failed: 1 });
+    expect(emailSender.prepare).not.toHaveBeenCalled();
+    expect(emailSender.deliver).not.toHaveBeenCalled();
+    expect(outboxRepository.markFailed).toHaveBeenCalledWith(
+      expect.objectContaining({
+        id: 'outbox_1',
+        status: 'failed',
+        lastError: 'Invitation inviter could not be resolved',
+      }),
+    );
+  });
+
   it('fails terminally without sending when the invitation no longer exists', async () => {
     const message = buildMessage();
     outboxRepository.claimPending.mockResolvedValue([message]);
@@ -417,6 +437,44 @@ describe('OutboxDrainer.drainOnce', () => {
           ministryOffers: [
             expect.objectContaining({ inviterName: 'Pastor Ana' }),
             expect.objectContaining({ inviterName: null }),
+          ],
+        }),
+      }),
+    );
+  });
+
+  it('leaves out a Church offer T1 half whose linked inviter has no name', async () => {
+    const message = buildMessage({
+      kind: 'invitation.church-bootstrap',
+      payload: { churchInvitationId: 'church-invitation-1' },
+    });
+    outboxRepository.claimPending.mockResolvedValue([message]);
+    invitationRepository.findPendingChurchOffer.mockResolvedValue({
+      email: 'invitee@example.com',
+      churchAccessLevel: 'admin',
+      expiresAt: new Date('2026-08-01T00:00:00Z'),
+      pendingMinistryInvitationIds: ['invitation_1', 'invitation_2'],
+    });
+    invitationRepository.findById.mockImplementation(
+      async ({ ministryInvitationId }: { ministryInvitationId: string }) =>
+        ministryInvitationId === 'invitation_2'
+          ? buildInvitation({ id: ministryInvitationId, inviterId: 'nameless' })
+          : buildInvitation({ id: ministryInvitationId }),
+    );
+    churchRepository.findUserName.mockImplementation(
+      async ({ userId }: { userId: string }) =>
+        userId === 'nameless' ? null : 'Pastor Ana',
+    );
+    emailSender.deliver.mockResolvedValue({ providerMessageId: 'provider-1' });
+
+    const result = await createDrainer().drainOnce({ limit: 10 });
+
+    expect(result).toEqual({ claimed: 1, sent: 1, failed: 0 });
+    expect(emailSender.prepare).toHaveBeenCalledWith(
+      expect.objectContaining({
+        payload: expect.objectContaining({
+          ministryOffers: [
+            expect.objectContaining({ inviterName: 'Pastor Ana' }),
           ],
         }),
       }),

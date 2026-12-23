@@ -57,10 +57,12 @@ export async function preparePhoto(file: File): Promise<PreparedPhoto> {
   const image = await decode(file).catch(() => null);
   if (!image) return unreadable;
   const { naturalWidth, naturalHeight } = image;
-  if (Math.min(naturalWidth, naturalHeight) < MIN_SIDE)
+  const longest = Math.max(naturalWidth, naturalHeight);
+  const scale = Math.min(1, MAX_DECODED_SIDE / longest);
+  // The shorter side as the crop gets it, after any shrinking.
+  if (Math.round(Math.min(naturalWidth, naturalHeight) * scale) < MIN_SIDE)
     return { error: m.account_photo_pick_too_small() };
-  if (Math.max(naturalWidth, naturalHeight) <= MAX_DECODED_SIDE)
-    return { file };
+  if (scale === 1) return { file };
   const shrunk = await shrink(image);
   return shrunk ? { file: shrunk } : unreadable;
 }

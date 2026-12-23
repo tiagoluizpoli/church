@@ -85,6 +85,16 @@ describe('preparePhoto', () => {
     });
   });
 
+  it('refuses a picture whose shorter side falls under 128 px once shrunk', async () => {
+    // 4096 × 200 becomes 2048 × 100: no 128 px square fits.
+    stubImageLoading({ width: 4096, height: 200 });
+
+    expect(await preparePhoto(picture('image/png'))).toEqual({
+      error: m.account_photo_pick_too_small(),
+    });
+    expect(canvasSizes).toEqual([]);
+  });
+
   it('keeps a picture of at most 2048 px as it is', async () => {
     stubImageLoading({ width: 2048, height: 1536 });
     const file = picture('image/jpeg');

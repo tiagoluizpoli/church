@@ -2532,7 +2532,7 @@
   "error_logo_unsupported_type": "Unsupported format. Upload a PNG, JPEG or WebP image.",
   "error_logo_key_invalid": "This logo does not belong to your church.",
   "error_account_photo_too_large": "The photo is over 5 MB. Pick a smaller file.",
-  "error_account_photo_too_small": "The photo is too small: its longest side must be at least 128 px.",
+  "error_account_photo_too_small": "The photo is too small: it must be at least 128 × 128 px.",
   "error_account_photo_not_square": "The photo must be square. Crop it before saving.",
   "error_account_photo_unsupported_type": "Unsupported format. Pick a PNG, JPEG or WebP image.",
   "error_export_range_outside_cycle": "Pick dates between {start} and {end}.",

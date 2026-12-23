@@ -1216,7 +1216,7 @@ describe('Notifications page', () => {
           'Último aviso: os dados de Escala de voluntários serão apagados em 02/03/2028',
         ),
       ).toHaveTextContent(
-        'Há uma fatura em atraso: pague a fatura em atraso para poder ligá-lo.',
+        'Há uma fatura em atraso: pague a fatura em atraso para poder ligar o módulo.',
       );
     });
 

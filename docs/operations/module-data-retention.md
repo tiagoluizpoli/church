@@ -112,6 +112,11 @@ WHERE church_id = '<church id>' AND module = '<module>'
 Each changes nothing once its warning counted. Both are run as written in the
 retention integration tests.
 
+A warning shown as `queued <time>, not counted yet` for more than a day, with
+no failure, can mean the ownership changed before the bell was delivered: only
+the Owner's bell counts, and the bell went to the Owner of that time. The same
+statement queues it again, this time for the new Owner.
+
 ## After a database restore
 
 A restore can bring back a Module that was turned on after the backup as off,

@@ -143,14 +143,14 @@ const NO_RETENTION_MARKS = {
   retentionLastWarnedAt: null,
 };
 
-/**
- * Each Church's Modules, every change audited in `identity_audit` but a
- * turn-off the job applies for an asker whose User is gone.
- */
 function instantOf({ date }: InstantOfInput): Instant | null {
   return date && fromDate({ date });
 }
 
+/**
+ * Each Church's Modules, every change audited in `identity_audit` but a
+ * turn-off the job applies for an asker whose User is gone.
+ */
 export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
   private readonly db: AnyDrizzleDb;
 

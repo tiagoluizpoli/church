@@ -2084,7 +2084,7 @@
   "notification_module_data_deletion_what_goes_scheduling": "Serão apagados: as escalas e o histórico de quem serviu, a disponibilidade, os pedidos de troca e seus motivos, as configurações padrão, os grupos de eventos, os tempos de preparo e encerramento e os avisos antigos da escala.",
   "notification_module_data_deletion_what_stays_scheduling": "Continuam: ministérios, pessoas, funções, setores, eventos e ciclos.",
   "notification_module_data_deletion_what_goes_other": "Serão apagados todos os dados desse módulo.",
-  "notification_module_data_deletion_overdue": "Há uma fatura em atraso: pague a fatura em atraso para poder ligá-lo.",
+  "notification_module_data_deletion_overdue": "Há uma fatura em atraso: pague a fatura em atraso para poder ligar o módulo.",
   "notification_module_turned_off_title": "Desligamento concluído: {moduleName}",
   "notification_module_turned_off_body": "O desligamento pedido aconteceu em {when}.",
   "notification_module_turned_off_price": "As próximas faturas não cobram mais {price} por mês.",

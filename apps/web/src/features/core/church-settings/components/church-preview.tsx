@@ -20,10 +20,10 @@ import {
   moveGroup,
   renameGroup,
 } from '@/features/core/church-settings/contact-groups';
-import { useControlSizes } from '@/features/core/church-settings/use-control-sizes';
 import { cn } from '@/lib/utils';
 import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 import { AddressActions } from '@/shared/components/address-actions';
+import { useControlSizes } from '@/shared/hooks/use-control-sizes';
 import { formatAddress } from '@/shared/utils/directions';
 
 /** "Como sua igreja aparece": the public face as the form stands, empty fields left out. */

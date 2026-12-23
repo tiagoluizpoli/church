@@ -15,7 +15,6 @@
   "apps/web/src/features/core/church-settings/components/legal-section.tsx": 2,
   "apps/web/src/features/core/church-settings/contact-groups.ts": 7,
   "apps/web/src/features/core/church-settings/google-maps.ts": 26,
-  "apps/web/src/features/core/church-settings/logo-crop.ts": 19,
   "apps/web/src/features/core/ministries/components/ministry-name-form.tsx": 2,
   "apps/web/src/features/scheduling/components/usual-setup/usual-setup.utils.ts": 8,
   "apps/web/src/features/core/ministries/ministry-name.ts": 5,

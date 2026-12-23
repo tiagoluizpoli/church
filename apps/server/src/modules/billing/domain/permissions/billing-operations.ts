@@ -12,4 +12,5 @@ export const billingOperations: OperationDeclarations<
   getBillingProfile: { permission: 'billing:bills.view' },
   saveBillingProfile: { permission: 'billing:bills.change' },
   getBillPayment: { permission: 'billing:bills.view' },
+  getBillingStanding: { permission: 'billing:bills.view' },
 };

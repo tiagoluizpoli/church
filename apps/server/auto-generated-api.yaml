@@ -12386,12 +12386,15 @@ paths:
                       - mayAccept
                       - announced
                     additionalProperties: false
+                  turnOnBlocked:
+                    type: boolean
                 required:
                   - memberCount
                   - memberRange
                   - modules
                   - openCycles
                   - terms
+                  - turnOnBlocked
                 additionalProperties: false
         "401":
           description: Default Response
@@ -12484,7 +12487,11 @@ paths:
         for the Church's Member Range is refused as `MODULE_PRICE_MISSING`. A
         change that this month's Bill must be issued before, and can't be for a
         price missing on its 1st, is refused as `BILL_PRICE_MISSING`, and
-        nothing changes. `acceptedTermsVersion` accepts the Terms with the
+        nothing changes. While a Bill of the Church is overdue, turning any
+        Module on is refused, and turning one off still applies: as
+        `BILL_OVERDUE` to a caller who may see the Church's billing (the Owner
+        and Finance), and as `MODULE_TURN_ON_BLOCKED`, with no word about money,
+        to the others. `acceptedTermsVersion` accepts the Terms with the
         changes, all or none, and only from the Owner: anyone else's is ignored,
         as is a version not in effect. Only the Owner and Admins."
       requestBody:
@@ -12665,12 +12672,15 @@ paths:
                       - mayAccept
                       - announced
                     additionalProperties: false
+                  turnOnBlocked:
+                    type: boolean
                 required:
                   - memberCount
                   - memberRange
                   - modules
                   - openCycles
                   - terms
+                  - turnOnBlocked
                 additionalProperties: false
         "401":
           description: Default Response
@@ -13845,6 +13855,165 @@ paths:
                       - error
                       - message
                     additionalProperties: false
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+  /api/v1/billing/standing:
+    get:
+      operationId: getBillingStanding
+      summary: The Active Church's overdue Bills
+      tags:
+        - billing
+      description: "Every overdue Bill of the Active Church, oldest due day first,
+        with its amount in centavos, the days it is late and its Grace Period
+        dates in the Church's time zone: the due day, the first notice, the
+        reminder, the last notice and the day its paid Modules lock (`lockOn`,
+        from 00:00). A Bill is overdue once two business days (Monday to Friday,
+        no holidays) have passed after its last on-time day, the due day moved
+        to Monday off a weekend; a Bill reopened by a refund or a lost
+        chargeback is overdue from the day we learnt it. `nothingToLock` says no
+        paid Module is on, so no Lock is threatened. Nothing overdue answers an
+        empty list. The Lock state itself is in the caller's capabilities. Only
+        who may see the Church's bills: the Owner and Finance."
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  overdueBills:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        billId:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        month:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        amountCentavos:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        dueOn:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        daysLate:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        firstNoticeOn:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        reminderOn:
+                          nullable: true
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        lastNoticeOn:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        lockOn:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      required:
+                        - billId
+                        - month
+                        - amountCentavos
+                        - dueOn
+                        - daysLate
+                        - firstNoticeOn
+                        - reminderOn
+                        - lastNoticeOn
+                        - lockOn
+                      additionalProperties: false
+                  nothingToLock:
+                    type: boolean
+                required:
+                  - overdueBills
+                  - nothingToLock
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
         "503":
           description: Default Response
           content:

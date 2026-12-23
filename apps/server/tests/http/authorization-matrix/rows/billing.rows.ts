@@ -102,5 +102,13 @@ export const billingRows = defineRowGroup<BillingTargets>({
         secondChurchAdmin: denied(404, 'NOT_FOUND'),
       },
     },
+    {
+      method: 'GET',
+      route: '/api/v1/billing/standing',
+      operationId: 'getBillingStanding',
+      target: "the Active Church's overdue Bills and their Grace Period dates",
+      request: () => ({}),
+      expected: BILLS_EXPECTED,
+    },
   ],
 });

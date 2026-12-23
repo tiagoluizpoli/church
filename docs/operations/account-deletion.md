@@ -226,7 +226,8 @@ the date, who deleted it and the Churches deleted with it:
    after the backup (an account step 2 did not find included), a files-only
    restore's photos of deleted accounts, and photos living Users removed or
    replaced after the archive. Nobody can upload while access is closed. List
-   first, then delete, in an empty folder of your own:
+   first, then delete, in an empty folder of your own, with the
+   environment's bucket in place of `church-production`:
 
    ```sh
    # Every key a User's image names, under that User's own prefix:
@@ -244,6 +245,12 @@ the date, who deleted it and the Churches deleted with it:
      echo 'STOP: no photo key read from the database' >&2
    fi
    cat orphan-keys.txt   # read the list: only keys under public/users/
+   ```
+
+   Read the list. Only once it holds nothing but files nobody should see,
+   delete them:
+
+   ```sh
    while read -r key; do mc rm "church/church-production/$key"; done < orphan-keys.txt
    ```
 

@@ -37,6 +37,13 @@ export const OWNER = `${SLUG}-owner`;
 export const APRIL = '2027-04-01';
 export const APRIL_TOTAL = 9900;
 
+export interface ChargedBillOfInput {
+  /** `yyyy-MM-dd`, the 1st. */
+  month: string;
+  /** São Paulo's wall clock, `2027-03-20 10:00`, before the month. */
+  payerSavedAt: string;
+}
+
 export interface ChargedBill {
   billId: string;
   chargeId: string;
@@ -76,6 +83,9 @@ export function chargesHarness() {
       trialStartDay: day('2026-01-01'),
     });
     for (const month of [
+      day('2026-12-01'),
+      day('2027-01-01'),
+      day('2027-02-01'),
       day('2027-03-01'),
       day('2027-04-01'),
       day('2027-05-01'),
@@ -94,18 +104,25 @@ export function chargesHarness() {
     return row.id;
   }
 
-  /** The payer attached in March, April's Bill issued on the 1st and charged. */
-  async function chargedApril(): Promise<ChargedBill> {
+  /** The payer attached at `payerSavedAt`, `month`'s Bill issued on its 1st and charged. */
+  async function chargedBillOf({
+    month,
+    payerSavedAt,
+  }: ChargedBillOfInput): Promise<ChargedBill> {
     await buildPaying();
-    at('2027-03-20 10:00');
+    at(payerSavedAt);
     await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
-    await tick('2027-04-01 00:05');
-    await tick('2027-04-01 00:07');
-    const billId = await billIdOf(APRIL);
+    await tick(`${month} 00:05`);
+    await tick(`${month} 00:07`);
+    const billId = await billIdOf(month);
     const [stored] = await chargesOf(billId);
-    if (!stored) throw new Error('April’s Bill was not charged');
+    if (!stored) throw new Error(`The Bill of ${month} was not charged`);
     return { billId, chargeId: stored.reference };
   }
+
+  /** The payer attached in March, April's Bill issued on the 1st and charged. */
+  const chargedApril = () =>
+    chargedBillOf({ month: APRIL, payerSavedAt: '2027-03-20 10:00' });
 
   /** The provider's webhook, as it delivers the event. */
   const deliver = (eventId: string) =>
@@ -155,6 +172,7 @@ export function chargesHarness() {
     anomalies,
     buildPaying,
     billIdOf,
+    chargedBillOf,
     chargedApril,
     deliver,
   };

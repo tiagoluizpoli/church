@@ -111,6 +111,7 @@ const answer = (): GetChurchModules200 => ({
   modules: [{ module: 'scheduling', ...stored }],
   openCycles,
   terms,
+  turnOnBlocked: false,
 });
 
 beforeEach(() => {

@@ -33,11 +33,13 @@ import {
 } from 'drizzle-orm';
 import { z } from 'zod';
 import type {
+  ConfirmChargeInput,
   CustomerNoticesInput,
   FakePaymentEvent,
   FakePaymentEventType,
   FakePaymentProvider,
   FindChargeOfMonthInput,
+  LoseChargebackInput,
   RefundChargeInput,
 } from '../../domain/contracts/infrastructure/fake-payment-provider';
 import type {
@@ -455,8 +457,11 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
     };
   }
 
-  async confirm({ chargeId }: ChargeInput): Promise<FakePaymentEvent> {
-    const paidOn = toDateColumn({ day: providerToday() });
+  async confirm({
+    chargeId,
+    paidOn: day = providerToday(),
+  }: ConfirmChargeInput): Promise<FakePaymentEvent> {
+    const paidOn = toDateColumn({ day });
     return await this.transition({
       chargeId,
       from: ['payable'],
@@ -477,6 +482,7 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
   async refund({
     chargeId,
     amountCents,
+    on = providerToday(),
   }: RefundChargeInput): Promise<FakePaymentEvent> {
     const row = await this.requireRow({ chargeId });
     const { refundedCents, amountCents: chargedCents } = row;
@@ -496,7 +502,7 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
       set: {
         status: 'refunded',
         refundedCents: total,
-        refundedOn: toDateColumn({ day: providerToday() }),
+        refundedOn: toDateColumn({ day: on }),
       },
       type: whole ? 'refunded' : 'partially-refunded',
     });
@@ -513,8 +519,11 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
     });
   }
 
-  async loseChargeback({ chargeId }: ChargeInput): Promise<FakePaymentEvent> {
-    const chargebackLostOn = toDateColumn({ day: providerToday() });
+  async loseChargeback({
+    chargeId,
+    on = providerToday(),
+  }: LoseChargebackInput): Promise<FakePaymentEvent> {
+    const chargebackLostOn = toDateColumn({ day: on });
     return await this.transition({
       chargeId,
       from: ['chargeback-requested'],

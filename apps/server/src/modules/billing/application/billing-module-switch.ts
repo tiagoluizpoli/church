@@ -5,6 +5,7 @@ import type {
   BillingModuleSwitchDependencies,
   FindMemberRangeCountInput,
 } from '../domain/contracts/application/billing-module-switch';
+import type { IBillingStanding } from '../domain/contracts/application/billing-standing';
 import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
 import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
@@ -29,6 +30,7 @@ import type {
   FindTermsInput,
   FindTrialsInput,
   IModuleSwitchBilling,
+  IsTurnOnBlockedInput,
   ListPrices,
   MaySeeBillingInput,
   MayTurnOnAnswer,
@@ -40,9 +42,9 @@ import type {
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 
 /**
- * Billing's answers to the Module switch. A paid Module turns on only with the
- * Terms in effect accepted and a price in effect for the Church's Member Range:
- * it fails closed. Its first turn-on starts its Trial.
+ * Billing's answers to the Module switch. A paid Module turns on only with no
+ * Bill overdue, the Terms in effect accepted and a price in effect for the
+ * Church's Member Range: it fails closed. Its first turn-on starts its Trial.
  */
 export class BillingModuleSwitch implements IModuleSwitchBilling {
   private readonly authorityManager: IAuthorityManager<BillingPermissionQuestion>;
@@ -54,6 +56,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   private readonly billingAudienceRepository: BillingAudienceRepository;
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   private readonly billIssuer: IBillIssuer;
+  private readonly billingStanding: IBillingStanding;
   private readonly trialDays: number;
 
   constructor({
@@ -66,6 +69,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     billingAudienceRepository,
     notifications,
     billIssuer,
+    billingStanding,
     config,
   }: BillingModuleSwitchDependencies) {
     this.authorityManager = authorityManager;
@@ -77,6 +81,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     this.billingAudienceRepository = billingAudienceRepository;
     this.notifications = notifications;
     this.billIssuer = billIssuer;
+    this.billingStanding = billingStanding;
     this.trialDays = config.billing.trialDays;
   }
 
@@ -160,6 +165,9 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     acceptedTermsVersion,
     tx,
   }: MayTurnOnInput): Promise<MayTurnOnAnswer> {
+    if (await this.isTurnOnBlocked({ churchId, at, tx })) {
+      return { allowed: false, reason: 'BILL_OVERDUE' };
+    }
     const terms = await this.findTerms({ churchId, at, tx });
     const isAccepting = acceptedTermsVersion === terms?.version;
     if (!terms || !(terms.isAccepted || isAccepting)) {
@@ -172,6 +180,15 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
       return { allowed: false, reason: 'MODULE_PRICE_MISSING' };
     }
     return { allowed: true };
+  }
+
+  /** The one overdue rule, asked through Billing's standing (#1305, #1552). */
+  isTurnOnBlocked({
+    churchId,
+    at,
+    tx,
+  }: IsTurnOnBlockedInput): Promise<boolean> {
+    return this.billingStanding.hasOverdueBill({ churchId, at, tx });
   }
 
   async acceptTerms({

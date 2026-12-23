@@ -165,6 +165,27 @@ export async function billsOf(churchId: string) {
 export const billFor = async (churchId: string, month: CalendarDay) =>
   (await billsOf(churchId)).find((row) => row.month === month);
 
+export interface PayUnpaidBillsInput {
+  churchId: string;
+  /** The day paid, learnt at noon in São Paulo. */
+  paidOn: CalendarDay;
+}
+
+/** Marks the Church's unpaid Bills paid, so none of them leaves it overdue. */
+export async function payUnpaidBills({
+  churchId,
+  paidOn,
+}: PayUnpaidBillsInput) {
+  await db
+    .update(bill)
+    .set({
+      status: 'paid',
+      paidOn: new Date(`${paidOn}T00:00:00.000Z`),
+      paidLearntAt: new Date(`${paidOn}T12:00:00${SAO_PAULO_OFFSET}`),
+    })
+    .where(and(eq(bill.churchId, churchId), eq(bill.status, 'unpaid')));
+}
+
 /** A Church's settled months, and whether each has a Bill. */
 export async function billedMonthsOf(churchId: string) {
   const rows = await db

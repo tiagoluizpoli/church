@@ -14,4 +14,6 @@ export interface PlatformSettingsRepository {
   findOwnershipTransferWait(input: FindPlatformSettingInput): Promise<unknown>;
   /** The raw `module_turn_off_max_wait` value, in the same way. */
   findModuleTurnOffMaxWait(input: FindPlatformSettingInput): Promise<unknown>;
+  /** The raw `billing_grace_period_days` value, in the same way (#1552). */
+  findBillingGracePeriodDays(input: FindPlatformSettingInput): Promise<unknown>;
 }

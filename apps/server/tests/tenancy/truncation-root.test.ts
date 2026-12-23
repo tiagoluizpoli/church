@@ -21,6 +21,7 @@ import {
   churchSocialLink,
   createChurch,
   cycle,
+  debtReminder,
   event,
   eventGroup,
   eventGroupTemplate,
@@ -30,6 +31,7 @@ import {
   fakeProviderCharge,
   fakeProviderCustomer,
   fakeProviderEvent,
+  graceTimeline,
   identityAudit,
   invitation,
   invitationVerificationCode,
@@ -755,6 +757,15 @@ async function seedEveryTenantedTable(): Promise<void> {
     kind: 'delete-customer',
     reference: 'truncation-root-deleted-customer',
     requestedAt: new Date('2026-06-06T12:00:00Z'),
+  });
+  await testDb.insert(graceTimeline).values({
+    billId: IDS.bill,
+    startsOn: new Date('2026-06-10T00:00:00Z'),
+  });
+  await testDb.insert(debtReminder).values({
+    churchId: IDS.church,
+    month: new Date('2026-07-01T00:00:00Z'),
+    sentAt: new Date('2026-07-05T12:00:00Z'),
   });
 }
 

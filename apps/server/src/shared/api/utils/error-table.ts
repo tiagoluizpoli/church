@@ -37,6 +37,13 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_bill_not_payable,
   },
+  // A turn-on refused while a Bill is overdue: BILL_OVERDUE only to who may see
+  // billing; MODULE_TURN_ON_BLOCKED, without a word about money, to the others.
+  BILL_OVERDUE: { status: 409, message: m.error_bill_overdue },
+  MODULE_TURN_ON_BLOCKED: {
+    status: 409,
+    message: m.error_module_turn_on_blocked,
+  },
   DOCUMENT_INVALID: { status: 422, message: m.error_document_invalid },
   NOT_FOUND: { status: 404, message: m.error_not_found },
   ACTIVE_CHURCH_SELECTION_REQUIRED: {

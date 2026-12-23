@@ -1,6 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
+import type { IBillingStanding } from '@/modules/billing/domain/contracts/application/billing-standing';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
@@ -24,6 +25,8 @@ export interface BillingModuleSwitchDependencies {
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   /** Answers "before this Church's Modules change". */
   billIssuer: IBillIssuer;
+  /** Answers "is any Bill overdue" for the turn-on refusal (#1552). */
+  billingStanding: IBillingStanding;
   config: Pick<AppConfig, 'billing'>;
 }
 

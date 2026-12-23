@@ -110,8 +110,12 @@ _Avoid_: Invoice, charge, subscription
 The first 30 days of a paid Module in a Church, at no charge, once per Module per Church. It starts when the Module is first turned on, keeps running if the Module is turned off, and then the Module becomes paid unless it is turned off: it is charged from the next day, pro-rated.
 _Avoid_: Free period, demo
 
+**Overdue** (pt-BR: Em atraso):
+An unpaid Bill from 00:00 in the Church's time zone on the day after its clearing time: the due day, moved to Monday when it falls on a weekend, plus two business days (Monday to Friday, no holidays) for a payment made on time to reach us. A Bill reopened by a refund or a lost chargeback is overdue from the day we learn of it. It is never stored: Billing works it out, and a Bill of a deleted Church is never overdue.
+_Avoid_: Late, past due, delinquent
+
 **Grace Period** (pt-BR: Carência):
-The days after a Bill's due date during which an unpaid Church keeps full use of its paid Modules while being reminded to pay, before the Billing Lock.
+The days after a Bill's due date during which an unpaid Church keeps full use of its paid Modules while being reminded to pay, before the Billing Lock. It lasts 15 days unless the Platform Operator sets 15 to 60, and starts on the latest of the due day, the day its first charge was created (only for a payer it had by its due day; one saved later never moves it) and the day it was reopened, the due day winning a tie.
 _Avoid_: Tolerance, overdue window
 
 **Billing Profile** (pt-BR: Dados de cobrança):

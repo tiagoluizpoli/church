@@ -7,6 +7,7 @@
 import type {
   GetBillPayment200,
   GetBillingProfile200,
+  GetBillingStanding200,
   SaveBillingProfile200,
   SaveBillingProfileBody
 } from './churchAPI.schemas';
@@ -55,7 +56,20 @@ const saveBillingProfile = (
     },
       );
     }
-  return {getBillPayment,getBillingProfile,saveBillingProfile}};
+  /**
+ * Every overdue Bill of the Active Church, oldest due day first, with its amount in centavos, the days it is late and its Grace Period dates in the Church's time zone: the due day, the first notice, the reminder, the last notice and the day its paid Modules lock (`lockOn`, from 00:00). A Bill is overdue once two business days (Monday to Friday, no holidays) have passed after its last on-time day, the due day moved to Monday off a weekend; a Bill reopened by a refund or a lost chargeback is overdue from the day we learnt it. `nothingToLock` says no paid Module is on, so no Lock is threatened. Nothing overdue answers an empty list. The Lock state itself is in the caller's capabilities. Only who may see the Church's bills: the Owner and Finance.
+ * @summary The Active Church's overdue Bills
+ */
+const getBillingStanding = (
+
+ ) => {
+      return apiClient<GetBillingStanding200>(
+      {url: `/api/v1/billing/standing`, method: 'GET'
+    },
+      );
+    }
+  return {getBillPayment,getBillingProfile,saveBillingProfile,getBillingStanding}};
 export type GetBillPaymentResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillPayment']>>>
 export type GetBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingProfile']>>>
 export type SaveBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['saveBillingProfile']>>>
+export type GetBillingStandingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingStanding']>>>

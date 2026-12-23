@@ -3,6 +3,7 @@ import { inboxKinds } from './notification-kinds';
 import { permissionCatalog } from './permission-catalog';
 import { BillPaymentController } from '@/modules/billing/api/controllers/bill-payment-controller';
 import { BillingProfileController } from '@/modules/billing/api/controllers/billing-profile-controller';
+import { BillingStandingController } from '@/modules/billing/api/controllers/billing-standing-controller';
 import { NextBillController } from '@/modules/billing/api/controllers/next-bill-controller';
 import { ActiveChurchController } from '@/modules/core/api/controllers/active-church-controller';
 import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
@@ -87,6 +88,7 @@ export function buildControllers({
     churchModuleManager,
     nextBillPreviewer,
     billingProfileManager,
+    billingStanding,
     ministryMembershipManager,
   },
   services: { webShell, sessionGateway },
@@ -157,6 +159,12 @@ export function buildControllers({
     }),
     new BillingProfileController({
       billingProfileManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new BillingStandingController({
+      billingStanding,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

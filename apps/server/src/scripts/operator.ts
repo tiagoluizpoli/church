@@ -45,7 +45,7 @@ const USAGE = [
   '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>]',
   '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant>',
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant>',
-  `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}>`,
+  `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}> [--paid-on <yyyy-MM-dd> with confirm] [--on <yyyy-MM-dd> with refund]`,
   '  operator register-payment-webhook --environment <env> --base-url <https server address> --alert-email <email>',
 ].join('\n');
 
@@ -225,6 +225,8 @@ export async function runOperatorCommand({
       church,
       month,
       event,
+      paidOn: flags.get('paid-on'),
+      on: flags.get('on'),
     });
     console.log(
       `Simulated ${event} on charge ${chargeId}: event ${emitted.eventId} (${emitted.type}), its hint stored for billing.process-payment-events.`,

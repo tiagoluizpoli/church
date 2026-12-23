@@ -38,6 +38,7 @@ import {
   truncateAll,
 } from '@/tests/integration/repositories/setup';
 import { buildBillIssuer } from '@/tests/test-support/bill-issuer';
+import { buildBillingStanding } from '@/tests/test-support/billing-standing';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   after,
@@ -75,6 +76,7 @@ const buildBilling = () =>
       schemas: billingNotificationRequestDataSchemas,
     }),
     billIssuer: buildBillIssuer({ switchableModules: ['scheduling', 'kids'] }),
+    billingStanding: buildBillingStanding(),
     config: appConfig,
   });
 
@@ -221,6 +223,7 @@ describe('two changes in one request', () => {
           mayAccept: true,
           announced: null,
         },
+        turnOnBlocked: false,
       },
     });
     expect(await stored()).toEqual([

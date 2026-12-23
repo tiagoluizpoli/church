@@ -1,14 +1,16 @@
 import { organization, outboxMessage } from '@church/db';
 import { toDate } from '@lunalabs/time';
-import { and, count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import type {
   DescribeOneInput,
   RetentionStatusInput,
+  TableRowCount,
   WarningLineInput,
 } from './retention-status.types';
 import { PERSON_DATA_DECLARATIONS } from '@/main/di/person-data';
 import { RETENTION_SHARES } from '@/main/di/retention-shares';
 import { RETENTION_WARNING_KINDS } from '@/modules/billing/domain/billing-notification-kinds';
+import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import type { OffModuleRecord } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import { decideRetention } from '@/modules/core/domain/services/retention/retention-rule';
 import {
@@ -17,6 +19,7 @@ import {
 } from '@/modules/core/domain/services/retention/retention-settings';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 
 const BATCH = 100;
 
@@ -31,15 +34,15 @@ export async function retentionStatus({
   at,
 }: RetentionStatusInput): Promise<string[]> {
   const settings = new DrizzleRuntimeConfigurationRepository({ db });
-  const months = parseRetentionMonths({
-    stored: await settings.findModuleRetentionMonths({}),
-  });
-  const pause = parseRetentionPaused({
-    stored: await settings.findModuleRetentionPaused({}),
+  const storedMonths = await settings.findModuleRetentionMonths({});
+  const storedPause = await settings.findModuleRetentionPaused({});
+  const { months, isInvalid } = parseRetentionMonths({ stored: storedMonths });
+  const { paused, isUnreadable } = parseRetentionPaused({
+    stored: storedPause,
   });
   const lines: string[] = [
-    `Retention period: ${months.months} months${months.isInvalid ? ' (module_retention_months unusable: the default)' : ''}`,
-    `Paused: ${pause.paused ? 'yes' : 'no'}${pause.isUnreadable ? ' (module_retention_paused unreadable: paused)' : ''}`,
+    `Retention period: ${months} months${isInvalid ? ' (module_retention_months unusable: the default)' : ''}`,
+    `Paused: ${paused ? 'yes' : 'no'}${isUnreadable ? ' (module_retention_paused unreadable: paused)' : ''}`,
   ];
   const repository = new DrizzleChurchModuleRepository({ db });
   let after: OffModuleRecord | undefined;
@@ -51,8 +54,8 @@ export async function retentionStatus({
         ...(await describeOne({
           db,
           candidate,
-          months: months.months,
-          paused: pause.paused,
+          months,
+          paused,
           at,
         })),
       );
@@ -103,22 +106,17 @@ async function describeOne({
     }
     for (const warning of ['first', 'last'] as const) {
       lines.push(
-        await warningLine({
-          db,
-          candidate,
-          warning,
-          dropped: clock.dropsMarks,
-        }),
+        await warningLine({ db, candidate, warning, marks: clock.marks }),
       );
     }
     const step = next.step === 'paused' ? next.held : next;
-    const now =
+    const due =
       step.step === 'wait'
         ? `waits: ${step.reason}`
         : step.step === 'queue-warning'
           ? `would queue the ${step.warning} warning, naming ${step.deletionOn}`
           : 'would delete (not in this version: nothing is deleted)';
-    lines.push(`  ${next.step === 'paused' ? 'paused; held: ' : ''}${now}`);
+    lines.push(`  ${next.step === 'paused' ? 'paused; held: ' : ''}${due}`);
   }
   lines.push('  rows a deletion would take:');
   const tables = PERSON_DATA_DECLARATIONS.filter(
@@ -128,7 +126,7 @@ async function describeOne({
   );
   if (tables.length === 0) lines.push('    none: no table is marked delete');
   for (const { table } of tables) {
-    const result = await db.execute<{ rows: number }>(
+    const result = await db.execute<TableRowCount>(
       sql`select count(*)::int as rows from ${sql.identifier(table)} where church_id = ${churchId}`,
     );
     lines.push(`    ${table}: ${result.rows[0]?.rows ?? 0}`);
@@ -140,39 +138,37 @@ async function warningLine({
   db,
   candidate,
   warning,
-  dropped,
+  marks,
 }: WarningLineInput): Promise<string> {
   const { churchId, record } = candidate;
-  const marks = record.retention;
-  const mine = marks.from === record.changedAt && !dropped;
-  const queuedAt = mine
-    ? warning === 'first'
-      ? marks.firstQueuedAt
-      : marks.lastQueuedAt
-    : null;
-  const warnedAt = mine
-    ? warning === 'first'
-      ? marks.firstWarnedAt
-      : marks.lastWarnedAt
-    : null;
-  const [failed] = await db
-    .select({ copies: count() })
-    .from(outboxMessage)
-    .where(
-      and(
-        eq(outboxMessage.churchId, churchId),
-        eq(outboxMessage.status, 'failed'),
-        sql`${outboxMessage.payload}->>'kind' = ${RETENTION_WARNING_KINDS[warning]}`,
-        sql`(${outboxMessage.payload}->'data'->>'offSince')::timestamptz = ${toDate({ instant: record.changedAt })}`,
-      ),
-    );
-  const state = warnedAt
-    ? `counted ${warnedAt} (queued ${queuedAt})`
-    : queuedAt
-      ? `queued ${queuedAt}, not counted yet`
-      : 'not queued';
-  const failures = failed?.copies
-    ? `; ${failed.copies} cop${failed.copies === 1 ? 'y' : 'ies'} failed for good`
-    : '';
-  return `  ${warning} warning: ${state}${failures}`;
+  const queuedAt =
+    warning === 'first' ? marks.firstQueuedAt : marks.lastQueuedAt;
+  const warnedAt =
+    warning === 'first' ? marks.firstWarnedAt : marks.lastWarnedAt;
+  if (warnedAt)
+    return `  ${warning} warning: counted ${warnedAt} (queued ${queuedAt})`;
+  if (!queuedAt) return `  ${warning} warning: not queued`;
+  // Only the Owner's bell counts a warning; a Finance copy failing doesn't.
+  const owners = await new DrizzleUnitOfWork({ db }).run((tx) =>
+    new DrizzleBillingAudienceRepository({ db }).listOwners({ churchId, tx }),
+  );
+  const [failed] =
+    owners.length === 0
+      ? [undefined]
+      : await db
+          .select({ copies: count() })
+          .from(outboxMessage)
+          .where(
+            and(
+              eq(outboxMessage.churchId, churchId),
+              eq(outboxMessage.status, 'failed'),
+              sql`${outboxMessage.payload}->>'kind' = ${RETENTION_WARNING_KINDS[warning]}`,
+              sql`(${outboxMessage.payload}->'data'->>'offSince')::timestamptz = ${toDate({ instant: record.changedAt })}`,
+              inArray(sql`${outboxMessage.payload}->'to'->>'userId'`, owners),
+              sql`${outboxMessage.channelOutcomes}->>'inbox' is distinct from 'delivered'`,
+            ),
+          );
+  return failed?.copies
+    ? `  ${warning} warning failed, not stored (queued ${queuedAt})`
+    : `  ${warning} warning: queued ${queuedAt}, not counted yet`;
 }

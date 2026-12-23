@@ -1063,12 +1063,27 @@ describe('Notifications page', () => {
         'Os dados de Escala de voluntários serão apagados em 02/03/2028',
       );
       expect(soon).toHaveTextContent(
-        'Escala de voluntários está desligado. Para manter os dados, o Responsável ou um administrador pode ligá-lo de novo em Módulos antes desse dia.',
+        'O módulo Escala de voluntários está desligado. Para manter os dados, o Responsável ou um administrador pode ligar o módulo de novo em Módulos antes dessa data.',
       );
       expect(soon).not.toHaveTextContent('fatura em atraso');
+      await userEvent.click(
+        within(soon).getByRole('button', {
+          name: m.notification_details_expand(),
+        }),
+      );
+      expect(
+        await within(await table()).findByText(
+          'Serão apagados: as escalas e o histórico de quem serviu, a disponibilidade, os pedidos de troca e seus motivos, as configurações padrão, os grupos de eventos, os tempos de preparo e encerramento e os avisos antigos da escala.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        await within(await table()).findByText(
+          'Continuam: ministérios, pessoas, funções, setores, eventos e ciclos.',
+        ),
+      ).toBeInTheDocument();
       expect(
         await desktopRow(
-          'Faltam 7 dias: os dados de Escala de voluntários serão apagados em 02/03/2028',
+          'Último aviso: os dados de Escala de voluntários serão apagados em 02/03/2028',
         ),
       ).toHaveTextContent(
         'Há uma fatura em atraso: pague a fatura em atraso para poder ligá-lo.',

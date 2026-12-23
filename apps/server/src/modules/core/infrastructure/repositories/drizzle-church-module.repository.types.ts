@@ -42,3 +42,7 @@ export interface WriteChurchModuleAuditInput {
   /** Facts of this step beside the Module. */
   facts?: Pick<ChurchModuleChangedDetails, 'appliesNotBefore' | 'latestAt'>;
 }
+
+export interface InstantOfInput {
+  date: Date | null;
+}

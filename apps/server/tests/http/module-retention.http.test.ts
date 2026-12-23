@@ -1,6 +1,9 @@
+import { randomUUID } from 'node:crypto';
 import { writeFile } from 'node:fs/promises';
 import {
   accessGrant,
+  assignmentAudit,
+  assignmentProposalApplication,
   churchModule,
   notification,
   outboxMessage,
@@ -28,15 +31,15 @@ import {
 } from '@/tests/integration/repositories/setup';
 import { saoPaulo } from '@/tests/test-support/bills';
 import {
-  buildBlock,
   buildModuleChurches,
   buildPerson,
-  buildServingMinistry,
   CHURCH,
+  NOW,
   OTHER_CHURCH,
 } from '@/tests/test-support/church-modules';
 import { insertDueBill } from '@/tests/test-support/overdue-bills';
 import { buildRetentionJob } from '@/tests/test-support/retention-job';
+import { buildSchedulingChurch } from '@/tests/test-support/scheduling-church';
 import {
   startUserHeaderApp,
   type UserHeaderApp,
@@ -105,6 +108,11 @@ async function offSince(
       target: [churchModule.churchId, churchModule.module],
       set: { isOn: false, changedAt: toDate({ instant: changedAt }) },
     });
+}
+
+/** No church_module row at all: the Church never turned a paid Module on. */
+async function neverTurnedOn() {
+  await db.delete(churchModule).where(eq(churchModule.churchId, CHURCH));
 }
 
 async function turnOnAt(changedAt: Instant) {
@@ -318,6 +326,22 @@ describe('job modules.retain-off-data: the dates (spec #1555, Testing 1)', () =>
     expect(await isDueAt(midnight('2028-03-05'))).toBe(true);
   });
 
+  it('server down 30/01 to 31/01, back on 01/02: the warning waits for the 2nd and names the day from it', async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(saoPaulo('2028-02-01 08:00'));
+
+    expect(await warnings()).toEqual([]);
+    expect(await dryRunAt(saoPaulo('2028-02-01 08:00'))).toContain(
+      'waits: first-of-the-month',
+    );
+    // Wednesday 02/02/2028: 30 days on is Friday 03/03/2028.
+    await runAt(midnight('2028-02-02'));
+    expect(await warnings()).toEqual([soon('2028-03-03')]);
+    expect(await modulesView(midnight('2028-02-02'))).toMatchObject({
+      toldDeletionOn: '2028-03-03',
+    });
+  });
+
   it('server down on the day: due on the first run after', async () => {
     await bothWarnedFor20270301();
 
@@ -351,6 +375,7 @@ describe('job modules.retain-off-data: the dates (spec #1555, Testing 1)', () =>
     await setMonths(12);
     await runAt(midnight('2028-08-10'));
     await runAt(lastMinute('2028-08-25'));
+    expect(await warnings()).toEqual([soon('2028-09-02')]);
     await runAt(midnight('2028-08-26'));
 
     expect(await warnings()).toEqual([soon('2028-09-02'), week('2028-09-02')]);
@@ -413,6 +438,7 @@ describe('job modules.retain-off-data: the dates (spec #1555, Testing 1)', () =>
       toldDeletionOn: '2028-03-04',
     });
     await runAt(lastMinute('2028-02-25'));
+    expect(await warnings()).toEqual([soon('2028-03-02')]);
     await runAt(midnight('2028-02-26'));
     expect(await warnings()).toEqual([soon('2028-03-02'), week('2028-03-04')]);
     expect(await isDueAt(lastMinute('2028-03-03'))).toBe(false);
@@ -441,8 +467,47 @@ describe('job modules.retain-off-data: the dates (spec #1555, Testing 1)', () =>
       toldDeletionOn: null,
     });
     expect(await dryRunAt(midnight('2028-03-02'))).toContain(
-      'first warning: queued 2028-01-31T03:00:00.000Z, not counted yet; 1 copy failed for good',
+      'first warning failed, not stored (queued 2028-01-31T03:00:00.000Z)',
     );
+  });
+
+  it.each([
+    ['first', 'retention_first_queued_at', 'retention_first_warned_at'],
+    ['last', 'retention_last_queued_at', 'retention_last_warned_at'],
+  ])('the runbook SQL sends the %s warning again after its Owner bell failed for good', async (warning, queuedColumn, warnedColumn) => {
+    await offSince(midnight('2027-03-01'));
+    const day = warning === 'first' ? '2028-01-31' : '2028-02-24';
+    if (warning === 'last') await runAt(midnight('2028-01-31'));
+    await runAt(midnight(day), { deliver: false });
+    await db
+      .update(outboxMessage)
+      .set({ status: 'failed', lastError: 'planted' })
+      .where(
+        sql`${outboxMessage.payload}->'to'->>'userId' = 'olga' and ${outboxMessage.status} = 'pending'`,
+      );
+    await deliverAt(saoPaulo(`${day} 10:00`));
+    // The runbook's statement, word for word but for the two names.
+    await db.execute(
+      sql.raw(`UPDATE church_module
+SET ${queuedColumn} = NULL
+WHERE church_id = '${CHURCH}' AND module = 'scheduling'
+  AND ${warnedColumn} IS NULL;`),
+    );
+    const again = warning === 'first' ? '2028-02-10' : '2028-02-26';
+    await runAt(midnight(again));
+
+    const kind = `module_data_deletion_${warning === 'first' ? 'soon' : 'week'}`;
+    expect((await warnings()).filter((line) => line.startsWith(kind))).toEqual(
+      warning === 'first'
+        ? [`${kind} 2028-03-02 → fin,olga`, `${kind} 2028-03-11 → fin,olga`]
+        : [`${kind} 2028-03-02 → fin,olga`, `${kind} 2028-03-04 → fin,olga`],
+    );
+    const row = await marks();
+    expect(
+      warning === 'first'
+        ? row?.retentionFirstWarnedAt
+        : row?.retentionLastWarnedAt,
+    ).toEqual(toDate({ instant: midnight(again) }));
   });
 
   it('counted, then the Owner deletes the account: still counted, the next Owner is told', async () => {
@@ -466,6 +531,7 @@ describe('job modules.retain-off-data: the dates (spec #1555, Testing 1)', () =>
       'module_data_deletion_soon 2028-03-02 → fin',
       'module_data_deletion_week 2028-03-02 → fin,nora',
     ]);
+    expect(await isDueAt(lastMinute('2028-03-01'))).toBe(false);
     expect(await isDueAt(midnight('2028-03-02'))).toBe(true);
   });
 
@@ -551,7 +617,12 @@ describe('job modules.retain-off-data: every reason to skip (Testing 2)', () => 
   });
 
   it('the Module on, or never turned on: nothing', async () => {
+    await neverTurnedOn();
     await runAt(midnight('2028-01-31'));
+    expect(await warnings()).toEqual([]);
+    expect(await dryRunAt(midnight('2028-03-02'))).toContain(
+      'No Church has a paid Module off.',
+    );
     await offSince(midnight('2027-03-01'));
     await turnOnAt(midnight('2027-03-01'));
     await runAt(midnight('2028-01-31'));
@@ -733,6 +804,40 @@ describe('the warnings (Testing 9)', () => {
     expect((await marks())?.retentionFirstWarnedAt).not.toBeNull();
   });
 
+  it('a bell delivered twice keeps the first counted time', async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'));
+    const first = (await marks())?.retentionFirstWarnedAt;
+    expect(first).toEqual(toDate({ instant: midnight('2028-01-31') }));
+    // The outbox hands the Owner's row over again, as after a lost lease.
+    await db
+      .update(outboxMessage)
+      .set({ status: 'pending', channelOutcomes: null })
+      .where(sql`${outboxMessage.payload}->'to'->>'userId' = 'olga'`);
+    await deliverAt(saoPaulo('2028-02-03 10:00'));
+
+    expect((await marks())?.retentionFirstWarnedAt).toEqual(first);
+  });
+
+  it("a Finance copy failing for good doesn't make the dry run report a failed warning", async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    await db
+      .update(outboxMessage)
+      .set({ status: 'failed', lastError: 'planted' })
+      .where(sql`${outboxMessage.payload}->'to'->>'userId' = 'fin'`);
+    await db
+      .update(outboxMessage)
+      .set({ scheduledFor: toDate({ instant: midnight('2029-01-01') }) })
+      .where(sql`${outboxMessage.payload}->'to'->>'userId' = 'olga'`);
+
+    const dryRun = await dryRunAt(midnight('2028-02-10'));
+    expect(dryRun).toContain(
+      'first warning: queued 2028-01-31T03:00:00.000Z, not counted yet',
+    );
+    expect(dryRun).not.toContain('failed');
+  });
+
   it("only the Owner's stored bell counts: Finance's alone doesn't", async () => {
     await offSince(midnight('2027-03-01'));
     await runAt(midnight('2028-01-31'), { deliver: false });
@@ -746,8 +851,7 @@ describe('the warnings (Testing 9)', () => {
   });
 });
 
-/** Tables the warnings write, or the marks they set, left out of the comparison. */
-const WARNING_WRITES = ['outbox_message', 'notification'];
+/** The marks the warnings set, left out of the comparison. */
 const RETENTION_COLUMNS = [
   'retention_from',
   'retention_deletion_on',
@@ -757,18 +861,33 @@ const RETENTION_COLUMNS = [
   'retention_last_warned_at',
 ];
 
-/** Every row of every table, as text, but for what `leaveOut` names. */
-async function everyRow({
-  leaveOut = [] as string[],
-  columns = [] as string[],
-}) {
+/** Scheduling's 15 tables, each marked retention delete. */
+const SCHEDULING_TABLES = [
+  'assignment',
+  'assignment_audit',
+  'assignment_proposal_application',
+  'availability_check',
+  'unavailable_shift',
+  'schedule_last_told',
+  'swap_request',
+  'availability_ask',
+  'event_group',
+  'event_group_template',
+  'ministry_participation',
+  'ministry_scheduling_settings',
+  'shift',
+  'shift_requirement',
+  'usual_setup',
+];
+
+/** Every row of every table, as text, but for the columns named. */
+async function everyRow({ columns = [] as string[] }) {
   const tables = await db.execute<{ name: string }>(sql`
     select table_name as name from information_schema.tables
     where table_schema = 'public' and table_type = 'BASE TABLE'
     order by table_name`);
   const rows: Record<string, string[]> = {};
   for (const { name } of tables.rows) {
-    if (leaveOut.includes(name)) continue;
     const dropped = columns.map((column) => sql` - ${column}`);
     const result = await db.execute<{ row: string }>(
       sql`select (to_jsonb(t)${sql.join(dropped, sql``)})::text as row from ${sql.identifier(name)} t`,
@@ -778,48 +897,141 @@ async function everyRow({
   return rows;
 }
 
-/** A Ministry's Cycle, Event and block: Scheduling's rows a deletion would take. */
-async function someSchedulingRows() {
-  const block = await buildBlock({ start: 0, end: 60 * 60 * 1000 });
-  await buildServingMinistry({
-    name: 'Louvor',
-    blockId: block.id,
-    prepMinutes: 30,
-    wrapUpMinutes: 15,
+/** The Church's rows in each of Scheduling's tables. */
+async function schedulingCounts(churchId: string) {
+  const counts: Record<string, number> = {};
+  for (const table of SCHEDULING_TABLES) {
+    const result = await db.execute<{ rows: number }>(
+      sql`select count(*)::int as rows from ${sql.identifier(table)} where church_id = ${churchId}`,
+    );
+    counts[table] = result.rows[0]?.rows ?? 0;
+  }
+  return counts;
+}
+
+/**
+ * A Church that used Volunteer Scheduling, with rows in each of its 15 tables
+ * and old Scheduling Notifications, delivered, with their outbox rows.
+ */
+async function usedScheduling({ churchId, as, prefix }: UsedSchedulingInput) {
+  setTestClock({ instant: NOW });
+  const church = await buildSchedulingChurch({
+    server: () => server,
+    churchId,
+    as,
+    prefix,
   });
+  const block: [string, string] = ['10:00', '11:00'];
+  await church.staffedEvent({
+    title: 'Culto',
+    day: 8,
+    bounds: block,
+    blocks: [{ label: 'Turno', bounds: block, person: 'vera' }],
+  });
+  const open = await church.staffedEvent({
+    title: 'Ensaio',
+    day: 9,
+    bounds: block,
+    blocks: [{ label: 'Turno', bounds: block }],
+  });
+  await church.askAvailability(open.shiftIds);
+  await church.publish();
+  const [served] = [...church.labels].find(
+    ([, label]) => label === 'vera in Culto Turno',
+  ) ?? [''];
+  await church.ask({
+    as: church.key('vera'),
+    method: 'POST',
+    path: `/volunteer/assignments/${served}/swap-requests`,
+    payload: { note: 'Vou viajar nesse dia.' },
+  });
+  // Written by Assign's API; the builder above writes the Assignment alone.
+  await db.insert(assignmentAudit).values({
+    churchId,
+    assignmentId: served,
+    actorId: as,
+    action: 'created',
+  });
+  await db.insert(assignmentProposalApplication).values({
+    churchId,
+    applicationKey: randomUUID(),
+    cycleId: church.cycleId,
+    ministryId: church.ministryId,
+    reviewToken: 'review',
+    additions: [],
+  });
+  await deliverAt(NOW);
+  const counts = await schedulingCounts(churchId);
+  for (const table of SCHEDULING_TABLES) {
+    expect(counts[table], table).toBeGreaterThan(0);
+  }
+  const notices = await db
+    .select({ kind: notification.kind })
+    .from(notification)
+    .where(eq(notification.churchId, churchId));
+  expect(notices.length).toBeGreaterThan(0);
+}
+
+/** Both Churches used Scheduling; the first one's Owner is Olga, the other's Bea. */
+async function bothUsedScheduling() {
+  await usedScheduling({ churchId: CHURCH, as: 'olga', prefix: '' });
+  await usedScheduling({ churchId: OTHER_CHURCH, as: 'bea', prefix: 'b-' });
+}
+
+/** Each table's count in the dry run's block for that Church. */
+function dryRunCounts({ dryRun, slug }: DryRunCountsInput) {
+  const block = dryRun
+    .split('\n\n')
+    .find((part) => part.includes(`Church ${slug} `));
+  const counts: Record<string, number> = {};
+  for (const [, table, rows] of block?.matchAll(/^ {4}(\w+): (\d+)$/gm) ?? []) {
+    if (table && rows) counts[table] = Number(rows);
+  }
+  return counts;
+}
+
+interface UsedSchedulingInput {
+  churchId: string;
+  as: string;
+  prefix: string;
+}
+
+interface DryRunCountsInput {
+  dryRun: string;
+  slug: string;
 }
 
 describe('this ticket deletes nothing', () => {
   it('Proof 1: a Church the rule says is due keeps every row through a run', async () => {
-    await someSchedulingRows();
+    await bothUsedScheduling();
     await bothWarnedFor20270301();
     expect(await isDueAt(midnight('2028-03-02'))).toBe(true);
-    const before = await everyRow({
-      leaveOut: WARNING_WRITES,
-      columns: RETENTION_COLUMNS,
-    });
-    expect(before.ministry_scheduling_settings?.length ?? 0).toBeGreaterThan(0);
+    // From 02/03 the job has nothing to send: outbox and inbox compare too.
+    const before = await everyRow({ columns: RETENTION_COLUMNS });
 
     await runAt(midnight('2028-03-02'));
     await runAt(midnight('2028-03-03'));
 
-    expect(
-      await everyRow({ leaveOut: WARNING_WRITES, columns: RETENTION_COLUMNS }),
-    ).toEqual(before);
+    expect(await everyRow({ columns: RETENTION_COLUMNS })).toEqual(before);
   });
 
   it('Proof 2: the dry run on a due, a paused, a blocked and a failed-warning Church changes no row', async () => {
-    await someSchedulingRows();
+    await bothUsedScheduling();
     await setMonths(12);
     // Due: the first Church, both warnings counted.
     await bothWarnedFor20270301();
     // Failed: the other Church's Owner bell failed for good.
     await offSince(midnight('2027-03-01'), 'scheduling', OTHER_CHURCH);
-    await runAt(midnight('2028-02-01'), { deliver: false });
+    await runAt(midnight('2028-02-02'), { deliver: false });
     await db
       .update(outboxMessage)
       .set({ status: 'failed', lastError: 'planted' })
-      .where(sql`${outboxMessage.payload}->'to'->>'userId' = 'bea'`);
+      .where(
+        and(
+          sql`${outboxMessage.payload}->'to'->>'userId' = 'bea'`,
+          sql`${outboxMessage.payload}->>'kind' = 'module_data_deletion_soon'`,
+        ),
+      );
     // Blocked: a third Church's Module with no retention share.
     await buildChurch({
       db,
@@ -856,14 +1068,28 @@ describe('this ticket deletes nothing', () => {
       .where(eq(runtimeConfiguration.code, 'module_retention_paused'));
     expect(await everyRow({})).toEqual(before);
     expect(due).toContain('would delete');
-    expect(due).toContain('1 copy failed for good');
+    expect(due).toContain(
+      'first warning failed, not stored (queued 2028-02-02T03:00:00.000Z)',
+    );
     expect(due).toContain('skipped: no-retention-share');
     expect(due).toContain('skipped: already-deleted');
-    expect(due).toMatch(/ {4}ministry_scheduling_settings: 1\n/);
+    for (const [churchId, slug] of [
+      [CHURCH, 'modules-a'],
+      [OTHER_CHURCH, 'modules-b'],
+    ] as const) {
+      const counts = dryRunCounts({ dryRun: due, slug });
+      const real = await schedulingCounts(churchId);
+      expect(counts, slug).toEqual(real);
+      for (const table of SCHEDULING_TABLES) {
+        expect(counts[table], `${slug} ${table}`).toBeGreaterThan(0);
+      }
+    }
     expect(paused).toContain('Paused: yes');
     expect(paused).toContain('paused; held: would delete');
     // Names no person: no user's name or email.
-    expect(`${due}\n${paused}`).not.toMatch(/\b(olga|fin|ada|abe|pat|bea)\b|@/);
+    expect(`${due}\n${paused}`).not.toMatch(
+      /\b(b-)?(olga|fin|ada|abe|pat|bea|vera|caio|bento|nina)\b|@/,
+    );
     if (!DRY_RUN_OUTPUT) return;
     await writeFile(
       DRY_RUN_OUTPUT,

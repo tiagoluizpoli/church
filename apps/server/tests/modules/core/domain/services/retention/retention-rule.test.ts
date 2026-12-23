@@ -189,6 +189,30 @@ describe('decideRetention: the dates (spec #1555, decision 1)', () => {
     expect(next).toEqual({ step: 'wait', reason: 'day-not-reached' });
   });
 
+  it('a first warning missed on its day waits over a 1st and names the day from the 2nd', () => {
+    // Down 30/01 to 31/01: back on 01/02, nothing goes out on a 1st.
+    expect(counting({ at: local('2028-02-01T12:00:00') }).next).toEqual({
+      step: 'wait',
+      reason: 'first-of-the-month',
+    });
+    expect(counting({ at: local('2028-02-02T00:00:00') }).next).toEqual({
+      step: 'queue-warning',
+      warning: 'first',
+      deletionOn: '2028-03-03',
+    });
+  });
+
+  it('a missed deletion day waits over a 1st and is due on the 2nd', () => {
+    const record = offRecord(OFF, BOTH_COUNTED);
+
+    expect(counting({ record, at: local('2028-04-01T12:00:00') }).next).toEqual(
+      { step: 'wait', reason: 'first-of-the-month' },
+    );
+    expect(counting({ record, at: local('2028-04-02T00:00:00') }).next).toEqual(
+      { step: 'delete' },
+    );
+  });
+
   it('is due from 00:00 local on the day, with both warnings counted', () => {
     const record = offRecord(OFF, BOTH_COUNTED);
 
@@ -317,18 +341,32 @@ describe('decideRetention: every reason to skip or wait (decision 3)', () => {
 });
 
 describe('retentionViewOf: what the Modules screen reads', () => {
-  const view = (record: ChurchModule | null, months = 12) =>
+  const viewWith = (
+    record: ChurchModule | null,
+    months: number,
+    hasShare: boolean,
+  ) =>
     retentionViewOf({
+      hasShare,
       record,
       months,
       timeZone: TIME_ZONE,
       at: local('2028-02-24T00:00:00'),
     });
+  const view = (record: ChurchModule | null, months = 12) => {
+    const answer = viewWith(record, months, true);
+    if (!answer) throw new Error('a Module with a share has a view');
+    return answer;
+  };
   const firstCounted = {
     deletionOn: day('2028-03-02'),
     firstQueuedAt: local('2028-01-31T00:00:00'),
     firstWarnedAt: local('2028-01-31T00:00:01'),
   } satisfies Partial<RetentionMarks>;
+
+  it('answers nothing for a Module with no retention share', () => {
+    expect(viewWith(offRecord(OFF, BOTH_COUNTED), 12, false)).toBeNull();
+  });
 
   it('tells no day before the first warning counts', () => {
     expect(view(offRecord(OFF))).toEqual({

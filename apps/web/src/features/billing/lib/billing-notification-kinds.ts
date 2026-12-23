@@ -11,6 +11,7 @@ import type { BillingNoticeModulePrice } from '@/features/billing/lib/billing-no
 import type {
   BillingNotificationKind,
   DeletionWordsInput,
+  WhatGoesInput,
 } from '@/features/billing/lib/billing-notification-kinds.types';
 import { formatCount, rangeText } from '@/shared/billing/member-range-text';
 import type {
@@ -79,11 +80,22 @@ function deletionWords({ data, title }: DeletionWordsInput): NotificationWords {
         day: parseCalendarDay({ value: data.deletionOn }),
       }),
     }),
+    // First, so a summary cut to a line or two still says it.
     summary: data.hasOverdueBill
-      ? `${body} ${m.notification_module_data_deletion_overdue()}`
+      ? `${m.notification_module_data_deletion_overdue()} ${body}`
       : body,
-    details: [],
+    details: whatGoes({ module: data.module }).map((text) => ({ text })),
   };
+}
+
+/** What goes with an off Module's data and what stays, as the email says it. */
+function whatGoes({ module }: WhatGoesInput): string[] {
+  return module === 'scheduling'
+    ? [
+        m.notification_module_data_deletion_what_goes_scheduling(),
+        m.notification_module_data_deletion_what_stays_scheduling(),
+      ]
+    : [m.notification_module_data_deletion_what_goes_other()];
 }
 
 /**

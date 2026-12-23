@@ -1,7 +1,10 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
-import type { ModuleTurnOffKind } from '../../entities/church-module';
+import type {
+  ModuleTurnOffKind,
+  RetentionWarning,
+} from '../../entities/church-module';
 import type { ModulesChangeRefusalReason } from '../../services/modules/modules-change-clearance.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
@@ -146,7 +149,7 @@ export interface QueueRetentionWarningInput {
   churchId: ChurchId;
   module: string;
   /** `first`, 30 days before the day; `last`, 7 days before. */
-  warning: 'first' | 'last';
+  warning: RetentionWarning;
   /** When the Module went off: the time off the warning is for. */
   offSince: Instant;
   /** The day the data is deleted if the warning is stored today. */

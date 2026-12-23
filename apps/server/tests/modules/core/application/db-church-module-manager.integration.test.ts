@@ -11,6 +11,7 @@ import {
 } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { RETENTION_SHARES } from '@/main/di/retention-shares';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
@@ -125,6 +126,7 @@ function buildManager(
     unitOfWork: new DrizzleUnitOfWork({ db }),
     billing,
     switchableModules: ['scheduling', 'kids'],
+    retentionShares: RETENTION_SHARES,
     config: appConfig,
   });
 }
@@ -213,7 +215,8 @@ describe('two changes in one request', () => {
             lockWaiting: false,
             listPriceReais: 30,
             ...SEEDED_TRIAL,
-            ...NO_DATA_RETENTION,
+            // Kids has no retention share: nothing of it is counted.
+            dataRetention: null,
             // Started by this turn-on, on the seeded Trial's day.
             trial: { ...SEEDED_TRIAL.trial, startedAt: NOW },
           },

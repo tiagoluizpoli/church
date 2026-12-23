@@ -1,5 +1,10 @@
 import { church, churchModule, identityAudit } from '@church/db';
-import { fromDate, parseCalendarDay, toDate } from '@lunalabs/time';
+import {
+  fromDate,
+  type Instant,
+  parseCalendarDay,
+  toDate,
+} from '@lunalabs/time';
 import {
   and,
   asc,
@@ -36,6 +41,7 @@ import { selectModulesOn } from '../auth/drizzle-authority-actor-resolver';
 import type {
   ChurchModuleRow,
   DrizzleChurchModuleRepositoryInput,
+  InstantOfInput,
   ModuleOnRow,
   WriteChurchModuleAuditInput,
   WriteChurchModuleInput,
@@ -106,24 +112,23 @@ function toEntity({
           latestAt: fromDate({ date: lockLatestAt }),
         }
       : null;
-  const instantOf = (date: Date | null) => date && fromDate({ date });
   return {
     module,
     isOn,
     changedAt: fromDate({ date: changedAt }),
     turningOff,
-    lockedSince: instantOf(lockedSince),
+    lockedSince: instantOf({ date: lockedSince }),
     lockWaiting,
-    dataDeletedAt: instantOf(dataDeletedAt),
+    dataDeletedAt: instantOf({ date: dataDeletedAt }),
     retention: {
-      from: instantOf(retentionFrom),
+      from: instantOf({ date: retentionFrom }),
       deletionOn: retentionDeletionOn
         ? parseCalendarDay({ value: retentionDeletionOn })
         : null,
-      firstQueuedAt: instantOf(retentionFirstQueuedAt),
-      lastQueuedAt: instantOf(retentionLastQueuedAt),
-      firstWarnedAt: instantOf(retentionFirstWarnedAt),
-      lastWarnedAt: instantOf(retentionLastWarnedAt),
+      firstQueuedAt: instantOf({ date: retentionFirstQueuedAt }),
+      lastQueuedAt: instantOf({ date: retentionLastQueuedAt }),
+      firstWarnedAt: instantOf({ date: retentionFirstWarnedAt }),
+      lastWarnedAt: instantOf({ date: retentionLastWarnedAt }),
     },
   };
 }
@@ -142,6 +147,10 @@ const NO_RETENTION_MARKS = {
  * Each Church's Modules, every change audited in `identity_audit` but a
  * turn-off the job applies for an asker whose User is gone.
  */
+function instantOf({ date }: InstantOfInput): Instant | null {
+  return date && fromDate({ date });
+}
+
 export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
   private readonly db: AnyDrizzleDb;
 

@@ -263,7 +263,8 @@ export async function runOperatorCommand({
   if (command === 'retention-status') {
     const [requested] = requireFlags({ flags, names: ['environment'] });
     assertTarget({ requested: requested as string, connected });
-    for (const line of await retentionStatus({ db, at: now() })) {
+    const lines = await retentionStatus({ db, at: now() });
+    for (const line of lines) {
       console.log(line);
     }
     return undefined;

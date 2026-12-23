@@ -80,15 +80,18 @@ function trialEndingContent({
   };
 }
 
-/** What goes with an off Module's data, in words: Scheduling's own, or all of it. */
-export function moduleDataWhatGoes({
+/** What goes with an off Module's data and what stays: Scheduling's own, or all of it. */
+function moduleDataWhatGoes({
   module,
   locale,
-}: BillingModuleNameInput): string {
+}: BillingModuleNameInput): string[] {
   const options = { locale };
   return module === 'scheduling'
-    ? m.notification_module_data_deletion_what_goes_scheduling({}, options)
-    : m.notification_module_data_deletion_what_goes_other({}, options);
+    ? [
+        m.notification_module_data_deletion_what_goes_scheduling({}, options),
+        m.notification_module_data_deletion_what_stays_scheduling({}, options),
+      ]
+    : [m.notification_module_data_deletion_what_goes_other({}, options)];
 }
 
 function moduleDataDeletionContent({
@@ -115,7 +118,7 @@ function moduleDataDeletionContent({
     heading: subject,
     facts: [
       m.notification_module_data_deletion_body({ moduleName }, options),
-      moduleDataWhatGoes({ module, locale }),
+      ...moduleDataWhatGoes({ module, locale }),
       ...overdue,
     ],
     footer: m.email_footer_billing({ churchName }, options),

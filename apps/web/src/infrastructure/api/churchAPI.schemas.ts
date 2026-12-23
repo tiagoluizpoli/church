@@ -5671,6 +5671,9 @@ export type GetChurchModules200ModulesItemTrial = {
   lastDay: string;
 } | null;
 
+/**
+ * @nullable
+ */
 export type GetChurchModules200ModulesItemDataRetention = {
   /**
      * @minimum -9007199254740991
@@ -5687,7 +5690,7 @@ export type GetChurchModules200ModulesItemDataRetention = {
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
      */
   deletedOn: string | null;
-};
+} | null;
 
 export type GetChurchModules200ModulesItem = {
   module: string;
@@ -5709,6 +5712,7 @@ export type GetChurchModules200ModulesItem = {
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
      */
   chargeableFrom: string | null;
+  /** @nullable */
   dataRetention: GetChurchModules200ModulesItemDataRetention;
 };
 
@@ -5849,6 +5853,9 @@ export type UpdateChurchModules200ModulesItemTrial = {
   lastDay: string;
 } | null;
 
+/**
+ * @nullable
+ */
 export type UpdateChurchModules200ModulesItemDataRetention = {
   /**
      * @minimum -9007199254740991
@@ -5865,7 +5872,7 @@ export type UpdateChurchModules200ModulesItemDataRetention = {
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
      */
   deletedOn: string | null;
-};
+} | null;
 
 export type UpdateChurchModules200ModulesItem = {
   module: string;
@@ -5887,6 +5894,7 @@ export type UpdateChurchModules200ModulesItem = {
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
      */
   chargeableFrom: string | null;
+  /** @nullable */
   dataRetention: UpdateChurchModules200ModulesItemDataRetention;
 };
 

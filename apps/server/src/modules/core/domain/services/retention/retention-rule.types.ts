@@ -2,10 +2,8 @@ import type { CalendarDay, Instant } from '@lunalabs/time';
 import type {
   ChurchModule,
   ModuleRetentionMarks,
+  RetentionWarning,
 } from '../../entities/church-module';
-
-/** The two warnings before an off Module's data is deleted (spec #1555). */
-export type RetentionWarning = 'first' | 'last';
 
 export interface DecideRetentionInput {
   /** The Module answers the retention extension point. */
@@ -33,7 +31,9 @@ export type RetentionWaitReason =
   | 'first-warning-not-counted'
   | 'last-warning-not-due'
   | 'last-warning-not-counted'
-  | 'day-not-reached';
+  | 'day-not-reached'
+  /** Due, but today is a 1st: nothing goes out or is deleted on a 1st. */
+  | 'first-of-the-month';
 
 export interface QueueWarningStep {
   step: 'queue-warning';
@@ -95,6 +95,16 @@ export interface DayInput {
   day: CalendarDay;
 }
 
+export interface DayOfInput {
+  instant: Instant | null;
+  timeZone: string;
+}
+
+export interface LaterByInput {
+  day: CalendarDay | null;
+  days: number;
+}
+
 export interface AddClampedMonthsInput {
   day: CalendarDay;
   months: number;
@@ -129,6 +139,8 @@ export interface NextActionInput {
 }
 
 export interface RetentionViewInput {
+  /** The Module answers the retention extension point. */
+  hasShare: boolean;
   record: ChurchModule | null;
   months: number;
   timeZone: string;

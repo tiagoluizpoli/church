@@ -20,3 +20,7 @@ export interface DeletionWordsInput {
   >['data'];
   title: typeof m.notification_module_data_deletion_soon_title;
 }
+
+export interface WhatGoesInput {
+  module: string;
+}

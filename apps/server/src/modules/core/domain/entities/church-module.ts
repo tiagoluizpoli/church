@@ -34,6 +34,9 @@ export interface ModuleLockWait {
  * What the retention job stored on a Module's record for one time off (spec
  * #1555, decision 2). Only the job writes it.
  */
+/** The two warnings before an off Module's data is deleted (spec #1555). */
+export type RetentionWarning = 'first' | 'last';
+
 export interface ModuleRetentionMarks {
   /** The `changedAt` these marks were stored for; any other means none were. */
   from: Instant | null;

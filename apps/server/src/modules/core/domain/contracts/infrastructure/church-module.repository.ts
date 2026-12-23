@@ -1,7 +1,10 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
-import type { ChurchModule } from '../../entities/church-module';
+import type {
+  ChurchModule,
+  RetentionWarning,
+} from '../../entities/church-module';
 import type { ModulesChangeClearance } from '@/modules/core/domain/services/modules/modules-change-clearance.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
@@ -83,9 +86,6 @@ export interface ListModulesOffInput {
   after?: ModuleOffInChurch;
 }
 
-/** Which of the two retention warnings (spec #1555). */
-export type RetentionWarningMark = 'first' | 'last';
-
 /** The retention job's marks (spec #1555): no Module changes, so no clearance. */
 export interface SaveRetentionMarkInput {
   churchId: ChurchId;
@@ -97,7 +97,7 @@ export interface SaveRetentionMarkInput {
 
 export interface SaveRetentionWarningQueuedInput
   extends SaveRetentionMarkInput {
-  warning: RetentionWarningMark;
+  warning: RetentionWarning;
   /** The deletion day by the period, frozen with the first warning. */
   deletionOn: CalendarDay;
   at: Instant;
@@ -105,7 +105,7 @@ export interface SaveRetentionWarningQueuedInput
 
 export interface SaveRetentionWarningCountedInput
   extends SaveRetentionMarkInput {
-  warning: RetentionWarningMark;
+  warning: RetentionWarning;
   /** When the Owner's bell was stored. */
   at: Instant;
 }

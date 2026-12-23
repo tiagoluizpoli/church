@@ -1,4 +1,5 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
+import type { RetentionWarning } from '@/modules/core/domain/entities/church-module';
 
 /** Billing's email payloads: the facts its kind handlers freeze for each kind. */
 
@@ -88,7 +89,7 @@ export interface TermsVersionEmail extends BillingEmailBase {
 export interface ModuleDataDeletionEmail extends BillingEmailBase {
   kind: 'billing.module-data-deletion';
   module: string;
-  warning: 'first' | 'last';
+  warning: RetentionWarning;
   deletionOn: CalendarDay;
   hasOverdueBill: boolean;
 }

@@ -40,7 +40,7 @@ and task ordering.
 | List-order guard (list queries end in an `ORDER BY` whose last key is an id; no client-side `.sort()`/`.toSorted()`, shrinking baseline) | `bun run validate:list-order` (`-- <path>…` for files) |
 | Boundary guard (a file's folder decides what it may import; a file outside the known folders fails) | `bun run validate:boundaries` |
 | Access-reads guard (who is Church admin and who leads a Ministry is asked only through the shared conditions) | `bun run validate:access-reads` (`-- <path>…` for files) |
-| Module-writes guard (a Church's Modules change only through the repository's cleared saves; its time zone never changes) | `bun run validate:module-writes` (`-- <path>…` for files) |
+| Module-writes guard (a Church's Modules change only through the repository's cleared saves, and the retention marks only through `writeRetention`, which needs no clearance; its time zone never changes) | `bun run validate:module-writes` (`-- <path>…` for files) |
 | Migration rollback guard (each migration after 0093 declares `-- rollback-compatible:` or `-- rollback-incompatible:`) | `bun run validate:migration-rollback` |
 | No-migration guard (`drizzle-kit generate` against the committed migrations writes nothing) | `bun run validate:no-migration` |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |

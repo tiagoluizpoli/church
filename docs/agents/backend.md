@@ -184,8 +184,9 @@ on (`churchMembership.modulesOn`).
   own passes them on as `ModuleOffError` and `ModuleLockedError`.
 - The capabilities answer lists the Modules that are on (`modulesOn`), so the
   browser can tell "off" from "not yours".
-- `DbChurchModuleManager` is the only writer after `createChurch`, through the
-  repository's cleared saves. Every change
+- `DbChurchModuleManager` is the only writer of a Module's state after
+  `createChurch`, through the repository's cleared saves; the retention job
+  writes only its marks, through `writeRetention`, with no clearance. Every change
   takes the Church lock first (`ChurchAccessRepository.lockChurch`) and decides
   from what it reads after it: the state, the caller's permission and the time.
   Each writes its one `identity_audit` row in the same transaction, except a
@@ -234,7 +235,7 @@ on (`churchMembership.modulesOn`).
   job leaves the turn-off waiting). Only on ready does
   `DbChurchModuleManager.clearBeforeChange` mint a `ModulesChangeClearance`,
   and every save of `ChurchModuleRepository` needs it, for the same Church and
-  transaction. `bun run validate:module-writes` refuses a write of
+  transaction, but for the retention marks, which change no Module. `bun run validate:module-writes` refuses a write of
   `church_module` anywhere else, a change of the Church's time zone, and a
   clearance minted anywhere else. A new path that changes Modules goes through
   the manager. The job `billing.issue-bills` runs the same issuing step for
@@ -352,14 +353,17 @@ doc comment has them in general words):
   next one starts.
 - **Small batches.** Ten minutes is the limit for every job. A job that can
   grow with the number of Churches works in small batches and leaves the rest
-  for its next run. Two exceptions read batch after batch in one run. Applying
+  for its next run. Three exceptions read batch after batch in one run. Applying
   Modules' turn-offs: one that still waits for a running block stays in the
-  list, and must not hide those behind it. And completing due Ownership
+  list, and must not hide those behind it. Completing due Ownership
   Transfers. A transfer whose time has come may not wait for
   a later run, and each has its own transaction, because "a failing one never
   blocks another Church's" (spec
-  [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). Without a
-  reason like that, leave the rest for the next run.
+  [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). And counting
+  off Modules' data towards deletion (`modules.retain-off-data`, spec #1555): a
+  warning due today must not wait for a later run, and an off Module that
+  waits stays in the list. Without a reason like that, leave the rest for the
+  next run.
 - **Check again.** It reads the current state when it runs, and does nothing
   if it isn't needed.
 - **Module state.** Timed work never checks it; the job does. A paid Module's

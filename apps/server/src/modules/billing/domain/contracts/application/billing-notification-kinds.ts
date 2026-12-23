@@ -3,10 +3,8 @@ import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { NotificationKindHandler } from '@/modules/core/domain/contracts/application/notification-kind-registry';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
-import type {
-  ChurchModuleRepository,
-  RetentionWarningMark,
-} from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
+import type { RetentionWarning } from '@/modules/core/domain/entities/church-module';
 
 /** Billing's kinds, filed under Faturamento; each runs whatever a Module's state. */
 export interface IBillingNotificationKinds {
@@ -23,7 +21,7 @@ export interface BillingNotificationKindsDependencies {
 }
 
 export interface RetentionWarningKindInput {
-  warning: RetentionWarningMark;
+  warning: RetentionWarning;
 }
 
 export interface ChurchNameOfInput {

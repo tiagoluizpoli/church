@@ -1,7 +1,10 @@
 import type { TenancyWriter } from '@church/db';
 import type { Instant } from '@lunalabs/time';
 import type { OffModuleRecord } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
-import type { RetentionWarning } from '@/modules/core/domain/services/retention/retention-rule.types';
+import type {
+  ModuleRetentionMarks,
+  RetentionWarning,
+} from '@/modules/core/domain/entities/church-module';
 
 export interface RetentionStatusInput {
   db: TenancyWriter;
@@ -21,6 +24,10 @@ export interface WarningLineInput {
   db: TenancyWriter;
   candidate: OffModuleRecord;
   warning: RetentionWarning;
-  /** A longer period dropped the stored marks: they count for nothing. */
-  dropped: boolean;
+  /** The marks that count for this time off, as the rule reads them. */
+  marks: ModuleRetentionMarks;
+}
+
+export interface TableRowCount extends Record<string, unknown> {
+  rows: number;
 }

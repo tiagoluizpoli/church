@@ -45,6 +45,9 @@ is reported as missing.
   plus the period. A deletion day on the 1st moves to the 2nd.
 - The first warning is due 30 days before, the second 7 days before; one due
   on a 1st goes the day before.
+- Nothing goes out or is deleted on a 1st, also when a day was missed (the
+  server was down): a warning or deletion due then waits for the 2nd, and a
+  warning sent on the 2nd names the day counted from the 2nd.
 - A warning counts once the Owner's bell is stored. It counts for 30 (or 7)
   days, so a warning sent late moves the deletion day later. The second
   warning waits for the first to count, and the deletion waits for the second.
@@ -67,12 +70,13 @@ whether the job is paused, then each Church with a paid Module off:
 - `Church <slug> (<id>), Module <module>` and `off since`;
 - `deletion day` (the day the warnings name) and `deletes from` (the first day
   a deletion may run, later if a warning counted late);
-- each warning: `not queued`; `queued <time>, not counted yet`; or
-  `counted <time> (queued <time>)`. `<n> copies failed for good` means
-  the outbox gave up on those copies;
-- what the job would do now: `waits: <reason>`, `would queue the first/last
-  warning, naming <day>`, or `would delete`; prefixed `paused; held:` while
-  paused;
+- each warning: `not queued`; `queued <time>, not counted yet`;
+  `counted <time> (queued <time>)`; or `failed, not stored (queued <time>)`
+  when the outbox gave up on the Owner's bell (a Finance copy failing doesn't
+  count, and isn't shown);
+- what the job would do now: `waits: <reason>` (`first-of-the-month` on a
+  1st), `would queue the first/last warning, naming <day>`, or `would delete`;
+  prefixed `paused; held:` while paused;
 - or `skipped: <rule>` instead: `no-retention-share` (the Module has no share
   in retention yet), `turn-off-waiting`, `on`, `never-turned-on`,
   `already-deleted` (with `data deleted at`);
@@ -81,18 +85,32 @@ whether the job is paused, then each Church with a paid Module off:
 
 ## A warning that failed for good
 
-If the Owner's copy failed for good (the dry run's `copies failed for good`
-with `not counted yet`), the warning never counts and nothing is deleted. To
-send it again, fix the cause (usually the Owner's email or the outbox), then
-clear its queued mark; the next run queues it again for the Owner and Finance:
+If the Owner's bell failed for good (the dry run's `first warning failed, not
+stored` or `last warning failed, not stored`), the warning never counts and
+nothing is deleted. To send it again, fix the cause (usually the Owner's email
+or the outbox), then clear its queued mark; the next run queues it again for
+the Owner and Finance, naming the day counted from that run.
+
+The first warning:
 
 ```sql
--- first warning; use retention_last_queued_at for the second
 UPDATE church_module
 SET retention_first_queued_at = NULL
 WHERE church_id = '<church id>' AND module = '<module>'
   AND retention_first_warned_at IS NULL;
 ```
+
+The second (last) warning:
+
+```sql
+UPDATE church_module
+SET retention_last_queued_at = NULL
+WHERE church_id = '<church id>' AND module = '<module>'
+  AND retention_last_warned_at IS NULL;
+```
+
+Each changes nothing once its warning counted. Both are run as written in the
+retention integration tests.
 
 ## After a database restore
 
@@ -105,7 +123,9 @@ before the app starts:
    the SQL above.
 2. Start the app and run the dry run.
 3. For each Church it lists, compare with what the Church had before the
-   restore (the incident's notes, the Church's own word). Turn a Module that
+   restore: the incident's notes, the Church's own word, and, while the logs
+   keep them (30 days), the `[ModuleRetention]` lines the job logged before
+   the restore (each warning queued, with its day). Turn a Module that
    was on again on by hand, as the Owner would, in Módulos.
 4. Set `module_retention_paused` back to `false`.
 

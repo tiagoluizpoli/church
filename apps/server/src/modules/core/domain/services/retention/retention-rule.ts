@@ -12,7 +12,9 @@ import type {
   AddClampedMonthsInput,
   ClockOfInput,
   DayInput,
+  DayOfInput,
   DecideRetentionInput,
+  LaterByInput,
   LatestDayInput,
   NamedDayInput,
   NextActionInput,
@@ -76,15 +78,21 @@ function latestDay({ days }: LatestDayInput): CalendarDay {
 const isOnOrAfter = ({ day, from }: OnOrAfterInput) =>
   compareCalendarDays({ left: day, right: from }) >= 0;
 
+function dayOf({ instant, timeZone }: DayOfInput): CalendarDay | null {
+  return instant && today({ instant, timeZone });
+}
+
+/** A day plus some days; null stays null. */
+function laterBy({ day, days }: LaterByInput): CalendarDay | null {
+  return day && addCalendarDays({ day, days });
+}
+
 /** The dates of this time off (decision 1), in the Church's days. */
 function clockOf({ record, months, timeZone }: ClockOfInput): RetentionClock {
   const { changedAt, retention } = record;
-  const dayOf = (instant: ModuleRetentionMarks['firstWarnedAt']) =>
-    instant && today({ instant, timeZone });
   const offDay = today({ instant: changedAt, timeZone });
-  const byPeriod = offTheFirst({
-    day: addClampedMonths({ day: offDay, months }),
-  });
+  const periodEnd = addClampedMonths({ day: offDay, months });
+  const byPeriod = offTheFirst({ day: periodEnd });
   const forThisTimeOff = retention.from === changedAt ? retention : NO_MARKS;
   const frozen = forThisTimeOff.firstWarnedAt
     ? forThisTimeOff.deletionOn
@@ -95,31 +103,28 @@ function clockOf({ record, months, timeZone }: ClockOfInput): RetentionClock {
     compareCalendarDays({ left: byPeriod, right: frozen }) > 0;
   const marks = dropsMarks ? NO_MARKS : forThisTimeOff;
   const deletionOn = (!dropsMarks && frozen) || byPeriod;
-  const firstDay = dayOf(marks.firstWarnedAt);
-  const lastDay = dayOf(marks.lastWarnedAt);
-  const afterFirst = (days: number) =>
-    firstDay && addCalendarDays({ day: firstDay, days });
-  const beforeLast = offTheFirst({
-    day: latestDay({ days: [deletionOn, afterFirst(FIRST_WARNING_DAYS)] }),
+  const firstDay = dayOf({ instant: marks.firstWarnedAt, timeZone });
+  const lastDay = dayOf({ instant: marks.lastWarnedAt, timeZone });
+  const firstCountsTo = laterBy({ day: firstDay, days: FIRST_WARNING_DAYS });
+  const lastCountsTo = laterBy({ day: lastDay, days: LAST_WARNING_DAYS });
+  const latestBeforeLast = latestDay({ days: [deletionOn, firstCountsTo] });
+  const beforeLast = offTheFirst({ day: latestBeforeLast });
+  const latestDeletion = latestDay({ days: [beforeLast, lastCountsTo] });
+  const deletesFrom = offTheFirst({ day: latestDeletion });
+  const firstDue = addCalendarDays({
+    day: deletionOn,
+    days: -FIRST_WARNING_DAYS,
   });
-  const deletesFrom = offTheFirst({
-    day: latestDay({
-      days: [
-        beforeLast,
-        lastDay && addCalendarDays({ day: lastDay, days: LAST_WARNING_DAYS }),
-      ],
-    }),
+  const lastDue = addCalendarDays({
+    day: beforeLast,
+    days: -LAST_WARNING_DAYS,
   });
   return {
     offSince: changedAt,
     deletionOn,
     deletesFrom,
-    firstWarningOn: warningDayOff({
-      day: addCalendarDays({ day: deletionOn, days: -FIRST_WARNING_DAYS }),
-    }),
-    lastWarningOn: warningDayOff({
-      day: addCalendarDays({ day: beforeLast, days: -LAST_WARNING_DAYS }),
-    }),
+    firstWarningOn: warningDayOff({ day: firstDue }),
+    lastWarningOn: warningDayOff({ day: lastDue }),
     marks,
     dropsMarks,
     toldDeletionOn: marks.firstWarnedAt ? deletesFrom : null,
@@ -128,12 +133,29 @@ function clockOf({ record, months, timeZone }: ClockOfInput): RetentionClock {
 
 /** The day a warning stored today makes the deletion day. */
 function namedDay({ from, todayIs, days }: NamedDayInput): CalendarDay {
-  return offTheFirst({
-    day: latestDay({ days: [from, addCalendarDays({ day: todayIs, days })] }),
-  });
+  const countsTo = addCalendarDays({ day: todayIs, days });
+  const latest = latestDay({ days: [from, countsTo] });
+  return offTheFirst({ day: latest });
 }
 
+/**
+ * What is due today. A day missed (the server was down) never puts a warning
+ * or the deletion on a 1st: it waits for the 2nd, and a warning sent then
+ * names the day counted from the 2nd.
+ */
 function nextAction({
+  clock,
+  today: todayIs,
+}: NextActionInput): RetentionAction {
+  const action = dueAction({ clock, today: todayIs });
+  const isFirst = dayOfMonth({ day: todayIs }) === FIRST_DAY_OF_MONTH;
+  if (action.step !== 'wait' && isFirst) {
+    return { step: 'wait', reason: 'first-of-the-month' };
+  }
+  return action;
+}
+
+function dueAction({
   clock,
   today: todayIs,
 }: NextActionInput): RetentionAction {
@@ -207,7 +229,8 @@ export function decideRetention({
     return { status: 'skipped', reason: 'already-deleted' };
   }
   const clock = clockOf({ record, months, timeZone });
-  const action = nextAction({ clock, today: today({ instant: at, timeZone }) });
+  const todayIs = today({ instant: at, timeZone });
+  const action = nextAction({ clock, today: todayIs });
   return {
     status: 'counting',
     clock,
@@ -218,16 +241,19 @@ export function decideRetention({
 /**
  * What the Modules screen reads of one Module's retention: the period; the
  * deletion day once the first warning counted, unless a longer period dropped
- * the warnings; and the day its data went, if it went in this time off.
+ * the warnings; and the day its data went, if it went in this time off. Null
+ * for a Module with no retention share: nothing of it is counted or deleted.
  */
 export function retentionViewOf({
+  hasShare,
   record,
   months,
   timeZone,
   at,
-}: RetentionViewInput): RetentionView {
+}: RetentionViewInput): RetentionView | null {
+  if (!hasShare) return null;
   const decision = decideRetention({
-    hasShare: true,
+    hasShare,
     record,
     months,
     paused: false,

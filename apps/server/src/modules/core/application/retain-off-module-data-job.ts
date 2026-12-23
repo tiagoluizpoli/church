@@ -133,7 +133,7 @@ export class RetainOffModuleDataJob implements TimedJob {
       if (decision.status === 'skipped') return;
       const { clock, next } = decision;
       if (next.step === 'paused') return;
-      const offSince = clock.offSince;
+      const { offSince } = clock;
       if (clock.dropsMarks) {
         await this.churchModuleRepository.saveRetentionWarningsDropped({
           churchId,

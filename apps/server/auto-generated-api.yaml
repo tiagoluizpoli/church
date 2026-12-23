@@ -13139,6 +13139,518 @@ paths:
                   - error
                   - message
                 additionalProperties: false
+  /api/v1/billing:
+    get:
+      operationId: getBilling
+      summary: The Active Church's Faturamento
+      tags:
+        - billing
+      description: "This month's Bill in the Church's time zone, or null: its total,
+        month, issued and due days, lines, standing and whether Pagar agora is
+        offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue
+        is unpaid past its due day. The payment method, and the Member Range
+        alerts (approaching the next Range, crossed into a higher one) while a
+        paid Module is on. The next Bill is `previewNextBill`'s. Calls no
+        provider. Only who may see the Church's bills: the Owner and Finance."
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  currentBill:
+                    nullable: true
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                        format: uuid
+                        pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                      month:
+                        type: string
+                        format: date
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      issuedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      dueOn:
+                        type: string
+                        format: date
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      totalCentavos:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
+                      standing:
+                        type: string
+                        enum:
+                          - open
+                          - overdue
+                          - paid
+                          - nothing-to-pay
+                          - no-payer
+                      forgivenReason:
+                        nullable: true
+                        type: string
+                        enum:
+                          - below_minimum
+                          - waived
+                      canPay:
+                        type: boolean
+                      lines:
+                        type: array
+                        items:
+                          type: object
+                          properties:
+                            module:
+                              type: string
+                            kind:
+                              type: string
+                              enum:
+                                - full
+                                - pro-rated
+                            firstDay:
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                            lastDay:
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                            days:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            unitPriceReais:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                            amountCentavos:
+                              type: integer
+                              minimum: -9007199254740991
+                              maximum: 9007199254740991
+                          required:
+                            - module
+                            - kind
+                            - firstDay
+                            - lastDay
+                            - days
+                            - unitPriceReais
+                            - amountCentavos
+                          additionalProperties: false
+                    required:
+                      - id
+                      - month
+                      - issuedAt
+                      - dueOn
+                      - totalCentavos
+                      - standing
+                      - forgivenReason
+                      - canPay
+                      - lines
+                    additionalProperties: false
+                  paymentMethod:
+                    type: string
+                    enum:
+                      - pix-or-boleto-monthly
+                  alerts:
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          properties:
+                            kind:
+                              type: string
+                              enum:
+                                - approaching
+                            nextRange:
+                              type: object
+                              properties:
+                                from:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                upTo:
+                                  nullable: true
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                              required:
+                                - from
+                                - upTo
+                              additionalProperties: false
+                          required:
+                            - kind
+                            - nextRange
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            kind:
+                              type: string
+                              enum:
+                                - crossed
+                            memberRange:
+                              type: object
+                              properties:
+                                from:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                upTo:
+                                  nullable: true
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                              required:
+                                - from
+                                - upTo
+                              additionalProperties: false
+                            previousRange:
+                              type: object
+                              properties:
+                                from:
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                                upTo:
+                                  nullable: true
+                                  type: integer
+                                  minimum: -9007199254740991
+                                  maximum: 9007199254740991
+                              required:
+                                - from
+                                - upTo
+                              additionalProperties: false
+                          required:
+                            - kind
+                            - memberRange
+                            - previousRange
+                          additionalProperties: false
+                required:
+                  - currentBill
+                  - paymentMethod
+                  - alerts
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+  /api/v1/billing/bills:
+    get:
+      operationId: listBills
+      summary: The Active Church's past Bills
+      tags:
+        - billing
+      description: "One page of the Church's Bills before this month (this month's is
+        `getBilling`'s), latest month first, each with its standing and whether
+        Pagar agora is offered. Pass `nextCursor` as `cursor` for the next page.
+        Calls no provider. Only who may see the Church's bills: the Owner and
+        Finance."
+      parameters:
+        - schema:
+            type: string
+            format: date
+            pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+          in: query
+          name: cursor
+          required: false
+        - schema:
+            default: 12
+            type: integer
+            minimum: 1
+            maximum: 48
+          in: query
+          name: limit
+          required: false
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  bills:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                          format: uuid
+                          pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                        month:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        issuedAt:
+                          type: string
+                          format: date-time
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                        dueOn:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        totalCentavos:
+                          type: integer
+                          minimum: -9007199254740991
+                          maximum: 9007199254740991
+                        standing:
+                          type: string
+                          enum:
+                            - open
+                            - overdue
+                            - paid
+                            - nothing-to-pay
+                            - no-payer
+                        forgivenReason:
+                          nullable: true
+                          type: string
+                          enum:
+                            - below_minimum
+                            - waived
+                        canPay:
+                          type: boolean
+                        lines:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              module:
+                                type: string
+                              kind:
+                                type: string
+                                enum:
+                                  - full
+                                  - pro-rated
+                              firstDay:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              lastDay:
+                                type: string
+                                format: date
+                                pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                              days:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              unitPriceReais:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              amountCentavos:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - module
+                              - kind
+                              - firstDay
+                              - lastDay
+                              - days
+                              - unitPriceReais
+                              - amountCentavos
+                            additionalProperties: false
+                      required:
+                        - id
+                        - month
+                        - issuedAt
+                        - dueOn
+                        - totalCentavos
+                        - standing
+                        - forgivenReason
+                        - canPay
+                        - lines
+                      additionalProperties: false
+                  nextCursor:
+                    type: string
+                    format: date
+                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                required:
+                  - bills
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
   /api/v1/billing/bills/{billId}/payment:
     get:
       operationId: getBillPayment

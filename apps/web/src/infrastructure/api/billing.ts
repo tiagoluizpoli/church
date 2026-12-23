@@ -6,7 +6,10 @@
  */
 import type {
   GetBillPayment200,
+  GetBilling200,
   GetBillingProfile200,
+  ListBills200,
+  ListBillsParams,
   SaveBillingProfile200,
   SaveBillingProfileBody
 } from './churchAPI.schemas';
@@ -18,6 +21,31 @@ import { apiClient } from '../../utils/api-client';
 
   export const getBilling = () => {
 /**
+ * This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method, and the Member Range alerts (approaching the next Range, crossed into a higher one) while a paid Module is on. The next Bill is `previewNextBill`'s. Calls no provider. Only who may see the Church's bills: the Owner and Finance.
+ * @summary The Active Church's Faturamento
+ */
+const getBilling = (
+
+ ) => {
+      return apiClient<GetBilling200>(
+      {url: `/api/v1/billing`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * One page of the Church's Bills before this month (this month's is `getBilling`'s), latest month first, each with its standing and whether Pagar agora is offered. Pass `nextCursor` as `cursor` for the next page. Calls no provider. Only who may see the Church's bills: the Owner and Finance.
+ * @summary The Active Church's past Bills
+ */
+const listBills = (
+    params?: ListBillsParams,
+ ) => {
+      return apiClient<ListBills200>(
+      {url: `/api/v1/billing/bills`, method: 'GET',
+        params
+    },
+      );
+    }
+  /**
  * The payment instructions of the Bill's payable charge: the Pix copy-and-paste code and QR image, the boleto's line, PDF and last day, and the card page when the provider has one, with the Bill's total in centavos. Once the boleto's last day has passed (the Pix QR lasts as long), the charge is cancelled at the provider and replaced by one due today, with no fine or interest. A Bill that isn't unpaid, or whose charge isn't created yet, is refused as `BILL_NOT_PAYABLE`. A Bill of another Church is not found. Only who may see the Church's bills: the Owner and Finance.
  * @summary How to pay one of the Active Church's Bills
  */
@@ -55,7 +83,9 @@ const saveBillingProfile = (
     },
       );
     }
-  return {getBillPayment,getBillingProfile,saveBillingProfile}};
+  return {getBilling,listBills,getBillPayment,getBillingProfile,saveBillingProfile}};
+export type GetBillingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBilling']>>>
+export type ListBillsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['listBills']>>>
 export type GetBillPaymentResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillPayment']>>>
 export type GetBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingProfile']>>>
 export type SaveBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['saveBillingProfile']>>>

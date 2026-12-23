@@ -8,6 +8,7 @@ import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
 import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
+import type { IBillingReader } from '@/modules/billing/domain/contracts/application/billing-reader';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
@@ -256,6 +257,7 @@ export interface CompositionRootDependencies {
   churchAccessManager: IChurchAccessManager;
   churchModuleManager: IChurchModuleManager;
   nextBillPreviewer: INextBillPreviewer;
+  billingReader: IBillingReader;
   /** Billing's answers to the Module switch, and its list prices. */
   moduleSwitchBilling: IModuleSwitchBilling;
   billingNotifications: IChurchNotifications<BillingNotificationRequestSchemas>;

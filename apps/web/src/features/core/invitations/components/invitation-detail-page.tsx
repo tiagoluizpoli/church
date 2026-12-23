@@ -8,11 +8,13 @@ import type {
   InvitationFactInput,
 } from './invitation-detail-page.types';
 import {
+  addresseeOf,
   Grants,
   isAddressable,
   RevokeDialog,
   useResend,
 } from './invitation-parts';
+import { DeletedAccountName } from '@/components/deleted-account-name';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -66,7 +68,8 @@ function emailFact({ invitation, timeZone }: InvitationFactInput): string {
 function closureFact({ invitation, timeZone }: InvitationFactInput): string {
   const { actor, at, reason } = invitation.closure ?? {};
   const date = at ? formatInstantOf({ value: at, timeZone }) : undefined;
-  const name = actor?.name;
+  // An actor with no name deleted their account (spec #1545).
+  const name = actor ? (actor.name ?? m.person_deleted_account()) : undefined;
   let fact = '';
   if (invitation.displayStatus === 'accepted') {
     if (date)
@@ -119,7 +122,7 @@ function factsOf({ invitation, timeZone }: InvitationFactInput): Fact[] {
     {
       key: 'inviter',
       label: m.invitations_fact_inviter(),
-      value: invitation.invitedBy.name,
+      value: invitation.invitedBy.name ?? <DeletedAccountName />,
     },
     {
       key: 'created',
@@ -203,7 +206,7 @@ export function InvitationDetail({ invitation }: InvitationDetailProps) {
   return (
     <WorkspacePage>
       <WorkspaceIntroPanel
-        title={invitation.email}
+        title={addresseeOf(invitation)}
         // A long address must wrap inside the title on a phone.
         className="[overflow-wrap:anywhere]"
         autoFocusTitle

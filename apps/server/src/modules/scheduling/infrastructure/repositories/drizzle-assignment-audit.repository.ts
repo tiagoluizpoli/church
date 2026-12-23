@@ -175,7 +175,8 @@ export class DrizzleAssignmentAuditRepository
       .innerJoin(shift, eq(assignment.shiftId, shift.id))
       .innerJoin(eventTimeBlock, eq(shift.eventTimeBlockId, eventTimeBlock.id))
       .innerJoin(role, eq(assignment.roleId, role.id))
-      .innerJoin(volunteer, eq(assignment.volunteerId, volunteer.id))
+      // Left: an Assignment whose Volunteer's Person deleted their account keeps its history.
+      .leftJoin(volunteer, eq(assignment.volunteerId, volunteer.id))
       .leftJoin(volunteerUser, eq(volunteer.userId, volunteerUser.id))
       .leftJoin(actorUser, eq(assignmentAudit.actorId, actorUser.id))
       .where(

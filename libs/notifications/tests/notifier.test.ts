@@ -24,7 +24,12 @@ function sinkFor({
   });
 }
 
-const send = { to: 'someone', data: 'facts', deliveryId: 'row-1' } as const;
+const send = {
+  to: 'someone',
+  data: 'facts',
+  deliveryId: 'row-1',
+  claimToken: 'claim-1',
+} as const;
 
 describe('Notifier', () => {
   it('skips a sink with no template for the kind and still delivers through the others', async () => {

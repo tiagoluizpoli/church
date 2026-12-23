@@ -9,6 +9,7 @@ import type {
 import type { ModulesOn } from '../../module-state.types';
 import type { ListAccess } from '../../permissions/permission-question';
 import type { IServedModule } from './served-module';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type {
   ListVisibleMinistriesInput,
   MinistryRepository,
@@ -100,6 +101,8 @@ export interface IMinistryManager {
 export interface DbMinistryManagerDependencies {
   ministryRepo: MinistryRepository;
   invitationRepo: MinistryInvitationRepository;
+  /** Archive takes the Church lock first, as Account deletion does. */
+  churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
   unitOfWork: UnitOfWork;
   sectorRepo: SectorRepository;
   roleRepo: RoleRepository;

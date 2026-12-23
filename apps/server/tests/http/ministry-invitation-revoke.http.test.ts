@@ -94,6 +94,7 @@ async function buildApp({ wrapRepo }: BuildAppInput = {}) {
         repo: wrapRepo(harness.ministryInvitationRepository),
         roleRepository: harness.roleRepository,
         ministryRepository: harness.ministryRepository,
+        churchAccessRepository: harness.churchAccessRepository,
         authorityManager: harness.authorityManager,
         unitOfWork: harness.unitOfWork,
         notifications: harness.notifications,

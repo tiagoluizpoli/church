@@ -148,7 +148,10 @@ function eventRows({ event, locale }: EventRowsInput): WorkbookRow[] {
             time: shiftTime({ shift, locale }),
             sector: { name: sector.name, paletteIndex: sector.paletteIndex },
             role: person.role,
-            volunteer: person.name ?? m.export_empty_spot({}, { locale }),
+            volunteer: person.deletedAccount
+              ? m.person_deleted_account({}, { locale })
+              : (person.name ?? m.export_empty_spot({}, { locale })),
+            // Muted: an open spot, or a Person who deleted their account.
             tone: person.name === null ? 'empty' : 'spot',
           }),
         ),

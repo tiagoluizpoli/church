@@ -1,4 +1,5 @@
 import { appConfig } from '@church/app-config';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { SWITCHABLE_MODULES } from '@/main/di/switchable-modules';
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
@@ -49,6 +50,7 @@ export function buildOperatorBilling({
     outboxRepository: new DrizzleOutboxRepository({ db }),
     churchIdentity,
     schemas: billingNotificationRequestDataSchemas,
+    namedFields: notificationNamedFields,
   });
   const priceTableRepository = new DrizzlePriceTableRepository({ db });
   const termsRepository = new DrizzleTermsRepository({ db });

@@ -12,7 +12,8 @@ export const assignmentResponseSchema = z.object({
   eventTimeBlockId: z.string(),
   participationId: z.string().optional(),
   shiftId: z.string().optional(),
-  volunteerId: z.string(),
+  /** Null once the Volunteer's Person deleted their account: the place stays filled. */
+  volunteerId: z.string().nullable(),
   roleId: z.string(),
   shiftRequirementId: z.string(),
   status: z.enum(ASSIGNMENT_STATUS_OPTIONS),
@@ -25,7 +26,8 @@ export type AssignmentResponse = z.infer<typeof assignmentResponseSchema>;
 export const assignmentAuditResponseSchema = z.object({
   id: z.string(),
   assignmentId: z.string(),
-  actorId: z.string(),
+  /** Null once the actor deleted their account. */
+  actorId: z.string().nullable(),
   action: z.enum([
     'created',
     'updated',
@@ -52,7 +54,7 @@ function toAssignmentResponse(a: Assignment): AssignmentResponse {
     eventTimeBlockId: a.eventTimeBlockId as string,
     participationId: a.participationId as string | undefined,
     shiftId: a.shiftId as string | undefined,
-    volunteerId: a.volunteerId as string,
+    volunteerId: a.volunteerId as string | null,
     roleId: a.roleId as string,
     shiftRequirementId: a.shiftRequirementId as string,
     status: a.status,
@@ -66,7 +68,7 @@ function toAuditResponse(a: AssignmentAudit): AssignmentAuditResponse {
   return {
     id: a.id as string,
     assignmentId: a.assignmentId as string,
-    actorId: a.actorId as string,
+    actorId: a.actorId as string | null,
     action: a.action,
     reason: a.reason,
     timestamp: a.occurredAt,

@@ -21,6 +21,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
 import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
@@ -123,6 +124,7 @@ beforeAll(async () => {
         schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db }),
+        namedFields: notificationNamedFields,
       }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
       config: appConfig,

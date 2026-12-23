@@ -22,7 +22,9 @@ import {
 import type {
   ApplyOptimisticInput,
   AssignedCountEventTimeBlock,
+  AssignmentDetailsOfInput,
   CreateCycleAssignmentParams,
+  CycleBuilderAssignmentDetails,
   CycleBuilderData,
   CycleBuilderOptimisticContext,
   MoveCycleAssignmentParams,
@@ -85,6 +87,19 @@ function sumAssignedCount(
   }, 0);
 }
 
+/** A place a deleted account holds (spec #1545) has no name or membership. */
+function detailsOf({
+  volunteerId,
+  volunteerNames,
+  volunteerMemberships,
+}: AssignmentDetailsOfInput): CycleBuilderAssignmentDetails {
+  if (volunteerId === null) return {};
+  return {
+    volunteerName: volunteerNames.get(volunteerId),
+    membership: volunteerMemberships.get(volunteerId),
+  };
+}
+
 function mapCycleBuilderData(
   data: Awaited<ReturnType<typeof adminApi.getCycleBuilderData>>,
 ): CycleBuilderData {
@@ -106,8 +121,11 @@ function mapCycleBuilderData(
       eventTimeBlockItem.shifts.flatMap((shiftItem) =>
         shiftItem.assignments.map((assignment) => ({
           ...assignment,
-          volunteerName: volunteerNames.get(assignment.volunteerId),
-          membership: volunteerMemberships.get(assignment.volunteerId),
+          ...detailsOf({
+            volunteerId: assignment.volunteerId,
+            volunteerNames,
+            volunteerMemberships,
+          }),
         })),
       ),
     ),
@@ -141,8 +159,11 @@ function mapCycleBuilderData(
           requirements: shiftItem.requirements,
           assignments: shiftItem.assignments.map((assignment) => ({
             ...assignment,
-            volunteerName: volunteerNames.get(assignment.volunteerId),
-            membership: volunteerMemberships.get(assignment.volunteerId),
+            ...detailsOf({
+              volunteerId: assignment.volunteerId,
+              volunteerNames,
+              volunteerMemberships,
+            }),
           })),
           eligibleVolunteerCount: eligibleVolunteers.length,
           eligibleVolunteers,

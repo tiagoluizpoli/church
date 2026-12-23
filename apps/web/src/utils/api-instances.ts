@@ -1,3 +1,4 @@
+import { getAccount } from '@/infrastructure/api/account';
 import { getActiveChurch } from '@/infrastructure/api/active-church';
 import { getAssign } from '@/infrastructure/api/assign';
 import { getBilling } from '@/infrastructure/api/billing';
@@ -39,3 +40,4 @@ export const churchSettingsApi = getChurchSettings();
 export const publicChurchProfileApi = getPublicChurchProfile();
 export const exportApi = getExport();
 export const billingApi = getBilling();
+export const accountApi = getAccount();

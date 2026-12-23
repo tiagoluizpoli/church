@@ -43,19 +43,29 @@ export interface RestoreReopenedChecksInput {
   tx: TransactionContext;
 }
 
+/**
+ * What "future" starts from: a transfer looks at the event time block's
+ * start, an Account deletion at the Shift's own (spec #1545, section 4).
+ */
+export type WithdrawalCut = 'time-block-start' | 'shift-start';
+
 export interface WithdrawTransferredAssignmentsInput {
   churchId: ChurchId;
   volunteerId: VolunteerId;
-  /** The transferring User: the audit actor and the Swap requests' closer. */
+  /** The leaving User: the audit actor and the Swap requests' closer. */
   actorId: UserId;
   correlationId: string;
-  /** The transfer commit: the strict cut, and the write time. */
+  /** The withdrawn Assignments' reason and their audit rows'. */
+  reason: string;
+  cut: WithdrawalCut;
+  /** The commit: the strict cut, and the write time. */
   withdrawnAt: Date;
   tx: TransactionContext;
 }
 
 export interface ListTransferredEndPreviewInput {
   volunteerId: VolunteerId;
+  cut: WithdrawalCut;
   at: Date;
 }
 
@@ -76,15 +86,16 @@ export interface MembershipSchedulingRepository {
   /** Moves each check still on the membership back to where it came from, withdrawn; returns their ids, sorted. */
   restoreReopenedChecks(input: RestoreReopenedChecksInput): Promise<string[]>;
   /**
-   * Cancels the Volunteer's active Assignments whose event time block starts
-   * after `withdrawnAt`, audits them, closes their open Swap requests as
-   * covered and drops them from last-told snapshots. Returns them per
-   * Ministry (in the order found), each ordered by Shift start.
+   * Cancels the Volunteer's active Assignments whose cut (the event time
+   * block's or the Shift's start) is after `withdrawnAt`, whatever their
+   * Cycle's state, audits them, closes their open Swap requests as covered
+   * and drops them from last-told snapshots. Returns them per Ministry (in
+   * the order found), each ordered by Shift start.
    */
   withdrawTransferredAssignments(
     input: WithdrawTransferredAssignmentsInput,
   ): Promise<WithdrawnMinistryAssignments[]>;
-  /** The Assignments `withdrawTransferredAssignments` would cancel at `at`, by event time block start. */
+  /** The Assignments `withdrawTransferredAssignments` would cancel at `at`, by the same cut. */
   listTransferredEndPreview(
     input: ListTransferredEndPreviewInput,
   ): Promise<TransferredEndPreviewAssignment[]>;

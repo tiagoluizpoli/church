@@ -5,13 +5,17 @@ import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-t
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 
-/** One active Assignment on the moved scope, with the identities a clash row shows. */
+/**
+ * One active Assignment on the moved scope, with the identities a clash row
+ * shows. The Volunteer is null once its Person deleted their account (spec
+ * #1545): the place stays filled and clashes with nobody.
+ */
 export interface MoveScopeAssignment {
   assignmentId: AssignmentId;
   eventTimeBlockId: EventTimeBlockId;
   shiftId: ShiftId;
-  volunteerId: VolunteerId;
-  volunteerName: string;
+  volunteerId: VolunteerId | null;
+  volunteerName: string | null;
   ministryId: MinistryId;
   ministryName: string;
   /** The Shift bounds before the move. */

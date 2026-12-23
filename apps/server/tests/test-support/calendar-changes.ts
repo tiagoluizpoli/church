@@ -1,3 +1,4 @@
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
 import type { ICalendarChange } from '@/modules/core/domain/contracts/application/calendar-change';
@@ -39,6 +40,7 @@ export function buildDrizzleCalendarChanges({
     schemas: schedulingNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository: new DrizzleOutboxRepository({ db }),
+    namedFields: notificationNamedFields,
   }),
   assignmentLifecycle = buildDrizzleAssignmentLifecycle({
     db,

@@ -40,6 +40,8 @@ import {
   holdChurchLock,
   MINUTE_MS,
   moduleCalls,
+  NO_DATA_RETENTION,
+  NO_RETENTION_MARKS,
   NOW,
   OTHER_CHURCH,
   SEEDED_TRIAL,
@@ -79,7 +81,11 @@ afterEach(async () => {
 });
 
 /** At the launch price for Olga, Ada, Abe and Pat's Member Range. */
-const PRICED = { listPriceReais: 50, ...SEEDED_TRIAL };
+const PRICED = {
+  listPriceReais: 50,
+  ...SEEDED_TRIAL,
+  ...NO_DATA_RETENTION,
+};
 const UNLOCKED = { locked: false, lockWaiting: false };
 const ON = {
   module: 'scheduling',
@@ -197,6 +203,7 @@ describe('a change with nothing running', () => {
       lockedSince: null,
       lockRequestedAt: null,
       lockLatestAt: null,
+      ...NO_RETENTION_MARKS,
     });
     expect(await auditsOf()).toEqual([
       expect.objectContaining({
@@ -490,6 +497,7 @@ describe('cancelling a turn-off', () => {
       lockedSince: null,
       lockRequestedAt: null,
       lockLatestAt: null,
+      ...NO_RETENTION_MARKS,
     });
     expect(await auditsOf()).toEqual([
       expect.objectContaining({ action: 'module_turn_off_requested' }),
@@ -652,6 +660,7 @@ describe('a waiting turn-off takes effect', () => {
       lockedSince: null,
       lockRequestedAt: null,
       lockLatestAt: null,
+      ...NO_RETENTION_MARKS,
     });
     expect((await auditsOf()).at(-1)).toMatchObject({
       actorId: 'abe',

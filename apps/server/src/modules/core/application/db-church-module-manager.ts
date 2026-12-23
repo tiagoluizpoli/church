@@ -43,6 +43,8 @@ import {
   isIdle,
   planRun,
 } from '../domain/services/modules/turn-off-plan';
+import { retentionViewOf } from '../domain/services/retention/retention-rule';
+import { parseRetentionMonths } from '../domain/services/retention/retention-settings';
 import {
   HOUR_MS,
   MAX_WAIT_HOURS,
@@ -466,6 +468,12 @@ export class DbChurchModuleManager implements IChurchModuleManager {
     const terms = await this.billing.findTerms({ churchId, at: now(), tx });
     const mayAccept = await this.isOwner({ churchId, actorId, tx });
     const waitMs = await this.findMaxTurnOffWaitMs({ tx });
+    // An unusable value reads as the default; the job reports it.
+    const { months: retentionMonths } = parseRetentionMonths({
+      stored: await this.platformSettingsRepository.findModuleRetentionMonths({
+        tx,
+      }),
+    });
     const turnOnBlocked = await this.billing.isTurnOnBlocked({
       churchId,
       at: now(),
@@ -498,6 +506,12 @@ export class DbChurchModuleManager implements IChurchModuleManager {
           listPriceReais: prices[index]?.priceReais ?? null,
           trial: trials[index]?.trial ?? null,
           chargeableFrom: trials[index]?.chargeableFrom ?? null,
+          dataRetention: retentionViewOf({
+            record: state ?? null,
+            months: retentionMonths,
+            timeZone,
+            at: now(),
+          }),
         };
       }),
       openCycles: openCycles.map(({ name, endDate }) => ({ name, endDate })),

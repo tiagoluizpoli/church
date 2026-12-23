@@ -419,4 +419,32 @@ export const notificationKindCases: Record<
     category: 'billing',
     ministryIds: [],
   },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_soon: {
+    payload: {
+      kind: 'module_data_deletion_soon',
+      data: {
+        module: 'scheduling',
+        offSince: parseInstant({ value: '2027-01-20T03:00:00.000Z' }),
+        deletionOn: parseCalendarDay({ value: '2028-02-01' }),
+        hasOverdueBill: false,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_week: {
+    payload: {
+      kind: 'module_data_deletion_week',
+      data: {
+        module: 'scheduling',
+        offSince: parseInstant({ value: '2027-01-20T03:00:00.000Z' }),
+        deletionOn: parseCalendarDay({ value: '2028-02-01' }),
+        hasOverdueBill: false,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
 };

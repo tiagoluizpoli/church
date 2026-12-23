@@ -4,12 +4,15 @@ import {
   billingNotificationRequestDataSchemas,
   type MemberRangeApproachingDeliveryFacts,
   type MemberRangeCrossedDeliveryFacts,
+  type ModuleDataDeletionDeliveryFacts,
   type ModuleTurnedOffDeliveryFacts,
   memberRangeApproachingNotificationDataSchema,
   memberRangeCrossedNotificationDataSchema,
+  moduleDataDeletionNotificationDataSchema,
   moduleTurnedOffNotificationDataSchema,
   type PriceChangeDeliveryFacts,
   priceChangeNotificationDataSchema,
+  RETENTION_WARNING_KINDS,
   type TermsVersionDeliveryFacts,
   type TrialEndingDeliveryFacts,
   termsVersionNotificationDataSchema,
@@ -19,11 +22,15 @@ import type {
   BillingNotificationKindsDependencies,
   ChurchNameOfInput,
   IBillingNotificationKinds,
+  RetentionWarningKindInput,
 } from '../domain/contracts/application/billing-notification-kinds';
+import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
 import { withQueuedIdentity } from '@/modules/core/application/queued-church-identity';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { NotificationKindHandler } from '@/modules/core/domain/contracts/application/notification-kind-registry';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 
 /**
  * Billing's notification kinds (spec #1550, section 8). None answers "is this
@@ -32,9 +39,23 @@ import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastru
  */
 export class BillingNotificationKinds implements IBillingNotificationKinds {
   private readonly churchRepository: ChurchRepository;
+  private readonly billingAudienceRepository: Pick<
+    BillingAudienceRepository,
+    'listOwners'
+  >;
+  private readonly retentionMarks: Pick<
+    ChurchModuleRepository,
+    'saveRetentionWarningCounted'
+  >;
 
-  constructor({ churchRepository }: BillingNotificationKindsDependencies) {
+  constructor({
+    churchRepository,
+    billingAudienceRepository,
+    retentionMarks,
+  }: BillingNotificationKindsDependencies) {
     this.churchRepository = churchRepository;
+    this.billingAudienceRepository = billingAudienceRepository;
+    this.retentionMarks = retentionMarks;
   }
 
   notificationKinds(): NotificationKindHandler<ChurchRecipient>[] {
@@ -229,7 +250,72 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       rangeCrossed,
       priceChange,
       termsVersion,
+      this.retentionWarningKind({ warning: 'first' }),
+      this.retentionWarningKind({ warning: 'last' }),
     ];
+  }
+
+  /**
+   * A retention warning (spec #1555): bell and email to the Owner and Finance.
+   * The Owner's bell, once stored, asks Core to mark it counted, in the same
+   * transaction; no other copy counts.
+   */
+  private retentionWarningKind({
+    warning,
+  }: RetentionWarningKindInput): NotificationKindHandler<
+    ChurchRecipient,
+    BillingNotificationRequestDataOf<'module_data_deletion_soon'>,
+    ModuleDataDeletionDeliveryFacts
+  > {
+    const kind = RETENTION_WARNING_KINDS[warning];
+    return {
+      kind,
+      dataSchema: billingNotificationRequestDataSchemas[kind],
+      factsSchema: billingNotificationDeliveryFactsSchemas[kind],
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.module-data-deletion',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        module: data.module,
+        warning,
+        deletionOn: data.deletionOn,
+        hasOverdueBill: data.hasOverdueBill,
+      }),
+      inbox: ({ data }) => ({
+        kind,
+        data: moduleDataDeletionNotificationDataSchema.parse(data),
+      }),
+      onInboxStored: async ({ notification, at, tx }) => {
+        const churchId = ChurchId.from(notification.scopeId);
+        const owners = await this.billingAudienceRepository.listOwners({
+          churchId,
+          tx,
+        });
+        if (!owners.some((owner) => owner === notification.recipientId)) {
+          return;
+        }
+        const { module, offSince } =
+          moduleDataDeletionNotificationDataSchema.parse(
+            notification.payload.data,
+          );
+        await this.retentionMarks.saveRetentionWarningCounted({
+          churchId,
+          module,
+          offSince,
+          warning,
+          at,
+          tx,
+        });
+      },
+    };
   }
 
   /** The Church's name, read at delivery. */

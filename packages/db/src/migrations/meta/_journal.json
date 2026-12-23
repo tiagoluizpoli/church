@@ -939,6 +939,13 @@
       "when": 1797995264775,
       "tag": "0133_grace_timeline_and_debt_reminders",
       "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1798010017721,
+      "tag": "0134_module_retention",
+      "breakpoints": true
     }
   ]
 }

@@ -123,6 +123,7 @@ beforeEach(() => {
     listPriceReais: 99,
     trial: null,
     chargeableFrom: null,
+    dataRetention: { periodMonths: 12, toldDeletionOn: null, deletedOn: null },
   };
   range = { memberCount: 212, memberRange: { from: 151, upTo: 500 } };
   openCycles = OPEN_CYCLES;

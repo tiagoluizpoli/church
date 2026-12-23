@@ -84,8 +84,18 @@ export interface TermsVersionEmail extends BillingEmailBase {
   moment: 'announced' | 'effective';
 }
 
+/** An off Module's data is deleted on a day: 30 days before, then 7 (spec #1555). */
+export interface ModuleDataDeletionEmail extends BillingEmailBase {
+  kind: 'billing.module-data-deletion';
+  module: string;
+  warning: 'first' | 'last';
+  deletionOn: CalendarDay;
+  hasOverdueBill: boolean;
+}
+
 export type BillingEmailPayload =
   | TrialEndingEmail
+  | ModuleDataDeletionEmail
   | MemberRangeApproachingEmail
   | MemberRangeCrossedEmail
   | PriceChangeEmail

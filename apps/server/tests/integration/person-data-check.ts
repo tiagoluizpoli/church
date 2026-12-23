@@ -65,6 +65,26 @@ export async function readCatalog({ db }: ReadCatalogInput): Promise<Catalog> {
   };
 }
 
+export interface FindUnmarkedRetentionInput {
+  declarations: readonly PersonDataDeclaration[];
+  /** The switchable Modules: each of their tables needs a retention mark. */
+  switchableModules: readonly string[];
+}
+
+/** Every table of a switchable Module with no retention mark (spec #1555). */
+export function findUnmarkedRetention({
+  declarations,
+  switchableModules,
+}: FindUnmarkedRetentionInput): string[] {
+  return declarations
+    .filter(({ module }) => switchableModules.includes(module))
+    .flatMap(({ module, tables }) =>
+      tables
+        .filter(({ retention }) => retention === undefined)
+        .map(({ table }) => `${table}: ${module} gives it no retention mark`),
+    );
+}
+
 export interface FindUnansweredInput {
   catalog: Catalog;
   declarations: readonly PersonDataDeclaration[];

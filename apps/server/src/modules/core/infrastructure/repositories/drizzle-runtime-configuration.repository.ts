@@ -16,6 +16,8 @@ const EMAIL_DELIVERY_MODE_CODE = 'email_delivery_mode';
 const OWNERSHIP_TRANSFER_WAIT_CODE = 'ownership_transfer_wait';
 const MODULE_TURN_OFF_MAX_WAIT_CODE = 'module_turn_off_max_wait';
 const BILLING_GRACE_PERIOD_DAYS_CODE = 'billing_grace_period_days';
+const MODULE_RETENTION_MONTHS_CODE = 'module_retention_months';
+const MODULE_RETENTION_PAUSED_CODE = 'module_retention_paused';
 
 /** Freezes the current mode into an outbox insert, in that same statement. */
 export const currentEmailDeliveryMode = sql`(SELECT ${runtimeConfiguration.value} FROM ${runtimeConfiguration} WHERE ${runtimeConfiguration.code} = ${EMAIL_DELIVERY_MODE_CODE})`;
@@ -50,6 +52,14 @@ export class DrizzleRuntimeConfigurationRepository
     input: FindPlatformSettingInput,
   ): Promise<unknown> {
     return this.findRaw({ ...input, code: BILLING_GRACE_PERIOD_DAYS_CODE });
+  }
+
+  findModuleRetentionMonths(input: FindPlatformSettingInput): Promise<unknown> {
+    return this.findRaw({ ...input, code: MODULE_RETENTION_MONTHS_CODE });
+  }
+
+  findModuleRetentionPaused(input: FindPlatformSettingInput): Promise<unknown> {
+    return this.findRaw({ ...input, code: MODULE_RETENTION_PAUSED_CODE });
   }
 
   private async findRaw({ code, tx }: FindRawSettingInput): Promise<unknown> {

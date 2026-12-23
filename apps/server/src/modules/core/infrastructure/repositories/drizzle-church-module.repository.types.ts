@@ -8,6 +8,7 @@ import type {
   SaveChurchModuleInput,
   SaveModuleOffInput,
   SaveModuleStateInput,
+  SaveRetentionMarkInput,
 } from '../../domain/contracts/infrastructure/church-module.repository';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -23,6 +24,12 @@ export interface WriteChurchModuleInput {
   change: SaveModuleOffInput | SaveModuleStateInput;
   values: Partial<ChurchModuleRow>;
   /** Writes only a row that also meets this; none written is no error. */
+  when?: SQL;
+}
+
+export interface WriteRetentionInput {
+  mark: SaveRetentionMarkInput;
+  values: Partial<ChurchModuleRow>;
   when?: SQL;
 }
 

@@ -50,6 +50,7 @@ import {
   DAY_MS,
   HOUR_MS,
   MINUTE_MS,
+  NO_DATA_RETENTION,
   NOW,
   SEEDED_TRIAL,
   stateOf,
@@ -202,6 +203,7 @@ describe('two changes in one request', () => {
             lockWaiting: false,
             listPriceReais: 50,
             ...SEEDED_TRIAL,
+            ...NO_DATA_RETENTION,
           },
           {
             module: 'kids',
@@ -211,6 +213,7 @@ describe('two changes in one request', () => {
             lockWaiting: false,
             listPriceReais: 30,
             ...SEEDED_TRIAL,
+            ...NO_DATA_RETENTION,
             // Started by this turn-on, on the seeded Trial's day.
             trial: { ...SEEDED_TRIAL.trial, startedAt: NOW },
           },
@@ -343,6 +346,7 @@ describe('what Billing answers the Module switch', () => {
       lockWaiting: false,
       listPriceReais: 50,
       ...SEEDED_TRIAL,
+      ...NO_DATA_RETENTION,
     };
     const view = async () =>
       (await manager.getModules({ churchId, actorId: UserId.from('ada') }))
@@ -363,6 +367,7 @@ describe('what Billing answers the Module switch', () => {
       lockWaiting: false,
       listPriceReais: 50,
       ...SEEDED_TRIAL,
+      ...NO_DATA_RETENTION,
     });
   });
 });

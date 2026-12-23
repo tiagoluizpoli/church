@@ -30,6 +30,7 @@ import {
   holdChurchLock,
   MINUTE_MS,
   moduleCalls,
+  NO_DATA_RETENTION,
   NOW,
   OTHER_CHURCH,
   SEEDED_TRIAL,
@@ -58,7 +59,11 @@ const at = (instant: Instant, milliseconds = 0) =>
 const fromNow = (instant: Instant, milliseconds = 0) =>
   millisecondsBetween({ start: NOW, end: at(instant, milliseconds) });
 
-const PRICED = { listPriceReais: 50, ...SEEDED_TRIAL };
+const PRICED = {
+  listPriceReais: 50,
+  ...SEEDED_TRIAL,
+  ...NO_DATA_RETENTION,
+};
 const UNLOCKED = { locked: false, lockWaiting: false };
 const ON = {
   module: 'scheduling',

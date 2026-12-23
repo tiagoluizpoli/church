@@ -1,4 +1,4 @@
-import type { Instant } from '@lunalabs/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
 import type { ChurchModule } from '../../entities/church-module';
@@ -65,13 +65,59 @@ export interface SaveModuleLatestInput extends SaveModuleStateInput {
   latestAt: Instant;
 }
 
+/** A Module that is off in a Church, where the retention clock may run. */
+export interface ModuleOffInChurch {
+  churchId: ChurchId;
+  module: string;
+}
+
+/** An off Module's record, with its Church's time zone for the retention rule. */
+export interface OffModuleRecord extends ModuleOffInChurch {
+  timeZone: string;
+  record: ChurchModule;
+}
+
+export interface ListModulesOffInput {
+  limit: number;
+  /** The last one of the batch before; omitted for the first batch. */
+  after?: ModuleOffInChurch;
+}
+
+/** Which of the two retention warnings (spec #1555). */
+export type RetentionWarningMark = 'first' | 'last';
+
+/** The retention job's marks (spec #1555): no Module changes, so no clearance. */
+export interface SaveRetentionMarkInput {
+  churchId: ChurchId;
+  module: string;
+  /** The time off the mark is for: written only while it is still the current one. */
+  offSince: Instant;
+  tx: TransactionContext;
+}
+
+export interface SaveRetentionWarningQueuedInput
+  extends SaveRetentionMarkInput {
+  warning: RetentionWarningMark;
+  /** The deletion day by the period, frozen with the first warning. */
+  deletionOn: CalendarDay;
+  at: Instant;
+}
+
+export interface SaveRetentionWarningCountedInput
+  extends SaveRetentionMarkInput {
+  warning: RetentionWarningMark;
+  /** When the Owner's bell was stored. */
+  at: Instant;
+}
+
 /**
  * Each Church's Modules, as stored. Every save runs after
  * `ChurchAccessRepository.lockChurch` in its `tx`, on a state read after that
  * lock, and writes its one audit row, except a turn-off that names nobody and
  * Billing's writes. Every save requires the clearance of Billing's "before this Church's Modules
- * change" for the Church in that `tx`, and these saves are the only writes of
- * `church_module` (the module-writes guard, ADR-0029).
+ * change" for the Church in that `tx`, but the retention marks, which change
+ * no Module; these saves are the only writes of `church_module` (the
+ * module-writes guard, ADR-0029).
  */
 export interface ChurchModuleRepository {
   /** The Church's records, by Module; a Module with none is off. */
@@ -85,6 +131,25 @@ export interface ChurchModuleRepository {
   listTurningOff(
     input: ListChurchesTurningOffInput,
   ): Promise<ChurchTurningOff[]>;
+  /** Every Module that is off, in every Church, by Church then Module. */
+  listOff(input: ListModulesOffInput): Promise<OffModuleRecord[]>;
+  /**
+   * The warning is queued for this time off: only once. The first starts the
+   * marks again; the last needs the first counted. False when nothing was
+   * written: already queued, or no longer this time off.
+   */
+  saveRetentionWarningQueued(
+    input: SaveRetentionWarningQueuedInput,
+  ): Promise<boolean>;
+  /**
+   * The Owner's bell of a queued warning was stored: it counts from `at`,
+   * once, and only for the time off it was queued for.
+   */
+  saveRetentionWarningCounted(
+    input: SaveRetentionWarningCountedInput,
+  ): Promise<void>;
+  /** A longer period moved the day: the warnings stored for this time off go. */
+  saveRetentionWarningsDropped(input: SaveRetentionMarkInput): Promise<void>;
   /** Writes the record when there is none. */
   saveOn(input: SaveChurchModuleInput): Promise<void>;
   /** Writes no audit row when it names nobody: the User who asked for it is gone. */

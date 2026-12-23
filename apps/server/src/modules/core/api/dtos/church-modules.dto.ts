@@ -59,6 +59,19 @@ export const churchModulesResponseSchema = z.object({
         .nullable(),
       /** The day it costs money from, in the Church's time zone; null with no Trial. */
       chargeableFrom: calendarDaySchema.nullable(),
+      /** Its data while it is off (spec #1555). */
+      dataRetention: z.object({
+        /** How many months off before its data is deleted. */
+        periodMonths: z.number().int(),
+        /**
+         * The deletion day the Owner was told, in the Church's time zone, once
+         * the first warning reached them; null before, and once a longer period
+         * moved the day.
+         */
+        toldDeletionOn: calendarDaySchema.nullable(),
+        /** The day its data was deleted, in this time off; null if it wasn't. */
+        deletedOn: calendarDaySchema.nullable(),
+      }),
     }),
   ),
   /** Open Cycles that haven't ended, newest first. */

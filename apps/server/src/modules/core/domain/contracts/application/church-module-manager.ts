@@ -20,6 +20,7 @@ import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/inf
 import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
 import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
 import type { ModulesChangeClearance } from '@/modules/core/domain/services/modules/modules-change-clearance.types';
+import type { RetentionView } from '@/modules/core/domain/services/retention/retention-rule.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -46,6 +47,8 @@ export interface ChurchModuleView
   /** A Lock waits for a running time block. */
   lockWaiting: boolean;
   listPriceReais: ModuleListPrice['priceReais'];
+  /** How long its data is kept while off, and when it goes (spec #1555). */
+  dataRetention: RetentionView;
 }
 
 export interface OpenCycleView {

@@ -1,0 +1,398 @@
+import { type Instant, parseCalendarDay, parseInstant } from '@lunalabs/time';
+import { describe, expect, it } from 'vitest';
+import type {
+  ChurchModule,
+  ModuleRetentionMarks as RetentionMarks,
+} from '@/modules/core/domain/entities/church-module';
+import {
+  decideRetention,
+  retentionViewOf,
+} from '@/modules/core/domain/services/retention/retention-rule';
+import type { DecideRetentionInput } from '@/modules/core/domain/services/retention/retention-rule.types';
+import {
+  parseRetentionMonths,
+  parseRetentionPaused,
+} from '@/modules/core/domain/services/retention/retention-settings';
+
+const TIME_ZONE = 'America/Sao_Paulo';
+
+/** That local time in São Paulo (UTC-3). */
+const local = (value: string): Instant =>
+  parseInstant({
+    value: new Date(`${value}-03:00`).toISOString(),
+  });
+
+const day = (value: string) => parseCalendarDay({ value });
+
+const OFF = local('2027-03-01T00:00:00');
+
+const NO_MARKS: RetentionMarks = {
+  from: null,
+  deletionOn: null,
+  firstQueuedAt: null,
+  lastQueuedAt: null,
+  firstWarnedAt: null,
+  lastWarnedAt: null,
+};
+
+function offRecord(
+  changedAt: Instant,
+  retention: Partial<RetentionMarks> = {},
+): ChurchModule {
+  return {
+    module: 'scheduling',
+    isOn: false,
+    changedAt,
+    turningOff: null,
+    lockedSince: null,
+    lockWaiting: null,
+    dataDeletedAt: null,
+    retention: { ...NO_MARKS, from: changedAt, ...retention },
+  };
+}
+
+function decide(input: Partial<DecideRetentionInput> & { at: Instant }) {
+  return decideRetention({
+    hasShare: true,
+    record: offRecord(OFF),
+    months: 12,
+    paused: false,
+    timeZone: TIME_ZONE,
+    ...input,
+  });
+}
+
+function counting(input: Partial<DecideRetentionInput> & { at: Instant }) {
+  const decision = decide(input);
+  if (decision.status !== 'counting') throw new Error(decision.reason);
+  return decision;
+}
+
+/** Both warnings counted on their days, for the 01/03/2027 turn-off. */
+const WAITING: ChurchModule['turningOff'] = {
+  kind: 'requested',
+  requestedAt: local('2028-03-01T10:00:00'),
+  appliesNotBefore: local('2028-03-31T00:00:00'),
+  latestAt: null,
+  requestedById: null,
+};
+
+const BOTH_COUNTED = {
+  deletionOn: day('2028-03-02'),
+  firstQueuedAt: local('2028-01-31T00:00:00'),
+  firstWarnedAt: local('2028-01-31T00:01:00'),
+  lastQueuedAt: local('2028-02-24T00:00:00'),
+  lastWarnedAt: local('2028-02-24T00:01:00'),
+} satisfies Partial<RetentionMarks>;
+
+describe('decideRetention: the dates (spec #1555, decision 1)', () => {
+  it('off on a 1st: the deletion day moves to the 2nd, the first warning off the 1st', () => {
+    const { clock, next } = counting({ at: local('2028-01-30T23:59:00') });
+
+    expect(clock).toMatchObject({
+      deletionOn: '2028-03-02',
+      deletesFrom: '2028-03-02',
+      firstWarningOn: '2028-01-31',
+      lastWarningOn: '2028-02-24',
+      toldDeletionOn: null,
+    });
+    expect(next).toEqual({ step: 'wait', reason: 'first-warning-not-due' });
+    expect(counting({ at: local('2028-01-31T00:00:00') }).next).toEqual({
+      step: 'queue-warning',
+      warning: 'first',
+      deletionOn: '2028-03-02',
+    });
+  });
+
+  it('29 February clamps to the 28th', () => {
+    const { clock } = counting({
+      record: offRecord(local('2028-02-29T10:00:00')),
+      at: local('2028-03-01T00:00:00'),
+    });
+
+    expect(clock).toMatchObject({
+      deletionOn: '2029-02-28',
+      firstWarningOn: '2029-01-29',
+      lastWarningOn: '2029-02-21',
+    });
+  });
+
+  it('23:30 local is that day, not the next one in UTC', () => {
+    const { clock } = counting({
+      record: offRecord(local('2027-02-28T23:30:00')),
+      at: local('2027-03-01T00:00:00'),
+    });
+
+    expect(clock).toMatchObject({
+      deletionOn: '2028-02-28',
+      firstWarningOn: '2028-01-29',
+      lastWarningOn: '2028-02-21',
+    });
+  });
+
+  it('a second warning on a 1st goes the day before', () => {
+    const { clock } = counting({
+      record: offRecord(local('2027-02-08T10:00:00')),
+      at: local('2027-03-01T00:00:00'),
+    });
+
+    expect(clock).toMatchObject({
+      deletionOn: '2028-02-08',
+      firstWarningOn: '2028-01-09',
+      lastWarningOn: '2028-01-31',
+    });
+  });
+
+  it('a first warning stored late moves the second warning and the day', () => {
+    const marks = {
+      deletionOn: day('2028-03-02'),
+      firstQueuedAt: local('2028-02-04T00:00:00'),
+      firstWarnedAt: local('2028-02-04T00:00:01'),
+    } satisfies Partial<RetentionMarks>;
+    const { clock, next } = counting({
+      record: offRecord(OFF, marks),
+      at: local('2028-02-27T00:00:00'),
+    });
+
+    expect(clock).toMatchObject({
+      deletesFrom: '2028-03-05',
+      lastWarningOn: '2028-02-27',
+      toldDeletionOn: '2028-03-05',
+    });
+    expect(next).toEqual({
+      step: 'queue-warning',
+      warning: 'last',
+      deletionOn: '2028-03-05',
+    });
+  });
+
+  it('a first warning queued late names the day it makes', () => {
+    expect(counting({ at: local('2028-02-04T00:00:00') }).next).toEqual({
+      step: 'queue-warning',
+      warning: 'first',
+      deletionOn: '2028-03-05',
+    });
+  });
+
+  it('a second warning stored late moves the day', () => {
+    const marks = {
+      ...BOTH_COUNTED,
+      lastQueuedAt: local('2028-02-27T00:00:00'),
+      lastWarnedAt: local('2028-02-27T00:00:01'),
+    };
+    const { clock, next } = counting({
+      record: offRecord(OFF, marks),
+      at: local('2028-03-04T23:59:00'),
+    });
+
+    expect(clock.deletesFrom).toBe('2028-03-05');
+    expect(next).toEqual({ step: 'wait', reason: 'day-not-reached' });
+  });
+
+  it('is due from 00:00 local on the day, with both warnings counted', () => {
+    const record = offRecord(OFF, BOTH_COUNTED);
+
+    expect(counting({ record, at: local('2028-03-01T23:59:00') }).next).toEqual(
+      { step: 'wait', reason: 'day-not-reached' },
+    );
+    expect(counting({ record, at: local('2028-03-02T00:00:00') }).next).toEqual(
+      { step: 'delete' },
+    );
+  });
+
+  it('a shorter period never moves a day frozen by the first warning', () => {
+    const marks = {
+      deletionOn: day('2028-09-02'),
+      firstQueuedAt: local('2028-08-03T00:00:00'),
+      firstWarnedAt: local('2028-08-03T00:00:01'),
+    } satisfies Partial<RetentionMarks>;
+    const { clock, next } = counting({
+      record: offRecord(OFF, marks),
+      at: local('2028-08-26T00:00:00'),
+    });
+
+    expect(clock).toMatchObject({
+      deletionOn: '2028-09-02',
+      dropsMarks: false,
+    });
+    expect(next).toMatchObject({ step: 'queue-warning', warning: 'last' });
+  });
+
+  it('a longer period drops the warnings and counts again for the new day', () => {
+    const marks = {
+      deletionOn: day('2028-03-02'),
+      firstQueuedAt: local('2028-01-31T00:00:00'),
+      firstWarnedAt: local('2028-01-31T00:00:01'),
+    } satisfies Partial<RetentionMarks>;
+    const { clock, next } = counting({
+      record: offRecord(OFF, marks),
+      months: 24,
+      at: local('2028-02-24T00:00:00'),
+    });
+
+    expect(clock).toMatchObject({
+      deletionOn: '2029-03-02',
+      firstWarningOn: '2029-01-31',
+      lastWarningOn: '2029-02-23',
+      dropsMarks: true,
+      toldDeletionOn: null,
+    });
+    expect(next).toEqual({ step: 'wait', reason: 'first-warning-not-due' });
+  });
+
+  it('marks stored for an earlier time off count for nothing', () => {
+    const record = {
+      ...offRecord(local('2028-04-01T00:00:00')),
+      retention: { ...NO_MARKS, ...BOTH_COUNTED, from: OFF },
+    };
+    const { clock, next } = counting({
+      record,
+      at: local('2028-04-02T00:00:00'),
+    });
+
+    expect(clock).toMatchObject({
+      deletionOn: '2029-04-02',
+      firstWarningOn: '2029-03-03',
+      lastWarningOn: '2029-03-26',
+    });
+    expect(next).toEqual({ step: 'wait', reason: 'first-warning-not-due' });
+  });
+});
+
+describe('decideRetention: every reason to skip or wait (decision 3)', () => {
+  const due = offRecord(OFF, BOTH_COUNTED);
+  const at = local('2028-03-02T00:00:00');
+
+  it.each([
+    ['no-retention-share', { hasShare: false }],
+    ['never-turned-on', { record: null }],
+    ['on', { record: { ...due, isOn: true } }],
+    [
+      'turn-off-waiting',
+      { record: { ...due, isOn: true, turningOff: WAITING } },
+    ],
+    [
+      'already-deleted',
+      { record: { ...due, dataDeletedAt: local('2028-03-02T00:10:00') } },
+    ],
+  ] as const)('skips: %s', (reason, input) => {
+    expect(decide({ ...input, at })).toEqual({ status: 'skipped', reason });
+  });
+
+  it('counts again after a deletion for an earlier time off', () => {
+    const record = {
+      ...offRecord(local('2028-06-01T00:00:00')),
+      dataDeletedAt: local('2028-03-02T00:10:00'),
+    };
+
+    expect(counting({ record, at }).clock.deletionOn).toBe('2029-06-02');
+  });
+
+  it.each([
+    [
+      'first-warning-not-counted',
+      { firstQueuedAt: local('2028-01-31T00:00:00') },
+    ],
+    [
+      'last-warning-not-due',
+      { ...BOTH_COUNTED, lastQueuedAt: null, lastWarnedAt: null },
+    ],
+    ['last-warning-not-counted', { ...BOTH_COUNTED, lastWarnedAt: null }],
+  ] as const)('waits: %s', (reason, marks) => {
+    const record = offRecord(OFF, marks);
+    const before = local('2028-02-23T00:00:00');
+
+    expect(counting({ record, at: before }).next).toEqual({
+      step: 'wait',
+      reason,
+    });
+  });
+
+  it('paused: holds what it would do', () => {
+    expect(counting({ record: due, paused: true, at }).next).toEqual({
+      step: 'paused',
+      held: { step: 'delete' },
+    });
+  });
+});
+
+describe('retentionViewOf: what the Modules screen reads', () => {
+  const view = (record: ChurchModule | null, months = 12) =>
+    retentionViewOf({
+      record,
+      months,
+      timeZone: TIME_ZONE,
+      at: local('2028-02-24T00:00:00'),
+    });
+  const firstCounted = {
+    deletionOn: day('2028-03-02'),
+    firstQueuedAt: local('2028-01-31T00:00:00'),
+    firstWarnedAt: local('2028-01-31T00:00:01'),
+  } satisfies Partial<RetentionMarks>;
+
+  it('tells no day before the first warning counts', () => {
+    expect(view(offRecord(OFF))).toEqual({
+      periodMonths: 12,
+      toldDeletionOn: null,
+      deletedOn: null,
+    });
+    expect(view(null).toldDeletionOn).toBeNull();
+  });
+
+  it('tells the day once the first warning counts', () => {
+    expect(view(offRecord(OFF, firstCounted)).toldDeletionOn).toBe(
+      '2028-03-02',
+    );
+  });
+
+  it('drops the day once a longer period drops the warnings', () => {
+    expect(view(offRecord(OFF, firstCounted), 24)).toEqual({
+      periodMonths: 24,
+      toldDeletionOn: null,
+      deletedOn: null,
+    });
+  });
+
+  it('gives the deletion day, in the Church time zone, for this time off', () => {
+    const record = {
+      ...offRecord(OFF, BOTH_COUNTED),
+      dataDeletedAt: local('2028-03-02T23:30:00'),
+    };
+
+    expect(view(record).deletedOn).toBe('2028-03-02');
+  });
+
+  it('gives none for a deletion in an earlier time off', () => {
+    const record = {
+      ...offRecord(local('2028-06-01T00:00:00')),
+      dataDeletedAt: local('2028-03-02T00:10:00'),
+    };
+
+    expect(view(record).deletedOn).toBeNull();
+  });
+});
+
+describe('the settings', () => {
+  it.each([
+    [undefined, 12, true],
+    [18, 18, false],
+    [60, 60, false],
+    [11, 12, true],
+    [61, 12, true],
+    [12.5, 12, true],
+    ['24', 12, true],
+  ])('module_retention_months %j reads as %i', (stored, months, isInvalid) => {
+    expect(parseRetentionMonths({ stored })).toEqual({ months, isInvalid });
+  });
+
+  it.each([
+    [undefined, false, false],
+    [false, false, false],
+    [true, true, false],
+    ['yes', true, true],
+    [1, true, true],
+    [{ broken: '{' }, true, true],
+  ])('module_retention_paused %j', (stored, paused, isUnreadable) => {
+    expect(parseRetentionPaused({ stored })).toEqual({ paused, isUnreadable });
+  });
+});

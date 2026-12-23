@@ -413,6 +413,7 @@ export function buildManagers({
     }),
     emailPreparer: emailSender,
     webBaseUrl: env.CORS_ORIGIN,
+    billingAudienceRepository,
   });
   const outboxDrainer =
     overrides.outboxDrainer ??

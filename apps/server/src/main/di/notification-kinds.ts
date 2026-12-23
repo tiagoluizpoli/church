@@ -85,6 +85,10 @@ export const notificationKindDataSchemas = {
   price_change: billing.price_change,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   terms_version: billing.terms_version,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_soon: billing.module_data_deletion_soon,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_week: billing.module_data_deletion_week,
 } as const satisfies Record<
   keyof typeof core | keyof typeof scheduling | keyof typeof billing,
   z.ZodType

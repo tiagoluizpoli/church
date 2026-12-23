@@ -2,6 +2,7 @@ import { type AppConfig, appConfig } from '@church/app-config';
 import { buildChurchNotifier } from '@/main/di/build-church-notifier';
 import { buildNotificationKinds } from '@/main/di/build-notification-kinds';
 import { inboxKinds } from '@/main/di/notification-kinds';
+import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
@@ -129,6 +130,7 @@ export function createMinistryInvitationTestHarness({
     return buildNotificationKinds({
       config,
       churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+      billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
       invitationRepository: ministryInvitationRepository,
       churchRepository,
       ministryRepository,

@@ -113,6 +113,27 @@ export const moduleTurnedOffNotificationDataSchema = z.discriminatedUnion(
 );
 
 /**
+ * An off Module's data is deleted on a day (spec #1555): 30 days before, then
+ * 7. The Owner's stored bell counts the warning, so it carries the time off
+ * it is for.
+ */
+export const moduleDataDeletionNotificationDataSchema = z.object({
+  module: z.string().min(1),
+  /** When the Module went off: the warning counts only for that time off. */
+  offSince: instantSchema,
+  /** The day the data is deleted, in the Church's days. */
+  deletionOn: calendarDaySchema,
+  /** A Bill is overdue: turning the Module on again needs it paid first. */
+  hasOverdueBill: z.boolean(),
+});
+
+/** The kind of each retention warning, `first` 30 days before, `last` 7. */
+export const RETENTION_WARNING_KINDS = {
+  first: 'module_data_deletion_soon',
+  last: 'module_data_deletion_week',
+} as const;
+
+/**
  * Billing's inbox kinds: each kind's stored data, frozen at first delivery.
  * B3 (#1551) adds the money events here.
  */
@@ -129,6 +150,10 @@ export const billingNotificationKindDataSchemas = {
   price_change: priceChangeNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   terms_version: termsVersionNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_soon: moduleDataDeletionNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_week: moduleDataDeletionNotificationDataSchema,
 } as const;
 
 export type BillingNotificationKind =
@@ -160,6 +185,10 @@ export const billingNotificationKindCategories: InboxKindCategories<
   price_change: 'billing',
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   terms_version: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_soon: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_week: 'billing',
 };
 
 /** A billing notice names no Ministry, so no Ministry filter ever shows it. */
@@ -182,6 +211,10 @@ export const billingNotificationMinistryIdReaders: InboxMinistryIdReaders<
   price_change: noMinistry,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   terms_version: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_soon: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_week: noMinistry,
 };
 
 /**
@@ -224,6 +257,14 @@ export const billingNotificationRequestDataSchemas = {
   terms_version: termsVersionNotificationDataSchema.extend(
     requiredChurchIdentitySchema.shape,
   ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_soon: moduleDataDeletionNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_week: moduleDataDeletionNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
 } as const satisfies ChurchScopedRequestSchemas<BillingNotificationKind>;
 
 export type BillingNotificationRequestSchemas =
@@ -257,6 +298,14 @@ export const billingNotificationDeliveryFactsSchemas = {
   terms_version: termsVersionNotificationDataSchema.extend(
     emailFactsSchema.shape,
   ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_soon: moduleDataDeletionNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_week: moduleDataDeletionNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
 } as const satisfies Record<BillingNotificationKind, z.ZodType>;
 
 export type TrialEndingDeliveryFacts = z.infer<
@@ -280,4 +329,8 @@ export type PriceChangeDeliveryFacts = z.infer<
 
 export type TermsVersionDeliveryFacts = z.infer<
   (typeof billingNotificationDeliveryFactsSchemas)['terms_version']
+>;
+
+export type ModuleDataDeletionDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['module_data_deletion_soon']
 >;

@@ -10,11 +10,14 @@ export function buildNotificationKinds({
   churchModuleRepository,
   schedulingFacts,
   webBaseUrl,
+  billingAudienceRepository,
   ...coreDependencies
 }: BuildNotificationKindsInput): OutboxKindRegistry {
   const core = new CoreNotificationKinds({ ...coreDependencies, webBaseUrl });
   const billing = new BillingNotificationKinds({
     churchRepository: coreDependencies.churchRepository,
+    billingAudienceRepository,
+    retentionMarks: churchModuleRepository,
   });
   const scheduling = new SchedulingNotificationKinds({
     churchModuleRepository,

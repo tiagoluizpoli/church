@@ -4,6 +4,7 @@ import {
   Notifier,
 } from '@lunalabs/notifications';
 import { notificationMinistryIds } from './notification-kinds';
+import { AnsweringNotificationRepository } from '@/modules/core/application/answering-notification-repository';
 import { registerChurchSinks } from '@/modules/core/application/church-notifier';
 import type {
   BuildChurchNotifierInput,
@@ -28,7 +29,12 @@ export function buildChurchNotifier({
     emailIdempotencyRetentionMs,
   });
   const inboxSink = new InboxNotificationSink({
-    notificationRepository,
+    // A kind's answer to its stored row runs in the row's transaction.
+    notificationRepository: new AnsweringNotificationRepository({
+      notificationRepository,
+      unitOfWork,
+      kinds,
+    }),
     // The tags are the Ministries the notice names.
     tagsOf: notificationMinistryIds,
   });

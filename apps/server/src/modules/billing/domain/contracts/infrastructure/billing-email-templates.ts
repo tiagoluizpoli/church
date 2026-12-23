@@ -3,6 +3,7 @@ import type {
   BillingEmailRange,
   MemberRangeApproachingEmail,
   MemberRangeCrossedEmail,
+  ModuleDataDeletionEmail,
   PriceChangeEmail,
   TermsVersionEmail,
   TrialEndingEmail,
@@ -36,6 +37,11 @@ export interface MemberRangeCrossedContentInput {
 
 export interface PriceChangeContentInput {
   payload: PriceChangeEmail;
+  locale: EmailLocale;
+}
+
+export interface ModuleDataDeletionContentInput {
+  payload: ModuleDataDeletionEmail;
   locale: EmailLocale;
 }
 

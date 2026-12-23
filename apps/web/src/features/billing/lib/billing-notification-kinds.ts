@@ -9,7 +9,10 @@ import {
 } from '@lunalabs/time';
 import { ReceiptText } from 'lucide-react';
 import type { BillingNoticeModulePrice } from '@/features/billing/lib/billing-notice-module-price.types';
-import type { BillingNotificationKind } from '@/features/billing/lib/billing-notification-kinds.types';
+import type {
+  BillingNotificationKind,
+  GraceLinesInput,
+} from '@/features/billing/lib/billing-notification-kinds.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatCount, rangeText } from '@/shared/billing/member-range-text';
 import type {
@@ -71,6 +74,36 @@ const monthOf = (month: string) =>
     day: parseCalendarDay({ value: month }),
     locale: getLocale(),
   });
+
+/** A late Bill's next steps, as its email says them (spec #1552, section 11). */
+function graceLines({
+  firstNotice,
+  lockOn,
+  nothingToLock,
+  hasPayer,
+}: GraceLinesInput): string[] {
+  const lines = firstNotice ? [m.notification_bill_overdue_already_paid()] : [];
+  if (nothingToLock) {
+    lines.push(m.notification_grace_nothing_to_lock());
+  } else if (lockOn) {
+    lines.push(
+      m.notification_bill_overdue_lock_on({
+        date: formatCalendarDay({ day: parseCalendarDay({ value: lockOn }) }),
+      }),
+      m.notification_bill_overdue_pix_counts(),
+    );
+  } else {
+    lines.push(m.notification_grace_lock_threat());
+  }
+  if (!hasPayer) lines.push(m.notification_bill_issued_no_profile());
+  return lines;
+}
+
+const OVERDUE_TITLES = {
+  first: m.notification_bill_overdue_first_title,
+  reminder: m.notification_bill_overdue_reminder_title,
+  last: m.notification_bill_overdue_last_title,
+};
 
 /** The sum of the prices in effect, in whole reais. */
 const sumOf = (prices: readonly (number | null)[]) =>
@@ -275,6 +308,60 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           details: [],
         };
       },
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    bill_overdue: {
+      words: ({ data }) => ({
+        title: OVERDUE_TITLES[data.stage]({ month: monthOf(data.month) }),
+        summary: [
+          m.notification_bill_overdue_body({
+            amount: formatCentavos(data.amountCentavos),
+            date: formatCalendarDay({
+              day: parseCalendarDay({ value: data.dueOn }),
+            }),
+          }),
+          ...graceLines({
+            firstNotice: data.stage === 'first',
+            lockOn: data.lockOn,
+            nothingToLock: data.nothingToLock,
+            hasPayer: data.hasPayer,
+          }),
+        ].join(' '),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    bill_reopened: {
+      words: ({ data }) => ({
+        title: m.notification_bill_reopened_title({
+          month: monthOf(data.month),
+        }),
+        summary: [
+          m.notification_bill_reopened_body({
+            amount: formatCentavos(data.amountCentavos),
+          }),
+          ...graceLines({
+            firstNotice: false,
+            lockOn: null,
+            nothingToLock: data.nothingToLock,
+            hasPayer: data.hasPayer,
+          }),
+        ].join(' '),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    debt_still_owed: {
+      words: ({ data }) => ({
+        title: m.notification_debt_still_owed_title(),
+        summary: `${m.notification_debt_still_owed_body({
+          amount: formatCentavos(data.amountCentavos),
+        })} ${m.notification_grace_nothing_to_lock()}`,
+        details: [],
+      }),
       destination: () => BILLING,
     },
   };

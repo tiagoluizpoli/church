@@ -8,4 +8,17 @@ export type BillingNotificationKind =
   | 'terms_version'
   | 'bill_issued'
   | 'payment_confirmed'
-  | 'payment_attempt_failed';
+  | 'payment_attempt_failed'
+  | 'bill_overdue'
+  | 'bill_reopened'
+  | 'debt_still_owed';
+
+/** What a late Bill's notice says next. */
+export interface GraceLinesInput {
+  /** The first notice: "if you've already paid, please ignore this". */
+  firstNotice: boolean;
+  /** The Lock date the last notice names; null on the others. */
+  lockOn: string | null;
+  nothingToLock: boolean;
+  hasPayer: boolean;
+}

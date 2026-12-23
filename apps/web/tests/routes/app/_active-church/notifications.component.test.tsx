@@ -163,7 +163,13 @@ const trialEnding: GetNotifications200ItemsItem = {
 
 /** A money event of April's Bill (spec #1551 section 9). */
 const moneyEvent = (
-  kind: 'bill_issued' | 'payment_confirmed' | 'payment_attempt_failed',
+  kind:
+    | 'bill_issued'
+    | 'payment_confirmed'
+    | 'payment_attempt_failed'
+    | 'bill_overdue'
+    | 'bill_reopened'
+    | 'debt_still_owed',
   data: Record<string, unknown>,
   id: string = kind,
 ): GetNotifications200ItemsItem =>
@@ -1073,6 +1079,62 @@ describe('Notifications page', () => {
         await desktopRow('Não conseguimos cobrar a fatura'),
       ).toHaveTextContent(
         'A cobrança de R$ 99,00 em 10/04/2027 não foi paga. Vamos tentar de novo em 13/04/2027.',
+      );
+    });
+
+    it('words the Grace Period notices: overdue, last notice, reopened and the debt reminder', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      const late = {
+        month: '2027-01-01',
+        dueOn: '2027-01-10',
+        nothingToLock: false,
+        hasPayer: true,
+      };
+      getNotifications.mockResolvedValue(
+        page([
+          moneyEvent(
+            'bill_overdue',
+            { ...late, stage: 'first', lockOn: null },
+            'first',
+          ),
+          moneyEvent(
+            'bill_overdue',
+            { ...late, stage: 'last', lockOn: '2027-01-25' },
+            'last',
+          ),
+          moneyEvent('bill_reopened', {
+            month: '2027-02-01',
+            nothingToLock: true,
+            hasPayer: false,
+          }),
+          moneyEvent('debt_still_owed', { month: '2027-03-01' }),
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('A fatura de Janeiro 2027 está atrasada'),
+      ).toHaveTextContent(
+        'R$ 99,00, com vencimento em 10/01/2027. Se você já pagou, desconsidere: o boleto pode levar alguns dias úteis para ser confirmado. Se ela não for paga, os módulos pagos vão ficar só para leitura.',
+      );
+      expect(
+        await desktopRow(
+          'Último aviso: a fatura de Janeiro 2027 ainda não foi paga',
+        ),
+      ).toHaveTextContent(
+        'R$ 99,00, com vencimento em 10/01/2027. Se ela não for paga antes de 25/01/2027, os módulos pagos ficam só para leitura a partir desse dia. O Pix conta na hora; o boleto pode levar alguns dias úteis.',
+      );
+      expect(
+        await desktopRow('A fatura de Fevereiro 2027 voltou a ficar em aberto'),
+      ).toHaveTextContent(
+        'O pagamento de R$ 99,00 foi devolvido ou contestado, então a fatura precisa ser paga de novo. Nenhum módulo pode ser ligado até a fatura ser paga. Para pagar, adicione os dados de cobrança em Faturamento.',
+      );
+      expect(
+        await desktopRow('Ainda há uma fatura em aberto'),
+      ).toHaveTextContent(
+        'A igreja ainda deve R$ 99,00. Nenhum módulo pode ser ligado até a fatura ser paga.',
       );
     });
 

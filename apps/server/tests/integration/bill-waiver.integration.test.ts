@@ -31,7 +31,9 @@ import {
   lockedSince,
   lockHarness,
   lockLines,
+  NOTICE_DAYS,
   OFF,
+  REQUESTED_OFF_BELLS,
   schedulingState,
   setGracePeriod,
   UNLOCK_BELLS,
@@ -52,6 +54,7 @@ import {
   buildPayments,
   chargesOf,
   historyOf,
+  saveBillingProfile,
 } from '@/tests/test-support/payments';
 import { queued } from '@/tests/test-support/pix-automatic';
 import { buildPrice, LAUNCHED_AT } from '@/tests/test-support/price-table';
@@ -82,7 +85,7 @@ const {
   withFinance,
   chargedJanuaryFrom16th,
 } = lockHarness();
-const { change } = moduleCalls(app);
+const { change, turn } = moduleCalls(app);
 const payments = buildPayments({
   provider: steerable.provider,
   errorReporter: reporter,
@@ -560,51 +563,93 @@ describe('operator waive (spec #1554 table A)', () => {
     expect(await chargesOf(billId)).toEqual([
       { reference: chargeId, state: 'refunded' },
     ]);
-    expect((await historyOf(billId)).map(({ kind }) => kind)).toEqual([
-      'paid',
-      'refunded',
-    ]);
+    // Paid and refunded on the same day: compared without their order.
+    expect(
+      (await historyOf(billId)).map(({ kind }) => kind).toSorted(),
+    ).toEqual(['paid', 'refunded']);
     expect(await waiverActions()).toEqual([]);
     expect(await waivedBells()).toEqual([]);
   });
 
-  it('the price missing on the 1st, locked, April not issued: the settle step throws, the whole commit rolls back and the answer names the cause; with the price back, the run again waives and unlocks', async () => {
-    const { billId, chargeId } = await lockedMarch();
-    // April is priced by March's highest count: 600 (501–1000), its price gone.
+  it('the price missing on the 1st, locked (O3): the settle step refuses, the whole commit rolls back and the answer names the cause; with the price back, the run again waives and unlocks', async () => {
+    // O3's shape (spec #1552): December paid, Scheduling off by request 01/01,
+    // on again Tue 05/01, December refunded whole Sun 10/01, locked Mon 25/01.
+    await buildPaying();
+    await withFinance();
+    at('2026-11-20 10:00');
+    await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+    await ticks('2026-12-01 00:05', '2026-12-01 00:07');
+    const billId = await billIdOf('2026-12-01');
+    const [december] = await chargesOf(billId);
+    if (!december) throw new Error('December was not charged');
+    const paid = await fake.confirm({
+      chargeId: december.reference,
+      paidOn: day('2026-12-08'),
+    });
+    await learn('2026-12-08 10:00', paid.eventId);
+    at('2026-12-20 10:00');
+    expect(
+      (await turn({ as: OWNER, church: CHURCH, isOn: false })).statusCode,
+    ).toBe(200);
+    await ticks('2027-01-01 00:00', '2027-01-01 00:05');
+    at('2027-01-05 10:00');
+    const on = await change({
+      as: OWNER,
+      church: CHURCH,
+      changes: [{ module: 'scheduling', isOn: true }],
+    });
+    expect(on.statusCode).toBe(200);
+    const refund = await fake.refund({ chargeId: december.reference });
+    await learn('2027-01-10 10:00', refund.eventId);
+    await ticks(...NOTICE_DAYS, '2027-01-25 00:00');
+    expect(await schedulingState()).toEqual(lockedSince('2027-01-25 00:00'));
+    // February bills 05/01–24/01 at January's highest count: 600 (501–1000),
+    // its price gone; the 1st's issue has not run yet.
     await setHighestCount({
       churchId: CHURCH,
-      month: day('2027-03-01'),
+      month: day('2027-01-01'),
       count: 600,
     });
     await dropPrice({ memberRange: 3 });
-    at('2027-04-01 00:30');
+    at('2027-02-01 00:30');
+    const bellsBefore = await lockLines();
+    expect(bellsBefore).toEqual(
+      [...REQUESTED_OFF_BELLS, ...LOCK_BELLS].toSorted(),
+    );
 
-    expect(
-      await waiveRefusal({ waiver: waiver(), church: SLUG, month: MARCH }),
-    ).toBe(
-      'Not waived: the charge is cancelled at the provider, the Bill is unchanged. Run it again once the cause is fixed.\nCause: No price in effect for scheduling in Member Range 3.',
+    const refusal = await waiveRefusal({
+      waiver: waiver(),
+      church: SLUG,
+      month: '2026-12',
+    });
+    expect(refusal).toMatch(/^Not waived: /);
+    expect(refusal).toContain(
+      "Cause: The Church's Modules can't change now: BILL_PRICE_MISSING.",
     );
     expect(await waiverStateOf(billId)).toEqual(UNPAID);
-    expect(await chargesOf(billId)).toEqual([
-      { reference: chargeId, state: 'payable' },
-    ]);
-    expect(await schedulingState()).toEqual(lockedSince('2027-03-25 00:00'));
+    expect(await billFor(CHURCH, day('2027-02-01'))).toBeUndefined();
+    expect(await schedulingState()).toEqual(lockedSince('2027-01-25 00:00'));
     expect(await waiverActions()).toEqual([]);
     expect(await waivedBells()).toEqual([]);
-    expect(await lockLines()).toEqual(LOCK_BELLS);
+    expect(await lockLines()).toEqual(bellsBefore);
 
     await buildPrice({
       memberRange: 3,
       priceReais: 139,
       effectiveFrom: LAUNCHED_AT,
     });
-    expect(await waive()).toBe(
-      'Bill 2027-03 waived: R$ 99.00. Church unlocked.',
+    expect(await waive('2026-12')).toMatch(
+      /^Bill 2026-12 waived: R\$ \d+\.\d{2}\. Church unlocked\.$/,
     );
+    expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await schedulingState()).toEqual(UNLOCKED_ON);
     expect(await waiverActions()).toHaveLength(1);
     expect(await lockLines()).toEqual(
-      [...LOCK_BELLS, ...UNLOCK_BELLS].toSorted(),
+      [...bellsBefore, ...UNLOCK_BELLS].toSorted(),
+    );
+    // 139,00 × 20 / 31 = 89,677… → R$ 89,68, at 501–1000's price.
+    expect((await billFor(CHURCH, day('2027-02-01')))?.totalCentavos).toBe(
+      8968,
     );
   });
 

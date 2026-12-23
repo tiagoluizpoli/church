@@ -21,7 +21,10 @@ import type { IOwnershipTransferManager } from '../domain/contracts/application/
 import type { AccountDeletionRepository } from '../domain/contracts/infrastructure/account-deletion.repository';
 import type { AccountDeletionLog } from '../domain/contracts/infrastructure/account-deletion-log';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
-import type { EmailSender } from '../domain/contracts/infrastructure/email-sender';
+import type {
+  AccountDeletedEmail,
+  EmailSender,
+} from '../domain/contracts/infrastructure/email-sender';
 import type { RedemptionIdentityGateway } from '../domain/contracts/infrastructure/redemption-identity-gateway';
 import { recipientLocale } from '../domain/services/notifications/recipient-locale';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -241,15 +244,13 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       recipient: { email },
       defaultLocale: this.defaultLocale,
     });
+    const payload: AccountDeletedEmail = {
+      kind: 'auth.account-deleted',
+      to: email,
+      privacyEmail: this.privacyEmail,
+    };
     try {
-      await this.emailSender.send({
-        payload: {
-          kind: 'auth.account-deleted',
-          to: email,
-          privacyEmail: this.privacyEmail,
-        },
-        locale,
-      });
+      await this.emailSender.send({ payload, locale });
     } catch (error) {
       this.deletionLog.recordEmailFailure({
         userId,

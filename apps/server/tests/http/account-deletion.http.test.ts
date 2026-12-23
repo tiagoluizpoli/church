@@ -109,7 +109,12 @@ interface PersonInput {
 async function signedInPerson({ name, churches = [], email }: PersonInput) {
   const id = randomUUID();
   const address =
-    email ?? `${name.toLowerCase().replace(/\s+/g, '.')}@deletion.test`;
+    email ??
+    `${name
+      .normalize('NFD')
+      .replace(/[^a-zA-Z ]/g, '')
+      .toLowerCase()
+      .replace(/\s+/g, '.')}@deletion.test`;
   await seedAccount({ id, name, email: address });
   for (const { churchId, accessLevel } of churches) {
     await buildChurchMembership({ db, churchId, userId: id, accessLevel });

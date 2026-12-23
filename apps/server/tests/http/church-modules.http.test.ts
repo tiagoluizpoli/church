@@ -614,6 +614,7 @@ describe('a waiting turn-off takes effect', () => {
   });
 
   it('once who asked has deleted their account, with no audit row', async () => {
+    auditTellsAll = false;
     await buildBlock({ start: minutes(-30), end: minutes(30) });
     await turn({ as: 'abe', isOn: false });
     // What an Account deletion leaves: the link set null (spec #1545, section 6).

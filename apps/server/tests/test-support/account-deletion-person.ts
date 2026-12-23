@@ -194,6 +194,7 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
   const ministry = await buildMinistry({ db, churchId, name: 'Louvor' });
   const inMinistry = { db, churchId, ministryId: ministry.id };
   const role = await buildRole({ ...inMinistry, name: 'Voz' });
+  const otherRole = await buildRole({ ...inMinistry, name: 'Teclado' });
   const sector = await buildSector({ ...inMinistry, name: 'Palco' });
   const team = await buildTeam({ ...inMinistry, name: 'Coral' });
   await buildVolunteer({ db, churchId, userId, id: volunteerId });
@@ -214,7 +215,7 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
     ...inMinistry,
     volunteerId: otherVolunteer.id,
     ministryAccessLevel: 'volunteer',
-    roleIds: [role.id],
+    roleIds: [otherRole.id],
   });
   await db
     .update(ministryMembership)
@@ -473,7 +474,7 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
     churchId,
     participationId: future.participation.id,
     shiftId: future.shift.id,
-    roleId: role.id,
+    roleId: otherRole.id,
     sectorId: sector.id,
     peopleNeeded: 1,
   });
@@ -483,7 +484,7 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
     participationId: future.participation.id,
     shiftId: future.shift.id,
     volunteerId: otherVolunteer.id,
-    roleId: role.id,
+    roleId: otherRole.id,
     shiftRequirementId: otherRequirement.id,
     status: 'pending',
     assignedBy: userId,
@@ -593,6 +594,7 @@ export async function seedDeletablePerson(): Promise<DeletablePerson> {
     sourceOutboxId: outboxId,
   });
   await db.insert(verification).values({
+    id: randomUUID(),
     identifier: `reset-password:${randomUUID()}`,
     value: userId,
     expiresAt: date('2026-11-16T12:00:00Z'),

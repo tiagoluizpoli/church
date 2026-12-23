@@ -815,14 +815,20 @@ export class DbVolunteerManager implements IVolunteerManager {
     const namesById = new Map(
       people.map((person) => [person.id as string, person.name]),
     );
+    // Photos only where Home shows this team: the reader still on a Shift yet to end (P1).
+    const showsPhotos =
+      !coveredSpot &&
+      compareInstants({ left: shift.endTime, right: nowInstant() }) > 0;
     const photoUrlsById = new Map(
       people.map(({ id, userId: personUserId, photoKey }) => [
         id as string,
-        accountPhotoUrl({
-          objectStorage: this.objectStorage,
-          userId: personUserId,
-          key: photoKey,
-        }),
+        showsPhotos
+          ? accountPhotoUrl({
+              objectStorage: this.objectStorage,
+              userId: personUserId,
+              key: photoKey,
+            })
+          : null,
       ]),
     );
     const roleNames = new Map(

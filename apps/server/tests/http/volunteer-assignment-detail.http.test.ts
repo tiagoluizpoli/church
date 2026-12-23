@@ -53,6 +53,8 @@ const { auth } = await import('@/main/di/server-auth');
 const getSession = vi.mocked(auth.api.getSession);
 let app: FastifyTypedInstance;
 const ROOT = '/api/v1/volunteer/assignments';
+const at = (value: string) =>
+  setTestClock({ instant: parseInstant({ value }) });
 
 beforeAll(async () => {
   app = await createFastify({
@@ -280,6 +282,7 @@ describe('Volunteer Assignment detail', () => {
       userId: other.volunteer.userId,
       image: FOREIGN_IMAGE,
     });
+    at('2026-10-12T12:00:00Z');
 
     const response = await app.inject({
       method: 'GET',
@@ -297,6 +300,30 @@ describe('Volunteer Assignment detail', () => {
       },
     ]);
     expect(response.body).not.toContain(FOREIGN_IMAGE);
+  });
+
+  it('gives no photos once the Shift has ended, since Home no longer shows that team', async () => {
+    const { mine, me, other } = await seedGraph();
+    await setAccountImage({
+      userId: me.volunteer.userId,
+      image: photoKeyOf(me.volunteer.userId),
+    });
+    await setAccountImage({
+      userId: other.volunteer.userId,
+      image: photoKeyOf(other.volunteer.userId),
+    });
+    at('2026-10-12T15:00:00Z');
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `${ROOT}/${mine.id}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().roster[0].people).toEqual([
+      { name: 'Joao Pereira', isYou: false, photoUrl: null },
+      { name: 'Maria Souza Lima', isYou: true, photoUrl: null },
+    ]);
   });
 
   it('exposes no contact details', async () => {
@@ -371,9 +398,6 @@ describe('Volunteer Assignment detail', () => {
   });
 });
 
-const at = (value: string) =>
-  setTestClock({ instant: parseInstant({ value }) });
-
 describe('Volunteer Assignment detail after a cover (#1456)', () => {
   /** Maria asked to swap and Ana covered it: the request recorded the spot, then her Assignment went. */
   async function coverMine() {
@@ -442,6 +466,29 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
       },
       replacing: null,
     });
+  });
+
+  it('gives the requester no photos of the team they left, not even a pictured Replacement', async () => {
+    const { mine, theirs, other } = await coverMine();
+    await db
+      .update(swapRequest)
+      .set({
+        replacementVolunteerId: other.volunteer.id,
+        replacementAssignmentId: theirs.id,
+      })
+      .where(eq(swapRequest.status, 'covered'));
+    await setAccountImage({
+      userId: other.volunteer.userId,
+      image: photoKeyOf(other.volunteer.userId),
+    });
+    at('2026-10-12T14:59:00Z');
+
+    const response = await get(mine.id);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().roster[0].people).toEqual([
+      { name: 'Joao Pereira', isYou: false, photoUrl: null },
+    ]);
   });
 
   it('keeps the requester on the Schedule while the cover can still be undone, as the notice does', async () => {

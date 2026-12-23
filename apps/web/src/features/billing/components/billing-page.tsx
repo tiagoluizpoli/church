@@ -22,6 +22,12 @@ import {
 import { RetryAlert } from '@/shared/components/retry-alert';
 
 const NO_CHANGES: [] = [];
+/**
+ * Placed as on Módulos: the Bill wide, the next one beside it, below it on a
+ * phone. The panels under them keep the Bill's column, so right edges line up.
+ */
+const COLUMNS =
+  'grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]';
 
 /**
  * Faturamento (spec #1551, section 10): who may see the Church's bills, the
@@ -49,8 +55,7 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
       </WorkspaceIntroPanel>
       <MissingProfileAlert />
       {billing.data ? <RangeAlerts alerts={billing.data.alerts} /> : null}
-      {/* Placed as on Módulos: the Bill wide, the next one beside it, below it on a phone. */}
-      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]">
+      <div className={COLUMNS}>
         {billing.data ? (
           <CurrentBillPanel bill={billing.data.currentBill} nameOf={nameOf} />
         ) : billing.isError ? (
@@ -67,23 +72,25 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
         )}
         <NextBillPanel changes={NO_CHANGES} nameOf={nameOf} />
       </div>
-      {billing.data ? <PaymentMethodPanel billing={billing.data} /> : null}
-      <div className="max-w-3xl">
-        {data ? (
-          <BillingProfilePanel profile={data} />
-        ) : profile.isError ? (
-          <RetryAlert
-            message={m.billing_profile_load_error()}
-            testId="billing-profile-error"
-            onRetry={() => void profile.refetch()}
-            disabled={profile.isFetching}
-          />
-        ) : (
-          <Skeleton className="h-40 w-full" />
-        )}
+      <div className={COLUMNS}>
+        <div className="space-y-4">
+          {billing.data ? <PaymentMethodPanel billing={billing.data} /> : null}
+          {data ? (
+            <BillingProfilePanel profile={data} />
+          ) : profile.isError ? (
+            <RetryAlert
+              message={m.billing_profile_load_error()}
+              testId="billing-profile-error"
+              onRetry={() => void profile.refetch()}
+              disabled={profile.isFetching}
+            />
+          ) : (
+            <Skeleton className="h-40 w-full" />
+          )}
+        </div>
       </div>
       <PastBillsPanel nameOf={nameOf} />
-      {children}
+      <div className={COLUMNS}>{children}</div>
     </WorkspacePage>
   );
 }

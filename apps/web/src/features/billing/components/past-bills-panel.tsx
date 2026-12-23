@@ -73,9 +73,13 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
               );
             }}
             renderMobileCard={({ item }) => (
-              <div className="space-y-2">
+              // The house phone card (as on Ministérios), so one Bill never runs into the next.
+              <div className="surface-subtle workspace-panel space-y-2">
                 <div className="flex items-center justify-between gap-3">
-                  <span className="font-medium">{billMonth(item.month)}</span>
+                  <div className="flex min-w-0 flex-wrap items-center gap-2">
+                    <span className="font-medium">{billMonth(item.month)}</span>
+                    <BillStandingBadge standing={item.standing} />
+                  </div>
                   <PayNowRowAction bill={item} />
                 </div>
                 <div className="flex flex-wrap items-center justify-between gap-2">
@@ -86,7 +90,6 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
                     {formatCentavos(item.totalCentavos)}
                   </span>
                 </div>
-                <BillStandingBadge standing={item.standing} />
               </div>
             )}
           />

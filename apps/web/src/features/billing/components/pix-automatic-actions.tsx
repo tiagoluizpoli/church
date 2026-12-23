@@ -99,8 +99,10 @@ export function PixAutomaticStartButton() {
   const start = useStartPixAutomatic();
   return (
     <>
+      {/* Outline: Pagar agora is the page's one filled action (DESIGN.md, One Voice). */}
       <Button
         type="button"
+        variant="outline"
         className="min-h-11 md:min-h-0"
         onClick={() => {
           start.reset();

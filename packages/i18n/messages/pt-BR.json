@@ -3116,8 +3116,8 @@
   "billing_current_none": "Não há fatura neste mês.",
   "billing_current_load_error": "Não foi possível carregar a fatura atual.",
   "billing_current_loading": "Carregando a fatura atual…",
-  "billing_bill_forgiven_below_minimum": "Nada a pagar: abaixo do valor mínimo de cobrança.",
-  "billing_bill_forgiven_waived": "Nada a pagar nesta fatura.",
+  "billing_bill_forgiven_below_minimum": "Abaixo do valor mínimo de cobrança: esta fatura não é cobrada.",
+  "billing_bill_forgiven_waived": "Esta fatura foi dispensada.",
   "billing_bill_no_payer": "Adicione os dados de cobrança para pagar.",
   "billing_standing_open": "Em aberto",
   "billing_standing_overdue": "Vencida",
@@ -3202,5 +3202,6 @@
   "billing_pix_automatic_cancel_keep": "Manter",
   "billing_pix_automatic_cancel_confirm": "Desativar",
   "billing_pix_automatic_cancel_error": "Não foi possível desativar.",
-  "billing_pix_automatic_cancelled": "Pix Automático desativado."
+  "billing_pix_automatic_cancelled": "Pix Automático desativado.",
+  "billing_profile_alert_open": "Abrir Faturamento"
 }

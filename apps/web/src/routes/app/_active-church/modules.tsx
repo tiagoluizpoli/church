@@ -60,7 +60,7 @@ function ModulesWithNextBill() {
           <NextBillPanel changes={changes} nameOf={moduleName} />
         ) : null
       }
-      billingAlert={seesBills ? <MissingProfileAlert /> : null}
+      billingAlert={seesBills ? <MissingProfileAlert linksToBilling /> : null}
       renderRange={(range) => <RangeChips {...range} testIdPrefix="modules" />}
       onModulesChanged={() => {
         // The alert, Fatura atual and past Bills follow the Modules too.

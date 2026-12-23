@@ -1,4 +1,4 @@
-import { member } from '@church/db';
+import { churchModule, member } from '@church/db';
 import {
   parseCalendarDay,
   resetClock,
@@ -288,6 +288,34 @@ describe('the price and Terms notices under a Courtesy', () => {
       saoPaulo('2027-05-10 00:00'),
     );
     expect(await queued('terms_version')).not.toEqual([]);
+  });
+});
+
+describe("the ending notice's Modules", () => {
+  it('leaves out one asked off on Thu 20/05: it is off on 01/06, before the first Bill', async () => {
+    at('2027-03-31 23:00');
+    await grant('2027-06-30');
+    at('2027-05-20 10:00');
+    expect(
+      (await turn({ as: OWNER, church: CHURCH, isOn: false })).statusCode,
+    ).toBe(200);
+
+    await tick('2027-05-31 08:00');
+    expect(await endingNotice()).toMatchObject({ modules: [] });
+  });
+
+  it('keeps a locked one with no turn-off waiting', async () => {
+    at('2027-03-31 23:00');
+    await grant('2027-06-30');
+    await db
+      .update(churchModule)
+      .set({ lockedSince: toDate({ instant: saoPaulo('2027-05-20 00:00') }) })
+      .where(eq(churchModule.churchId, CHURCH));
+
+    await tick('2027-05-31 08:00');
+    expect(await endingNotice()).toMatchObject({
+      modules: [{ module: 'scheduling', priceReais: 50 }],
+    });
   });
 });
 

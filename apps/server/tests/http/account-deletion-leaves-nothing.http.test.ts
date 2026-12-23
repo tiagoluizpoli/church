@@ -1,16 +1,12 @@
-import {
-  bill,
-  billingProfile,
-  churchModule,
-  operatorAction,
-  user,
-} from '@church/db';
-import { setTestClock } from '@lunalabs/time';
+import { bill, billingProfile, churchModule, user } from '@church/db';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PERSON_DATA_DECLARATIONS } from '@/main/di/person-data';
 import type { PersonDataMark } from '@/modules/core/domain/person-data/person-data-declaration';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { readCatalog } from '@/tests/integration/person-data-check';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import {
@@ -283,16 +279,19 @@ async function seedOperatorActionNamingHer(
   person: DeletablePerson,
 ): Promise<void> {
   const operator = await ensurePlatformOperator({ db: testDb });
-  await testDb.insert(operatorAction).values({
-    at: new Date('2026-11-05T13:00:00.000Z'),
-    operatorId: operator.id,
-    churchId: person.churchId,
-    churchName: `Comunidade de ${person.name}`,
-    kind: 'courtesy_granted',
-    reason: `Test: asked by ${person.name}`,
-    before: {},
-    after: {},
-  });
+  // As the operator commands write it: the repository's insert, in a transaction.
+  await new DrizzleUnitOfWork({ db: testDb }).run((tx) =>
+    new DrizzleOperatorActionRepository().record({
+      at: parseInstant({ value: '2026-11-05T13:00:00.000Z' }),
+      operatorId: operator.id,
+      church: { id: person.churchId, name: `Comunidade de ${person.name}` },
+      kind: 'courtesy_granted',
+      reason: `Test: asked by ${person.name}`,
+      before: {},
+      after: {},
+      tx,
+    }),
+  );
 }
 
 let server: AccountDeletionApp;

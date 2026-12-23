@@ -1,6 +1,7 @@
 import { now } from '@lunalabs/time';
 import type { BillingProfileRead } from '../domain/billing-profile';
 import type {
+  BillingProfileAnswer,
   BillingProfileManagerDependencies,
   GetBillingProfileInput,
   IBillingProfileManager,
@@ -9,6 +10,7 @@ import type {
 } from '../domain/contracts/application/billing-profile-manager';
 import type { BillRepository } from '../domain/contracts/infrastructure/bill.repository';
 import type { BillingProfileRepository } from '../domain/contracts/infrastructure/billing-profile.repository';
+import { waitsForEndingNotice } from '../domain/services/courtesy/courtesy';
 import {
   isValidBillingDocument,
   normaliseBillingDocument,
@@ -51,12 +53,22 @@ export class BillingProfileManager implements IBillingProfileManager {
     this.unitOfWork = unitOfWork;
   }
 
-  async get({ churchId }: GetBillingProfileInput): Promise<BillingProfileRead> {
-    const saved = await this.billingProfileRepository.find({ churchId });
-    if (saved) return { saved: true, ...saved };
+  async get({
+    churchId,
+  }: GetBillingProfileInput): Promise<BillingProfileAnswer> {
+    const { saved, timeZone, courtesyPeriods } =
+      await this.billingProfileRepository.findWithCourtesy({ churchId });
+    if (saved) {
+      return { read: { saved: true, ...saved }, courtesyHidesAlert: false };
+    }
     const { legalName, cnpj, mainAddress } =
       await this.churchLegalDetailsRepository.find({ churchId });
-    return {
+    const courtesyHidesAlert = waitsForEndingNotice({
+      periods: courtesyPeriods,
+      at: now(),
+      timeZone,
+    });
+    const read: BillingProfileRead = {
       saved: false,
       prefill: {
         legalName,
@@ -66,6 +78,7 @@ export class BillingProfileManager implements IBillingProfileManager {
         address: mainAddress,
       },
     };
+    return { read, courtesyHidesAlert };
   }
 
   async save({
@@ -101,7 +114,9 @@ export class BillingProfileManager implements IBillingProfileManager {
     });
     return {
       kind: 'saved',
+      // A saved profile has no alert to hide.
       read: { saved: true, savedAt: at, profile: stored },
+      courtesyHidesAlert: false,
     };
   }
 }

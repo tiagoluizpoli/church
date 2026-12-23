@@ -38,6 +38,7 @@ describe('notification kinds', () => {
       'bill_waived',
       'billing_lock_applied',
       'billing_unlocked',
+      'courtesy_ending',
       'cycle_ready_to_prepare',
       'debt_still_owed',
       'event_cancelled',
@@ -207,6 +208,7 @@ describe('the API order the composition root writes out', () => {
       'debt_still_owed',
       'billing_lock_applied',
       'billing_unlocked',
+      'courtesy_ending',
       'bill_waived',
     ]);
   });

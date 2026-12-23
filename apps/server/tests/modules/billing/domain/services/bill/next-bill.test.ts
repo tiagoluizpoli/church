@@ -581,3 +581,26 @@ describe('when a Module counts as locked', () => {
     expect(lockedFromOf({ state: undefined })).toBeNull();
   });
 });
+
+describe('a month a Courtesy left without a Bill (spec #1554)', () => {
+  const freeMarchBillOf = (billedThisMonth: BilledThisMonth | null) =>
+    nextBillOf({
+      at: APRIL_AS_OF,
+      timeZone: SAO_PAULO,
+      memberCount: COUNT,
+      modules: [scheduling({ chargeableFrom: day('2027-03-01') })],
+      prices: PRICES,
+      billedThisMonth,
+      thisMonthFree: true,
+    });
+
+  it.each([
+    ['its Billed-month row with no Bill', billed()],
+    ['no Billed-month row at all', null],
+  ])('counts as covered with %s: only the full next month', (_case, row) => {
+    const bill = freeMarchBillOf(row);
+
+    expect(bill.lines).toEqual([full(30)]);
+    expect(bill.totalCentavos).toBe(9900);
+  });
+});

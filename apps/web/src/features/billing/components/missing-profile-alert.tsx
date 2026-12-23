@@ -6,13 +6,15 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
 /**
  * "Adicione os dados de cobrança", on Faturamento and Módulos: only while a
- * paid Module is on and no Billing Profile is saved. Mount it only for who
- * may see the Church's bills.
+ * paid Module is on and no Billing Profile is saved, and not while a Courtesy
+ * waits for its ending notice. Mount it only for who may see the Church's bills.
  */
 export function MissingProfileAlert() {
   const titleId = useId();
   const { data } = useBillingProfile();
-  if (!data || data.saved || !data.paidModuleOn) return null;
+  if (!data || data.saved || !data.paidModuleOn || data.courtesyHidesAlert) {
+    return null;
+  }
   return (
     <Alert role="status" aria-labelledby={titleId} className="radius-surface">
       <CreditCard aria-hidden />

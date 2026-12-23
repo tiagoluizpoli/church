@@ -108,6 +108,8 @@ export const notificationKindDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   billing_unlocked: billing.billing_unlocked,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  courtesy_ending: billing.courtesy_ending,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   bill_waived: billing.bill_waived,
 } as const satisfies Record<
   keyof typeof core | keyof typeof scheduling | keyof typeof billing,

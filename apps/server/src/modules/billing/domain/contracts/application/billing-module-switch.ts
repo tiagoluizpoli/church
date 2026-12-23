@@ -3,6 +3,7 @@ import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain
 import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
 import type { IBillingStanding } from '@/modules/billing/domain/contracts/application/billing-standing';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
+import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
@@ -24,6 +25,8 @@ export interface BillingModuleSwitchDependencies {
   churchRepository: ChurchRepository;
   memberCountRepository: MemberCountRepository;
   moduleTrialRepository: ModuleTrialRepository;
+  /** The Church's Courtesy periods and Trials, read together. */
+  courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   priceTableRepository: PriceTableRepository;
   termsRepository: TermsRepository;
   billingAudienceRepository: BillingAudienceRepository;

@@ -1116,6 +1116,44 @@ describe('Notifications page', () => {
       expect(offToManager).not.toHaveTextContent(/fatura|R\$/);
     });
 
+    it('words the Courtesy ending notice: with a price, and with no paid Module and no Billing Profile', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      const ending = (id: string, until: string, data: object) =>
+        ({
+          id,
+          kind: 'courtesy_ending',
+          category: 'billing',
+          data: { until, firstBillOn: '2027-07-01', ...data },
+          createdAt: '2027-05-31T11:00:00.000Z',
+        }) as GetNotifications200ItemsItem;
+      getNotifications.mockResolvedValue(
+        page([
+          ending('priced', '2027-06-30', {
+            modules: [{ module: 'scheduling', priceReais: 99 }],
+            hasBillingProfile: true,
+          }),
+          ending('nothing', '2027-06-29', {
+            modules: [],
+            hasBillingProfile: false,
+          }),
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('A cortesia da igreja termina em 30/06/2027'),
+      ).toHaveTextContent(
+        'A partir de 01/07/2027 as faturas voltam: Escala de voluntários, R$ 99 por mês.',
+      );
+      expect(
+        await desktopRow('A cortesia da igreja termina em 29/06/2027'),
+      ).toHaveTextContent(
+        'Nenhum módulo pago está ligado, então nada será cobrado. Adicione os dados de cobrança.',
+      );
+    });
+
     it('words the Range, price and Terms notices from their data', async () => {
       callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
         callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),

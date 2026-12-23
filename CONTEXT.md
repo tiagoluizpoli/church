@@ -131,7 +131,7 @@ The Platform Operator's forgiving of one whole unpaid Bill after it was issued, 
 _Avoid_: Credit, discount, write-off, refund
 
 **Courtesy** (pt-BR: Cortesia):
-A Church's use of its paid Modules free of charge, granted and ended only by the Platform Operator, for a stated reason and optionally until a set day. While it lasts no Bills are issued, a paid Module turns on without starting a Trial, and the Terms of Use must still be accepted. It is decided before any Bill, where a Waiver forgives one already issued; it does not cancel a Bill already owed. When it ends, Bills start with the next month, announced 30 days ahead.
+A Church's use of its paid Modules free of charge, granted and ended only by the Platform Operator, for a stated reason and optionally until a set day: the last day it is in force, at least 30 days after it is set. A month is free when the Courtesy is in force at its first instant. While it lasts no Bills are issued, a paid Module turns on without starting a Trial, and the Terms of Use must still be accepted. It is decided before any Bill, where a Waiver forgives one already issued; it does not cancel a Bill already owed. When it ends, Bills start with the next month, announced 30 days ahead.
 _Avoid_: Free plan, comp, discount, sponsorship
 
 **Operator Action** (pt-BR: Ação do operador):

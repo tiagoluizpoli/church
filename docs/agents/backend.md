@@ -228,6 +228,9 @@ on (`churchMembership.modulesOn`).
   clearance minted anywhere else. A new path that changes Modules goes through
   the manager. The job `billing.issue-bills` runs the same issuing step for
   every Church, whatever its Modules' state, like every billing job.
+- The question "does this Church get a Bill for month X?" lives in Billing
+  (`getsBill`, spec #1554); issuing, the next-Bill calculation, the notices and
+  the Billing Profile alert ask it, and nothing else decides a free month.
 - `RunningTimeBlockReader` (`IRunningTimeBlockReader`) answers whether any block
   of a Church runs at an instant, for whoever asks. A Module that Ministries
   serve names itself on `IServedModule.module` and answers their Prep and

@@ -192,6 +192,7 @@ describe('getBilling', () => {
       currentBill: null,
       paymentMethod: 'pix-or-boleto-monthly',
       alerts: [],
+      courtesy: null,
     });
   });
 

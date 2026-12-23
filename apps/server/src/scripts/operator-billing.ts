@@ -3,13 +3,16 @@ import { permissionCatalog } from '@/main/di/permission-catalog';
 import { SWITCHABLE_MODULES } from '@/main/di/switchable-modules';
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
 import { BillingAnnouncements } from '@/modules/billing/application/billing-announcements';
+import { BillingCourtesy } from '@/modules/billing/application/billing-courtesy';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { BillingStanding } from '@/modules/billing/application/billing-standing';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
+import type { IBillingCourtesy } from '@/modules/billing/domain/contracts/application/billing-courtesy';
 import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
+import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
 import { DrizzleGraceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-grace.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
@@ -21,6 +24,7 @@ import type { ChurchIdentitySnapshotter } from '@/modules/core/domain/contracts/
 import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
@@ -59,12 +63,13 @@ export function buildOperatorBilling({
   const churchRepository = new DrizzleChurchRepository({ db });
   const memberCountRepository = new DrizzleMemberCountRepository({ db });
   const moduleTrialRepository = new DrizzleModuleTrialRepository({ db });
+  const courtesyRepository = new DrizzleCourtesyRepository({ db });
   // Announcing prices changes no Church's Modules, so nothing here asks the
   // issue-first question: this script issues no Bill.
   const billIssuer = new BillIssuer({
     churchRepository,
     churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
-    moduleTrialRepository,
+    courtesyRepository,
     memberCountRepository,
     priceTableRepository,
     billingProfileRepository: new DrizzleBillingProfileRepository({ db }),
@@ -92,6 +97,7 @@ export function buildOperatorBilling({
       churchRepository,
       memberCountRepository,
       moduleTrialRepository,
+      courtesyRepository,
       priceTableRepository,
       termsRepository,
       billingAudienceRepository,
@@ -108,6 +114,25 @@ export function buildOperatorBilling({
       config: appConfig,
     }),
     notifications,
+    operatorActions: new DrizzleOperatorActionRepository(),
+    unitOfWork: new DrizzleUnitOfWork({ db }),
+  });
+}
+
+export interface BuildOperatorCourtesyInput {
+  db: AnyDrizzleDb;
+}
+
+/** The Courtesy commands: they queue nothing, so they need no Notifications. */
+export function buildOperatorCourtesy({
+  db,
+}: BuildOperatorCourtesyInput): IBillingCourtesy {
+  return new BillingCourtesy({
+    churchRepository: new DrizzleChurchRepository({ db }),
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
+    courtesyRepository: new DrizzleCourtesyRepository({ db }),
+    billRepository: new DrizzleBillRepository({ db }),
+    churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
     operatorActions: new DrizzleOperatorActionRepository(),
     unitOfWork: new DrizzleUnitOfWork({ db }),
   });

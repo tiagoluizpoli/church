@@ -1,5 +1,7 @@
-import type { BillingProfileRead } from '@/modules/billing/domain/billing-profile';
-import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
+import type {
+  BillingProfileAnswer,
+  IBillingProfileManager,
+} from '@/modules/billing/domain/contracts/application/billing-profile-manager';
 import type { BillingPermissionQuestion } from '@/modules/billing/domain/permissions/billing-access';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -13,7 +15,7 @@ export interface BillingProfileControllerDependencies {
 }
 
 export interface ResponseOfInput {
-  read: BillingProfileRead;
+  answer: BillingProfileAnswer;
   /** The Church has a paid Module on: Modules the caller's membership read lists. */
   paidModuleOn: boolean;
 }

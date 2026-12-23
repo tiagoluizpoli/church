@@ -114,6 +114,11 @@ export interface ModuleTrialView {
   trial: { startedAt: Instant; lastDay: CalendarDay } | null;
   /** The day the Module costs money from; null with no Trial. */
   chargeableFrom: CalendarDay | null;
+  /**
+   * It costs nothing for now: to `lastDay`, in the Church's time zone, or
+   * with no end set (null). Null when it is charged as usual.
+   */
+  free: { lastDay: CalendarDay | null } | null;
 }
 
 /** Asked for the Modules screen, inside a change's transaction or outside any. */

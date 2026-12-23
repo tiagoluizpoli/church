@@ -12,6 +12,7 @@ import type { PriceTableRepository } from '../domain/contracts/infrastructure/pr
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
 import { firstBillFrom } from '../domain/services/bill/first-bill';
 import type { BillPrice } from '../domain/services/bill/next-bill.types';
+import { getsBill } from '../domain/services/courtesy/courtesy';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
@@ -97,7 +98,7 @@ export class BillingAnnouncements implements IBillingAnnouncements {
 
   /** Only a Church whose Member Range the price is for: true when it was told. */
   private async tellPrice({
-    church: { churchId, timeZone },
+    church: { churchId, timeZone, courtesyPeriods },
     module,
     memberRange,
     priceReais,
@@ -105,6 +106,10 @@ export class BillingAnnouncements implements IBillingAnnouncements {
     announcedAt,
     tx,
   }: TellPriceInput): Promise<boolean> {
+    const firstBillOn = firstBillFrom({ effectiveFrom, timeZone });
+    // Its first Bill gets none: the Courtesy's ending notice tells the price (spec #1554, section 6).
+    const periods = courtesyPeriods;
+    if (!getsBill({ periods, month: firstBillOn, timeZone })) return false;
     const {
       memberCount,
       modules: [current],
@@ -129,7 +134,7 @@ export class BillingAnnouncements implements IBillingAnnouncements {
         memberRange: { from: range.from, upTo: range.upTo },
         priceReais,
         previousPriceReais: current?.priceReais ?? null,
-        firstBillOn: firstBillFrom({ effectiveFrom, timeZone }),
+        firstBillOn,
       },
     });
     return true;

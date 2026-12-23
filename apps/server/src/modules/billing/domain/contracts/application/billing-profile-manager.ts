@@ -23,12 +23,22 @@ export interface SaveBillingProfileRequest {
 }
 
 export type SaveBillingProfileOutcome =
-  | { kind: 'saved'; read: BillingProfileRead }
+  | ({ kind: 'saved' } & BillingProfileAnswer)
   | { kind: 'document-invalid' };
+
+/** The Billing Profile as read, and whether a Courtesy hides its missing-profile alert. */
+export interface BillingProfileAnswer {
+  read: BillingProfileRead;
+  /**
+   * True only with no profile saved, while a Courtesy waits for its ending
+   * notice: the "Adicione os dados de cobrança" alert waits with it (spec #1554).
+   */
+  courtesyHidesAlert: boolean;
+}
 
 /** The Billing Profile: read with its prefill, and saved on purpose. */
 export interface IBillingProfileManager {
-  get(input: GetBillingProfileInput): Promise<BillingProfileRead>;
+  get(input: GetBillingProfileInput): Promise<BillingProfileAnswer>;
   /** A wrong CPF or CNPJ saves nothing. */
   save(input: SaveBillingProfileRequest): Promise<SaveBillingProfileOutcome>;
 }

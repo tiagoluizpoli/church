@@ -17,6 +17,7 @@ export type BillingNotificationKind =
   | 'debt_still_owed'
   | 'billing_lock_applied'
   | 'billing_unlocked'
+  | 'courtesy_ending'
   | 'bill_waived';
 
 /** What a late Bill's notice says next. */

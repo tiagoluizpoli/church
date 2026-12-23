@@ -1,6 +1,7 @@
 import type { bill } from '@church/db';
 import type { SQL } from 'drizzle-orm';
 import type { BillingProfile } from '@/modules/billing/domain/billing-profile';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface DrizzleBillRepositoryInput {
@@ -30,4 +31,5 @@ export type BillPayerColumns = Pick<
 export interface ReadChurchBillsInput {
   where: SQL | undefined;
   limit: number;
+  tx?: TransactionContext;
 }

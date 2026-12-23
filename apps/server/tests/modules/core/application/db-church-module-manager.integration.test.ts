@@ -14,6 +14,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
@@ -67,6 +68,7 @@ const buildBilling = () =>
     churchRepository: new DrizzleChurchRepository({ db }),
     memberCountRepository: new DrizzleMemberCountRepository({ db }),
     moduleTrialRepository: new DrizzleModuleTrialRepository({ db }),
+    courtesyRepository: new DrizzleCourtesyRepository({ db }),
     priceTableRepository: new DrizzlePriceTableRepository({ db }),
     termsRepository: new DrizzleTermsRepository({ db }),
     billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
@@ -203,6 +205,7 @@ describe('two changes in one request', () => {
             lockWaiting: false,
             listPriceReais: 50,
             ...SEEDED_TRIAL,
+            free: null,
           },
           {
             module: 'kids',
@@ -212,6 +215,7 @@ describe('two changes in one request', () => {
             lockWaiting: false,
             listPriceReais: 30,
             ...SEEDED_TRIAL,
+            free: null,
             // Started by this turn-on, on the seeded Trial's day.
             trial: { ...SEEDED_TRIAL.trial, startedAt: NOW },
           },
@@ -344,6 +348,7 @@ describe('what Billing answers the Module switch', () => {
       lockWaiting: false,
       listPriceReais: 50,
       ...SEEDED_TRIAL,
+      free: null,
     };
     const view = async () =>
       (await manager.getModules({ churchId, actorId: UserId.from('ada') }))
@@ -364,6 +369,7 @@ describe('what Billing answers the Module switch', () => {
       lockWaiting: false,
       listPriceReais: 50,
       ...SEEDED_TRIAL,
+      free: null,
     });
   });
 });

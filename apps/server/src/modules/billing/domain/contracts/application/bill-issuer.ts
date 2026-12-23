@@ -1,8 +1,9 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
+import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
-import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
+import type { ModuleTrial } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { BillPriceMissingError } from '@/modules/billing/domain/errors/bill-price-missing-error';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -43,7 +44,8 @@ export interface IBillIssuer {
 export interface BillIssuerDependencies {
   churchRepository: ChurchRepository;
   churchModuleRepository: Pick<ChurchModuleRepository, 'list'>;
-  moduleTrialRepository: ModuleTrialRepository;
+  /** The Church's Courtesy periods and Trials. */
+  courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   memberCountRepository: MemberCountRepository;
   priceTableRepository: PriceTableRepository;
   billingProfileRepository: BillingProfileRepository;
@@ -58,10 +60,13 @@ export interface BillIssuerDependencies {
 
 export interface ModuleStatesInput {
   churchId: ChurchId;
+  trials: readonly ModuleTrial[];
   tx: TransactionContext;
 }
 
-export interface MemberCountOfInput extends ModuleStatesInput {
+export interface MemberCountOfInput {
+  churchId: ChurchId;
+  tx: TransactionContext;
   /** The month before the Bill's: its highest count. */
   lastMonth: CalendarDay;
 }

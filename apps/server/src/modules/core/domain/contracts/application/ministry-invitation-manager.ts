@@ -174,6 +174,8 @@ export interface EnqueueMemberNotificationInput {
   churchId: ChurchId;
   userId: UserId;
   ministryInvitationId: string;
+  /** Who sent it, recorded as the one it names (spec #1545). */
+  inviterId: UserId | null;
   tx: TransactionContext;
 }
 

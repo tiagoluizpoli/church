@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { church } from '../core/church';
 import { outboxMessageKindEnum, outboxMessageStatusEnum } from './enums';
+import type { NamedPersonEntry } from './named-people';
 
 /**
  * The Invitation an outbox payload is about, whichever kind shaped it. Queries
@@ -77,6 +78,12 @@ export const outboxMessage = pgTable(
      * window's end, and removed while still pending when it is undone. Null
      * on every row that is not held. */
     undoKey: uuid('undo_key'),
+    /** Who the message names and in which payload fields, written with the row; an
+     * account deletion cleans those fields and its prepared email, and drops the entry. */
+    namedPeople: jsonb('named_people')
+      .$type<NamedPersonEntry[]>()
+      .default([])
+      .notNull(),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
       .defaultNow()
       .notNull(),
@@ -98,6 +105,10 @@ export const outboxMessage = pgTable(
     index('outbox_message_undo_key_idx')
       .on(table.undoKey)
       .where(sql`${table.undoKey} IS NOT NULL`),
+    index('outbox_message_named_people_idx').using(
+      'gin',
+      table.namedPeople.op('jsonb_path_ops'),
+    ),
     index('outbox_message_invitation_subject_idx').on(
       table.churchId,
       outboxInvitationSubject(table.payload),

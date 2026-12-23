@@ -297,6 +297,7 @@ export class DbVolunteerTransferManager implements IVolunteerTransferManager {
                 .flatMap(({ assignments }) => assignments),
             }),
           },
+          named: { mover: userId },
         });
       }
       return executed;

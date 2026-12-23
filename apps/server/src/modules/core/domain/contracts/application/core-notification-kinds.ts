@@ -48,6 +48,8 @@ export interface CoreNotificationKindsDependencies {
   emailPreparer: EmailPreparer;
   /** Base URL of the web app, for deep links in emails. */
   webBaseUrl: string;
+  /** What a deleted person's name reads as (spec #1545, section 8). */
+  deletedName: string;
 }
 
 export interface LoadPendingInvitationFactsInput {
@@ -81,11 +83,16 @@ export interface LoadTransferDigestFactsInput {
   >;
 }
 
+export interface ActorNameOfInput {
+  /** Null once they deleted their account. */
+  actorId: string | null;
+}
+
 export interface LoadOwnershipTransferFactsInput {
   churchId: ChurchId;
   ownershipTransferId: string;
-  /** Who cancelled it; absent for a start or a completion. */
-  actorId?: string;
+  /** Who cancelled it; absent for a start or a completion, null once they deleted their account. */
+  actorId?: string | null;
 }
 
 /** Every fact an Ownership Transfer notice or email may render, read at delivery. */

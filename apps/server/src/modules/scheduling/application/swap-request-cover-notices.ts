@@ -120,6 +120,7 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
         shift: shiftLine(spot.snapshot),
         ...(message ? { message } : {}),
       },
+      named: { leader: actorId },
       ...(hold ? { hold } : {}),
     });
     const newcomerId = after?.volunteerId ?? null;
@@ -156,6 +157,7 @@ export class SwapRequestCoverNotices implements ISwapRequestCoverNotices {
         shift: shiftLine(placed.snapshot),
         ...(placedMessage ? { message: placedMessage } : {}),
       },
+      named: { leader: actorId },
       ...(hold ? { hold } : {}),
     });
   }

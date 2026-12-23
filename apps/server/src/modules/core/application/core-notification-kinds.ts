@@ -5,6 +5,7 @@ import { MinistryId } from '../domain/branded-ids/ministry-id';
 import { UserId } from '../domain/branded-ids/user-id';
 import type { ChurchRecipient } from '../domain/contracts/application/church-notifications';
 import type {
+  ActorNameOfInput,
   CoreKindFactsInput,
   CoreNotificationKindsDependencies,
   ICoreNotificationKinds,
@@ -87,6 +88,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
   private readonly ownershipTransferRepository: OwnershipTransferRepository;
   private readonly emailPreparer: EmailPreparer;
   private readonly webBaseUrl: string;
+  private readonly deletedName: string;
   private readonly defaultLocale: AppConfig['defaultLocale'];
 
   constructor({
@@ -100,6 +102,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
     ownershipTransferRepository,
     emailPreparer,
     webBaseUrl,
+    deletedName,
   }: CoreNotificationKindsDependencies) {
     this.invitationRepository = invitationRepository;
     this.churchRepository = churchRepository;
@@ -110,6 +113,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
     this.ownershipTransferRepository = ownershipTransferRepository;
     this.emailPreparer = emailPreparer;
     this.webBaseUrl = webBaseUrl;
+    this.deletedName = deletedName;
     this.defaultLocale = config.defaultLocale;
   }
 
@@ -735,9 +739,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
           churchId,
           id: MinistryId.from(data.ministryId),
         }),
-        this.churchRepository.findUserName({
-          userId: UserId.from(data.actorId),
-        }),
+        this.actorNameOf({ actorId: data.actorId }),
         this.membershipRepository.findStanding({
           churchId,
           membershipId: data.membershipId,
@@ -777,9 +779,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
           churchId,
           id: MinistryId.from(data.ministryId),
         }),
-        this.churchRepository.findUserName({
-          userId: UserId.from(data.actorId),
-        }),
+        this.actorNameOf({ actorId: data.actorId }),
       ]);
       if (actorName === null) return null;
       return {
@@ -817,17 +817,15 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
     const { receiverMemberId } = notice;
     const byAnother = actorId !== undefined && actorId !== notice.requestedById;
     const cancelledByName = byAnother
-      ? await this.churchRepository.findUserName({
-          userId: UserId.from(actorId),
-        })
+      ? await this.actorNameOf({ actorId })
       : null;
     const path = receiverMemberId
       ? `/app/people/${receiverMemberId}/access`
       : '/app/people';
     return {
       ownershipTransferId,
-      requesterName: notice.requesterName,
-      receiverName: notice.receiverName,
+      requesterName: notice.requesterName ?? this.deletedName,
+      receiverName: notice.receiverName ?? this.deletedName,
       receiverMemberId,
       effectiveAt: notice.effectiveAt,
       churchName: church.name,
@@ -836,6 +834,17 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       ...(cancelledByName !== null && { cancelledByName }),
       actionUrl: webLink({ baseUrl: this.webBaseUrl, path }),
     };
+  }
+
+  /**
+   * Who did it, named now: the deleted-account label once their ID was
+   * cleaned (spec #1545); `null` for an ID that no longer resolves.
+   */
+  private async actorNameOf({
+    actorId,
+  }: ActorNameOfInput): Promise<string | null> {
+    if (actorId === null) return this.deletedName;
+    return this.churchRepository.findUserName({ userId: UserId.from(actorId) });
   }
 
   /** Transfer facts are historical: the retired profile never changes, so
@@ -857,7 +866,8 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       churchTimezone: details.churchTimezone,
       recipientFirstName: firstNameOf(details.recipientName),
       ministryName: details.ministryName,
-      volunteerName: details.volunteerName,
+      volunteerName: details.volunteerName ?? this.deletedName,
+      ...(data.accountDeleted && { accountDeleted: true as const }),
       // Saved by the transfer; only read back here.
       withdrawnAssignments: data.withdrawnAssignments,
       actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app/schedules' }),

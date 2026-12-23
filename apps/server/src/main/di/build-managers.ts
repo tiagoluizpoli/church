@@ -155,8 +155,9 @@ export function buildManagers({
     typstRenderer,
   },
   auth: { churchMembershipRepository, authorityManager, activeChurchResolver },
-  issuesBills,
+  paymentProvider,
 }: BuildManagersInput): Managers {
+  const issuesBills = paymentProvider !== null;
   // One instance each, shared by every manager; each call runs in the caller's transaction.
   const assignmentLifecycle = new AssignmentLifecycle({
     assignmentRepository,
@@ -208,6 +209,7 @@ export function buildManagers({
       errorReporter,
       switchableModules,
       issuesBills,
+      minimumChargeCents: paymentProvider?.minimumChargeCents() ?? 0,
     });
   const moduleSwitchBilling =
     overrides.moduleSwitchBilling ??

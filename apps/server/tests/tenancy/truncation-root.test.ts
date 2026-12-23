@@ -11,6 +11,7 @@ import {
   billedMonth,
   billingProfile,
   billLine,
+  charge,
   churchAddress,
   churchContact,
   churchContactGroup,
@@ -45,8 +46,11 @@ import {
   notification,
   outboxMessage,
   ownershipTransfer,
+  paymentHint,
   paymentHistory,
   priceTable,
+  providerCleanUp,
+  providerCustomer,
   role,
   runtimeConfiguration,
   scheduleLastTold,
@@ -116,6 +120,7 @@ const IDS = {
   fakeProviderCustomer: 'aaaaaaa1-0000-4000-8000-000000000014',
   fakeProviderCharge: 'aaaaaaa1-0000-4000-8000-000000000015',
   bill: 'aaaaaaa1-0000-4000-8000-000000000016',
+  charge: 'aaaaaaa1-0000-4000-8000-000000000017',
 } as const;
 
 interface TableRowCount {
@@ -713,12 +718,43 @@ async function seedEveryTenantedTable(): Promise<void> {
     billId: IDS.bill,
     settledAt: new Date('2026-06-01T03:00:00Z'),
   });
+  await testDb.insert(charge).values({
+    id: IDS.charge,
+    billId: IDS.bill,
+    provider: 'fake',
+    reference: IDS.fakeProviderCharge,
+    kind: 'ordinary',
+    state: 'paid',
+    createdAt: new Date('2026-06-01T03:05:00Z'),
+  });
   await testDb.insert(paymentHistory).values({
     billId: IDS.bill,
+    chargeId: IDS.charge,
     kind: 'paid',
     amountCentavos: 9900,
     happenedOn: new Date('2026-06-05T00:00:00Z'),
     learntAt: new Date('2026-06-05T12:00:00Z'),
+  });
+  await testDb.insert(providerCustomer).values({
+    churchId: IDS.church,
+    provider: 'fake',
+    reference: IDS.fakeProviderCustomer,
+    noticesCheckedAt: new Date('2026-06-01T03:05:00Z'),
+  });
+  await testDb.insert(paymentHint).values({
+    provider: 'fake',
+    eventId: 'truncation-root-event',
+    type: 'confirmed',
+    chargeReference: IDS.fakeProviderCharge,
+    churchId: IDS.church,
+    receivedAt: new Date('2026-06-05T12:00:00Z'),
+  });
+  // No foreign key: it outlives the Church whose customer it deletes.
+  await testDb.insert(providerCleanUp).values({
+    provider: 'fake',
+    kind: 'delete-customer',
+    reference: 'truncation-root-deleted-customer',
+    requestedAt: new Date('2026-06-06T12:00:00Z'),
   });
 }
 

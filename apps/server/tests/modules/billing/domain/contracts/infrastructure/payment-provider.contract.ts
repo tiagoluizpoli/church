@@ -253,6 +253,18 @@ export function describePaymentProviderContract({
         expect(next.state).toEqual({ status: 'payable' });
       });
 
+      it('answers "cancelled" again for a charge already cancelled, as a retry after a crash does', async () => {
+        const { chargeId } = await charge();
+        await provider.cancelCharge({ chargeId });
+
+        expect(await provider.cancelCharge({ chargeId })).toEqual({
+          outcome: 'cancelled',
+        });
+        expect((await provider.getCharge({ chargeId }))?.state).toEqual({
+          status: 'cancelled',
+        });
+      });
+
       it('answers "already paid" for a paid charge, and leaves it paid', async () => {
         const { chargeId } = await charge();
         await subject.pay({ chargeId });

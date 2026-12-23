@@ -7,6 +7,10 @@ import type { DocReply } from './doc-reply';
  * (https://docs.asaas.com/docs/receba-eventos-do-asaas-no-seu-endpoint-de-webhook).
  * `status` is not an HTTP status here: Asaas posts it.
  */
+/** The event id of the documentation example, for tests that assert it. */
+export const WEBHOOK_EVENT_ID =
+  'evt_05b708f961d739ea7eba7e4db318f621&368604920';
+
 export const webhookEventReply: DocReply = {
   pages: [
     'https://docs.asaas.com/docs/webhook-para-cobrancas',
@@ -14,7 +18,7 @@ export const webhookEventReply: DocReply = {
   ],
   status: 200,
   body: {
-    id: 'evt_05b708f961d739ea7eba7e4db318f621&368604920',
+    id: WEBHOOK_EVENT_ID,
     event: 'PAYMENT_RECEIVED',
     dateCreated: '2024-06-12 16:45:03',
     account: {

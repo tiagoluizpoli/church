@@ -21,6 +21,9 @@ export class RecordingErrorReporter implements ErrorReporter {
   }
 }
 
+/** The fake's smallest charge, R$ 5,00, as the composition root gives the issuer. */
+export const FAKE_MINIMUM_CHARGE_CENTS = 500;
+
 export interface BuildBillIssuerInput {
   switchableModules: readonly string[];
   errorReporter?: ErrorReporter;
@@ -45,5 +48,6 @@ export function buildBillIssuer({
     errorReporter,
     switchableModules,
     issuesBills,
+    minimumChargeCents: FAKE_MINIMUM_CHARGE_CENTS,
   });
 }

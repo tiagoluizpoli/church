@@ -6069,6 +6069,78 @@ export type PreviewNextBill503 = {
   message: string;
 };
 
+export type GetBillPayment200Pix = {
+  copyPaste: string;
+  qrImagePngBase64: string;
+};
+
+export type GetBillPayment200Boleto = {
+  line: string;
+  /** @nullable */
+  pdfUrl: string | null;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  validUntil: string;
+};
+
+export type GetBillPayment200 = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  billId: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  totalCentavos: number;
+  pix: GetBillPayment200Pix;
+  boleto: GetBillPayment200Boleto;
+  /** @nullable */
+  cardPageUrl: string | null;
+};
+
+export type GetBillPayment401 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillPayment403 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillPayment404 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillPayment409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type GetBillPayment422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetBillPayment503Error = typeof GetBillPayment503Error[keyof typeof GetBillPayment503Error];
+
+
+export const GetBillPayment503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetBillPayment503 = {
+  error: GetBillPayment503Error;
+  message: string;
+};
+
 /**
  * @nullable
  */

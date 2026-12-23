@@ -46,6 +46,8 @@ export interface BillIssuerDependencies {
   switchableModules: readonly string[];
   /** False with `BILLING_PROVIDER=off`: nothing is issued, no month is settled. */
   issuesBills: boolean;
+  /** The provider's smallest charge: a Bill below it is issued forgiven (N1). */
+  minimumChargeCents: number;
 }
 
 export interface ModuleStatesInput {

@@ -3,6 +3,7 @@ import { createCompositionRoot } from '@/main/di/composition-root';
 import type { CompositionRoot } from '@/main/di/composition-root.types';
 import type { CompositionRootDependencies } from '@/main/di/dependencies.types';
 import { emailTemplates } from '@/main/di/email-templates';
+import { registerPaymentWebhook } from '@/main/fastify/payment-webhook';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -80,6 +81,7 @@ export async function startUserHeaderApp(
       registerControllers({ app: instance, controllers: root.controllers }),
     { prefix: '/api/v1' },
   );
+  registerPaymentWebhook({ app, webhook: root.paymentWebhook });
   await app.ready();
   return {
     app,

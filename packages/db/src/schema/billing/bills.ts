@@ -2,6 +2,7 @@ import { sql } from 'drizzle-orm';
 import {
   check,
   date,
+  index,
   integer,
   pgTable,
   primaryKey,
@@ -14,7 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { church } from '../core/church';
 
-/** Overdue is never stored: it is an unpaid Bill whose due day has passed. */
+/** Overdue is never stored: Billing's overdue rule answers it (#1552). */
 export const BILL_STATUSES = [
   'unpaid',
   'paid',
@@ -80,6 +81,14 @@ export const bill = pgTable(
     payerCity: text('payer_city'),
     payerUf: text('payer_uf'),
     payerCep: text('payer_cep'),
+    /**
+     * When a payer was given to the Bill after issue; null when issued with
+     * one (or still without). The overdue rule reads it (#1552).
+     */
+    payerAttachedAt: timestamp('payer_attached_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
     status: text('status', { enum: BILL_STATUSES }).notNull(),
     /** The day the payer paid. */
     paidOn: date('paid_on', { mode: 'date' }),
@@ -97,6 +106,10 @@ export const bill = pgTable(
   },
   (table) => [
     unique('bill_church_month_unique').on(table.churchId, table.month),
+    // The overdue rule's reads start from unpaid Bills by due day (#1552).
+    index('bill_unpaid_due_on_idx')
+      .on(table.dueOn)
+      .where(sql`${table.status} = 'unpaid'`),
     check('bill_month_check', sql`extract(day from ${table.month}) = 1`),
     check('bill_total_check', sql`${table.totalCentavos} >= 0`),
     check(

@@ -3,8 +3,9 @@ import type { DueTrialNoticeInput } from './trial-notice.types';
 
 /**
  * The Trial-ending notice due today, by the days before the last day it warns
- * of, or null (spec #1550, section 8). Only the one for the days left goes: a
- * notice whose day passed unsent never goes late, and each goes once.
+ * of, or null (spec #1550, section 8). Each is due from its day until the next
+ * one's: one missed on its day goes on a later day until the next takes its
+ * place, so the 1-day one still goes on the last day. Each goes once.
  */
 export function dueTrialNotice({
   lastDay,

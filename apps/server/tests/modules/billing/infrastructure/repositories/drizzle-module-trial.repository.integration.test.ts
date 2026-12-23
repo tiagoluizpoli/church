@@ -81,6 +81,7 @@ describe('DrizzleModuleTrialRepository, the Trial-ending notices', () => {
         ...trial,
         timeZone: 'America/Sao_Paulo',
         lastDay,
+        chargeableFrom: SEEDED_TRIAL.chargeableFrom,
         noticeDaysSent: [],
       },
     ]);

@@ -1,4 +1,10 @@
-import { addCalendarDays, addMilliseconds, now, today } from '@lunalabs/time';
+import {
+  addCalendarDays,
+  addMilliseconds,
+  calendarDayBounds,
+  now,
+  today,
+} from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
 import type {
   NotifyTrialEndingJobDependencies,
@@ -14,7 +20,10 @@ import type {
   ModuleTrialRepository,
   TrialNoticeState,
 } from '../domain/contracts/infrastructure/module-trial.repository';
+import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
+import { firstBillOnOf } from '../domain/services/bill/next-bill';
+import { memberRangeOf } from '../domain/services/pricing/member-range';
 import { dueTrialNotice } from '../domain/services/trial/trial-notice';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
@@ -46,6 +55,7 @@ export class NotifyTrialEndingJob implements TimedJob {
   private readonly moduleTrialRepository: ModuleTrialRepository;
   private readonly billingAudienceRepository: BillingAudienceRepository;
   private readonly listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
+  private readonly priceTableRepository: PriceTableRepository;
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   private readonly termsRepository: TermsRepository;
   private readonly unitOfWork: UnitOfWork;
@@ -56,6 +66,7 @@ export class NotifyTrialEndingJob implements TimedJob {
     billingAudienceRepository,
     termsRepository,
     listPrices,
+    priceTableRepository,
     notifications,
     unitOfWork,
     policy,
@@ -64,6 +75,7 @@ export class NotifyTrialEndingJob implements TimedJob {
     this.billingAudienceRepository = billingAudienceRepository;
     this.termsRepository = termsRepository;
     this.listPrices = listPrices;
+    this.priceTableRepository = priceTableRepository;
     this.notifications = notifications;
     this.unitOfWork = unitOfWork;
     this.noticeDays = policy.trialNoticeDays;
@@ -177,9 +189,13 @@ export class NotifyTrialEndingJob implements TimedJob {
     });
   }
 
-  /** Records the notice and queues it together: neither without the other. */
+  /**
+   * Records the notice and queues it together: neither without the other. The
+   * price is the one in effect when the first Bill that charges the Module is
+   * issued, at this month's Range, as the next Bill prices its lines.
+   */
   private sendNotice({ trial, daysBefore }: SendTrialNoticeInput) {
-    const { churchId, module, lastDay } = trial;
+    const { churchId, module, lastDay, chargeableFrom, timeZone } = trial;
     return this.unitOfWork.run(async (tx) => {
       const isRecorded = await this.moduleTrialRepository.markNoticeSent({
         churchId,
@@ -188,12 +204,17 @@ export class NotifyTrialEndingJob implements TimedJob {
         tx,
       });
       if (!isRecorded) return;
-      const {
-        modules: [price],
-      } = await this.listPrices.findListPrices({
+      const { memberCount } = await this.listPrices.findListPrices({
         churchId,
-        modules: [module],
+        modules: [],
         at: now(),
+        tx,
+      });
+      const firstBillOn = firstBillOnOf({ chargeableFrom });
+      const priceReais = await this.priceTableRepository.findPriceInEffect({
+        module,
+        memberRange: memberRangeOf({ count: memberCount }).position,
+        at: calendarDayBounds({ day: firstBillOn, timeZone }).start,
         tx,
       });
       const to = await this.billingAudienceRepository.listBillingContacts({
@@ -208,7 +229,7 @@ export class NotifyTrialEndingJob implements TimedJob {
           module,
           lastDay,
           daysBefore,
-          priceReais: price?.priceReais ?? null,
+          priceReais,
         },
       });
     });

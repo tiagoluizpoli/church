@@ -51,6 +51,7 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
         module: moduleTrial.module,
         timeZone: church.timezone,
         lastDay: moduleTrial.lastDay,
+        chargeableFrom: moduleTrial.chargeableFrom,
         noticeDaysSent: moduleTrial.noticeDaysSent,
       })
       .from(moduleTrial)
@@ -77,10 +78,11 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
       )
       .orderBy(asc(moduleTrial.churchId), asc(moduleTrial.module))
       .limit(limit);
-    return rows.map(({ churchId, lastDay, ...row }) => ({
+    return rows.map(({ churchId, lastDay, chargeableFrom, ...row }) => ({
       ...row,
       churchId: ChurchId.from(churchId),
       lastDay: fromDateColumn({ date: lastDay }),
+      chargeableFrom: fromDateColumn({ date: chargeableFrom }),
     }));
   }
 

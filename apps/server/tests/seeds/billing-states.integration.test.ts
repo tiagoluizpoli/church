@@ -4,6 +4,10 @@ import {
   billedMonth,
   billingProfile,
   churchModule,
+  cycle,
+  event,
+  eventTimeBlock,
+  graceTimeline,
   invitation,
   member,
   memberCount,
@@ -108,6 +112,10 @@ const ROW_TABLES = {
   bill,
   billedMonth,
   billingProfile,
+  graceTimeline,
+  cycle,
+  event,
+  eventTimeBlock,
 };
 
 async function rowCounts() {
@@ -242,13 +250,18 @@ describe('billing-states seed recipe', () => {
       }),
     });
 
-    // The three Churches with a Bill use Scheduling as Igreja Já Paga does.
+    // The Churches with a Bill use Scheduling as Igreja Já Paga does, but the
+    // one with nothing to lock, which turned it off.
     const { costingMoney } = expected;
     expect(await statesOf(seeded)).toEqual({
       ...expected,
       billUnpaid: costingMoney,
       billPaid: costingMoney,
       billNoPayer: costingMoney,
+      graceOverdue: costingMoney,
+      graceWaiting: costingMoney,
+      graceLocked: costingMoney,
+      graceNothingToLock: { ...costingMoney, isOn: false },
     });
   });
 
@@ -290,6 +303,74 @@ describe('billing-states seed recipe', () => {
       billUnpaid: { ...issued, standing: 'open' },
       billPaid: { ...issued, standing: 'paid' },
       billNoPayer: { ...issued, standing: 'no-payer' },
+    });
+  });
+
+  it('leaves four Churches late: overdue, waiting, locked and nothing to lock', async () => {
+    // 12:00 on 20/01/2027 in São Paulo.
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-20T15:00:00.000Z' }),
+    });
+    const seeded = await runSeedRecipe({
+      db: testDb,
+      recipe: createBillingStatesRecipe({}),
+    });
+
+    const read: Record<string, unknown> = {};
+    for (const key of [
+      'graceOverdue',
+      'graceWaiting',
+      'graceLocked',
+      'graceNothingToLock',
+    ] as const) {
+      const { church, owner } = seeded.churches[key];
+      const request = { as: owner.userId, church: church.id, method: 'GET' };
+      const standing = await server.call({
+        ...request,
+        method: 'GET',
+        path: '/billing/standing',
+      });
+      const capabilities = await server.call({
+        ...request,
+        method: 'GET',
+        path: '/caller-capabilities',
+      });
+      expect(standing.statusCode).toBe(200);
+      expect(capabilities.statusCode).toBe(200);
+      const { overdueBills, nothingToLock } = standing.json();
+      read[key] = {
+        nothingToLock,
+        moduleLocks: capabilities.json().moduleLocks,
+        bills: overdueBills.map(
+          (overdue: Record<string, unknown>) =>
+            `${overdue.dueOn} ${overdue.daysLate} ${overdue.lockOn}`,
+        ),
+      };
+    }
+
+    const scheduling = { module: 'scheduling' };
+    const unlocked = { ...scheduling, locked: false, lockWaiting: false };
+    expect(read).toEqual({
+      graceOverdue: {
+        nothingToLock: false,
+        moduleLocks: [unlocked],
+        bills: ['2027-01-12 8 2027-01-27'],
+      },
+      graceWaiting: {
+        nothingToLock: false,
+        moduleLocks: [{ ...unlocked, lockWaiting: true }],
+        bills: ['2027-01-04 16 2027-01-19'],
+      },
+      graceLocked: {
+        nothingToLock: false,
+        moduleLocks: [{ ...unlocked, locked: true }],
+        bills: ['2026-12-31 20 2027-01-15'],
+      },
+      graceNothingToLock: {
+        nothingToLock: true,
+        moduleLocks: [],
+        bills: ['2027-01-12 8 2027-01-27'],
+      },
     });
   });
 

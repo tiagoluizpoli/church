@@ -339,6 +339,37 @@ async function whereFound(church: FilledChurch): Promise<string[]> {
   return [...found].sort();
 }
 
+/**
+ * Decision 11, written out: every column where C1's own people stay after the
+ * deletion (Core, Billing, and Notifications and outbox rows of other kinds).
+ * V1's User is shared with C2 and is not searched for; her profile V1 is.
+ */
+const KEPT_PERSON_COLUMNS = [
+  // The Users themselves, and their Church Memberships and access.
+  'user.id',
+  'user.name',
+  'user.email',
+  'member.user_id',
+  'access_grant.user_id',
+  // Volunteer profiles (V3's retired one too) and Ministry Memberships.
+  'volunteer.id',
+  'volunteer.user_id',
+  'ministry_membership.id',
+  'ministry_membership.volunteer_id',
+  'ministry_membership_role.ministry_membership_id',
+  // V3's transfer out, and the invitation it took.
+  'volunteer_transfer.user_id',
+  'volunteer_transfer.source_volunteer_id',
+  'ministry_invitation.invitee_user_id',
+  // Core's log: IA1 names its actor, subject and the ended membership.
+  'identity_audit.actor_id',
+  'identity_audit.subject_id',
+  'identity_audit.details',
+  // N4 to N7 and O6 to O10, of the kinds that stay.
+  'notification.user_id',
+  'outbox_message.payload',
+];
+
 const isSchedulingColumn = (found: string) =>
   Object.keys(SCHEDULING_TABLES)
     .filter((table) => table !== 'notification' && table !== 'outbox_message')
@@ -418,7 +449,7 @@ describe('test 3: what the deletion removes (spec #1555, R1 and R2)', () => {
 
     const found = await whereFound(filled);
     expect(found.filter(isSchedulingColumn)).toEqual([]);
-    expect(found).toContain('user.name');
+    expect(found).toEqual(KEPT_PERSON_COLUMNS.toSorted());
     // What stays in the inbox and outbox is of the kinds that stay.
     const { rows } = await db.execute<{ kind: string }>(sql`
       select kind from notification where church_id = ${FILLED}

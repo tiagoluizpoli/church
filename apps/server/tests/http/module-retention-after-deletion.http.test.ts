@@ -18,11 +18,11 @@ import {
 } from 'vitest';
 import type { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
 import { buildChurchMembership } from '@/seeds/builders/church';
+import { buildMinistryInvitation } from '@/seeds/builders/ministry';
 import {
-  buildMinistryInvitation,
   buildMinistryMembership,
-} from '@/seeds/builders/ministry';
-import { buildVolunteer } from '@/seeds/builders/volunteer';
+  buildVolunteer,
+} from '@/seeds/builders/volunteer';
 import {
   testDb as db,
   truncateAll,
@@ -472,8 +472,9 @@ describe('test 6: turning on the day after', () => {
       leader,
     );
     const { rows: checks } = await db.execute<{ id: string }>(sql`
-      select id from availability_check
-      where church_id = ${FILLED} and volunteer_id = ${filled.id('V1')}`);
+      select c.id from availability_check c
+      join ministry_membership m on m.id = c.ministry_membership_id
+      where c.church_id = ${FILLED} and m.volunteer_id = ${filled.id('V1')}`);
     expect(checks).toHaveLength(1);
     await ask({
       method: 'PUT',

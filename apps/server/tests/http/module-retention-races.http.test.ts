@@ -19,14 +19,19 @@ import {
 import type { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { SchedulingAccountDeletionShare } from '@/modules/scheduling/application/scheduling-account-deletion-share';
 import { UsualSetupStaffingSeeder } from '@/modules/scheduling/application/usual-setup-staffing-seeder';
 import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { DrizzleSchedulingRetentionRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-retention.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildMinistryInvitation } from '@/seeds/builders/ministry';
-import { buildCycle } from '@/seeds/builders/scheduling';
-import { buildVolunteer } from '@/seeds/builders/volunteer';
+import { buildAssignment, buildCycle } from '@/seeds/builders/scheduling';
+import { buildAvailabilityCheck } from '@/seeds/builders/unavailable-shift';
+import {
+  buildMinistryMembership,
+  buildVolunteer,
+} from '@/seeds/builders/volunteer';
 import {
   testDb as db,
   truncateAll,
@@ -272,8 +277,9 @@ describe('against turning on', () => {
 
 const checksOf = async (volunteerId: string) => {
   const { rows } = await db.execute<{ count: number }>(sql`
-    select count(*)::int as count from availability_check
-    where church_id = ${FILLED} and volunteer_id = ${volunteerId}`);
+    select count(*)::int as count from availability_check c
+    join ministry_membership m on m.id = c.ministry_membership_id
+    where c.church_id = ${FILLED} and m.volunteer_id = ${volunteerId}`);
   return rows[0]?.count ?? 0;
 };
 
@@ -525,7 +531,9 @@ describe('against an Event added to an Open Cycle', () => {
     expect(added.statusCode, added.body).toBe(201);
     expect(events[0]).toBe('deletion');
     await expectDeleted();
-    for (const row of await addedParticipations()) {
+    const written = await addedParticipations();
+    expect(written).not.toEqual([]);
+    for (const row of written) {
       expect(row).toEqual({ state: 'preparing', touchedAt: null });
     }
   });
@@ -539,8 +547,75 @@ describe('against a volunteer deleting their account (#1775)', () => {
     return (rows[0]?.count ?? 0) > 0;
   };
 
-  it('account deleted first: anonymised, then deleted by retention', async () => {
+  /** A member of M1 with an Assignment on S3 (a kept Shift) and an availability check in K1. */
+  async function leaving() {
     const person = await signedInMember('leaving');
+    const membership = await buildMinistryMembership({
+      db,
+      churchId: FILLED,
+      ministryId: filled.id('M1'),
+      volunteerId: person.volunteerId,
+      ministryAccessLevel: 'volunteer',
+      roleIds: [filled.id('R1')],
+    });
+    const check = await buildAvailabilityCheck({
+      db,
+      churchId: FILLED,
+      cycleId: filled.id('K1'),
+      ministryMembershipId: membership.id,
+      state: 'confirmed',
+    });
+    const [s3] = await db
+      .select({ participationId: shift.participationId })
+      .from(shift)
+      .where(eq(shift.id, filled.id('S3')));
+    const assigned = await buildAssignment({
+      db,
+      churchId: FILLED,
+      participationId: s3?.participationId ?? '',
+      shiftId: filled.id('S3'),
+      shiftRequirementId: filled.id('SR3'),
+      volunteerId: person.volunteerId,
+      roleId: filled.id('R1'),
+      status: 'pending',
+    });
+    const deleteAccount = () =>
+      requestDeletion({ app: accounts.app, cookie: person.cookie });
+    return {
+      person,
+      checkId: check.id,
+      assignmentId: assigned.id,
+      deleteAccount,
+    };
+  }
+
+  /** The account deletion's Scheduling share, recorded once it has run. */
+  const watchShare = () =>
+    watchCall({
+      prototype: SchedulingAccountDeletionShare.prototype,
+      method: 'delete',
+      label: 'account share',
+      events,
+      counts: (input: { churchIds: string[] }) =>
+        input.churchIds.map(String).includes(FILLED),
+    });
+
+  /** None of the leaving volunteer's Scheduling rows is left. */
+  async function expectNoneLeft(rows: {
+    checkId: string;
+    assignmentId: string;
+  }) {
+    const { rows: left } = await db.execute<{ count: number }>(sql`
+      select (select count(*) from availability_check where id = ${rows.checkId})
+        + (select count(*) from assignment where id = ${rows.assignmentId})
+        as count`);
+    expect(Number(left[0]?.count)).toBe(0);
+  }
+
+  it('account deleted first: its share runs, then retention deletes the rest', async () => {
+    const planted = await leaving();
+    watchDeletion();
+    watchShare();
     // Held right after it took the Church lock, before the calendar lock: the
     // deletion, in the same lock order, waits; in another order it deadlocks.
     const held = watchCall({
@@ -552,28 +627,36 @@ describe('against a volunteer deleting their account (#1775)', () => {
       counts: inFilled,
     });
 
-    const [deleted] = (await raceHeld(
-      held,
-      () => requestDeletion({ app: accounts.app, cookie: person.cookie }),
-      runJob,
-    )) as [Reply];
+    const [deleted] = (await raceHeld(held, planted.deleteAccount, runJob)) as [
+      Reply,
+    ];
 
     expect(deleted.json()).toEqual({ kind: 'deleted' });
-    expect(await userExists(person.id)).toBe(false);
+    expect(events.filter((done) => done !== 'church locked')).toEqual([
+      'account share',
+      'deletion',
+    ]);
+    expect(await userExists(planted.person.id)).toBe(false);
     await expectDeleted();
+    await expectNoneLeft(planted);
   });
 
   it('retention first: the account deletion’s Scheduling share finds nothing', async () => {
-    const person = await signedInMember('leaving');
+    const planted = await leaving();
+    watchShare();
     const held = watchDeletion('before');
 
-    const [, deleted] = (await raceHeld(held, runJob, () =>
-      requestDeletion({ app: accounts.app, cookie: person.cookie }),
+    const [, deleted] = (await raceHeld(
+      held,
+      runJob,
+      planted.deleteAccount,
     )) as [unknown, Reply];
 
     expect(deleted.json()).toEqual({ kind: 'deleted' });
-    expect(await userExists(person.id)).toBe(false);
+    expect(events).toEqual(['deletion', 'account share']);
+    expect(await userExists(planted.person.id)).toBe(false);
     await expectDeleted();
+    await expectNoneLeft(planted);
   });
 });
 

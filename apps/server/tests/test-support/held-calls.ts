@@ -98,7 +98,8 @@ export async function isHeldBefore(
 /**
  * Waits until a statement of this worker's database waits for a lock, or
  * `running` has settled: with its protection removed, the other side does not
- * wait, and the test then fails on the rows, not here.
+ * wait, and the test then fails on the rows, not here. Throws when neither
+ * happens in time: the race did not run as written.
  */
 export async function untilWaitingOrDone(
   running: Promise<unknown>,
@@ -119,5 +120,10 @@ export async function untilWaitingOrDone(
       where datname = current_database() and wait_event_type = 'Lock'`);
     if ((rows[0]?.waiting ?? 0) > 0) return;
     await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  }
+  if (!isSettled) {
+    throw new Error(
+      `after ${WAIT_LIMIT_MS} ms the other side neither waits for a lock nor is done`,
+    );
   }
 }

@@ -219,7 +219,9 @@ on (`churchMembership.modulesOn`).
   every other path takes them; `delete` runs the Module's own statements, each
   with the Church in its own WHERE (also where a join already gives it), and
   returns how many rows each step removed, added or reset; it never calls a
-  save path, and it never touches a Core row.
+  save path, and it touches no Core row. Outside its own tables it removes
+  only its Module's own kinds of Notifications and outbox rows (the outbox
+  rows through the outbox repository).
 - Billing drives a Lock and an automatic turn-off through Core's commands
   (`ModuleLockCommands`: `requestLock`, `unlock`, `turnOffAutomatically`),
   in Billing's own transaction, which may already hold the Church lock. They
@@ -268,7 +270,8 @@ on (`churchMembership.modulesOn`).
   again in its own transaction, as a transfer does the former Church's.
 - The archive blockers extension point is the one place an off Module's data
   is changed, an owner-decided exception to "an off Module's data is kept"
-  until retention deletes it (#1555) (#1355; spec #1550 section 14). A Role or Sector used only in a Configuração
+  until retention deletes it, which #1555 decided (#1355; spec #1550 section
+  14). A Role or Sector used only in a Configuração
   padrão would otherwise stay unarchivable until the Module is turned on, and
   paid for. So Core tells each answer whether its Module is on (`moduleOn`);
   while Scheduling is off it answers its UsualSetup headcounts as `removable`,

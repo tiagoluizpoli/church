@@ -294,6 +294,10 @@ export async function createFastify({
     const url = redactUrl({ url: request.url });
     const genericError = m.common_generic_error({}, { locale });
     if (await signedOutMeanwhile({ sessionGateway, error, request })) {
+      request.log.warn(
+        { err: error, url },
+        'Session gone while the request ran: answering 401',
+      );
       return refuse({ reply, request, code: 'UNAUTHORIZED' });
     }
     if (error instanceof RefusalError) {
@@ -464,7 +468,9 @@ async function signedOutMeanwhile({
   request,
 }: SignedOutMeanwhileInput): Promise<boolean> {
   if (!sessionGateway || !request.userId) return false;
+  // An outage is no deleted account, and a lookup would only add to its load.
   if (error instanceof AuthBackendUnavailableError) return false;
+  if (connectionErrorCode({ error })) return false;
   const session = await sessionGateway
     .lookup({ headers: headersFromRequest(request) })
     .catch(() => undefined);

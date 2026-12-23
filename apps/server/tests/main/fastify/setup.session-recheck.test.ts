@@ -36,6 +36,12 @@ beforeAll(async () => {
     request.userId = UserId.from('marta');
     throw new AuthBackendUnavailableError({ cause: new Error('down') });
   });
+  app.get('/signed-in/database-down', async (request) => {
+    request.userId = UserId.from('marta');
+    throw Object.assign(new Error('connection refused'), {
+      code: 'ECONNREFUSED',
+    });
+  });
   app.get('/anonymous/missing', async () => {
     throw new NotFoundError('Never there');
   });
@@ -82,6 +88,13 @@ describe('a signed-in request that fails', () => {
 
   it('does not ask an auth backend that is itself the failure', async () => {
     const response = await get('/signed-in/outage');
+
+    expect(response.statusCode).toBe(503);
+    expect(lookup).not.toHaveBeenCalled();
+  });
+
+  it('does not look up a session while the database is down', async () => {
+    const response = await get('/signed-in/database-down');
 
     expect(response.statusCode).toBe(503);
     expect(lookup).not.toHaveBeenCalled();

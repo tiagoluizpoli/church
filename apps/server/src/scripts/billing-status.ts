@@ -1,5 +1,6 @@
 import { type Instant, today, toTimeOfDay } from '@lunalabs/time';
 import { reais } from './operator-waive';
+import { printable } from './printable';
 import {
   BILLING_STATES,
   type ChurchBillingStatus,
@@ -57,11 +58,6 @@ function reviewText(line: ReviewLine): string {
   const what =
     line.kind === 'paid-twice' ? 'paid twice' : 'paid after a Waiver';
   return `${month} ${what}, ${amount} to refund`;
-}
-
-/** The Church types its name: no control character of it reaches the terminal. */
-function printable(name: string): string {
-  return name.replace(/\p{Cc}/gu, ' ');
 }
 
 function cellsOf(status: ChurchBillingStatus): string[] {

@@ -1,6 +1,8 @@
 import { isCalendarDay, parseCalendarDay } from '@lunalabs/time';
+import { printable } from './printable';
 import type {
   IBillWaiver,
+  WaivedChurch,
   WaiveOutcome,
   WaiverPreview,
 } from '@/modules/billing/domain/contracts/application/bill-waiver';
@@ -59,7 +61,10 @@ function answerOf({ outcome, month }: AnswerOfInput): string {
           : outcome.settled === 'overdue'
             ? ' Another Bill is still overdue: any Lock stays.'
             : '';
-      return `Bill ${month} waived: ${reais(outcome.totalCentavos)}.${unlock}`;
+      return [
+        churchLine(outcome.church),
+        `Bill ${month} waived: ${reais(outcome.totalCentavos)}.${unlock}`,
+      ].join('\n');
     }
     case 'already-waived':
       return outcome.on
@@ -121,6 +126,7 @@ function previewOf({ preview, month }: PreviewOfInput): string {
       ? 'Will be waived; another Bill is overdue, so the Lock stays.'
       : 'Will be waived; Church will be unlocked.';
   return [
+    churchLine(preview.church),
     `Bill ${month}: ${reais(preview.totalCentavos)}, unpaid, due ${preview.dueOn}, overdue: ${preview.overdue ? 'yes' : 'no'}.`,
     charge
       ? `Charge: ${charge.provider}, ${charge.kind}, ${charge.state}.`
@@ -132,6 +138,11 @@ function previewOf({ preview, month }: PreviewOfInput): string {
       : []),
     'Nothing changed. Run it again with --confirm to waive it.',
   ].join('\n');
+}
+
+/** The Church the slug resolved to, so a typo naming another one shows. */
+function churchLine({ name, slug }: WaivedChurch): string {
+  return `Church: ${printable(name)} (${slug}).`;
 }
 
 export function reais(centavos: number): string {

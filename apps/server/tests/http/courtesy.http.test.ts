@@ -753,6 +753,27 @@ describe('the arguments of the Courtesy commands', () => {
   });
 });
 
+describe('a Church name with control characters', () => {
+  it('prints in the preview and the answer without them', async () => {
+    await buildPaying();
+    await db
+      .update(organization)
+      .set({ name: 'Igreja\nNova\u001b[31m' })
+      .where(eq(organization.id, CHURCH));
+    at('2027-04-20 10:00');
+
+    expect(await grant('2027-08-31', { confirm: false })).toContain(
+      'Church: Igreja Nova [31m.',
+    );
+    const done = await grant('2027-08-31');
+    expect(done.slice(0, 2)).toEqual([
+      'Courtesy granted to Igreja Nova [31m.',
+      'Church: Igreja Nova [31m.',
+    ]);
+    expect(done.filter((line) => /\p{Cc}/u.test(line))).toEqual([]);
+  });
+});
+
 describe('a reason with spaces and "--" inside', () => {
   it('is taken whole', async () => {
     await buildPaying();

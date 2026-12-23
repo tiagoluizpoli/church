@@ -223,6 +223,8 @@ async function writtenFor(billId: string) {
 }
 
 const FORGIVEN = { status: 'forgiven', forgivenReason: 'waived' };
+/** The answer's first line: the Church by name and slug, as resolved. */
+const NAMED = `Church: ${SLUG} (${SLUG}).\n`;
 const UNPAID = { status: 'unpaid', forgivenReason: null };
 
 describe('operator waive (spec #1554 table A)', () => {
@@ -243,6 +245,7 @@ describe('operator waive (spec #1554 table A)', () => {
 
     expect(output).toBe(
       [
+        `Church: ${SLUG} (${SLUG}).`,
         'Bill 2027-03: R$ 99.00, unpaid, due 2027-03-10, overdue: no.',
         'Charge: fake, ordinary, payable.',
         'Lock: none.',
@@ -255,6 +258,26 @@ describe('operator waive (spec #1554 table A)', () => {
     expect(await writtenFor(billId)).toEqual(before);
   });
 
+  it('names the Church without its control characters, in the preview and once waived', async () => {
+    await chargedMarch();
+    await db
+      .update(organization)
+      .set({ name: 'Igreja\nNova\u001b[31m' })
+      .where(eq(organization.id, CHURCH));
+    at('2027-03-03 10:00');
+
+    const preview = await waiveCommand({
+      waiver: waiver(),
+      church: SLUG,
+      month: MARCH,
+      confirm: false,
+    });
+    expect(preview.split('\n')[0]).toBe(`Church: Igreja Nova [31m (${SLUG}).`);
+    expect(await waive()).toBe(
+      `Church: Igreja Nova [31m (${SLUG}).\nBill 2027-03 waived: R$ 99.00.`,
+    );
+  });
+
   it('before its due day: one cancel, forgiven as waived, one bell each for the Owner and Finance, one record, nothing to unlock', async () => {
     const { billId, chargeId } = await chargedMarch();
     at('2027-03-03 10:00');
@@ -264,7 +287,7 @@ describe('operator waive (spec #1554 table A)', () => {
       output = await waive();
     });
 
-    expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(output).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
     expect(calls).toEqual([`cancel ${chargeId}`]);
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await chargesOf(billId)).toEqual([
@@ -439,7 +462,7 @@ describe('operator waive (spec #1554 table A)', () => {
   it('a payment on its way (P1): paid Wed 10/03, waived Thu 11/03, cleared Fri 12/03; the Bill stays forgiven, the payment recorded and reported, and a whole refund learnt Mon 15/03 leaves it forgiven', async () => {
     const { billId, chargeId } = await chargedMarch();
     at('2027-03-11 10:00');
-    expect(await waive()).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(await waive()).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
 
     at('2027-03-12 09:00');
     const cleared = await fake.clearCancelledBoleto({
@@ -525,7 +548,7 @@ describe('operator waive (spec #1554 table A)', () => {
       output = await waive();
     });
 
-    expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(output).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
     expect(calls).toEqual([`cancel ${again?.reference}`]);
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await chargesOf(billId)).toEqual([
@@ -543,7 +566,7 @@ describe('operator waive (spec #1554 table A)', () => {
       output = await waive();
     });
 
-    expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(output).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
     expect(calls).toEqual([]);
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await chargesOf(billId)).toEqual([
@@ -711,7 +734,7 @@ describe('operator waive (spec #1554 table A)', () => {
       ],
     });
     expect(await waive('2026-12')).toBe(
-      'Bill 2026-12 waived: R$ 50.00. Church unlocked.',
+      `${NAMED}Bill 2026-12 waived: R$ 50.00. Church unlocked.`,
     );
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await schedulingState()).toEqual(UNLOCKED_ON);
@@ -756,7 +779,8 @@ describe('operator waive (spec #1554 table A)', () => {
     );
 
     expect(await waive('2027-04')).toBe(
-      'Bill 2027-04 waived: R$ 99.00. Another Bill is still overdue: any Lock stays.',
+      NAMED +
+        'Bill 2027-04 waived: R$ 99.00. Another Bill is still overdue: any Lock stays.',
     );
     expect(await schedulingState()).toEqual(lockedSince('2027-05-09 00:00'));
     expect(await lockLines()).toEqual(LOCK_BELLS);
@@ -782,7 +806,7 @@ describe('operator waive (spec #1554 table A)', () => {
       output = await waive();
     });
 
-    expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(output).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
     expect(calls).toEqual([]);
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await waivedBells()).toEqual(waivedBellsOf(billId, '2027-03-01'));
@@ -804,7 +828,7 @@ describe('operator waive (spec #1554 table A)', () => {
       output = await waive();
     });
 
-    expect(output).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(output).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
     expect(calls).toEqual([]);
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await waiverActions()).toEqual([
@@ -868,7 +892,7 @@ describe('operator waive (spec #1554 table A)', () => {
     expect(preview).toContain('Will be waived; Church will be unlocked.');
 
     expect(await waive()).toBe(
-      'Bill 2027-03 waived: R$ 99.00. Church unlocked.',
+      `${NAMED}Bill 2027-03 waived: R$ 99.00. Church unlocked.`,
     );
 
     expect(await schedulingState()).toEqual(UNLOCKED_ON);
@@ -901,7 +925,9 @@ describe('operator waive (spec #1554 table A)', () => {
     expect(preview).toContain('Lock: a Lock waits.');
     expect(preview).toContain('Will be waived; Church will be unlocked.');
 
-    expect(await waive('2027-01')).toBe('Bill 2027-01 waived: R$ 99.00.');
+    expect(await waive('2027-01')).toBe(
+      `${NAMED}Bill 2027-01 waived: R$ 99.00.`,
+    );
 
     expect(await schedulingState()).toEqual(UNLOCKED_ON);
     expect(await lockLines()).toEqual([]);
@@ -950,7 +976,8 @@ describe('operator waive (spec #1554 table A)', () => {
     expect(preview).not.toContain('unlocked');
 
     expect(await waive()).toBe(
-      'Bill 2027-03 waived: R$ 99.00. Another Bill is still overdue: any Lock stays.',
+      NAMED +
+        'Bill 2027-03 waived: R$ 99.00. Another Bill is still overdue: any Lock stays.',
     );
 
     const standing = await app().call({
@@ -1005,7 +1032,7 @@ describe('operator waive (spec #1554 table A)', () => {
     at('2027-04-01 00:45');
 
     expect(await waive()).toBe(
-      'Bill 2027-03 waived: R$ 99.00. Church unlocked.',
+      `${NAMED}Bill 2027-03 waived: R$ 99.00. Church unlocked.`,
     );
 
     expect(await schedulingState()).toEqual(UNLOCKED_ON);
@@ -1042,7 +1069,7 @@ describe('operator waive (spec #1554 table A)', () => {
     expect(await schedulingState()).toEqual(OFF);
     at('2027-04-05 10:00');
 
-    expect(await waive()).toBe('Bill 2027-03 waived: R$ 99.00.');
+    expect(await waive()).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
 
     expect(await schedulingState()).toEqual(OFF);
     expect(await lockLines()).toEqual(

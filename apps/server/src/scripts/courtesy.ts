@@ -1,4 +1,5 @@
 import { isCalendarDay, parseCalendarDay } from '@lunalabs/time';
+import { printable } from './printable';
 import type {
   CourtesyOutcome,
   CourtesyPlan,
@@ -70,21 +71,23 @@ function linesOf({ outcome, command }: LinesOfInput): string[] {
         `Preview: nothing changed. Run again with --confirm to ${command === 'grant-courtesy' ? 'grant' : 'end'} it.`,
         ...planLines(outcome.plan),
       ];
-    case 'done':
+    case 'done': {
+      const name = printable(outcome.plan.churchName);
       return [
         command === 'end-courtesy'
-          ? `Courtesy of ${outcome.plan.churchName} now ends on ${outcome.plan.until}.`
+          ? `Courtesy of ${name} now ends on ${outcome.plan.until}.`
           : outcome.plan.running
-            ? `Courtesy of ${outcome.plan.churchName} changed.`
-            : `Courtesy granted to ${outcome.plan.churchName}.`,
+            ? `Courtesy of ${name} changed.`
+            : `Courtesy granted to ${name}.`,
         ...planLines(outcome.plan),
       ];
+    }
   }
 }
 
 function planLines(plan: CourtesyPlan): string[] {
   return [
-    `Church: ${plan.churchName}.`,
+    `Church: ${printable(plan.churchName)}.`,
     plan.firstFreeMonth === null
       ? 'No month is free.'
       : `First free month: ${monthOf(plan.firstFreeMonth)}.`,

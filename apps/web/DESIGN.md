@@ -291,7 +291,7 @@ Sourced from shadcn/ui, ported onto `@base-ui/react` primitives (not Radix), wit
 ### Avatars
 - **Shape:** square at the control radius.
 - **Style:** initials in `AvatarFallback` on a `primary/12` tint with `primary` text.
-- **Photo:** a person's Account photo (`AvatarImage`) replaces their initials in exactly five places: the user menu, "Minha conta", the Ministry add-member dialog, the Schedule builder's volunteer rail and its drag preview, and the next Shift's team on Volunteer home. Nowhere else. Without a photo, or when it fails to load, the initials stay. It is decorative (`alt=""`) wherever the name stands beside it. A photo never changes an avatar's shape: the user menu keeps its rounded square, the others keep theirs. The Church's own initials (logo tile, opening screen) are not avatars and never show a photo.
+- **Photo:** a person's Account photo (`AvatarImage`) replaces their initials in exactly five places: the user menu, "Minha conta", the Ministry add-member dialog, the Schedule builder's volunteer rail and its drag preview, and the next Shift's team on Volunteer home. Nowhere else. Without a photo, or when it fails to load, the initials stay. It is decorative (`alt=""`) wherever the name stands beside it. A photo never changes an avatar's shape: the user menu keeps its rounded square, the others keep theirs. The Church's own initials (logo tile, opening screen) are not avatars and never show a photo. The photo's crop, the logo's shared editor with a fixed square, frames it in a circle.
 - **Sizes:** `sm` / `default` / `lg` via `data-size`, each with a matching fallback type step.
 
 ### Cards / Containers

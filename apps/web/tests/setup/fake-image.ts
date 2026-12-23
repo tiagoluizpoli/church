@@ -18,6 +18,8 @@ export function stubImageLoading({
   height,
   broken = [],
 }: FakeImageOptions) {
+  /** Each address that failed, once its error fired: proof it was tried. */
+  const failed: string[] = [];
   class FakeImage {
     onload: (() => void) | null = null;
     onerror: (() => void) | null = null;
@@ -26,10 +28,16 @@ export function stubImageLoading({
     referrerPolicy = '';
     crossOrigin: string | null = null;
     set src(address: string) {
-      setTimeout(() =>
-        broken.includes(address) ? this.onerror?.() : this.onload?.(),
-      );
+      setTimeout(() => {
+        if (!broken.includes(address)) {
+          this.onload?.();
+          return;
+        }
+        failed.push(address);
+        this.onerror?.();
+      });
     }
   }
   vi.stubGlobal('Image', FakeImage);
+  return { failed };
 }

@@ -29,14 +29,21 @@ export function photoErrorMessage(error: unknown): string {
 export function useAccountPhotoChanges(userId: string) {
   const queryClient = useQueryClient();
   const { queryKey } = accountPhotoQuery({ userId });
-  const apply = (answer: GetAccountPhoto200) =>
+  // A read in flight (closing the file picker refocuses the window and starts
+  // one) would put the old photo back over the answer.
+  const cancelRead = () => queryClient.cancelQueries({ queryKey });
+  const apply = async (answer: GetAccountPhoto200) => {
+    await cancelRead();
     queryClient.setQueryData(queryKey, answer);
+  };
   const upload = useMutation({
     mutationFn: (file: File) => accountApi.uploadAccountPhoto({ file }),
+    onMutate: cancelRead,
     onSuccess: apply,
   });
   const remove = useMutation({
     mutationFn: () => accountApi.removeAccountPhoto(),
+    onMutate: cancelRead,
     onSuccess: apply,
   });
   return { upload, remove };

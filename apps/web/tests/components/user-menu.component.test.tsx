@@ -242,15 +242,18 @@ describe('UserMenu (F8)', () => {
     });
 
     it('falls back to the initials when the photo fails to load', async () => {
-      stubImageLoading({ width: 256, height: 256, broken: [ANA_PHOTO] });
+      const { failed } = stubImageLoading({
+        width: 256,
+        height: 256,
+        broken: [ANA_PHOTO],
+      });
       answerSession(ANA);
       mockedGetAccountPhoto.mockResolvedValue({ photoUrl: ANA_PHOTO });
 
       renderUserMenu();
 
       const button = await trigger(ANA.name);
-      await waitFor(() => expect(mockedGetAccountPhoto).toHaveBeenCalled());
-      await new Promise((resolve) => setTimeout(resolve));
+      await waitFor(() => expect(failed).toContain(ANA_PHOTO));
       expect(button).toHaveTextContent('AA');
       expect(button.querySelector('img')).toBeNull();
     });

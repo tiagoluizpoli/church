@@ -90,7 +90,10 @@ test.describe('#1803 — the Account photo on Minha conta and in the user menu',
     await page
       .getByRole('menuitem', { name: m.user_menu_sign_out({}, PT) })
       .click();
-    await page.goto('/login');
+    // The app's own move ("Sair" lands on /, which sends a signed-out person
+    // to /login), in this tab: a reload would empty the cache and the shared
+    // device would never be tested.
+    await expect(page).toHaveURL(/\/login/);
     await signIn({ page, persona: ministryLeader });
     await expect(page).toHaveURL(/\/app/);
 

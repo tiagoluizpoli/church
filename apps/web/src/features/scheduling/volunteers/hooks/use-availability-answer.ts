@@ -12,14 +12,23 @@ import {
   toggleShiftUnavailable,
   type UnavailableShiftDraft,
 } from '../lib/unavailable-shifts';
+import type {
+  MarkedDay,
+  SetDayUnavailableInput,
+  UseAvailabilityAnswerInput,
+} from './use-availability-answer.types';
 import { useLocalAvailabilityDraft } from './use-local-availability-draft';
 import { useSchedulingLocked } from '@/features/scheduling/hooks/use-scheduling-locked';
-import type {
-  GetAvailabilityCheck200,
-  GetAvailabilityCheck200DaysItem,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { GetAvailabilityCheck200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { volunteerApi } from '@/utils/api-instances';
+
+export type {
+  AvailabilityAnswer,
+  MarkedDay,
+  SetDayUnavailableInput,
+  UseAvailabilityAnswerInput,
+} from './use-availability-answer.types';
 
 const publishedRefusalSchema = z.object({
   error: z.literal('SHIFT_PUBLISHED'),
@@ -30,24 +39,6 @@ const NO_MARKS: UnavailableShiftDraft = {
   markedShiftIds: new Set(),
   wholeDayDates: new Set(),
 };
-
-export interface UseAvailabilityAnswerInput {
-  check: GetAvailabilityCheck200;
-  hasFreshDetail: boolean;
-  userId: string;
-  onAnswered: () => void | Promise<void>;
-}
-
-export interface SetDayUnavailableInput {
-  day: GetAvailabilityCheck200DaysItem;
-  unavailable: boolean;
-}
-
-/** One day with only the Shifts the draft marks unavailable. */
-export interface MarkedDay {
-  date: GetAvailabilityCheck200DaysItem['date'];
-  shifts: CheckShift[];
-}
 
 /**
  * The volunteer's answer to one Availability Check: the draft, sending it, and
@@ -268,5 +259,3 @@ export function useAvailabilityAnswer({
     discardRestored: discard,
   };
 }
-
-export type AvailabilityAnswer = ReturnType<typeof useAvailabilityAnswer>;

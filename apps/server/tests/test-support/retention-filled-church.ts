@@ -27,6 +27,7 @@ import {
   toDate,
 } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
+import { notificationKindDataSchemas } from '@/main/di/notification-kinds';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { deriveSeedId } from '@/seeds/builders/derived-id';
 import { buildUser } from '@/seeds/builders/identity';
@@ -92,7 +93,7 @@ const EVENTS = [
   ['E6', 'K1', 'cancelled', '2028-03-09T12:00:00Z', '2028-03-09T14:00:00Z'],
   ['E7', 'K2', 'past', '2028-01-09T12:00:00Z', '2028-01-09T14:00:00Z'],
   ['E8', 'K3', 'draft', '2028-04-02T12:00:00Z', '2028-04-02T14:00:00Z'],
-  ['E9', 'K2', 'scheduled', '2028-03-03T12:00:00Z', '2028-03-03T14:00:00Z'],
+  ['E9', 'K4', 'scheduled', '2028-06-04T12:00:00Z', '2028-06-04T14:00:00Z'],
 ] as const;
 
 type ParticipationRow = readonly [
@@ -180,6 +181,12 @@ export interface PlantFilledChurchInput {
   isOff: boolean;
   /** The Church V3 moved to: VT1 is written there (part B.1). */
   transferTo?: FilledChurch;
+  /**
+   * C1: the shared user's Volunteer profile V1 is active here. One active
+   * profile per person across Churches, so in every other Church it is
+   * Retired, with the same rows (Kit, 2026-12-23).
+   */
+  holdsSharedProfile?: boolean;
 }
 
 export interface FilledChurch {
@@ -200,6 +207,7 @@ export async function plantFilledChurch({
   slug,
   isOff,
   transferTo,
+  holdsSharedProfile = false,
 }: PlantFilledChurchInput): Promise<FilledChurch> {
   const codes = new Map<string, string>();
   const id = (code: string) => {
@@ -279,7 +287,10 @@ export async function plantFilledChurch({
       ...inChurch,
       id: id(code),
       userId: userOf(key),
-      leftAt: code === 'V3' ? instant('2027-12-01T12:00:00Z') : undefined,
+      leftAt:
+        code === 'V3' || (code === 'V1' && !holdsSharedProfile)
+          ? instant('2027-12-01T12:00:00Z')
+          : undefined,
     });
     markers.set(id(code), `${code}'s id`);
   }
@@ -352,8 +363,10 @@ export async function plantFilledChurch({
   });
   for (const [code, state, start, end] of [
     ['K1', 'open', '2028-02-01', '2028-03-31'],
-    ['K2', 'past-from-open', '2028-01-01', '2028-03-04'],
+    ['K2', 'past-from-open', '2028-01-01', '2028-01-31'],
     ['K3', 'draft', '2028-04-01', '2028-04-30'],
+    // E9's Past Cycle: May stays free for the Drafts the tests make.
+    ['K4', 'past-from-open', '2028-06-01', '2028-06-30'],
   ] as const) {
     await buildCycle({
       ...inChurch,
@@ -380,6 +393,8 @@ export async function plantFilledChurch({
       ...inChurch,
       id: id(block),
       eventId: id(code),
+      // Opening a Draft refuses a block with no label.
+      label: 'Culto',
       ...times,
     });
     blockTimes.set(block, times);
@@ -580,6 +595,87 @@ export async function plantFilledChurch({
       }),
     });
   }
+  // Each holds data its kind accepts, as the app would write it (the inbox
+  // re-validates on reading); checked here, so a wrong one fails at planting.
+  const shiftOfE1 = {
+    eventTitle: `${slug} E1`,
+    roleName: 'Recepção',
+    sectorName: 'Entrada',
+    startsAt: '2028-02-27T12:00:00.000Z',
+    endsAt: '2028-02-27T14:00:00.000Z',
+  };
+  const m1InK1 = {
+    cycleId: id('K1'),
+    cycleName: `${slug} K1`,
+    ministryId: id('M1'),
+    ministryName: `${slug} M1`,
+  };
+  const noticeData = (kind: string) => {
+    const deletion = {
+      module: 'scheduling',
+      offSince: '2027-03-01T12:00:00.000Z',
+      deletionOn: '2028-03-02',
+      hasOverdueBill: false,
+    };
+    const data: Record<string, unknown> = {
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      schedule_published: {
+        ...m1InK1,
+        churchTimezone: 'America/Sao_Paulo',
+        shifts: [shiftOfE1],
+      },
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      availability_opened: {
+        ...m1InK1,
+        checkId: id('AC2'),
+        cycleStartDate: '2028-02-01',
+        cycleEndDate: '2028-03-31',
+      },
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      swap_request: {
+        ...m1InK1,
+        swapRequestId: id('SW1'),
+        churchTimezone: 'America/Sao_Paulo',
+        volunteerName: `Pessoa ${slug} v2`,
+        shift: shiftOfE1,
+      },
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      ministry_added: {
+        membershipId: id('MM1'),
+        ministryId: id('M1'),
+        ministryName: `${slug} M1`,
+        actorName: 'Líder',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Recepção'],
+        openChecks: [
+          { cycleId: id('K1'), cycleName: `${slug} K1`, checkId: id('AC1') },
+        ],
+      },
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      module_data_deletion_soon: deletion,
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      module_data_deletion_week: deletion,
+      // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+      ministry_invitation: {
+        ministryInvitationId: id('MI1'),
+        ministryId: id('M1'),
+        ministryName: `${slug} M1`,
+        churchName: slug,
+        churchTimezone: 'America/Sao_Paulo',
+        inviterName: 'Líder',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Recepção'],
+        expiresAt: '2028-03-10T12:00:00.000Z',
+        churchLogoUrl: null,
+        churchAccent: null,
+      },
+    };
+    const schema =
+      notificationKindDataSchemas[
+        kind as keyof typeof notificationKindDataSchemas
+      ];
+    return schema.parse(data[kind]) as Record<string, unknown>;
+  };
   for (const [code, kind, isRead, source] of NOTIFICATIONS) {
     const [, , , , key] = OUTBOX.find(([outbox]) => outbox === source) ?? [];
     await db.insert(notification).values({
@@ -587,10 +683,7 @@ export async function plantFilledChurch({
       userId: userOf(key ?? 'own'),
       churchId,
       kind,
-      data:
-        kind === 'ministry_added'
-          ? { ministryId: id('M1'), openChecks: [id('AC1')] }
-          : { cycleId: id('K1') },
+      data: noticeData(kind),
       sourceOutboxId: id(source),
       readAt: isRead ? date('2028-02-21T12:00:00Z') : null,
     });
@@ -675,6 +768,8 @@ export async function plantFilledChurch({
     churchId,
     month: '2027-02-01',
     dueOn: '2027-02-10',
+    // Paid: an unpaid one past its day would refuse turning on (Kit, 2026-12-23).
+    status: 'paid',
   });
   await db.insert(billLine).values({
     billId,

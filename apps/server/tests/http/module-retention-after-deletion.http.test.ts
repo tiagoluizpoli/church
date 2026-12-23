@@ -1,4 +1,9 @@
-import { church, event, eventTimeBlock, shiftRequirement } from '@church/db';
+import {
+  event,
+  eventTimeBlock,
+  organization,
+  shiftRequirement,
+} from '@church/db';
 import { env } from '@church/env/server';
 import {
   type Instant,
@@ -95,6 +100,7 @@ beforeEach(async () => {
   });
   filled = await plantFilledChurch({
     churchId: FILLED,
+    holdsSharedProfile: true,
     slug: 'ret-src',
     isOff: true,
     transferTo: destination,
@@ -115,9 +121,9 @@ async function ask(
   input: Omit<UserHeaderCall, 'as' | 'church'> & { as?: string },
 ) {
   const response = await server.call({
-    as: filled.user('own'),
-    church: FILLED,
     ...input,
+    as: input.as ?? filled.user('own'),
+    church: FILLED,
   });
   expect(
     response.statusCode,
@@ -241,10 +247,23 @@ describe('test 5: deleting once is enough (decision 6)', () => {
     );
     // Add a block to an Open Cycle's Event.
     const e4 = filled.id('E4');
-    await post(`${k1}/events/${e4}/event-time-blocks`, {
-      label: 'Fim',
-      startTime: at('2028-03-05T13:30:00Z'),
-      endTime: at('2028-03-05T14:00:00Z'),
+    // A scheduled Event of an Open Cycle changes its blocks through an edit.
+    await post(`${k1}/events/${e4}/edit`, {
+      start: at('2028-03-05T12:00:00Z'),
+      end: at('2028-03-05T14:00:00Z'),
+      eventTimeBlocks: [
+        {
+          id: filled.id('B4'),
+          label: 'Culto',
+          startTime: at('2028-03-05T12:00:00Z'),
+          endTime: at('2028-03-05T14:00:00Z'),
+        },
+        {
+          label: 'Fim',
+          startTime: at('2028-03-05T13:30:00Z'),
+          endTime: at('2028-03-05T14:00:00Z'),
+        },
+      ],
     });
     // Move, edit, cancel and hide an Event.
     await post(`${k1}/events/${e4}/move`, {
@@ -264,37 +283,40 @@ describe('test 5: deleting once is enough (decision 6)', () => {
         },
       ],
     });
-    await post(`${k1}/events/${await idOfEvent('Culto extra')}/cancel`, {
+    const extra = await idOfEvent('Culto extra');
+    await post(`${k1}/events/${extra}/cancel`, {
       confirmation: 'cancelar',
     });
+    // Only a cancelled Event can be hidden.
     await ask({
       method: 'PUT',
-      path: `${k1}/events/${e4}/hidden`,
+      path: `${k1}/events/${extra}/hidden`,
       payload: { hidden: true },
     });
     // A member joins, changes Role and level, leaves.
     const m1 = filled.id('M1');
     const joined = await post(`/ministries/${m1}/members`, {
-      memberId: `m-${filled.user('fin')}`,
+      memberId: filled.id('CM-fin'),
       ministryAccessLevel: 'volunteer',
       roleIds: [filled.id('R1')],
     });
     const { membershipId } = joined.json() as { membershipId: string };
-    const finMembership = `/people/m-${filled.user('fin')}/ministry-memberships/${membershipId}`;
-    await ask({
-      method: 'PUT',
-      path: `${finMembership}/roles`,
-      payload: { roleIds: [] },
-    });
+    const finMembership = `/people/${filled.id('CM-fin')}/ministry-memberships/${membershipId}`;
+    // Level first: a volunteer must keep a Role, a leader need not.
     await ask({
       method: 'PATCH',
       path: `${finMembership}/access`,
       payload: { accessLevel: 'leader' },
     });
+    await ask({
+      method: 'PUT',
+      path: `${finMembership}/roles`,
+      payload: { roleIds: [] },
+    });
     await ask({ method: 'DELETE', path: finMembership, payload: {} });
     // Undo a direct add.
     const added = await post(`/ministries/${m1}/members`, {
-      memberId: `m-${filled.user('ldr')}`,
+      memberId: filled.id('CM-ldr'),
       ministryAccessLevel: 'volunteer',
       roleIds: [filled.id('R1')],
     });
@@ -307,9 +329,9 @@ describe('test 5: deleting once is enough (decision 6)', () => {
     });
     // A Volunteer Transfer out.
     const [{ name: destinationName } = { name: '' }] = await db
-      .select({ name: church.name })
-      .from(church)
-      .where(eq(church.id, DESTINATION));
+      .select({ name: organization.name })
+      .from(organization)
+      .where(eq(organization.id, DESTINATION));
     const cookie = await signIn({ app: accounts.app, email: mover.email });
     const transferred = await accounts.app.inject({
       method: 'POST',
@@ -336,7 +358,7 @@ describe('test 5: deleting once is enough (decision 6)', () => {
     await post(`/ministries/${m1}/sectors/${filled.id('X1')}/archive`);
     await ask({
       method: 'DELETE',
-      path: `/people/m-${filled.user('v2')}/ministry-memberships/${filled.id('MM2')}`,
+      path: `/people/${filled.id('CM-v2')}/ministry-memberships/${filled.id('MM2')}`,
       payload: {},
     });
     await post(`/admin/cycles/${draftId}/open`);
@@ -449,23 +471,40 @@ describe('test 6: turning on the day after', () => {
     ).toEqual([]);
 
     // A leader sets the headcount, asks, a volunteer answers, the leader assigns and publishes.
-    await ask({
-      method: 'PUT',
-      path: `/prepare/participations/${filled.id('P4')}/event-time-blocks/${filled.id('B4')}/preparation`,
-      payload: {
-        serves: true,
-        shiftSplit: { kind: 'equal', count: 1 },
-        headcounts: [
-          {
-            shiftIndex: 0,
-            sectorId: filled.id('X1'),
-            roleId: filled.id('R1'),
-            peopleNeeded: 1,
-          },
-        ],
-      },
+    const setHeadcount = (participation: string, block: string) =>
+      ask({
+        method: 'PUT',
+        path: `/prepare/participations/${filled.id(participation)}/event-time-blocks/${filled.id(block)}/preparation`,
+        payload: {
+          serves: true,
+          shiftSplit: { kind: 'equal', count: 1 },
+          headcounts: [
+            {
+              shiftIndex: 0,
+              sectorId: filled.id('X1'),
+              roleId: filled.id('R1'),
+              peopleNeeded: 1,
+            },
+          ],
+        },
+        as: leader,
+      });
+    await setHeadcount('P4', 'B4');
+    // Decision 5: asking is refused while another kept Shift of M1 in K1 has
+    // no headcount; here E3's, the one running at the deletion.
+    const refused = await server.call({
       as: leader,
+      church: FILLED,
+      method: 'POST',
+      path: `/prepare/cycles/${k1}/ask-availability`,
+      payload: { ministryId: m1, answerBy: '2028-03-04' },
     });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({
+      error: 'ASK_BLOCKED_FLAGGED_SHIFTS',
+      flaggedBlocks: [{ eventTimeBlockId: filled.id('B3') }],
+    });
+    await setHeadcount('P3', 'B3');
     await post(
       `/prepare/cycles/${k1}/ask-availability`,
       { ministryId: m1, answerBy: '2028-03-04' },

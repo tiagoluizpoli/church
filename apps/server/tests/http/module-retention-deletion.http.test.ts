@@ -98,6 +98,10 @@ beforeEach(async () => {
         'module_retention_paused',
       ]),
     );
+  // Set, at the default: an unset one is reported on every run.
+  await db
+    .insert(runtimeConfiguration)
+    .values({ code: 'module_retention_months', value: sql`'12'::jsonb` });
   setTestClock({ instant: parseInstant({ value: '2027-01-04T12:00:00Z' }) });
   await buildLaunchPrices();
   filledOn = await plantFilledChurch({
@@ -107,6 +111,7 @@ beforeEach(async () => {
   });
   filled = await plantFilledChurch({
     churchId: FILLED,
+    holdsSharedProfile: true,
     slug: 'ret-a',
     isOff: true,
     transferTo: filledOn,
@@ -367,6 +372,9 @@ const KEPT_PERSON_COLUMNS = [
   'identity_audit.details',
   // N4 to N7 and O6 to O10, of the kinds that stay.
   'notification.user_id',
+  // Only for the kept kinds: N4 (ministry_added) names its membership. The
+  // check below proves every Notification left is of a kept kind.
+  'notification.data',
   'outbox_message.payload',
 ];
 

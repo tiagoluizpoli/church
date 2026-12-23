@@ -104,6 +104,7 @@ beforeEach(async () => {
   await buildLaunchPrices();
   filled = await plantFilledChurch({
     churchId: FILLED,
+    holdsSharedProfile: true,
     slug: 'ret-race',
     isOff: true,
   });
@@ -156,7 +157,12 @@ async function raceHeld(
   second: () => Promise<unknown>,
 ): Promise<[unknown, unknown]> {
   const running = first();
-  expect(await isHeldBefore(held, running)).toBe(true);
+  if (!(await isHeldBefore(held, running))) {
+    const answer = (await running) as Partial<Reply> | undefined;
+    throw new Error(
+      `the first side ended without reaching the held call: ${answer?.statusCode} ${answer?.body}`,
+    );
+  }
   const other = second();
   await untilWaitingOrDone(other);
   held.release();
@@ -250,7 +256,7 @@ describe('against turning on', () => {
     // Held under the Church lock, after it read the Module off, before it writes.
     const held = watchTurnOn('before');
 
-    const [turned] = (await raceHeld(held, turnOn, runJob)) as [Reply];
+    const [turned] = (await raceHeld(held, turnOn, runJob)) as [Reply, unknown];
 
     expect(turned.statusCode, turned.body).toBe(200);
     expect(events).toEqual(['turned on']);
@@ -268,9 +274,9 @@ describe('against turning on', () => {
       Reply,
     ];
 
+    expect(turned.statusCode, turned.body).toBe(200);
     expect(events).toEqual(['deletion', 'turned on']);
     await expectDeleted();
-    expect(turned.statusCode, turned.body).toBe(200);
     expect((await moduleState())?.isOn).toBe(true);
   });
 });
@@ -294,6 +300,8 @@ describe('against an invitation accepted into a Ministry with an open ask', () =
       inviteeUserId: person.id,
       inviterId: filled.user('own'),
       expiresAt: new Date('2028-03-10T12:00:00Z'),
+      // R1 is what K1's requirements ask for, so the acceptance asks them.
+      roleIds: [filled.id('R1')],
     });
     const headers = { cookie: person.cookie, origin: env.CORS_ORIGIN };
     const review = await accounts.app.inject({
@@ -318,7 +326,10 @@ describe('against an invitation accepted into a Ministry with an open ask', () =
     // Held after it read the ask and wrote its check, before it commits.
     const held = watchChecks('after');
 
-    const [accepted] = (await raceHeld(held, accept, runJob)) as [Reply];
+    const [accepted] = (await raceHeld(held, accept, runJob)) as [
+      Reply,
+      unknown,
+    ];
 
     expect(accepted.json()).toMatchObject({ kind: 'full-success' });
     expectBeforeDeletion('check written');
@@ -351,7 +362,7 @@ describe('against a member joining a Ministry with an open ask', () => {
       method: 'POST',
       path: `/ministries/${filled.id('M1')}/members`,
       payload: {
-        memberId: `m-${filled.user('fin')}`,
+        memberId: filled.id('CM-fin'),
         ministryAccessLevel: 'volunteer',
         roleIds: [filled.id('R1')],
       },
@@ -361,7 +372,7 @@ describe('against a member joining a Ministry with an open ask', () => {
     watchDeletion();
     const held = watchChecks('after');
 
-    const [joined] = (await raceHeld(held, join, runJob)) as [Reply];
+    const [joined] = (await raceHeld(held, join, runJob)) as [Reply, unknown];
 
     expect(joined.statusCode, joined.body).toBe(201);
     expectBeforeDeletion('check written');
@@ -440,7 +451,7 @@ describe('against opening a Draft Cycle that Usual Setup would pre-fill', () => 
     // Held under the calendar lock, after it read Usual Setup, before it writes.
     const held = watchSetup('after');
 
-    const [opened] = (await raceHeld(held, open, runJob)) as [Reply];
+    const [opened] = (await raceHeld(held, open, runJob)) as [Reply, unknown];
 
     expect(opened.statusCode, opened.body).toBeLessThan(300);
     expectBeforeDeletion('setup read');
@@ -449,7 +460,7 @@ describe('against opening a Draft Cycle that Usual Setup would pre-fill', () => 
     expect(await draftShifts()).not.toEqual([]);
   });
 
-  it('deleted first: the open waits, reads no Usual Setup and pre-fills nothing', async () => {
+  it('deleted first: the open waits, finds no Usual Setup and writes no requirement', async () => {
     watchSetup();
     const held = watchDeletion('before');
 
@@ -457,8 +468,9 @@ describe('against opening a Draft Cycle that Usual Setup would pre-fill', () => 
 
     expect(opened.statusCode, opened.body).toBeLessThan(300);
     expect(events[0]).toBe('deletion');
+    // Serves a block is Core's and stays, so Open still writes Shift shells;
+    // with Usual Setup gone, none has a requirement.
     await expectDeleted();
-    expect(await draftShifts()).toEqual([]);
   });
 });
 
@@ -485,7 +497,7 @@ describe('against an Event added to an Open Cycle', () => {
   const watchParticipations = (hold?: 'after') =>
     watchCall({
       prototype: DrizzleMinistryParticipationRepository.prototype,
-      method: 'createMany',
+      method: 'seedParticipations',
       label: 'participations written',
       events,
       hold,
@@ -510,7 +522,7 @@ describe('against an Event added to an Open Cycle', () => {
     watchDeletion();
     const held = watchParticipations('after');
 
-    const [added] = (await raceHeld(held, add, runJob)) as [Reply];
+    const [added] = (await raceHeld(held, add, runJob)) as [Reply, unknown];
 
     expect(added.statusCode, added.body).toBe(201);
     expectBeforeDeletion('participations written');
@@ -629,6 +641,7 @@ describe('against a volunteer deleting their account (#1775)', () => {
 
     const [deleted] = (await raceHeld(held, planted.deleteAccount, runJob)) as [
       Reply,
+      unknown,
     ];
 
     expect(deleted.json()).toEqual({ kind: 'deleted' });

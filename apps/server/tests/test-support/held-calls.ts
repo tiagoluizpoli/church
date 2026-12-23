@@ -1,6 +1,5 @@
-import { sql } from 'drizzle-orm';
 import { vi } from 'vitest';
-import { testDb as db } from '@/tests/integration/repositories/setup';
+import { connect } from '@/tests/test-support/church-lock-holder';
 
 const WAIT_LIMIT_MS = 5_000;
 const POLL_MS = 20;
@@ -113,13 +112,19 @@ export async function untilWaitingOrDone(
       isSettled = true;
     },
   );
-  const deadline = Date.now() + WAIT_LIMIT_MS;
-  while (!isSettled && Date.now() < deadline) {
-    const { rows } = await db.execute<{ waiting: number }>(sql`
-      select count(*)::int as waiting from pg_stat_activity
-      where datname = current_database() and wait_event_type = 'Lock'`);
-    if ((rows[0]?.waiting ?? 0) > 0) return;
-    await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+  // Its own connection: both sides of a race may hold the test pool's two.
+  const watcher = await connect();
+  try {
+    const deadline = Date.now() + WAIT_LIMIT_MS;
+    while (!isSettled && Date.now() < deadline) {
+      const { rows } = await watcher.query<{ waiting: number }>(`
+        select count(*)::int as waiting from pg_stat_activity
+        where datname = current_database() and wait_event_type = 'Lock'`);
+      if ((rows[0]?.waiting ?? 0) > 0) return;
+      await new Promise((resolve) => setTimeout(resolve, POLL_MS));
+    }
+  } finally {
+    await watcher.end();
   }
   if (!isSettled) {
     throw new Error(

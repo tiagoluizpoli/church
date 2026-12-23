@@ -5,7 +5,10 @@ import type {
   ChurchBillSummary,
 } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
+import type { PaymentProviderName } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
 import type { BillStanding } from '@/modules/billing/domain/services/bill/bill-standing.types';
+import type { PixAutomaticState } from '@/modules/billing/domain/services/payment/pix-automatic-state.types';
 import type { RangeNotice } from '@/modules/billing/domain/services/pricing/range-notice.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -19,8 +22,8 @@ export interface ChurchBillView
   canPay: boolean;
 }
 
-/** How the Church pays: Pix or boleto each month, until ticket 8b adds Pix Automático. */
-export type BillingPaymentMethod = 'pix-or-boleto-monthly';
+/** How the Church pays: Pix or boleto each month, or Pix Automático while it is active. */
+export type BillingPaymentMethod = 'pix-or-boleto-monthly' | 'pix-automatic';
 
 export interface ReadBillingInput {
   churchId: ChurchId;
@@ -31,6 +34,11 @@ export interface BillingOverview {
   /** This month's Bill, in the Church's time zone; null without one. */
   currentBill: ChurchBillView | null;
   paymentMethod: BillingPaymentMethod;
+  /**
+   * Pix Automático's state; null while the deployment's setting is off or it
+   * has no payment provider.
+   */
+  pixAutomatic: PixAutomaticState | null;
   /** Member Range alerts, only while a paid Module is on. */
   alerts: RangeNotice[];
 }
@@ -52,6 +60,10 @@ export interface BillsPage {
 export interface ViewOfInput {
   summary: ChurchBillSummary;
   today: CalendarDay;
+}
+
+export interface PixAutomaticOfInput {
+  churchId: ChurchId;
 }
 
 export interface TodayOfInput {
@@ -79,5 +91,14 @@ export interface BillingReaderDependencies {
   memberCountRepository: Pick<MemberCountRepository, 'findHighest'>;
   /** Which paid Modules are on: Range alerts show only with one. */
   churchModuleRepository: Pick<ChurchModuleRepository, 'listOn'>;
-  policy: Pick<AppConfig['billing'], 'rangeApproachingRatio'>;
+  pixAutomaticRepository: Pick<
+    PixAutomaticRepository,
+    'findLatestAuthorization'
+  >;
+  /** The deployment's payment provider; null when it has none. */
+  provider: PaymentProviderName | null;
+  policy: Pick<
+    AppConfig['billing'],
+    'rangeApproachingRatio' | 'pixAutomaticEnabled'
+  >;
 }

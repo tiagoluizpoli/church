@@ -6152,6 +6152,20 @@ export type GetBilling200PaymentMethod = typeof GetBilling200PaymentMethod[keyof
 
 export const GetBilling200PaymentMethod = {
   'pix-or-boleto-monthly': 'pix-or-boleto-monthly',
+  'pix-automatic': 'pix-automatic',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GetBilling200PixAutomatic = typeof GetBilling200PixAutomatic[keyof typeof GetBilling200PixAutomatic] | null;
+
+
+export const GetBilling200PixAutomatic = {
+  'not-set-up': 'not-set-up',
+  pending: 'pending',
+  active: 'active',
+  stopped: 'stopped',
 } as const;
 
 export type GetBilling200AlertsItem = {
@@ -6203,6 +6217,8 @@ export type GetBilling200 = {
   /** @nullable */
   currentBill: GetBilling200CurrentBill;
   paymentMethod: GetBilling200PaymentMethod;
+  /** @nullable */
+  pixAutomatic: GetBilling200PixAutomatic;
   alerts: GetBilling200AlertsItem[];
 };
 

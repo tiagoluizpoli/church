@@ -4,9 +4,11 @@ import { and, asc, desc, eq, gt, inArray, isNotNull } from 'drizzle-orm';
 import type { StoredCharge } from '../../domain/contracts/infrastructure/charge.repository';
 import type {
   FindAuthorizationInput,
+  FindLatestAuthorizationInput,
   FindLiveAuthorizationInput,
   FindUnpaidBillInput,
   HasCancelledPixAutomaticChargeInput,
+  LatestStoredAuthorization,
   LinkChargeInput,
   ListChargesOfAuthorizationInput,
   ListLiveAuthorizationsInput,
@@ -99,6 +101,22 @@ export class DrizzlePixAutomaticRepository implements PixAutomaticRepository {
         ),
       );
     return row ? authorizationOf({ row }) : null;
+  }
+
+  async findLatestAuthorization({
+    churchId,
+    provider,
+  }: FindLatestAuthorizationInput): Promise<LatestStoredAuthorization | null> {
+    const table = pixAutomaticAuthorization;
+    const [row] = await this.db
+      .select({ state: table.state, activatedAt: table.activatedAt })
+      .from(table)
+      .where(and(eq(table.churchId, churchId), eq(table.provider, provider)))
+      .orderBy(desc(table.createdAt), desc(table.id))
+      .limit(1);
+    if (!row) return null;
+    const { state, activatedAt } = row;
+    return { state, wasActive: activatedAt !== null };
   }
 
   async saveAuthorization({

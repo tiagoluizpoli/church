@@ -783,6 +783,8 @@ export function buildManagers({
       billRepository,
       memberCountRepository,
       churchModuleRepository,
+      pixAutomaticRepository,
+      provider: paymentProvider?.provider ?? null,
       policy: config.billing,
     });
   const billingProfileManager =

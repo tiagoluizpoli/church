@@ -307,6 +307,7 @@ export function buildManagers({
       repo: ministryInvitationRepository,
       roleRepository,
       ministryRepository,
+      churchAccessRepository,
       authorityManager,
       unitOfWork,
       notifications: coreNotifications,

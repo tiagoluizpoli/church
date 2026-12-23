@@ -1044,3 +1044,194 @@ describe('someone accepts an admin invitation while the operator deletes the Chu
     expect(await userExists(ana.id)).toBe(true);
   });
 });
+
+describe('an Admin resends the invitation sent to them', () => {
+  /** Otília invited Marta, a Church Member, to lead Louvor and resends it. */
+  async function invited() {
+    const owner = await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const marta = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'member' }],
+    });
+    await selectChurch(owner, CHURCH_A);
+    const ministry = await buildMinistry({
+      db,
+      churchId: CHURCH_A,
+      name: 'Louvor',
+    });
+    const invitation = await buildMinistryInvitation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: ministry.id,
+      inviteeUserId: marta.id,
+      inviterId: owner.id,
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    });
+    const resend = () =>
+      call({
+        as: owner,
+        method: 'POST',
+        url: `/ministries/${ministry.id}/invitations/${invitation.id}/resend`,
+      });
+    const invitationNow = async () => {
+      const [row] = await db
+        .select({
+          status: ministryInvitation.status,
+          inviteeUserId: ministryInvitation.inviteeUserId,
+        })
+        .from(ministryInvitation)
+        .where(eq(ministryInvitation.id, invitation.id));
+      return row;
+    };
+    return { marta, resend, invitationNow };
+  }
+
+  it('resent first: the new message to them is removed with the invitation', async () => {
+    const { marta, resend, invitationNow } = await invited();
+
+    const [resent, deleted] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [resend, deleteAccount(marta)],
+    })) as [Reply, Reply];
+
+    expect(resent.statusCode, resent.body).toBe(200);
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await queuedTo(marta.id)).toEqual([]);
+    expect(await invitationNow()).toEqual({
+      status: 'canceled',
+      inviteeUserId: null,
+    });
+  });
+
+  it('deleted first: the resend finds it no longer pending', async () => {
+    const { marta, resend, invitationNow } = await invited();
+
+    const [deleted, resent] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [deleteAccount(marta), resend],
+    })) as [Reply, Reply];
+
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(resent.statusCode, resent.body).toBe(409);
+    expect(resent.json()).toMatchObject({ error: 'INVITATION_NOT_PENDING' });
+    expect(await queuedTo(marta.id)).toEqual([]);
+    expect(await invitationNow()).toEqual({
+      status: 'canceled',
+      inviteeUserId: null,
+    });
+  });
+});
+
+describe('another session of theirs revokes an invitation they sent', () => {
+  /** Marta, an Admin signed in twice, invited João: as Administrador and to lead Louvor. */
+  async function sent() {
+    await signedInPerson({
+      name: 'Otília Prado',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const marta = await signedInPerson({
+      name: 'Marta Leme',
+      churches: [{ churchId: CHURCH_A, accessLevel: 'admin' }],
+    });
+    const joao = await signedInPerson({ name: 'João Reis' });
+    const adminOfferId = randomUUID();
+    await buildChurchInvitation({
+      db,
+      id: adminOfferId,
+      churchId: CHURCH_A,
+      email: joao.email,
+      accessLevel: 'admin',
+      inviterId: marta.id,
+      createdAt: new Date('2026-11-14T12:00:00Z'),
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    });
+    const ministry = await buildMinistry({
+      db,
+      churchId: CHURCH_A,
+      name: 'Louvor',
+    });
+    const leaderOffer = await buildMinistryInvitation({
+      db,
+      churchId: CHURCH_A,
+      ministryId: ministry.id,
+      inviteeUserId: joao.id,
+      inviterId: marta.id,
+      expiresAt: new Date(Date.now() + HOUR_MS),
+    });
+    const other = {
+      ...marta,
+      cookie: await signIn({ app: server.app, email: marta.email }),
+    };
+    await selectChurch(other, CHURCH_A);
+    const revokeAdminOffer = () =>
+      call({
+        as: other,
+        method: 'POST',
+        url: `/invitations/church/${adminOfferId}/revoke`,
+      });
+    const revokeLeaderOffer = () =>
+      call({
+        as: other,
+        method: 'POST',
+        url: `/ministries/${ministry.id}/invitations/${leaderOffer.id}/revoke`,
+      });
+    /** What is left of who sent and who revoked both offers, the Administrador one first. */
+    const offersNow = () =>
+      db.execute<{
+        status: string;
+        inviter: string | null;
+        by: string | null;
+      }>(
+        sql`select status, inviter, by from (
+              select 1 as offer, status, inviter_id as inviter, canceled_by_id as by
+              from invitation where id = ${adminOfferId}
+              union all
+              select 2, status::text, inviter_id, canceled_by_id
+              from ministry_invitation where id = ${leaderOffer.id}
+            ) as offers order by offer`,
+      );
+    return { marta, revokeAdminOffer, revokeLeaderOffer, offersNow };
+  }
+
+  it.each([
+    ['the Administrador offer', 'revokeAdminOffer', 'canceled', 'pending'],
+    ['the Ministry offer', 'revokeLeaderOffer', 'pending', 'canceled'],
+  ] as const)('revoked first (%s): it finishes, and the deletion then goes on', async (_label, which, adminStatus, leaderStatus) => {
+    const offers = await sent();
+
+    const [revoked, deleted] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [offers[which], deleteAccount(offers.marta)],
+    })) as [Reply, Reply];
+
+    expect(revoked.statusCode, revoked.body).toBe(204);
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(await userExists(offers.marta.id)).toBe(false);
+    expect((await offers.offersNow()).rows).toEqual([
+      { status: adminStatus, inviter: null, by: null },
+      { status: leaderStatus, inviter: null, by: null },
+    ]);
+  });
+
+  it.each([
+    ['the Administrador offer', 'revokeAdminOffer'],
+    ['the Ministry offer', 'revokeLeaderOffer'],
+  ] as const)('deleted first (%s): 401, never a 500, and both offers stay valid', async (_label, which) => {
+    const offers = await sent();
+
+    const [deleted, revoked] = (await raceOnChurchLock({
+      churchId: CHURCH_A,
+      racers: [deleteAccount(offers.marta), offers[which]],
+    })) as [Reply, Reply];
+
+    expect(deleted.json()).toEqual({ kind: 'deleted' });
+    expect(revoked.statusCode, revoked.body).toBe(401);
+    expect((await offers.offersNow()).rows).toEqual([
+      { status: 'pending', inviter: null, by: null },
+      { status: 'pending', inviter: null, by: null },
+    ]);
+  });
+});

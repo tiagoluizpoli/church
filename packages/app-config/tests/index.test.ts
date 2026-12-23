@@ -187,6 +187,7 @@ describe('billing config', () => {
       pixAutomaticEnabled: false,
       pixAutomaticRetryDays: [1, 3, 6],
       checkPixAutomaticIntervalMs: 60 * 60 * 1000,
+      applyGraceIntervalMs: 60 * 1000,
       paymentWebhook: {
         path: '/webhooks/payments/asaas',
         windowMs: 60 * 1000,

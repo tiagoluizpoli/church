@@ -65,7 +65,7 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
                   </span>
                 );
               if (column.id === 'status')
-                return <BillStandingBadge standing={item.standing} />;
+                return <BillStandingBadge bill={item} />;
               if (column.id === 'actions')
                 return <PayNowRowAction bill={item} />;
               return (
@@ -78,7 +78,7 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
                 <div className="flex items-center justify-between gap-3">
                   <div className="flex min-w-0 flex-wrap items-center gap-2">
                     <span className="font-medium">{billMonth(item.month)}</span>
-                    <BillStandingBadge standing={item.standing} />
+                    <BillStandingBadge bill={item} />
                   </div>
                   <PayNowRowAction bill={item} />
                 </div>

@@ -12,7 +12,7 @@ export type BillStanding = ChurchBill['standing'];
 export type RangeAlert = GetBilling200['alerts'][number];
 
 export interface BillStandingBadgeProps {
-  standing: BillStanding;
+  bill: Pick<ChurchBill, 'standing' | 'forgivenReason'>;
 }
 
 export interface BillPanelProps {
@@ -35,6 +35,11 @@ export interface PayNowDialogProps {
 
 export interface RangeAlertsProps {
   alerts: RangeAlert[];
+}
+
+export interface CourtesyEndingAlertProps {
+  /** The Courtesy's last day. */
+  until: string;
 }
 
 export interface BillPastDueInput {

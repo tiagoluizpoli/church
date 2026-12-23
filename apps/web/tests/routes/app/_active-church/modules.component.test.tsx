@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { overwriteGetLocale } from '@church/i18n/runtime';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -1391,5 +1392,149 @@ describe('a turn-off Billing asked for', () => {
         name: m.church_modules_cancel_turn_off(),
       }),
     ).toBeNull();
+  });
+});
+
+describe('under a Courtesy (spec #1554, section 8)', () => {
+  const OWNER = { isChurchAdmin: true, seesBills: true };
+  const chip = () => screen.queryByTestId('modules-courtesy-chip');
+  const row = async () => {
+    await theSwitch();
+    return screen.getByRole('listitem', { name: NAME });
+  };
+  let billingReads: number;
+
+  beforeEach(() => {
+    billingReads = 0;
+    stored = { ...stored, isOn: false, free: { lastDay: '2027-06-30' } };
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, async ({ request }) => {
+        const body = (await request.json()) as PreviewNextBillBody;
+        previews.push(body);
+        return HttpResponse.json({
+          ...billFor(body),
+          lines: [],
+          totalCentavos: 0,
+          noBillReason: 'courtesy',
+        });
+      }),
+      http.get(`${API}/billing`, () => {
+        billingReads += 1;
+        return new HttpResponse(null, { status: 403 });
+      }),
+    );
+  });
+
+  afterEach(() => overwriteGetLocale(() => 'pt-BR'));
+
+  it('shows who sees bills the chip and "Sem fatura" beside the list', async () => {
+    caller = OWNER;
+    open();
+
+    expect(
+      await screen.findByTestId('modules-courtesy-chip'),
+    ).toHaveTextContent('Cortesia até30/06/2027');
+    const region = await screen.findByRole('region', {
+      name: m.next_bill_title(),
+    });
+    expect(
+      await within(region).findByText('Sem fatura durante a cortesia'),
+    ).toBeVisible();
+    expect(region).not.toHaveTextContent('Total');
+  });
+
+  it('speaks of no paid month on the turn-off row, to an Admin too', async () => {
+    stored = {
+      ...stored,
+      isOn: true,
+      trial: { startedAt: '2026-12-01T12:00:00.000Z', lastDay: '2026-12-20' },
+      chargeableFrom: '2027-01-20',
+    };
+    open();
+    await flip();
+
+    const flipped = await row();
+    expect(flipped).toHaveTextContent(
+      'Continua funcionando até 31/12 e desliga no fim do mês.',
+    );
+    expect(flipped).not.toHaveTextContent(/pago|reembolso/);
+  });
+
+  it('shows an Admin only the turn-on row, and asks for no money', async () => {
+    open();
+
+    expect(await row()).toHaveTextContent(
+      'Sem custo até 30/06/2027. Depois, R$ 99/mês.',
+    );
+    expect(chip()).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: m.next_bill_title() }),
+    ).toBeNull();
+    expect(previews).toEqual([]);
+    expect([billingReads, profileReads, standingReads]).toEqual([0, 0, 0]);
+  });
+
+  it('never says "teste" on the flipped row', async () => {
+    open();
+    await flip();
+
+    const item = await row();
+    expect(item).toHaveTextContent(
+      'Sem custo até 30/06/2027. Depois, R$ 99/mês.',
+    );
+    expect(item).not.toHaveTextContent('teste');
+    expect(item).not.toHaveTextContent('grátis');
+  });
+
+  it('names no day or price while open-ended', async () => {
+    caller = OWNER;
+    stored = { ...stored, free: { lastDay: null } };
+    open();
+
+    expect(await row()).toHaveTextContent('Sem custo durante a cortesia.');
+    expect(screen.getByTestId('modules-courtesy-chip')).toHaveTextContent(
+      /^Cortesia$/,
+    );
+  });
+
+  it('keeps the row quiet while an overdue Bill blocks turning on', async () => {
+    turnOnBlocked = true;
+    open();
+
+    expect(await row()).not.toHaveTextContent('Sem custo');
+  });
+
+  it('says it in English', async () => {
+    overwriteGetLocale(() => 'en');
+    caller = OWNER;
+    open();
+
+    expect(
+      await screen.findByText('No cost until 30/06/2027. Then R$99/month.'),
+    ).toBeVisible();
+    expect(screen.getByTestId('modules-courtesy-chip')).toHaveTextContent(
+      'Courtesy until30/06/2027',
+    );
+    expect(
+      await screen.findByText('No bill during the courtesy'),
+    ).toBeVisible();
+  });
+
+  it('shows nothing new to a Church with none', async () => {
+    caller = OWNER;
+    stored = { ...stored, free: null };
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, async ({ request }) =>
+        HttpResponse.json(
+          billFor((await request.json()) as PreviewNextBillBody),
+        ),
+      ),
+    );
+    open();
+
+    await screen.findByText('Total');
+    expect(chip()).toBeNull();
+    expect(await row()).not.toHaveTextContent('Sem custo');
+    expect(screen.queryByText('Sem fatura durante a cortesia')).toBeNull();
   });
 });

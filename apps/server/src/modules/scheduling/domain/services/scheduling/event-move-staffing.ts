@@ -12,6 +12,9 @@ export function findMoveClashes({
 }: FindMoveClashesInput): MoveClash[] {
   const clashes: MoveClash[] = [];
   for (const assignment of scopeAssignments) {
+    const { volunteerId, volunteerName } = assignment;
+    // A place whose Person deleted their account books nobody.
+    if (volunteerId === null || volunteerName === null) continue;
     const proposed = {
       start: addMilliseconds({
         instant: assignment.shiftStart,
@@ -24,7 +27,7 @@ export function findMoveClashes({
     };
     const clashing = candidates.some(
       (candidate) =>
-        candidate.volunteerId === assignment.volunteerId &&
+        candidate.volunteerId === volunteerId &&
         overlaps({
           left: proposed,
           right: { start: candidate.shiftStart, end: candidate.shiftEnd },
@@ -35,8 +38,6 @@ export function findMoveClashes({
       assignmentId,
       eventTimeBlockId,
       shiftId,
-      volunteerId,
-      volunteerName,
       ministryId,
       ministryName,
     } = assignment;

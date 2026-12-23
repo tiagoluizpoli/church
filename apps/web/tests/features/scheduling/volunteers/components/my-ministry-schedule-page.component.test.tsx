@@ -149,6 +149,53 @@ describe.each([
     });
   });
 
+  it('reads a place whose Person deleted their account as Conta excluída, filled', async () => {
+    const [event] = SCHEDULE.events;
+    const [alice, open] = event.rows;
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        { ...event, rows: [{ ...alice, volunteerDisplayName: null }, open] },
+      ],
+    });
+    renderPage();
+
+    const name = await screen.findByText(m.person_deleted_account());
+    expect(name.closest('li')).toHaveTextContent(
+      `Teacher ${m.person_deleted_account()}`,
+    );
+    expect(name).toHaveClass('text-muted-foreground');
+    expect(name.closest('a')).toBeNull();
+    expect(screen.queryByText('Alice T.')).toBeNull();
+    // Still filled: the one open place is Kids Room's, as before.
+    expect(screen.getAllByText(m.assignment_roster_open_one())).toHaveLength(1);
+  });
+
+  it('does not call an Event unstaffed when deleted accounts fill its places', async () => {
+    const [event] = SCHEDULE.events;
+    api.getMinistrySchedule.mockResolvedValue({
+      ...SCHEDULE,
+      events: [
+        {
+          ...event,
+          rows: event.rows.map((row) => ({
+            ...row,
+            volunteerDisplayName: null,
+          })),
+        },
+      ],
+    });
+    renderPage();
+
+    expect(await screen.findAllByText(m.person_deleted_account())).toHaveLength(
+      2,
+    );
+    expect(
+      screen.queryByText(m.my_schedule_ministry_unstaffed(), { exact: false }),
+    ).toBeNull();
+    expect(screen.queryByText(m.assignment_roster_open_one())).toBeNull();
+  });
+
   it("shows an unlabelled Shift's time in the Church Timezone", async () => {
     const [event] = SCHEDULE.events;
     api.getMinistrySchedule.mockResolvedValue({

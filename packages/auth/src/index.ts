@@ -76,7 +76,24 @@ export function createAuth({
     roles: organizationRoles,
     schema: {
       member: { fields: { role: 'betterAuthRole' } },
-      invitation: { fields: { role: 'betterAuthRole' } },
+      invitation: {
+        fields: { role: 'betterAuthRole' },
+        additionalFields: {
+          // The plugin declares `inviterId` required, but `inviter_id` is
+          // nullable: it empties once the sender deletes their account and
+          // the invitation stays valid (spec #1545). An additional field of
+          // the same name replaces the built-in one. `input: false` makes the
+          // invite body's validation drop it at runtime (its type still lists
+          // it), so the plugin still writes the session user as the inviter
+          // of every invitation it creates. Types still read it as a string.
+          inviterId: {
+            type: 'string',
+            required: false,
+            input: false,
+            references: { model: 'user', field: 'id', onDelete: 'restrict' },
+          },
+        },
+      },
     },
     creatorRole: organizationCreatorRole,
     // Churches are provisioned by the Platform Operator, never over HTTP,

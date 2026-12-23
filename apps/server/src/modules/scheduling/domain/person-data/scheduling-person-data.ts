@@ -20,7 +20,10 @@ export const SCHEDULING_PERSON_DATA: PersonDataDeclaration = {
     {
       table: 'assignment_audit',
       mark: 'log',
-      columns: { log: ['actor_id'], stays: ['reason', 'correlation_id'] },
+      columns: {
+        log: ['actor_id', 'actor_name'],
+        stays: ['reason', 'correlation_id'],
+      },
     },
     // Who applied a proposal, and that person's Volunteer IDs in its JSON.
     {

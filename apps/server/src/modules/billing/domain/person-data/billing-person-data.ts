@@ -4,11 +4,13 @@ import type { PersonDataDeclaration } from '@/modules/core/domain/person-data/pe
  * Billing's tables: platform data and Church facts. A Terms acceptance keeps
  * its version and time when the User who accepted is deleted, as the Church's
  * proof (ADR-0027). The Billing Profile holds a payer's name and document,
- * maybe a CPF that is no User's, and links to no User or Person: nobody's
- * account deletion reaches it, and it goes with its Church (spec #1551).
+ * maybe a User's own CPF (a treasurer paying as themselves), but links to no
+ * User or Person: an account deletion does not reach it, and it goes with its
+ * Church (spec #1551).
  * The fake payment provider's tables hold no payer name or document and link
  * to no Person (spec #1551 section 5). A Bill snapshots its payer the same
- * way: no link to a User or Person, open for #1545 (spec #1551 section 3).
+ * way, maybe a User paying under their own CPF, with no link to a User or
+ * Person, so an account deletion does not reach it (spec #1551 section 3).
  * The provider customer, charge, payment hint, clean-up and Pix Automático
  * authorization rows hold only provider references and event types, never a
  * name, a document or a webhook's payload, and link to no Person (spec #1551
@@ -20,7 +22,7 @@ export const BILLING_PERSON_DATA: PersonDataDeclaration = {
     {
       table: 'billing_profile',
       mark: 'stays',
-      // A payer's name and CPF or CNPJ, no User's: no link to a Person.
+      // A payer's name and CPF or CNPJ, maybe a User's own: no link to a Person.
       columns: { stays: ['legal_name', 'document', 'email'] },
     },
     { table: 'fake_provider_authorization', mark: 'stays' },
@@ -40,7 +42,7 @@ export const BILLING_PERSON_DATA: PersonDataDeclaration = {
     {
       table: 'bill',
       mark: 'stays',
-      // The payer snapshot: a name and CPF or CNPJ that is no User's. The Bill
+      // The payer snapshot: a name and CPF or CNPJ, maybe a User's own. The Bill
       // outlives its Church (Q24), hidden, for our books until the accountant's
       // period ends; deleting it after that is not B3's (#1545).
       columns: {

@@ -250,7 +250,7 @@ interface Row {
   canResend: boolean;
   canRevoke: boolean;
   closure?: {
-    actor?: { id: string; name: string };
+    actor?: { id: string | null; name: string | null };
     at?: string;
     reason?: string;
   };
@@ -1388,6 +1388,71 @@ describe('GET /api/v1/invitations — filters and history', () => {
     ).toBeUndefined();
   });
 
+  it('keeps offers whose sender deleted their account, unnamed, with the same order and counts', async () => {
+    signIn('admin');
+    const before = await list('?status=pending,expired,closed');
+    const [revoked] = await db
+      .select({ id: ministryInvitation.id })
+      .from(ministryInvitation)
+      .where(eq(ministryInvitation.status, 'canceled'));
+    const gone = [revoked?.id, 'ci-fresh'];
+
+    await db
+      .update(ministryInvitation)
+      .set({ inviterId: null })
+      .where(eq(ministryInvitation.id, revoked?.id as string));
+    await db
+      .update(churchInvitation)
+      .set({ inviterId: null })
+      .where(eq(churchInvitation.id, 'ci-fresh'));
+    const after = await list('?status=pending,expired,closed');
+
+    expect(before.items).toHaveLength(8);
+    expect(after.body).toEqual({
+      ...before.body,
+      items: before.body.items.map((row: Row) =>
+        gone.includes(row.id)
+          ? { ...row, invitedBy: { id: null, name: null } }
+          : row,
+      ),
+    });
+  });
+
+  it('names nobody for an audited closer who deleted their account', async () => {
+    const [declined] = await db
+      .select({ id: ministryInvitation.id })
+      .from(ministryInvitation)
+      .where(eq(ministryInvitation.status, 'rejected'));
+    const offerId = declined?.id as string;
+    await db.insert(identityAudit).values({
+      churchId: CHURCH_A,
+      ministryInvitationId: offerId,
+      actorId: fx.userIds.volunteer,
+      action: 'decline',
+      correlationId: 'c1',
+      timestamp: T('2026-10-03T01:00:00.000Z'),
+    });
+    signIn('admin');
+    const before = (await list('?status=closed')).items;
+
+    await db
+      .update(identityAudit)
+      .set({ actorId: null })
+      .where(eq(identityAudit.ministryInvitationId, offerId));
+    const after = (await list('?status=closed')).items;
+
+    expect(after).toEqual(
+      before.map((row) =>
+        row.id === offerId
+          ? {
+              ...row,
+              closure: { ...row.closure, actor: { id: null, name: null } },
+            }
+          : row,
+      ),
+    );
+  });
+
   it('shows who revoked, when and why, for Ministry rows, canceled admin parents and archived Ministries', async () => {
     const at = T('2026-10-20T00:00:00.000Z');
     await churchOffer({
@@ -1556,6 +1621,20 @@ describe('GET /api/v1/invitations/:kind/:id — one invitation', () => {
       canResend: true,
       canRevoke: true,
     });
+  });
+
+  it('reads an offer whose sender deleted their account, unnamed', async () => {
+    signIn('admin');
+    const before = (await read('ministry', paired)).body;
+
+    await db
+      .update(ministryInvitation)
+      .set({ inviterId: null })
+      .where(eq(ministryInvitation.id, paired));
+    const { res, body } = await read('ministry', paired);
+
+    expect(res.statusCode).toBe(200);
+    expect(body).toEqual({ ...before, invitedBy: { id: null, name: null } });
   });
 
   it('shows a leader none of the Church-wide facts', async () => {

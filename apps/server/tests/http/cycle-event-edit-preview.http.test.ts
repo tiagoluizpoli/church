@@ -1218,7 +1218,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
       .from(assignment)
       .where(eq(assignment.shiftId, media.shift.id))
       .then((rows) => rows.filter(({ volunteerId }) => volunteerId !== ana.id));
-    if (!bia) throw new Error('Bia is not on Media');
+    if (!bia?.volunteerId) throw new Error('Bia is not on Media');
     const body = currentBody(sunday);
     // Media 10–12 → 10–14: Ana (13–14 elsewhere) clashes; Bia (14–15) touches.
     const edit: EditBody = {

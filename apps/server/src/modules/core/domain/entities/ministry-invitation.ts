@@ -25,7 +25,8 @@ export interface MinistryInvitationProps {
   churchInvitationId?: string;
   ministryAccessLevel: MinistryAccessLevel;
   status: MinistryInvitationStatus;
-  inviterId: UserId;
+  /** Null once the sender deleted their account (spec #1545); it stays valid. */
+  inviterId: UserId | null;
   expiresAt: Instant;
   /** Roles the invitee is invited to fill. Never authorization — a qualification. */
   roleIds: RoleId[];
@@ -86,7 +87,7 @@ export class MinistryInvitation extends Entity<
     return this._props.status;
   }
 
-  get inviterId(): UserId {
+  get inviterId(): UserId | null {
     return this._props.inviterId;
   }
 

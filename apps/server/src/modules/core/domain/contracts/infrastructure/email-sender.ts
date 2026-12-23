@@ -12,6 +12,7 @@ import type {
   OwnershipTransferEmailFacts,
   TransferDigestDeliveryFacts,
 } from '../../notification-kinds';
+import type { NamedPerson } from '../../services/notifications/named-people.types';
 import type {
   ModuleEmailTemplates,
   PlatformBranding,
@@ -41,7 +42,8 @@ export interface ChainedInvitationEmail {
   ministryName: string;
   ministryAccessLevel: MinistryAccessLevel;
   roleNames: string[];
-  inviterName: string;
+  /** Null once the sender deleted their account (spec #1545). */
+  inviterName: string | null;
   expiresAt: Instant;
   /** The Church Timezone `expiresAt` is read in. */
   churchTimezone: string;
@@ -60,7 +62,8 @@ export interface MinistryInvitationEmail {
   /** The Main Address's "bairro, city/UF", frozen when queued; absent without an address. */
   churchLocality?: string;
   recipientFirstName: string;
-  inviterName: string;
+  /** Null once the sender deleted their account (spec #1545). */
+  inviterName: string | null;
   ministryName: string;
   ministryAccessLevel: MinistryAccessLevel;
   roleNames: string[];
@@ -106,12 +109,24 @@ export interface PasswordResetEmail {
   linkLifetime: EmailDuration;
 }
 
+/**
+ * The last email of an Account deletion, sent directly after the commit as
+ * the password reset is, so the address is stored nowhere (spec #1545).
+ */
+export interface AccountDeletedEmail {
+  kind: 'auth.account-deleted';
+  to: string;
+  /** Where a person writes about their data. */
+  privacyEmail: string;
+}
+
 /** A pending Ministry half retained by an admin Church offer, as its T1 names it. */
 export interface ChurchOfferMinistryFacts {
   ministryName: string;
   ministryAccessLevel: MinistryAccessLevel;
   roleNames: string[];
-  inviterName: string;
+  /** Null once the sender deleted their account (spec #1545). */
+  inviterName: string | null;
 }
 
 /** T1 for an admin Church offer; an upgraded pair also lists its pending Ministry halves. */
@@ -271,6 +286,7 @@ export type CoreEmailPayload =
   | MinistryInvitationEmail
   | VerificationCodeEmail
   | PasswordResetEmail
+  | AccountDeletedEmail
   | ChurchBootstrapInvitationEmail
   | TransferMinistryDigestEmail
   | TransferLeaderlessMinistryEmail
@@ -290,6 +306,11 @@ export interface PreparedEmail extends DeliverableEmail {
   payload: EmailPayload;
   locale: EmailLocale;
   request: EmailRequest;
+  /**
+   * Who the email names and where, known only once prepared: written to the
+   * message's record, never stored with the email (spec #1545, section 8).
+   */
+  namedPeople?: NamedPerson[];
 }
 
 export interface PrepareEmailInput {

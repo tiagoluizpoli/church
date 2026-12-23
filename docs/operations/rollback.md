@@ -61,6 +61,16 @@ on the database with the target's `packages/db/src/migrations/meta/_journal.json
 Migrations before this ticket carry no marker, so rolling back across one of
 them is refused. No environment had been deployed when that rule was added.
 
+**Account deletion (spec #1545) cannot be rolled back.** Its migration
+`0128_fair_mandrill` declares `-- rollback-incompatible:`, so the command
+refuses every target older than the release that brought it. Once a deletion
+has run, the database holds Assignments with no Volunteer and invitations and
+audits with no inviter or actor, which the previous application cannot read:
+its API requires a Volunteer ID and its schedule export counts the emptied
+places as open. Fix forward instead. Restoring a database backup from before
+that release is the only way back, and it brings back every account deleted
+since ([account-deletion.md](account-deletion.md#after-a-restore)).
+
 ## Running it
 
 GitHub → Actions → **Roll Back** → Run workflow, choosing the environment and

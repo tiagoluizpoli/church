@@ -8,6 +8,7 @@ import {
   CONNECTED_IDENTITY_QUERY,
   type ConnectedEnvironment,
 } from './connected-environment';
+import { deleteAccountCommand } from './delete-account';
 import {
   ensurePlatformOperator,
   PLATFORM_OPERATOR_EMAIL,
@@ -34,6 +35,7 @@ import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/inf
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
 import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
+import type { OperatorAccountDeletion } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 
 const OPERATOR_ENVIRONMENTS = ['development', 'staging', 'production'] as const;
@@ -47,6 +49,7 @@ const USAGE = [
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant>',
   `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}>`,
   '  operator register-payment-webhook --environment <env> --base-url <https server address> --alert-email <email>',
+  '  operator delete-account --environment <env> (--email <email> | --user-id <id>) [--confirm <User ID>] [--delete-churches <id>[,<id>]]',
 ].join('\n');
 
 export interface RunOperatorCommandInput {
@@ -60,6 +63,8 @@ export interface RunOperatorCommandInput {
   paymentProvider?: OperatorPaymentProvider;
   /** Set only when BILLING_PROVIDER=asaas; unset refuses register-payment-webhook. */
   asaas?: OperatorAsaas;
+  /** delete-account: the server's own Account deletion. Absent, that command refuses. */
+  accountDeletion?: OperatorAccountDeletion;
 }
 
 export type OperatorPaymentProvider =
@@ -144,6 +149,7 @@ export async function runOperatorCommand({
   billing,
   paymentProvider,
   asaas,
+  accountDeletion,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
   const [command, ...rest] = argv;
   const flags = parseFlags({ argv: rest });
@@ -255,6 +261,25 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'delete-account') {
+    const [requested] = requireFlags({ flags, names: ['environment'] });
+    assertTarget({ requested: requested as string, connected });
+    if (!accountDeletion) {
+      throw new Error(
+        "delete-account needs the server's Account deletion wired in.",
+      );
+    }
+    await deleteAccountCommand({
+      db,
+      accountDeletion,
+      email: flags.get('email'),
+      userId: flags.get('user-id'),
+      confirm: flags.get('confirm'),
+      deleteChurches: flags.get('delete-churches'),
+    });
+    return undefined;
+  }
+
   throw new Error(`Unknown command "${command ?? ''}".\n${USAGE}`);
 }
 
@@ -336,6 +361,17 @@ if (import.meta.main) {
           }
         : undefined;
   }
+  // delete-account runs the server's own deletion, wired as the server wires
+  // it. Only for that command, so no other one depends on the server's wiring.
+  const [command] = process.argv.slice(2);
+  let operatorAccountDeletion: OperatorAccountDeletion | undefined;
+  if (command === 'delete-account') {
+    const { createCompositionRoot } = await import(
+      '@/main/di/composition-root'
+    );
+    const root = createCompositionRoot({ db, objectStorage });
+    operatorAccountDeletion = root.operatorAccountDeletion;
+  }
   db.execute<{ database: string; role: string }>(
     sql.raw(CONNECTED_IDENTITY_QUERY),
   )
@@ -344,6 +380,7 @@ if (import.meta.main) {
         db,
         argv,
         billing,
+        accountDeletion: operatorAccountDeletion,
         connected: {
           environment: env.CHURCH_ENVIRONMENT,
           database: identity?.database ?? '',

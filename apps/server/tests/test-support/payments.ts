@@ -3,6 +3,7 @@ import { bill, charge, paymentHint, paymentHistory } from '@church/db';
 import { asc, eq } from 'drizzle-orm';
 import { buildFakePaymentProvider } from '@/main/di/billing-provider';
 import { buildBillingPayments } from '@/main/di/build-billing-payments';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
@@ -212,6 +213,7 @@ export function buildPayments({
       outboxRepository: new DrizzleOutboxRepository({ db }),
       churchIdentity: nullChurchIdentity,
       schemas: billingNotificationRequestDataSchemas,
+      namedFields: notificationNamedFields,
     }),
     logError,
   });

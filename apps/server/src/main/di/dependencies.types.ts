@@ -23,11 +23,14 @@ import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contracts/infrastructure/provider-clean-up.repository';
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
+import type { IAccountDeletionManager } from '@/modules/core/domain/contracts/application/account-deletion-manager';
+import type { IAccountDeletionShare } from '@/modules/core/domain/contracts/application/account-deletion-share';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contracts/application/active-church-selection-manager';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { IChurchAccessManager } from '@/modules/core/domain/contracts/application/church-access-manager';
+import type { IChurchDeletionBilling } from '@/modules/core/domain/contracts/application/church-deletion-billing';
 import type { IChurchModuleManager } from '@/modules/core/domain/contracts/application/church-module-manager';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IChurchSettingsManager } from '@/modules/core/domain/contracts/application/church-settings-manager';
@@ -54,6 +57,7 @@ import type { ISetupProgressManager } from '@/modules/core/domain/contracts/appl
 import type { IUndoWindows } from '@/modules/core/domain/contracts/application/undo-window';
 import type { IVolunteerHomeManager } from '@/modules/core/domain/contracts/application/volunteer-home-manager';
 import type { IVolunteerTransferManager } from '@/modules/core/domain/contracts/application/volunteer-transfer-manager';
+import type { AccountDeletionRepository } from '@/modules/core/domain/contracts/infrastructure/account-deletion.repository';
 import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
 import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
 import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
@@ -74,6 +78,7 @@ import type { MinistryRepository } from '@/modules/core/domain/contracts/infrast
 import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
 import type { MinistryMembersRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-members.repository';
 import type { MinistryMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-membership.repository';
+import type { NamedMessageRepository } from '@/modules/core/domain/contracts/infrastructure/named-message.repository';
 import type { NotificationRepository } from '@/modules/core/domain/contracts/infrastructure/notification.repository';
 import type { OutboxRepository } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
 import type { OwnershipTransferRepository } from '@/modules/core/domain/contracts/infrastructure/ownership-transfer.repository';
@@ -120,6 +125,7 @@ import type { MembershipSchedulingRepository } from '@/modules/scheduling/domain
 import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
 import type { MinistrySchedulingSettingsRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { ScheduleExportRepository } from '@/modules/scheduling/domain/contracts/infrastructure/schedule-export.repository';
+import type { SchedulingAccountDeletionRepository } from '@/modules/scheduling/domain/contracts/infrastructure/scheduling-account-deletion.repository';
 import type { SchedulingMinistryRepository } from '@/modules/scheduling/domain/contracts/infrastructure/scheduling-ministry.repository';
 import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
@@ -183,6 +189,9 @@ export interface CompositionRootDependencies {
   platformSettingsRepository: PlatformSettingsRepository;
   ministryMembershipRepository: MinistryMembershipRepository;
   membershipSchedulingRepository: MembershipSchedulingRepository;
+  accountDeletionRepository: AccountDeletionRepository;
+  namedMessageRepository: NamedMessageRepository;
+  schedulingAccountDeletionRepository: SchedulingAccountDeletionRepository;
   schedulingMinistryRepository: SchedulingMinistryRepository;
   priceTableRepository: PriceTableRepository;
   moduleTrialRepository: ModuleTrialRepository;
@@ -237,6 +246,11 @@ export interface CompositionRootDependencies {
   invitationVerificationCodeManager: IInvitationVerificationCodeManager;
   redemptionManager: IRedemptionManager;
   volunteerTransferManager: IVolunteerTransferManager;
+  /** Every Module's share of an Account deletion, then the Supporting Modules', then Core's. */
+  accountDeletionShares: IAccountDeletionShare[];
+  accountDeletionManager: IAccountDeletionManager;
+  /** Billing's step in a whole Church's deletion (#1545 W8), in its transaction. */
+  churchDeletionBilling: IChurchDeletionBilling;
   outboxDrainer: IOutboxDrainer;
   elapsedCycleResolver: IElapsedCycleResolver;
   /** The shared undo window (UI: Desfazer) every undoable action holds its

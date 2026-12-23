@@ -1,3 +1,0 @@
--- rollback-compatible: it only widens the authorization state check by revoked, which the previous application never writes and reads as one more ended, not live, authorization.
-ALTER TABLE "pix_automatic_authorization" DROP CONSTRAINT "pix_automatic_authorization_state_check";--> statement-breakpoint
-ALTER TABLE "pix_automatic_authorization" ADD CONSTRAINT "pix_automatic_authorization_state_check" CHECK ("pix_automatic_authorization"."state" in ('pending', 'active', 'cancelled', 'expired', 'refused', 'revoked'));

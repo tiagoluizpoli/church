@@ -22,6 +22,7 @@ import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
 import type { MinistryInvitation } from '@/modules/core/domain/entities/ministry-invitation';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
 import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
@@ -104,6 +105,7 @@ function createHarness(): RedemptionHarness {
   return {
     verificationCodeManager,
     redemptionManager: new DbRedemptionManager({
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
       churchRepository,
       identityGateway: unusedIdentityGateway,
       invitationRepository: ministryInvitationRepository,

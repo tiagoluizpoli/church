@@ -1,4 +1,4 @@
-import { assignment, ministryParticipation } from '@church/db';
+import { assignment, ministryParticipation, swapRequest } from '@church/db';
 import { resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -308,6 +308,30 @@ describe('Read one swap request', () => {
       resolvedAt: expect.any(String),
       reply: 'Boa viagem',
       placedMessage: 'Obrigada por cobrir',
+    });
+  });
+
+  it('covered by and resolved by People who deleted their accounts: both unnamed', async () => {
+    const graph = await seedGraph();
+    asAna(graph);
+    await act(graph, 'cover', {
+      replacementVolunteerId: graph.joao.volunteer.id,
+      reply: 'Boa viagem',
+      placedMessage: 'Obrigada por cobrir',
+    });
+    const before = (await read(graph.ministryId, graph.requestId)).json();
+
+    await db
+      .update(swapRequest)
+      .set({ closedBy: null, replacementVolunteerId: null })
+      .where(eq(swapRequest.id, graph.requestId));
+    const response = await read(graph.ministryId, graph.requestId);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toEqual({
+      ...before,
+      coveredBy: null,
+      resolvedBy: null,
     });
   });
 

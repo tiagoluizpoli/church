@@ -25,6 +25,7 @@ import type {
   FindVolunteerTransferInput,
   GetTransferDigestDetailsInput,
   GetTransferImpactInput,
+  ListDeletionDigestsInput,
   TransferDigest,
   TransferDigestDetails,
   TransferImpact,
@@ -448,6 +449,58 @@ export class DrizzleVolunteerTransferRepository
     return existing ? toResult(existing) : null;
   }
 
+  async listDeletionDigests({
+    churchId,
+    userId,
+    reopenedMinistryIds,
+    tx,
+  }: ListDeletionDigestsInput): Promise<TransferDigest[]> {
+    const db = getClient({ db: this.db, tx });
+    // list-order: a set of ids; order unused
+    const memberOf = await db
+      .select({ id: ministryMembership.ministryId })
+      .from(ministryMembership)
+      .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
+      .where(
+        and(
+          eq(volunteer.userId, userId),
+          eq(ministryMembership.churchId, churchId),
+        ),
+      );
+    const reopened = new Set<string>(reopenedMinistryIds);
+    const digests: TransferDigest[] = [];
+    for (const ministryId of new Set([
+      ...reopened,
+      ...memberOf.map(({ id }) => id),
+    ])) {
+      const leaders = await listActiveLeaderUserIds({
+        db,
+        churchId,
+        ministryId,
+      });
+      const led = leaders.includes(userId);
+      const leaderUserIds = leaders.filter((id) => id !== userId);
+      // As a transfer escalates: only when they themselves were its last leader.
+      if (led && leaderUserIds.length === 0) {
+        digests.push({
+          kind: 'transfer_leaderless_ministry',
+          ministryId: MinistryId.from(ministryId),
+          recipientUserIds: (
+            await listChurchAdminUserIds({ db, churchId })
+          ).filter((id) => id !== userId),
+        });
+      } else if (reopened.has(ministryId)) {
+        // Unlike a transfer, nobody is told of a Ministry where nothing reopened.
+        digests.push({
+          kind: 'transfer_ministry_digest',
+          ministryId: MinistryId.from(ministryId),
+          recipientUserIds: leaderUserIds,
+        });
+      }
+    }
+    return digests;
+  }
+
   async getDigestDetails({
     churchId,
     ministryId,
@@ -472,23 +525,21 @@ export class DrizzleVolunteerTransferRepository
       );
     }
 
-    // The retired source profile — never deleted, so still resolvable here.
-    // list-order: one volunteer by primary key
-    const [volunteerRow] = await db
-      .select({ name: user.name })
-      .from(volunteer)
-      .innerJoin(user, eq(user.id, volunteer.userId))
-      .where(
-        and(
-          eq(volunteer.id, volunteerId),
-          withChurchIsolation({ table: volunteer, churchId }),
-        ),
-      );
-    if (!volunteerRow) {
-      throw new NotFoundError(
-        `Volunteer not found for transfer digest: ${volunteerId}`,
-      );
-    }
+    // The retired source profile; gone, or never named, once its person
+    // deleted their account (spec #1545).
+    const [volunteerRow] = volunteerId
+      ? // list-order: one volunteer by primary key
+        await db
+          .select({ name: user.name })
+          .from(volunteer)
+          .innerJoin(user, eq(user.id, volunteer.userId))
+          .where(
+            and(
+              eq(volunteer.id, volunteerId),
+              withChurchIsolation({ table: volunteer, churchId }),
+            ),
+          )
+      : [];
 
     // list-order: one church by primary key
     const [churchRow] = await db
@@ -519,7 +570,7 @@ export class DrizzleVolunteerTransferRepository
       churchTimezone: churchRow.timezone,
       recipientName: recipientRow.name,
       ministryName: ministryRow.name,
-      volunteerName: volunteerRow.name,
+      volunteerName: volunteerRow?.name ?? null,
     };
   }
 }

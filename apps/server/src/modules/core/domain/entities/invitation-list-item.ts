@@ -26,6 +26,12 @@ export interface InvitationListNamedRef {
   name: string;
 }
 
+/** A person named on a list row: both null once they deleted their account (spec #1545). */
+export interface InvitationListPersonRef {
+  id: string | null;
+  name: string | null;
+}
+
 export interface InvitationListRole {
   id: string;
   name: string;
@@ -74,7 +80,7 @@ export interface InvitationListFilters {
 
 /** Facts about how a closed offer ended; every field is present only when actually recorded. */
 export interface InvitationClosure {
-  actor?: InvitationListNamedRef;
+  actor?: InvitationListPersonRef;
   at?: Date;
   /** A revocation's `manual`, `ministry-archived` or `replaced-by-direct-add`, or a decline's audit reason. */
   reason?: string;
@@ -99,7 +105,7 @@ export interface InvitationListItem {
   churchAccessLevel?: 'admin';
   ministryAccessLevel?: MinistryAccessLevel;
   roles: InvitationListRole[];
-  invitedBy: InvitationListNamedRef;
+  invitedBy: InvitationListPersonRef;
   createdAt: Date;
   expiresAt: Date;
   status: 'pending' | 'accepted' | 'rejected' | 'canceled';

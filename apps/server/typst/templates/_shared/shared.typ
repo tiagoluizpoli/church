@@ -135,7 +135,7 @@
   stack(spacing: name-gap, ..people.map(p => grid(
     columns: (8pt, 1fr),
     text(weight: "bold", fill: pri, "•"),
-    if p.name == none { text(fill: mfg, t.emptySpot) } else { text(weight: "bold", p.name) },
+    if p.at("deletedAccount", default: false) == true { text(fill: mfg, t.deletedAccount) } else if p.name == none { text(fill: mfg, t.emptySpot) } else { text(weight: "bold", p.name) },
   )))
 }
 #let names-or-dash(ps) = if ps.len() == 0 { text(fill: mfg, "—") } else { names(ps) }

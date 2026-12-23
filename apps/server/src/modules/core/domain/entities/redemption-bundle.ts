@@ -12,7 +12,8 @@ export interface RedemptionBundleMinistry {
   ministryAccessLevel: MinistryAccessLevel;
   roleIds: RoleId[];
   roleNames: string[];
-  inviterName: string;
+  /** Null once the sender deleted their account (spec #1545). */
+  inviterName: string | null;
   expiresAt: Date;
 }
 

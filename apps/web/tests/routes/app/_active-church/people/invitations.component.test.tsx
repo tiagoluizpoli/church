@@ -309,6 +309,34 @@ describe('Invitations page', () => {
       ),
     );
   });
+  it('names an addressee who deleted their account as Conta excluída, on the card, the row and its actions', async () => {
+    listInvitations.mockResolvedValue(
+      page([row({ email: '', status: 'canceled', displayStatus: 'closed' })]),
+    );
+    const deleted = m.person_deleted_account();
+
+    renderInvitations();
+
+    const [card] = await rows();
+    expect(within(card as HTMLElement).getByText(deleted)).toHaveClass(
+      'text-muted-foreground',
+    );
+    expect(
+      within(card as HTMLElement).getByRole('link', {
+        name: m.invitations_view_label({ email: deleted }),
+      }),
+    ).toBeInTheDocument();
+    const main = desktopRow(deleted);
+    expect(within(main).getByText(deleted)).toHaveClass(
+      'text-muted-foreground',
+    );
+    expect(
+      within(main).getByRole('link', {
+        name: m.invitations_view_label({ email: deleted }),
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('shows one line per invitation on desktop, ending with the eye and the ⋯ menu', async () => {
     listInvitations.mockResolvedValue(
       page([row({ canResend: true, canRevoke: true })]),

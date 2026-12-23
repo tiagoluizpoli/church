@@ -216,6 +216,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
             actorId,
             ...facts.notice,
           },
+          named: { actor: actorId },
           hold: undoWindow,
         });
       }
@@ -605,6 +606,7 @@ export class DbMinistryMembershipManager implements IMinistryMembershipManager {
             actorId,
             ...(message ? { message } : {}),
           },
+          named: { actor: actorId },
         });
       }
       return {

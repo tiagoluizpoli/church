@@ -55,9 +55,13 @@ export function NextShiftTeam({
                   key={`${index}-${name}`}
                   className="rounded-md bg-(--card) ring-2 ring-card after:hidden"
                 >
-                  {photoUrl ? (
-                    <AvatarImage src={photoUrl} alt="" className="rounded-md" />
-                  ) : null}
+                  {/* Always mounted, so a photo that goes brings the
+                      initials back. */}
+                  <AvatarImage
+                    src={photoUrl ?? undefined}
+                    alt=""
+                    className="rounded-md"
+                  />
                   <AvatarFallback className="rounded-md bg-primary/12 font-semibold text-primary text-xs">
                     {formatVolunteerInitials({ volunteerName: name })}
                   </AvatarFallback>

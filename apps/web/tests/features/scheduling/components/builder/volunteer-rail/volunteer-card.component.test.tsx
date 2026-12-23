@@ -359,4 +359,23 @@ describe('VolunteerCard photo', () => {
     expect(within(card).getByText('BC')).toBeInTheDocument();
     expect(card.querySelector('img')).toBeNull();
   });
+
+  it('brings the initials back when the photo goes from a card on screen', async () => {
+    const cardWith = (photoUrl: string | null) => (
+      <VolunteerCard
+        volunteer={buildVolunteer({
+          volunteerName: 'Bruno Costa',
+          photoUrl,
+        })}
+      />
+    );
+    const { rerender } = renderWithProviders(cardWith(PHOTO));
+    const card = screen.getByTestId('volunteer-card');
+    await waitFor(() => expect(card.querySelector('img')).not.toBeNull());
+
+    rerender(cardWith(null));
+
+    expect(await within(card).findByText('BC')).toBeInTheDocument();
+    expect(card.querySelector('img')).toBeNull();
+  });
 });

@@ -212,6 +212,7 @@ export function buildManagers({
   const moduleSwitchBilling =
     overrides.moduleSwitchBilling ??
     new BillingModuleSwitch({
+      authorityManager,
       churchRepository,
       memberCountRepository,
       moduleTrialRepository,

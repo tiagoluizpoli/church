@@ -10,6 +10,7 @@ import type { MemberCountRepository } from '../domain/contracts/infrastructure/m
 import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
+import type { BillingPermissionQuestion } from '../domain/permissions/billing-access';
 import { memberCountMonthOf } from '../domain/services/pricing/member-count-month';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
@@ -17,6 +18,7 @@ import {
   chargeableFromOnTurnOn,
   trialDaysOf,
 } from '../domain/services/trial/trial-days';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
   AcceptTermsInput,
@@ -28,10 +30,12 @@ import type {
   FindTrialsInput,
   IModuleSwitchBilling,
   ListPrices,
+  MaySeeBillingInput,
   MayTurnOnAnswer,
   MayTurnOnInput,
   ModuleSwitchBillingInput,
   ModuleTrialView,
+  TurnOffAppliedInput,
 } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 
@@ -41,6 +45,7 @@ import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastru
  * it fails closed. Its first turn-on starts its Trial.
  */
 export class BillingModuleSwitch implements IModuleSwitchBilling {
+  private readonly authorityManager: IAuthorityManager<BillingPermissionQuestion>;
   private readonly churchRepository: ChurchRepository;
   private readonly memberCountRepository: MemberCountRepository;
   private readonly moduleTrialRepository: ModuleTrialRepository;
@@ -52,6 +57,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   private readonly trialDays: number;
 
   constructor({
+    authorityManager,
     churchRepository,
     memberCountRepository,
     moduleTrialRepository,
@@ -62,6 +68,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     billIssuer,
     config,
   }: BillingModuleSwitchDependencies) {
+    this.authorityManager = authorityManager;
     this.churchRepository = churchRepository;
     this.memberCountRepository = memberCountRepository;
     this.moduleTrialRepository = moduleTrialRepository;
@@ -252,14 +259,17 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   /**
    * The turn-off bell (spec #1550, section 8): the Owner and Finance are told
    * the monthly price the Church no longer pays; every other Owner or Admin
-   * who manages the Church is told it happened, without amounts.
+   * who manages the Church is told it happened, without amounts. An automatic
+   * one has its own bell (#1809), never this one.
    */
   async onTurnOffApplied({
     churchId,
     module,
+    kind,
     at,
     tx,
-  }: ModuleSwitchBillingInput): Promise<void> {
+  }: TurnOffAppliedInput): Promise<void> {
+    if (kind === 'automatic') return;
     const {
       modules: [price],
     } = await this.findListPrices({ churchId, modules: [module], at, tx });
@@ -294,5 +304,23 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
       to: managers.map((userId) => ({ userId, churchId })),
       data: { ...notice, audience: 'manager' },
     });
+  }
+
+  /** The Lock bells are #1809's; ticket #1805 only calls it. */
+  async onLockApplied(_input: ModuleSwitchBillingInput): Promise<void> {}
+
+  /** Those who hold `billing:bills.view`: the Owner and Finance. */
+  async maySeeBilling({
+    churchId,
+    actorId,
+    tx,
+  }: MaySeeBillingInput): Promise<boolean> {
+    const decision = await this.authorityManager.decidePermission({
+      churchId,
+      userId: actorId,
+      question: { permission: 'billing:bills.view', record: { churchId } },
+      tx,
+    });
+    return decision.allowed;
   }
 }

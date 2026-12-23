@@ -1,4 +1,5 @@
 import { appConfig } from '@church/app-config';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { SWITCHABLE_MODULES } from '@/main/di/switchable-modules';
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
 import { BillingAnnouncements } from '@/modules/billing/application/billing-announcements';
@@ -13,11 +14,16 @@ import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/r
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import type { ChurchIdentitySnapshotter } from '@/modules/core/domain/contracts/application/church-identity-snapshotter';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { SentryErrorReporter } from '@/modules/core/infrastructure/services/sentry-error-reporter';
+import { SchedulingMinistryReview } from '@/modules/scheduling/infrastructure/repositories/ministry-needs-review.sql';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 
@@ -68,6 +74,15 @@ export function buildOperatorBilling({
     termsRepository,
     billingAudienceRepository,
     listPrices: new BillingModuleSwitch({
+      authorityManager: new DbAuthorityManager({
+        actorRepository: new DrizzleAuthorityActorResolver({ db }),
+        scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
+        ministryRepository: new DrizzleMinistryRepository({
+          db,
+          reviewAnswers: [new SchedulingMinistryReview({ db })],
+        }),
+        permissionCatalog,
+      }),
       churchRepository,
       memberCountRepository,
       moduleTrialRepository,

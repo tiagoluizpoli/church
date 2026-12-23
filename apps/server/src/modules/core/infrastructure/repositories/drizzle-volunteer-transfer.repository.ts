@@ -527,9 +527,9 @@ export class DrizzleVolunteerTransferRepository
 
     // The retired source profile; gone, or never named, once its person
     // deleted their account (spec #1545).
-    // list-order: one volunteer by primary key
     const [volunteerRow] = volunteerId
-      ? await db
+      ? // list-order: one volunteer by primary key
+        await db
           .select({ name: user.name })
           .from(volunteer)
           .innerJoin(user, eq(user.id, volunteer.userId))

@@ -216,8 +216,9 @@ export interface ChargeRepository {
   /** A paid Bill goes back to unpaid, keeping when. */
   reopenBill(input: ReopenBillInput): Promise<void>;
   /**
-   * Forgives the Bill as waived only while it is unpaid and its payable
-   * charge is still `chargeId` (or still none): true when it did.
+   * Forgives the Bill as waived only while it is unpaid, no charge but
+   * `chargeId` is payable, and `chargeId` is still payable or cancelled (with
+   * none: no charge is payable): true when it did.
    */
   waiveBill(input: WaiveBillInput): Promise<boolean>;
   /**

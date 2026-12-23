@@ -97,7 +97,9 @@ export type WaiveOutcome =
   /** A new or replacement charge, a refund, or the Church deleted. */
   | { kind: 'changed-meanwhile' }
   /** The commit failed after the charge was cancelled at the provider. */
-  | { kind: 'not-waived-after-cancel'; cause: string };
+  | { kind: 'not-waived-after-cancel'; cause: string }
+  /** The commit failed on a Bill with no payable charge: nothing written. */
+  | { kind: 'not-waived'; cause: string };
 
 /**
  * The Platform Operator's Waiver of one whole unpaid Bill: the provider's
@@ -142,6 +144,13 @@ export interface CommitWaiverInput {
   church: Church;
   bill: ChurchBillSummary;
   payable: StoredCharge | null;
+}
+
+export interface AfterAlreadyPaidInput {
+  input: WaiveInput;
+  church: Church;
+  /** The charge the provider answered "already paid" for. */
+  payable: StoredCharge;
 }
 
 export interface LostWaiverRaceInput {

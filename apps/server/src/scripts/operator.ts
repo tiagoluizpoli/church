@@ -349,6 +349,9 @@ async function ensurePlatformOperatorExisting({
 
 if (import.meta.main) {
   const { env } = await import('@church/env/server');
+  const { flushErrorReports, initErrorReporting } = await import(
+    '@/modules/core/infrastructure/services/sentry-error-reporter'
+  );
   const db = createDb();
   const argv = process.argv.slice(2);
   const objectStorage = new S3ObjectStorage({
@@ -406,13 +409,26 @@ if (import.meta.main) {
           }
         : undefined;
   }
-  // Only waive needs the server's wiring; no other command builds it.
+  // Only waive needs the server's wiring; no other command builds it. A
+  // payment it applies may report an anomaly, so its reports are sent.
+  if (argv[0] === 'waive') {
+    initErrorReporting({
+      dsn: env.SENTRY_DSN,
+      enabled: env.ERROR_REPORTING_ENABLED,
+      environment: env.CHURCH_ENVIRONMENT,
+      revision: env.APP_REVISION,
+    });
+  }
   const waiver =
     argv[0] === 'waive'
       ? (await import('@/main/di/composition-root')).createCompositionRoot({
           db,
         }).billWaiver
       : undefined;
+  const exit = async (code: number) => {
+    await flushErrorReports();
+    process.exit(code);
+  };
   db.execute<{ database: string; role: string }>(
     sql.raw(CONNECTED_IDENTITY_QUERY),
   )
@@ -431,9 +447,9 @@ if (import.meta.main) {
         waiver,
       }),
     )
-    .then(() => process.exit(0))
+    .then(() => exit(0))
     .catch((error) => {
       console.error('❌', error instanceof Error ? error.message : error);
-      process.exit(1);
+      return exit(1);
     });
 }

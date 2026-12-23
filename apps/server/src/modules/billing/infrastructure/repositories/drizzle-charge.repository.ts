@@ -13,7 +13,9 @@ import {
   exists,
   gt,
   gte,
+  inArray,
   isNotNull,
+  ne,
   notExists,
   type SQL,
 } from 'drizzle-orm';
@@ -369,18 +371,27 @@ export class DrizzleChargeRepository implements ChargeRepository {
 
   async waiveBill({ billId, chargeId, tx }: WaiveBillInput): Promise<boolean> {
     const client = getClient({ db: this.db, tx });
-    const payable = (id?: string) =>
+    const charges = (...conditions: SQL[]) =>
       client
         .select({ id: charge.id })
         .from(charge)
-        .where(
-          and(
-            eq(charge.billId, bill.id),
-            eq(charge.state, 'payable'),
-            id ? eq(charge.id, id) : undefined,
+        .where(and(eq(charge.billId, bill.id), ...conditions));
+    const noOtherPayable = notExists(
+      charges(
+        eq(charge.state, 'payable'),
+        ...(chargeId ? [ne(charge.id, chargeId)] : []),
+      ),
+    );
+    // A cancel webhook may have marked it cancelled first; paid or refunded
+    // in the gap, it stops the Waiver.
+    const cancelledStillOpen = chargeId
+      ? exists(
+          charges(
+            eq(charge.id, chargeId),
+            inArray(charge.state, ['payable', 'cancelled']),
           ),
-        );
-    // At most one payable charge per Bill: "still it" or "still none".
+        )
+      : undefined;
     const rows = await client
       .update(bill)
       .set({ status: 'forgiven', forgivenReason: 'waived' })
@@ -388,7 +399,8 @@ export class DrizzleChargeRepository implements ChargeRepository {
         and(
           eq(bill.id, billId),
           eq(bill.status, 'unpaid'),
-          chargeId ? exists(payable(chargeId)) : notExists(payable()),
+          noOtherPayable,
+          cancelledStillOpen,
         ),
       )
       .returning({ id: bill.id });

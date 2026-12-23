@@ -1,5 +1,6 @@
 import { now, today } from '@lunalabs/time';
 import type {
+  AfterAlreadyPaidInput,
   AlreadyWaivedInput,
   BillWaiverDependencies,
   CommitWaiverInput,
@@ -66,26 +67,47 @@ export class BillWaiver implements IBillWaiver {
       } catch (error) {
         return { kind: 'provider-failed', cause: causeOf(error) };
       }
-      if (!cancelled) {
-        // Applied in its own transaction; a refund since leaves it unpaid.
-        const after = await billRepository.findChurchBillOfMonth({
-          churchId: church.id,
-          month: input.month,
-        });
-        return after?.status === 'paid'
-          ? { kind: 'already-paid' }
-          : { kind: 'changed-meanwhile' };
-      }
+      if (!cancelled) return this.afterAlreadyPaid({ input, church, payable });
     }
     try {
       return await this.commit({ input, church, bill, payable });
     } catch (error) {
       // Our charge row still says payable: running it again cancels again.
-      if (payable) {
-        return { kind: 'not-waived-after-cancel', cause: causeOf(error) };
-      }
-      throw error;
+      return payable
+        ? { kind: 'not-waived-after-cancel', cause: causeOf(error) }
+        : { kind: 'not-waived', cause: causeOf(error) };
     }
+  }
+
+  /** "Already paid": its payment was applied in its own transaction, so the Bill says what happened. */
+  private async afterAlreadyPaid({
+    input,
+    church,
+    payable,
+  }: AfterAlreadyPaidInput): Promise<WaiveOutcome> {
+    const { billRepository, chargeRepository, unitOfWork } = this.deps;
+    const after = await billRepository.findChurchBillOfMonth({
+      churchId: church.id,
+      month: input.month,
+    });
+    if (after?.status === 'paid') return { kind: 'already-paid' };
+    if (after?.status === 'forgiven') {
+      return unitOfWork.run((tx) =>
+        this.alreadyWaived({ billId: after.id, church, tx }),
+      );
+    }
+    // Nothing applied: the provider returned no charge to read back.
+    const still = await chargeRepository.findPayableCharge({
+      billId: payable.billId,
+    });
+    if (still?.id === payable.id) {
+      return {
+        kind: 'provider-failed',
+        cause: 'the provider answered "already paid" but returned no charge',
+      };
+    }
+    // Refunded since, or replaced: run it again on what the Bill is now.
+    return { kind: 'changed-meanwhile' };
   }
 
   private commit({
@@ -193,7 +215,7 @@ export class BillWaiver implements IBillWaiver {
     const at = await this.deps.operatorActions.findBillWaivedAt({ billId, tx });
     return {
       kind: 'already-waived',
-      on: at && today({ instant: at, timeZone: church.timezone }),
+      on: at ? today({ instant: at, timeZone: church.timezone }) : null,
     };
   }
 

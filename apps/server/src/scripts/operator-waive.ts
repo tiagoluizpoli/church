@@ -87,6 +87,10 @@ function answerOf({ outcome, month }: AnswerOfInput): string {
       throw new Error('Bill was paid meanwhile; not waived.');
     case 'changed-meanwhile':
       throw new Error('The Bill changed meanwhile. Run it again.');
+    case 'not-waived':
+      throw new Error(
+        `Not waived: the Bill is unchanged.\nCause: ${outcome.cause}`,
+      );
     case 'not-waived-after-cancel':
       throw new Error(
         `Not waived: the charge is cancelled at the provider, the Bill is unchanged. Run it again once the cause is fixed.\nCause: ${outcome.cause}`,

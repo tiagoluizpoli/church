@@ -3127,8 +3127,8 @@
   "billing_current_none": "There is no bill this month.",
   "billing_current_load_error": "The current bill couldn't be loaded.",
   "billing_current_loading": "Loading the current bill…",
-  "billing_bill_forgiven_below_minimum": "Nothing to pay: below the minimum charge.",
-  "billing_bill_forgiven_waived": "Nothing to pay on this bill.",
+  "billing_bill_forgiven_below_minimum": "Below the minimum we charge: this bill is not charged.",
+  "billing_bill_forgiven_waived": "This bill was waived.",
   "billing_bill_no_payer": "Add the billing details to pay.",
   "billing_standing_open": "Open",
   "billing_standing_overdue": "Overdue",
@@ -3254,5 +3254,6 @@
   "account_delete_blocked_platform_operator": "This is the platform operator's account. It can't be deleted here.",
   "account_delete_blocked_other": "Something in {churchName} stops the deletion for now.",
   "account_delete_blocked_other_platform": "Something stops the deletion for now.",
-  "account_deleted_notice": "Your account was deleted."
+  "account_deleted_notice": "Your account was deleted.",
+  "billing_profile_alert_open": "Open Billing"
 }

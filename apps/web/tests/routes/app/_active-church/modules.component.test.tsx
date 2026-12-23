@@ -1200,9 +1200,12 @@ describe('the missing billing details alert', () => {
     billingProfile = UNSAVED;
     open();
 
+    const alert = await screen.findByRole('status', { name: ALERT });
+    expect(alert).toHaveTextContent(m.billing_profile_alert_description());
+    // Módulos has no Dados de cobrança of its own: the alert links to Faturamento.
     expect(
-      await screen.findByRole('status', { name: ALERT }),
-    ).toHaveTextContent(m.billing_profile_alert_description());
+      within(alert).getByRole('link', { name: 'Abrir Faturamento' }),
+    ).toHaveAttribute('href', '/app/billing');
   });
 
   it('is not there for an Admin without bills, and nothing asks for the profile', async () => {

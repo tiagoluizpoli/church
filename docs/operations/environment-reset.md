@@ -77,7 +77,8 @@ environment's `DATABASE_URL`, `CHURCH_ENVIRONMENT` and `MAILPIT_API_URL`. Only
 `✔ <environment> (<database>) reset to <mode>.` with exit 0 means success.
 
 After `clean`, run `operator setup-identity` and then `operator
-provision-church` for each Church, as in the deployment README.
+provision-church --reason '<why>'` for each Church, as in the deployment
+README. A reset empties the Operator Action log too.
 
 ## The modules target
 

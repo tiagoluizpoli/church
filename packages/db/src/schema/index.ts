@@ -11,6 +11,7 @@ export * from './core/core';
 export * from './core/enums';
 export * from './core/event-templates';
 export * from './core/onboarding';
+export * from './core/operator-action';
 export * from './core/organization';
 export * from './core/todo';
 export * from './core/usually-serves';

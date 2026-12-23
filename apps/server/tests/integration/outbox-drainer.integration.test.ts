@@ -2185,6 +2185,7 @@ describe('Admin Church Invitation T1 (Spec 15, integration)', () => {
       churchSlug: `provisioned-${crypto.randomUUID().slice(0, 8)}`,
       adminEmail: 'first.admin@provisioned.test',
       operatorUserId: fixture.adminA,
+      reason: 'Test: provision a second Church',
       reportRedemptionPath: false,
     });
 

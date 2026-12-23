@@ -287,6 +287,16 @@ Owner rules: the backend owns ordering and filtering.
   (grouped by its keys, `DISTINCT` over its keys, a table with no `id`) names
   its unique key the same way.
 
+## Operator commands
+
+Every changing operator command (`src/scripts/operator.ts`) takes a required
+`--reason` and writes one Operator Action, through Core's
+`OperatorActionRepository`, in the transaction of its change (spec
+[#1554](https://github.com/tiagoluizpoli/church/issues/1554)): a record that
+can't be written undoes the change, and a change that fails or does nothing
+writes none. The record is append-only, its repository's insert is the only
+write (a guard test scans for any other), and it is never shown to a Church.
+
 ## Timed work
 
 Timed work (`@lunalabs/timed-work`, spec
@@ -349,7 +359,10 @@ Every new table needs its Account deletion marks (spec
 `supporting-modules-person-data.ts`), listed in `main/di/person-data.ts`. Test 1
 (`tests/integration/person-data-marks.integration.test.ts`) fails on a table,
 link to a Person, JSON column or text column beside such a link that nobody
-marks, and on a link marked `anonymise` or `log` that still cascades.
+marks, on a link marked `anonymise` or `log` that still cascades, and on a
+link marked `stays`. The one exception is `operator_action.operator_id`, the
+Platform Operator's User, which can't be deleted: it may be `stays` only while
+its link is on delete restrict (#1554).
 
 A hand edit is a last resort, for SQL drizzle cannot produce or run. Before
 making one, exhaust the drizzle path: split the change across releases, reorder

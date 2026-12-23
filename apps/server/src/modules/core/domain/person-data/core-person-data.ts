@@ -85,6 +85,15 @@ export const CORE_PERSON_DATA: PersonDataDeclaration = {
         stays: ['reason', 'correlation_id'],
       },
     },
+    // The Platform Operator's User can't be deleted (#1545); the reason's help
+    // forbids a person's data; the Church is a copy that outlives it (P3).
+    {
+      table: 'operator_action',
+      mark: 'stays',
+      columns: {
+        stays: ['operator_id', 'church_name', 'reason', 'before', 'after'],
+      },
+    },
     {
       table: 'security_log',
       mark: 'log',

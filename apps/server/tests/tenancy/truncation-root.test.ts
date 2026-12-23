@@ -64,8 +64,14 @@ import {
   volunteer,
   volunteerTransfer,
 } from '@church/db';
+import { parseInstant } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
+import {
+  asTxContext,
+  DrizzleTransactionContext,
+} from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 
 /**
@@ -633,6 +639,20 @@ async function seedEveryTenantedTable(): Promise<void> {
     confirmedAt: new Date('2026-06-07T09:00:00Z'),
     correlationId: 'truncation-root-volunteer-transfer',
   });
+
+  // Append-only: only its repository writes the table, even here.
+  await testDb.transaction((tx) =>
+    new DrizzleOperatorActionRepository().record({
+      at: parseInstant({ value: '2026-06-07T09:00:00.000Z' }),
+      operatorId: IDS.user,
+      church: { id: IDS.church, name: 'Truncation Root Church' },
+      kind: 'church_provisioned',
+      reason: 'Truncation root fixture',
+      before: {},
+      after: { churchId: IDS.church },
+      tx: asTxContext(new DrizzleTransactionContext({ tx })),
+    }),
+  );
 }
 
 describe('truncateAll roots at organization and user', () => {

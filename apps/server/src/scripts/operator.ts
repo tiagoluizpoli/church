@@ -26,12 +26,17 @@ import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositor
 const OPERATOR_ENVIRONMENTS = ['development', 'staging', 'production'] as const;
 type OperatorEnvironment = (typeof OPERATOR_ENVIRONMENTS)[number];
 
+const REASON_MAX_LENGTH = 500;
+
 const USAGE = [
   'Usage:',
   '  operator setup-identity --environment <env>',
-  '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>]',
-  '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant>',
-  '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant>',
+  '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>] --reason <why>',
+  '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant> --reason <why>',
+  '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant> --reason <why>',
+  '',
+  'Run setup-identity first: every other command refuses until it has run.',
+  `--reason: why, up to ${REASON_MAX_LENGTH} characters, kept for good. Never a name, CPF, CNPJ or contact.`,
 ].join('\n');
 
 export interface RunOperatorCommandInput {
@@ -72,6 +77,29 @@ function requireFlags({ flags, names }: RequireFlagsInput): string[] {
     );
   }
   return names.map((name) => flags.get(name) as string);
+}
+
+interface ReasonOfInput {
+  flags: Map<string, string>;
+}
+
+/**
+ * Every changing command's `--reason`: trimmed, not blank, at most 500
+ * characters. A value that is the next flag (`--reason --environment …`)
+ * counts as missing.
+ */
+function reasonOf({ flags }: ReasonOfInput): string {
+  const reason = flags.get('reason')?.trim() ?? '';
+  if (reason === '' || reason.startsWith('--')) {
+    throw new Error(`Missing required input: --reason\n${USAGE}`);
+  }
+  // Counted as the database counts: by character, not by UTF-16 unit.
+  if ([...reason].length > REASON_MAX_LENGTH) {
+    throw new Error(
+      `--reason must be at most ${REASON_MAX_LENGTH} characters.`,
+    );
+  }
+  return reason;
 }
 
 interface AssertTargetInput {
@@ -120,6 +148,7 @@ export async function runOperatorCommand({
       names: ['environment', 'name', 'admin-email'],
     }) as [string, string, string];
     const churchSlug = flags.get('slug');
+    const reason = reasonOf({ flags });
     assertTarget({ requested, connected });
 
     const operator = await ensurePlatformOperatorExisting({ db });
@@ -129,6 +158,7 @@ export async function runOperatorCommand({
       churchSlug,
       adminEmail,
       operatorUserId: operator.id,
+      reason,
       baseUrl: flags.get('base-url'),
     });
   }
@@ -138,13 +168,17 @@ export async function runOperatorCommand({
       flags,
       names: ['environment', 'module', 'range', 'reais', 'effective-from'],
     }) as [string, string, string, string, string];
+    const reason = reasonOf({ flags });
     assertTarget({ requested, connected });
+    const operator = await ensurePlatformOperatorExisting({ db });
     const told = await setPrice({
       billing,
       module,
       range,
       reais,
       effectiveFrom,
+      operatorId: operator.id,
+      reason,
     });
     console.log(
       `Price set: ${module}, Member Range ${range}, R$ ${reais} from ${effectiveFrom}. Churches told: ${told}.`,
@@ -157,8 +191,16 @@ export async function runOperatorCommand({
       flags,
       names: ['environment', 'version', 'effective-from'],
     }) as [string, string, string];
+    const reason = reasonOf({ flags });
     assertTarget({ requested, connected });
-    const told = await announceTerms({ billing, version, effectiveFrom });
+    const operator = await ensurePlatformOperatorExisting({ db });
+    const told = await announceTerms({
+      billing,
+      version,
+      effectiveFrom,
+      operatorId: operator.id,
+      reason,
+    });
     console.log(
       `Terms version ${version} announced, effective from ${effectiveFrom}. Churches told: ${told}.`,
     );
@@ -172,7 +214,7 @@ interface EnsurePlatformOperatorExistingInput {
   db: TenancyWriter;
 }
 
-/** Provisioning never creates the identity implicitly: setup is its own explicit step. */
+/** No changing command creates the identity implicitly: setup is its own explicit step. */
 async function ensurePlatformOperatorExisting({
   db,
 }: EnsurePlatformOperatorExistingInput): Promise<PlatformOperator> {

@@ -15,7 +15,7 @@ import { buildRepositories } from './build-repositories';
 import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
-import { RETENTION_SHARES } from './retention-shares';
+import { buildRetentionDeletionShares } from './retention-deletion-shares';
 import { buildServerConfig } from './server-config';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
@@ -102,6 +102,8 @@ export function createCompositionRoot(
     billRepository,
     churchAccessRepository,
     platformSettingsRepository,
+    cycleRepository,
+    schedulingRetentionRepository,
     unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
@@ -119,9 +121,13 @@ export function createCompositionRoot(
     new RetainOffModuleDataJob({
       churchModuleRepository,
       churchAccessRepository,
+      cycleRepository,
       platformSettingsRepository,
       billing: managers.moduleSwitchBilling,
-      shares: RETENTION_SHARES,
+      shares: buildRetentionDeletionShares({
+        schedulingRetentionRepository,
+        outboxRepository,
+      }),
       unitOfWork,
       policy: config.moduleRetention,
       logInfo: (message) => console.info(message),

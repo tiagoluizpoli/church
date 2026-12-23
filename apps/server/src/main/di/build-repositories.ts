@@ -64,6 +64,7 @@ import { DrizzleScheduleExportRepository } from '@/modules/scheduling/infrastruc
 import { DrizzleSchedulingAccountDeletionRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-account-deletion.repository';
 import { DrizzleSchedulingArchiveBlockers } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { DrizzleSchedulingMinistryRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-ministry.repository';
+import { DrizzleSchedulingRetentionRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-retention.repository';
 import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
 import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
 import { DrizzleUnavailableShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-unavailable-shift.repository';
@@ -255,6 +256,9 @@ export function buildRepositories({
   const schedulingAccountDeletionRepository =
     overrides.schedulingAccountDeletionRepository ??
     new DrizzleSchedulingAccountDeletionRepository({ db: database });
+  const schedulingRetentionRepository =
+    overrides.schedulingRetentionRepository ??
+    new DrizzleSchedulingRetentionRepository({ db: database });
   const schedulingMinistryRepository =
     overrides.schedulingMinistryRepository ??
     new DrizzleSchedulingMinistryRepository({ db: database });
@@ -322,6 +326,7 @@ export function buildRepositories({
     accountDeletionRepository,
     namedMessageRepository,
     schedulingAccountDeletionRepository,
+    schedulingRetentionRepository,
     schedulingMinistryRepository,
     priceTableRepository,
     moduleTrialRepository,

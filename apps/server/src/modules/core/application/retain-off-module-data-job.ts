@@ -1,8 +1,10 @@
-import { now } from '@lunalabs/time';
+import { now, today } from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
-import type { ModuleRetentionShare } from '../domain/contracts/application/module-retention-share';
+import type { IModuleRetentionDeletionShare } from '../domain/contracts/application/module-retention-share';
 import type { IModuleSwitchBilling } from '../domain/contracts/application/module-switch-billing';
 import type {
+  DeleteOneInput,
+  ModuleDataDeleted,
   RetainOffModuleDataJobDependencies,
   RetainOneInput,
   RetentionLog,
@@ -14,6 +16,7 @@ import type {
   ChurchModuleRepository,
   OffModuleRecord,
 } from '../domain/contracts/infrastructure/church-module.repository';
+import type { CycleRepository } from '../domain/contracts/infrastructure/cycle.repository';
 import type { PlatformSettingsRepository } from '../domain/contracts/infrastructure/platform-settings.repository';
 import { decideRetention } from '../domain/services/retention/retention-rule';
 import {
@@ -26,12 +29,12 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 
 /**
  * Counts each off Module's time off towards the deletion of its data (spec
- * #1555): it queues the two warnings when they are due, by the one rule, asked
- * again under the Church lock before any write. It deletes nothing: ticket 3
- * adds that step. A run reads every batch, because a warning due today must not
- * wait for later runs; only a due one writes. Each Church has its own
- * transaction; one that fails is passed over, and the run then fails with the
- * first error. Paused, it does nothing and says so once.
+ * #1555): it queues the two warnings when they are due, and on the day deletes
+ * the Module's data once, through its retention share, by the one rule, asked
+ * again under the locks before any write. A run reads every batch, because a
+ * warning due today must not wait for later runs; only a due one writes. Each
+ * Church has its own transaction; one that fails is passed over, and the run
+ * then fails with the first error. Paused, it does nothing and says so once.
  */
 export class RetainOffModuleDataJob implements TimedJob {
   readonly name = 'modules.retain-off-data';
@@ -41,20 +44,23 @@ export class RetainOffModuleDataJob implements TimedJob {
     ChurchAccessRepository,
     'lockChurch'
   >;
+  private readonly cycleRepository: Pick<CycleRepository, 'acquireChurchLock'>;
   private readonly platformSettingsRepository: Pick<
     PlatformSettingsRepository,
     'findModuleRetentionMonths' | 'findModuleRetentionPaused'
   >;
   private readonly billing: Pick<IModuleSwitchBilling, 'queueRetentionWarning'>;
-  private readonly shares: readonly ModuleRetentionShare[];
+  private readonly shares: readonly IModuleRetentionDeletionShare[];
   private readonly unitOfWork: UnitOfWork;
   private readonly batchSize: number;
+  private readonly lockWaitMs: number;
   private readonly logInfo: RetentionLog;
   private readonly logError: RetentionLog;
 
   constructor({
     churchModuleRepository,
     churchAccessRepository,
+    cycleRepository,
     platformSettingsRepository,
     billing,
     shares,
@@ -65,12 +71,14 @@ export class RetainOffModuleDataJob implements TimedJob {
   }: RetainOffModuleDataJobDependencies) {
     this.churchModuleRepository = churchModuleRepository;
     this.churchAccessRepository = churchAccessRepository;
+    this.cycleRepository = cycleRepository;
     this.platformSettingsRepository = platformSettingsRepository;
     this.billing = billing;
     this.shares = shares;
     this.unitOfWork = unitOfWork;
     this.intervalMs = policy.intervalMs;
     this.batchSize = policy.batchSize;
+    this.lockWaitMs = policy.lockWaitMs;
     this.logInfo = logInfo;
     this.logError = logError;
   }
@@ -106,7 +114,8 @@ export class RetainOffModuleDataJob implements TimedJob {
   /** Decides outside the lock to pick, then again under it before writing. */
   private async retainOne({ candidate, months, at }: RetainOneInput) {
     const { churchId, module, timeZone } = candidate;
-    const hasShare = this.shares.some((share) => share.module === module);
+    const share = this.shares.find((one) => one.module === module);
+    const hasShare = share !== undefined;
     const picked = decideRetention({
       hasShare,
       record: candidate.record,
@@ -116,6 +125,10 @@ export class RetainOffModuleDataJob implements TimedJob {
       at,
     });
     if (picked.status === 'skipped') return;
+    if (share && picked.next.step === 'delete') {
+      await this.deleteOne({ candidate, share, at });
+      return;
+    }
     if (picked.next.step !== 'queue-warning' && !picked.clock.dropsMarks)
       return;
     await this.unitOfWork.run(async (tx) => {
@@ -171,6 +184,76 @@ export class RetainOffModuleDataJob implements TimedJob {
         `[ModuleRetention] church ${churchId} ${module}: ${warning} warning queued for ${next.deletionOn}`,
       );
     });
+  }
+
+  /**
+   * Decision 4: the Church lock, the calendar lock and the share's own locks,
+   * in the order every other path takes them, then the rule read once more,
+   * all of it, under them. Only a "delete" then deletes, in this one
+   * transaction: a failure leaves the Church as it was.
+   */
+  private async deleteOne({ candidate, share, at }: DeleteOneInput) {
+    const { churchId, module } = candidate;
+    const deleted = await this.unitOfWork.run(
+      async (tx): Promise<ModuleDataDeleted | null> => {
+        // The wait set here holds for every lock this transaction takes.
+        await this.churchAccessRepository.lockChurch({
+          churchId,
+          maxWaitMs: this.lockWaitMs,
+          tx,
+        });
+        await this.cycleRepository.acquireChurchLock({ churchId, tx });
+        await share.lock({ churchId, tx });
+        const found = await this.churchModuleRepository.findWithTimeZone({
+          churchId,
+          module,
+          tx,
+        });
+        const settings = await this.readSettings({ tx, report: false });
+        const timeZone = found?.timeZone ?? candidate.timeZone;
+        const decision = decideRetention({
+          hasShare: true,
+          record: found?.record ?? null,
+          months: settings.months,
+          paused: settings.paused,
+          timeZone,
+          at,
+        });
+        if (decision.status === 'skipped') return null;
+        if (decision.next.step !== 'delete') return null;
+        const { offSince, marks } = decision.clock;
+        const { firstWarnedAt, lastWarnedAt } = marks;
+        // The rule says "delete" only once both warnings counted.
+        if (!firstWarnedAt || !lastWarnedAt) return null;
+        const rows = await share.delete({ churchId, at, tx });
+        const isSaved = await this.churchModuleRepository.saveDataDeleted({
+          churchId,
+          module,
+          offSince,
+          at,
+          firstWarnedAt,
+          lastWarnedAt,
+          rows,
+          correlationId: crypto.randomUUID(),
+          tx,
+        });
+        // Read off since `offSince` under the Church lock: anything else rolls back.
+        if (!isSaved) {
+          throw new Error(
+            `[ModuleRetention] church ${churchId} ${module}: no longer off since ${offSince}; nothing deleted`,
+          );
+        }
+        return { offSince, timeZone };
+      },
+    );
+    if (!deleted) return;
+    const offDay = today({
+      instant: deleted.offSince,
+      timeZone: deleted.timeZone,
+    });
+    this.logInfo(
+      `[ModuleRetention] deleted ${module} for church ${churchId} off since ${offDay}`,
+    );
   }
 
   /** Read on every run, never cached; set by SQL even while the app is down. */

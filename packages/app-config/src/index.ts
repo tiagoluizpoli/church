@@ -121,6 +121,8 @@ export const appConfigSchema = z.object({
     intervalMs: positiveInt,
     /** How many off Modules the job reads at a time; a run reads every batch. */
     batchSize: positiveInt,
+    /** How long a deletion waits for each of its locks before that Church fails alone. */
+    lockWaitMs: positiveInt,
   }),
   /** Billing (spec #1550). */
   billing: z.object({
@@ -314,6 +316,7 @@ export const appConfig = appConfigSchema.parse({
   moduleRetention: {
     intervalMs: HOUR_MS,
     batchSize: 10,
+    lockWaitMs: 5 * SECOND_MS,
   },
   billing: {
     trialDays: 30,

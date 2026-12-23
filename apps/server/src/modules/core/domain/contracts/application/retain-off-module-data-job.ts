@@ -1,12 +1,13 @@
 import type { AppConfig } from '@church/app-config';
 import type { Instant } from '@lunalabs/time';
-import type { ModuleRetentionShare } from './module-retention-share';
+import type { IModuleRetentionDeletionShare } from './module-retention-share';
 import type { IModuleSwitchBilling } from './module-switch-billing';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type {
   ChurchModuleRepository,
   OffModuleRecord,
 } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
 import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -17,14 +18,16 @@ export type RetentionLog = (message: string) => void;
 export interface RetainOffModuleDataJobDependencies {
   churchModuleRepository: ChurchModuleRepository;
   churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
+  /** Holds the calendar lock, as Cycle, Event and Scheduling writers take it. */
+  cycleRepository: Pick<CycleRepository, 'acquireChurchLock'>;
   platformSettingsRepository: Pick<
     PlatformSettingsRepository,
     'findModuleRetentionMonths' | 'findModuleRetentionPaused'
   >;
   /** Billing queues the warnings to the Owner and Finance. */
   billing: Pick<IModuleSwitchBilling, 'queueRetentionWarning'>;
-  /** Every switchable Module's retention share. */
-  shares: readonly ModuleRetentionShare[];
+  /** Every switchable Module's retention share, with its deletion. */
+  shares: readonly IModuleRetentionDeletionShare[];
   unitOfWork: UnitOfWork;
   policy: AppConfig['moduleRetention'];
   logInfo: RetentionLog;
@@ -47,4 +50,16 @@ export interface RetainOneInput {
   candidate: OffModuleRecord;
   months: number;
   at: Instant;
+}
+
+export interface DeleteOneInput {
+  candidate: OffModuleRecord;
+  share: IModuleRetentionDeletionShare;
+  at: Instant;
+}
+
+/** What the deletion's log line names, once its transaction committed. */
+export interface ModuleDataDeleted {
+  offSince: Instant;
+  timeZone: string;
 }

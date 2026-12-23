@@ -130,6 +130,7 @@ import type { MinistrySchedulingSettingsRepository } from '@/modules/scheduling/
 import type { ScheduleExportRepository } from '@/modules/scheduling/domain/contracts/infrastructure/schedule-export.repository';
 import type { SchedulingAccountDeletionRepository } from '@/modules/scheduling/domain/contracts/infrastructure/scheduling-account-deletion.repository';
 import type { SchedulingMinistryRepository } from '@/modules/scheduling/domain/contracts/infrastructure/scheduling-ministry.repository';
+import type { SchedulingRetentionRepository } from '@/modules/scheduling/domain/contracts/infrastructure/scheduling-retention.repository';
 import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
 import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
@@ -195,6 +196,7 @@ export interface CompositionRootDependencies {
   accountDeletionRepository: AccountDeletionRepository;
   namedMessageRepository: NamedMessageRepository;
   schedulingAccountDeletionRepository: SchedulingAccountDeletionRepository;
+  schedulingRetentionRepository: SchedulingRetentionRepository;
   schedulingMinistryRepository: SchedulingMinistryRepository;
   priceTableRepository: PriceTableRepository;
   moduleTrialRepository: ModuleTrialRepository;

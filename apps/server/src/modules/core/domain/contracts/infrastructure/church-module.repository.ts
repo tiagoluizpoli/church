@@ -95,6 +95,26 @@ export interface SaveRetentionMarkInput {
   tx: TransactionContext;
 }
 
+/** The rows each step of a retention deletion removed, added or reset, by name. */
+export type ModuleDataDeletionRows = Record<string, number>;
+
+export interface FindModuleRecordInput {
+  churchId: ChurchId;
+  module: string;
+  tx: TransactionContext;
+}
+
+/** The deletion went through for this time off (spec #1555, decision 8). */
+export interface SaveModuleDataDeletedInput extends SaveRetentionMarkInput {
+  /** The deletion instant. */
+  at: Instant;
+  /** When each warning's Owner bell was stored, as read under the locks. */
+  firstWarnedAt: Instant;
+  lastWarnedAt: Instant;
+  rows: ModuleDataDeletionRows;
+  correlationId: string;
+}
+
 export interface SaveRetentionWarningQueuedInput
   extends SaveRetentionMarkInput {
   warning: RetentionWarning;
@@ -115,8 +135,8 @@ export interface SaveRetentionWarningCountedInput
  * `ChurchAccessRepository.lockChurch` in its `tx`, on a state read after that
  * lock, and writes its one audit row, except a turn-off that names nobody and
  * Billing's writes. Every save requires the clearance of Billing's "before this Church's Modules
- * change" for the Church in that `tx`, but the retention marks, which change
- * no Module; these saves are the only writes of `church_module` (the
+ * change" for the Church in that `tx`, but the retention marks and the
+ * deletion's mark, which change no Module; these saves are the only writes of `church_module` (the
  * module-writes guard, ADR-0029).
  */
 export interface ChurchModuleRepository {
@@ -133,6 +153,19 @@ export interface ChurchModuleRepository {
   ): Promise<ChurchTurningOff[]>;
   /** Every Module that is off, in every Church, by Church then Module. */
   listOff(input: ListModulesOffInput): Promise<OffModuleRecord[]>;
+  /**
+   * One Module's record with its Church's time zone, whatever its state; null
+   * when the Church has no record of it.
+   */
+  findWithTimeZone(
+    input: FindModuleRecordInput,
+  ): Promise<OffModuleRecord | null>;
+  /**
+   * The off Module's data went in this time off: `data_deleted_at`, and one
+   * `module_data_deleted` audit row with no actor, the retention job's. False,
+   * writing nothing, when the Module is no longer off since `offSince`.
+   */
+  saveDataDeleted(input: SaveModuleDataDeletedInput): Promise<boolean>;
   /**
    * The warning is queued for this time off: only once. The first starts the
    * marks again; the last needs the first counted. False when nothing was

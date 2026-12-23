@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import {
+  namedListEntries,
   namedPeopleWithout,
   resolveNamedPeople,
   withoutName,
@@ -22,7 +23,7 @@ const declared = {
 
 const maria: NamedPerson = {
   userId: MARIA,
-  names: ['actorName', 'ministryOffers.inviterName'],
+  names: ['actorName', 'ministryOffers.0.inviterName'],
   words: ['message'],
   ids: ['actorId'],
 };
@@ -90,9 +91,34 @@ describe('namedPeopleWithout', () => {
   });
 });
 
+describe('namedListEntries', () => {
+  it('records each person with the exact places that show their name', () => {
+    expect(
+      namedListEntries({
+        list: 'ministryOffers',
+        field: 'inviterName',
+        userIds: [MARIA, null, JOAO, MARIA],
+      }),
+    ).toEqual([
+      {
+        userId: MARIA,
+        names: ['ministryOffers.0.inviterName', 'ministryOffers.3.inviterName'],
+        words: [],
+        ids: [],
+      },
+      {
+        userId: JOAO,
+        names: ['ministryOffers.2.inviterName'],
+        words: [],
+        ids: [],
+      },
+    ]);
+  });
+});
+
 describe('withoutName', () => {
   const clean = (value: unknown) =>
-    withoutName({ value, entry: maria, deletedName: DELETED, name: 'Maria' });
+    withoutName({ value, entry: maria, deletedName: DELETED });
 
   it('replaces the name, removes their words and empties their IDs', () => {
     expect(
@@ -111,21 +137,24 @@ describe('withoutName', () => {
     });
   });
 
-  it('replaces a name in a list only where it is theirs', () => {
+  it('replaces a name in a list only at the place recorded as theirs, whatever it reads', () => {
     expect(
       clean({
         ministryOffers: [
+          { inviterName: 'Maria Souza' },
           { inviterName: 'Maria' },
-          { inviterName: 'João' },
           'not an object',
         ],
       }),
     ).toEqual({
       ministryOffers: [
         { inviterName: DELETED },
-        { inviterName: 'João' },
+        { inviterName: 'Maria' },
         'not an object',
       ],
+    });
+    expect(clean({ ministryOffers: [{ ministryName: 'Louvor' }] })).toEqual({
+      ministryOffers: [{ ministryName: 'Louvor' }],
     });
     expect(clean({ ministryOffers: 'none' })).toEqual({
       ministryOffers: 'none',

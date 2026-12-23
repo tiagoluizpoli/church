@@ -66,12 +66,7 @@ export class NotificationsAccountDeletionShare
     return [];
   }
 
-  async delete({
-    userId,
-    name,
-    at,
-    tx,
-  }: DeleteAccountShareInput): Promise<void> {
+  async delete({ userId, at, tx }: DeleteAccountShareInput): Promise<void> {
     await this.repository.eraseSupportingShare({ userId, tx });
     // A row being sent goes back to pending, due after its old sender's lease:
     // whatever that sender read can no longer be written (spec #1545, section 8).
@@ -92,7 +87,8 @@ export class NotificationsAccountDeletionShare
         message,
         entries: message.namedPeople.filter((entry) => entry.userId === userId),
       })),
-      // Named through the invitation they sent, never by a record of their own.
+      // A Ministry invitation's email, named through the invitation they sent,
+      // never by a record of their own. A Church offer's records its senders.
       ...invitationEmails.map((message) => ({
         message,
         entries: resolveNamedPeople({
@@ -107,10 +103,10 @@ export class NotificationsAccountDeletionShare
       const payload = {
         ...message.payload,
         ...(data !== undefined && {
-          data: this.clean({ value: data, entries, name }),
+          data: this.clean({ value: data, entries }),
         }),
         ...(facts !== undefined && {
-          facts: this.clean({ value: facts, entries, name }),
+          facts: this.clean({ value: facts, entries }),
         }),
       };
       const { emailRequest } = message;
@@ -122,7 +118,6 @@ export class NotificationsAccountDeletionShare
           payload: this.clean({
             value: emailRequest.payload,
             entries,
-            name,
           }) as EmailPayload,
           locale: emailRequest.locale,
         });
@@ -147,7 +142,7 @@ export class NotificationsAccountDeletionShare
       );
       await this.namedMessages.saveNotification({
         id: notice.id,
-        data: this.clean({ value: notice.data, entries, name }) as Record<
+        data: this.clean({ value: notice.data, entries }) as Record<
           string,
           unknown
         >,
@@ -160,14 +155,13 @@ export class NotificationsAccountDeletionShare
     }
   }
 
-  private clean({ value, entries, name }: CleanNamedValueInput): unknown {
+  private clean({ value, entries }: CleanNamedValueInput): unknown {
     return entries.reduce(
       (cleaned, entry) =>
         withoutName({
           value: cleaned,
           entry,
           deletedName: this.deletedName,
-          name,
         }),
       value,
     );

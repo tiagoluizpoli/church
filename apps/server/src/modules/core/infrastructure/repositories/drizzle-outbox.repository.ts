@@ -146,10 +146,14 @@ export class DrizzleOutboxRepository implements OutboxRepository {
     input: RecordOutboxEmailPreparedInput<TransactionContext, PreparedEmail>,
   ): Promise<OutboxEmailDelivery> {
     const { id, email, idempotencyKey, firstAttemptAt, tx } = input;
+    const { namedPeople, ...request } = email;
     const [row] = await getClient({ db: this.db, tx })
       .update(outboxMessage)
       .set({
-        emailRequest: email,
+        emailRequest: request,
+        ...(namedPeople && {
+          namedPeople: sql`${outboxMessage.namedPeople} || ${JSON.stringify(namedPeople)}::jsonb`,
+        }),
         emailIdempotencyKey: idempotencyKey,
         emailFirstAttemptAt: toDate({ instant: firstAttemptAt }),
       })

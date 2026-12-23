@@ -1,7 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { notification, outboxMessage } from '@church/db';
-import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
+import { notification, outboxMessage, user } from '@church/db';
+import {
+  parseCalendarDay,
+  parseInstant,
+  setTestClock,
+  toDate,
+} from '@lunalabs/time';
 import { asc, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { notificationNamedFields } from '@/main/di/notification-kinds';
@@ -16,8 +21,10 @@ import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositor
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
+import { buildChurchInvitation } from '@/seeds/builders/invitation';
 import {
   buildMinistry,
+  buildMinistryInvitation,
   buildRole,
   buildSector,
 } from '@/seeds/builders/ministry';
@@ -268,6 +275,104 @@ describe('a notice to someone else that names her', () => {
       .where(eq(notification.userId, anaId));
     expect(told).toHaveLength(3);
     expect(JSON.stringify(told)).not.toContain(MARIA);
+  });
+});
+
+describe('a Church offer whose Ministries she and others invited to (W2)', () => {
+  /**
+   * One prepared Church offer email lists each Ministry's inviter: Maria for
+   * Louvor, another Maria Quintela for Mídia. Sent, so it is stored.
+   */
+  async function offerEmail() {
+    const { id: mariaId, cookie } = await maria();
+    const namesake = await member({ name: MARIA });
+    const churchInvitationId = randomUUID();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60_000);
+    await buildChurchInvitation({
+      db,
+      id: churchInvitationId,
+      churchId: CHURCH,
+      email: 'rita@offer.test',
+      accessLevel: 'admin',
+      inviterId: mariaId,
+      createdAt: toDate({ instant: NOW }),
+      expiresAt,
+    });
+    for (const [name, inviterId, minute] of [
+      ['Louvor', mariaId, '01'],
+      ['Mídia', namesake, '02'],
+    ] as const) {
+      const ministry = await buildMinistry({ db, churchId: CHURCH, name });
+      await buildMinistryInvitation({
+        db,
+        churchId: CHURCH,
+        ministryId: ministry.id,
+        churchInvitationId,
+        inviterId,
+        expiresAt,
+        createdAt: new Date(`2026-11-15T11:${minute}:00Z`),
+      });
+    }
+    await db.insert(outboxMessage).values({
+      churchId: CHURCH,
+      kind: 'invitation.church-bootstrap',
+      payload: {
+        churchInvitationId,
+        churchLogoUrl: null,
+        churchAccent: null,
+        churchLocality: null,
+      },
+      correlationId: randomUUID(),
+      scheduledFor: toDate({ instant: NOW }),
+    });
+    await drain();
+    const offers = async () => {
+      const [row] = await db
+        .select({ emailRequest: outboxMessage.emailRequest })
+        .from(outboxMessage)
+        .where(eq(outboxMessage.kind, 'invitation.church-bootstrap'));
+      return (
+        row?.emailRequest as {
+          payload: { ministryOffers: { ministryName: string }[] };
+        }
+      ).payload.ministryOffers.map(({ ministryName, ...rest }) => ({
+        ministryName,
+        inviterName: (rest as { inviterName: string | null }).inviterName,
+      }));
+    };
+    expect(await offers()).toEqual([
+      { ministryName: 'Louvor', inviterName: MARIA },
+      { ministryName: 'Mídia', inviterName: MARIA },
+    ]);
+    return { mariaId, cookie, offers };
+  }
+
+  it('clears only her entry, not a namesake’s', async () => {
+    const { cookie, offers } = await offerEmail();
+
+    const response = await requestDeletion({ app: server.app, cookie });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await offers()).toEqual([
+      { ministryName: 'Louvor', inviterName: DELETED },
+      { ministryName: 'Mídia', inviterName: MARIA },
+    ]);
+  });
+
+  it('clears her entry under the name she had when it was prepared', async () => {
+    const { mariaId, cookie, offers } = await offerEmail();
+    await db
+      .update(user)
+      .set({ name: 'Maria Q. Souza' })
+      .where(eq(user.id, mariaId));
+
+    const response = await requestDeletion({ app: server.app, cookie });
+
+    expect(response.statusCode, response.body).toBe(200);
+    expect(await offers()).toEqual([
+      { ministryName: 'Louvor', inviterName: DELETED },
+      { ministryName: 'Mídia', inviterName: MARIA },
+    ]);
   });
 });
 

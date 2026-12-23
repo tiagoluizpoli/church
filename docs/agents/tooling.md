@@ -68,13 +68,15 @@ Local validation has three tiers, all planned by the same
 
 | Script | Runs | Needs Docker | Used by |
 |---|---|---|---|
-| `validate:no-docker` | lint and its guards, typecheck, seed-impact check, unit tests picked by import graph (whole suite when the graph can't trace a change or reaches no test) | no | the pre-push hook |
-| `validate:affected` | the above, plus integration tests and the selected browser journeys, on whole affected workspaces; unit tests picked by import graph with the same fallbacks (whole suite under CI's `--daily-gate`) | yes | the per-ticket check, and the Develop Gate in CI |
+| `validate:no-docker` | lint and its guards, typecheck, seed-impact check, unit tests picked by import graph (whole suite when the graph can't trace a change or reaches no test) | no | the pre-push hook, except on [ticket branches](#ticket-pr-into-its-spec-branch) |
+| `validate:affected` | the above, plus integration tests and the selected browser journeys, on whole affected workspaces; unit tests picked by import graph with the same fallbacks (whole suite under CI's `--daily-gate`) | yes | the Develop Gate in CI, which is the per-ticket check |
 | `validate` | everything | yes | final handoff and the release gate |
 
 - `validate:no-docker`: quick feedback before a commit or push; a green run
   is not full validation, since CI runs integration and E2E.
-- `validate:affected`: once per ticket, before reporting it done (see below).
+- `validate:affected`: once per change that goes straight into
+  `develop-modules`, before reporting it done (see below). A ticket of a spec
+  uses [its PR's Develop Gate](#ticket-pr-into-its-spec-branch) instead.
 - `validate`: final handoff or merge.
 
 A whole local run that passes records its tier against the working copy's
@@ -191,7 +193,7 @@ failures name their fix; follow it and commit again.
 | `css` | `.css` | refuses unformatted or invalid CSS; fix with `bun run lint:fix` |
 | `spec-registration` | `*.spec.ts` under `apps/web/tests/`, `e2e-lanes.ts`, `journey-map.ts` | `validate:e2e-lanes`, then `validate:journey-map` |
 
-Type errors are caught at pre-push, whose `validate:no-docker` runs `typecheck`, so commits stay
+Type errors are caught at pre-push, whose `validate:no-docker` runs `typecheck` (a [ticket branch](#ticket-pr-into-its-spec-branch) may leave it to CI), so commits stay
 fast.
 
 HTML is not formatted: Biome's HTML formatter is off in `biome.json`.
@@ -839,7 +841,9 @@ need this worktree's databases (`bun run worktree:bootstrap`). Story E2E keeps
 `bun run test:e2e` and the critical-journey policy of
 [ADR-0004](../adr/0004-test-strategy-and-ci-gate-policy.md).
 
-Run `bun run validate:affected` once, after the ticket's implementation and
+A ticket with a PR into a spec branch uses that PR's Develop Gate as its
+completion gate ([below](#ticket-pr-into-its-spec-branch)). For any other change,
+run `bun run validate:affected` once, after the implementation and
 focused tests are complete and before reporting it done. It is the
 completion gate, not the inner loop: it also selects dependent workspaces,
 seed contracts and critical journeys. Rerun it only after diagnosing and
@@ -852,7 +856,8 @@ or the coordinator's or Kit's diff read) comes before the gate, so a change it
 asks for does not cost a second gate. Push only after the gate passes: the
 pre-push hook's `validate:no-docker` then reuses that pass and takes seconds,
 while a push before the gate runs the unit suite twice. A push whose every ref
-is a deletion skips the hook's validation, since it sends no code.
+is a deletion skips the hook's validation, since it sends no code. A push of
+[ticket branches](#ticket-pr-into-its-spec-branch) only runs lint and typecheck.
 
 The gate takes minutes. Start it with your shell tool's supported background
 execution and wait for that tool's completion notification or documented
@@ -869,9 +874,9 @@ change is wiring, not a behaviour change. Route it through one builder in
 
 After a red gate, do not rerun it blind: iterate on the focused failing test
 (the focused-workspace command above), then run the gate once more. On a
-wrapper run (a spec with ticket branches that get no CI), workers run the
-per-ticket gate once each and the coordinator owns the single final
-`bun run validate` on the integration branch; workers do not run it.
+wrapper run, each ticket's gate is its PR's Develop Gate, and the coordinator
+owns the single final `bun run validate` on the integration branch; workers do
+not run it.
 
 Every guard that compares HEAD with a base finds it the same way, through
 `resolveBase` in `tooling/validation/base-commit.ts` (#1273):
@@ -912,24 +917,46 @@ CI job that runs them checks out with `fetch-depth: 0`.
 
 ### Ticket PR into its spec branch
 
-A trial of a lighter per-ticket check (retro 2026-12-22, point 4): CI runs on
-pull requests into `spec/**` branches, so a ticket can use the Develop Gate
-instead of a local `validate:affected`.
+A ticket's full check is the Develop Gate on its PR into its `spec/**` branch
+([ADR-0004](../adr/0004-test-strategy-and-ci-gate-policy.md)), not a local
+`validate:affected`.
 
 1. The spec branch must already contain the commit that added `spec/**` to
    `.github/workflows/ci.yml`; merge `develop-modules` into it first if not.
-2. The ticket pushes its branch and opens a draft PR into its spec branch.
-   CI diffs against `origin/<spec branch>`, so the gate tests only the
-   ticket's own commits, and the OpenAPI-unchanged check still compares with
-   `develop-modules`.
-3. The PR's green `Develop Gate (Fast + Affected)` is the ticket's full
-   check. On the machine, run only the focused tests.
-4. The ticket merges into the spec branch. The spec PR into
-   `develop-modules` still runs the gate as before.
+2. Mark the ticket branch when you create it, with the spec branch its PR goes
+   into, no `origin/`:
 
-The deploy workflows do not run for these PRs. Until the trial ends,
-[ADR-0004](../adr/0004-test-strategy-and-ci-gate-policy.md) still names the
-full `validate:affected` as the per-ticket check.
+   ```sh
+   git config branch.<ticket-branch>.ticketBase spec/<n>-<slug>
+   ```
+
+3. On the machine, run only the focused tests. Then push the branch and open a
+   draft PR into its spec branch. CI diffs against `origin/<spec branch>`, so
+   the gate tests only the ticket's own commits, and the OpenAPI-unchanged
+   check still compares with `develop-modules`.
+4. Merge the ticket into the spec branch only when the PR's
+   `Develop Gate (Fast + Affected)` is green on the final head. The spec PR
+   into `develop-modules` still runs the gate as before.
+
+The deploy workflows do not run for these PRs.
+
+**What the pre-push hook does.** When every pushed ref is a ticket branch of
+the same spec branch, it runs `validate:affected --lane push` instead of
+`validate:no-docker`: lint of the changed files, and typecheck of the affected
+packages and the tooling, against `origin/<spec branch>`. With under 7,700 MB
+of memory available it skips the packages' typecheck and says so; the Develop
+Gate runs it. A pushed ref counts as a ticket branch only when all of these
+hold for the name it has on origin:
+
+- it is named `spec/<n>-t<m>-<slug>`, or `<type>/<ticket>-<slug>` outside
+  `spec/`;
+- its `ticketBase` setting starts with `spec/`;
+- `origin/<that spec branch>` is fetched here and its `ci.yml` runs on
+  `spec/**` PRs.
+
+Any other ref in the push, a missing setting or an error runs the full
+`validate:no-docker`. The hook does not check that the PR exists, because the
+first push comes before it: the merge rule in step 4 covers that.
 
 ## Validate slot
 
@@ -1718,7 +1745,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | IV. Only Varlock loads values: no `--env-file`, no `dotenv`, no package value files | Constitution, tooling, ADR-0005 | Mechanical | Validation guard | Enforced: `tooling/tests/env/legacy-env-loading.test.ts` (`test:validation`), and `env:local` refuses package value files |
 | IV. Never commit secrets | Constitution | Judgement | — | Review: a secret is not a fixed pattern |
 | V. Biome lints and formats; it passes before every commit | Constitution | Mechanical | Biome rule | Enforced: Lefthook `pre-commit` runs Biome on staged files (CSS read-only); `lint` in CI |
-| TypeScript type-checks before it is pushed | Tooling | Mechanical | tsc setting | Enforced: Lefthook `pre-push` `validate:no-docker` (typecheck) |
+| TypeScript type-checks before it is pushed | Tooling | Mechanical | tsc setting | Enforced: Lefthook `pre-push` `validate:no-docker` (typecheck); on a ticket branch short of memory, its PR's Develop Gate |
 | The tooling scripts are typechecked under the shared base config | Tooling | Mechanical | tsc setting | Enforced: `typecheck:tooling` in `bun run typecheck` and the affected gates (`tooling/tests/validation/affected-steps.test.ts`, `commit-time-tooling.test.ts`) |
 | V. Conventional commits | Constitution | Mechanical | Validation guard | Enforced: commitlint in Lefthook `commit-msg` |
 | `commit-msg` fails at once without `node_modules`; it never waits on an install prompt | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/validation/commit-time-tooling.test.ts` (`test:validation`) |

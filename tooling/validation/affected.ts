@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join, relative } from 'node:path';
 import {
   classifyChanges,
@@ -117,10 +118,16 @@ interface BuildTurboStepInput {
  * `checks` (setup, lint, guards, typecheck, bundle budget, and the tooling
  * tests), `unit` (unit tests) and `integration` (integration tests). The
  * three together run every non-browser step a whole run does.
+ * `push` is the pre-push hook's slice for a ticket branch: lint and typecheck.
  */
-export type GateLane = 'checks' | 'integration' | 'unit';
+export type GateLane = 'checks' | 'integration' | 'push' | 'unit';
 
-const GATE_LANES: readonly GateLane[] = ['checks', 'integration', 'unit'];
+const GATE_LANES: readonly GateLane[] = [
+  'checks',
+  'integration',
+  'push',
+  'unit',
+];
 
 function isGateLane(value: string | undefined): value is GateLane {
   return GATE_LANES.includes(value as GateLane);
@@ -653,6 +660,16 @@ export const TOOLING_TEST_STEP: LaneStep = {
   label: 'test:tooling',
 };
 
+const PUSH_LANE_LABELS = ['lint', 'typecheck', 'typecheck:tooling'];
+
+/**
+ * What a homelab push that typechecks web and server needs available
+ * (December 2026); with less, the typecheck was stopped to protect its services.
+ * shortcut: one limit for every package, split it when small ones are skipped too often.
+ */
+const TYPECHECK_AVAILABLE_MB = 7700;
+const BYTES_PER_MB = 1024 ** 2;
+
 export interface GateLaneStages {
   /** The labels this lane reports in its summary, skipped or not. */
   checkedLabels: string[];
@@ -660,15 +677,18 @@ export interface GateLaneStages {
 }
 
 interface SelectGateLaneInput {
+  /** Memory available now; the push lane skips the workspace typecheck when it is short. */
+  availableMb?: number;
   lane: GateLane;
   steps: ValidationSteps;
 }
 
 /**
- * One CI job's slice of a whole run's steps. Browser journeys are never in a
- * lane: the Develop Gate runs them in its browser job.
+ * One CI job's (or a ticket push's) slice of a whole run's steps. Browser
+ * journeys are never in a lane: the Develop Gate runs them in its browser job.
  */
 export function selectGateLane({
+  availableMb = Number.POSITIVE_INFINITY,
   lane,
   steps,
 }: SelectGateLaneInput): GateLaneStages {
@@ -684,6 +704,19 @@ export function selectGateLane({
       ],
       // Two lanes, so a failed check still lets the tooling tests report.
       lanes: [steps.checkLane, [TOOLING_TEST_STEP]],
+    };
+  }
+  if (lane === 'push') {
+    const typecheckFits = availableMb >= TYPECHECK_AVAILABLE_MB;
+    return {
+      checkedLabels: PUSH_LANE_LABELS,
+      lanes: [
+        steps.checkLane.filter(
+          ({ label }) =>
+            PUSH_LANE_LABELS.includes(label) &&
+            (typecheckFits || label !== 'typecheck'),
+        ),
+      ],
     };
   }
   if (lane === 'unit') {
@@ -740,7 +773,16 @@ async function runValidation({
     wholeUnitSuites,
   });
   const { e2eLabel } = steps;
-  const laneStages = lane ? selectGateLane({ lane, steps }) : undefined;
+  // Bun reads Linux's MemAvailable here, so reclaimable cache counts as free.
+  const availableMb = freemem() / BYTES_PER_MB;
+  const laneStages = lane
+    ? selectGateLane({ availableMb, lane, steps })
+    : undefined;
+  if (lane === 'push' && availableMb < TYPECHECK_AVAILABLE_MB) {
+    console.warn(
+      `Skipping the workspace typecheck: ${Math.floor(availableMb)} MB available, it needs ${TYPECHECK_AVAILABLE_MB}. The PR's Develop Gate runs it.`,
+    );
+  }
   const checkedLabels = laneStages?.checkedLabels ?? steps.checkedLabels;
 
   // The i18n compile runs before every check: lint, typecheck and tests read

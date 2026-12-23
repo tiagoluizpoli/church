@@ -59,7 +59,11 @@ export function BillingProfilePanel({ profile }: BillingProfilePanelProps) {
           )}
         </div>
         {mayChange ? (
-          <Button variant="outline" onClick={() => setEditing(true)}>
+          <Button
+            variant="outline"
+            className="min-h-11 md:min-h-0"
+            onClick={() => setEditing(true)}
+          >
             {saved || known
               ? m.billing_profile_edit()
               : m.billing_profile_add()}

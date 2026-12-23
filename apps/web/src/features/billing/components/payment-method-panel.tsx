@@ -82,7 +82,7 @@ export function PaymentMethodPanel({ billing }: PaymentMethodPanelProps) {
   return (
     <section
       aria-label={m.billing_method_title()}
-      className="surface-panel max-w-3xl space-y-1 p-4"
+      className="surface-panel space-y-1 p-4"
       data-testid="payment-method"
     >
       <h2 className="font-semibold text-lg">{m.billing_method_title()}</h2>

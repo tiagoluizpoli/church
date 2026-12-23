@@ -299,9 +299,10 @@ describe('Dados de cobrança', () => {
       ),
     ).toBeVisible();
     expect(within(region).getByText('Não informado')).toBeVisible();
-    expect(screen.getByRole('status', { name: ALERT })).toHaveTextContent(
-      m.billing_profile_alert_description(),
-    );
+    const alert = screen.getByRole('status', { name: ALERT });
+    expect(alert).toHaveTextContent(m.billing_profile_alert_description());
+    // Dados de cobrança is on this page: no link away from it.
+    expect(within(alert).queryByRole('link')).toBeNull();
   });
 
   it('asks for nothing while no paid Module is on', async () => {
@@ -567,11 +568,30 @@ describe('Fatura atual', () => {
       'Nada a pagar',
     );
     expect(region).toHaveTextContent(
-      'Nada a pagar: abaixo do valor mínimo de cobrança.',
+      'Abaixo do valor mínimo de cobrança: esta fatura não é cobrada.',
     );
+    // The state's name is one catalog entry, the badge's: an answer changes one string.
+    expect(within(region).getAllByText(/Nada a pagar/)).toHaveLength(1);
     expect(
       within(region).queryByRole('button', { name: 'Pagar agora' }),
     ).toBeNull();
+  });
+
+  it('gives a waived Bill its reason without naming the state twice', async () => {
+    billing = {
+      ...billing,
+      currentBill: bill({
+        standing: 'nothing-to-pay',
+        forgivenReason: 'waived',
+        totalCentavos: 9900,
+        canPay: false,
+      }),
+    };
+    open();
+
+    const region = await current();
+    expect(region).toHaveTextContent('Esta fatura foi dispensada.');
+    expect(within(region).getAllByText(/Nada a pagar/)).toHaveLength(1);
   });
 
   it('says there is no bill this month in one line', async () => {

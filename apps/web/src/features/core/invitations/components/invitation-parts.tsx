@@ -4,11 +4,13 @@ import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import type {
+  AddresseeProps,
   GrantsProps,
   InvitationTarget,
   RefusalBody,
   RevokeDialogProps,
 } from './invitation-parts.types';
+import { DeletedAccountName } from '@/components/deleted-account-name';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -43,6 +45,16 @@ function useRefresh() {
 }
 
 /** A ministry row without its Ministry cannot be addressed, so it offers no action. */
+/** Who it was sent to; an emptied address is someone who deleted their account (W3). */
+export function addresseeOf({ email }: AddresseeProps): string {
+  return email || m.person_deleted_account();
+}
+
+/** The addressee as a list shows it: a deleted account reads muted, as everywhere. */
+export function Addressee({ email }: AddresseeProps) {
+  return email ? email : <DeletedAccountName />;
+}
+
 export function isAddressable(item: InvitationTarget): boolean {
   return item.kind === 'church' || Boolean(item.ministryId);
 }

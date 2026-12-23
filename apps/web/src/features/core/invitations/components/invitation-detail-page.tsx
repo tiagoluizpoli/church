@@ -8,6 +8,7 @@ import type {
   InvitationFactInput,
 } from './invitation-detail-page.types';
 import {
+  addresseeOf,
   Grants,
   isAddressable,
   RevokeDialog,
@@ -205,7 +206,7 @@ export function InvitationDetail({ invitation }: InvitationDetailProps) {
   return (
     <WorkspacePage>
       <WorkspaceIntroPanel
-        title={invitation.email}
+        title={addresseeOf(invitation)}
         // A long address must wrap inside the title on a phone.
         className="[overflow-wrap:anywhere]"
         autoFocusTitle

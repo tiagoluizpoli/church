@@ -291,6 +291,26 @@ describe('Invitation page', () => {
     );
   });
 
+  it('titles an invitation whose addressee deleted their account Conta excluída', async () => {
+    getInvitation.mockResolvedValue(
+      invitation({
+        email: '',
+        status: 'canceled',
+        displayStatus: 'revoked',
+        canResend: false,
+        canRevoke: false,
+      }),
+    );
+    open();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: m.person_deleted_account(),
+      }),
+    ).toBeVisible();
+  });
+
   it('shows an invitation revoked at rollout as replaced by direct add, with no actor', async () => {
     getInvitation.mockResolvedValue(
       invitation({

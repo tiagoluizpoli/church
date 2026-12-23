@@ -15,4 +15,6 @@ export const billingOperations: OperationDeclarations<
   getBillingStanding: { permission: 'billing:bills.view' },
   getBilling: { permission: 'billing:bills.view' },
   listBills: { permission: 'billing:bills.view' },
+  startPixAutomatic: { permission: 'billing:bills.change' },
+  cancelPixAutomatic: { permission: 'billing:bills.change' },
 };

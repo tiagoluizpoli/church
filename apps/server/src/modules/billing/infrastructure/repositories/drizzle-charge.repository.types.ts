@@ -8,7 +8,13 @@ export interface DrizzleChargeRepositoryInput {
 /** A `charge` row as the repository reads it. */
 export type ChargeRow = Pick<
   typeof charge.$inferSelect,
-  'id' | 'billId' | 'provider' | 'reference' | 'state'
+  | 'id'
+  | 'billId'
+  | 'provider'
+  | 'reference'
+  | 'kind'
+  | 'authorizationId'
+  | 'state'
 >;
 
 export interface ChargeRowInput {

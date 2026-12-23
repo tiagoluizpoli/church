@@ -8,4 +8,7 @@ export type BillingNotificationKind =
   | 'terms_version'
   | 'bill_issued'
   | 'payment_confirmed'
-  | 'payment_attempt_failed';
+  | 'payment_attempt_failed'
+  | 'pix_automatic_unavailable'
+  | 'payment_method_stopped'
+  | 'payment_method_on_file';

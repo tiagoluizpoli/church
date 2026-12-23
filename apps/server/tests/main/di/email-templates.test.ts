@@ -47,6 +47,9 @@ const billingKinds = [
   'billing.bill-issued',
   'billing.payment-confirmed',
   'billing.payment-attempt-failed',
+  'billing.pix-automatic-unavailable',
+  'billing.payment-method-stopped',
+  'billing.payment-method-on-file',
 ];
 
 describe('email templates', () => {

@@ -1,5 +1,6 @@
 import type { AppConfig } from '@church/app-config';
 import type { IBillMoneyNotices } from './bill-money-notices';
+import type { LogError } from './charge-failure-line';
 import type {
   BillNoticeRepository,
   BillToTell,
@@ -13,6 +14,8 @@ export interface NotifyBillsIssuedJobDependencies {
   moneyNotices: Pick<IBillMoneyNotices, 'tellBillIssued' | 'emailBillIssued'>;
   unitOfWork: UnitOfWork;
   policy: Pick<AppConfig['billing'], 'notifyBillsIssuedIntervalMs'>;
+  /** The line for each Bill that fails. */
+  logError: LogError;
 }
 
 export interface TellOneInput {

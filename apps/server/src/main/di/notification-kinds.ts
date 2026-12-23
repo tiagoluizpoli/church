@@ -91,6 +91,12 @@ export const notificationKindDataSchemas = {
   payment_confirmed: billing.payment_confirmed,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_attempt_failed: billing.payment_attempt_failed,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  pix_automatic_unavailable: billing.pix_automatic_unavailable,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_stopped: billing.payment_method_stopped,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  payment_method_on_file: billing.payment_method_on_file,
 } as const satisfies Record<
   keyof typeof core | keyof typeof scheduling | keyof typeof billing,
   z.ZodType

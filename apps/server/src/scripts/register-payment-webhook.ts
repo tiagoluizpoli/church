@@ -9,8 +9,9 @@ export const PAYMENT_WEBHOOK_PATH = '/webhooks/payments/asaas';
 
 /**
  * The payment events Billing reads a charge again for
- * (https://docs.asaas.com/docs/webhook-para-cobrancas). The webhook is a hint
- * only: every one is applied by reading the charge again.
+ * (https://docs.asaas.com/docs/webhook-para-cobrancas), and Pix Automático's,
+ * read again by authorization or charge. The webhook is a hint only: every
+ * one is applied by reading the charge or the authorization again.
  */
 export const PAYMENT_WEBHOOK_EVENTS = [
   'PAYMENT_CONFIRMED',
@@ -24,6 +25,15 @@ export const PAYMENT_WEBHOOK_EVENTS = [
   'PAYMENT_CHARGEBACK_DISPUTE',
   'PAYMENT_AWAITING_CHARGEBACK_REVERSAL',
   'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED',
+  // Pix Automático (https://docs.asaas.com/docs/eventos-para-pix-autom%C3%A1tico):
+  // an authorization read again, or its charge's instruction.
+  'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED',
+  'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED',
+  'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_EXPIRED',
+  'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_REFUSED',
+  'PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_SCHEDULED',
+  'PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_REFUSED',
+  'PIX_AUTOMATIC_RECURRING_PAYMENT_INSTRUCTION_CANCELLED',
 ];
 
 export interface RegisterPaymentWebhookInput {

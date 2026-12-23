@@ -282,6 +282,29 @@ describe('billing.notify-bills-issued', () => {
     );
   });
 
+  it('writes a line naming the Bill and its charge when the page can’t be read', async () => {
+    // The provider's message echoes the payer: it must never reach the line.
+    steerable.steer('getPaymentInstructions', async () => {
+      throw new Error(`Refused for ${PAYER_PROFILE.legalName}.`);
+    });
+    const { billId, chargeId } = await chargedAprilWithFinance();
+    const lines: string[] = [];
+    const job = buildPayments({
+      provider: steerable.provider,
+      errorReporter: reporter,
+      logError: (line) => lines.push(line),
+    }).jobs.find(({ name }) => name === 'billing.notify-bills-issued');
+
+    await expect(job?.run()).rejects.toThrow('Refused for');
+
+    expect(
+      lines.filter((line) => line.startsWith('[billing.notify-bills-issued]')),
+    ).toEqual([
+      `[billing.notify-bills-issued] charging failed bill=${billId} charge=${chargeId} error=Error`,
+    ]);
+    expect(JSON.stringify(lines)).not.toContain(PAYER_PROFILE.legalName);
+  });
+
   it('sends the page of the charge payable when the email goes, not one replaced meanwhile', async () => {
     const references: string[] = [];
     // The first read races Pagar agora: the payable charge is another by the lock.

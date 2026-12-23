@@ -58,6 +58,14 @@ describePaymentProviderContract({
       body: { ...webhookEventReply.body, payment: { id: 'pay_000000000001' } },
     }),
     today: () => contractServer.today(),
+    scheduleInstruction: async ({ chargeId }) =>
+      contractServer.scheduleInstruction(chargeId),
+    refuseAttempt: async ({ chargeId }) =>
+      contractServer.refuseAttempt(chargeId),
+    revokeAuthorization: async ({ authorizationId }) =>
+      contractServer.endAuthorization(authorizationId, 'CANCELLED'),
+    latestAuthorizationWebhook: async ({ authorizationId }) =>
+      contractServer.latestAuthorizationWebhook(authorizationId),
   },
 });
 

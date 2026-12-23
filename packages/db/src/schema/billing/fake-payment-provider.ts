@@ -32,6 +32,50 @@ export const fakeProviderCustomer = pgTable('fake_provider_customer', {
   deletedAt: timestamp('deleted_at', { withTimezone: true, mode: 'date' }),
 });
 
+export const FAKE_AUTHORIZATION_STATUSES = [
+  'created',
+  'active',
+  'cancelled',
+  'expired',
+  'refused',
+] as const;
+
+/**
+ * A Pix Automático authorization. Its id is the reference the provider
+ * answers. Created with its first payment, active once that is paid.
+ */
+export const fakeProviderAuthorization = pgTable(
+  'fake_provider_authorization',
+  {
+    id: uuid('id').primaryKey().defaultRandom(),
+    customerId: uuid('customer_id')
+      .notNull()
+      .references(() => fakeProviderCustomer.id, { onDelete: 'cascade' }),
+    /** Our reference for the authorization: the Church's id without hyphens. */
+    contractId: text('contract_id').notNull(),
+    status: text('status', { enum: FAKE_AUTHORIZATION_STATUSES }).notNull(),
+    /** The charge of its immediate QR code; no foreign key, as at a provider. */
+    firstChargeId: uuid('first_charge_id').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
+      .notNull()
+      .defaultNow(),
+  },
+  (table) => [
+    // Idempotent by our reference while it is created or active.
+    uniqueIndex('fake_provider_authorization_live_contract_idx')
+      .on(table.contractId)
+      .where(sql`${table.status} in ('created', 'active')`),
+  ],
+);
+
+export const FAKE_INSTRUCTION_STATUSES = [
+  'awaiting',
+  'scheduled',
+  'refused',
+  'cancelled',
+  'done',
+] as const;
+
 export const FAKE_CHARGE_STATUSES = [
   'payable',
   'paid',
@@ -60,6 +104,19 @@ export const fakeProviderCharge = pgTable(
     refundedCents: integer('refunded_cents').notNull().default(0),
     refundedOn: date('refunded_on', { mode: 'date' }),
     chargebackLostOn: date('chargeback_lost_on', { mode: 'date' }),
+    /** The authorization a Pix Automático charge goes through; null for an ordinary one. */
+    authorizationId: uuid('authorization_id').references(
+      () => fakeProviderAuthorization.id,
+      { onDelete: 'cascade' },
+    ),
+    /** Its payment instruction's status; null without an authorization. */
+    instructionStatus: text('instruction_status', {
+      enum: FAKE_INSTRUCTION_STATUSES,
+    }),
+    /** 0 for the first attempt, then one more for each retry. */
+    instructionAttempt: integer('instruction_attempt').notNull().default(0),
+    /** The day the instruction settles on: the due day, then each retry's. */
+    instructionDueDay: date('instruction_due_day', { mode: 'date' }),
     createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
       .notNull()
       .defaultNow(),
@@ -84,6 +141,10 @@ export const fakeProviderCharge = pgTable(
       'fake_provider_charge_refunded_check',
       sql`${table.refundedCents} between 0 and ${table.amountCents}`,
     ),
+    check(
+      'fake_provider_charge_instruction_check',
+      sql`(${table.authorizationId} is null) = (${table.instructionStatus} is null)`,
+    ),
   ],
 );
 
@@ -97,9 +158,14 @@ export const fakeProviderEvent = pgTable(
     id: uuid('id').primaryKey().defaultRandom(),
     /** The order the fake emitted its events in. */
     position: integer('position').generatedAlwaysAsIdentity(),
-    chargeId: uuid('charge_id')
-      .notNull()
-      .references(() => fakeProviderCharge.id, { onDelete: 'cascade' }),
+    chargeId: uuid('charge_id').references(() => fakeProviderCharge.id, {
+      onDelete: 'cascade',
+    }),
+    /** Set instead of the charge for an authorization's event. */
+    authorizationId: uuid('authorization_id').references(
+      () => fakeProviderAuthorization.id,
+      { onDelete: 'cascade' },
+    ),
     type: text('type').notNull(),
     createdAt: timestamp('created_at', {
       withTimezone: true,
@@ -109,5 +175,10 @@ export const fakeProviderEvent = pgTable(
   (table) => [
     uniqueIndex('fake_provider_event_position_idx').on(table.position),
     index('fake_provider_event_charge_idx').on(table.chargeId),
+    index('fake_provider_event_authorization_idx').on(table.authorizationId),
+    check(
+      'fake_provider_event_target_check',
+      sql`num_nonnulls(${table.chargeId}, ${table.authorizationId}) = 1`,
+    ),
   ],
 );

@@ -6,7 +6,8 @@ export type LogError = (message: string) => void;
 export interface ChargeFailureLineInput {
   /** The Timed work job, such as `billing.create-charges`. */
   job: string;
-  churchId: ChurchId;
+  /** Omitted where the job reads only the charge; the Bill names its Church. */
+  churchId?: ChurchId;
   billId: string;
   /** The provider's id for the charge, when there is one. */
   chargeReference?: string;

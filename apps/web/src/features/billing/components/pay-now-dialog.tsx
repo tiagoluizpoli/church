@@ -33,7 +33,8 @@ async function copyPix(code: string) {
 /**
  * Pagar agora (spec #1551, section 10): the amount and due day, Pix copia e
  * cola with its QR, the boleto line with Baixar boleto, and Pagar com cartão
- * on the provider's page. A button the provider gives nothing for isn't shown.
+ * on the provider's page. A button the provider gives nothing for isn't shown,
+ * nor the boleto part of a Pix Automático charge, which is Pix only.
  */
 export function PayNowDialog({ bill, onClose }: PayNowDialogProps) {
   const queryClient = useQueryClient();
@@ -92,32 +93,37 @@ export function PayNowDialog({ bill, onClose }: PayNowDialogProps) {
             </div>
           </section>
           <section className="space-y-3">
-            <h3 className="font-semibold text-base">
-              {m.billing_pay_boleto_title()}
-            </h3>
-            <div className="space-y-1">
-              <p className="text-muted-foreground text-sm">
-                {m.billing_pay_boleto_line()}
-              </p>
-              <p
-                className="break-all font-mono text-sm"
-                data-testid="boleto-line"
-              >
-                {data.boleto.line}
-              </p>
-            </div>
-            {data.boleto.pdfUrl ? (
-              <a
-                href={data.boleto.pdfUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants({
-                  variant: 'outline',
-                  className: 'min-h-11 w-full md:min-h-0',
-                })}
-              >
-                <ExternalLink aria-hidden /> {m.billing_pay_boleto_download()}
-              </a>
+            {data.boleto ? (
+              <>
+                <h3 className="font-semibold text-base">
+                  {m.billing_pay_boleto_title()}
+                </h3>
+                <div className="space-y-1">
+                  <p className="text-muted-foreground text-sm">
+                    {m.billing_pay_boleto_line()}
+                  </p>
+                  <p
+                    className="break-all font-mono text-sm"
+                    data-testid="boleto-line"
+                  >
+                    {data.boleto.line}
+                  </p>
+                </div>
+                {data.boleto.pdfUrl ? (
+                  <a
+                    href={data.boleto.pdfUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className={buttonVariants({
+                      variant: 'outline',
+                      className: 'min-h-11 w-full md:min-h-0',
+                    })}
+                  >
+                    <ExternalLink aria-hidden />{' '}
+                    {m.billing_pay_boleto_download()}
+                  </a>
+                ) : null}
+              </>
             ) : null}
             {data.cardPageUrl ? (
               <a

@@ -112,6 +112,32 @@ describe('the Bill issued for a month', () => {
     });
   });
 
+  it('keeps an O3 line on the days up to the day before the Lock', () => {
+    const february: NextBill = {
+      ...APRIL,
+      issuedOn: parseCalendarDay({ value: '2027-02-01' }),
+      lines: [
+        {
+          module: 'scheduling',
+          kind: 'pro-rated',
+          days: 20,
+          unitPriceReais: 99,
+          amountCentavos: 6387,
+          throughDay: parseCalendarDay({ value: '2027-01-24' }),
+        },
+      ],
+      totalCentavos: 6387,
+    };
+
+    expect(issue(february)?.lines).toEqual([
+      expect.objectContaining({
+        firstDay: '2027-01-05',
+        lastDay: '2027-01-24',
+        amountCentavos: 6387,
+      }),
+    ]);
+  });
+
   it('is due nine days after a late issue', () => {
     // 00:00 on 02/04 in São Paulo.
     const issuedAt = parseInstant({ value: '2027-04-02T03:00:00.000Z' });

@@ -43,16 +43,28 @@ export const nextBillResponseSchema = z.object({
       unitPriceReais: z.number().int(),
       /** Rounded half-up to the centavo, line by line. */
       amountCentavos: z.number().int(),
+      /** O3: a locked Module's last day charged, the day before its Lock. */
+      throughDay: calendarDaySchema.optional(),
     }),
   ),
-  /** Modules in their Trial on the 1st: no line, only when charging starts. */
+  /**
+   * Modules in their Trial on the 1st (no line, only when charging starts),
+   * and locked Modules: no line for the month while still locked on the 1st.
+   */
   notes: z.array(
-    z.object({
-      module: z.string(),
-      chargeableFrom: calendarDaySchema,
-      /** The issue date of the first Bill that charges it. */
-      firstBillOn: calendarDaySchema,
-    }),
+    z.union([
+      z.object({
+        module: z.string(),
+        chargeableFrom: calendarDaySchema,
+        /** The issue date of the first Bill that charges it. */
+        firstBillOn: calendarDaySchema,
+      }),
+      z.object({
+        module: z.string(),
+        /** Read-only now, or about to be: off on the 1st if still so. */
+        locked: z.literal(true),
+      }),
+    ]),
   ),
   totalCentavos: z.number().int(),
 });

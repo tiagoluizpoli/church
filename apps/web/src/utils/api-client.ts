@@ -5,7 +5,9 @@ import axios, { isAxiosError } from 'axios';
 import { recordServerDate } from '@/shared/utils/server-clock';
 import { queryClient } from '@/utils/api';
 import {
+  isKnownLocked,
   isKnownOff,
+  isModuleLockedError,
   isModuleOffError,
   rereadAccess,
   unpackRefusedFile,
@@ -54,6 +56,12 @@ const SAFE_METHOD = 'get';
 // refusal reaches the screen, so the page is gone before it could show an error.
 instance.interceptors.response.use(undefined, async (error: unknown) => {
   await unpackRefusedFile({ error });
+  // Locked, the page stays: the rules are read again once, so its change
+  // buttons go, and the save's refusal reaches it.
+  if (isModuleLockedError({ error })) {
+    if (!isKnownLocked({ queryClient })) await rereadAccess({ queryClient });
+    throw error;
+  }
   if (!isModuleOffError({ error })) throw error;
   await rereadAccess({ queryClient });
   const isSave =

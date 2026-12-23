@@ -650,6 +650,84 @@ describe('operator commands', () => {
       );
       expect(await fake.listEvents({ chargeId })).toEqual([]);
     });
+
+    it('confirms on the day --paid-on names, and refunds on the day --on names', async () => {
+      await run({
+        argv: [...simulate('confirm'), '--paid-on', '2027-03-11'],
+        paymentProvider,
+      });
+      await run({
+        argv: [...simulate('refund'), '--on', '2027-03-12'],
+        paymentProvider,
+      });
+
+      expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+        status: 'refunded',
+        paidOn: '2027-03-11',
+        refundedOn: '2027-03-12',
+        refundedCents: 10_000,
+        whole: true,
+      });
+    });
+
+    it('loses a requested chargeback on the day --on names', async () => {
+      await run({ argv: simulate('confirm'), paymentProvider });
+      await run({ argv: simulate('chargeback'), paymentProvider });
+      await run({
+        argv: [...simulate('refund'), '--on', '2027-03-14'],
+        paymentProvider,
+      });
+      expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+        status: 'chargeback-lost',
+        paidOn: '2027-03-15',
+        lostOn: '2027-03-14',
+      });
+    });
+
+    it.each([
+      [
+        ['--paid-on', '2027-03-16'],
+        'confirm',
+        "--paid-on can't be after today (2027-03-15).",
+      ],
+      [
+        ['--paid-on', '11/03/2027'],
+        'confirm',
+        '--paid-on must be yyyy-MM-dd, not "11/03/2027".',
+      ],
+      [
+        ['--paid-on', '2027-03-11'],
+        'refund',
+        '--paid-on goes with --event confirm only.',
+      ],
+      [
+        ['--on', '2027-03-11'],
+        'confirm',
+        '--on goes with --event refund only.',
+      ],
+      [
+        ['--on', '2027-03-16'],
+        'refund',
+        "--on can't be after today (2027-03-15).",
+      ],
+    ])('refuses %o with %s, writing no event', async (extra, event, message) => {
+      await expect(
+        run({ argv: [...simulate(event), ...extra], paymentProvider }),
+      ).rejects.toThrow(message);
+      expect(await fake.listEvents({ chargeId })).toEqual([]);
+    });
+
+    it('is refused unless BILLING_PROVIDER=fake, with --paid-on too', async () => {
+      await expect(
+        run({
+          argv: [...simulate('confirm'), '--paid-on', '2027-03-11'],
+          paymentProvider: { provider: 'asaas' },
+        }),
+      ).rejects.toThrow(
+        'simulate-payment runs only with BILLING_PROVIDER=fake, not asaas.',
+      );
+      expect(await fake.listEvents({ chargeId })).toEqual([]);
+    });
   });
 
   describe('register-payment-webhook', () => {

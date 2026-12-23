@@ -15,6 +15,7 @@ import {
 } from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
+import type { IssueBillsJobDependencies } from '@/modules/billing/domain/contracts/application/issue-bills-job';
 import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { buildChurch } from '@/seeds/builders/church';
@@ -165,6 +166,27 @@ export async function billsOf(churchId: string) {
 export const billFor = async (churchId: string, month: CalendarDay) =>
   (await billsOf(churchId)).find((row) => row.month === month);
 
+export interface PayUnpaidBillsInput {
+  churchId: string;
+  /** The day paid, learnt at noon in São Paulo. */
+  paidOn: CalendarDay;
+}
+
+/** Marks the Church's unpaid Bills paid, so none of them leaves it overdue. */
+export async function payUnpaidBills({
+  churchId,
+  paidOn,
+}: PayUnpaidBillsInput) {
+  await db
+    .update(bill)
+    .set({
+      status: 'paid',
+      paidOn: new Date(`${paidOn}T00:00:00.000Z`),
+      paidLearntAt: new Date(`${paidOn}T12:00:00${SAO_PAULO_OFFSET}`),
+    })
+    .where(and(eq(bill.churchId, churchId), eq(bill.status, 'unpaid')));
+}
+
 /** A Church's settled months, and whether each has a Bill. */
 export async function billedMonthsOf(churchId: string) {
   const rows = await db
@@ -214,12 +236,21 @@ export const proRatedLine = (
 export interface BuildIssueBillsJobInput {
   errorReporter?: ErrorReporter;
   issuesBills?: boolean;
+  /** Core's command; by default one that fails: these Churches have nothing locked. */
+  moduleLockCommands?: IssueBillsJobDependencies['moduleLockCommands'];
 }
+
+const NO_LOCK_EXPECTED: IssueBillsJobDependencies['moduleLockCommands'] = {
+  turnOffAutomatically: async () => {
+    throw new Error("A locked Module: run the server's own job instead");
+  },
+};
 
 /** `billing.issue-bills` alone, as the composition root builds it. */
 export function buildIssueBillsJob({
   errorReporter = new RecordingErrorReporter(),
   issuesBills = true,
+  moduleLockCommands = NO_LOCK_EXPECTED,
 }: BuildIssueBillsJobInput = {}) {
   return new IssueBillsJob({
     billRepository: new DrizzleBillRepository({ db }),
@@ -229,6 +260,7 @@ export function buildIssueBillsJob({
       errorReporter,
       issuesBills,
     }),
+    moduleLockCommands,
     unitOfWork: new DrizzleUnitOfWork({ db }),
     issuesBills,
     policy: appConfig.billing,

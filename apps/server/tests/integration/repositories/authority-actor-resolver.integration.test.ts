@@ -237,6 +237,8 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
       memberId: adminMemberId,
       accessRoles: ['owner'],
       modulesOn: ['scheduling'],
+      modulesLocked: [],
+      modulesLockWaiting: [],
     });
     expect(actor.ministryMemberships).toEqual([]);
 
@@ -420,6 +422,8 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
       memberId: retiredMemberId,
       accessRoles: [],
       modulesOn: ['scheduling'],
+      modulesLocked: [],
+      modulesLockWaiting: [],
     });
     expect(actor.ministryMemberships).toEqual([]);
 

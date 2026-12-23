@@ -17,6 +17,7 @@ import {
   type EventChangedDeliveryFacts,
   eventCancelledNotificationDataSchema,
   eventChangedNotificationDataSchema,
+  KINDS_DROPPED_WHILE_LOCKED,
   type SchedulePublishedDeliveryFacts,
   type ScheduleUpdatedDeliveryFacts,
   type SchedulingNotificationRequestDataOf,
@@ -67,12 +68,21 @@ export class SchedulingNotificationKinds
   /**
    * Every kind, each answering "is this still wanted?" with the state the
    * message's own Church has at that attempt. Added here, over them all, so no
-   * kind can be written without it.
+   * kind can be written without it. Locked, the kinds dropped then are not.
    */
   notificationKinds(): NotificationKindHandler<ChurchRecipient>[] {
     return this.handlers().map((handler) => ({
       ...handler,
       isStillWanted: async ({ to }) => {
+        if (KINDS_DROPPED_WHILE_LOCKED.has(handler.kind)) {
+          const modules = await this.churchModuleRepository.list({
+            churchId: to.churchId,
+          });
+          return modules.some(
+            ({ module, isOn, lockedSince }) =>
+              module === SCHEDULING_MODULE && isOn && lockedSince === null,
+          );
+        }
         const modulesOn = await this.churchModuleRepository.listOn({
           churchId: to.churchId,
         });

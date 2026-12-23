@@ -9,7 +9,10 @@ import {
 } from '@lunalabs/time';
 import { ReceiptText } from 'lucide-react';
 import type { BillingNoticeModulePrice } from '@/features/billing/lib/billing-notice-module-price.types';
-import type { BillingNotificationKind } from '@/features/billing/lib/billing-notification-kinds.types';
+import type {
+  BillingNotificationKind,
+  GraceLinesInput,
+} from '@/features/billing/lib/billing-notification-kinds.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatCount, rangeText } from '@/shared/billing/member-range-text';
 import type {
@@ -72,6 +75,36 @@ const monthOf = (month: string) =>
     locale: getLocale(),
   });
 
+/** A late Bill's next steps, as its email says them (spec #1552, section 11). */
+function graceLines({
+  firstNotice,
+  lockOn,
+  nothingToLock,
+  hasPayer,
+}: GraceLinesInput): string[] {
+  const lines = firstNotice ? [m.notification_bill_overdue_already_paid()] : [];
+  if (nothingToLock) {
+    lines.push(m.notification_grace_nothing_to_lock());
+  } else if (lockOn) {
+    lines.push(
+      m.notification_bill_overdue_lock_on({
+        date: formatCalendarDay({ day: parseCalendarDay({ value: lockOn }) }),
+      }),
+      m.notification_bill_overdue_pix_counts(),
+    );
+  } else {
+    lines.push(m.notification_grace_lock_threat());
+  }
+  if (!hasPayer) lines.push(m.notification_bill_issued_no_profile());
+  return lines;
+}
+
+const OVERDUE_TITLES = {
+  first: m.notification_bill_overdue_first_title,
+  reminder: m.notification_bill_overdue_reminder_title,
+  last: m.notification_bill_overdue_last_title,
+};
+
 /** The sum of the prices in effect, in whole reais. */
 const sumOf = (prices: readonly (number | null)[]) =>
   prices.reduce<number>((sum, value) => sum + (value ?? 0), 0);
@@ -108,19 +141,28 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           value: data.appliedAt,
           timeZone: data.churchTimezone,
         });
-        const happened = m.notification_module_turned_off_body({ when });
-        // An Admin's copy carries no amount; nor does a Module with no price.
+        const automatic = data.reason === 'automatic';
+        const happened = automatic
+          ? m.notification_module_turned_off_automatically_body({ when })
+          : m.notification_module_turned_off_body({ when });
+        const toBilling = data.audience === 'billing';
+        // An Admin's copy carries no amount and no word of money; nor does a Module with no price.
         const amount =
-          data.audience === 'billing' && data.priceReais !== null
+          toBilling && data.priceReais !== null
             ? m.notification_module_turned_off_price({
                 price: price(data.priceReais),
               })
             : null;
+        const pay =
+          automatic && toBilling
+            ? m.notification_module_turned_off_automatically_pay()
+            : null;
+        const title = automatic
+          ? m.notification_module_turned_off_automatically_title
+          : m.notification_module_turned_off_title;
         return {
-          title: m.notification_module_turned_off_title({
-            moduleName: moduleName(data.module),
-          }),
-          summary: amount ? `${happened} ${amount}` : happened,
+          title: title({ moduleName: moduleName(data.module) }),
+          summary: [happened, pay, amount].filter(Boolean).join(' '),
           details: [],
         };
       },
@@ -312,5 +354,93 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
         details: [],
       }),
       destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    bill_overdue: {
+      words: ({ data }) => ({
+        title: OVERDUE_TITLES[data.stage]({ month: monthOf(data.month) }),
+        summary: [
+          m.notification_bill_overdue_body({
+            amount: formatCentavos(data.amountCentavos),
+            date: formatCalendarDay({
+              day: parseCalendarDay({ value: data.dueOn }),
+            }),
+          }),
+          ...graceLines({
+            firstNotice: data.stage === 'first',
+            lockOn: data.lockOn,
+            nothingToLock: data.nothingToLock,
+            hasPayer: data.hasPayer,
+          }),
+        ].join(' '),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    bill_reopened: {
+      words: ({ data }) => ({
+        title: m.notification_bill_reopened_title({
+          month: monthOf(data.month),
+        }),
+        summary: [
+          m.notification_bill_reopened_body({
+            amount: formatCentavos(data.amountCentavos),
+          }),
+          ...graceLines({
+            firstNotice: false,
+            lockOn: null,
+            nothingToLock: data.nothingToLock,
+            hasPayer: data.hasPayer,
+          }),
+        ].join(' '),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    debt_still_owed: {
+      words: ({ data }) => ({
+        title: m.notification_debt_still_owed_title(),
+        summary: [
+          m.notification_debt_still_owed_body({
+            amount: formatCentavos(data.amountCentavos),
+          }),
+          m.notification_grace_nothing_to_lock(),
+          ...(data.hasPayer ? [] : [m.notification_bill_issued_no_profile()]),
+        ].join(' '),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    billing_lock_applied: {
+      words: ({ data }) => {
+        const when = formatInstantOf({
+          value: data.lockedAt,
+          timeZone: data.churchTimezone,
+        });
+        // A manager's copy says nothing of money or of what is unpaid.
+        const next =
+          data.audience === 'billing'
+            ? m.notification_billing_lock_applied_pay()
+            : m.notification_billing_lock_applied_manager();
+        return {
+          title: m.notification_billing_lock_applied_title(),
+          summary: `${m.notification_billing_lock_applied_body({ when })} ${next}`,
+          details: [],
+        };
+      },
+      destination: ({ data }) => (data.audience === 'billing' ? BILLING : null),
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    billing_unlocked: {
+      // A Waiver unlocks too: it never says a payment was confirmed.
+      words: () => ({
+        title: m.notification_billing_unlocked_title(),
+        summary: m.notification_billing_unlocked_body(),
+        details: [],
+      }),
+      destination: () => null,
     },
   };

@@ -1,11 +1,13 @@
 import type { Instant } from '@lunalabs/time';
 import type { IBillMoneyNotices } from '@/modules/billing/domain/contracts/application/bill-money-notices';
+import type { IBillSettler } from '@/modules/billing/domain/contracts/application/bill-settler';
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
 import type {
   PaymentProvider,
   ProviderCharge,
 } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contracts/infrastructure/provider-clean-up.repository';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -52,6 +54,10 @@ export interface PaymentApplierDependencies {
     'provider' | 'cancelCharge' | 'getCharge'
   >;
   chargeRepository: ChargeRepository;
+  /** Taken before the Bill's lock, as every path that settles takes them. */
+  churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
+  /** The settle step, after every change to the Bill, in its transaction. */
+  billSettler: IBillSettler;
   /** A payable charge left beside the payment that settled its Bill is queued for cancelling. */
   providerCleanUpRepository: Pick<
     ProviderCleanUpRepository,

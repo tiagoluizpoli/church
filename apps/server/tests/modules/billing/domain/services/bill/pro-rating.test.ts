@@ -32,4 +32,14 @@ describe('pro-rating a month from the day a Module costs money', () => {
       amountCentavos: 2500,
     });
   });
+
+  it('stops at the last day it is given (O3): R$ 99 from 05/01 through 24/01 is 20 of 31, R$ 63,87', () => {
+    expect(
+      proRate({
+        priceReais: 99,
+        from: from('2027-01-05'),
+        through: from('2027-01-24'),
+      }),
+    ).toEqual({ days: 20, amountCentavos: 6387 });
+  });
 });

@@ -6,6 +6,7 @@ import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 
 const accessOf = (
   actor: Pick<AuthorityActor, 'activeChurchId' | 'ministryMemberships'> & {
@@ -19,12 +20,12 @@ const accessOf = (
       userId: UserId.from('list-caller'),
       volunteerId: VolunteerId.from('44444444-4444-4444-8444-4444444444aa'),
       activeChurchId,
-      churchMembership: {
+      churchMembership: churchMembershipFact({
         churchId: activeChurchId,
         memberId: 'member_1',
         accessRoles,
         modulesOn: ['scheduling'],
-      },
+      }),
       ministryMemberships,
     },
   });

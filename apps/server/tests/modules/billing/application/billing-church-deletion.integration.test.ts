@@ -11,7 +11,12 @@ import {
   providerCustomer,
 } from '@church/db';
 import { env } from '@church/env/server';
-import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
+import {
+  fromDateColumn,
+  parseCalendarDay,
+  resetClock,
+  setTestClock,
+} from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -25,6 +30,7 @@ import {
   vi,
 } from 'vitest';
 import { createCompositionRoot } from '@/main/di/composition-root';
+import { isOverdue } from '@/modules/billing/domain/services/grace/overdue';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { OperatorAccountDeletion } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import type { DeleteWholeChurchInput } from '@/modules/core/domain/contracts/infrastructure/account-deletion.repository';
@@ -629,6 +635,43 @@ describe('a Church deleted whole: Billing’s step (#1545 W8, Q24)', () => {
       amountCentavos: 9900,
       happenedOn: '2027-05-10',
     });
+  });
+
+  it('leaves a refunded Bill of a deleted Church unpaid, with no Church, and never overdue', async () => {
+    const arranged = await arrange();
+    await deleteChurchWhole('2027-05-03 10:00');
+    at('2027-05-10 10:00');
+    await deliver(
+      (await fake.refund({ chargeId: arranged.aprilCharge })).eventId,
+    );
+    await tick('2027-05-10 10:02');
+
+    // list-order: a lookup by primary key
+    const [row] = await db
+      .select({
+        status: bill.status,
+        churchId: bill.churchId,
+        dueOn: bill.dueOn,
+        backToUnpaidAt: bill.backToUnpaidAt,
+      })
+      .from(bill)
+      .where(eq(bill.id, arranged.april));
+    if (!row) throw new Error("April's Bill is kept");
+    expect(row).toMatchObject({ status: 'unpaid', churchId: null });
+    expect(row.backToUnpaidAt).not.toBeNull();
+    expect(
+      isOverdue({
+        bill: {
+          status: 'unpaid',
+          hasChurch: row.churchId !== null,
+          dueOn: fromDateColumn({ date: row.dueOn }),
+          hadPayerOnDueDay: true,
+          firstChargeOn: day('2027-04-01'),
+          reopenedOn: day('2027-05-10'),
+        },
+        today: day('2027-12-31'),
+      }),
+    ).toBe(false);
   });
 });
 

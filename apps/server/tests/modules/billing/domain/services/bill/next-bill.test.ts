@@ -6,7 +6,10 @@ import {
 } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import { BillPriceMissingError } from '@/modules/billing/domain/errors/bill-price-missing-error';
-import { nextBillOf } from '@/modules/billing/domain/services/bill/next-bill';
+import {
+  lockedFromOf,
+  nextBillOf,
+} from '@/modules/billing/domain/services/bill/next-bill';
 import type {
   BilledThisMonth,
   BillPrice,
@@ -46,6 +49,7 @@ const scheduling = (state: Partial<NextBillModule>): NextBillModule => ({
   isOn: true,
   offAppliesNotBefore: null,
   chargeableFrom: day('2026-11-01'),
+  lockedFrom: null,
   ...state,
 });
 
@@ -211,6 +215,7 @@ describe('the next Bill', () => {
         isOn: true,
         chargeableFrom: day('2026-12-28'),
         offAppliesNotBefore: NEW_YEAR,
+        lockedFrom: null,
       })),
       { prices: [price('kids', 69), price('scheduling', 99)] },
     );
@@ -436,5 +441,143 @@ describe('the price on the Bill’s 1st', () => {
     });
 
     expect(bill.lines).toEqual([full(31)]);
+  });
+});
+
+/** 23:59:59.999 on 31/01/2027 in São Paulo: February's Bill is issued as of it. */
+const FEBRUARY_AS_OF = instant('2027-02-01T02:59:59.999Z');
+/** 00:00 on Mon 25/01/2027 in São Paulo: the Lock date of a Bill due Sun 10/01. */
+const LOCKED_25_01 = instant('2027-01-25T03:00:00.000Z');
+/** January's Bill had no line for a Module still in its Trial on 01/01. */
+const JANUARY_WITHOUT_IT: BilledThisMonth = { lines: [] };
+/** January's Bill covered the whole month. */
+const JANUARY_COVERED = billed({
+  firstDay: '2027-01-01',
+  lastDay: '2027-01-31',
+});
+const LOCKED_NOTE = { module: 'scheduling', locked: true };
+
+describe('a locked Module on the next Bill (spec #1552, O3)', () => {
+  it('charges 05/01–24/01 alone, R$ 63,87, for a Trial over on 04/01 and a Lock on 25/01, with the note', () => {
+    const bill = coveredBillOf(
+      [
+        scheduling({
+          chargeableFrom: day('2027-01-05'),
+          lockedFrom: LOCKED_25_01,
+        }),
+      ],
+      { at: FEBRUARY_AS_OF, billedThisMonth: JANUARY_WITHOUT_IT },
+    );
+
+    // 20 of 31 days at R$ 99: (2 × 9900 × 20 + 31) / 62 = 6387.6…, floored half-up to 6387.
+    expect(bill.lines).toEqual([
+      { ...proRated(20, 6387), throughDay: '2027-01-24' },
+    ]);
+    expect(bill.totalCentavos).toBe(6387);
+    expect(bill.notes).toEqual([LOCKED_NOTE]);
+  });
+
+  it('charges each locked Module its own 05/01–24/01: two lines of R$ 63,87', () => {
+    const locked = {
+      chargeableFrom: day('2027-01-05'),
+      lockedFrom: LOCKED_25_01,
+    };
+    const bill = coveredBillOf(
+      [scheduling({ ...locked, module: 'kids' }), scheduling(locked)],
+      {
+        at: FEBRUARY_AS_OF,
+        billedThisMonth: JANUARY_WITHOUT_IT,
+        // A made-up second paid Module at Scheduling's price.
+        prices: [...PRICES, price('kids', 99)],
+      },
+    );
+
+    expect(bill.lines).toEqual([
+      { ...proRated(20, 6387), module: 'kids', throughDay: '2027-01-24' },
+      { ...proRated(20, 6387), throughDay: '2027-01-24' },
+    ]);
+    // 6387 + 6387.
+    expect(bill.totalCentavos).toBe(12774);
+  });
+
+  it('has no line for a Trial ending 27/01: it costs money from 28/01, after the day before the Lock', () => {
+    const bill = coveredBillOf(
+      [
+        scheduling({
+          chargeableFrom: day('2027-01-28'),
+          lockedFrom: LOCKED_25_01,
+        }),
+      ],
+      { at: FEBRUARY_AS_OF, billedThisMonth: JANUARY_WITHOUT_IT },
+    );
+
+    expect(bill.lines).toEqual([]);
+    expect(bill.totalCentavos).toBe(0);
+    expect(bill.notes).toEqual([LOCKED_NOTE]);
+  });
+
+  it('has no line, and no Bill to pay, when January was covered and the Lock waits from Sun 31/01 21:45', () => {
+    const bill = coveredBillOf(
+      [scheduling({ lockedFrom: instant('2027-02-01T00:45:00.000Z') })],
+      { at: FEBRUARY_AS_OF, billedThisMonth: JANUARY_COVERED },
+    );
+
+    expect(bill.lines).toEqual([]);
+    expect(bill.totalCentavos).toBe(0);
+    expect(bill.notes).toEqual([LOCKED_NOTE]);
+  });
+
+  it('keeps the full line of a Lock asked after the Bill’s instant: the Bill stands', () => {
+    const bill = coveredBillOf(
+      [scheduling({ lockedFrom: instant('2027-02-01T03:00:00.000Z') })],
+      { at: FEBRUARY_AS_OF, billedThisMonth: JANUARY_COVERED },
+    );
+
+    expect(bill.lines).toEqual([full(28)]);
+    expect(bill.totalCentavos).toBe(9900);
+    expect(bill.notes).toEqual([]);
+  });
+
+  it('gives a locked Module in its Trial the Lock note alone, never the Trial’s', () => {
+    const bill = coveredBillOf(
+      [
+        scheduling({
+          chargeableFrom: day('2027-03-01'),
+          lockedFrom: LOCKED_25_01,
+        }),
+      ],
+      { at: FEBRUARY_AS_OF, billedThisMonth: JANUARY_COVERED },
+    );
+
+    expect(bill.lines).toEqual([]);
+    expect(bill.notes).toEqual([LOCKED_NOTE]);
+  });
+});
+
+describe('when a Module counts as locked', () => {
+  const waiting = {
+    requestedAt: instant('2027-01-31T12:00:00.000Z'),
+    latestAt: instant('2027-02-01T12:00:00.000Z'),
+  };
+
+  it('is when its Lock applied, before when it was asked', () => {
+    expect(
+      lockedFromOf({
+        state: { lockedSince: LOCKED_25_01, lockWaiting: waiting },
+      }),
+    ).toBe(LOCKED_25_01);
+  });
+
+  it('is when a waiting Lock was asked', () => {
+    expect(
+      lockedFromOf({ state: { lockedSince: null, lockWaiting: waiting } }),
+    ).toBe(waiting.requestedAt);
+  });
+
+  it('is never for a Module with neither, or with no row', () => {
+    expect(
+      lockedFromOf({ state: { lockedSince: null, lockWaiting: null } }),
+    ).toBeNull();
+    expect(lockedFromOf({ state: undefined })).toBeNull();
   });
 });

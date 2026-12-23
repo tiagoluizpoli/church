@@ -22,6 +22,12 @@ export interface IssueMissingBillInput {
 export type IssueMissingBillOutcome =
   /** The month has its Billed-month row, or needs none. */
   | { kind: 'settled' }
+  /**
+   * The month's Billed-month row was written now. The paid Modules locked at
+   * its first instant minus one, or whose Lock waited then, got no line for
+   * it: the caller asks Core to turn them off automatically.
+   */
+  | { kind: 'issued'; lockedModules: readonly string[] }
   /** A line's price is missing: nothing was written, and it was reported. */
   | { kind: 'price-missing'; error: BillPriceMissingError };
 

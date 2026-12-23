@@ -5,6 +5,7 @@ import type { ICalendarChange } from '@/modules/core/domain/contracts/applicatio
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
@@ -80,6 +81,7 @@ export function buildDrizzleCalendarChanges({
       assignmentRepository: new DrizzleAssignmentRepository({ db }),
       unavailableShiftRepository: new DrizzleUnavailableShiftRepository({ db }),
       assignmentLifecycle,
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
     }),
   ];
 }

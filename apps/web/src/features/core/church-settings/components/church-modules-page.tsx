@@ -71,6 +71,7 @@ const MODULE_TEXTS = {
       m.church_modules_scheduling_turn_on_kept,
     ],
     waiting: m.church_modules_scheduling_waiting,
+    automaticWaiting: m.church_modules_scheduling_automatic_waiting,
     offKept: m.church_modules_scheduling_off_kept,
     cancelled: m.church_modules_scheduling_turn_off_cancelled,
     cancelTooLate: m.church_modules_scheduling_cancel_too_late,
@@ -273,12 +274,15 @@ function ModuleRow({
   proRatedCentavos,
   onFlip,
   onNotice,
+  turnOnBlocked,
   onModulesChanged,
 }: ModuleRowProps) {
   const { module, isOn, turningOff, listPriceReais } = item;
   const texts = MODULE_TEXTS[module];
-  // Fails closed, as the server does: no price, no turning on.
-  const cannotTurnOn = !isOn && listPriceReais === null;
+  // Fails closed, as the server does: no price, or a Bill overdue, no turning on.
+  const cannotTurnOn = !isOn && (listPriceReais === null || turnOnBlocked);
+  // Billing asked it for a Module still locked, so nobody cancels it (spec #1552).
+  const isAutomaticOff = turningOff?.kind === 'automatic';
   const { churchTimezone } = useTimezone();
   const trialText = unsaved
     ? trialMeaning({ item, timeZone: churchTimezone, proRatedCentavos })
@@ -398,7 +402,7 @@ function ModuleRow({
             <p>
               {turnsOffOn
                 ? m.church_modules_month_end_waiting({ date: turnsOffOn })
-                : texts.waiting({
+                : (isAutomaticOff ? texts.automaticWaiting : texts.waiting)({
                     time: formatInstantOf({
                       value: turningOff.latestAt,
                       timeZone: churchTimezone,
@@ -408,7 +412,7 @@ function ModuleRow({
           ) : null}
           {!isOn && !unsaved ? <p>{texts.offKept()}</p> : null}
         </div>
-        {turningOff ? (
+        {turningOff && !isAutomaticOff ? (
           <Button
             type="button"
             variant="outline"
@@ -438,6 +442,7 @@ function ModulesList({
   ownerNeededId,
   onChanges,
   proRated,
+  turnOnBlocked,
   onModulesChanged,
 }: ModulesListProps) {
   const save = useSaveChurchModules({ onModulesChanged });
@@ -515,6 +520,7 @@ function ModulesList({
             isUnsaved={unsaved.includes(item)}
             isSaving={save.isPending}
             notice={notices[item.module]}
+            turnOnBlocked={turnOnBlocked}
             proRatedCentavos={proRated[item.module]}
             onFlip={() => flip(item)}
             onNotice={(notice) =>
@@ -642,6 +648,7 @@ export function ChurchModulesPage({
               modules={modules}
               openCycles={data.openCycles}
               terms={data.terms}
+              turnOnBlocked={data.turnOnBlocked}
               ownerNeededId={ownerNeededId}
               onChanges={onChanges}
               proRated={proRated}

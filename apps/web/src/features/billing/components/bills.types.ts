@@ -29,7 +29,7 @@ export interface PayNowButtonProps {
 }
 
 export interface PayNowDialogProps {
-  bill: ChurchBill;
+  bill: Pick<ChurchBill, 'id' | 'month' | 'dueOn' | 'totalCentavos'>;
   onClose: () => void;
 }
 

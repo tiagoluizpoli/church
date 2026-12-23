@@ -61,6 +61,8 @@ export const BILLING_PERSON_DATA: PersonDataDeclaration = {
     { table: 'charge', mark: 'stays' },
     { table: 'payment_hint', mark: 'stays' },
     { table: 'provider_clean_up', mark: 'stays' },
+    { table: 'grace_timeline', mark: 'stays' },
+    { table: 'debt_reminder', mark: 'stays' },
     { table: 'pix_automatic_authorization', mark: 'stays' },
   ],
 };

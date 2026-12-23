@@ -4,21 +4,27 @@ import { asc, eq } from 'drizzle-orm';
 import { buildFakePaymentProvider } from '@/main/di/billing-provider';
 import { buildBillingPayments } from '@/main/di/build-billing-payments';
 import { notificationNamedFields } from '@/main/di/notification-kinds';
+import { BillSettler } from '@/modules/billing/application/bill-settler';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
+import { DrizzleGraceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-grace.repository';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
 import { DrizzlePixAutomaticRepository } from '@/modules/billing/infrastructure/repositories/drizzle-pix-automatic.repository';
 import { DrizzleProviderCleanUpRepository } from '@/modules/billing/infrastructure/repositories/drizzle-provider-clean-up.repository';
 import type { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import type { ModuleLockCommands } from '@/modules/core/domain/contracts/application/church-module-manager';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb as db } from '@/tests/integration/repositories/setup';
+import { buildBillingStanding } from '@/tests/test-support/billing-standing';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import type { UserHeaderApp } from '@/tests/test-support/user-header-app';
@@ -186,7 +192,18 @@ export interface BuildPaymentsInput {
   logError?: (message: string) => void;
   /** Billing's settings over the app's: Pix Automático on, for one. */
   billing?: Partial<AppConfig['billing']>;
+  /**
+   * Core's Lock commands. By default none locks: these suites lock no Church,
+   * and a Lock case runs through the server's own jobs instead.
+   */
+  moduleLockCommands?: Pick<ModuleLockCommands, 'requestLock' | 'unlock'>;
 }
+
+/** Core's Lock commands for a suite that locks nothing: no Lock asked, none to clear. */
+const NOTHING_LOCKS: Pick<ModuleLockCommands, 'requestLock' | 'unlock'> = {
+  requestLock: async () => {},
+  unlock: async () => ({ hadLock: false }),
+};
 
 /** Billing's payment side alone, on the test database, as the composition root builds it. */
 export function buildPayments({
@@ -194,7 +211,14 @@ export function buildPayments({
   errorReporter,
   logError = (message) => console.error(message),
   billing = {},
+  moduleLockCommands = NOTHING_LOCKS,
 }: BuildPaymentsInput) {
+  const notifications = new ChurchNotifications({
+    outboxRepository: new DrizzleOutboxRepository({ db }),
+    churchIdentity: nullChurchIdentity,
+    schemas: billingNotificationRequestDataSchemas,
+    namedFields: notificationNamedFields,
+  });
   return buildBillingPayments({
     config: { billing: { ...appConfig.billing, ...billing } },
     paymentProvider: provider,
@@ -206,15 +230,23 @@ export function buildPayments({
       billNoticeRepository: new DrizzleBillNoticeRepository({ db }),
       billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
       churchRepository: new DrizzleChurchRepository({ db }),
+      graceRepository: new DrizzleGraceRepository({ db }),
+      platformSettingsRepository: new DrizzleRuntimeConfigurationRepository({
+        db,
+      }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
     },
     services: { errorReporter, objectStorage: new InMemoryObjectStorage() },
-    notifications: new ChurchNotifications({
-      outboxRepository: new DrizzleOutboxRepository({ db }),
-      churchIdentity: nullChurchIdentity,
-      schemas: billingNotificationRequestDataSchemas,
-      namedFields: notificationNamedFields,
+    notifications,
+    billSettler: new BillSettler({
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
+      billingStanding: buildBillingStanding(),
+      moduleLockCommands,
+      billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
+      notifications,
     }),
+    moduleLockCommands,
     logError,
   });
 }

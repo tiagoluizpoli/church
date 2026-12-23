@@ -4,12 +4,16 @@ import type { IBillIssuer } from '../domain/contracts/application/bill-issuer';
 import type {
   BillingModuleSwitchDependencies,
   FindMemberRangeCountInput,
+  SwitchAudience,
+  SwitchAudienceOfInput,
 } from '../domain/contracts/application/billing-module-switch';
+import type { IBillingStanding } from '../domain/contracts/application/billing-standing';
 import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
 import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
+import type { BillingPermissionQuestion } from '../domain/permissions/billing-access';
 import { memberCountMonthOf } from '../domain/services/pricing/member-count-month';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
@@ -17,6 +21,7 @@ import {
   chargeableFromOnTurnOn,
   trialDaysOf,
 } from '../domain/services/trial/trial-days';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
   AcceptTermsInput,
@@ -27,20 +32,24 @@ import type {
   FindTermsInput,
   FindTrialsInput,
   IModuleSwitchBilling,
+  IsTurnOnBlockedInput,
   ListPrices,
+  MaySeeBillingInput,
   MayTurnOnAnswer,
   MayTurnOnInput,
   ModuleSwitchBillingInput,
   ModuleTrialView,
+  TurnOffAppliedInput,
 } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 
 /**
- * Billing's answers to the Module switch. A paid Module turns on only with the
- * Terms in effect accepted and a price in effect for the Church's Member Range:
- * it fails closed. Its first turn-on starts its Trial.
+ * Billing's answers to the Module switch. A paid Module turns on only with no
+ * Bill overdue, the Terms in effect accepted and a price in effect for the
+ * Church's Member Range: it fails closed. Its first turn-on starts its Trial.
  */
 export class BillingModuleSwitch implements IModuleSwitchBilling {
+  private readonly authorityManager: IAuthorityManager<BillingPermissionQuestion>;
   private readonly churchRepository: ChurchRepository;
   private readonly memberCountRepository: MemberCountRepository;
   private readonly moduleTrialRepository: ModuleTrialRepository;
@@ -49,9 +58,12 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   private readonly billingAudienceRepository: BillingAudienceRepository;
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   private readonly billIssuer: IBillIssuer;
+  private readonly billingStanding: IBillingStanding;
+  private readonly churchModuleRepository: BillingModuleSwitchDependencies['churchModuleRepository'];
   private readonly trialDays: number;
 
   constructor({
+    authorityManager,
     churchRepository,
     memberCountRepository,
     moduleTrialRepository,
@@ -60,8 +72,11 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     billingAudienceRepository,
     notifications,
     billIssuer,
+    billingStanding,
+    churchModuleRepository,
     config,
   }: BillingModuleSwitchDependencies) {
+    this.authorityManager = authorityManager;
     this.churchRepository = churchRepository;
     this.memberCountRepository = memberCountRepository;
     this.moduleTrialRepository = moduleTrialRepository;
@@ -70,12 +85,15 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     this.billingAudienceRepository = billingAudienceRepository;
     this.notifications = notifications;
     this.billIssuer = billIssuer;
+    this.billingStanding = billingStanding;
+    this.churchModuleRepository = churchModuleRepository;
     this.trialDays = config.billing.trialDays;
   }
 
   /**
    * Issues the month's missing Bill first, so no change after midnight alters
-   * it. A missing price refuses the change; it was reported.
+   * it, and names the Modules it left out as locked. A missing price refuses
+   * the change; it was reported.
    */
   async beforeModulesChange({
     churchId,
@@ -85,6 +103,10 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     const outcome = await this.billIssuer.issueMissing({ churchId, at, tx });
     if (outcome.kind === 'price-missing') {
       return { ready: false, reason: 'BILL_PRICE_MISSING' };
+    }
+    // The 1st's Bill left out the locked Modules: Core turns them off (spec #1552, section 8).
+    if (outcome.kind === 'issued') {
+      return { ready: true, turnOffAutomatically: outcome.lockedModules };
     }
     return { ready: true };
   }
@@ -153,6 +175,9 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     acceptedTermsVersion,
     tx,
   }: MayTurnOnInput): Promise<MayTurnOnAnswer> {
+    if (await this.isTurnOnBlocked({ churchId, at, tx })) {
+      return { allowed: false, reason: 'BILL_OVERDUE' };
+    }
     const terms = await this.findTerms({ churchId, at, tx });
     const isAccepting = acceptedTermsVersion === terms?.version;
     if (!terms || !(terms.isAccepted || isAccepting)) {
@@ -165,6 +190,15 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
       return { allowed: false, reason: 'MODULE_PRICE_MISSING' };
     }
     return { allowed: true };
+  }
+
+  /** The one overdue rule, asked through Billing's standing (#1305, #1552). */
+  isTurnOnBlocked({
+    churchId,
+    at,
+    tx,
+  }: IsTurnOnBlockedInput): Promise<boolean> {
+    return this.billingStanding.hasOverdueBill({ churchId, at, tx });
   }
 
   async acceptTerms({
@@ -252,17 +286,91 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   /**
    * The turn-off bell (spec #1550, section 8): the Owner and Finance are told
    * the monthly price the Church no longer pays; every other Owner or Admin
-   * who manages the Church is told it happened, without amounts.
+   * who manages the Church is told it happened, without amounts. An automatic
+   * one (spec #1552, section 8) says so, and emails the Owner and Finance too.
    */
   async onTurnOffApplied({
+    churchId,
+    module,
+    kind,
+    at,
+    tx,
+  }: TurnOffAppliedInput): Promise<void> {
+    const {
+      modules: [price],
+    } = await this.findListPrices({ churchId, modules: [module], at, tx });
+    const priceReais = price?.priceReais ?? null;
+    const { billingContacts, managers, churchTimezone } = await this.audienceOf(
+      { churchId, tx },
+    );
+    const notice = { module, appliedAt: at, churchTimezone };
+    const reason = kind === 'automatic' ? { reason: kind } : {};
+    await this.notifications.enqueue({
+      tx,
+      kind: 'module_turned_off',
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: { ...notice, ...reason, audience: 'billing', priceReais },
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: 'module_turned_off',
+      to: managers.map((userId) => ({ userId, churchId })),
+      data: { ...notice, ...reason, audience: 'manager' },
+    });
+    if (kind !== 'automatic') return;
+    await this.notifications.enqueue({
+      tx,
+      kind: 'module_turned_off_automatically_email',
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: { ...notice, priceReais },
+    });
+  }
+
+  /**
+   * The Lock bells (spec #1552, section 11), once per Lock: the Owner and
+   * Finance get a bell and an email; every other manager a bell with no money
+   * words. A Module locked before this one already sent them.
+   */
+  async onLockApplied({
     churchId,
     module,
     at,
     tx,
   }: ModuleSwitchBillingInput): Promise<void> {
-    const {
-      modules: [price],
-    } = await this.findListPrices({ churchId, modules: [module], at, tx });
+    const stored = await this.churchModuleRepository.list({ churchId, tx });
+    const lockedBefore = stored.some(
+      (state) => state.module !== module && state.lockedSince !== null,
+    );
+    if (lockedBefore) return;
+    const { billingContacts, managers, churchTimezone } = await this.audienceOf(
+      { churchId, tx },
+    );
+    const notice = { lockedAt: at, churchTimezone };
+    await this.notifications.enqueue({
+      tx,
+      kind: 'billing_lock_applied',
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: { ...notice, audience: 'billing' },
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: 'billing_lock_applied_email',
+      to: billingContacts.map((userId) => ({ userId, churchId })),
+      data: notice,
+    });
+    await this.notifications.enqueue({
+      tx,
+      kind: 'billing_lock_applied',
+      to: managers.map((userId) => ({ userId, churchId })),
+      data: { ...notice, audience: 'manager' },
+    });
+  }
+
+  /** The Owner and Finance, then every other Owner or Admin, and the Church's time zone. */
+  private async audienceOf({
+    churchId,
+    tx,
+  }: SwitchAudienceOfInput): Promise<SwitchAudience> {
     const billingContacts =
       await this.billingAudienceRepository.listBillingContacts({
         churchId,
@@ -272,27 +380,29 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
       id: churchId,
       tx,
     });
-    const managers = admins.filter((id) => !billingContacts.includes(id));
     const { timezone: churchTimezone } = await this.churchRepository.getById({
       id: churchId,
       tx,
     });
-    const notice = { module, appliedAt: at, churchTimezone };
-    await this.notifications.enqueue({
+    return {
+      billingContacts,
+      managers: admins.filter((id) => !billingContacts.includes(id)),
+      churchTimezone,
+    };
+  }
+
+  /** Those who hold `billing:bills.view`: the Owner and Finance. */
+  async maySeeBilling({
+    churchId,
+    actorId,
+    tx,
+  }: MaySeeBillingInput): Promise<boolean> {
+    const decision = await this.authorityManager.decidePermission({
+      churchId,
+      userId: actorId,
+      question: { permission: 'billing:bills.view', record: { churchId } },
       tx,
-      kind: 'module_turned_off',
-      to: billingContacts.map((userId) => ({ userId, churchId })),
-      data: {
-        ...notice,
-        audience: 'billing',
-        priceReais: price?.priceReais ?? null,
-      },
     });
-    await this.notifications.enqueue({
-      tx,
-      kind: 'module_turned_off',
-      to: managers.map((userId) => ({ userId, churchId })),
-      data: { ...notice, audience: 'manager' },
-    });
+    return decision.allowed;
   }
 }

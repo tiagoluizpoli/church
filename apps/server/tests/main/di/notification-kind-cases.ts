@@ -490,4 +490,74 @@ export const notificationKindCases: Record<
     category: 'billing',
     ministryIds: [],
   },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_overdue: {
+    payload: {
+      kind: 'bill_overdue',
+      data: {
+        billId: BILL_ID,
+        month: parseCalendarDay({ value: '2027-01-01' }),
+        amountCentavos: 9900,
+        nothingToLock: false,
+        hasPayer: true,
+        dueOn: parseCalendarDay({ value: '2027-01-10' }),
+        stage: 'last',
+        lockOn: parseCalendarDay({ value: '2027-01-25' }),
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_reopened: {
+    payload: {
+      kind: 'bill_reopened',
+      data: {
+        billId: BILL_ID,
+        month: parseCalendarDay({ value: '2027-01-01' }),
+        amountCentavos: 9900,
+        nothingToLock: false,
+        hasPayer: true,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  debt_still_owed: {
+    payload: {
+      kind: 'debt_still_owed',
+      data: {
+        month: parseCalendarDay({ value: '2027-03-01' }),
+        amountCentavos: 9900,
+        hasPayer: true,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_lock_applied: {
+    payload: {
+      kind: 'billing_lock_applied',
+      data: {
+        audience: 'manager',
+        lockedAt: parseInstant({ value: '2027-01-25T03:00:00.000Z' }),
+        churchTimezone: TIMEZONE,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  billing_unlocked: {
+    payload: {
+      kind: 'billing_unlocked',
+      data: {
+        unlockedAt: parseInstant({ value: '2027-01-26T13:00:00.000Z' }),
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
 };

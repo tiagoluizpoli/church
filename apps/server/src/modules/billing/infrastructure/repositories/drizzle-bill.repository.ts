@@ -182,11 +182,15 @@ export class DrizzleBillRepository implements BillRepository {
   async attachPayer({
     churchId,
     payer,
+    at,
     tx,
   }: AttachPayerInput): Promise<number> {
     const attached = await getClient({ db: this.db, tx })
       .update(bill)
-      .set(payerColumnsOf({ payer }))
+      .set({
+        ...payerColumnsOf({ payer }),
+        payerAttachedAt: toDate({ instant: at }),
+      })
       .where(
         and(
           eq(bill.churchId, churchId),
@@ -231,6 +235,11 @@ export class DrizzleBillRepository implements BillRepository {
     where,
     limit,
   }: ReadChurchBillsInput): Promise<ChurchBillSummary[]> {
+    // The overdue rule's start reads the Bill's first charge (#1552).
+    const firstCharge = this.db
+      .select({ createdAt: sql`min(${charge.createdAt})` })
+      .from(charge)
+      .where(eq(charge.billId, bill.id));
     const rows = await this.db
       .select({
         id: bill.id,
@@ -242,6 +251,9 @@ export class DrizzleBillRepository implements BillRepository {
         forgivenReason: bill.forgivenReason,
         payerLegalName: bill.payerLegalName,
         payableChargeId: charge.id,
+        payerAttachedAt: bill.payerAttachedAt,
+        firstChargeAt: sql`(${firstCharge})`.mapWith(charge.createdAt),
+        backToUnpaidAt: bill.backToUnpaidAt,
       })
       .from(bill)
       // At most one payable charge per Bill (partial unique index): no row repeats.
@@ -282,6 +294,11 @@ export class DrizzleBillRepository implements BillRepository {
       forgivenReason: row.forgivenReason,
       hasPayer: row.payerLegalName !== null,
       hasPayableCharge: row.payableChargeId !== null,
+      payerAttachedAt:
+        row.payerAttachedAt && fromDate({ date: row.payerAttachedAt }),
+      firstChargeAt: row.firstChargeAt && fromDate({ date: row.firstChargeAt }),
+      backToUnpaidAt:
+        row.backToUnpaidAt && fromDate({ date: row.backToUnpaidAt }),
       lines: lines
         .filter(({ billId }) => billId === row.id)
         .map((line) => ({

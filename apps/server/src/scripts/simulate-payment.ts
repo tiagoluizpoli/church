@@ -1,6 +1,14 @@
 import { bill, charge, organization, type TenancyWriter } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { isCalendarDay, parseCalendarDay, toDateColumn } from '@lunalabs/time';
+import {
+  type CalendarDay,
+  compareCalendarDays,
+  isCalendarDay,
+  now,
+  parseCalendarDay,
+  toDateColumn,
+  today,
+} from '@lunalabs/time';
 import { and, desc, eq, or } from 'drizzle-orm';
 import { z } from 'zod';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
@@ -27,6 +35,15 @@ export interface SimulatePaymentInput {
   /** `yyyy-MM`: the month of the Bill whose charge it is. */
   month: string;
   event: string;
+  /** `yyyy-MM-dd`, with `confirm` only: the day the payer paid; we learn it now. */
+  paidOn?: string;
+  /** `yyyy-MM-dd`, with `refund` only: the day the money went back or the chargeback was lost. */
+  on?: string;
+}
+
+export interface ParseSimulatedDayInput {
+  flag: string;
+  value: string;
 }
 
 export interface SimulatedPayment {
@@ -36,6 +53,24 @@ export interface SimulatedPayment {
 
 const MONTH = /^\d{4}-\d{2}$/;
 const UUID = z.uuid();
+// The fake's days, as the provider counts them.
+const PROVIDER_TIME_ZONE = 'America/Sao_Paulo';
+
+/** A day the operator names, never one after today: the provider can't report the future. */
+function parseSimulatedDay({
+  flag,
+  value,
+}: ParseSimulatedDayInput): CalendarDay {
+  if (!isCalendarDay({ value })) {
+    throw new Error(`--${flag} must be yyyy-MM-dd, not "${value}".`);
+  }
+  const day = parseCalendarDay({ value });
+  const providerToday = today({ instant: now(), timeZone: PROVIDER_TIME_ZONE });
+  if (compareCalendarDays({ left: day, right: providerToday }) > 0) {
+    throw new Error(`--${flag} can't be after today (${providerToday}).`);
+  }
+  return day;
+}
 
 /**
  * Drives the fake provider's charge of a Church's month (spec #1551 section
@@ -53,6 +88,8 @@ export async function simulatePayment({
   church,
   month,
   event,
+  paidOn,
+  on,
 }: SimulatePaymentInput): Promise<SimulatedPayment> {
   const simulated = SIMULATED_PAYMENT_EVENTS.find((known) => known === event);
   if (!simulated) {
@@ -60,6 +97,18 @@ export async function simulatePayment({
       `The event must be one of ${SIMULATED_PAYMENT_EVENTS.join(', ')}, not "${event}".`,
     );
   }
+  if (paidOn !== undefined && simulated !== 'confirm') {
+    throw new Error('--paid-on goes with --event confirm only.');
+  }
+  if (on !== undefined && simulated !== 'refund') {
+    throw new Error('--on goes with --event refund only.');
+  }
+  const paidDay =
+    paidOn === undefined
+      ? undefined
+      : parseSimulatedDay({ flag: 'paid-on', value: paidOn });
+  const refundDay =
+    on === undefined ? undefined : parseSimulatedDay({ flag: 'on', value: on });
   const firstDay = `${month}-01`;
   if (!MONTH.test(month) || !isCalendarDay({ value: firstDay })) {
     throw new Error(`--month must be yyyy-MM, not "${month}".`);
@@ -102,11 +151,11 @@ export async function simulatePayment({
   // charge with a chargeback requested loses it.
   const refund =
     state.status === 'chargeback-requested'
-      ? () => fake.loseChargeback({ chargeId })
-      : () => fake.refund({ chargeId });
+      ? () => fake.loseChargeback({ chargeId, on: refundDay })
+      : () => fake.refund({ chargeId, on: refundDay });
   const emitted =
     simulated === 'confirm'
-      ? await fake.confirm({ chargeId })
+      ? await fake.confirm({ chargeId, paidOn: paidDay })
       : simulated === 'fail'
         ? await fake.decline({ chargeId })
         : simulated === 'refund'

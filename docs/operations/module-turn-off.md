@@ -10,11 +10,16 @@ platform: no Church can change it.
 - It is the row `module_turn_off_max_wait` in `runtime_configuration`: a JSON
   number, a whole number of hours from 1 to 8760.
 - With no row it is 24 hours. Any other value (0, more than 8760, a negative or
-  broken number, text, `null`) also means 24. Each turn-off that has to wait with one logs
+  broken number, text, `null`) also means 24. Each turn-off a person asks for
+  that has to wait with one logs
   `[ChurchModules] module_turn_off_max_wait is not a whole number ...` at error
-  level, with the server's other errors (the value itself is never logged).
-- It is read when a turn-off starts to wait and fixed into that row's
-  `off_latest_at`. Changing it leaves a waiting turn-off alone.
+  level, with the server's other errors (the value itself is never logged). The
+  timed job, when it sets a turn-off's latest time, and Billing's Lock and
+  automatic turn-off use 24 with no log line.
+- It is read when a turn-off is first found due (asked for now, or the job's
+  first run on or after the day it may apply from) and fixed into that row's
+  `off_latest_at`, or `lock_latest_at` for a Lock. Changing it leaves a waiting
+  turn-off alone.
 - There is no settings page, cache or restart: the next turn-off reads the row.
 
 ### Changing it

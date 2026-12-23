@@ -16,7 +16,15 @@ import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/inf
 
 /** A Church's Bill as Faturamento shows it. */
 export interface ChurchBillView
-  extends Omit<ChurchBillSummary, 'status' | 'hasPayer' | 'hasPayableCharge'> {
+  extends Omit<
+    ChurchBillSummary,
+    | 'status'
+    | 'hasPayer'
+    | 'hasPayableCharge'
+    | 'payerAttachedAt'
+    | 'firstChargeAt'
+    | 'backToUnpaidAt'
+  > {
   standing: BillStanding;
   /** Pagar agora is offered. */
   canPay: boolean;
@@ -60,6 +68,14 @@ export interface BillsPage {
 export interface ViewOfInput {
   summary: ChurchBillSummary;
   today: CalendarDay;
+  /** The Church's: the overdue rule reads the Bill's instants as its days. */
+  timeZone: string;
+}
+
+/** Today in the Church's time zone, and that time zone. */
+export interface ChurchToday {
+  day: CalendarDay;
+  timeZone: string;
 }
 
 export interface PixAutomaticOfInput {

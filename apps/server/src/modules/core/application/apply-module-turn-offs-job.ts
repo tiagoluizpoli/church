@@ -10,7 +10,8 @@ import type {
 } from '../domain/contracts/infrastructure/church-module.repository';
 
 /**
- * Looks at every Church where a turn-off may apply, the one due first before the
+ * Looks at every Church where a turn-off or a Lock may apply (spec #1552), the
+ * one due first before the
  * others, batch after batch: one still held by a running block must not hide
  * those behind it. Each Church has its own transaction and one that fails is
  * passed over. The run then fails with the first error, for Timed work to count

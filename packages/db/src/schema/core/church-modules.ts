@@ -11,6 +11,7 @@ import {
 } from 'drizzle-orm/pg-core';
 import { user } from './auth';
 import { church } from './church';
+import { moduleTurnOffKindEnum } from './enums';
 
 /**
  * Whether a Church's Module is on (spec #1549). `module` is the prefix its
@@ -43,7 +44,10 @@ export const churchModule = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
-    /** The latest time a waiting turn-off applies. */
+    /**
+     * The latest time a waiting turn-off applies: set once, by the first look
+     * that finds it due, the cap counted from then (spec #1552). Null until then.
+     */
     offLatestAt: timestamp('off_latest_at', {
       withTimezone: true,
       mode: 'date',
@@ -51,6 +55,26 @@ export const churchModule = pgTable(
     /** Who asked for the waiting turn-off; cleared if that User is deleted. */
     offRequestedById: text('off_requested_by_id').references(() => user.id, {
       onDelete: 'set null',
+    }),
+    /**
+     * Who asked for the waiting turn-off: a person, or Billing. The value only
+     * means something while a turn-off waits; clearing one sets it back.
+     */
+    offKind: moduleTurnOffKindEnum('off_kind').notNull().default('requested'),
+    /** Locked (read-only) since then: on, every change refused (spec #1552). */
+    lockedSince: timestamp('locked_since', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /** A Lock waiting for a running time block: asked when. */
+    lockRequestedAt: timestamp('lock_requested_at', {
+      withTimezone: true,
+      mode: 'date',
+    }),
+    /** The latest time the waiting Lock applies, set with `lock_requested_at`. */
+    lockLatestAt: timestamp('lock_latest_at', {
+      withTimezone: true,
+      mode: 'date',
     }),
   },
   (table) => [
@@ -64,11 +88,22 @@ export const churchModule = pgTable(
         table.offAppliesNotBefore,
       )
       .where(sql`${table.offRequestedAt} is not null`),
+    // The waiting Locks, in the order they fall due.
+    index('church_module_lock_waiting_idx')
+      .on(table.lockLatestAt, table.churchId, table.module)
+      .where(sql`${table.lockRequestedAt} is not null`),
     check(
       'church_module_off_waiting_check',
-      // "applies not before" is never after the latest time. It may be left on a row
-      // the previous application clears, which never writes it.
-      sql`(${table.offRequestedAt} is null) = (${table.offLatestAt} is null) and (${table.offRequestedAt} is null or ${table.isOn}) and (${table.offAppliesNotBefore} is null or ${table.offLatestAt} is null or ${table.offAppliesNotBefore} <= ${table.offLatestAt})`,
+      // An automatic turn-off waits; a latest time only on a waiting one, set
+      // once a look found it due. "applies not before" is never after the
+      // latest time. It may be left on a row the previous application clears,
+      // which never writes it.
+      sql`(${table.offKind} <> 'automatic' or ${table.offRequestedAt} is not null) and (${table.offLatestAt} is null or ${table.offRequestedAt} is not null) and (${table.offRequestedAt} is null or ${table.isOn}) and (${table.offAppliesNotBefore} is null or ${table.offLatestAt} is null or ${table.offAppliesNotBefore} <= ${table.offLatestAt})`,
+    ),
+    check(
+      'church_module_lock_check',
+      // Locked, or a Lock waiting, only while on; an applied Lock waits no more.
+      sql`(${table.lockRequestedAt} is null) = (${table.lockLatestAt} is null) and ((${table.lockedSince} is null and ${table.lockRequestedAt} is null) or (${table.isOn} and (${table.lockedSince} is null or ${table.lockRequestedAt} is null)))`,
     ),
   ],
 );

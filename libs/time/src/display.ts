@@ -60,6 +60,17 @@ export function formatMonthShort({
     .replace('.', '');
 }
 
+/** `December` / `dezembro`: the month's name as a sentence writes it. */
+export function formatMonthName({
+  day,
+  locale,
+}: CalendarDayLocaleInput): string {
+  return new Intl.DateTimeFormat(locale, {
+    month: 'long',
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
 /** `Monday, 04/01/2027` / `Segunda-feira, 04/01/2027`. */
 export function formatCalendarDayWithWeekday({
   day,

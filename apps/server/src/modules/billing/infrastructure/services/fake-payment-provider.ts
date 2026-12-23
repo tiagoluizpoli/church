@@ -37,6 +37,7 @@ import {
 } from 'drizzle-orm';
 import { z } from 'zod';
 import type {
+  ConfirmChargeInput,
   CustomerNoticesInput,
   FakeAuthorizationEvent,
   FakeAuthorizationEventType,
@@ -44,6 +45,7 @@ import type {
   FakePaymentEventType,
   FakePaymentProvider,
   FindChargeOfMonthInput,
+  LoseChargebackInput,
   RefundChargeInput,
 } from '../../domain/contracts/infrastructure/fake-payment-provider';
 import type {
@@ -555,8 +557,11 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
    * the authorization, with its own event; a Pix Automático charge's
    * instruction is done.
    */
-  async confirm({ chargeId }: ChargeInput): Promise<FakePaymentEvent> {
-    const paidOn = toDateColumn({ day: providerToday() });
+  async confirm({
+    chargeId,
+    paidOn: day = providerToday(),
+  }: ConfirmChargeInput): Promise<FakePaymentEvent> {
+    const paidOn = toDateColumn({ day });
     const row = await this.requireRow({ chargeId });
     const instruction =
       row.authorizationId === null
@@ -601,6 +606,7 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
   async refund({
     chargeId,
     amountCents,
+    on = providerToday(),
   }: RefundChargeInput): Promise<FakePaymentEvent> {
     const row = await this.requireRow({ chargeId });
     const { refundedCents, amountCents: chargedCents } = row;
@@ -620,7 +626,7 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
       set: {
         status: 'refunded',
         refundedCents: total,
-        refundedOn: toDateColumn({ day: providerToday() }),
+        refundedOn: toDateColumn({ day: on }),
       },
       type: whole ? 'refunded' : 'partially-refunded',
     });
@@ -637,8 +643,11 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
     });
   }
 
-  async loseChargeback({ chargeId }: ChargeInput): Promise<FakePaymentEvent> {
-    const chargebackLostOn = toDateColumn({ day: providerToday() });
+  async loseChargeback({
+    chargeId,
+    on = providerToday(),
+  }: LoseChargebackInput): Promise<FakePaymentEvent> {
+    const chargebackLostOn = toDateColumn({ day: on });
     return await this.transition({
       chargeId,
       from: ['chargeback-requested'],

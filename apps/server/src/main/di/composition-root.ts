@@ -72,6 +72,8 @@ export function createCompositionRoot(
       repositories,
       services,
       notifications: managers.billingNotifications,
+      billSettler: managers.billSettler,
+      moduleLockCommands: managers.churchModuleManager,
       // Built before the app: the line goes to stderr, as the auth mailer's.
       logError: (message) => console.error(message),
     });
@@ -134,6 +136,7 @@ export function createCompositionRoot(
       billRepository,
       churchAccessRepository,
       billIssuer: managers.billIssuer,
+      moduleLockCommands: managers.churchModuleManager,
       unitOfWork,
       issuesBills,
       policy: config.billing,

@@ -7,14 +7,17 @@ import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
+import type { IBillSettler } from '@/modules/billing/domain/contracts/application/bill-settler';
 import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
 import type { IBillingReader } from '@/modules/billing/domain/contracts/application/billing-reader';
+import type { IBillingStanding } from '@/modules/billing/domain/contracts/application/billing-standing';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { BillNoticeRepository } from '@/modules/billing/domain/contracts/infrastructure/bill-notice.repository';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
+import type { GraceRepository } from '@/modules/billing/domain/contracts/infrastructure/grace.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PaymentHintRepository } from '@/modules/billing/domain/contracts/infrastructure/payment-hint.repository';
@@ -208,6 +211,7 @@ export interface CompositionRootDependencies {
   paymentHintRepository: PaymentHintRepository;
   pixAutomaticRepository: PixAutomaticRepository;
   providerCleanUpRepository: ProviderCleanUpRepository;
+  graceRepository: GraceRepository;
   billNoticeRepository: BillNoticeRepository;
   unitOfWork: UnitOfWork;
   // Services
@@ -286,6 +290,10 @@ export interface CompositionRootDependencies {
   billingProfileManager: IBillingProfileManager;
   /** The one issuing step: the issue-first question and `billing.issue-bills`. */
   billIssuer: IBillIssuer;
+  /** The overdue rule: the turn-on refusal and `getBillingStanding` (#1552). */
+  billingStanding: IBillingStanding;
+  /** The settle step: the one path that unlocks a Church (#1552). */
+  billSettler: IBillSettler;
   ownershipTransferManager: IOwnershipTransferManager;
   churchSettingsManager: IChurchSettingsManager;
   publicChurchProfileManager: IPublicChurchProfileManager;

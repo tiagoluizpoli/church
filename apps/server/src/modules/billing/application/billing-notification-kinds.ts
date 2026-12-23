@@ -1,11 +1,23 @@
 import {
   type BillIssuedDeliveryFacts,
+  type BillingLockAppliedDeliveryFacts,
+  type BillingLockAppliedEmailDeliveryFacts,
   type BillingNotificationRequestDataOf,
+  type BillingUnlockedDeliveryFacts,
+  type BillOverdueDeliveryFacts,
+  type BillReopenedDeliveryFacts,
   billIssuedNotificationDataSchema,
+  billingLockAppliedNotificationDataSchema,
   billingNotificationDeliveryFactsSchemas,
   billingNotificationRequestDataSchemas,
+  billingUnlockedNotificationDataSchema,
+  billOverdueNotificationDataSchema,
+  billReopenedNotificationDataSchema,
+  type DebtStillOwedDeliveryFacts,
+  debtStillOwedNotificationDataSchema,
   type MemberRangeApproachingDeliveryFacts,
   type MemberRangeCrossedDeliveryFacts,
+  type ModuleTurnedOffAutomaticallyEmailDeliveryFacts,
   type ModuleTurnedOffDeliveryFacts,
   memberRangeApproachingNotificationDataSchema,
   memberRangeCrossedNotificationDataSchema,
@@ -135,7 +147,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
-    // Bell only: the person asked for it, so no email.
+    // Bell only: an automatic turn-off's email is its own kind, to the Owner and Finance.
     const moduleTurnedOff: NotificationKindHandler<
       ChurchRecipient,
       BillingNotificationRequestDataOf<'module_turned_off'>,
@@ -452,7 +464,200 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
-    // Not asked: the Module kind also reaches managers, the Terms and
+    // The Grace Period's notices (spec #1552, section 11): bell and email.
+    const billOverdue: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'bill_overdue'>,
+      BillOverdueDeliveryFacts
+    > = {
+      kind: 'bill_overdue',
+      dataSchema: billingNotificationRequestDataSchemas.bill_overdue,
+      factsSchema: billingNotificationDeliveryFactsSchemas.bill_overdue,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.bill-overdue',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        toBillingEmail: false,
+        amountCentavos: data.amountCentavos,
+        month: data.month,
+        dueOn: data.dueOn,
+        stage: data.stage,
+        lockOn: data.lockOn,
+        nothingToLock: data.nothingToLock,
+        hasPayer: data.hasPayer,
+        actionUrl: this.billingUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'bill_overdue',
+        data: billOverdueNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const billReopened: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'bill_reopened'>,
+      BillReopenedDeliveryFacts
+    > = {
+      kind: 'bill_reopened',
+      dataSchema: billingNotificationRequestDataSchemas.bill_reopened,
+      factsSchema: billingNotificationDeliveryFactsSchemas.bill_reopened,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.bill-reopened',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        toBillingEmail: false,
+        amountCentavos: data.amountCentavos,
+        month: data.month,
+        nothingToLock: data.nothingToLock,
+        hasPayer: data.hasPayer,
+        actionUrl: this.billingUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'bill_reopened',
+        data: billReopenedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const debtStillOwed: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'debt_still_owed'>,
+      DebtStillOwedDeliveryFacts
+    > = {
+      kind: 'debt_still_owed',
+      dataSchema: billingNotificationRequestDataSchemas.debt_still_owed,
+      factsSchema: billingNotificationDeliveryFactsSchemas.debt_still_owed,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.debt-still-owed',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        toBillingEmail: false,
+        amountCentavos: data.amountCentavos,
+        hasPayer: data.hasPayer,
+        actionUrl: this.billingUrl,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'debt_still_owed',
+        data: debtStillOwedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    // The Lock's bells (spec #1552, section 11): Owner and Finance, and the managers' copy.
+    const lockApplied: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'billing_lock_applied'>,
+      BillingLockAppliedDeliveryFacts
+    > = {
+      kind: 'billing_lock_applied',
+      dataSchema: billingNotificationRequestDataSchemas.billing_lock_applied,
+      factsSchema: billingNotificationDeliveryFactsSchemas.billing_lock_applied,
+      loadFacts: async ({ data }) => ({ status: 'loaded', facts: data }),
+      inbox: ({ data }) => ({
+        kind: 'billing_lock_applied',
+        data: billingLockAppliedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    // The Owner and Finance's email beside their Lock bell.
+    const lockAppliedEmail: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'billing_lock_applied_email'>,
+      BillingLockAppliedEmailDeliveryFacts
+    > = {
+      kind: 'billing_lock_applied_email',
+      dataSchema:
+        billingNotificationRequestDataSchemas.billing_lock_applied_email,
+      factsSchema:
+        billingNotificationDeliveryFactsSchemas.billing_lock_applied_email,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.lock-applied',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        lockedAt: data.lockedAt,
+        churchTimezone: data.churchTimezone,
+        actionUrl: this.billingUrl,
+      }),
+    };
+
+    // Bell only: a Waiver can unlock too, so it never says a payment was confirmed.
+    const unlocked: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'billing_unlocked'>,
+      BillingUnlockedDeliveryFacts
+    > = {
+      kind: 'billing_unlocked',
+      dataSchema: billingNotificationRequestDataSchemas.billing_unlocked,
+      factsSchema: billingNotificationDeliveryFactsSchemas.billing_unlocked,
+      loadFacts: async ({ data }) => ({ status: 'loaded', facts: data }),
+      inbox: ({ data }) => ({
+        kind: 'billing_unlocked',
+        data: billingUnlockedNotificationDataSchema.parse(data),
+      }),
+    };
+
+    // The Owner and Finance's email beside the automatic turn-off's bell.
+    const turnedOffAutomaticallyEmail: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'module_turned_off_automatically_email'>,
+      ModuleTurnedOffAutomaticallyEmailDeliveryFacts
+    > = {
+      kind: 'module_turned_off_automatically_email',
+      dataSchema:
+        billingNotificationRequestDataSchemas.module_turned_off_automatically_email,
+      factsSchema:
+        billingNotificationDeliveryFactsSchemas.module_turned_off_automatically_email,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.module-turned-off-automatically',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        module: data.module,
+        appliedAt: data.appliedAt,
+        churchTimezone: data.churchTimezone,
+        priceReais: data.priceReais,
+        actionUrl: this.billingUrl,
+      }),
+    };
+
+    // Not asked: the Module and Lock bells also reach managers, the Terms and
     // method-on-file kinds go to the Owner alone.
     const toWhoSeesBills = [
       trialEnding,
@@ -464,12 +669,19 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       paymentAttemptFailed,
       pixAutomaticUnavailable,
       paymentMethodStopped,
+      billOverdue,
+      billReopened,
+      debtStillOwed,
+      lockAppliedEmail,
+      turnedOffAutomaticallyEmail,
     ].map((handler) => this.toWhoSeesBills({ handler }));
     return [
       ...toWhoSeesBills,
       moduleTurnedOff,
       termsVersion,
       paymentMethodOnFile,
+      lockApplied,
+      unlocked,
     ];
   }
 
@@ -565,6 +777,19 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
           attemptedOn: payload.attemptedOn,
           nextAttemptOn: payload.nextAttemptOn,
           actionUrl: payload.paymentUrl,
+        };
+      case 'bill-overdue':
+        return {
+          ...base,
+          kind: 'billing.bill-overdue',
+          month: payload.month,
+          dueOn: payload.dueOn,
+          stage: payload.stage,
+          lockOn: payload.lockOn,
+          nothingToLock: payload.nothingToLock,
+          hasPayer: payload.hasPayer,
+          // No provider page: the email says the link is in the Bill issued email.
+          actionUrl: null,
         };
     }
   }

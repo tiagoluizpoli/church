@@ -4,6 +4,7 @@ import { permissionCatalog } from './permission-catalog';
 import { BillPaymentController } from '@/modules/billing/api/controllers/bill-payment-controller';
 import { BillingController } from '@/modules/billing/api/controllers/billing-controller';
 import { BillingProfileController } from '@/modules/billing/api/controllers/billing-profile-controller';
+import { BillingStandingController } from '@/modules/billing/api/controllers/billing-standing-controller';
 import { NextBillController } from '@/modules/billing/api/controllers/next-bill-controller';
 import { PixAutomaticController } from '@/modules/billing/api/controllers/pix-automatic-controller';
 import { AccountController } from '@/modules/core/api/controllers/account-controller';
@@ -93,6 +94,7 @@ export function buildControllers({
     nextBillPreviewer,
     billingReader,
     billingProfileManager,
+    billingStanding,
     ministryMembershipManager,
   },
   services: { webShell, sessionGateway },
@@ -169,6 +171,12 @@ export function buildControllers({
     }),
     new BillingProfileController({
       billingProfileManager,
+      activeChurchResolver,
+      sessionGateway,
+      authorityGuard,
+    }),
+    new BillingStandingController({
+      billingStanding,
       activeChurchResolver,
       sessionGateway,
       authorityGuard,

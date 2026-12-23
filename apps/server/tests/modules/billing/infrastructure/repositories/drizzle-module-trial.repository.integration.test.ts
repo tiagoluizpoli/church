@@ -1,5 +1,10 @@
 import { churchModule } from '@church/db';
-import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
+import {
+  parseCalendarDay,
+  resetClock,
+  setTestClock,
+  toDate,
+} from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
@@ -68,8 +73,51 @@ describe('DrizzleModuleTrialRepository, the Trial-ending notices', () => {
     expect(row?.noticeDaysSent).toEqual([]);
   });
 
+  it('records none while the Module is locked: a Trial listed before the Lock (spec #1552)', async () => {
+    await db
+      .update(churchModule)
+      .set({ lockedSince: toDate({ instant: NOW }) })
+      .where(
+        and(
+          eq(churchModule.churchId, CHURCH),
+          eq(churchModule.module, 'scheduling'),
+        ),
+      );
+
+    expect(await markSeven()).toBe(false);
+    const [row] = await trialsOf();
+    expect(row?.noticeDaysSent).toEqual([]);
+  });
+
   it('reads only the Trials whose Module is on', async () => {
     await turnOff(OTHER_CHURCH);
+
+    const states = await repository.listNoticeStates({
+      lastDayFrom: lastDay,
+      lastDayTo: lastDay,
+      limit: 10,
+    });
+    expect(states).toEqual([
+      {
+        ...trial,
+        timeZone: 'America/Sao_Paulo',
+        lastDay,
+        chargeableFrom: SEEDED_TRIAL.chargeableFrom,
+        noticeDaysSent: [],
+      },
+    ]);
+  });
+
+  it('reads no Trial whose Module is locked: it gets no Trial-ending notice (spec #1552, O3)', async () => {
+    await db
+      .update(churchModule)
+      .set({ lockedSince: toDate({ instant: NOW }) })
+      .where(
+        and(
+          eq(churchModule.churchId, OTHER_CHURCH),
+          eq(churchModule.module, 'scheduling'),
+        ),
+      );
 
     const states = await repository.listNoticeStates({
       lastDayFrom: lastDay,

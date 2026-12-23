@@ -125,6 +125,18 @@ function createPlanningDependencies() {
         assignmentRepository: createAssignmentRepositoryFake(),
         unavailableShiftRepository: createUnavailableShiftRepositoryFake(),
         assignmentLifecycle: {} as never,
+        // Scheduling on and unlocked, as these Churches are.
+        churchModuleRepository: {
+          list: vi.fn().mockResolvedValue([
+            {
+              module: 'scheduling',
+              isOn: true,
+              turningOff: null,
+              lockedSince: null,
+              lockWaiting: null,
+            },
+          ]),
+        } as never,
       }),
     ],
   };

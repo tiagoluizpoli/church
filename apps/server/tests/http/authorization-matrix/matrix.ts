@@ -9,6 +9,11 @@ import {
 import { PERSONA_KEYS, type PersonaKey } from './personas';
 import { runRolledBack } from './rolled-back-case';
 import {
+  expectedWithSchedulingLocked,
+  isSchedulingChange,
+  lockScheduling,
+} from './scheduling-locked';
+import {
   expectedWithSchedulingOff,
   isSchedulingOperation,
   turnSchedulingOff,
@@ -159,6 +164,7 @@ interface RecordObservedInput<Targets> {
   persona: PersonaKey;
   observed: Expectation;
   schedulingOff: boolean;
+  schedulingLocked: boolean;
 }
 
 /**
@@ -171,13 +177,14 @@ function recordObserved<Targets>({
   persona,
   observed,
   schedulingOff,
+  schedulingLocked,
 }: RecordObservedInput<Targets>): void {
   const file = process.env.AUTHORIZATION_MATRIX_RECORD;
   if (!file) return;
   const { method, route, operationId, variant } = operation;
   appendFileSync(
     file,
-    `${JSON.stringify({ group: group.name, method, route, operationId, variant, persona, schedulingOff, observed })}\n`,
+    `${JSON.stringify({ group: group.name, method, route, operationId, variant, persona, schedulingOff, schedulingLocked, observed })}\n`,
   );
 }
 
@@ -194,7 +201,7 @@ function operationName<Targets>({
  * order, each inside a transaction rolled back afterwards. Each also checks
  * that the request asked the permission its operation declares. Every case
  * runs a second time with Igreja Semente's Volunteer Scheduling off
- * (`scheduling-off.ts`).
+ * (`scheduling-off.ts`), and a third with it locked (`scheduling-locked.ts`).
  */
 export function describeRowGroup<Targets>(group: RowGroup<Targets>): void {
   describe(`authorization matrix: ${group.name}`, { shuffle: true }, () => {
@@ -216,12 +223,14 @@ export function describeRowGroup<Targets>(group: RowGroup<Targets>): void {
       operation: MatrixOperation<Targets>;
       persona: PersonaKey;
       schedulingOff: boolean;
+      schedulingLocked: boolean;
     }
 
     const runCase = async ({
       operation,
       persona,
       schedulingOff,
+      schedulingLocked,
     }: RunCaseInput) => {
       askedPermissions.take();
       const observed = await runRolledBack({
@@ -230,22 +239,33 @@ export function describeRowGroup<Targets>(group: RowGroup<Targets>): void {
           if (schedulingOff) {
             await turnSchedulingOff({ churchId: world.seeded.church.id });
           }
+          if (schedulingLocked) {
+            await lockScheduling({ churchId: world.seeded.church.id });
+          }
           await operation.arrange?.(targets);
           return call({ world, targets, operation, persona });
         },
       });
       const { method, route, operationId } = operation;
+      const asRow = { operationId, persona, expected: operation.expected };
       const expected = schedulingOff
-        ? expectedWithSchedulingOff({
-            operationId,
-            persona,
-            expected: operation.expected,
-          })
-        : operation.expected[persona];
-      recordObserved({ group, operation, persona, observed, schedulingOff });
+        ? expectedWithSchedulingOff(asRow)
+        : schedulingLocked
+          ? expectedWithSchedulingLocked(asRow)
+          : operation.expected[persona];
+      recordObserved({
+        group,
+        operation,
+        persona,
+        observed,
+        schedulingOff,
+        schedulingLocked,
+      });
       expect(observed).toEqual(expected);
-      // A Module that is off refuses before its permission is asked.
+      // A Module that is off, or a locked one's change, refuses before its
+      // permission is asked.
       if (schedulingOff && isSchedulingOperation({ operationId })) return;
+      if (schedulingLocked && isSchedulingChange({ operationId })) return;
       expect(
         findFalseDeclaration({
           operation: operationId ?? `${method} ${route}`,
@@ -258,9 +278,26 @@ export function describeRowGroup<Targets>(group: RowGroup<Targets>): void {
     for (const operation of group.operations) {
       for (const persona of PERSONA_KEYS) {
         it(`${operationName(operation)} as ${persona}`, () =>
-          runCase({ operation, persona, schedulingOff: false }));
+          runCase({
+            operation,
+            persona,
+            schedulingOff: false,
+            schedulingLocked: false,
+          }));
         it(`${operationName(operation)} as ${persona}, Scheduling off`, () =>
-          runCase({ operation, persona, schedulingOff: true }));
+          runCase({
+            operation,
+            persona,
+            schedulingOff: true,
+            schedulingLocked: false,
+          }));
+        it(`${operationName(operation)} as ${persona}, Scheduling locked`, () =>
+          runCase({
+            operation,
+            persona,
+            schedulingOff: false,
+            schedulingLocked: true,
+          }));
       }
     }
   });

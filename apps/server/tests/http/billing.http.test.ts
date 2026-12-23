@@ -199,24 +199,59 @@ describe('getBilling', () => {
     });
   });
 
-  it('reads Em aberto with Pagar agora on the due day itself, and Vencida the day after', async () => {
+  it('reads Em aberto with Pagar agora through the two clearing days after Tue 10/11, and Vencida from Fri 13/11', async () => {
     const id = await issueBill({ month: NOVEMBER, charged: true });
 
-    // 10/11 09:00 and 11/11 09:00 in São Paulo.
+    // 10/11, 12/11 and 13/11 at 09:00 in São Paulo: the overdue rule (#1552, O1).
     setTestClock({
       instant: parseInstant({ value: '2026-11-10T12:00:00.000Z' }),
     });
     const onDueDay = await get('olga', '/billing');
     setTestClock({
-      instant: parseInstant({ value: '2026-11-11T12:00:00.000Z' }),
+      instant: parseInstant({ value: '2026-11-12T12:00:00.000Z' }),
     });
-    const dayAfter = await get('olga', '/billing');
+    const lastClearingDay = await get('olga', '/billing');
+    setTestClock({
+      instant: parseInstant({ value: '2026-11-13T12:00:00.000Z' }),
+    });
+    const overdueDay = await get('olga', '/billing');
 
     expect(onDueDay.statusCode).toBe(200);
     expect(onDueDay.json().currentBill).toEqual(
       shown(id, NOVEMBER, 'open', true),
     );
-    expect(dayAfter.json().currentBill).toEqual(
+    expect(lastClearingDay.json().currentBill).toEqual(
+      shown(id, NOVEMBER, 'open', true),
+    );
+    expect(overdueDay.json().currentBill).toEqual(
+      shown(id, NOVEMBER, 'overdue', true),
+    );
+  });
+
+  it('reads Em aberto, never Vencida, for a payer’s Bill that has no charge yet', async () => {
+    const id = await issueBill({ month: NOVEMBER });
+    setTestClock({
+      instant: parseInstant({ value: '2026-11-20T12:00:00.000Z' }),
+    });
+
+    const res = await get('olga', '/billing');
+
+    expect(res.json().currentBill).toEqual(shown(id, NOVEMBER, 'open', false));
+  });
+
+  it('reads Vencida at once, Wed 11/11, for a Bill reopened by a refund learnt that day', async () => {
+    const id = await issueBill({ month: NOVEMBER, charged: true });
+    await db
+      .update(bill)
+      .set({ backToUnpaidAt: new Date('2026-11-11T13:00:00.000Z') })
+      .where(eq(bill.id, id));
+    setTestClock({
+      instant: parseInstant({ value: '2026-11-11T14:00:00.000Z' }),
+    });
+
+    const res = await get('olga', '/billing');
+
+    expect(res.json().currentBill).toEqual(
       shown(id, NOVEMBER, 'overdue', true),
     );
   });

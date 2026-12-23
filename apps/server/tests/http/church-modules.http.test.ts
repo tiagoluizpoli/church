@@ -80,8 +80,21 @@ afterEach(async () => {
 
 /** At the launch price for Olga, Ada, Abe and Pat's Member Range. */
 const PRICED = { listPriceReais: 50, ...SEEDED_TRIAL };
-const ON = { module: 'scheduling', isOn: true, turningOff: null, ...PRICED };
-const OFF = { module: 'scheduling', isOn: false, turningOff: null, ...PRICED };
+const UNLOCKED = { locked: false, lockWaiting: false };
+const ON = {
+  module: 'scheduling',
+  isOn: true,
+  turningOff: null,
+  ...UNLOCKED,
+  ...PRICED,
+};
+const OFF = {
+  module: 'scheduling',
+  isOn: false,
+  turningOff: null,
+  ...UNLOCKED,
+  ...PRICED,
+};
 const RANGE = { memberCount: 4, memberRange: { from: 0, upTo: 150 } };
 /** Accepted by the seed builder; Ada, an Admin, may not accept them. */
 const TERMS = {
@@ -112,6 +125,7 @@ describe('reading the Modules', () => {
       modules: [ON],
       openCycles: [],
       terms: TERMS,
+      turnOnBlocked: false,
     });
   });
 
@@ -168,6 +182,7 @@ describe('a change with nothing running', () => {
       modules: [OFF],
       openCycles: [],
       terms: TERMS,
+      turnOnBlocked: false,
     });
     expect(await stateOf()).toEqual({
       churchId: CHURCH,
@@ -178,6 +193,10 @@ describe('a change with nothing running', () => {
       offAppliesNotBefore: null,
       offLatestAt: null,
       offRequestedById: null,
+      offKind: 'requested',
+      lockedSince: null,
+      lockRequestedAt: null,
+      lockLatestAt: null,
     });
     expect(await auditsOf()).toEqual([
       expect.objectContaining({
@@ -328,6 +347,28 @@ describe('what counts as a running time block', () => {
     expect(await askedAt(minute)).toBe(answer);
   });
 
+  it.each([
+    [14, 'off'],
+    [15, 'waits'],
+    [149, 'waits'],
+    [150, 'off'],
+  ])('with Volunteer Scheduling locked, still from its Prep to its Wrap-up: at minute %i, %s (spec #1552)', async (minute, answer) => {
+    const { id: blockId } = await buildBlock(BLOCK);
+    await buildServingMinistry({
+      name: 'Louvor',
+      blockId,
+      prepMinutes: 45,
+      wrapUpMinutes: 30,
+    });
+    // Locked is on: Core still asks Scheduling for its Prep and Wrap-up.
+    await db
+      .update(churchModule)
+      .set({ lockedSince: toDate({ instant: NOW }) })
+      .where(eq(churchModule.churchId, CHURCH));
+
+    expect(await askedAt(minute)).toBe(answer);
+  });
+
   it('never with the Prep of a Ministry that serves another block', async () => {
     await buildBlock(BLOCK);
     const { id: later } = await buildBlock({
@@ -366,8 +407,10 @@ describe('a turn-off while a block runs', () => {
   const WAITING = {
     module: 'scheduling',
     isOn: true,
+    ...UNLOCKED,
     ...PRICED,
     turningOff: {
+      kind: 'requested',
       requestedAt: '2026-11-01T10:00:00.000Z',
       // During the Trial: only the running block holds it.
       appliesNotBefore: '2026-11-01T10:00:00.000Z',
@@ -443,6 +486,10 @@ describe('cancelling a turn-off', () => {
       offAppliesNotBefore: null,
       offLatestAt: null,
       offRequestedById: null,
+      offKind: 'requested',
+      lockedSince: null,
+      lockRequestedAt: null,
+      lockLatestAt: null,
     });
     expect(await auditsOf()).toEqual([
       expect.objectContaining({ action: 'module_turn_off_requested' }),
@@ -601,6 +648,10 @@ describe('a waiting turn-off takes effect', () => {
       offAppliesNotBefore: null,
       offLatestAt: null,
       offRequestedById: null,
+      offKind: 'requested',
+      lockedSince: null,
+      lockRequestedAt: null,
+      lockLatestAt: null,
     });
     expect((await auditsOf()).at(-1)).toMatchObject({
       actorId: 'abe',

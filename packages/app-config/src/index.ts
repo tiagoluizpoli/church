@@ -150,6 +150,8 @@ export const appConfigSchema = z.object({
     cleanProviderIntervalMs: positiveInt,
     /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
     notifyBillsIssuedIntervalMs: positiveInt,
+    /** How often the `billing.apply-grace` timed job sends the Grace Period notices. */
+    applyGraceIntervalMs: positiveInt,
     /** Hours after issue with no charge before "Bill issued" goes without the link. */
     billIssuedFallbackHours: positiveInt,
     /**
@@ -325,6 +327,7 @@ export const appConfig = appConfigSchema.parse({
     reconcileReversalDays: 180,
     cleanProviderIntervalMs: MINUTE_MS,
     notifyBillsIssuedIntervalMs: MINUTE_MS,
+    applyGraceIntervalMs: MINUTE_MS,
     billIssuedFallbackHours: 6,
     pixAutomaticEnabled: false,
     pixAutomaticRetryDays: [1, 3, 6],

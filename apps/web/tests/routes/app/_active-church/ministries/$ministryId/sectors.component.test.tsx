@@ -230,6 +230,45 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
   });
 
+  it("shows the server's own sentence when the Lock refuses the archive", async () => {
+    const user = userEvent.setup();
+    archiveSector.mockRejectedValue(
+      new AxiosError('boom', '409', undefined, undefined, {
+        status: 409,
+        data: {
+          error: 'SCHEDULING_READ_ONLY',
+          message: 'A frase do servidor.',
+          blockers: [
+            {
+              kind: 'usual_setup',
+              ministryId: MINISTRY_ID,
+              ministryName: 'Worship',
+              templateTimeBlockId: 't1',
+            },
+          ],
+        },
+      } as AxiosResponse),
+    );
+    renderSectors();
+
+    await chooseRowAction({
+      user,
+      record: 'stage',
+      action: m.sectors_archive(),
+    });
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: m.sectors_archive_confirm() }),
+    );
+
+    expect(
+      await within(dialog).findByText('A frase do servidor.'),
+    ).toBeVisible();
+    expect(
+      within(dialog).queryByText(m.ministry_roles_archive_blocked()),
+    ).toBeNull();
+  });
+
   it('says the Sector could not be archived and lets the admin retry', async () => {
     const user = userEvent.setup();
     archiveSector

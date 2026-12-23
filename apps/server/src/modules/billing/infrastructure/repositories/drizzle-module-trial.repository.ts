@@ -1,6 +1,6 @@
 import { church, churchModule, moduleTrial } from '@church/db';
 import { fromDate, fromDateColumn, toDate, toDateColumn } from '@lunalabs/time';
-import { and, asc, between, eq, exists, sql } from 'drizzle-orm';
+import { and, asc, between, eq, exists, isNull, sql } from 'drizzle-orm';
 import type {
   ListModuleTrialsInput,
   ListTrialNoticeStatesInput,
@@ -62,6 +62,8 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
           eq(churchModule.churchId, moduleTrial.churchId),
           eq(churchModule.module, moduleTrial.module),
           eq(churchModule.isOn, true),
+          // A locked Module gets no line on the next Bill: no Trial-ending notice (#1552, O3).
+          isNull(churchModule.lockedSince),
         ),
       )
       .where(
@@ -94,7 +96,7 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
   }: MarkTrialNoticeSentInput): Promise<boolean> {
     const client = getClient({ db: this.db, tx });
     // list-order: an EXISTS test, whose rows are never read.
-    const isOn = client
+    const isOnAndUnlocked = client
       .select({ one: sql`1` })
       .from(churchModule)
       .where(
@@ -102,6 +104,8 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
           eq(churchModule.churchId, churchId),
           eq(churchModule.module, module),
           eq(churchModule.isOn, true),
+          // Checked again here: a Lock committed after the list sends no notice (#1552).
+          isNull(churchModule.lockedSince),
         ),
       );
     // One statement: a second run waits for the first's row and then finds it sent.
@@ -115,7 +119,7 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
           eq(moduleTrial.churchId, churchId),
           eq(moduleTrial.module, module),
           sql`not (${daysBefore}::smallint = any(${moduleTrial.noticeDaysSent}))`,
-          exists(isOn),
+          exists(isOnAndUnlocked),
         ),
       )
       .returning({ churchId: moduleTrial.churchId });

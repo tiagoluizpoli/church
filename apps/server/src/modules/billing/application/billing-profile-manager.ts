@@ -36,6 +36,7 @@ export class BillingProfileManager implements IBillingProfileManager {
     ChurchAccessRepository,
     'lockChurch'
   >;
+  private readonly billSettler: BillingProfileManagerDependencies['billSettler'];
   private readonly authorityManager: Pick<
     IAuthorityManager<BillingPermissionQuestion>,
     'decidePermission'
@@ -47,6 +48,7 @@ export class BillingProfileManager implements IBillingProfileManager {
     churchLegalDetailsRepository,
     billRepository,
     churchAccessRepository,
+    billSettler,
     authorityManager,
     unitOfWork,
   }: BillingProfileManagerDependencies) {
@@ -54,6 +56,7 @@ export class BillingProfileManager implements IBillingProfileManager {
     this.churchLegalDetailsRepository = churchLegalDetailsRepository;
     this.billRepository = billRepository;
     this.churchAccessRepository = churchAccessRepository;
+    this.billSettler = billSettler;
     this.authorityManager = authorityManager;
     this.unitOfWork = unitOfWork;
   }
@@ -86,7 +89,6 @@ export class BillingProfileManager implements IBillingProfileManager {
       return { kind: 'document-invalid' };
     }
     const stored = { ...profile, document };
-    const at = now();
     return this.unitOfWork.run<SaveBillingProfileOutcome>(async (tx) => {
       await this.churchAccessRepository.lockChurch({ churchId, tx });
       const { allowed } = await this.authorityManager.decidePermission({
@@ -96,6 +98,8 @@ export class BillingProfileManager implements IBillingProfileManager {
         tx,
       });
       if (!allowed) return { kind: 'forbidden' };
+      // Read under the Church's lock: a save waiting past midnight attaches the payer then.
+      const at = now();
       await this.billingProfileRepository.save({
         churchId,
         profile: stored,
@@ -104,7 +108,14 @@ export class BillingProfileManager implements IBillingProfileManager {
         at,
         tx,
       });
-      await this.billRepository.attachPayer({ churchId, payer: stored, tx });
+      await this.billRepository.attachPayer({
+        churchId,
+        payer: stored,
+        at,
+        tx,
+      });
+      // Asked after every change to the Church's Bills: does nothing while one is overdue.
+      await this.billSettler.settle({ churchId, tx });
       return {
         kind: 'saved',
         read: { saved: true, savedAt: at, profile: stored },

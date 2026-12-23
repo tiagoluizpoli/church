@@ -1,5 +1,3 @@
-import type { CalendarDay } from '@lunalabs/time';
-
 /** A stored Bill status (spec #1551, section 3). Overdue is never stored. */
 export type StoredBillStatus =
   | 'unpaid'
@@ -21,11 +19,10 @@ export type BillStanding =
 
 export interface BillStandingInput {
   status: StoredBillStatus;
-  dueOn: CalendarDay;
   /** The Bill has a payer snapshot. */
   hasPayer: boolean;
-  /** Today, in the Church's time zone. */
-  today: CalendarDay;
+  /** What the overdue rule answers for it today, in the Church's time zone. */
+  isOverdue: boolean;
 }
 
 export interface CanPayBillInput {

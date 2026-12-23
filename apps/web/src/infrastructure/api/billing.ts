@@ -8,6 +8,7 @@ import type {
   GetBillPayment200,
   GetBilling200,
   GetBillingProfile200,
+  GetBillingStanding200,
   ListBills200,
   ListBillsParams,
   SaveBillingProfile200,
@@ -85,6 +86,18 @@ const saveBillingProfile = (
       );
     }
   /**
+ * Every overdue Bill of the Active Church, oldest due day first, with its amount in centavos, the days it is late and its Grace Period dates in the Church's time zone: the due day, the first notice, the reminder, the last notice and the day its paid Modules lock (`lockOn`, from 00:00). A Bill is overdue once two business days (Monday to Friday, no holidays) have passed after its last on-time day, the due day moved to Monday off a weekend; a Bill reopened by a refund or a lost chargeback is overdue from the day we learnt it. `nothingToLock` says no paid Module is on, so no Lock is threatened. Nothing overdue answers an empty list. The Lock state itself is in the caller's capabilities. Only who may see the Church's bills: the Owner and Finance.
+ * @summary The Active Church's overdue Bills
+ */
+const getBillingStanding = (
+
+ ) => {
+      return apiClient<GetBillingStanding200>(
+      {url: `/api/v1/billing/standing`, method: 'GET'
+    },
+      );
+    }
+  /**
  * "Pagar e ativar": creates the Pix Automático authorization whose first payment is the Church's latest unpaid Bill, and answers its Pix QR code; paying it pays the Bill and activates the authorization, and each later Bill is then settled by the payer's bank on its due day. The Bill's ordinary charge is cancelled first, so it has one payable charge. Asked again while the authorization is pending, it answers the same QR code. Refused as `PIX_AUTOMATIC_OFF` while the deployment's setting is off, as `PIX_AUTOMATIC_ACTIVE` while an authorization is active, and as `BILL_NOT_PAYABLE` with no unpaid Bill to pay. Only who may change the Church's bills: the Owner and Finance.
  * @summary Pay the current Bill and turn on Pix Automático
  */
@@ -108,11 +121,12 @@ const cancelPixAutomatic = (
     },
       );
     }
-  return {getBilling,listBills,getBillPayment,getBillingProfile,saveBillingProfile,startPixAutomatic,cancelPixAutomatic}};
+  return {getBilling,listBills,getBillPayment,getBillingProfile,saveBillingProfile,getBillingStanding,startPixAutomatic,cancelPixAutomatic}};
 export type GetBillingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBilling']>>>
 export type ListBillsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['listBills']>>>
 export type GetBillPaymentResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillPayment']>>>
 export type GetBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingProfile']>>>
 export type SaveBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['saveBillingProfile']>>>
+export type GetBillingStandingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingStanding']>>>
 export type StartPixAutomaticResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['startPixAutomatic']>>>
 export type CancelPixAutomaticResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['cancelPixAutomatic']>>>

@@ -30,7 +30,9 @@ function lineDetail({ line, issuedOn }: LineDetailInput): string {
       month: formatMonthYear({ day: issued, locale: getLocale() }),
     });
   }
-  const to = addCalendarDays({ day: issued, days: -1 });
+  const to = line.throughDay
+    ? parseCalendarDay({ value: line.throughDay })
+    : addCalendarDays({ day: issued, days: -1 });
   const from = addCalendarDays({ day: to, days: 1 - line.days });
   return line.days === 1
     ? m.next_bill_pro_rated_one({ from: formatDayAndMonth({ day: from }) })
@@ -109,16 +111,18 @@ export function NextBillPanel({ changes, nameOf }: NextBillPanelProps) {
               key={note.module}
               className="text-pretty text-muted-foreground text-sm"
             >
-              {m.next_bill_note({
-                module: nameOf(note.module),
-                date: formatDayAndMonth({
-                  day: addCalendarDays({
-                    day: parseCalendarDay({ value: note.chargeableFrom }),
-                    days: -1,
-                  }),
-                }),
-                bill: dayAndMonth(note.firstBillOn),
-              })}
+              {'locked' in note
+                ? m.next_bill_locked_note({ module: nameOf(note.module) })
+                : m.next_bill_note({
+                    module: nameOf(note.module),
+                    date: formatDayAndMonth({
+                      day: addCalendarDays({
+                        day: parseCalendarDay({ value: note.chargeableFrom }),
+                        days: -1,
+                      }),
+                    }),
+                    bill: dayAndMonth(note.firstBillOn),
+                  })}
             </p>
           ))}
           <div className="flex items-baseline justify-between gap-3 border-t pt-3">

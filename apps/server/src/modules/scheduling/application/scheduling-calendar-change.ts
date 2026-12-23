@@ -46,7 +46,9 @@ import type {
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IChurchRecipients } from '@/modules/core/domain/contracts/application/church-recipients';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import { ModuleLockedError } from '@/modules/core/domain/errors/module-locked';
 
 /** Scheduling's answer to calendar changes: its staffing and notices. */
 export class SchedulingCalendarChange implements ICalendarChange {
@@ -62,6 +64,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
   private readonly assignmentRepository: AssignmentRepository;
   private readonly unavailableShiftRepository: UnavailableShiftRepository;
   private readonly assignmentLifecycle: IAssignmentLifecycle;
+  private readonly churchModuleRepository: ChurchModuleRepository;
 
   constructor({
     participationRepository,
@@ -75,6 +78,7 @@ export class SchedulingCalendarChange implements ICalendarChange {
     assignmentRepository,
     unavailableShiftRepository,
     assignmentLifecycle,
+    churchModuleRepository,
   }: SchedulingCalendarChangeDependencies) {
     this.participationRepository = participationRepository;
     this.ministrySchedulingSettingsRepository =
@@ -88,17 +92,25 @@ export class SchedulingCalendarChange implements ICalendarChange {
     this.assignmentRepository = assignmentRepository;
     this.unavailableShiftRepository = unavailableShiftRepository;
     this.assignmentLifecycle = assignmentLifecycle;
+    this.churchModuleRepository = churchModuleRepository;
   }
 
   /**
+   * Under the Lock nothing new is started (spec #1552): read here, inside
+   * Open's transaction, because the input carries no Module state. Open's
+   * advisory lock does not exclude the Lock's Church row lock, so an Open
+   * already past this guard finishes. With Scheduling off, it opens.
    * No staffing row records its origin, so none can be proven provisional:
-   * a Draft that already holds any is refused untouched, never replaced.
+   * a Draft that already holds any is refused untouched.
    */
   async guardOpen({
     churchId,
     cycleId,
     tx,
   }: CycleOpenInput): Promise<DomainError | undefined> {
+    const modules = await this.churchModuleRepository.list({ churchId, tx });
+    const scheduling = modules.find(({ module }) => module === this.module);
+    if (scheduling?.lockedSince) return new ModuleLockedError();
     return (await this.participationRepository.hasCycleStaffing({
       churchId,
       cycleId,

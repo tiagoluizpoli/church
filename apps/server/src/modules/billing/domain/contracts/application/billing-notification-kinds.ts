@@ -59,6 +59,7 @@ export type TransactionalEmail = Extract<
     kind:
       | 'billing.bill-issued'
       | 'billing.payment-confirmed'
-      | 'billing.payment-attempt-failed';
+      | 'billing.payment-attempt-failed'
+      | 'billing.bill-overdue';
   }
 >;

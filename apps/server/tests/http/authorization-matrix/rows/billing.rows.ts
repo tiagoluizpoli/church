@@ -112,6 +112,14 @@ export const billingRows = defineRowGroup<BillingTargets>({
     },
     {
       method: 'GET',
+      route: '/api/v1/billing/standing',
+      operationId: 'getBillingStanding',
+      target: "the Active Church's overdue Bills and their Grace Period dates",
+      request: () => ({}),
+      expected: BILLS_EXPECTED,
+    },
+    {
+      method: 'GET',
       route: '/api/v1/billing',
       operationId: 'getBilling',
       target: "the Active Church's current Bill, payment method and alerts",

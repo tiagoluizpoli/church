@@ -54,7 +54,9 @@ function AccountRoute() {
             {m.account_back()}
           </Link>
         </header>
-        <main>{page}</main>
+        <main className="px-(--workspace-pad-x) pb-(--workspace-pad-y)">
+          {page}
+        </main>
       </div>
     );
   }

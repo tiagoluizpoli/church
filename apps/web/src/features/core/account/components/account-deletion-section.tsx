@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { formatInstant, parseInstant } from '@lunalabs/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
-import { CircleAlert, TriangleAlert } from 'lucide-react';
+import { ArrowRight, CircleAlert, Mail, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { z } from 'zod';
 import type {
@@ -176,7 +176,7 @@ function DeletionBlocked({
 }
 
 const LINK_CLASS =
-  'radius-control -mx-1 inline-flex min-h-11 items-center px-1 font-medium text-primary text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-0';
+  'radius-control -mx-1 inline-flex min-h-11 items-center gap-1.5 px-1 font-medium text-primary text-sm underline-offset-4 outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring md:min-h-0';
 
 function RefusalLine({ refusal, privacyEmail }: RefusalLineProps) {
   const { reason, churchId, churchName } = refusal;
@@ -200,6 +200,7 @@ function RefusalLine({ refusal, privacyEmail }: RefusalLineProps) {
         </p>
         <a href={passOnHref} className={LINK_CLASS}>
           {m.account_delete_blocked_owner_link({ churchName })}
+          <ArrowRight className="size-4 shrink-0" aria-hidden />
         </a>
       </>
     );
@@ -211,6 +212,7 @@ function RefusalLine({ refusal, privacyEmail }: RefusalLineProps) {
           {m.account_delete_blocked_sole_member({ churchName })}
         </p>
         <a href={`mailto:${privacyEmail}`} className={LINK_CLASS}>
+          <Mail className="size-4 shrink-0" aria-hidden />
           {privacyEmail}
         </a>
       </>

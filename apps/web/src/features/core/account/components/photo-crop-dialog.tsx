@@ -4,11 +4,12 @@ import type {
   DrawSquareInput,
   PhotoCropDialogProps,
   PhotoCropEditorProps,
-} from './account-page.types';
+} from './photo-crop-dialog.types';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -132,7 +133,7 @@ function PhotoCropEditor({
 
   return (
     <>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[minmax(0,1fr)_18rem]">
+      <DialogBody className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[minmax(0,1fr)_18rem]">
         <ImageCropStage
           editor={editor}
           labels={labels}
@@ -173,7 +174,7 @@ function PhotoCropEditor({
             </figcaption>
           </figure>
         </section>
-      </div>
+      </DialogBody>
       <DialogFooter>
         <Button type="button" variant="ghost" onClick={onCancel}>
           {m.account_photo_crop_cancel()}

@@ -9,6 +9,7 @@ import type {
   ModuleTrialRepository,
   TrialNoticeState,
 } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
+import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type {
   AnnouncedTermsVersion,
   TermsRepository,
@@ -22,8 +23,10 @@ export interface NotifyTrialEndingJobDependencies {
   billingAudienceRepository: BillingAudienceRepository;
   /** The Terms versions, for the effective-day notice to the Owner. */
   termsRepository: TermsRepository;
-  /** Billing's own list prices: the price a Module becomes after its Trial. */
+  /** Billing's own list prices, for this month's Member Range count. */
   listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
+  /** The price a Module becomes after its Trial, on its first Bill's issue date. */
+  priceTableRepository: PriceTableRepository;
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   unitOfWork: UnitOfWork;
   policy: Pick<

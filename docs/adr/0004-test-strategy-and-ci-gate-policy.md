@@ -3,7 +3,8 @@
 ## Status
 
 accepted · amended 2026-10-30 by #606 (local validation tiers) · amended
-2026-12-17 by #1706 (daily gate job limits)
+2026-12-17 by #1706 (daily gate job limits) · amended 2026-12-22 (a ticket's
+check is its pull request's Develop Gate)
 
 ## Context
 
@@ -52,15 +53,21 @@ through it. It:
 
 | Script | Runs | Needs Docker | Used by |
 |---|---|---|---|
-| `validate:no-docker` | lint and its guards, typecheck, seed-impact check, unit tests picked by import graph (whole suite when the graph can't trace a change or reaches no test) | no | the pre-push hook |
-| `validate:affected` | the above, plus integration tests and the selected browser journeys, on whole affected workspaces; unit tests picked by import graph with the same fallbacks (whole suite under `--daily-gate`, which CI passes) | yes | the per-ticket check, and the Develop Gate in CI |
+| `validate:no-docker` | lint and its guards, typecheck, seed-impact check, unit tests picked by import graph (whole suite when the graph can't trace a change or reaches no test) | no | the pre-push hook, except on ticket branches |
+| `validate:affected` | the above, plus integration tests and the selected browser journeys, on whole affected workspaces; unit tests picked by import graph with the same fallbacks (whole suite under `--daily-gate`, which CI passes) | yes | the Develop Gate in CI, which is the per-ticket check |
 | `validate` | everything | yes | final handoff and the release gate |
 
 - The pre-push hook runs `validate:no-docker`. Integration and browser-journey
   failures are reported by the Develop Gate on the pull request.
-- The per-ticket check is the full `validate:affected`. Ticket branches that
-  merge into a wrapper's integration branch get no CI, so this run is their
-  only integration and E2E check before the combined pull request.
+- The per-ticket check is the Develop Gate on the ticket's pull request into
+  its `spec/**` branch, not a local run. A ticket is never merged into its spec
+  branch before its Develop Gate is green on the final head.
+- So a push whose every ref is a ticket branch skips `validate:no-docker` and
+  runs only lint and typecheck (owner, 2026-12-22: "skip it for tickets, keep
+  it for the shared branches"). `spec/**`, `develop-modules`, `develop`,
+  `master` and every other branch keep the full check. A name alone never
+  skips it: the branch also needs its `ticketBase` git setting, and any doubt
+  or error runs the full check.
 - Unit tests are picked by import graph in `validate:no-docker` and `validate:affected`, by one shared rule: each
   affected workspace, and each dependent of a changed shared package, runs
   `vitest related` with the changed files that selected it, so a changed unit
@@ -76,11 +83,11 @@ through it. It:
   browser journeys also keep whole affected-workspace selection; the run
   summary lists, per workspace, whether unit tests were narrowed or ran whole
   and why. CI is the only thing that blocks a merge.
-- Quality argument: narrowing is safe in the per-ticket check because it is
-  not the last line of defence. Ticket branches on a wrapper get no CI, so the
-  wrapper's final `validate` (whole-workspace, every layer) is the whole-suite
-  backstop before the combined pull request; anything the import graph misses
-  is caught there.
+- Quality argument: narrowing is safe in a local run because it is not the
+  last line of defence. The Develop Gate on the pull request keeps
+  whole-workspace selection, and a wrapper's final `validate`
+  (whole-workspace, every layer) is the whole-suite backstop before the
+  combined pull request; anything the import graph misses is caught there.
 
 ### Playwright is critical-journey-only
 
@@ -103,8 +110,9 @@ Vitest file can never silently execute as (or be skipped as) an E2E test.
 
 ### Two CI gates, not one
 
-- **Daily gate** — every task-branch → `develop` pull request. Requires the
-  fast gate (typecheck, lint, `test:unit`, `test:integration`) plus
+- **Daily gate** — every task-branch → `develop` pull request, and every ticket
+  → `spec/**` one. Requires the fast gate (typecheck, lint, `test:unit`,
+  `test:integration`) plus
   `validate:affected --daily-gate`. Still aims at 10 minutes
   elapsed, measured in the job summary, but its two jobs stop at 20
   (`timeout-minutes: 20`, amended 2026-12-17). The non-browser job has had
@@ -150,12 +158,11 @@ remembering every mapping by hand.
 ## Consequences
 
 - Contributors and agents pick one of three commands by what it needs:
-  `validate:no-docker` (no Docker; pre-push), `validate:affected` (per ticket
-  and in CI) or `validate` (handoff and release). Each answers "what do I
+  `validate:no-docker` (no Docker; pre-push), `validate:affected` (in CI, per
+  ticket and per pull request) or `validate` (handoff and release). Each answers "what do I
   need to run for this change" instead of guessing.
 - A push no longer waits on integration tests or browser journeys; those
-  failures surface in the Develop Gate instead, and per ticket in
-  `validate:affected`.
+  failures surface in the Develop Gate instead, on a ticket's pull request too.
 - A `JOURNEY_MAP` entry is a claim that must stay in sync with real route/spec
   coupling; under-mapping is safe (it only widens the fallback to the critical
   smoke set) so entries are added only once verified against a real spec, but

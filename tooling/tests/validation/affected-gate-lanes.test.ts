@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'bun:test';
 import {
   buildValidationSteps,
+  type GateLane,
   parseArguments,
   selectGateLane,
   TOOLING_TEST_STEP,
@@ -21,7 +22,7 @@ const STEPS = buildValidationSteps({
   wholeUnitSuites: true,
 });
 
-function laneSteps({ lane }: { lane: 'checks' | 'integration' | 'unit' }) {
+function laneSteps({ lane }: { lane: GateLane }) {
   return selectGateLane({ lane, steps: STEPS }).lanes.flat();
 }
 
@@ -90,10 +91,53 @@ describe('selectGateLane', () => {
   });
 });
 
+describe('selectGateLane push', () => {
+  it('keeps a ticket push to lint and typecheck of the changed packages', () => {
+    const steps = buildValidationSteps({
+      onlyE2e: false,
+      plan: { ...PLAN, lintPaths: ['package.json'] },
+      skipE2e: false,
+    });
+    const { checkedLabels, lanes } = selectGateLane({ lane: 'push', steps });
+
+    expect(checkedLabels).toEqual(['lint', 'typecheck', 'typecheck:tooling']);
+    expect(lanes.flat().map(describeStep)).toEqual([
+      'bun run lint:files -- package.json',
+      'bunx turbo typecheck --concurrency=2 --filter @church/server --filter @church/web',
+      'bun run typecheck:tooling',
+    ]);
+  });
+});
+
+describe('selectGateLane push under low memory', () => {
+  it.each([
+    [7699, ['typecheck:tooling']],
+    [7700, ['typecheck', 'typecheck:tooling']],
+  ])('with %i MB available runs %j', (availableMb, labels) => {
+    const { lanes } = selectGateLane({
+      availableMb,
+      lane: 'push',
+      steps: STEPS,
+    });
+
+    expect(lanes.flat().map(({ label }) => label)).toEqual(labels);
+  });
+
+  it('leaves the CI lanes alone', () => {
+    const { lanes } = selectGateLane({
+      availableMb: 1,
+      lane: 'checks',
+      steps: STEPS,
+    });
+
+    expect(lanes[0]).toEqual(STEPS.checkLane);
+  });
+});
+
 describe('parseArguments --lane', () => {
   it('defaults to no lane and reads each lane name', () => {
     expect(parseArguments({ args: [] }).lane).toBeUndefined();
-    for (const lane of ['checks', 'integration', 'unit'] as const) {
+    for (const lane of ['checks', 'integration', 'push', 'unit'] as const) {
       expect(parseArguments({ args: ['--lane', lane] }).lane).toBe(lane);
     }
   });
@@ -101,7 +145,7 @@ describe('parseArguments --lane', () => {
   it('rejects a missing or unknown lane', () => {
     for (const args of [['--lane'], ['--lane', 'e2e']]) {
       expect(() => parseArguments({ args })).toThrow(
-        '--lane requires one of: checks, integration, unit.',
+        '--lane requires one of: checks, integration, push, unit.',
       );
     }
   });

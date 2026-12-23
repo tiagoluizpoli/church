@@ -4,9 +4,9 @@ import type { DueRangeNoticesInput, RangeNotice } from './range-notice.types';
 /**
  * The Member Range notices due after a count (spec #1550, section 6; #1495
  * point 8). "Approaching" goes once the highest reaches the ratio of its
- * Range's upper boundary; "crossed" once it is in a higher Range than last
- * month's, never in a Church's first month. Each goes at most once per Range
- * per month, and a drop below last month's highest sends nothing.
+ * Range's upper boundary, after a drop below last month's highest too;
+ * "crossed" once it is in a higher Range than last month's, never in a
+ * Church's first month. Each goes at most once per Range per month.
  */
 export function dueRangeNotices({
   highest,
@@ -14,7 +14,6 @@ export function dueRangeNotices({
   sent,
   approachingRatio,
 }: DueRangeNoticesInput): RangeNotice[] {
-  if (lastMonthHighest !== null && highest < lastMonthHighest) return [];
   const memberRange = memberRangeOf({ count: highest });
   const notices: RangeNotice[] = [];
   if (lastMonthHighest !== null) {

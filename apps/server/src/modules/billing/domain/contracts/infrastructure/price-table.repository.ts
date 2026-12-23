@@ -33,7 +33,7 @@ export interface PriceTableRepository {
    * or null with none.
    */
   findPriceInEffect(input: FindPriceInEffectInput): Promise<number | null>;
-  /** Every row of these Modules, by effective-from, then in the order added. */
+  /** Every row of these Modules, by effective-from, then by id. */
   listPrices(input: ListPricesInput): Promise<BillPrice[]>;
   /** Adds a row; a row is never edited. */
   savePrice(input: SavePriceInput): Promise<void>;

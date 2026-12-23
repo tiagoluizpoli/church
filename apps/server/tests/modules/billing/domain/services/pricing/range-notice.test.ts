@@ -85,8 +85,13 @@ describe('the Member Range notices due after a count', () => {
     ]);
   });
 
-  it('sends nothing on a drop below last month’s highest', () => {
-    expect(due({ highest: 140, lastMonthHighest: 160 })).toEqual([]);
-    expect(due({ highest: 460, lastMonthHighest: 700 })).toEqual([]);
+  it('never says "crossed" on a drop below last month’s highest, but warns near this month’s Range’s end', () => {
+    expect(due({ highest: 460, lastMonthHighest: 600 })).toEqual([
+      { kind: 'approaching', key: 'approaching:2', nextRange: THIRD },
+    ]);
+    expect(due({ highest: 140, lastMonthHighest: 160 })).toEqual([
+      { kind: 'approaching', key: 'approaching:1', nextRange: SECOND },
+    ]);
+    expect(due({ highest: 400, lastMonthHighest: 700 })).toEqual([]);
   });
 });

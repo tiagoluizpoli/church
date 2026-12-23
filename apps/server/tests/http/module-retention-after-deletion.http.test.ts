@@ -1,4 +1,5 @@
 import { church, event, eventTimeBlock, shiftRequirement } from '@church/db';
+import { env } from '@church/env/server';
 import {
   type Instant,
   parseInstant,
@@ -313,7 +314,7 @@ describe('test 5: deleting once is enough (decision 6)', () => {
     const transferred = await accounts.app.inject({
       method: 'POST',
       url: `/api/v1/redemption/transfer/${mover.invitationId}/confirm`,
-      headers: { cookie },
+      headers: { cookie, origin: env.CORS_ORIGIN },
       payload: {
         destinationChurchName: destinationName,
         password: ACCOUNT_PASSWORD,

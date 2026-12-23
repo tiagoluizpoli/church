@@ -4,6 +4,8 @@ import type { UserId } from './branded-ids/user-id';
 export const ACCOUNT_PHOTO_MAX_BYTES = 5 * 1024 * 1024;
 export const ACCOUNT_PHOTO_MIN_LONGEST_SIDE = 128;
 export const ACCOUNT_PHOTO_MAX_LONGEST_SIDE = 256;
+/** Open to every User: a small file must not unpack to a 1 GB picture. */
+export const ACCOUNT_PHOTO_MAX_INPUT_PIXELS = 4096 * 4096;
 export const ACCOUNT_PHOTO_CONTENT_TYPE = 'image/webp';
 /** `private`: Cloudflare in front of the storage never keeps a removed photo at the edge. */
 export const ACCOUNT_PHOTO_CACHE_CONTROL = 'private, max-age=86400';

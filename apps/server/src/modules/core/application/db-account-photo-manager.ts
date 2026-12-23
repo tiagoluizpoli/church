@@ -3,6 +3,7 @@ import type { ObjectStorage } from '@lunalabs/file-storage';
 import {
   ACCOUNT_PHOTO_CACHE_CONTROL,
   ACCOUNT_PHOTO_CONTENT_TYPE,
+  ACCOUNT_PHOTO_MAX_INPUT_PIXELS,
   ACCOUNT_PHOTO_MAX_LONGEST_SIDE,
   accountPhotoDimensionRefusal,
   accountPhotoKey,
@@ -47,6 +48,7 @@ const ACCOUNT_PHOTO_RULES: ImageRules = {
     return null;
   },
   maxLongestSide: ACCOUNT_PHOTO_MAX_LONGEST_SIDE,
+  maxInputPixels: ACCOUNT_PHOTO_MAX_INPUT_PIXELS,
   format: 'webp',
   tooLarge: () => new AccountPhotoTooLargeError(),
   unsupportedType: () => new AccountPhotoUnsupportedTypeError(),

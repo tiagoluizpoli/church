@@ -9,6 +9,8 @@ export interface ImageRules {
   /** The refusal for these sides, or null when they pass. */
   refuseSides(sides: ImageSides): Error | null;
   maxLongestSide: number;
+  /** sharp's limitInputPixels; none keeps sharp's own default. */
+  maxInputPixels?: number;
   format: 'png' | 'webp';
   /** Over sharp's pixel limit. */
   tooLarge(): Error;

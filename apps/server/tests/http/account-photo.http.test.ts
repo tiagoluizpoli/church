@@ -124,6 +124,19 @@ describe('upload', () => {
     expect(response.json()).toEqual({ photoUrl: addressOf(stored.key) });
   });
 
+  it('accepts a 2048 px square, under the pixel limit', async () => {
+    const who = await person();
+
+    const response = await uploadAs({
+      who,
+      bytes: await picture({ width: 2048, height: 2048 }),
+    });
+
+    expect(response.statusCode, response.body).toBe(200);
+    const { width } = await sharp((await onlyPhoto(who)).body).metadata();
+    expect(width).toBe(256);
+  });
+
   it('keeps a picture smaller than 256 px at its size', async () => {
     const who = await person();
 
@@ -160,6 +173,13 @@ describe('refusals: nothing stored, nothing saved', () => {
         const png = await picture({ width: 256, height: 256 });
         return Buffer.concat([png, Buffer.alloc(FIVE_MB + 1 - png.length)]);
       },
+      413,
+      'ACCOUNT_PHOTO_TOO_LARGE',
+      'A foto passa de 5 MB. Escolha um arquivo menor.',
+    ],
+    [
+      'a small file that unpacks past 4096 x 4096 px',
+      () => picture({ width: 4097, height: 4097 }),
       413,
       'ACCOUNT_PHOTO_TOO_LARGE',
       'A foto passa de 5 MB. Escolha um arquivo menor.',

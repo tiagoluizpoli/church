@@ -218,6 +218,11 @@ describe('scrubEvent', () => {
       fakeCharge,
     );
     expect(scrubEvent({ event: { tags: misused } })?.tags).toEqual({});
+    // A charge we never kept, naming a Bill it can't be kept for.
+    for (const kind of ['church-gone', 'other-customer', 'other-amount']) {
+      const notKept = { billing_anomaly: kind };
+      expect(scrubEvent({ event: { tags: notKept } })?.tags).toEqual(notKept);
+    }
   });
 
   it('drops an event that is not an object', () => {

@@ -25,12 +25,13 @@ The app holds Church Members' personal data: names, emails, availability and Min
 - **Error events are kept 30 days everywhere** (2026-11-30, owner decision, [#920](https://github.com/tiagoluizpoli/church/issues/920)). This replaces "error events 90 days" for production and staging. GlitchTip's retention applies to the whole instance, and one instance serves every environment, so development's 30 days sets the floor. Keeping 90 days for production and staging would need a second GlitchTip for development.
 
 - **Billing's report tags** (2026-12-23, Kit, [#1551](https://github.com/tiagoluizpoli/church/issues/1551)).
-  A payment anomaly report (a Bill paid twice, money moved on a Bill that owes nothing) and a
-  missing-price report name the Bill for the Platform Operator, who may find no Church id once
-  the Church is deleted. Four tags pass, each only in its form: `billing_bill` (the Bill's id, a
+  A payment anomaly report (a Bill paid twice, money moved on a Bill that owes nothing, a charge
+  we never kept naming a Bill it can't be kept for) and a missing-price report name the Bill for
+  the Platform Operator, who may find no Church id once the Church is deleted. Four tags pass, each only in its form: `billing_bill` (the Bill's id, a
   UUID), `billing_charge` (the provider's charge id: a UUID, or Asaas's `pay_` id),
-  `billing_bill_month` (the Bill's month, its 1st) and `billing_anomaly` (`paid-twice` or
-  `forgiven-bill-payment`). None names the payer. A value in another form is dropped.
+  `billing_bill_month` (the Bill's month, its 1st) and `billing_anomaly` (`paid-twice`,
+  `forgiven-bill-payment`, `church-gone`, `other-customer` or `other-amount`). None names the
+  payer. A value in another form is dropped.
 
 ## Consequences
 

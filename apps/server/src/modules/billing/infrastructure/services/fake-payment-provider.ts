@@ -58,6 +58,7 @@ import type {
   EnsureCustomerInput,
   EnsuredCustomer,
   FindChangedChargesInput,
+  FindChurchCustomersInput,
   ParsedWebhook,
   ParseWebhookInput,
   PaymentInstructions,
@@ -65,6 +66,7 @@ import type {
   ProviderAuthorization,
   ProviderCharge,
   ProviderChargeState,
+  ProviderCustomerReference,
   ProviderInstruction,
   RequestRetryInput,
 } from '../../domain/contracts/infrastructure/payment-provider';
@@ -504,6 +506,22 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
       .update(fakeProviderCustomer)
       .set({ deletedAt: toDate({ instant: now() }) })
       .where(eq(fakeProviderCustomer.id, customer));
+  }
+
+  async findChurchCustomers({
+    churchId,
+  }: FindChurchCustomersInput): Promise<ProviderCustomerReference[]> {
+    const rows = await this.db
+      .select({ id: fakeProviderCustomer.id })
+      .from(fakeProviderCustomer)
+      .where(
+        and(
+          eq(fakeProviderCustomer.churchId, churchId),
+          isNull(fakeProviderCustomer.deletedAt),
+        ),
+      )
+      .orderBy(asc(fakeProviderCustomer.id));
+    return rows.map(({ id }) => id);
   }
 
   /** Authentic when the event id is one the fake emitted; headers carry nothing. */

@@ -116,7 +116,16 @@ const CHECKED_TAGS: ReadonlyMap<string, z.ZodType> = new Map<string, z.ZodType>(
     ['billing_bill', z.uuid()],
     ['billing_charge', CHARGE_REFERENCE],
     ['billing_bill_month', z.string().regex(/^\d{4}-(0[1-9]|1[0-2])-01$/)],
-    ['billing_anomaly', z.enum(['paid-twice', 'forgiven-bill-payment'])],
+    [
+      'billing_anomaly',
+      z.enum([
+        'paid-twice',
+        'forgiven-bill-payment',
+        'church-gone',
+        'other-customer',
+        'other-amount',
+      ]),
+    ],
   ],
 );
 

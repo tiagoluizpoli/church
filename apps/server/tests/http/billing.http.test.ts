@@ -112,6 +112,7 @@ async function issueBill({
       kind: 'ordinary',
       state: 'cancelled',
       createdAt: new Date(`${month}T03:01:00.000Z`),
+      stateReadAt: new Date(`${month}T03:01:00.000Z`),
     });
   }
   if (charged) {
@@ -122,6 +123,7 @@ async function issueBill({
       kind: 'ordinary',
       state: 'payable',
       createdAt: new Date(`${month}T03:01:00.000Z`),
+      stateReadAt: new Date(`${month}T03:01:00.000Z`),
     });
   }
   return id;

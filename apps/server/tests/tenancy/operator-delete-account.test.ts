@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { assignment, church, volunteer } from '@church/db';
+import { assignment, church, providerCleanUp, volunteer } from '@church/db';
 import { env } from '@church/env/server';
 import type { ObjectKeyInput } from '@lunalabs/file-storage';
 import {
@@ -48,8 +48,10 @@ import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { RecordingErrorReporter } from '@/tests/test-support/bill-issuer';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { operatorBilling } from '@/tests/test-support/operator-billing';
+import { buildPayments, buildTestFake } from '@/tests/test-support/payments';
 
 /**
  * `operator delete-account` (spec #1545, section 11, W8): the Platform
@@ -332,6 +334,36 @@ async function columnsHolding(value: string): Promise<string[]> {
   return found;
 }
 
+/**
+ * Alfa, deleted whole with the fake provider configured: only its clean-up
+ * row holds its id, until `billing.clean-provider` has run.
+ */
+async function expectAlfaGoneOnceProviderCleaned(): Promise<void> {
+  expect(await columnsHolding(CHURCH_A)).toEqual([
+    'provider_clean_up.reference',
+  ]);
+  expect(
+    await db
+      .select({
+        provider: providerCleanUp.provider,
+        kind: providerCleanUp.kind,
+        reference: providerCleanUp.reference,
+      })
+      .from(providerCleanUp)
+      .orderBy(asc(providerCleanUp.id)),
+  ).toEqual([
+    { provider: 'fake', kind: 'delete-church-customers', reference: CHURCH_A },
+  ]);
+  await buildPayments({
+    provider: buildTestFake(),
+    errorReporter: new RecordingErrorReporter(),
+  })
+    .jobs.find(({ name }) => name === 'billing.clean-provider')
+    ?.run();
+  expect(await columnsHolding(CHURCH_A)).toEqual([]);
+  expect(await db.select().from(providerCleanUp)).toEqual([]);
+}
+
 /** The log lines `[AccountDeletion] deleted` wrote, parsed. */
 function deletionLogLines(): unknown[] {
   return output.info
@@ -496,7 +528,7 @@ describe('operator delete-account', () => {
 
     await run({ argv: ['--email', 'MARTA@delete.test', ...CONFIRM_MARTA] });
 
-    expect(await columnsHolding(CHURCH_A)).toEqual([]);
+    await expectAlfaGoneOnceProviderCleaned();
     expect(await columnsHolding(MARTA)).toEqual([]);
     // João's retired profile and past service at Alfa went with it; Beta's stay.
     expect(
@@ -596,7 +628,7 @@ describe('operator delete-account', () => {
 
     await run({ argv: ['--user-id', MARTA, ...CONFIRM_MARTA] });
 
-    expect(await columnsHolding(CHURCH_A)).toEqual([]);
+    await expectAlfaGoneOnceProviderCleaned();
     expect(await columnsHolding(MARTA)).toEqual([]);
     expect(
       await db
@@ -641,7 +673,7 @@ describe('operator delete-account', () => {
       storage: refusing,
     });
 
-    expect(await columnsHolding(CHURCH_A)).toEqual([]);
+    await expectAlfaGoneOnceProviderCleaned();
     expect(await columnsHolding(MARTA)).toEqual([]);
     expect([...refusing.objects.keys()].sort()).toEqual(
       [LOGO_A, REPLACED_LOGO_A, LOGO_B].sort(),

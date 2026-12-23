@@ -233,15 +233,17 @@ export class DrizzleChargeRepository implements ChargeRepository {
         churchId: bill.churchId,
         status: bill.status,
         totalCentavos: bill.totalCentavos,
+        month: bill.month,
       })
       .from(bill)
       .where(eq(bill.id, billId))
       .for('update');
     if (!row) return null;
-    const { churchId } = row;
+    const { churchId, month } = row;
     return {
       ...row,
       churchId: churchId === null ? null : ChurchId.from(churchId),
+      month: fromDateColumn({ date: month }),
     };
   }
 

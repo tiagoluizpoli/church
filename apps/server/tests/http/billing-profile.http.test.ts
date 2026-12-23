@@ -20,6 +20,10 @@ import {
   truncateAll,
 } from '@/tests/integration/repositories/setup';
 import {
+  connect,
+  waitForWaiters,
+} from '@/tests/test-support/church-lock-holder';
+import {
   auditsOf,
   buildModuleChurches,
   buildPerson,
@@ -281,6 +285,38 @@ describe('saving the Billing Profile', () => {
     expect(res.statusCode).toBe(403);
     expect(res.json()).toMatchObject({ error: 'FORBIDDEN' });
     expect(await db.select().from(billingProfile)).toEqual([]);
+  });
+
+  it('a Finance holder revoked while the save waits on the Church lock is refused', async () => {
+    const holder = await connect();
+    try {
+      await holder.query('BEGIN');
+      await holder.query(
+        'SELECT id FROM church WHERE id = $1 FOR NO KEY UPDATE',
+        [CHURCH],
+      );
+      await holder.query(
+        `DELETE FROM access_grant
+         WHERE church_id = $1 AND user_id = 'fin' AND role = 'finance'`,
+        [CHURCH],
+      );
+      // Its first check still reads the grant, then it waits on the lock.
+      const saving = save('fin', profileWith('cpf', '529.982.247-25'));
+      await waitForWaiters({
+        holder,
+        count: 1,
+        query: 'from "church"%for no key update',
+      });
+      await holder.query('COMMIT');
+      const res = await saving;
+
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchObject({ error: 'FORBIDDEN' });
+      expect(await db.select().from(billingProfile)).toEqual([]);
+      expect(await auditsOf()).toEqual([]);
+    } finally {
+      await holder.end();
+    }
   });
 
   it("saving one Church's leaves another's alone", async () => {

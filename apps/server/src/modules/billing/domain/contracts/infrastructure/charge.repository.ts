@@ -66,6 +66,8 @@ export interface LockedBill {
   churchId: ChurchId | null;
   status: BillStatus;
   totalCentavos: number;
+  /** The Bill's month, its 1st: an anomaly report names it. */
+  month: CalendarDay;
 }
 
 /**

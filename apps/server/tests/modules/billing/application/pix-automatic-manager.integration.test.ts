@@ -567,7 +567,12 @@ describe('Pix Automático, at its edges', () => {
         nextAttemptOn: '2027-05-11',
         paymentUrl: null,
       },
-      { attemptedOn: '2027-05-10', nextAttemptOn: null, paymentUrl: null },
+      {
+        attemptedOn: '2027-05-10',
+        nextAttemptOn: null,
+        // The fake's page of the ordinary charge that took over.
+        paymentUrl: `https://payments.fake.invalid/charges/${ordinary?.reference}`,
+      },
     ]);
   });
 

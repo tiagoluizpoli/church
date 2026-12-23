@@ -21,7 +21,8 @@ export const NOTIFY_BILLS_ISSUED_BATCH_SIZE = 20;
  * call: once its charge exists; at once with no Billing Profile; or
  * `billing.billIssuedFallbackHours` after issue without one. Then the billing
  * email, with the payable charge's provider page, read before its
- * transaction. A run reads every batch; a Bill whose page can't be read keeps
+ * transaction; while that charge has no page, the email waits for a later run.
+ * A run reads every batch; a Bill whose page can't be read keeps
  * its email for the next run, and the run then fails with the first error,
  * so Timed work backs off and reports. Each Bill that fails writes its line.
  */
@@ -99,19 +100,22 @@ export class NotifyBillsIssuedJob implements TimedJob {
     }
   }
 
-  /** The billing email with that charge's page; null where the provider has none. */
+  /** The billing email with that charge's page; its reader may have no login. */
   private async emailOne({
     billId,
     chargeReference,
   }: EmailOneInput): Promise<void> {
-    const instructions = await this.paymentProvider.getPaymentInstructions({
-      chargeId: chargeReference,
-    });
+    const { cardPageUrl: paymentUrl } =
+      await this.paymentProvider.getPaymentInstructions({
+        chargeId: chargeReference,
+      });
+    // No page yet: the email stays owed, so a later run reads it again.
+    if (paymentUrl === null) return;
     await this.unitOfWork.run((tx) =>
       this.moneyNotices.emailBillIssued({
         billId,
         chargeReference,
-        paymentUrl: instructions.cardPageUrl,
+        paymentUrl,
         tx,
       }),
     );

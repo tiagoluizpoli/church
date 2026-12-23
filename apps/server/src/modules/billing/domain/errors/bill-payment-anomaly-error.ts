@@ -1,7 +1,11 @@
+import type { CalendarDay } from '@lunalabs/time';
 import type {
   ChargeAdoptionAnomaly,
   PaymentAnomaly,
 } from '../services/payment/charge-payment.types';
+import { BILL_MONTH_TAG } from './bill-price-missing-error';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { ErrorReport } from '@/shared/domain/contracts/infrastructure/error-reporter';
 
 /** Money where none was owed, or a charge naming a Bill it can't be kept for. */
 export type BillPaymentAnomaly = PaymentAnomaly | ChargeAdoptionAnomaly;
@@ -18,6 +22,14 @@ export interface BillPaymentAnomalyErrorInput {
   billId: string;
   /** The provider's id for the charge the money came on. */
   chargeReference: string;
+}
+
+export interface BillPaymentAnomalyReportInput
+  extends BillPaymentAnomalyErrorInput {
+  /** Null once the Church was deleted whole. */
+  churchId: ChurchId | null;
+  /** The Bill's month, its 1st. */
+  month: CalendarDay;
 }
 
 /**
@@ -46,9 +58,34 @@ export class BillPaymentAnomalyError extends Error {
   }
 }
 
-/** The error report's tags naming the Bill and the charge, for the Platform Operator. */
+/**
+ * The error report's tags naming the Bill, the charge and the anomaly, for the
+ * Platform Operator; the Bill's month goes as `BILL_MONTH_TAG`. Core's privacy
+ * allowlist keeps each one only in its form (ADR 0014).
+ */
 export const BILL_TAG = 'billing_bill';
 export const CHARGE_TAG = 'billing_charge';
+export const ANOMALY_TAG = 'billing_anomaly';
+
+/** The error report of an anomaly, with all four tags: Bill, charge, month and kind. */
+export function billPaymentAnomalyReport({
+  anomaly,
+  billId,
+  chargeReference,
+  churchId,
+  month,
+}: BillPaymentAnomalyReportInput): ErrorReport {
+  return {
+    error: new BillPaymentAnomalyError({ anomaly, billId, chargeReference }),
+    churchId: churchId ?? undefined,
+    tags: {
+      [BILL_TAG]: billId,
+      [CHARGE_TAG]: chargeReference,
+      [BILL_MONTH_TAG]: month,
+      [ANOMALY_TAG]: anomaly,
+    },
+  };
+}
 
 function messageOf({
   anomaly,

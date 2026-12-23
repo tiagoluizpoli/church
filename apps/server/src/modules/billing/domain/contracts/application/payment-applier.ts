@@ -6,8 +6,6 @@ import type {
   ProviderCharge,
 } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contracts/infrastructure/provider-clean-up.repository';
-import type { BillPaymentAnomaly } from '@/modules/billing/domain/errors/bill-payment-anomaly-error';
-import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -68,14 +66,6 @@ export interface PaymentApplierDependencies {
 export interface StoredChargeOfInput {
   charge: ProviderCharge;
   readAt: Instant;
-}
-
-export interface ReportAnomalyInput {
-  anomaly: BillPaymentAnomaly;
-  billId: string;
-  /** Null once the Church was deleted whole. */
-  churchId: ChurchId | null;
-  chargeReference: string;
 }
 
 /** A payable charge beside the payment that settled its Bill, and its clean-up row. */

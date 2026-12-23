@@ -19,11 +19,7 @@ import type {
   ProviderCustomerReference,
 } from '../domain/contracts/infrastructure/payment-provider';
 import type { PixAutomaticRepository } from '../domain/contracts/infrastructure/pix-automatic.repository';
-import {
-  BILL_TAG,
-  BillPaymentAnomalyError,
-  CHARGE_TAG,
-} from '../domain/errors/bill-payment-anomaly-error';
+import { billPaymentAnomalyReport } from '../domain/errors/bill-payment-anomaly-error';
 import { chargeAdoptionAnomalyOf } from '../domain/services/payment/charge-adoption';
 import { authorizationStoppedWorking } from '../domain/services/payment/pix-automatic-state';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
@@ -168,15 +164,15 @@ export class PixAutomaticManager implements IPixAutomaticManager {
         amountCents: firstCharge.amountCents,
       });
       if (anomaly) {
-        this.errorReporter.report({
-          error: new BillPaymentAnomalyError({
+        this.errorReporter.report(
+          billPaymentAnomalyReport({
             anomaly,
             billId,
+            churchId,
             chargeReference: firstCharge.chargeId,
+            month: locked.month,
           }),
-          churchId,
-          tags: { [BILL_TAG]: billId, [CHARGE_TAG]: firstCharge.chargeId },
-        });
+        );
         return 'reported' as const;
       }
       const other = await charges.findPayableCharge({ billId, tx });

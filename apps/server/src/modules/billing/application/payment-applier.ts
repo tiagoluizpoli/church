@@ -8,7 +8,6 @@ import type {
   CancelSiblingInput,
   IPaymentApplier,
   PaymentApplierDependencies,
-  ReportAnomalyInput,
   SiblingCharge,
   StoredChargeOfInput,
 } from '../domain/contracts/application/payment-applier';
@@ -18,11 +17,7 @@ import type {
 } from '../domain/contracts/infrastructure/charge.repository';
 import type { PaymentProvider } from '../domain/contracts/infrastructure/payment-provider';
 import type { ProviderCleanUpRepository } from '../domain/contracts/infrastructure/provider-clean-up.repository';
-import {
-  BILL_TAG,
-  BillPaymentAnomalyError,
-  CHARGE_TAG,
-} from '../domain/errors/bill-payment-anomaly-error';
+import { billPaymentAnomalyReport } from '../domain/errors/bill-payment-anomaly-error';
 import { chargeAdoptionAnomalyOf } from '../domain/services/payment/charge-adoption';
 import { chargePaymentOf } from '../domain/services/payment/charge-payment';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
@@ -151,12 +146,15 @@ export class PaymentApplier implements IPaymentApplier {
     if (applied === 'stale') return 'stale';
     const { bill, anomalies, sibling } = applied;
     for (const anomaly of anomalies) {
-      this.report({
-        anomaly,
-        billId: bill.billId,
-        churchId: bill.churchId,
-        chargeReference: stored.reference,
-      });
+      this.errorReporter.report(
+        billPaymentAnomalyReport({
+          anomaly,
+          billId: bill.billId,
+          churchId: bill.churchId,
+          chargeReference: stored.reference,
+          month: bill.month,
+        }),
+      );
     }
     if (sibling) await this.cancelSibling({ sibling });
     return 'applied';
@@ -222,7 +220,7 @@ export class PaymentApplier implements IPaymentApplier {
     const adopted = await this.unitOfWork.run(async (tx) => {
       const bill = await repository.lockBill({ billId, tx });
       if (!bill) return null;
-      const { churchId } = bill;
+      const { churchId, month } = bill;
       const ourCustomer =
         churchId === null
           ? null
@@ -234,7 +232,7 @@ export class PaymentApplier implements IPaymentApplier {
         customer: charge.customer,
         amountCents: charge.amountCents,
       });
-      if (anomaly) return { anomaly, churchId, stored: null };
+      if (anomaly) return { anomaly, churchId, month, stored: null };
       const stored = await repository.saveCharge({
         billId,
         provider,
@@ -244,24 +242,19 @@ export class PaymentApplier implements IPaymentApplier {
         readAt,
         tx,
       });
-      return { anomaly: null, churchId, stored };
+      return { anomaly: null, churchId, month, stored };
     });
     if (!adopted?.anomaly) return adopted?.stored ?? null;
-    const { anomaly, churchId } = adopted;
-    this.report({ anomaly, billId, churchId, chargeReference: reference });
+    const { anomaly, churchId, month } = adopted;
+    this.errorReporter.report(
+      billPaymentAnomalyReport({
+        anomaly,
+        billId,
+        churchId,
+        chargeReference: reference,
+        month,
+      }),
+    );
     return null;
-  }
-
-  private report({
-    anomaly,
-    billId,
-    churchId,
-    chargeReference,
-  }: ReportAnomalyInput): void {
-    this.errorReporter.report({
-      error: new BillPaymentAnomalyError({ anomaly, billId, chargeReference }),
-      churchId: churchId ?? undefined,
-      tags: { [BILL_TAG]: billId, [CHARGE_TAG]: chargeReference },
-    });
   }
 }

@@ -865,9 +865,12 @@ describe('alerts, payment method and the next Bill', () => {
   it('shows the next Bill, which can still change until the 1st', async () => {
     open();
 
-    expect(
-      await screen.findByRole('region', { name: 'Próxima fatura' }),
-    ).toHaveTextContent('A faixa ainda pode mudar até o dia 1º.');
+    // The panel shows its title over a skeleton until the next Bill is read.
+    const region = await screen.findByRole('region', {
+      name: 'Próxima fatura',
+    });
+    await within(region).findByText(/A faixa ainda pode mudar até o dia 1º\./);
+    expect(region).toHaveTextContent('A faixa ainda pode mudar até o dia 1º.');
   });
 });
 

@@ -1169,6 +1169,9 @@ describe('operator commands', () => {
       setTestClock({
         instant: parseInstant({ value: '2028-01-30T03:00:00.000Z' }),
       });
+      await setupIdentity();
+      const setUp = await actionsOf();
+      const setUpOperator = await operatorActions();
 
       await run({ argv: STATUS });
 
@@ -1177,10 +1180,19 @@ describe('operator commands', () => {
       );
       expect(lines).toContain('  first warning: not queued');
       expect(await testDb.select().from(outboxMessage)).toEqual([]);
-      expect(await actionsOf()).toEqual([]);
+      expect(await actionsOf()).toEqual(setUp);
+      // Read only: no Operator Action either.
+      expect(await operatorActions()).toEqual(setUpOperator);
     });
 
-    it('refuses a wrong environment, printing nothing', async () => {
+    it('refuses until setup-identity has run, printing nothing', async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await expect(run({ argv: STATUS })).rejects.toThrow(/setup-identity/);
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it('refuses a wrong environment or a stray argument, printing nothing', async () => {
       const log = vi.spyOn(console, 'log').mockImplementation(() => {});
 
       await expect(
@@ -1189,6 +1201,9 @@ describe('operator commands', () => {
       await expect(
         run({ argv: ['retention-status', '--environment', 'local'] }),
       ).rejects.toThrow('Refusing target "local"');
+      await expect(run({ argv: [...STATUS, 'now'] })).rejects.toThrow(
+        'A value without its flag',
+      );
       expect(log).not.toHaveBeenCalled();
     });
   });

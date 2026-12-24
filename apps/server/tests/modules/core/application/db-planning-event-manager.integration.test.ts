@@ -346,8 +346,8 @@ describe('DbPlanningEventManager asks every calendar change answer when Events a
   });
 });
 
-describe("Scheduling's answer to a block added to a Draft Event (#1655, kept as today)", () => {
-  it('creates one Shift per participation, so Open then refuses the Draft', async () => {
+describe("Scheduling's answer to a block added to a Draft Event (#1894)", () => {
+  it('creates no Shift, so the Draft still opens', async () => {
     const fixture = await seed();
     const calendarChanges = buildDrizzleCalendarChanges({ db });
     const manager = managerAsking(calendarChanges);
@@ -362,12 +362,10 @@ describe("Scheduling's answer to a block added to a Draft Event (#1655, kept as 
       endTime: at('15:00'),
     });
 
-    const shifts = await db
-      .select({ startTime: shift.startTime, endTime: shift.endTime })
-      .from(shift)
-      .where(eq(shift.eventTimeBlockId, added.id));
-    // Church A's one active Ministry got a participation with the Event.
-    expect(shifts).toEqual([{ startTime: at('14:00'), endTime: at('15:00') }]);
+    // Church A's one active Ministry takes part in the Event but serves no block.
+    expect(
+      await db.select().from(shift).where(eq(shift.eventTimeBlockId, added.id)),
+    ).toEqual([]);
     const cycleManager = new DbCycleManager({
       cycleRepository: new DrizzleCycleRepository({ db }),
       eventRepository: new DrizzlePlanningEventRepository({ db }),
@@ -382,7 +380,7 @@ describe("Scheduling's answer to a block added to a Draft Event (#1655, kept as 
         churchId: fixture.churchId,
         cycleId: fixture.draftId,
       }),
-    ).rejects.toMatchObject({ code: 'DRAFT_STAFFING_RECONCILIATION_REQUIRED' });
+    ).resolves.toBeUndefined();
   });
 });
 

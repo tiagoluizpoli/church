@@ -40,7 +40,6 @@ import type {
   EventEditInput,
   EventMoveAnswer,
   EventMoveInput,
-  EventTimeBlockAddedInput,
   ICalendarChange,
 } from '@/modules/core/domain/contracts/application/calendar-change';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
@@ -152,22 +151,10 @@ export class SchedulingCalendarChange implements ICalendarChange {
   }
 
   /**
-   * One whole-block Shift per participation of the Event, served or not, as
-   * before the extension point (both suspected bugs on #1655 kept). A Stopping
-   * or stopped Ministry gets one only in an Event it serves: elsewhere it could
-   * not staff the Shift, which would block its ask for availability.
+   * Nothing: no Ministry serves a new block yet, so none gets a Shift. Its
+   * leader's opt-in makes it, as for any block (#1894).
    */
-  async applyEventTimeBlockAdded({
-    churchId,
-    eventTimeBlock,
-    tx,
-  }: EventTimeBlockAddedInput): Promise<void> {
-    await this.shiftRepository.createForEventTimeBlock({
-      churchId,
-      eventTimeBlock,
-      tx,
-    });
-  }
+  async applyEventTimeBlockAdded(): Promise<void> {}
 
   /**
    * The removal lock: a racing leader removal or preparation save of this

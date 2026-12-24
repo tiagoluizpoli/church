@@ -395,8 +395,6 @@ export function createShiftRepositoryFake() {
     listByIds: vi.fn<ShiftRepository['listByIds']>(),
     listArrivalShifts: vi.fn<ShiftRepository['listArrivalShifts']>(),
     createMany: vi.fn<ShiftRepository['createMany']>(),
-    createForEventTimeBlock:
-      vi.fn<ShiftRepository['createForEventTimeBlock']>(),
     moveEventShifts: vi.fn<ShiftRepository['moveEventShifts']>(),
     listEventShifts: vi.fn<ShiftRepository['listEventShifts']>(),
     retimeShifts: vi.fn<ShiftRepository['retimeShifts']>(),

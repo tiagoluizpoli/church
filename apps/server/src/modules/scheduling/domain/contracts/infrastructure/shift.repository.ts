@@ -12,19 +12,12 @@ import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-t
 import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
 import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
-import type { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
 import type { InstantBounds } from '@/modules/core/domain/services/planning/event-move.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface CreateShiftsInput {
   churchId: ChurchId;
   shifts: Shift[];
-  tx?: TransactionContext;
-}
-
-export interface CreateEventTimeBlockShiftsInput {
-  churchId: ChurchId;
-  eventTimeBlock: EventTimeBlock;
   tx?: TransactionContext;
 }
 
@@ -236,13 +229,6 @@ export interface ShiftRepository {
    */
   listWrapUpShifts(input: ListWrapUpShiftsInput): Promise<WrapUpShifts>;
   createMany(input: CreateShiftsInput): Promise<Shift[]>;
-  /**
-   * One whole-block Shift for every participation of the block's Event whose
-   * Ministry serves Volunteer Scheduling, or serves a live block of that Event.
-   */
-  createForEventTimeBlock(
-    input: CreateEventTimeBlockShiftsInput,
-  ): Promise<void>;
   /** Shifts every Shift of the blocks by one delta. */
   moveEventShifts(input: MoveEventShiftsInput): Promise<void>;
   /** The Shifts of the blocks, every one of them. */

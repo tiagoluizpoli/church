@@ -1013,7 +1013,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
       at('12:30'),
     ]);
     expect(await shiftBounds(firstHalf.id)).toEqual([at('10:00'), at('11:15')]);
-    // The added block is staffed like any new block: one Shift per Ministry.
+    // No Ministry serves the added block yet, so it has no Shift (#1894).
     const lunch = result.eventTimeBlocks.find(
       (block: { label: string }) => block.label === 'Lunch',
     );
@@ -1021,7 +1021,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
       .select()
       .from(shift)
       .where(eq(shift.eventTimeBlockId, lunch.id));
-    expect(lunchShifts.map(boundsOf)).toEqual([[at('12:00'), at('13:00')]]);
+    expect(lunchShifts).toEqual([]);
     expect(await db.select().from(assignment)).toEqual(assignmentsBefore);
     expect(await db.select().from(unavailableShift)).toEqual(unavailableBefore);
     const [swap] = await db.select().from(swapRequest);

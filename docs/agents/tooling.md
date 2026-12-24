@@ -573,8 +573,10 @@ definitions, and refuses:
   upsert's `set`, or raw SQL. Creating a Church with its time zone passes. No
   feature changes it today; one that does needs its own issue-first question,
   because a month's first instant moves with it.
+- a patch of `church` it cannot read (a variable, a spread or a computed key):
+  name each column in an object literal.
 - `clearModulesChange` used anywhere but
-  `DbChurchModuleManager.clearBeforeChange`.
+  `DbChurchModuleManager.clearBeforeChange`, or imported under another name.
 
 If a named method is renamed, the guard fails until its list is updated. Seeds
 and tests write Module history directly and are not checked. Like the
@@ -696,7 +698,7 @@ a call result, identifier or property read is runtime data.
 | Copy attribute: `aria-label`, `aria-description`, `aria-roledescription`, `aria-valuetext`, `aria-placeholder`, `alt`, and copy names (below) | `placeholder="Search"`, `submitLabel="Save"` |
 | Property, variable or parameter default with a copy name | `{ label: 'Draft' }`, `const emptyText = 'None'`, `({ closeLabel = 'Close' })` |
 | Every value of a map or list variable with a copy name | `const STATUS_LABELS = { open: 'Open' }` |
-| Notification content: `title`, `body`, `actionLabel`, `kindLabel` of an object literal that has both `title` and `body` | `{ title: m.title(), body: 'Please join' }` |
+| Notification content: `title`, `body`, `summary`, `actionLabel`, `kindLabel` of an object literal that has `title` with `body` or `summary` | `{ title: m.title(), body: 'Please join' }` |
 | `name`/`header` of each column of a `columns` attribute given inline, as a same-file constant, or as a call to a same-file function returning an array literal | `<DataTable columns={COLUMNS} />` with `const COLUMNS = [{ id: 'name', name: 'Name' }]` |
 | Return of a function with a copy name | `function statusLabel() { return 'Open'; }` |
 | First argument of `toast`, `toast.success/error/info/warning/message/loading`, `alert`, `confirm`, `prompt` (`window.` too) | `toast.error('Failed')` |
@@ -717,8 +719,8 @@ its values are checked.
 fields `subject`, `greeting`, `heading`, `footer`, `html`, `text`, each
 element of `facts` and `list`, `label` inside an `action` object; the
 notification content fields above; and `message` in an object passed to
-`.send(…)`. Server `title` and `body` count only together, so OpenAPI
-`info.title` and Fastify schema `body` stay technical. Other server
+`.send(…)`. Server `title` counts only beside `body` or `summary`, so OpenAPI
+`info.title` and Fastify schema `body` and `summary` stay technical. Other server
 strings (OpenAPI descriptions, domain-error messages, Zod DTO issues) are
 English diagnostics.
 

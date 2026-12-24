@@ -388,6 +388,23 @@ export const persisted = { organizationId: null, body: { organizationId: 'church
     ]);
   });
 
+  it('rejects notice-shaped title/summary content on web and server', () => {
+    const source = `export const notice = { title: 'Welcome', summary: 'Please join' };
+export const route = { schema: { summary: 'Create a Ministry' } };
+`;
+    for (const path of [
+      PATH,
+      'apps/server/src/modules/core/application/notification-content.ts',
+    ]) {
+      expect(failuresFor(source, path)).toContain(
+        `${path}:1:52: notification "summary" "Please join": use a catalog message (m.*) or pass translated content`,
+      );
+    }
+    expect(
+      failuresFor('export const n = { title: m.t(), summary: m.s() };\n'),
+    ).toEqual([]);
+  });
+
   it('rejects literal rendered-email html, text and list content on the server', () => {
     const path =
       'apps/server/src/modules/core/infrastructure/services/email-layout.ts';

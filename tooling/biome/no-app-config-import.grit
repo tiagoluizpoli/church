@@ -17,7 +17,7 @@ or {
   not $hit <: r"(?s)(?:import|export)\s+type\s.*",
   not $hit <: r"(?s)(?:import|export)\s*\{(?:\s*type\s+\w+(?:\s+as\s+\w+)?\s*,?)+\s*\}.*",
   $filename <: r".*apps/server/src/.*",
-  not $filename <: r".*apps/server/src/(main/di|scripts)/.*",
+  not $filename <: r".*apps/server/src/(?:main/di|scripts)/.*",
   not $filename <: r".*/tests/.*",
   register_diagnostic(span=$hit, message="Only the composition root (main/di/), scripts and seeds import @church/app-config values: a class gets config as its constructor's `config` field and domain functions get values as named params. `import type` is fine (docs/agents/backend.md).")
 }

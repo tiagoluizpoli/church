@@ -100,6 +100,7 @@ for (const root of VALUE_ROOTS) {
 
 let workDir = '';
 let flagged: string[] = [];
+let output = '';
 
 beforeAll(() => {
   workDir = mkdtempSync(join(tmpdir(), 'no-app-config-import-'));
@@ -120,7 +121,7 @@ beforeAll(() => {
     [BIOME_BIN, 'lint', '--max-diagnostics=2000', 'apps', 'packages'],
     { cwd: workDir },
   );
-  const output = `${result.stdout.toString()}${result.stderr.toString()}`;
+  output = `${result.stdout.toString()}${result.stderr.toString()}`;
   flagged = [...output.matchAll(/^(\S+):\d+:\d+ plugin /gm)]
     .map((match) => match[1] ?? '')
     .sort();
@@ -133,6 +134,10 @@ afterAll(() => {
 describe('no app-config import lint rule', () => {
   it('flags value imports and re-exports in apps/server/src outside main/di and scripts, and nothing else', () => {
     expect(flagged).toEqual(expected.sort());
+  });
+
+  it('passes the exempt files without erroring on them', () => {
+    expect(output).not.toContain('no-app-config-import errored');
   });
 
   it('is registered in biome.json', () => {

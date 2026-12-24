@@ -1,7 +1,9 @@
 import { readApplicationSourceFiles, type SourceFile } from './source-files';
 
+// `lint`, `lint/style` and `lint/plugin` also silence the seam rules, and one
+// comment may name several categories. Another single rule stays allowed.
 const SEAM_SUPPRESSION_PATTERN =
-  /\bbiome-ignore(?:-[a-z]+)?\s+(?:plugin|lint\/style\/noRestrictedImports)\b/;
+  /\bbiome-ignore(?:-[a-z]+)?\s+(?:[\w/]+[ \t]+)*(?:plugin|lint(?:\/style(?:\/noRestrictedImports)?|\/plugin(?:\/date-time-seam)?)?)(?![\w/-])/;
 const DATE_FNS_LOCALE_TOKEN_PATTERN =
   /(?:format|formatInTimeZone|lightFormat)\s*\([^;]*?(['"])([pP]+)\1/g;
 

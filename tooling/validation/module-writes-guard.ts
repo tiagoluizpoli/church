@@ -161,29 +161,36 @@ function chainOf(call: ts.CallExpression): ts.CallExpression[] {
   return calls;
 }
 
-const keysOf = (node: ts.Expression | undefined): string[] =>
-  node && ts.isObjectLiteralExpression(node)
-    ? node.properties.flatMap((property) =>
-        property.name &&
-        (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
-          ? [property.name.text]
-          : [],
-      )
-    : [];
+/** The columns a patch names, or `undefined` when they can't all be read. */
+function keysOf(node: ts.Expression): string[] | undefined {
+  if (!ts.isObjectLiteralExpression(node)) return undefined;
+  const keys: string[] = [];
+  for (const { name } of node.properties) {
+    if (!name || !(ts.isIdentifier(name) || ts.isStringLiteral(name))) {
+      return undefined;
+    }
+    keys.push(name.text);
+  }
+  return keys;
+}
 
-/** The object a `.set(…)` or an upsert's `set:` writes in this chain. */
+/** What a `.set(…)` or an upsert's `set:` writes in this chain; an upsert's
+ * config or spread that may hide a `set:` counts as written. */
 function setObjectsOf(chain: ts.CallExpression[]): ts.Expression[] {
   return chain.flatMap((link) => {
     const method = methodOf(link);
     const [first] = link.arguments;
     if (method === 'set') return first ? [first] : [];
     if (method === 'onConflictDoUpdate' && first) {
-      if (!ts.isObjectLiteralExpression(first)) return [];
-      return first.properties.flatMap((property) =>
-        ts.isPropertyAssignment(property) && property.name.getText() === 'set'
-          ? [property.initializer]
-          : [],
-      );
+      if (!ts.isObjectLiteralExpression(first)) return [first];
+      return first.properties.flatMap((property) => {
+        if (ts.isSpreadAssignment(property)) return [property.expression];
+        if (property.name?.getText() !== 'set') return [];
+        if (ts.isPropertyAssignment(property)) return [property.initializer];
+        return ts.isShorthandPropertyAssignment(property)
+          ? [property.name]
+          : [];
+      });
     }
     return [];
   });
@@ -236,12 +243,15 @@ function checkFile({ path, source }: SourceFile): string[] {
       }
       if (table === CHURCH_TABLE) {
         const chain = chainOf(node);
-        const writesTimeZone =
-          (methodOf(node) === 'update' || methodOf(node) === 'insert') &&
-          setObjectsOf(chain).some((set) =>
-            keysOf(set).includes(TIME_ZONE_COLUMN),
-          );
-        if (writesTimeZone) {
+        const patches =
+          methodOf(node) === 'delete' ? [] : setObjectsOf(chain).map(keysOf);
+        if (patches.includes(undefined)) {
+          report({
+            node,
+            text: 'patches a Church with a value this guard cannot read; name each column in an object literal there, so a change of its time zone shows (ADR-0029)',
+          });
+        }
+        if (patches.some((keys) => keys?.includes(TIME_ZONE_COLUMN))) {
           report({
             node,
             text: "changes a Church's time zone; it is set once, when the Church is created (ADR-0029)",
@@ -267,7 +277,8 @@ function checkFile({ path, source }: SourceFile): string[] {
     const mintsHere =
       ts.isIdentifier(node) &&
       node.text === MINT &&
-      !ts.isImportSpecifier(node.parent) &&
+      // An import under another name is a use: its calls would not show.
+      !(ts.isImportSpecifier(node.parent) && node.parent.name === node) &&
       !(ts.isFunctionDeclaration(node.parent) && path === CLEARANCE_PATH);
     if (
       mintsHere &&

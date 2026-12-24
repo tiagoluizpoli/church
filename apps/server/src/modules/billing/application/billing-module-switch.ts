@@ -409,7 +409,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
       tx,
       kind: RETENTION_WARNING_KINDS[warning],
       to: billingContacts.map((userId) => ({ userId, churchId })),
-      data: { module, offSince, deletionOn, hasOverdueBill },
+      data: { module, offSince, queuedAt: at, deletionOn, hasOverdueBill },
     });
   }
 

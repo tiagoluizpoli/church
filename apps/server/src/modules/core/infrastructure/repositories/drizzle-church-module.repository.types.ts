@@ -27,9 +27,21 @@ export interface WriteChurchModuleInput {
   when?: SQL;
 }
 
+/** Migration 0135's columns: the only ones a write with no clearance takes (ADR-0029). */
+export type ChurchModuleRetentionColumns = Pick<
+  ChurchModuleRow,
+  | 'retentionFrom'
+  | 'retentionDeletionOn'
+  | 'retentionFirstQueuedAt'
+  | 'retentionLastQueuedAt'
+  | 'retentionFirstWarnedAt'
+  | 'retentionLastWarnedAt'
+  | 'dataDeletedAt'
+>;
+
 export interface WriteRetentionInput {
   mark: SaveRetentionMarkInput;
-  values: Partial<ChurchModuleRow>;
+  values: Partial<ChurchModuleRetentionColumns>;
   when?: SQL;
 }
 

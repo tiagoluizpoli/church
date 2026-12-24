@@ -427,6 +427,7 @@ export const notificationKindCases: Record<
       data: {
         module: 'scheduling',
         offSince: parseInstant({ value: '2027-01-20T03:00:00.000Z' }),
+        queuedAt: parseInstant({ value: '2028-01-02T03:00:00.000Z' }),
         deletionOn: parseCalendarDay({ value: '2028-02-01' }),
         hasOverdueBill: false,
       },
@@ -456,6 +457,7 @@ export const notificationKindCases: Record<
       data: {
         module: 'scheduling',
         offSince: parseInstant({ value: '2027-01-20T03:00:00.000Z' }),
+        queuedAt: parseInstant({ value: '2028-01-25T03:00:00.000Z' }),
         deletionOn: parseCalendarDay({ value: '2028-02-01' }),
         hasOverdueBill: false,
       },

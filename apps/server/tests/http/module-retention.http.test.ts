@@ -5,6 +5,7 @@ import {
   assignmentAudit,
   assignmentProposalApplication,
   churchModule,
+  identityAudit,
   notification,
   outboxMessage,
   runtimeConfiguration,
@@ -24,6 +25,8 @@ import {
   vi,
 } from 'vitest';
 import type { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
 import { retentionStatus } from '@/scripts/retention-status';
 import { buildChurch } from '@/seeds/builders/church';
 import {
@@ -35,6 +38,7 @@ import {
   buildModuleChurches,
   buildPerson,
   CHURCH,
+  holdChurchLock,
   NOW,
   OTHER_CHURCH,
 } from '@/tests/test-support/church-modules';
@@ -604,6 +608,39 @@ WHERE church_id = '${CHURCH}' AND module = 'scheduling'
       'No Church has a paid Module off.',
     );
   });
+
+  it('restore of an earlier time off, by the runbook: marks cleared, off since moved, two new warnings first', async () => {
+    // The backup of 28/02 holds both warnings for 02/03. After it the Church
+    // turned on on 01/03 and off again on 01/04; restored on 03/04, paused.
+    await bothWarnedFor20270301();
+    await setPaused(true);
+    expect(await isDueAt(midnight('2028-04-03'))).toBe(true);
+    // The runbook's two statements, word for word but for the names and day.
+    await db.execute(
+      sql.raw(`UPDATE church_module
+SET retention_from = NULL, retention_deletion_on = NULL,
+  retention_first_queued_at = NULL, retention_last_queued_at = NULL,
+  retention_first_warned_at = NULL, retention_last_warned_at = NULL
+WHERE is_on = false;`),
+    );
+    await db.execute(
+      sql.raw(`UPDATE church_module
+SET changed_at = '2028-04-01T10:00:00-03:00'
+WHERE church_id = '${CHURCH}' AND module = 'scheduling'
+  AND is_on = false AND changed_at < '2028-04-01T10:00:00-03:00';`),
+    );
+    await setPaused(false);
+    await runAt(midnight('2028-04-03'));
+
+    expect(await marks()).toMatchObject({
+      isOn: false,
+      changedAt: toDate({ instant: saoPaulo('2028-04-01 10:00') }),
+      retentionFrom: null,
+      dataDeletedAt: null,
+    });
+    expect(await warnings()).toEqual([soon('2028-03-02'), week('2028-03-02')]);
+    await walk({ first: '2029-03-03', last: '2029-03-26', due: '2029-04-02' });
+  });
 });
 
 describe('job modules.retain-off-data: every reason to skip (Testing 2)', () => {
@@ -736,7 +773,140 @@ describe('job modules.retain-off-data: every reason to skip (Testing 2)', () => 
   });
 });
 
+describe('job modules.retain-off-data: under the locks', () => {
+  it('the period and the pause are read together: a change between two reads never deletes', async () => {
+    await bothWarnedFor20270301();
+    await setMonths(12);
+    await setPaused(false);
+    // The operator pauses while the job waits for the Church lock...
+    const lockChurch = DrizzleChurchAccessRepository.prototype.lockChurch;
+    vi.spyOn(
+      DrizzleChurchAccessRepository.prototype,
+      'lockChurch',
+    ).mockImplementation(async function (this: unknown, input) {
+      await lockChurch.call(this as DrizzleChurchAccessRepository, input);
+      await setPaused(true);
+    });
+    // ...then sets 24 months and lifts it together, right after a lone read
+    // of the period under the locks. Under the locks: 12 paused, 24 running.
+    const repository = DrizzleRuntimeConfigurationRepository.prototype;
+    const findMonths = repository.findModuleRetentionMonths;
+    vi.spyOn(repository, 'findModuleRetentionMonths').mockImplementation(
+      async function (this: unknown, input) {
+        const stored = await findMonths.call(
+          this as DrizzleRuntimeConfigurationRepository,
+          input,
+        );
+        if (input.tx) {
+          await setMonths(24);
+          await setPaused(false);
+        }
+        return stored;
+      },
+    );
+    await runAt(midnight('2028-03-02'), { deliver: false });
+
+    expect((await marks())?.dataDeletedAt).toBeNull();
+  });
+
+  /** The clock moves on while the job waits for the Church lock. */
+  function lockedAt(instant: () => Instant) {
+    const lockChurch = DrizzleChurchAccessRepository.prototype.lockChurch;
+    vi.spyOn(
+      DrizzleChurchAccessRepository.prototype,
+      'lockChurch',
+    ).mockImplementation(async function (this: unknown, input) {
+      await lockChurch.call(this as DrizzleChurchAccessRepository, input);
+      setTestClock({ instant: instant() });
+    });
+  }
+
+  it('a run from the 31st at 23:59 locked on the 1st deletes nothing; locked on the 2nd, deletes dated the 2nd', async () => {
+    await bothWarnedFor20270301();
+    let locked = saoPaulo('2028-04-01 00:01');
+    lockedAt(() => locked);
+    await runAt(lastMinute('2028-03-31'), { deliver: false });
+    expect((await marks())?.dataDeletedAt).toBeNull();
+
+    locked = saoPaulo('2028-04-02 00:01');
+    await runAt(lastMinute('2028-03-31'), { deliver: false });
+    expect((await marks())?.dataDeletedAt).toEqual(toDate({ instant: locked }));
+    const [audit] = await db
+      .select({ timestamp: identityAudit.timestamp })
+      .from(identityAudit)
+      .where(eq(identityAudit.action, 'module_data_deleted'));
+    expect(audit?.timestamp).toEqual(toDate({ instant: locked }));
+  });
+
+  it('a warning due on the 31st at 23:59 and locked on the 1st waits; locked on the 2nd, it names the day from the 2nd', async () => {
+    await offSince(midnight('2027-03-01'));
+    let locked = saoPaulo('2028-02-01 00:01');
+    lockedAt(() => locked);
+    await runAt(lastMinute('2028-01-31'), { deliver: false });
+    expect(await warnings()).toEqual([]);
+
+    locked = saoPaulo('2028-02-02 00:01');
+    await runAt(lastMinute('2028-01-31'), { deliver: false });
+    expect(await warnings()).toEqual([soon('2028-03-03')]);
+    expect((await marks())?.retentionFirstQueuedAt).toEqual(
+      toDate({ instant: locked }),
+    );
+  });
+
+  it('a warning waits for its Church lock no longer than the deletion: the next Church is warned, the run fails', async () => {
+    await offSince(midnight('2027-03-01'));
+    await offSince(midnight('2027-03-01'), 'scheduling', OTHER_CHURCH);
+    const release = await holdChurchLock(CHURCH);
+    // Released well after the 5 s bound, so a run with no bound ends too.
+    const timer = setTimeout(() => void release(), 9_000);
+    try {
+      setTestClock({ instant: midnight('2028-01-31') });
+      await expect(job.run()).rejects.toThrow();
+    } finally {
+      clearTimeout(timer);
+      await release().catch(() => undefined);
+    }
+    const [other] = await db
+      .select()
+      .from(churchModule)
+      .where(eq(churchModule.churchId, OTHER_CHURCH));
+    expect(other?.retentionFirstQueuedAt).toEqual(
+      toDate({ instant: midnight('2028-01-31') }),
+    );
+    expect((await marks())?.retentionFirstQueuedAt).toBeNull();
+  }, 20_000);
+});
+
 describe('the warnings (Testing 9)', () => {
+  it('the runbook SQL before rolling back past 0135 deletes their Notifications and pending rows', async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'));
+    await runAt(midnight('2028-02-24'), { deliver: false });
+    const left = async () => {
+      const { rows } = await db.execute<{ bells: number; pending: number }>(sql`
+        select
+          (select count(*)::int from ${notification}
+            where kind in ('module_data_deletion_soon', 'module_data_deletion_week')) as bells,
+          (select count(*)::int from ${outboxMessage}
+            where status in ('pending', 'processing')
+              and payload->>'kind' in ('module_data_deletion_soon', 'module_data_deletion_week')) as pending`);
+      return rows[0];
+    };
+    expect(await left()).toEqual({ bells: 2, pending: 2 });
+    // The runbook's statements, word for word.
+    await db.execute(
+      sql.raw(`DELETE FROM notification
+WHERE kind IN ('module_data_deletion_soon', 'module_data_deletion_week');`),
+    );
+    await db.execute(
+      sql.raw(`DELETE FROM outbox_message
+WHERE status IN ('pending', 'processing')
+  AND payload->>'kind' IN ('module_data_deletion_soon', 'module_data_deletion_week');`),
+    );
+
+    expect(await left()).toEqual({ bells: 0, pending: 0 });
+  });
+
   it('bell and email to the Owner and Finance under Faturamento, never an Admin, once each', async () => {
     await offSince(midnight('2027-03-01'));
     await runAt(midnight('2028-01-31'));
@@ -820,6 +990,73 @@ describe('the warnings (Testing 9)', () => {
     expect((await marks())?.retentionFirstWarnedAt).toEqual(first);
   });
 
+  /** The Owner's copy of the warnings naming that day, as the outbox holds it. */
+  const ownerCopyNaming = (day: string) =>
+    sql`${outboxMessage.payload}->'to'->>'userId' = 'olga' and ${outboxMessage.payload}->'data'->>'deletionOn' = ${day}`;
+
+  it('an old attempt replayed after the marks dropped does not count the new first warning', async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'));
+    expect((await marks())?.retentionFirstWarnedAt).not.toBeNull();
+    // A longer period drops the counted marks; the new first warning is queued.
+    await setMonths(13);
+    await runAt(midnight('2028-03-05'), { deliver: false });
+    expect(await warnings()).toEqual([soon('2028-03-02'), soon('2028-04-04')]);
+    // The new bell never lands; the old one is handed over again.
+    await db
+      .update(outboxMessage)
+      .set({ status: 'failed', lastError: 'planted' })
+      .where(ownerCopyNaming('2028-04-04'));
+    await db
+      .update(outboxMessage)
+      .set({ status: 'pending', channelOutcomes: null })
+      .where(ownerCopyNaming('2028-03-02'));
+    await deliverAt(saoPaulo('2028-03-05 10:00'));
+
+    expect(await marks()).toMatchObject({
+      retentionFirstQueuedAt: toDate({ instant: midnight('2028-03-05') }),
+      retentionFirstWarnedAt: null,
+    });
+  });
+
+  it('an old attempt requeued after the runbook SQL sent it again does not count', async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    await db
+      .update(outboxMessage)
+      .set({ status: 'failed', lastError: 'planted' })
+      .where(ownerCopyNaming('2028-03-02'));
+    await deliverAt(saoPaulo('2028-01-31 10:00'));
+    await db.execute(
+      sql.raw(`UPDATE church_module
+SET retention_first_queued_at = NULL
+WHERE church_id = '${CHURCH}' AND module = 'scheduling'
+  AND retention_first_warned_at IS NULL;`),
+    );
+    await runAt(midnight('2028-02-10'), { deliver: false });
+    // Before the new bell lands, the dry run shows the new attempt waiting.
+    expect(await dryRunAt(midnight('2028-02-10'))).toContain(
+      'first warning: queued 2028-02-10T03:00:00.000Z, not counted yet',
+    );
+    await db
+      .update(outboxMessage)
+      .set({ status: 'failed', lastError: 'planted' })
+      .where(ownerCopyNaming('2028-03-11'));
+    await db
+      .update(outboxMessage)
+      .set({ status: 'pending', channelOutcomes: null, attempts: 0 })
+      .where(ownerCopyNaming('2028-03-02'));
+    await deliverAt(saoPaulo('2028-02-10 10:00'));
+
+    expect(await marks()).toMatchObject({
+      retentionFirstQueuedAt: toDate({ instant: midnight('2028-02-10') }),
+      retentionFirstWarnedAt: null,
+    });
+    expect(await dryRunAt(midnight('2028-02-11'))).toContain(
+      'first warning failed, not stored (queued 2028-02-10T03:00:00.000Z)',
+    );
+  });
+
   it("a Finance copy failing for good doesn't make the dry run report a failed warning", async () => {
     await offSince(midnight('2027-03-01'));
     await runAt(midnight('2028-01-31'), { deliver: false });
@@ -837,6 +1074,10 @@ describe('the warnings (Testing 9)', () => {
       'first warning: queued 2028-01-31T03:00:00.000Z, not counted yet',
     );
     expect(dryRun).not.toContain('failed');
+    // Whole tables, not what a deletion would take (#1655 has the exact counts).
+    expect(dryRun).toContain(
+      "  rows now in the tables it deletes from (it can take fewer; Notifications and reset rows aren't counted):",
+    );
   });
 
   it("a former Finance's copy is dropped; the Owner's arrives and counts", async () => {

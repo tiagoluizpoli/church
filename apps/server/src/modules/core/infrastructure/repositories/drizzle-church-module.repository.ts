@@ -354,10 +354,12 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
 
   async saveRetentionWarningCounted({
     warning,
+    queuedAt,
     at,
     ...mark
   }: SaveRetentionWarningCountedInput): Promise<void> {
     const offSince = toDate({ instant: mark.offSince });
+    const queued = toDate({ instant: queuedAt });
     const warnedAt = toDate({ instant: at });
     const {
       retentionFrom,
@@ -374,7 +376,8 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
         : { retentionLastWarnedAt: warnedAt },
       when: and(
         eq(retentionFrom, offSince),
-        isNotNull(isFirst ? retentionFirstQueuedAt : retentionLastQueuedAt),
+        // Only this queue attempt: a dropped or requeued one counts for nothing.
+        eq(isFirst ? retentionFirstQueuedAt : retentionLastQueuedAt, queued),
         isNull(isFirst ? retentionFirstWarnedAt : retentionLastWarnedAt),
       ),
     });

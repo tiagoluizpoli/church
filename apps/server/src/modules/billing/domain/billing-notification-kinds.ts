@@ -287,6 +287,8 @@ export const moduleDataDeletionNotificationDataSchema = z.object({
   module: z.string().min(1),
   /** When the Module went off: the warning counts only for that time off. */
   offSince: instantSchema,
+  /** The queue attempt: only the one still marked queued counts. */
+  queuedAt: instantSchema,
   /** The day the data is deleted, in the Church's days. */
   deletionOn: calendarDaySchema,
   /** A Bill is overdue: turning the Module on again needs it paid first. */

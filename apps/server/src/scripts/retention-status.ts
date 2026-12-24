@@ -25,8 +25,8 @@ const BATCH = 100;
 
 /**
  * The retention dry run (spec #1555): every Church with a paid Module off, its
- * dates, each warning's marks, and how many rows each of its tables holds that
- * a deletion would take. Read-only: it writes nothing, not even an Operator
+ * dates, each warning's marks, and how many of the Church's rows each table a
+ * deletion deletes from holds now. Read-only: it writes nothing, not even an Operator
  * Action, and names no person.
  */
 export async function retentionStatus({
@@ -34,11 +34,10 @@ export async function retentionStatus({
   at,
 }: RetentionStatusInput): Promise<string[]> {
   const settings = new DrizzleRuntimeConfigurationRepository({ db });
-  const storedMonths = await settings.findModuleRetentionMonths({});
-  const storedPause = await settings.findModuleRetentionPaused({});
-  const { months, isInvalid } = parseRetentionMonths({ stored: storedMonths });
+  const stored = await settings.findModuleRetentionSettings({});
+  const { months, isInvalid } = parseRetentionMonths({ stored: stored.months });
   const { paused, isUnreadable } = parseRetentionPaused({
-    stored: storedPause,
+    stored: stored.paused,
   });
   const lines: string[] = [
     `Retention period: ${months} months${isInvalid ? ' (module_retention_months unusable: the default)' : ''}`,
@@ -118,7 +117,10 @@ async function describeOne({
           : 'would delete';
     lines.push(`  ${next.step === 'paused' ? 'paused; held: ' : ''}${due}`);
   }
-  lines.push('  rows a deletion would take:');
+  // Whole tables: a deletion can take fewer, and resets and Notifications too.
+  lines.push(
+    "  rows now in the tables it deletes from (it can take fewer; Notifications and reset rows aren't counted):",
+  );
   const tables = PERSON_DATA_DECLARATIONS.filter(
     (declaration) => declaration.module === module,
   ).flatMap(({ tables: owned }) =>
@@ -140,7 +142,7 @@ async function warningLine({
   warning,
   marks,
 }: WarningLineInput): Promise<string> {
-  const { churchId, record } = candidate;
+  const { churchId, module } = candidate;
   const queuedAt =
     warning === 'first' ? marks.firstQueuedAt : marks.lastQueuedAt;
   const warnedAt =
@@ -163,7 +165,9 @@ async function warningLine({
               eq(outboxMessage.churchId, churchId),
               eq(outboxMessage.status, 'failed'),
               sql`${outboxMessage.payload}->>'kind' = ${RETENTION_WARNING_KINDS[warning]}`,
-              sql`(${outboxMessage.payload}->'data'->>'offSince')::timestamptz = ${toDate({ instant: record.changedAt })}`,
+              sql`${outboxMessage.payload}->'data'->>'module' = ${module}`,
+              // Only the attempt still marked queued: an older one's failure is past.
+              sql`(${outboxMessage.payload}->'data'->>'queuedAt')::timestamptz = ${toDate({ instant: queuedAt })}`,
               inArray(sql`${outboxMessage.payload}->'to'->>'userId'`, owners),
               sql`${outboxMessage.channelOutcomes}->>'inbox' is distinct from 'delivered'`,
             ),

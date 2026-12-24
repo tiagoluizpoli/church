@@ -35,7 +35,13 @@
     word-break: normal;
     overflow-wrap: anywhere;
   }
+  /* Wrapped text needs less room: with these floors the table fits from 768px. */
+  .people-table .people-name {
+    min-width: 11rem;
+    flex-wrap: wrap;
+  }
   .people-table .people-ministries {
+    min-width: 10rem;
     flex-wrap: wrap;
   }
   .people-table .people-ministries > * {

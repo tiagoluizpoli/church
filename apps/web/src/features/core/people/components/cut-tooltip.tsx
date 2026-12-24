@@ -6,7 +6,7 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 
-/** When a `data-cut` text inside is cut, this is a tab stop and hover or keyboard focus shows `content`. */
+/** When a `data-cut` text inside is cut, this takes focus (the grid's arrow keys reach it, not Tab) and hover or focus shows `content`. */
 export function CutTooltip({ content, className, children }: CutTooltipProps) {
   const box = useRef<HTMLDivElement>(null);
   const [cut, setCut] = useState(false);

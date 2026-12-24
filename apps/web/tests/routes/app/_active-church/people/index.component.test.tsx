@@ -179,7 +179,7 @@ describe('People directory', () => {
     expect((await rows())[0]).toHaveTextContent('ana@example.com');
   });
 
-  it('makes nothing a tab stop while no text is cut', async () => {
+  it('makes nothing focusable while no text is cut', async () => {
     listPeople.mockResolvedValue(page([person(LONG_ROW)]));
 
     renderPeople();

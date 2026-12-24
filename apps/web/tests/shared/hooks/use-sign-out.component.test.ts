@@ -10,6 +10,7 @@ import { STORAGE_PREFIX } from '@/shared/utils/notification-storage';
 const mockNavigate = vi.fn();
 const signOut = vi.fn();
 const toastError = vi.fn();
+const postSignedOut = vi.fn();
 
 vi.mock('@tanstack/react-router', () => ({
   useNavigate: () => mockNavigate,
@@ -19,6 +20,9 @@ vi.mock('sonner', () => ({
 }));
 vi.mock('@/lib/auth-client', () => ({
   authClient: { signOut: (options: unknown) => signOut(options) },
+}));
+vi.mock('@/shared/utils/sign-out-broadcast', () => ({
+  postSignedOut: () => postSignedOut(),
 }));
 
 const renderSignOut = () =>
@@ -42,6 +46,7 @@ describe('useSignOut', () => {
 
     expect(toastError).toHaveBeenCalledWith(m.sign_out_failed());
     expect(mockNavigate).not.toHaveBeenCalled();
+    expect(postSignedOut).not.toHaveBeenCalled();
   });
 
   it('says sign-out failed when the server refuses it', async () => {
@@ -52,6 +57,7 @@ describe('useSignOut', () => {
 
     expect(toastError).toHaveBeenCalledWith(m.sign_out_failed());
     expect(mockNavigate).not.toHaveBeenCalled();
+    expect(postSignedOut).not.toHaveBeenCalled();
   });
 
   it('leaves the signed-in pages, then drops the cached inbox from the query cache and storage', async () => {
@@ -85,5 +91,6 @@ describe('useSignOut', () => {
       to: '/login',
       search: undefined,
     });
+    expect(postSignedOut).toHaveBeenCalledTimes(1);
   });
 });

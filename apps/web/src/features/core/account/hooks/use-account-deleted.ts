@@ -4,6 +4,7 @@ import type { AccountDeletedInput } from './use-account-deleted.types';
 import { clearAvailabilityDrafts } from '@/shared/utils/availability-draft-storage';
 import { clearMyScheduleCache } from '@/shared/utils/my-schedule-storage';
 import { clearNotificationCache } from '@/shared/utils/notification-storage';
+import { postSignedOut } from '@/shared/utils/sign-out-broadcast';
 
 /**
  * After the account is deleted: the server already ended every session, so
@@ -23,5 +24,6 @@ export function useAccountDeleted() {
     clearNotificationCache();
     clearMyScheduleCache();
     clearAvailabilityDrafts({ userId });
+    postSignedOut();
   };
 }

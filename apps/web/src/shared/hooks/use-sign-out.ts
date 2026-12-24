@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { authClient } from '@/lib/auth-client';
 import { clearMyScheduleCache } from '@/shared/utils/my-schedule-storage';
 import { clearNotificationCache } from '@/shared/utils/notification-storage';
+import { postSignedOut } from '@/shared/utils/sign-out-broadcast';
 
 interface SignOutInput {
   to?: NavigateOptions['to'];
@@ -28,6 +29,7 @@ export function useSignOut() {
             queryClient.clear();
             clearNotificationCache();
             clearMyScheduleCache();
+            postSignedOut();
           },
         },
       });

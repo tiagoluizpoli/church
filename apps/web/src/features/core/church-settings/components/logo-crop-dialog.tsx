@@ -1,5 +1,4 @@
 import { Radio } from '@base-ui/react/radio';
-import { RadioGroup } from '@base-ui/react/radio-group';
 import { m } from '@church/i18n/messages';
 import { Info } from 'lucide-react';
 import * as React from 'react';
@@ -13,6 +12,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { RadioGroup } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
 import { EmailHeaderPreview } from '@/features/core/church-settings/components/email-header-preview';
 import type {

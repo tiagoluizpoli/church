@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useMutation } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Ban } from 'lucide-react';
-import { type KeyboardEvent, useId, useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import './give-role-dialog.css';
 // The described options' look, shared with the Ministry place's level.
@@ -36,14 +36,6 @@ import { peopleApi } from '@/utils/api-instances';
 
 const OPTION_CARD =
   'place-level give-role-option flex cursor-pointer gap-3 rounded-lg border p-3 font-normal';
-
-/**
- * Space picks the focused radio. Base UI 1.3.0 drops it inside a group (#1655), and the arrows can't
- * reach the only role that can be given.
- */
-function pickOnSpace(event: KeyboardEvent<HTMLElement>) {
-  if (event.key === ' ') event.currentTarget.click();
-}
 
 /** The reason a Church-wide role can't be given to this person, or nothing when it can. */
 function churchRoleReason({
@@ -112,7 +104,6 @@ function RoleOptionCard({ option, addToMinistryOf }: RoleOptionCardProps) {
         <RadioGroupItem
           value={option.id}
           disabled={Boolean(reason)}
-          onKeyDown={pickOnSpace}
           className="mt-0.5"
           aria-labelledby={`${id}-name`}
           aria-describedby={`${id}-allows${reason ? ` ${id}-reason` : ''}`}
@@ -178,7 +169,6 @@ function PlaceChoice({ ministries, value, onChange }: PlaceChoiceProps) {
             <RadioGroupItem
               value={card.ministryId}
               disabled={leads}
-              onKeyDown={pickOnSpace}
               aria-labelledby={nameId}
               aria-describedby={leads ? `${nameId}-reason` : undefined}
             />

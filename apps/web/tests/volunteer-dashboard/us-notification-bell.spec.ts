@@ -4,6 +4,7 @@ import { signInPersonaPage } from '@/tests/fixtures/journeys/assign-church';
 import { loadVolunteerDashboardJourney } from '@/tests/fixtures/journeys/volunteer-dashboard';
 
 const LONG = ' com um nome comprido demais para caber numa linha da tabela';
+const ONE_LINE_PX = 30;
 
 test('a long Notification is cut, keeps its actions in view and reads whole on focus', async ({
   page,
@@ -40,6 +41,19 @@ test('a long Notification is cut, keeps its actions in view and reads whole on f
   await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(
     title,
   );
+
+  // A touch tablet has no hover: the same text wraps instead of being cut.
+  const client = await page.context().newCDPSession(page);
+  await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(eye).toBeInViewport({ ratio: 1 });
+  const line = table.getByText(title, { exact: true });
+  await expect
+    .poll(() => line.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(0);
+  await expect
+    .poll(() => line.evaluate((el) => el.getBoundingClientRect().height))
+    .toBeGreaterThan(ONE_LINE_PX);
 });
 
 test('US2: bell shows unread count, opens dropdown, deep-links, and views full history', async ({

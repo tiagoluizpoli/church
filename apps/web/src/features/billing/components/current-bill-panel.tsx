@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { parseInstant, today } from '@lunalabs/time';
 import { useId } from 'react';
+import { BillInvoice } from './bill-invoice';
 import { BillStandingBadge } from './bill-standing-badge';
 import { billDay, billLineText, billMonth, billPastDue } from './bill-text';
 import type { CurrentBillPanelProps } from './bills.types';
@@ -15,6 +16,7 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 export function CurrentBillPanel({
   bill,
   isBillingOff,
+  showsServiceInvoices,
   nameOf,
 }: CurrentBillPanelProps) {
   const titleId = useId();
@@ -102,6 +104,9 @@ export function CurrentBillPanel({
             >
               {m.billing_pay_preparing()}
             </p>
+          ) : null}
+          {showsServiceInvoices && bill.serviceInvoice ? (
+            <BillInvoice bill={bill} />
           ) : null}
           <PayNowButton bill={bill} />
         </>

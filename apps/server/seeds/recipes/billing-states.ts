@@ -9,9 +9,11 @@ import {
   cycle,
   event,
   eventTimeBlock,
+  fakeProviderInvoice,
   graceTimeline,
   memberCount,
   organization,
+  serviceInvoice,
   user,
 } from '@church/db';
 import {
@@ -33,6 +35,7 @@ import {
   BILLING_STATES_BILLS,
   BILLING_STATES_BLUEPRINT,
   BILLING_STATES_COURTESY_DAYS_LEFT,
+  BILLING_STATES_INVOICED_BILLS,
   BILLING_STATES_LATE_BILLS,
   BILLING_STATES_WAIVED_BILL,
 } from '../blueprints/billing-states';
@@ -51,6 +54,10 @@ import type {
 } from '../recipe';
 import type { SeededPersona } from './minimal-church';
 import { billDueDayOf } from '@/modules/billing/domain/services/bill/bill-due-day';
+import {
+  invoiceCustomerReference,
+  serviceInvoiceReference,
+} from '@/modules/billing/domain/services/invoice/invoice-reference';
 import { MEMBER_RANGES } from '@/modules/billing/domain/services/pricing/member-range';
 import { earliestTurnOffOf } from '@/modules/billing/domain/services/trial/earliest-turn-off';
 import { trialDaysOf } from '@/modules/billing/domain/services/trial/trial-days';
@@ -87,14 +94,23 @@ async function purgeBillingStates({ db }: { db: SeedWriter }): Promise<void> {
   const blueprints = Object.values(BILLING_STATES_BLUEPRINT);
   const churchIds = blueprints.map(({ church }) => church.id);
   const userIds = blueprints.map(({ owner }) => owner.userId);
+  const invoicedBills = Object.values(BILLING_STATES_INVOICED_BILLS);
   // A Bill outlives its Church (Q24): delete it by id, before its Church.
   const billIds = [
     ...Object.values(BILLING_STATES_BILLS),
     ...Object.values(BILLING_STATES_LATE_BILLS),
+    ...invoicedBills,
     BILLING_STATES_WAIVED_BILL,
   ].map(({ id }) => id);
   await db.delete(billedMonth).where(inArray(billedMonth.billId, billIds));
+  // Its Service Invoices go with it; the fake provider's side does not.
   await db.delete(bill).where(inArray(bill.id, billIds));
+  const invoiceIds = invoicedBills.flatMap(({ invoice }) =>
+    invoice ? [invoice.id] : [],
+  );
+  await db
+    .delete(fakeProviderInvoice)
+    .where(inArray(fakeProviderInvoice.id, invoiceIds));
   await db.delete(organization).where(inArray(organization.id, churchIds));
   await db.delete(user).where(inArray(user.id, userIds));
 }
@@ -172,6 +188,8 @@ interface SeedBill {
   dueOn: CalendarDay;
   /** When the payer was given after issue; omitted, the Bill had it at issue. */
   payerAttachedOn?: CalendarDay;
+  /** When a paid Bill was paid; omitted, the base date. */
+  paidOn?: CalendarDay;
 }
 
 interface InsertSeedBillInput {
@@ -179,7 +197,7 @@ interface InsertSeedBillInput {
   seedBill: SeedBill;
   churchId: string;
   churchName: string;
-  /** The seed's base date: the day a paid Bill was paid. */
+  /** The seed's base date: the day a paid Bill was paid, unless it says. */
   anchor: CalendarDay;
 }
 
@@ -197,6 +215,7 @@ async function insertSeedBill({
 }: InsertSeedBillInput): Promise<void> {
   const { id, status, hasPayer, month, issuedOn, dueOn, payerAttachedOn } =
     seedBill;
+  const { paidOn = anchor } = seedBill;
   const lastDay = addCalendarDays({
     day: addCalendarMonths({ day: month, months: 1 }),
     days: -1,
@@ -207,7 +226,9 @@ async function insertSeedBill({
   if (hasPayer) {
     await db
       .insert(billingProfile)
-      .values({ churchId, ...payer, savedAt: issuedAt });
+      .values({ churchId, ...payer, savedAt: issuedAt })
+      // A Church with several Bills has one Billing Profile.
+      .onConflictDoNothing();
   }
   await db.insert(bill).values({
     id,
@@ -239,8 +260,8 @@ async function insertSeedBill({
     status,
     ...(status === 'forgiven' && { forgivenReason: 'waived' as const }),
     ...(status === 'paid' && {
-      paidOn: toDateColumn({ day: anchor }),
-      paidLearntAt: toDate({ instant: midnightOf(anchor) }),
+      paidOn: toDateColumn({ day: paidOn }),
+      paidLearntAt: toDate({ instant: midnightOf(paidOn) }),
     }),
   });
   await db.insert(billLine).values({
@@ -259,6 +280,77 @@ async function insertSeedBill({
     billId: id,
     settledAt: issuedAt,
   });
+}
+
+interface SeedInvoicedBillsInput {
+  db: SeedWriter;
+  churchId: string;
+  churchName: string;
+  anchor: CalendarDay;
+}
+
+/**
+ * A Bill in each Service Invoice state, a month apart, with the fake
+ * provider's side of each invoice, so its jobs and the download find it. The
+ * one being issued was sent as the seed loads: it reads late a day later.
+ */
+async function seedInvoicedBills({
+  db,
+  churchId,
+  churchName,
+  anchor,
+}: SeedInvoicedBillsInput): Promise<void> {
+  const thisMonth = firstOfMonth({ day: anchor });
+  const invoicedBills = Object.values(BILLING_STATES_INVOICED_BILLS);
+  for (const { id: billId, monthsAgo, invoice } of invoicedBills) {
+    const isCurrent = monthsAgo === 0;
+    const month = addCalendarMonths({ day: thisMonth, months: -monthsAgo });
+    const issuedOn = isCurrent ? anchor : month;
+    const dueOn = billDueDayOf({ month, issuedOn });
+    const paidOn = isCurrent ? anchor : dueOn;
+    await insertSeedBill({
+      db,
+      churchId,
+      churchName,
+      anchor,
+      seedBill: {
+        id: billId,
+        status: invoice ? 'paid' : 'forgiven',
+        hasPayer: true,
+        month,
+        issuedOn,
+        dueOn,
+        paidOn,
+      },
+    });
+    if (!invoice) continue;
+    const { id, state, providerState } = invoice;
+    const sentAt = toDate({ instant: isCurrent ? now() : midnightOf(paidOn) });
+    const customerReference = invoiceCustomerReference({ billId });
+    await db.insert(fakeProviderInvoice).values({
+      id,
+      reference: serviceInvoiceReference({ serviceInvoiceId: id }),
+      customerReference,
+      amountCents: FIRST_RANGE_PRICE_REAIS * 100,
+      issuedOn: toDateColumn({ day: paidOn }),
+      state: providerState,
+      createdAt: sentAt,
+    });
+    await db.insert(serviceInvoice).values({
+      id,
+      billId,
+      provider: 'fake',
+      state,
+      origin: 'job',
+      createdAt: sentAt,
+      triedAt: sentAt,
+      sentAt,
+      stateReadAt: sentAt,
+      providerInvoiceId: id,
+      providerCustomerId: customerReference,
+      ...(state === 'cancelled' && { cancelRequestedAt: sentAt }),
+    });
+  }
 }
 
 interface SettleMonthInput {
@@ -448,6 +540,7 @@ export function createBillingStatesRecipe({
         graceNothingToLock: usedStart,
         courtesy: usedStart,
         billWaived: usedStart,
+        billInvoices: usedStart,
       };
 
       await purgeBillingStates({ db });
@@ -619,6 +712,13 @@ export function createBillingStatesRecipe({
         db,
         churchId: churches.billWaived.church.id,
         month: firstOfMonth({ day: anchor }),
+      });
+
+      await seedInvoicedBills({
+        db,
+        churchId: churches.billInvoices.church.id,
+        churchName: BILLING_STATES_BLUEPRINT.billInvoices.church.name,
+        anchor,
       });
 
       return { churches };

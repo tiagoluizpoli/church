@@ -6,6 +6,7 @@ import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import type { IBillInvoiceReader } from '@/modules/billing/domain/contracts/application/bill-invoice-reader';
 import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
 import type { IBillSettler } from '@/modules/billing/domain/contracts/application/bill-settler';
 import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
@@ -14,6 +15,7 @@ import type { IBillingStanding } from '@/modules/billing/domain/contracts/applic
 import type { IListPriceReader } from '@/modules/billing/domain/contracts/application/list-price-reader';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
+import type { BillInvoiceRepository } from '@/modules/billing/domain/contracts/infrastructure/bill-invoice.repository';
 import type { BillNoticeRepository } from '@/modules/billing/domain/contracts/infrastructure/bill-notice.repository';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
@@ -214,6 +216,7 @@ export interface CompositionRootDependencies {
   billingProfileRepository: BillingProfileRepository;
   churchLegalDetailsRepository: ChurchLegalDetailsRepository;
   billRepository: BillRepository;
+  billInvoiceRepository: BillInvoiceRepository;
   chargeRepository: ChargeRepository;
   paymentHintRepository: PaymentHintRepository;
   pixAutomaticRepository: PixAutomaticRepository;
@@ -292,6 +295,7 @@ export interface CompositionRootDependencies {
   churchModuleManager: IChurchModuleManager;
   nextBillPreviewer: INextBillPreviewer;
   billingReader: IBillingReader;
+  billInvoiceReader: IBillInvoiceReader;
   /** A Church's list prices and the member count behind them. */
   listPriceReader: IListPriceReader;
   /** Billing's answers to the Module switch. */

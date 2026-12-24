@@ -73,6 +73,7 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
           <CurrentBillPanel
             bill={billing.data.currentBill}
             isBillingOff={billing.data.isBillingOff}
+            showsServiceInvoices={billing.data.showsServiceInvoices}
             nameOf={nameOf}
           />
         ) : billing.isError ? (

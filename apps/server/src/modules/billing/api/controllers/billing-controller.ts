@@ -57,7 +57,7 @@ export class BillingController implements FastifyController {
           tags: ['billing'],
           operationId: 'getBilling',
           summary: "The Active Church's Faturamento",
-          description: `This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method (Pix Automático while it is active) and Pix Automático's state, null while the deployment's setting is off or it has no payment provider: not set up (never, cancelled, or a QR code nobody paid), pending its first payment, active, or stopped (the bank refused it, or it expired or was revoked at the bank after it worked). The Member Range alerts (approaching the next Range, crossed into a higher one) while a paid Module is on. The next Bill is \`previewNextBill\`'s. \`isBillingOff\` says the deployment has no payment provider: then no Bill is overdue and Pagar agora is never offered. Calls no provider. ${ONLY_OWNER_AND_FINANCE}`,
+          description: `This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method (Pix Automático while it is active) and Pix Automático's state, null while the deployment's setting is off or it has no payment provider: not set up (never, cancelled, or a QR code nobody paid), pending its first payment, active, or stopped (the bank refused it, or it expired or was revoked at the bank after it worked). The Member Range alerts (approaching the next Range, crossed into a higher one) while a paid Module is on. The next Bill is \`previewNextBill\`'s. \`isBillingOff\` says the deployment has no payment provider: then no Bill is overdue and Pagar agora is never offered. Each Bill's Service Invoice (nota fiscal) by its last saved state; \`showsServiceInvoices\` is false while invoices are off and no Bill of the Church has one. Calls no provider. ${ONLY_OWNER_AND_FINANCE}`,
           response: {
             200: billingResponseSchema,
             ...authErrorResponses,
@@ -104,7 +104,7 @@ export class BillingController implements FastifyController {
           tags: ['billing'],
           operationId: 'listBills',
           summary: "The Active Church's past Bills",
-          description: `One page of the Church's Bills before this month (this month's is \`getBilling\`'s), latest month first, each with its standing and whether Pagar agora is offered. Pass \`nextCursor\` as \`cursor\` for the next page. Calls no provider. ${ONLY_OWNER_AND_FINANCE}`,
+          description: `One page of the Church's Bills before this month (this month's is \`getBilling\`'s), latest month first, each with its standing and whether Pagar agora is offered. Pass \`nextCursor\` as \`cursor\` for the next page. Each Bill's Service Invoice (nota fiscal) by its last saved state; \`showsServiceInvoices\` is false while invoices are off and no Bill of the Church has one. Calls no provider. ${ONLY_OWNER_AND_FINANCE}`,
           querystring: listBillsQuerystringSchema,
           response: {
             200: billsPageResponseSchema,

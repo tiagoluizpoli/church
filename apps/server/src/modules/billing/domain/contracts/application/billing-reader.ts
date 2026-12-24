@@ -1,6 +1,10 @@
 import type { AppConfig } from '@church/app-config';
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type {
+  BillInvoiceView,
+  IBillInvoiceReader,
+} from './bill-invoice-reader';
+import type {
   BillRepository,
   ChurchBillSummary,
 } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
@@ -30,6 +34,8 @@ export interface ChurchBillView
   standing: BillStanding;
   /** Pagar agora is offered. */
   canPay: boolean;
+  /** Its Service Invoice; null with none and none coming. */
+  serviceInvoice: BillInvoiceView | null;
 }
 
 /** How the Church pays: Pix or boleto each month, or Pix Automático while it is active. */
@@ -58,6 +64,8 @@ export interface BillingOverview {
   alerts: RangeNotice[];
   /** The Courtesy in force now; null with none. */
   courtesy: BillingCourtesyView | null;
+  /** Service Invoices are on, or a Bill of the Church has one (spec #1553). */
+  showsServiceInvoices: boolean;
 }
 
 export interface BillingCourtesyView {
@@ -78,9 +86,18 @@ export interface BillsPage {
   bills: ChurchBillView[];
   /** The month to pass as the next page's cursor; absent on the last page. */
   nextCursor?: CalendarDay;
+  /** As on the overview: whatever Bills this page holds. */
+  showsServiceInvoices: boolean;
+}
+
+/** Bills as both reads show them, and whether to show Service Invoices at all. */
+export interface ChurchBillViews {
+  bills: ChurchBillView[];
+  showsServiceInvoices: boolean;
 }
 
 export interface ViewsOfInput {
+  churchId: ChurchId;
   summaries: ChurchBillSummary[];
   today: CalendarDay;
   /** The Church's: the overdue rule reads the Bill's instants as its days. */
@@ -142,6 +159,8 @@ export interface BillingReaderDependencies {
     PlatformSettingsRepository,
     'findBillingSwitch'
   >;
+  /** The state of each Bill's Service Invoice. */
+  billInvoiceReader: Pick<IBillInvoiceReader, 'read'>;
   /** The deployment's payment provider; null when it has none. */
   provider: PaymentProviderName | null;
   policy: Pick<

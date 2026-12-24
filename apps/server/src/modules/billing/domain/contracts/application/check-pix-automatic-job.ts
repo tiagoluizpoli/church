@@ -35,7 +35,7 @@ export interface CheckPixAutomaticJobDependencies {
   >;
   chargeRepository: Pick<
     ChargeRepository,
-    'findPayableCharge' | 'findChargeableBill'
+    'findPayableCharge' | 'findChargeableBill' | 'lockBill'
   >;
   billingAudienceRepository: Pick<
     BillingAudienceRepository,

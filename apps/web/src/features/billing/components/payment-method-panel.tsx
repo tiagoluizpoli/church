@@ -19,7 +19,11 @@ const STOPPED_BADGE =
  * Pix Automático's option and state (spec #1551, section 10): set up by
  * paying the current Bill ("Pagar e ativar"), turned off by "Desativar".
  */
-function PixAutomaticOption({ state, canPay }: PixAutomaticOptionProps) {
+function PixAutomaticOption({
+  state,
+  canPay,
+  nothingToPay,
+}: PixAutomaticOptionProps) {
   const { access } = useCallerCapabilities();
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
   const mayChange = access.can({
@@ -51,7 +55,9 @@ function PixAutomaticOption({ state, canPay }: PixAutomaticOptionProps) {
         {state === 'active'
           ? m.billing_pix_automatic_active_detail()
           : state === 'pending'
-            ? m.billing_pix_automatic_pending_detail()
+            ? nothingToPay
+              ? m.billing_pix_automatic_next_bill()
+              : m.billing_pix_automatic_pending_detail()
             : state === 'stopped'
               ? m.billing_pix_automatic_stopped_detail()
               : m.billing_pix_automatic_about()}
@@ -95,6 +101,7 @@ export function PaymentMethodPanel({ billing }: PaymentMethodPanelProps) {
         <PixAutomaticOption
           state={pixAutomatic}
           canPay={currentBill?.canPay ?? false}
+          nothingToPay={currentBill?.standing === 'nothing-to-pay'}
         />
       )}
     </section>

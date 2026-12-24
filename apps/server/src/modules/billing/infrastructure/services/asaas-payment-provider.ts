@@ -34,7 +34,6 @@ import type {
   AsaasMessageInput,
   AsaasPaymentInput,
   AsaasPaymentProviderInput,
-  AsaasReferenceInput,
   AsaasRefundsInput,
   AsaasStatusesInput,
   AsaasTokenInput,
@@ -53,6 +52,7 @@ import type {
   EnsuredCustomer,
   FindChangedChargesInput,
   FindChurchCustomersInput,
+  FindLiveChargeInput,
   ParsedWebhook,
   ParseWebhookInput,
   PaymentInstructions,
@@ -264,7 +264,7 @@ export class AsaasPaymentProvider implements PaymentProvider {
     if (authorizationId !== undefined) {
       await this.requireActiveAuthorization({ authorizationId, customer });
     }
-    const live = await this.liveChargeOf({ reference });
+    const live = await this.findLiveCharge({ reference });
     if (live) return live;
     const common = {
       customer,
@@ -294,6 +294,24 @@ export class AsaasPaymentProvider implements PaymentProvider {
   async getCharge({ chargeId }: ChargeInput): Promise<ProviderCharge | null> {
     const payment = await this.client.getPayment({ id: chargeId });
     return payment ? chargeOf({ payment }) : null;
+  }
+
+  async findLiveCharge({
+    reference,
+  }: FindLiveChargeInput): Promise<ProviderCharge | null> {
+    for (let offset = 0; ; offset += LARGEST_PAGE) {
+      const page = await this.client.listPayments({
+        externalReference: reference,
+        offset,
+        limit: LARGEST_PAGE,
+      });
+      const live = page.data
+        .filter(({ deleted }) => deleted !== true)
+        .map((payment) => chargeOf({ payment }))
+        .find(({ state }) => isLive({ state }));
+      if (live) return live;
+      if (!page.hasMore) return null;
+    }
   }
 
   /**
@@ -522,7 +540,7 @@ export class AsaasPaymentProvider implements PaymentProvider {
       contractId,
     });
     if (!authorization) {
-      const live = await this.liveChargeOf({ reference });
+      const live = await this.findLiveCharge({ reference });
       if (live) {
         throw new PaymentProviderError({
           refusal: 'wrong-state',
@@ -764,7 +782,7 @@ export class AsaasPaymentProvider implements PaymentProvider {
     reference,
     amountCents,
   }: AsaasFirstPaymentInput): Promise<ProviderCharge> {
-    const tagged = await this.liveChargeOf({ reference });
+    const tagged = await this.findLiveCharge({ reference });
     if (tagged) return tagged;
     for (let offset = 0; ; offset += LARGEST_PAGE) {
       const page = await this.client.listPayments({
@@ -815,25 +833,6 @@ export class AsaasPaymentProvider implements PaymentProvider {
         }
       }
       if (!page.hasMore) return latest;
-    }
-  }
-
-  /** The Bill's charge that is payable, paid, refunded in part or with a chargeback requested. */
-  private async liveChargeOf({
-    reference,
-  }: AsaasReferenceInput): Promise<ProviderCharge | null> {
-    for (let offset = 0; ; offset += LARGEST_PAGE) {
-      const page = await this.client.listPayments({
-        externalReference: reference,
-        offset,
-        limit: LARGEST_PAGE,
-      });
-      const live = page.data
-        .filter(({ deleted }) => deleted !== true)
-        .map((payment) => chargeOf({ payment }))
-        .find(({ state }) => isLive({ state }));
-      if (live) return live;
-      if (!page.hasMore) return null;
     }
   }
 }

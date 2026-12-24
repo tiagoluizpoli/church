@@ -17,3 +17,8 @@ export type ProRatedAmounts = Partial<Record<string, number>>;
 export interface UseBillPaymentInput {
   billId: string;
 }
+
+export interface UseBillingInput {
+  /** False reads nothing; read by default. */
+  enabled?: boolean;
+}

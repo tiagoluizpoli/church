@@ -9,6 +9,7 @@ import {
 import type {
   NextBillQueryInput,
   ProRatedAmounts,
+  UseBillingInput,
   UseBillPaymentInput,
   UseNextBillInput,
 } from '@/features/billing/billing-queries.types';
@@ -92,9 +93,10 @@ export function useProRatedAmounts({
 }
 
 /** This month's Bill, the payment method and the Member Range alerts. */
-export function useBilling() {
+export function useBilling({ enabled = true }: UseBillingInput = {}) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
   return useQuery({
+    enabled,
     queryKey: [...BILLING_KEY, churchId],
     queryFn: () => billingApi.getBilling(),
     meta: { showsOwnError: true },

@@ -19,6 +19,8 @@ export interface PixAutomaticOptionProps {
   state: NonNullable<PixAutomaticState>;
   /** The current Bill can be paid: Pagar e ativar makes it the first payment. */
   canPay: boolean;
+  /** The current Bill asks for no payment: waived, or below the minimum. */
+  nothingToPay: boolean;
 }
 
 export interface PixAutomaticStartDialogProps {

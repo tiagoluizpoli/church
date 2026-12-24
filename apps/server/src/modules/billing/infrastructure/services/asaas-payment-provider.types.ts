@@ -30,10 +30,6 @@ export interface AsaasCustomerReferenceInput {
   customer: ProviderCustomerReference;
 }
 
-export interface AsaasReferenceInput {
-  reference: string;
-}
-
 export interface AsaasStatusesInput {
   statuses: ProviderChargeStatus[];
 }

@@ -62,6 +62,12 @@ would do. `--reason` is required, as on every changing command.
 - **"Not waived: the charge is cancelled …" with a cause:** the charge is
   already cancelled and the Bill gets a new one: fix the cause (a missing
   price, for one), then run it again, with or without that new charge.
+- **A charge the preview doesn't name:** the preview asks only our database, so
+  it can say "Charge: none." of a charge the provider made and we never stored.
+  `--confirm` asks the provider too and cancels it. One case is left: a charge
+  still being created at that moment, whose save then also fails. It stays
+  payable, and if it is paid, `billing-status` lists it under Review as a
+  payment after a Waiver: refund it as above.
 - **"Not waived: the Bill is unchanged." with a cause:** the Bill had no
   charge, so nothing was cancelled and nothing new is made (a Bill with no
   payer gets no charge until one exists): fix the cause, then run it again.

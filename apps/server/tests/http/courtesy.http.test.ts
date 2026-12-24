@@ -1,4 +1,10 @@
-import { charge, churchModule, moduleTrial, organization } from '@church/db';
+import {
+  charge,
+  churchModule,
+  courtesyPeriod,
+  moduleTrial,
+  organization,
+} from '@church/db';
 import {
   parseCalendarDay,
   resetClock,
@@ -932,6 +938,73 @@ describe('a paid Module first turned on during a Courtesy (P2)', () => {
     expect((await billFor(CHURCH, day('2027-09-01')))?.totalCentavos).toBe(
       7026 + 9900,
     );
+  });
+});
+
+describe('Módulos after a Courtesy that ended mid-month (#1919)', () => {
+  /** Granted Sat 10/04 to Sat 15/05: May's 1st gets no Bill, June's does. */
+  async function endedMidMay() {
+    await buildPaying();
+    await issueMonths(4, 4);
+    await payUnpaidBills({ churchId: CHURCH, paidOn: day('2027-04-02') });
+    at('2027-04-10 10:00');
+    await grant('2027-05-15');
+  }
+
+  it('a Module turned off is free to the end of the month, then costs money again', async () => {
+    await endedMidMay();
+    await issueMonths(5, 5);
+    at('2027-05-15 23:59');
+    expect((await scheduling()).free).toEqual({ lastDay: '2027-05-15' });
+
+    at('2027-05-20 10:00');
+    expect((await scheduling()).free).toEqual({ lastDay: '2027-05-31' });
+    const res = await turn({ as: OWNER, church: CHURCH, isOn: false });
+    expect(res.statusCode, res.body).toBe(200);
+    expect(res.json().modules[0]).toMatchObject({
+      isOn: true,
+      free: { lastDay: '2027-05-31' },
+    });
+    expect((await getBilling()).courtesy).toBeNull();
+
+    at('2027-06-01 00:00');
+    expect((await scheduling()).free).toBeNull();
+  });
+
+  it('a Module turned on again is free to the end of the month, with no pro-rated line for it in June', async () => {
+    await endedMidMay();
+    at('2027-04-12 10:00');
+    await turn({ as: OWNER, church: CHURCH, isOn: false });
+    await tick('2027-05-01 00:05');
+
+    at('2027-05-20 10:00');
+    expect(await scheduling()).toMatchObject({
+      isOn: false,
+      free: { lastDay: '2027-05-31' },
+    });
+    const res = await turn({ as: OWNER, church: CHURCH, isOn: true });
+    expect(res.statusCode, res.body).toBe(200);
+
+    await issueMonths(6, 6);
+    expect((await billFor(CHURCH, day('2027-06-01')))?.lines).toEqual([
+      fullLine(day('2027-06-01'), day('2027-06-30'), 30),
+    ]);
+  });
+
+  it('keeps the words about money in a month whose Bill came before the Courtesy, even once it ended', async () => {
+    await buildPaying();
+    await issueMonths(4, 5);
+    await payUnpaidBills({ churchId: CHURCH, paidOn: day('2027-05-02') });
+    // Shorter than the command allows, so it ends in the month it started.
+    await db.insert(courtesyPeriod).values({
+      churchId: CHURCH,
+      startedAt: toDate({ instant: saoPaulo('2027-05-05 10:00') }),
+      until: new Date('2027-05-15'),
+    });
+
+    at('2027-05-20 10:00');
+    expect(await billFor(CHURCH, day('2027-05-01'))).toBeDefined();
+    expect((await scheduling()).free).toBeNull();
   });
 });
 

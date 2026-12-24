@@ -13,6 +13,8 @@ import type {
   CourtesyInForceAtInput,
   CourtesyPeriod,
   EarliestCourtesyEndInput,
+  FreeUntil,
+  FreeUntilInput,
   GetsBillInput,
   TrialUsedByCourtesy,
   TrialUsedByCourtesyInput,
@@ -52,6 +54,29 @@ export function courtesyInForceAt({
 export function getsBill({ periods, month, timeZone }: GetsBillInput): boolean {
   const { start } = calendarDayBounds({ day: month, timeZone });
   return courtesyInForceAt({ periods, at: start, timeZone }) === null;
+}
+
+/**
+ * Until when a Courtesy keeps a Module free, or null: its last day while in
+ * force, then the end of the month it freed. A Module whose Trial isn't used
+ * up answers null then: turning it on starts or keeps the Trial.
+ */
+export function freeUntil({
+  periods,
+  at,
+  timeZone,
+  trial,
+}: FreeUntilInput): FreeUntil | null {
+  const courtesy = courtesyInForceAt({ periods, at, timeZone });
+  if (courtesy) return { lastDay: courtesy.until };
+  const day = today({ instant: at, timeZone });
+  if (!trial || compareCalendarDays({ left: day, right: trial.lastDay }) <= 0) {
+    return null;
+  }
+  if (getsBill({ periods, month: firstOfMonth({ day }), timeZone }))
+    return null;
+  const nextMonth = addCalendarMonths({ day, months: 1 });
+  return { lastDay: addCalendarDays({ day: nextMonth, days: -1 }) };
 }
 
 /**

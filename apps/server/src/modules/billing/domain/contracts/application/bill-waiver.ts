@@ -18,7 +18,9 @@ import type {
   StoredCharge,
 } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
 import type {
+  PaymentProvider,
   PaymentProviderName,
+  ProviderChargeId,
   ProviderChargeStatus,
 } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
@@ -106,7 +108,7 @@ export type WaiveOutcome =
   | { kind: 'changed-meanwhile' }
   /** The commit failed after the charge was cancelled, at the provider and in our row. */
   | { kind: 'not-waived-after-cancel'; cause: string }
-  /** The commit failed on a Bill with no payable charge: nothing written. */
+  /** The commit failed on a Bill with no live charge: nothing written. */
   | { kind: 'not-waived'; cause: string };
 
 /**
@@ -131,6 +133,8 @@ export interface BillWaiverDependencies {
   /** Null with BILLING_PROVIDER=off: only a Bill with no charge is waived. */
   paymentApplier: Pick<IPaymentApplier, 'cancel'> | null;
   provider: ConfiguredProvider;
+  /** Finds a charge the provider made but we never stored; null as above. */
+  paymentProvider: Pick<PaymentProvider, 'findLiveCharge'> | null;
   operatorActions: Pick<
     OperatorActionRepository,
     'record' | 'findBillWaivedAt'
@@ -152,13 +156,21 @@ export interface CommitWaiverInput {
   church: Church;
   bill: ChurchBillSummary;
   payable: StoredCharge | null;
+  /** The provider's id of the charge just cancelled, stored or not; null with none. */
+  cancelled: ProviderChargeId | null;
+}
+
+export interface LiveChargeReferenceInput {
+  billId: string;
+  payable: StoredCharge | null;
 }
 
 export interface AfterAlreadyPaidInput {
   input: WaiveInput;
   church: Church;
-  /** The charge the provider answered "already paid" for. */
-  payable: StoredCharge;
+  billId: string;
+  /** Our row of the charge the provider answered "already paid" for; null when we never stored it. */
+  payable: StoredCharge | null;
 }
 
 export interface LostWaiverRaceInput {

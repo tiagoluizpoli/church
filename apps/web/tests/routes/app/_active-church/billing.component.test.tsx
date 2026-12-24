@@ -1031,6 +1031,47 @@ describe('Pix Automático, with its setting on', () => {
     ).toBeVisible();
   });
 
+  it('tells a pending one that waits on a waived Bill to use the next one, once', async () => {
+    billing = {
+      ...billing,
+      currentBill: bill({
+        standing: 'nothing-to-pay',
+        forgivenReason: 'waived',
+        canPay: false,
+      }),
+      pixAutomatic: 'pending',
+    };
+    open();
+
+    const shown = await option();
+    expect(
+      within(shown).getByText(
+        'Você ativa o Pix Automático ao pagar a próxima fatura.',
+      ),
+    ).toBeVisible();
+    expect(shown).not.toHaveTextContent('o banco confirma a autorização');
+    expect(within(shown).getByText('Ainda não ativado')).toBeVisible();
+    expect(
+      within(shown).queryByRole('button', { name: START_LABEL }),
+    ).toBeNull();
+    expect(
+      within(shown).getByRole('button', { name: 'Desativar' }),
+    ).toBeVisible();
+  });
+
+  it('keeps telling a pending one on a paid Bill that it waits for the bank', async () => {
+    billing = {
+      ...billing,
+      currentBill: bill({ standing: 'paid', canPay: false }),
+      pixAutomatic: 'pending',
+    };
+    open();
+
+    const shown = await option();
+    expect(shown).toHaveTextContent('o banco confirma a autorização');
+    expect(shown).not.toHaveTextContent('ao pagar a próxima fatura');
+  });
+
   it('opens the QR code of startPixAutomatic from Pagar e ativar, then reads Faturamento again', async () => {
     const user = userEvent.setup();
     open();

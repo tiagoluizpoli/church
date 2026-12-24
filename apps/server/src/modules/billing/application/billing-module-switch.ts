@@ -20,6 +20,7 @@ import type { TermsRepository } from '../domain/contracts/infrastructure/terms.r
 import type { BillingPermissionQuestion } from '../domain/permissions/billing-access';
 import {
   courtesyInForceAt,
+  freeUntil,
   trialUsedByCourtesy,
 } from '../domain/services/courtesy/courtesy';
 import { memberCountMonthOf } from '../domain/services/pricing/member-count-month';
@@ -250,10 +251,10 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     const { timeZone, periods, trials } =
       await this.courtesyRepository.findFacts({ churchId, tx });
     // A Courtesy reads to Core as a neutral "free until" (spec #1554, section 8).
-    const courtesy = courtesyInForceAt({ periods, at: now(), timeZone });
-    const free = courtesy && { lastDay: courtesy.until };
+    const at = now();
     return modules.map((module) => {
-      const trial = trials.find((row) => row.module === module);
+      const trial = trials.find((row) => row.module === module) ?? null;
+      const free = freeUntil({ periods, at, timeZone, trial });
       if (!trial) return { module, trial: null, chargeableFrom: null, free };
       const { startedAt, lastDay, chargeableFrom } = trial;
       return { module, trial: { startedAt, lastDay }, chargeableFrom, free };

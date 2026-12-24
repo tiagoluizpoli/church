@@ -222,6 +222,7 @@ export function createCompositionRoot(
       churchModuleRepository,
       paymentApplier: billingPayments?.paymentApplier ?? null,
       provider: paymentProvider?.provider ?? 'off',
+      paymentProvider: paymentProvider ?? null,
       operatorActions: new DrizzleOperatorActionRepository(),
       billingAudienceRepository,
       notifications: managers.billingNotifications,

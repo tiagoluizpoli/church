@@ -254,6 +254,32 @@ describe('AsaasInvoiceProvider', () => {
       ]);
     });
 
+    it("is never another's customer, if Asaas ignores the reference filter", async () => {
+      const payments = new AsaasPaymentProvider({
+        client: new AsaasClient({ apiKey: DOCS_API_KEY, http: server.http }),
+        webhookToken: DOCS_WEBHOOK_TOKEN,
+      });
+      const { customer: paying } = await payments.ensureCustomer({
+        churchId: CHURCH,
+        customer: null,
+        payer: { name: PAYER.legalName, document: PAYER.document },
+      });
+      server.ignoreTheCustomerReferenceFilter();
+      const before = server.requests.length;
+
+      const created = await provider.issue(INVOICE);
+      const updated = await provider.issue(INVOICE);
+
+      expect(server.customersOf(BILL_CUSTOMER)).toEqual([created.customerId]);
+      expect(updated.customerId).toBe(created.customerId);
+      expect(server.customersOf(CHURCH)).toEqual([paying]);
+      const sent = server.requests.slice(before);
+      expect(sent.filter(({ path }) => path.includes(paying))).toEqual([]);
+      expect(
+        requestsTo('PUT', /^\/customers\//).map(({ path }) => path),
+      ).toEqual([`/customers/${created.customerId}`]);
+    });
+
     it.each([
       ['told its id', true],
       ['by its reference', false],

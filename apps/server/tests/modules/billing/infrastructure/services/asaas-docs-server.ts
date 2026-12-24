@@ -185,6 +185,7 @@ export class AsaasDocsServer {
   private timeOutNextCreate = false;
   /** The same for the next create of a customer. */
   private timeOutNextCustomerCreate = false;
+  private ignoresCustomerReference = false;
 
   constructor(options: AsaasDocsServerOptions = {}) {
     this.options = options;
@@ -240,6 +241,11 @@ export class AsaasDocsServer {
   /** The next customer create is stored by Asaas, but the client times out. */
   timeOutTheNextCustomerCreate(): void {
     this.timeOutNextCustomerCreate = true;
+  }
+
+  /** Every list of customers is answered as if it had no reference filter. */
+  ignoreTheCustomerReferenceFilter(): void {
+    this.ignoresCustomerReference = true;
   }
 
   /** One request fails before Asaas does anything with it. */
@@ -625,7 +631,9 @@ export class AsaasDocsServer {
 
   /** Removed customers are left out, as Asaas's list does by default. */
   private listCustomers(url: URL): Served {
-    const reference = url.searchParams.get('externalReference');
+    const reference = this.ignoresCustomerReference
+      ? null
+      : url.searchParams.get('externalReference');
     return this.page(
       url,
       [...this.customers.values()]

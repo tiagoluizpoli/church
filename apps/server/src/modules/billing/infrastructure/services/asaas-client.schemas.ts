@@ -6,9 +6,13 @@ import { z } from 'zod';
  * every other field Asaas sends is ignored.
  */
 
-/** https://docs.asaas.com/reference/recuperar-um-unico-cliente */
+/**
+ * https://docs.asaas.com/reference/recuperar-um-unico-cliente. The reference
+ * must be there, null or not: without it a search would read as "no match".
+ */
 export const asaasCustomerSchema = z.object({
   id: z.string().min(1),
+  externalReference: z.string().nullable(),
   deleted: z.boolean().optional(),
 });
 

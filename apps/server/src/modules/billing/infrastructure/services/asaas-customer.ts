@@ -6,7 +6,11 @@ import { ASAAS_LARGEST_PAGE } from './asaas-values';
 
 /** What the payment customer and the invoice customer share. */
 
-/** The customers not removed that carry a reference (https://docs.asaas.com/reference/listar-clientes). */
+/**
+ * The customers not removed that carry exactly this reference
+ * (https://docs.asaas.com/reference/listar-clientes). Each is compared, never
+ * trusting Asaas's filter alone: callers update or delete what this finds.
+ */
 export async function findAsaasCustomers({
   client,
   externalReference,
@@ -18,8 +22,9 @@ export async function findAsaasCustomers({
       offset,
       limit: ASAAS_LARGEST_PAGE,
     });
-    for (const { id, deleted } of page.data) {
-      if (deleted !== true) found.push(id);
+    for (const customer of page.data) {
+      const isAsked = customer.externalReference === externalReference;
+      if (isAsked && customer.deleted !== true) found.push(customer.id);
     }
     if (!page.hasMore) return found;
   }

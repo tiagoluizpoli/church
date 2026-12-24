@@ -1,6 +1,7 @@
 import type { CalendarDay } from '@lunalabs/time';
 import type { CourtesyPeriod } from '../../services/courtesy/courtesy.types';
 import type { StoredUnpaidBill } from '../../services/grace/overdue.types';
+import type { ReviewedInvoice } from '../../services/report/invoice-review.types';
 import type { ReviewedBill } from '../../services/report/review.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { ChurchModule } from '@/modules/core/domain/entities/church-module';
@@ -50,6 +51,13 @@ export interface ReportedPayment {
   happenedOn: CalendarDay;
 }
 
+export interface ReportedInvoice {
+  /** Null once the Church is deleted. */
+  churchId: ChurchId | null;
+  billId: string;
+  invoice: ReviewedInvoice;
+}
+
 export interface BillingStatusReadInput {
   /** One snapshot for the whole report. */
   tx: TransactionContext;
@@ -84,4 +92,9 @@ export interface BillingStatusRepository {
    * Church's Bills too. It reads no payer.
    */
   listReviewPayments(input: BillingStatusReadInput): Promise<ReportedPayment[]>;
+  /**
+   * Each Bill's invoice that may need a person, by month; a deleted Church's
+   * too. Healthy ones are left out here, so the read stays small.
+   */
+  listReviewInvoices(input: BillingStatusReadInput): Promise<ReportedInvoice[]>;
 }

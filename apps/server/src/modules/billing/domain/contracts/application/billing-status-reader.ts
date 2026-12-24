@@ -1,13 +1,17 @@
 import type { AppConfig } from '@church/app-config';
 import type { CalendarDay, Instant } from '@lunalabs/time';
+import type { InvoiceSettings } from '../../services/invoice/invoice-settings.types';
 import type { MemberRange } from '../../services/pricing/member-range.types';
+import type { InvoiceReviewLine } from '../../services/report/invoice-review.types';
 import type {
   ReviewLine,
   ReviewRefundDue,
 } from '../../services/report/review.types';
+import type { IInvoiceSettingsReader } from './invoice-settings-reader';
 import type {
   BillingStatusRepository,
   ReportedChurch,
+  ReportedInvoice,
   ReportedModule,
   ReportedPayment,
   ReportedTrial,
@@ -63,6 +67,7 @@ export interface ChurchBillingStatus {
   memberRange: MemberRange | null;
   isNearBoundary: boolean;
   review: ReviewLine[];
+  invoiceReview: InvoiceReviewLine[];
 }
 
 /** Money to refund on a Bill whose Church was deleted: no name, no payer. */
@@ -71,11 +76,20 @@ export interface DeletedChurchRefund {
   line: ReviewRefundDue;
 }
 
+/** An invoice to look at on a Bill whose Church was deleted. */
+export interface DeletedChurchInvoice {
+  billId: string;
+  line: InvoiceReviewLine;
+}
+
 export interface BillingStatusReport {
   /** Every Church, by name. */
   churches: ChurchBillingStatus[];
   /** Apart from the Churches and their totals, by month as read. */
   deletedChurchRefunds: DeletedChurchRefund[];
+  deletedChurchInvoices: DeletedChurchInvoice[];
+  /** Whether Service Invoices are on, and what is missing. */
+  invoiceSettings: InvoiceSettings;
 }
 
 export interface BillingStatusReaderDependencies {
@@ -84,6 +98,7 @@ export interface BillingStatusReaderDependencies {
     PlatformSettingsRepository,
     'findBillingSwitch'
   >;
+  invoiceSettings: IInvoiceSettingsReader;
   unitOfWork: UnitOfWork;
   switchableModules: readonly string[];
   policy: Pick<AppConfig['billing'], 'rangeApproachingRatio'>;
@@ -106,6 +121,7 @@ export interface StatusOfInput {
   bills: ReportedUnpaidBill[];
   members: number | null;
   payments: ReportedPayment[];
+  invoices: ReportedInvoice[];
   /** When billing last came back on; null if it never was off. */
   backOnAt: Instant | null;
 }
@@ -136,6 +152,11 @@ export interface OverdueOfInput {
 export interface ReviewOfInput {
   payments: ReportedPayment[];
   today: CalendarDay;
+}
+
+export interface InvoiceReviewOfInput {
+  invoices: ReportedInvoice[];
+  at: Instant;
 }
 
 export interface DeletedChurchRefundsOfInput {

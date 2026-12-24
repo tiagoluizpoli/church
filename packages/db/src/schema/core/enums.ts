@@ -109,8 +109,8 @@ export const eventTimeBlockStatusEnum = pgEnum('event_time_block_status', [
 export const cycleStateEnum = pgEnum('cycle_state', ['draft', 'open', 'past']);
 
 /**
- * What the Platform Operator changed (spec #1554, section 2). The last three
- * are written by the Waiver and Courtesy commands.
+ * What the Platform Operator changed (spec #1554, section 2). The last five
+ * are written by the Waiver, Courtesy and invoice commands (spec #1553).
  */
 export const operatorActionKindEnum = pgEnum('operator_action_kind', [
   'church_provisioned',
@@ -119,4 +119,6 @@ export const operatorActionKindEnum = pgEnum('operator_action_kind', [
   'bill_waived',
   'courtesy_granted',
   'courtesy_ended',
+  'invoice_requested',
+  'invoice_cancel_requested',
 ]);

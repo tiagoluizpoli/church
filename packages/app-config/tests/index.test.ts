@@ -206,6 +206,7 @@ describe('billing config', () => {
       reconcileReversalDays: 180,
       cleanProviderIntervalMs: 60 * 1000,
       notifyBillsIssuedIntervalMs: 60 * 1000,
+      providerRunLimitMs: 2 * 60 * 1000,
       billIssuedFallbackHours: 6,
       pixAutomaticEnabled: false,
       pixAutomaticRetryDays: [1, 3, 6],

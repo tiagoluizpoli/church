@@ -150,6 +150,7 @@ export function createCompositionRoot(
     }),
     new CountMembersJob({
       memberCountRepository,
+      courtesyRepository,
       churchModuleRepository,
       billingAudienceRepository,
       priceTableRepository,
@@ -159,6 +160,7 @@ export function createCompositionRoot(
     }),
     new NotifyTrialEndingJob({
       moduleTrialRepository,
+      courtesyRepository,
       billingAudienceRepository,
       termsRepository,
       listPrices: managers.moduleSwitchBilling,

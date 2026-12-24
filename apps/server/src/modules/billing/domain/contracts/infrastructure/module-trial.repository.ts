@@ -1,5 +1,4 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
-import type { CourtesyPeriod } from '../../services/courtesy/courtesy.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
@@ -39,8 +38,6 @@ export interface TrialNoticeState {
   chargeableFrom: CalendarDay;
   /** The notices already sent, by the days before the last day they warn of. */
   noticeDaysSent: number[];
-  /** Its Courtesy periods, by start (spec #1554). */
-  courtesyPeriods: CourtesyPeriod[];
 }
 
 /** A Trial by its key, for reading on after it. */

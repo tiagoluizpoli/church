@@ -1,5 +1,6 @@
 import { signInAsColheitaAdmin } from '../_lib/invitations';
 import { ministryId } from '../_lib/schedules';
+import { postOpenCycle } from '@/app-calls';
 import { act, defineJourney } from '@/journey';
 
 /**
@@ -38,10 +39,7 @@ export default defineJourney({
             ],
           },
         });
-        await context.api({
-          method: 'POST',
-          path: `/api/v1/admin/cycles/${cycle.id}/send`,
-        });
+        await postOpenCycle(context, cycle.id as string);
         const [event] = await context.query(
           'select id from event where cycle_id = $1',
           [cycle.id],

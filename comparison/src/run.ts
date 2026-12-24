@@ -6,7 +6,7 @@ import { VIEWPORTS } from '@/capture';
 import { coverageFor, coverageSummary, GAPS_FAIL_BY_DEFAULT } from '@/coverage';
 import { newRunId } from '@/databases';
 import { distributeRun } from '@/distribute';
-import { HOSTS } from '@/hosts';
+import { selectHosts } from '@/hosts';
 import { planJourneys, type Selection } from '@/journey-selection';
 import type { Unit } from '@/queue';
 import { type Lane, writeReport } from '@/report';
@@ -70,6 +70,7 @@ async function main() {
     : values['no-strict-coverage']
       ? false
       : GAPS_FAIL_BY_DEFAULT;
+  const hosts = selectHosts(values.hosts?.split(','));
   const harnessRef = git('rev-parse', 'HEAD');
   // The other machines fetch the harness from origin.
   if (!git('branch', '-r', '--contains', harnessRef)) {
@@ -77,10 +78,6 @@ async function main() {
       `push the harness first: ${harnessRef} is on no remote branch`,
     );
   }
-  const names = values.hosts?.split(',');
-  const hosts = names
-    ? HOSTS.filter((host) => names.includes(host.name))
-    : HOSTS;
   const run = newRunId();
   await acquireRunLock({
     run,

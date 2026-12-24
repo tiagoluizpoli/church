@@ -114,6 +114,9 @@ compared pixel by pixel between `modules-baseline` and a commit.
 
 ```sh
 bun comparison/src/run.ts --ref <commit> [--hosts pc,laptop,homelab]   # spread over the machines, report; exit 0 = pass
+# `pc` is the machine run.ts runs on, and --hosts must include it (#1941): the report
+# reads both sides from its disk. To run on the laptop or homelab alone, start run.ts
+# there with `--hosts pc`.
 bun comparison/src/prepare-side.ts --side <baseline|branch> --ref <commit> --anchor <YYYY-MM-DD> --run <id> --out <dir>
 bun comparison/src/prepare-side.ts --stop <side.json>
 bun comparison/src/run-unit.ts --lane screens --persona <key> --viewport <desktop|phone> \

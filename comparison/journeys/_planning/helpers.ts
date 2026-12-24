@@ -12,6 +12,7 @@ import {
   weekdayIndex,
 } from '@church/time';
 import type { Locator, Page } from '@playwright/test';
+import { postOpenCycle } from '@/app-calls';
 import type { Side } from '@/baseline';
 import { act, type Step, type StepContext, wait } from '@/journey';
 import { seedPassword } from '@/screens-personas';
@@ -140,7 +141,7 @@ export async function addEvent(
 }
 
 export async function sendCycle(context: StepContext, cycleId: string) {
-  await api(context, 'POST', `/api/v1/admin/cycles/${cycleId}/send`, {});
+  await postOpenCycle(context, cycleId);
 }
 
 export async function cancelEvent(

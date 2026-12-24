@@ -1,6 +1,7 @@
 import { PASSWORD } from './access';
 import { ministryId } from './invitations';
 import { addToMinistry, cycleId, waitForOutbox } from './scheduling';
+import { postOpenCycle } from '@/app-calls';
 import { act, type Step, type StepContext } from '@/journey';
 import { renderDay } from '@/side';
 
@@ -88,10 +89,7 @@ export async function sendCurrentCycle(context: StepContext) {
     path: `/api/v1/admin/cycles/${id}/apply-templates`,
     body: { templateIds: templates.map((row) => row.id) },
   });
-  await context.api({
-    method: 'POST',
-    path: `/api/v1/admin/cycles/${id}/send`,
-  });
+  await postOpenCycle(context, id);
   // Leaders hear of it through the outbox a moment later: let the bells settle.
   await waitForOutbox(context);
   return id;

@@ -7,6 +7,7 @@ import {
   setDeadline,
   waitForOutbox,
 } from '../_lib/scheduling';
+import { postOpenCycle } from '@/app-calls';
 import type { StepContext } from '@/journey';
 
 /**
@@ -44,10 +45,7 @@ export async function sendCycle(
     path: `/api/v1/admin/cycles/${id}/apply-templates`,
     body: { templateIds: templates.map((row) => row.id) },
   });
-  await context.api({
-    method: 'POST',
-    path: `/api/v1/admin/cycles/${id}/send`,
-  });
+  await postOpenCycle(context, id);
   return id;
 }
 

@@ -1,5 +1,6 @@
 import { churchId } from '../_lib/churches';
 import { signInAsColheitaAdmin } from '../_lib/invitations';
+import { makeChurchAdmin } from '@/app-calls';
 import { act, defineJourney } from '@/journey';
 
 /**
@@ -18,11 +19,7 @@ export default defineJourney({
          join organization o on o.id = m.organization_id
          where u.email = 'helena.duarte@igreja-semente.test' and o.slug = 'igreja-colheita'`,
         );
-        await context.api({
-          method: 'PATCH',
-          path: `/api/v1/people/${rows[0]?.id}/church-access`,
-          body: { accessLevel: 'admin' },
-        });
+        await makeChurchAdmin(context, rows[0]?.id as string);
         await context.signIn('church-owner');
       },
     ),

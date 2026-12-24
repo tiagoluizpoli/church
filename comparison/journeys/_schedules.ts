@@ -1,6 +1,7 @@
 import type { Page } from '@playwright/test';
 import { signInThroughForm } from './_lib/access';
 import { ministryId } from './_lib/invitations';
+import { postOpenCycle } from '@/app-calls';
 import type { ApiInit, StepContext } from '@/journey';
 
 /**
@@ -157,10 +158,7 @@ export async function sendJourneyCycle(
     });
   }
   if (input.send ?? true) {
-    await callApi(ctx, {
-      method: 'POST',
-      path: `/api/v1/admin/cycles/${id}/send`,
-    });
+    await postOpenCycle(ctx, id);
   }
 }
 

@@ -52,7 +52,7 @@ const ROUTE_KEY = /^route:(.+) · persona:(.+) · viewport:(.+)$/;
 const MOVE_KEY = /^move:(\/\S*) → (\/\S*)$/;
 const PRESENCE_KEY = /^(new|removed):(\/\S*)$/;
 const JOURNEY_KEY = /^journey:(\S+)$/;
-const API_KEY = /^api:(\S+)$/;
+const API_KEY = /^api:((?:[A-Z]+ )?\S+)$/;
 
 function parseKey(text: string): LogKey {
   const route = ROUTE_KEY.exec(text);

@@ -6,7 +6,7 @@ import {
   ministryInvitation,
 } from '@church/db';
 import { parseInstant, resetClock, setTestClock, toDate } from '@lunalabs/time';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -659,29 +659,71 @@ describe('POST /ministries/:ministryId/archive — concurrency', () => {
     ).toEqual([]);
   });
 
-  it('keeps a shared Church offer for a sibling minted while the archive is in flight', async () => {
+  /** A pending Worship half on a Church offer, and an invite of the same address to Kids. */
+  async function siblingOffer() {
     const email = 'sibling@archive.test';
     await churchOffer({ id: 'ci-sibling', email });
     const worshipHalf = await ministryOffer({
       churchInvitationId: 'ci-sibling',
     });
+    const mintSibling = () =>
+      harness.manager.mint({
+        churchId: ChurchId.from(CHURCH_A),
+        ministryId: MinistryId.from(fx.kidsId),
+        inviterId: UserId.from(fx.userIds.admin),
+        email,
+        ministryAccessLevel: 'volunteer',
+        roleIds: [fx.helperId as never],
+      });
+    const pendingOfferIds = async () => {
+      const rows = await db
+        .select({ id: churchInvitation.id })
+        .from(churchInvitation)
+        .where(
+          and(
+            eq(churchInvitation.email, email),
+            eq(churchInvitation.status, 'pending'),
+          ),
+        )
+        .orderBy(churchInvitation.id);
+      return rows.map((row) => row.id);
+    };
+    return { worshipHalf, mintSibling, pendingOfferIds };
+  }
+
+  it('gives a sibling mint that waited on the archive its own Church offer', async () => {
+    const { worshipHalf, mintSibling, pendingOfferIds } = await siblingOffer();
     signIn('admin');
     const held = await heldArchive();
 
-    const minted = await harness.manager.mint({
-      churchId: ChurchId.from(CHURCH_A),
-      ministryId: MinistryId.from(fx.kidsId),
-      inviterId: UserId.from(fx.userIds.admin),
-      email,
-      ministryAccessLevel: 'volunteer',
-      roleIds: [fx.helperId as never],
-    });
+    const minting = mintSibling();
+    await untilLockWait();
     held.release();
 
-    expect((await held.done).statusCode).toBe(204);
+    const [archived, minted] = await Promise.all([held.done, minting]);
+    expect(archived.statusCode).toBe(204);
+    expect(await invitationRow(worshipHalf)).toMatchObject(archivedBy('admin'));
+    expect(await churchRow('ci-sibling')).toMatchObject(archivedBy('admin'));
+    expect(minted.churchInvitationId).not.toBe('ci-sibling');
+    expect(await pendingOfferIds()).toEqual([minted.churchInvitationId]);
+    expect(await invitationRow(minted.id)).toMatchObject({
+      ...STILL_PENDING,
+      ministryId: fx.kidsId,
+      churchInvitationId: minted.churchInvitationId,
+    });
+  });
+
+  it('keeps a shared Church offer for a sibling minted before the archive', async () => {
+    const { worshipHalf, mintSibling, pendingOfferIds } = await siblingOffer();
+    signIn('admin');
+
+    const minted = await mintSibling();
+    expect((await archive(fx.worshipId)).statusCode).toBe(204);
+
     expect(minted.churchInvitationId).toBe('ci-sibling');
     expect(await invitationRow(worshipHalf)).toMatchObject(archivedBy('admin'));
     expect(await churchRow('ci-sibling')).toMatchObject(STILL_PENDING);
+    expect(await pendingOfferIds()).toEqual(['ci-sibling']);
     expect(await invitationRow(minted.id)).toMatchObject(STILL_PENDING);
   });
 

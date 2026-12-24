@@ -46,6 +46,7 @@ import type {
   ModuleRowProps,
   ModulesDraft,
   ModulesListProps,
+  OffDataTextInput,
   TermsAlertProps,
   TermsLinkProps,
   TrialMeaningInput,
@@ -66,13 +67,16 @@ const MODULE_TEXTS = {
   scheduling: {
     name: m.church_modules_scheduling_name,
     description: m.church_modules_scheduling_description,
-    turnOnPoints: [
-      m.church_modules_scheduling_turn_on_everyone,
-      m.church_modules_scheduling_turn_on_kept,
-    ],
+    turnOffRetention: m.church_modules_scheduling_turn_off_retention,
+    turnOnEveryone: m.church_modules_scheduling_turn_on_everyone,
+    turnOnKept: m.church_modules_scheduling_turn_on_kept,
+    turnOnDeleted: m.church_modules_scheduling_turn_on_deleted,
     waiting: m.church_modules_scheduling_waiting,
     automaticWaiting: m.church_modules_scheduling_automatic_waiting,
     offKept: m.church_modules_scheduling_off_kept,
+    offTold: m.church_modules_scheduling_off_told,
+    offToldRefused: m.church_modules_scheduling_off_told_refused,
+    offDeleted: m.church_modules_scheduling_off_deleted,
     cancelled: m.church_modules_scheduling_turn_off_cancelled,
     cancelTooLate: m.church_modules_scheduling_cancel_too_late,
   },
@@ -126,6 +130,27 @@ function courtesyMeaning({
     }),
     price: pricePerMonth(listPriceReais),
   });
+}
+
+/**
+ * What happens to an off Module's data, in the Church's calendar days; nothing
+ * for a Module with no retention. While turning on is refused, nobody is asked
+ * to do it.
+ */
+function offDataText({
+  texts,
+  dataRetention,
+  cannotTurnOn,
+}: OffDataTextInput): string | null {
+  if (!dataRetention) return null;
+  const { periodMonths, toldDeletionOn, deletedOn } = dataRetention;
+  if (deletedOn) {
+    const day = formatCalendarDateOnly({ value: deletedOn });
+    return texts.offDeleted({ day });
+  }
+  if (!toldDeletionOn) return texts.offKept({ months: periodMonths });
+  const day = formatCalendarDateOnly({ value: toldDeletionOn });
+  return cannotTurnOn ? texts.offToldRefused({ day }) : texts.offTold({ day });
 }
 
 /**
@@ -188,11 +213,20 @@ function confirmLabel(count: number): string {
 }
 
 /** What goes and what stays, with the Open Cycles whose Schedules people stop seeing. */
-function TurnOffMeaning({ openCycles }: TurnOffMeaningProps) {
+function TurnOffMeaning({
+  texts,
+  dataRetention,
+  openCycles,
+}: TurnOffMeaningProps) {
   return (
     <ul className="list-disc space-y-1 ps-5">
       <li>{m.church_modules_scheduling_turn_off_everyone()}</li>
-      <li>{m.church_modules_scheduling_turn_off_kept()}</li>
+      <li>
+        {m.church_modules_scheduling_turn_off_kept()}
+        {dataRetention
+          ? ` ${texts.turnOffRetention({ months: dataRetention.periodMonths })}`
+          : null}
+      </li>
       {openCycles.length > 0 ? (
         <li>
           {openCycles.length === 1
@@ -296,10 +330,12 @@ function ModuleRow({
   turnOnBlocked,
   onModulesChanged,
 }: ModuleRowProps) {
-  const { module, isOn, turningOff, listPriceReais } = item;
+  const { module, isOn, turningOff, listPriceReais, dataRetention } = item;
   const texts = MODULE_TEXTS[module];
   // Fails closed, as the server does: no price, or a Bill overdue, no turning on.
   const cannotTurnOn = !isOn && (listPriceReais === null || turnOnBlocked);
+  const offText = offDataText({ texts, dataRetention, cannotTurnOn });
+  const deletedOn = dataRetention?.deletedOn;
   // Billing asked it for a Module still locked, so nobody cancels it (spec #1552).
   const isAutomaticOff = turningOff?.kind === 'automatic';
   const { churchTimezone } = useTimezone();
@@ -417,12 +453,23 @@ function ModuleRow({
             </p>
           ) : null}
           {trialText ? <p className="font-medium">{trialText}</p> : null}
-          {unsaved && isOn ? <TurnOffMeaning openCycles={openCycles} /> : null}
+          {unsaved && isOn ? (
+            <TurnOffMeaning
+              texts={texts}
+              dataRetention={dataRetention}
+              openCycles={openCycles}
+            />
+          ) : null}
           {unsaved && !isOn ? (
             <ul className="list-disc space-y-1 ps-5">
-              {texts.turnOnPoints.map((point) => (
-                <li key={point()}>{point()}</li>
-              ))}
+              <li>{texts.turnOnEveryone()}</li>
+              <li>
+                {deletedOn
+                  ? texts.turnOnDeleted({
+                      day: formatCalendarDateOnly({ value: deletedOn }),
+                    })
+                  : texts.turnOnKept()}
+              </li>
             </ul>
           ) : null}
           {turningOff ? (
@@ -437,7 +484,7 @@ function ModuleRow({
                   })}
             </p>
           ) : null}
-          {!isOn && !unsaved ? <p>{texts.offKept()}</p> : null}
+          {!isOn && !unsaved && offText ? <p>{offText}</p> : null}
         </div>
         {turningOff && !isAutomaticOff ? (
           <Button

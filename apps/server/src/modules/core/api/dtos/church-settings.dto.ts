@@ -73,7 +73,7 @@ const socialLinkResponseSchema = z.object({
 
 const legalProfileResponseSchema = z.object({
   legalName: z.string(),
-  /** The 14 digits, no mask. */
+  /** The 14 characters, letters in capitals, no mask. */
   cnpj: z.string(),
   isPublic: z.boolean(),
 });
@@ -133,7 +133,7 @@ export const updateChurchSettingsBodySchema = z.object({
     'Every Social Link in display order; the whole list replaces the stored one. Only `url` and `description` are sent: the network is detected from the URL. Supported: Instagram, YouTube, Facebook, TikTok, Spotify, X, Threads, Telegram, WhatsApp channel and group, LinkedIn, Apple Podcasts, Deezer and Kwai; a wa.me link is refused (add it as a Contact). Always public.',
   ),
   legalProfile: legalProfileSchema.describe(
-    'The Church Legal Profile: `legalName` and `cnpj` (mask accepted, check digits validated; stored as 14 digits) and the `isPublic` toggle (visitors see it only when true). Both blank clears the profile; one without the other is refused on the blank one. A CNPJ another Church holds is refused with a generic CNPJ_TAKEN that never names that Church.',
+    'The Church Legal Profile: `legalName` and `cnpj` (letters allowed, mask and small letters accepted, check digits validated; stored as 14 characters, in capitals) and the `isPublic` toggle (visitors see it only when true). Both blank clears the profile; one without the other is refused on the blank one. A CNPJ another Church holds is refused with a generic CNPJ_TAKEN that never names that Church.',
   ),
 });
 

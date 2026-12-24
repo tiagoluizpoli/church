@@ -10442,12 +10442,13 @@ paths:
                     and Kwai; a wa.me link is refused (add it as a Contact).
                     Always public."
                 legalProfile:
-                  description: "The Church Legal Profile: `legalName` and `cnpj` (mask accepted,
-                    check digits validated; stored as 14 digits) and the
-                    `isPublic` toggle (visitors see it only when true). Both
-                    blank clears the profile; one without the other is refused
-                    on the blank one. A CNPJ another Church holds is refused
-                    with a generic CNPJ_TAKEN that never names that Church."
+                  description: "The Church Legal Profile: `legalName` and `cnpj` (letters allowed,
+                    mask and small letters accepted, check digits validated;
+                    stored as 14 characters, in capitals) and the `isPublic`
+                    toggle (visitors see it only when true). Both blank clears
+                    the profile; one without the other is refused on the blank
+                    one. A CNPJ another Church holds is refused with a generic
+                    CNPJ_TAKEN that never names that Church."
                   type: object
                   properties:
                     legalName:

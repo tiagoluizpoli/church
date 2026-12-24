@@ -3,12 +3,14 @@ import type {
   FormatCnpjInput,
 } from '@/shared/church-settings/church-settings-format.types';
 
-/** `11222333000181` as `11.222.333/0001-81`. */
-export function formatCnpj({ digits }: FormatCnpjInput): string {
-  return digits.replace(
-    /^(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})$/,
-    '$1.$2.$3/$4-$5',
-  );
+/** `12abc34501de35` as `12.ABC.345/01DE-35`; anything unfinished keeps its shape. */
+export function formatCnpj({ cnpj }: FormatCnpjInput): string {
+  return cnpj
+    .toUpperCase()
+    .replace(
+      /^([0-9A-Z]{2})([0-9A-Z]{3})([0-9A-Z]{3})([0-9A-Z]{4})(\d{2})$/,
+      '$1.$2.$3/$4-$5',
+    );
 }
 
 export function addressSummary({ address }: AddressSummaryInput): string {

@@ -2869,6 +2869,41 @@ describe('Church Settings legal profile', () => {
     ).toHaveTextContent('1');
   });
 
+  it('masks a saved CNPJ with letters and opens a keyboard that types them', async () => {
+    getChurchSettings.mockResolvedValue({
+      ...SAVED,
+      legalProfile: { ...LEGAL, cnpj: '12ABC34501DE35' },
+    });
+    renderSettings();
+
+    const cnpj = await screen.findByRole('textbox', {
+      name: m.church_settings_legal_cnpj_label(),
+    });
+    expect(cnpj).toHaveValue('12.ABC.345/01DE-35');
+    expect(cnpj).not.toHaveAttribute('inputmode');
+    expect(cnpj).toHaveAttribute('autocapitalize', 'characters');
+  });
+
+  it('previews a CNPJ typed in small letters as visitors will read it', async () => {
+    const user = userEvent.setup();
+    getChurchSettings.mockResolvedValue({
+      ...SAVED,
+      legalProfile: { ...LEGAL, cnpj: '', isPublic: true },
+    });
+    renderSettings();
+
+    await user.type(
+      await screen.findByRole('textbox', {
+        name: m.church_settings_legal_cnpj_label(),
+      }),
+      '12abc34501de35',
+    );
+
+    expect(
+      screen.getByText('CNPJ 12.ABC.345/01DE-35', { exact: false }),
+    ).toBeInTheDocument();
+  });
+
   it('moves the legal profile between the header chips with the Público toggle, and saves it', async () => {
     const user = userEvent.setup();
     renderSettings();

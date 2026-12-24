@@ -12,7 +12,6 @@
   "apps/web/src/components/ui/time-field.tsx": 2,
   "apps/web/src/features/core/church-settings/cep-client.ts": 7,
   "apps/web/src/features/core/church-settings/components/accent-picker.tsx": 2,
-  "apps/web/src/features/core/church-settings/components/legal-section.tsx": 2,
   "apps/web/src/features/core/church-settings/contact-groups.ts": 7,
   "apps/web/src/features/core/church-settings/google-maps.ts": 26,
   "apps/web/src/features/core/ministries/components/ministry-name-form.tsx": 2,

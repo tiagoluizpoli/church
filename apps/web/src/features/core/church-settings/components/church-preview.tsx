@@ -97,7 +97,7 @@ export function ChurchPreview({
           {form.legalProfile.cnpj.trim() ? (
             <p>
               {m.church_settings_legal_cnpj_label()}{' '}
-              {formatCnpj({ digits: form.legalProfile.cnpj.trim() })}
+              {formatCnpj({ cnpj: form.legalProfile.cnpj.trim() })}
             </p>
           ) : null}
         </div>

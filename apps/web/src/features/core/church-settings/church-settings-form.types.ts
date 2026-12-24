@@ -54,7 +54,7 @@ export interface SocialLinkDraft {
 /** The Church Legal Profile being edited; both text fields empty means none. */
 export interface LegalProfileDraft {
   legalName: string;
-  /** Typed with or without the mask; the server stores its 14 digits. */
+  /** Typed with or without the mask; the server stores its 14 characters. */
   cnpj: string;
   isPublic: boolean;
 }

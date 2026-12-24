@@ -15,7 +15,7 @@ export type ChurchPostalAddress = Pick<
 export interface ChurchLegalDetails {
   /** From the Church Legal Profile; null without one. */
   legalName: string | null;
-  /** 14 digits, from the Church Legal Profile; null without one. */
+  /** 14 characters, letters in capitals, from the Church Legal Profile; null without one. */
   cnpj: string | null;
   /** The Main Address; null while the Church has no address. */
   mainAddress: ChurchPostalAddress | null;

@@ -41,7 +41,7 @@ export interface PublicChurchProfile {
   mainAddressArea: MainAddressArea | null;
   /** "Da igreja" first, then Contact Groups in the admin's order; empty groups absent. */
   contactGroups: PublicContactGroup[];
-  /** Legal name and CNPJ digits, only when public. */
+  /** Legal name and CNPJ without its mask, only when public. */
   legalProfile: { legalName: string; cnpj: string } | null;
 }
 

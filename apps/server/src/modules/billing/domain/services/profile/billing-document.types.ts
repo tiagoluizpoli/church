@@ -20,7 +20,3 @@ export interface WeightedSumInput {
   /** Each character's value, left to right. */
   values: readonly number[];
 }
-
-export interface CheckDigitInput {
-  sum: number;
-}

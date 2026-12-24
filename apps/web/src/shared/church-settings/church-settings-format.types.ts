@@ -1,7 +1,7 @@
 import type { UpdateChurchSettingsBody } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface FormatCnpjInput {
-  digits: string;
+  cnpj: string;
 }
 
 /** `Rua A, 120 · Centro · Campinas/SP`, one line. */

@@ -1,0 +1,3 @@
+-- rollback-compatible: the check only takes more than before; the previous application writes digits only and reads any stored CNPJ as text. There, a Church that saved letters can't save its settings while they hold that CNPJ.
+ALTER TABLE "church_legal_profile" DROP CONSTRAINT "church_legal_profile_cnpj_check";--> statement-breakpoint
+ALTER TABLE "church_legal_profile" ADD CONSTRAINT "church_legal_profile_cnpj_check" CHECK ("church_legal_profile"."document_type" = 'CNPJ' AND "church_legal_profile"."document_number" ~ '^[0-9A-Z]{12}[0-9]{2}$');

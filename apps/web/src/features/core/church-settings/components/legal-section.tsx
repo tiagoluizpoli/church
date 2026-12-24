@@ -3,14 +3,7 @@ import { Building2, FileText } from 'lucide-react';
 import { IconInputField } from '@/components/icon-input-field';
 import { Switch } from '@/components/ui/switch';
 import type { LegalProfileDraft } from '@/features/core/church-settings/church-settings-form.types';
-
-type FieldErrors = Record<string, string>;
-
-interface LegalSectionProps {
-  profile: LegalProfileDraft;
-  errors: FieldErrors;
-  onChange: (profile: LegalProfileDraft) => void;
-}
+import type { LegalSectionProps } from '@/features/core/church-settings/components/legal-section.types';
 
 /** The Church Legal Profile: razão social, CNPJ and the one *Público* toggle, off by default. */
 export function LegalSection({ profile, errors, onChange }: LegalSectionProps) {
@@ -30,7 +23,7 @@ export function LegalSection({ profile, errors, onChange }: LegalSectionProps) {
           icon={FileText}
           label={m.church_settings_legal_cnpj_label()}
           hint={m.church_settings_legal_cnpj_hint()}
-          inputMode="numeric"
+          autoCapitalize="characters"
           value={profile.cnpj}
           error={errors['legalProfile.cnpj']}
           onChange={(event) => set({ cnpj: event.target.value })}

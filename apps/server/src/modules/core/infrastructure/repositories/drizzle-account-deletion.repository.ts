@@ -86,7 +86,46 @@ export class DrizzleAccountDeletionRepository
     tx,
   }: AccountDeletionUserInput): Promise<ChurchId[]> {
     const db = getClient({ db: this.db, tx });
-    const rows = await union(
+    const rows = await this.churchesOf({ db, userId }).orderBy(sql`id`);
+    return rows.map((row) => ChurchId.from(row.id));
+  }
+
+  async listChurchesToLock({
+    userId,
+    tx,
+  }: AccountDeletionUserTxInput): Promise<ChurchId[]> {
+    const db = getClient({ db: this.db, tx });
+    const rows = await this.churchesOf({ db, userId })
+      .union(
+        db
+          .select({ id: asId({ column: churchInvitation.organizationId }) })
+          .from(churchInvitation)
+          .where(
+            and(
+              eq(churchInvitation.inviterId, userId),
+              eq(churchInvitation.status, 'pending'),
+            ),
+          ),
+      )
+      .union(
+        db
+          .select({ id: asId({ column: ministryInvitation.churchId }) })
+          .from(ministryInvitation)
+          .where(
+            and(
+              eq(ministryInvitation.inviterId, userId),
+              eq(ministryInvitation.status, 'pending'),
+            ),
+          ),
+      )
+      .orderBy(sql`id`);
+    return rows.map((row) => ChurchId.from(row.id));
+  }
+
+  /** Every Church the person has a tie to, for the caller to order. */
+  private churchesOf({ db, userId }: PersonIdsInput) {
+    // list-order: both callers order the union by id
+    return union(
       db
         .select({ id: asId({ column: member.organizationId }) })
         .from(member)
@@ -114,8 +153,7 @@ export class DrizzleAccountDeletionRepository
             eq(ministryInvitation.status, 'pending'),
           ),
         ),
-    ).orderBy(sql`id`);
-    return rows.map((row) => ChurchId.from(row.id));
+    );
   }
 
   async listChurchNames({

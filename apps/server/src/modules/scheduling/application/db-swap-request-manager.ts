@@ -364,6 +364,10 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     const trimmed = reply?.trim() || undefined;
     const window = this.undoWindows.start();
     await this.unitOfWork.run(async (tx) => {
+      // The Church lock first, as Account deletion takes it: closing writes the
+      // caller's User ID, which waits on a deletion's lock on that User. Not
+      // the Schedule's: a deletion locks none of a Ministry an Admin isn't in.
+      await this.cycleRepo.acquireChurchLock({ churchId, tx });
       const { request, assignment, participation, shift } =
         await this.loadAnswerable({ churchId, ministryId, swapRequestId, tx });
       const participationId = participation.id;
@@ -574,6 +578,8 @@ export class DbSwapRequestManager implements ISwapRequestManager {
         });
         return;
       }
+      // The Church lock before any write, as in `keep`.
+      await this.cycleRepo.acquireChurchLock({ churchId, tx });
       const { assignmentId, raisedBy, closedBy, closedAt, undoWindow } =
         request;
       const assignment = await this.assignmentRepo
@@ -792,6 +798,8 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     shared,
   }: MarkSwapRequestCommand): Promise<void> {
     await this.unitOfWork.run(async (tx) => {
+      // The Church lock first, as in `keep`.
+      await this.cycleRepo.acquireChurchLock({ churchId, tx });
       await this.loadAnswerable({ churchId, ministryId, swapRequestId, tx });
       const marked = await this.swapRequestRepo.setMarkIfOpen({
         churchId,
@@ -912,6 +920,16 @@ export class DbSwapRequestManager implements ISwapRequestManager {
       ownerVolunteerId: assignment.volunteerId,
     });
     await this.unitOfWork.run(async (tx) => {
+      // Its Schedule first, as `raise` takes it: closing writes their User ID,
+      // which waits on an Account deletion's lock on that User.
+      const { participationId } = assignment;
+      if (participationId) {
+        await this.participationRepo.lockById({
+          churchId,
+          participationId,
+          tx,
+        });
+      }
       const open = await this.swapRequestRepo.findOpenByAssignment({
         churchId,
         assignmentId,

@@ -246,9 +246,17 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
   ): Promise<AccountDeletionAttemptOutcome> {
     const { userId, name, at, correlationId } = input;
     return this.unitOfWork.run(async (tx) => {
-      const churchIds = await this.repository.listChurches({ userId, tx });
-      for (const churchId of churchIds) {
+      const lockedIds = await this.repository.listChurchesToLock({
+        userId,
+        tx,
+      });
+      for (const churchId of lockedIds) {
         await this.churchAccessRepository.lockChurch({ churchId, tx });
+      }
+      // Without the ones only locked for an invitation they sent there.
+      const churchIds = await this.repository.listChurches({ userId, tx });
+      if (churchIds.some((churchId) => !lockedIds.includes(churchId))) {
+        return { kind: 'churches-changed' };
       }
       for (const share of this.shares) {
         await share.lock({ userId, churchIds, tx });

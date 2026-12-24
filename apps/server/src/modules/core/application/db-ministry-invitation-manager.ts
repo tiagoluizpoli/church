@@ -130,8 +130,11 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     });
 
     return this.unitOfWork.run(async (tx) => {
-      // Lock order shared with the admin invite: Church/address, then
-      // Ministry/address, then rows. Every recheck below runs under them.
+      // Lock order shared with the admin invite: Church, Church/address, then
+      // Ministry/address, then rows. Every recheck below runs under them. The
+      // Church first, as Account deletion takes it, so its clean-up never
+      // passes an invitation still being written.
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
       await this.repo.acquireChurchOfferLock({ churchId, email, tx });
       await this.repo.acquireMintLock({ ministryId, email, tx });
       await this.lockActiveMinistry({ churchId, ministryId, tx });
@@ -219,6 +222,8 @@ export class DbMinistryInvitationManager implements IMinistryInvitationManager {
     const email = normalizeInvitationEmail({ email: input.email });
 
     return this.unitOfWork.run(async (tx) => {
+      // The Church first, as in `mint`.
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
       await this.repo.acquireChurchOfferLock({ churchId, email, tx });
       // Row-locked first: a racing acceptance commits before the member check
       // below, so a completed offer is never upgraded or duplicated.

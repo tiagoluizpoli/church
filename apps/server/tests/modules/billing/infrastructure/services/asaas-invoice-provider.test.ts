@@ -499,6 +499,21 @@ describe('AsaasInvoiceProvider', () => {
       ]);
     });
 
+    it.each([
+      ['ours alone, beside an older live one', true],
+      ['nothing, when there is only another', false],
+    ])('by reference, if Asaas ignores the filter, is %s', async (_, hasOurs) => {
+      server.invoices.ignoreTheReferenceFilter();
+      server.invoices.add({
+        status: 'AUTHORIZED',
+        effectiveDate: '2027-03-01',
+        externalReference: 'church-nfse-b1959000-0000-4000-8000-000000000002',
+      });
+      const ours = hasOurs ? [await provider.issue(INVOICE)] : [];
+
+      expect(await byReference()).toEqual(ours);
+    });
+
     it("answers the company's other invoices with no reference", async () => {
       server.invoices.add({ effectiveDate: '2027-03-02' });
       expect(await provider.list({ by: 'day', issuedSince: DAY })).toEqual([

@@ -41,6 +41,7 @@ export class AsaasDocsInvoices {
   private readonly stored = new Map<string, StoredInvoice>();
   private readonly input: AsaasDocsInvoicesInput;
   private timeOutNextCreate = false;
+  private ignoresReference = false;
 
   constructor(input: AsaasDocsInvoicesInput) {
     this.input = input;
@@ -49,6 +50,11 @@ export class AsaasDocsInvoices {
   /** The next create is stored by Asaas, but the client times out. */
   timeOutTheNextCreate(): void {
     this.timeOutNextCreate = true;
+  }
+
+  /** Every list is answered as if it had no reference filter. */
+  ignoreTheReferenceFilter(): void {
+    this.ignoresReference = true;
   }
 
   /** The city, or a person in Asaas's panel, moves an invoice. */
@@ -109,7 +115,9 @@ export class AsaasDocsInvoices {
   }
 
   private list(url: URL): Served {
-    const reference = url.searchParams.get('externalReference');
+    const reference = this.ignoresReference
+      ? null
+      : url.searchParams.get('externalReference');
     const since = url.searchParams.get('effectiveDate[Ge]');
     const matches = [...this.stored.values()]
       .filter(

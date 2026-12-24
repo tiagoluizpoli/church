@@ -159,8 +159,13 @@ export class AsaasInvoiceProvider implements InvoiceProvider {
         limit: ASAAS_LARGEST_PAGE,
       });
       found.push(...page.data.map((invoice) => invoiceOf({ invoice })));
-      if (!page.hasMore) return oldestFirst({ invoices: found });
+      if (!page.hasMore) break;
     }
+    // The sender adopts what a reference finds: never trust Asaas's filter alone.
+    const asked = found.filter(
+      ({ reference }) => input.by === 'day' || reference === input.reference,
+    );
+    return oldestFirst({ invoices: asked });
   }
 
   async cancel({ invoiceId }: ProviderInvoiceInput): Promise<ProviderInvoice> {

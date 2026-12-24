@@ -13,6 +13,10 @@ x-log-shipping: &log-shipping
 
 services:
   # Applies pending migrations once, before the new server starts. Never seeds.
+  # Compose has replaced the previous server and web by then, so none of them
+  # runs meanwhile. Exit 3 means it failed and certainly applied nothing: the
+  # rollout (tooling/deployment/deploy.ts) reads that from Dokploy's log and
+  # deploys the previous images again. After any other exit the site stays down.
   migrate:
     image: ${SERVER_IMAGE:?SERVER_IMAGE is required}
     command: ["bun", "run", "--cwd", "/app/packages/db", "db:migrate:deployment"]

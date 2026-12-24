@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import pg from 'pg';
 
 /**
- * Migration-specific checks a deployment runs before `drizzle-kit migrate`
+ * Migration-specific checks a deployment runs before its migrations
  * (docs/agents/backend.md). Each check runs only while its migration is
  * still pending on the target, and only reads. A failed check stops the
  * deployment before any migration runs; historical migrations stay as written.
@@ -23,7 +23,7 @@ interface JournalEntry {
   when: number;
 }
 
-interface Journal {
+export interface Journal {
   entries: JournalEntry[];
 }
 
@@ -46,8 +46,8 @@ function migrationTimestamp(input: DeploymentPreflightInput): number {
   return entry.when;
 }
 
-// drizzle-kit applies every journal entry newer than the last recorded one.
-async function lastAppliedMigration(client: pg.Client): Promise<number> {
+// The migrator applies every journal entry newer than the last recorded one.
+export async function lastAppliedMigration(client: pg.Client): Promise<number> {
   const ledger = await client.query<{ present: boolean }>(
     `SELECT to_regclass('drizzle.__drizzle_migrations') IS NOT NULL AS present`,
   );

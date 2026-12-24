@@ -176,6 +176,9 @@ describe('the "Minha conta" route', () => {
     ).toBeVisible();
     expect(screen.getByText(m.account_delete_stays_sent())).toBeVisible();
     expect(screen.getByText(m.account_delete_stays_backups())).toBeVisible();
+    expect(
+      screen.getByText(m.account_delete_stays_billing_details()),
+    ).toBeVisible();
   });
 
   it('lists two Shifts of the same Role in one Event, each at its own start', async () => {

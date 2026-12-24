@@ -260,6 +260,7 @@ function DeletionConsequences({ consequences }: DeletionConsequencesProps) {
             <li>{m.account_delete_stays_others_text()}</li>
             <li>{m.account_delete_stays_sent()}</li>
             <li>{m.account_delete_stays_backups()}</li>
+            <li>{m.account_delete_stays_billing_details()}</li>
             <li>{m.account_delete_stays_return()}</li>
           </ul>
         </section>

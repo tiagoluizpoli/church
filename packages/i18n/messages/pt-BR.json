@@ -3298,6 +3298,7 @@
   "account_delete_stays_others_text": "Anotações e textos que outras pessoas escreveram citando você não mudam.",
   "account_delete_stays_sent": "E-mails já enviados e arquivos já baixados ficam fora do nosso alcance.",
   "account_delete_stays_backups": "As cópias de segurança guardam seus dados até expirarem. Se uma delas for restaurada, sua conta é excluída de novo.",
+  "account_delete_stays_billing_details": "Se as faturas da igreja saem no seu nome, seus dados continuam nos dados de cobrança dela. Peça à igreja para trocá-los antes.",
   "account_delete_stays_return": "Você pode voltar depois com um novo convite, como uma conta nova.",
   "account_delete_confirm_description": "Para confirmar, digite sua senha e a palavra {word}. Enviamos um e-mail quando terminar.",
   "account_delete_password_label": "Sua senha",

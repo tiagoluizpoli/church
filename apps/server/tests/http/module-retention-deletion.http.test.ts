@@ -23,8 +23,11 @@ import {
   expect,
   it,
 } from 'vitest';
+import { PERSON_DATA_DECLARATIONS } from '@/main/di/person-data';
 import type { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
+import type { PersonDataDeclaration } from '@/modules/core/domain/person-data/person-data-declaration';
 import { DrizzleTimedJobRepository } from '@/modules/core/infrastructure/repositories/drizzle-timed-job.repository';
+import { retentionStatus } from '@/scripts/retention-status';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { readCatalog } from '@/tests/integration/person-data-check';
 import {
@@ -473,6 +476,106 @@ describe('test 3: what the deletion removes (spec #1555, R1 and R2)', () => {
       'module_data_deletion_soon',
       'module_data_deletion_week',
     ]);
+  });
+});
+
+/** The rows the dry run says a deletion running now would take, by step. */
+async function dryRunRows(slug: string) {
+  const dryRun = (await retentionStatus({ db, at: DELETION_AT })).join('\n');
+  const block = dryRun
+    .split('\n\n')
+    .find((part) => part.includes(`Church ${slug} `));
+  const steps = [...(block ?? '').matchAll(/^ {4}(\w+): (\d+)$/gm)];
+  return Object.fromEntries(
+    steps.map(([, step, rows]) => [step, Number(rows)]),
+  );
+}
+
+describe('the dry run beside the deletion (#1936)', () => {
+  it('counts what the deletion then removes and resets, step by step, and keeps the warning times after it', async () => {
+    const counted = await dryRunRows('ret-a');
+
+    await runAt(DELETION_AT);
+
+    const { rows } = await db.execute<{ rows: Record<string, number> }>(sql`
+      select details->'rows' as rows from identity_audit
+      where action = 'module_data_deleted' and church_id = ${FILLED}`);
+    // The one step not counted: those parts are written, not taken.
+    const { ministry_scheduling_settings_added: added, ...taken } =
+      rows[0]?.rows ?? {};
+    expect(added).toBe(1);
+    expect(counted).toEqual(taken);
+    for (const [step, count] of Object.entries(counted)) {
+      expect(count, step).toBeGreaterThan(0);
+    }
+    const after = await retentionStatus({ db, at: DELETION_AT });
+    expect(after).toEqual(
+      expect.arrayContaining([
+        '  skipped: already-deleted',
+        `  first warning: counted ${FIRST_WARNED_AT} (queued ${FIRST_WARNED_AT})`,
+        `  last warning: counted ${LAST_WARNED_AT} (queued ${LAST_WARNED_AT})`,
+      ]),
+    );
+  });
+});
+
+interface UnemptiedTablesInput {
+  declarations: readonly PersonDataDeclaration[];
+  before: Record<string, string[]>;
+  after: Record<string, string[]>;
+}
+
+/** Tables marked `delete` that keep rows on purpose: test 3 reads each one's rows. */
+const KEEPS_SHELLS = new Set([
+  'shift',
+  'ministry_participation',
+  'ministry_scheduling_settings',
+]);
+
+/** Each table marked `delete` that the filled Church has no row of, or that the deletion left rows of. */
+function unemptiedTables({
+  declarations,
+  before,
+  after,
+}: UnemptiedTablesInput): string[] {
+  return declarations
+    .flatMap(({ tables }) => tables)
+    .filter(({ retention }) => retention === 'delete')
+    .flatMap(({ table }) => {
+      if (!before[table]?.length) return [`${table}: no row planted`];
+      const isLeft = !KEEPS_SHELLS.has(table) && after[table]?.length !== 0;
+      return isLeft ? [`${table}: rows left`] : [];
+    });
+}
+
+describe('every table marked delete, by the declarations (#1936)', () => {
+  it('is emptied, and a marked table the deletion forgets is found', async () => {
+    const before = await everyRowOfChurch(FILLED);
+    await runAt(DELETION_AT);
+    const after = await everyRowOfChurch(FILLED);
+
+    expect(
+      unemptiedTables({
+        declarations: PERSON_DATA_DECLARATIONS,
+        before,
+        after,
+      }),
+    ).toEqual([]);
+    // Event stands for a table a new Module marks and its share forgets.
+    const forgotten: PersonDataDeclaration = {
+      module: 'made-up',
+      tables: [
+        { table: 'event', mark: 'stays', retention: 'delete' },
+        { table: 'made_up', mark: 'stays', retention: 'delete' },
+      ],
+    };
+    expect(
+      unemptiedTables({
+        declarations: [...PERSON_DATA_DECLARATIONS, forgotten],
+        before,
+        after,
+      }),
+    ).toEqual(['event: rows left', 'made_up: no row planted']);
   });
 });
 

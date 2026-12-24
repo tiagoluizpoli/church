@@ -147,6 +147,11 @@ export async function deleteAccountCommand({
     userId: account.id,
   });
   printPreview({ account, preview });
+  if (confirm === undefined && preview.refusals.length > 0) {
+    throw new Error(
+      `Nothing changed. Solve each refusal above first, then preview again: ${RUNBOOK}`,
+    );
+  }
   if (confirm === undefined) {
     const churches = preview.deletedChurches
       .map(({ churchId }) => churchId)

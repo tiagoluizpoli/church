@@ -4,5 +4,8 @@ import type { SchedulingRetentionRepository } from '@/modules/scheduling/domain/
 export interface SchedulingRetentionShareDependencies {
   repository: SchedulingRetentionRepository;
   /** Step 15: the notifications package's "these kinds, this Church". */
-  outboxRepository: Pick<OutboxRepository, 'deleteNotificationsOfKinds'>;
+  outboxRepository: Pick<
+    OutboxRepository,
+    'deleteNotificationsOfKinds' | 'countNotificationsOfKinds'
+  >;
 }

@@ -19,16 +19,80 @@ import {
   usualSetup,
 } from '@church/db';
 import { toDate } from '@lunalabs/time';
-import { and, asc, eq, inArray, lte, notExists, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  eq,
+  getTableName,
+  inArray,
+  lte,
+  notExists,
+  or,
+  sql,
+} from 'drizzle-orm';
 import type {
   DeleteSchedulingDataInput,
   SchedulingRetentionChurchInput,
   SchedulingRetentionRepository,
 } from '../../domain/contracts/infrastructure/scheduling-retention.repository';
-import type { DrizzleSchedulingRetentionRepositoryInput } from './drizzle-scheduling-retention.repository.types';
+import type {
+  DrizzleSchedulingRetentionRepositoryInput,
+  GoneRowsInput,
+} from './drizzle-scheduling-retention.repository.types';
 import type { ModuleDataDeletionRows } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+
+/** The Shifts of Events that have ended, cancelled or not, and of every Event of a Draft Cycle. */
+function goneShifts({ db, churchId, endedBy }: GoneRowsInput) {
+  // list-order: a subquery's set, never returned
+  const goneShiftParticipations = db
+    .select({ id: ministryParticipation.id })
+    .from(ministryParticipation)
+    .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+    .innerJoin(cycle, eq(cycle.id, event.cycleId))
+    .where(
+      and(
+        eq(ministryParticipation.churchId, churchId),
+        eq(event.churchId, churchId),
+        eq(cycle.churchId, churchId),
+        or(lte(event.end, endedBy), eq(cycle.state, 'draft')),
+      ),
+    );
+  return and(
+    eq(shift.churchId, churchId),
+    inArray(shift.participationId, goneShiftParticipations),
+  );
+}
+
+/** The participations of Events that have ended. */
+function goneParticipations({ db, churchId, endedBy }: GoneRowsInput) {
+  // list-order: a subquery's set, never returned
+  const endedEvents = db
+    .select({ id: event.id })
+    .from(event)
+    .where(and(eq(event.churchId, churchId), lte(event.end, endedBy)));
+  return and(
+    eq(ministryParticipation.churchId, churchId),
+    inArray(ministryParticipation.eventId, endedEvents),
+  );
+}
+
+/** The tables a deletion takes every row of the Church from; each one's step has its name. */
+const EMPTIED_TABLES = [
+  swapRequest,
+  assignmentAudit,
+  assignmentProposalApplication,
+  scheduleLastTold,
+  unavailableShift,
+  availabilityCheck,
+  availabilityAsk,
+  assignment,
+  shiftRequirement,
+  usualSetup,
+  eventGroupTemplate,
+  eventGroup,
+];
 
 /**
  * Scheduling's retention deletion, decision 4's steps 1 to 14. Each statement
@@ -65,6 +129,39 @@ export class DrizzleSchedulingRetentionRepository
         asc(ministryParticipation.id),
       )
       .for('no key update', { of: ministryParticipation });
+  }
+
+  async countChurchData({
+    churchId,
+    at,
+    tx,
+  }: DeleteSchedulingDataInput): Promise<ModuleDataDeletionRows> {
+    const db = getClient({ db: this.db, tx });
+    const gone = { db, churchId, endedBy: toDate({ instant: at }) };
+    const steps: [string, number][] = [];
+    for (const table of EMPTIED_TABLES) {
+      const rows = await db.$count(table, eq(table.churchId, churchId));
+      steps.push([getTableName(table), rows]);
+    }
+    const shifts = await db.$count(shift, goneShifts(gone));
+    steps.push(['shift', shifts]);
+    const deleted = await db.$count(
+      ministryParticipation,
+      goneParticipations(gone),
+    );
+    steps.push(['ministry_participation_deleted', deleted]);
+    const participations = await db.$count(
+      ministryParticipation,
+      eq(ministryParticipation.churchId, churchId),
+    );
+    // The reset runs after the delete, on every one left.
+    steps.push(['ministry_participation_reset', participations - deleted]);
+    const parts = await db.$count(
+      ministrySchedulingSettings,
+      eq(ministrySchedulingSettings.churchId, churchId),
+    );
+    steps.push(['ministry_scheduling_settings_reset', parts]);
+    return Object.fromEntries(steps);
   }
 
   async deleteChurchData({
@@ -123,50 +220,24 @@ export class DrizzleSchedulingRetentionRepository
       .returning({ id: shiftRequirement.id });
     steps.push(['shift_requirement', requirements.length]);
 
-    // 10: the Shifts of Events that have ended, cancelled or not, and of
-    // every Event of a Draft Cycle. The others stay: the shells.
-    // list-order: a subquery's set, never returned
-    const goneShiftParticipations = db
-      .select({ id: ministryParticipation.id })
-      .from(ministryParticipation)
-      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
-      .innerJoin(cycle, eq(cycle.id, event.cycleId))
-      .where(
-        and(
-          eq(ministryParticipation.churchId, churchId),
-          eq(event.churchId, churchId),
-          eq(cycle.churchId, churchId),
-          or(lte(event.end, deletedAt), eq(cycle.state, 'draft')),
-        ),
-      );
+    // 10: the Shifts of Events that have ended, and of every Event of a Draft
+    // Cycle. The others stay: the shells.
     const shifts = await db
       .delete(shift)
-      .where(
-        and(
-          eq(shift.churchId, churchId),
-          inArray(shift.participationId, goneShiftParticipations),
-        ),
-      )
+      .where(goneShifts({ db, churchId, endedBy: deletedAt }))
       .returning({ id: shift.id });
     steps.push(['shift', shifts.length]);
 
     // 11: the participations of Events that have ended go; the others are
     // shells, back at the first stage, each one written.
-    // list-order: a subquery's set, never returned
-    const endedEvents = db
-      .select({ id: event.id })
-      .from(event)
-      .where(and(eq(event.churchId, churchId), lte(event.end, deletedAt)));
-    const goneParticipations = await db
+    const deletedParticipations = await db
       .delete(ministryParticipation)
-      .where(
-        and(
-          eq(ministryParticipation.churchId, churchId),
-          inArray(ministryParticipation.eventId, endedEvents),
-        ),
-      )
+      .where(goneParticipations({ db, churchId, endedBy: deletedAt }))
       .returning({ id: ministryParticipation.id });
-    steps.push(['ministry_participation_deleted', goneParticipations.length]);
+    steps.push([
+      'ministry_participation_deleted',
+      deletedParticipations.length,
+    ]);
     const resetParticipations = await db
       .update(ministryParticipation)
       .set({ state: 'preparing', touchedAt: null, updatedAt: deletedAt })

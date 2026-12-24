@@ -589,6 +589,10 @@ WHERE church_id = '${CHURCH}' AND module = 'scheduling'
     expect(await warnings()).toEqual([soon('2028-03-02'), week('2028-03-17')]);
     expect(await isDueAt(lastMinute('2028-03-16'))).toBe(false);
     expect(await isDueAt(midnight('2028-03-17'))).toBe(true);
+    // The day the late warning named, not the period's end.
+    expect(await dryRunAt(midnight('2028-03-10'))).toContain(
+      'deletion day: 2028-03-17',
+    );
   });
 
   it('restore after a turn-on, by the runbook: pause first, read, turn on, lift', async () => {
@@ -1093,9 +1097,8 @@ WHERE church_id = '${CHURCH}' AND module = 'scheduling'
       'first warning: queued 2028-01-31T03:00:00.000Z, not counted yet',
     );
     expect(dryRun).not.toContain('failed');
-    // Whole tables, not what a deletion would take (#1655 has the exact counts).
     expect(dryRun).toContain(
-      "  rows now in the tables it deletes from (it can take fewer; Notifications and reset rows aren't counted):",
+      '  rows a deletion running now would take (more Events end before the real day):',
     );
   });
 
@@ -1605,9 +1608,13 @@ describe('the deletion once, and the dry run', () => {
     ] as const) {
       const counts = dryRunCounts({ dryRun: due, slug });
       const real = await schedulingCounts(churchId);
-      expect(counts, slug).toEqual(real);
+      // Every Event has ended: each table goes whole, but the parts are reset.
       for (const table of SCHEDULING_TABLES) {
-        expect(counts[table], `${slug} ${table}`).toBeGreaterThan(0);
+        const taken =
+          counts[table] ??
+          counts[`${table}_deleted`] ??
+          counts[`${table}_reset`];
+        expect(taken, `${slug} ${table}`).toBe(real[table]);
       }
     }
     expect(paused).toContain('Paused: yes');

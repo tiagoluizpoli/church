@@ -499,7 +499,12 @@ describe('operator delete-account', () => {
   it('refuses an Owner whose Church has other members, as the API does', async () => {
     const before = await snapshotDatabase();
 
-    await run({ argv: ['--user-id', OTILIA] });
+    // A thrown refusal is the command's exit 1.
+    await expect(run({ argv: ['--user-id', OTILIA] })).rejects.toThrow(
+      'Nothing changed. Solve each refusal above first, then preview again: ' +
+        'docs/operations/account-deletion.md',
+    );
+    expect(output.log.join('\n')).not.toContain('--confirm');
     await expect(
       run({
         argv: [

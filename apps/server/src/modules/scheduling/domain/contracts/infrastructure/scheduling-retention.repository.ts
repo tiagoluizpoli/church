@@ -35,4 +35,11 @@ export interface SchedulingRetentionRepository {
   deleteChurchData(
     input: DeleteSchedulingDataInput,
   ): Promise<ModuleDataDeletionRows>;
+  /**
+   * The rows `deleteChurchData` would remove and reset at that instant, by its
+   * step names; not the parts it adds. It writes nothing.
+   */
+  countChurchData(
+    input: DeleteSchedulingDataInput,
+  ): Promise<ModuleDataDeletionRows>;
 }

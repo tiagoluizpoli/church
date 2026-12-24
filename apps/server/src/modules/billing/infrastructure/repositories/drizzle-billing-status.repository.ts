@@ -11,6 +11,7 @@ import {
 import { fromDate, fromDateColumn, toDateColumn } from '@lunalabs/time';
 import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import type {
+  BillingStatusReadInput,
   BillingStatusRepository,
   ListReportedMemberCountsInput,
   ListReportedModulesInput,
@@ -28,6 +29,7 @@ import {
 import type { DrizzleBillingStatusRepositoryInput } from './drizzle-billing-status.repository.types';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { churchModuleOf } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleBillingStatusRepository implements BillingStatusRepository {
@@ -37,8 +39,10 @@ export class DrizzleBillingStatusRepository implements BillingStatusRepository {
     this.db = db;
   }
 
-  async listChurches(): Promise<ReportedChurch[]> {
-    const rows = await this.db
+  async listChurches({
+    tx,
+  }: BillingStatusReadInput): Promise<ReportedChurch[]> {
+    const rows = await getClient({ db: this.db, tx })
       .select({
         id: church.id,
         name: organization.name,
@@ -59,9 +63,10 @@ export class DrizzleBillingStatusRepository implements BillingStatusRepository {
 
   async listModules({
     modules,
+    tx,
   }: ListReportedModulesInput): Promise<ReportedModule[]> {
     // list-order: the primary key
-    const rows = await this.db
+    const rows = await getClient({ db: this.db, tx })
       .select()
       .from(churchModule)
       .where(inArray(churchModule.module, [...modules]))
@@ -74,9 +79,10 @@ export class DrizzleBillingStatusRepository implements BillingStatusRepository {
 
   async listTrials({
     modules,
+    tx,
   }: ListReportedModulesInput): Promise<ReportedTrial[]> {
     // list-order: read into a map by Church and Module
-    const rows = await this.db
+    const rows = await getClient({ db: this.db, tx })
       .select({
         churchId: moduleTrial.churchId,
         module: moduleTrial.module,
@@ -91,13 +97,15 @@ export class DrizzleBillingStatusRepository implements BillingStatusRepository {
     }));
   }
 
-  async listUnpaidBills(): Promise<ReportedUnpaidBill[]> {
-    const firstCharge = this.db
+  async listUnpaidBills({
+    tx,
+  }: BillingStatusReadInput): Promise<ReportedUnpaidBill[]> {
+    const firstCharge = getClient({ db: this.db, tx })
       .select({ createdAt: sql`min(${charge.createdAt})` })
       .from(charge)
       .where(eq(charge.billId, bill.id));
     // list-order: only summed and the largest taken, so order does not matter
-    const rows = await this.db
+    const rows = await getClient({ db: this.db, tx })
       .select({
         churchId: bill.churchId,
         totalCentavos: bill.totalCentavos,
@@ -131,10 +139,11 @@ export class DrizzleBillingStatusRepository implements BillingStatusRepository {
 
   async listMemberCounts({
     months,
+    tx,
   }: ListReportedMemberCountsInput): Promise<ReportedMemberCount[]> {
     const dates = months.map((day) => toDateColumn({ day }));
     // list-order: one row per Church and month, read into a map
-    const rows = await this.db
+    const rows = await getClient({ db: this.db, tx })
       .select({
         churchId: memberCount.churchId,
         month: memberCount.month,
@@ -149,12 +158,14 @@ export class DrizzleBillingStatusRepository implements BillingStatusRepository {
     }));
   }
 
-  async listReviewPayments(): Promise<ReportedPayment[]> {
-    const flagged = this.db
+  async listReviewPayments({
+    tx,
+  }: BillingStatusReadInput): Promise<ReportedPayment[]> {
+    const flagged = getClient({ db: this.db, tx })
       .select({ billId: paymentHistory.billId })
       .from(paymentHistory)
       .where(inArray(paymentHistory.kind, ['paid-twice', 'partial-refund']));
-    const rows = await this.db
+    const rows = await getClient({ db: this.db, tx })
       .select({
         churchId: bill.churchId,
         billId: bill.id,

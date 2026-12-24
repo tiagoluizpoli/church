@@ -4,6 +4,7 @@ import type { StoredUnpaidBill } from '../../services/grace/overdue.types';
 import type { ReviewedBill } from '../../services/report/review.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { ChurchModule } from '@/modules/core/domain/entities/church-module';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface ReportedChurch {
   churchId: ChurchId;
@@ -49,12 +50,17 @@ export interface ReportedPayment {
   happenedOn: CalendarDay;
 }
 
-export interface ListReportedModulesInput {
+export interface BillingStatusReadInput {
+  /** One snapshot for the whole report. */
+  tx: TransactionContext;
+}
+
+export interface ListReportedModulesInput extends BillingStatusReadInput {
   /** The paid Modules. */
   modules: readonly string[];
 }
 
-export interface ListReportedMemberCountsInput {
+export interface ListReportedMemberCountsInput extends BillingStatusReadInput {
   months: CalendarDay[];
 }
 
@@ -64,11 +70,11 @@ export interface ListReportedMemberCountsInput {
  */
 export interface BillingStatusRepository {
   /** Every Church with its Courtesy periods, by name. */
-  listChurches(): Promise<ReportedChurch[]>;
+  listChurches(input: BillingStatusReadInput): Promise<ReportedChurch[]>;
   listModules(input: ListReportedModulesInput): Promise<ReportedModule[]>;
   listTrials(input: ListReportedModulesInput): Promise<ReportedTrial[]>;
   /** Unpaid Bills of every Church, through the unpaid-Bill index. */
-  listUnpaidBills(): Promise<ReportedUnpaidBill[]>;
+  listUnpaidBills(input: BillingStatusReadInput): Promise<ReportedUnpaidBill[]>;
   listMemberCounts(
     input: ListReportedMemberCountsInput,
   ): Promise<ReportedMemberCount[]>;
@@ -77,5 +83,5 @@ export interface BillingStatusRepository {
    * partly refunded payment, by month and then as it happened; a deleted
    * Church's Bills too. It reads no payer.
    */
-  listReviewPayments(): Promise<ReportedPayment[]>;
+  listReviewPayments(input: BillingStatusReadInput): Promise<ReportedPayment[]>;
 }

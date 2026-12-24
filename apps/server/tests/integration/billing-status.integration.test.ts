@@ -14,12 +14,13 @@ import {
 } from '@church/db';
 import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { ProviderChargeState } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleBillingStatusRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-status.repository';
 import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
@@ -379,6 +380,46 @@ describe('operator billing-status', () => {
         modules: 'scheduling: locked',
       }),
     );
+  });
+
+  it('a Waiver committed between two statements: still locked with its Bill overdue', async () => {
+    const churchId = await churchOf({ slug: 'waived' });
+    const billId = await marchOf(churchId);
+    await setScheduling(churchId, { lockedSince: dateAt('2027-03-25 00:00') });
+    const { listUnpaidBills } = DrizzleBillingStatusRepository.prototype;
+    const spy = vi
+      .spyOn(DrizzleBillingStatusRepository.prototype, 'listUnpaidBills')
+      .mockImplementationOnce(async function (
+        this: DrizzleBillingStatusRepository,
+        ...input
+      ) {
+        // The Modules are read already; the Waiver ends the Lock with the debt.
+        await db.transaction(async (tx) => {
+          await tx
+            .update(bill)
+            .set({ status: 'forgiven', forgivenReason: 'waived' })
+            .where(eq(bill.id, billId));
+          await tx
+            .update(churchModule)
+            .set({ lockedSince: null })
+            .where(eq(churchModule.churchId, churchId));
+        });
+        return listUnpaidBills.apply(this, input);
+      });
+
+    try {
+      expect(await rowOf('waived')).toEqual(
+        row('waived', {
+          state: 'Locked',
+          overdue: '1, R$ 99.00, 40 days',
+          lock: 'locked since 2027-03-25 00:00',
+          modules: 'scheduling: locked',
+        }),
+      );
+    } finally {
+      spy.mockRestore();
+    }
+    expect(await rowOf('waived')).toEqual(row('waived', {}));
   });
 
   it('a Lock that waits: asked Sun 31/01 21:45 during the vigil, read 23:00', async () => {

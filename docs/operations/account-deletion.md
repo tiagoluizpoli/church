@@ -24,7 +24,8 @@ docker compose exec server bun run operator delete-account --environment product
 
 `--environment` must be the environment the server is connected to, as for
 every operator command. Without `--confirm`, or with one that is not the User
-ID, nothing changes. A Church whose only member is the person is deleted only
+ID, nothing changes. A preview with a refusal says to solve it first, suggests
+no `--confirm` and exits with an error. A Church whose only member is the person is deleted only
 when `--delete-churches` names it. A Church named there that has another member
 by the time the deletion runs (someone accepted an invitation in between) is
 refused, and nothing changes: preview again. A deadlock error means nothing was

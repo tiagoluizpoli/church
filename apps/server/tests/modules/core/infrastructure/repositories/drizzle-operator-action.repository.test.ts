@@ -20,11 +20,36 @@ const SCANNED = [
 const SKIPPED = new Set(['node_modules', 'migrations', 'dist']);
 const THIS_FILE = relative(REPO_ROOT, __filename);
 
-const DRIZZLE_WRITE =
-  /\.(insert|update|delete)\(\s*(?:[A-Za-z_$][\w$]*\.)?operatorAction\b/g;
-// The table by its name, or by its drizzle object in a sql`…` template.
-const SQL_WRITE =
-  /\b(insert\s+into|update|delete\s+from|truncate(?:\s+table)?)\s+(?:only\s+)?(?:(?:"?public"?\.)?"?operator_action\b|\$\{\s*(?:[A-Za-z_$][\w$]*\.)?operatorAction\s*\})/gi;
+/** The table's drizzle object, by its name or by one an import gives it. */
+const ALIAS = /\boperatorAction\s+as\s+(\w+)/g;
+
+interface TableWritesInput {
+  source: string;
+}
+
+function tableWritesIn({ source }: TableWritesInput) {
+  const aliases = [...source.matchAll(ALIAS)].map(([, alias]) => alias);
+  const table = `(?:[A-Za-z_$][\\w$]*\\.)?(?:${['operatorAction', ...aliases].join('|')})\\b`;
+  const drizzleWrite = new RegExp(
+    `\\.(insert|update|delete)\\(\\s*${table}`,
+    'g',
+  );
+  // The table by its name, or by its drizzle object in a sql`…` template.
+  const sqlWrite = new RegExp(
+    `\\b(?:insert\\s+into|update|delete\\s+from|truncate(?:\\s+table)?)\\s+(?:only\\s+)?(?:(?:"?public"?\\.)?"?operator_action\\b|\\$\\{\\s*${table}\\s*\\})`,
+    'gi',
+  );
+  return [
+    ...[...source.matchAll(drizzleWrite)].map(([match, verb]) => ({
+      match,
+      verb,
+    })),
+    ...[...source.matchAll(sqlWrite)].map(([match]) => ({
+      match,
+      verb: 'sql',
+    })),
+  ];
+}
 
 interface WritesInInput {
   path: string;
@@ -33,19 +58,14 @@ interface WritesInInput {
 
 /** Each write of the table in one file, but the repository's own insert. */
 function writesIn({ path, source }: WritesInInput): string[] {
-  const writes = [
-    ...[...source.matchAll(DRIZZLE_WRITE)].map(([match, verb]) => ({
-      match,
-      verb,
-    })),
-    ...[...source.matchAll(SQL_WRITE)].map(([match]) => ({
-      match,
-      verb: 'sql',
-    })),
-  ];
-  return writes
-    .filter(({ verb }) => !(path === REPOSITORY && verb === 'insert'))
-    .map(({ match }) => `${path}: ${match.replace(/\s+/g, ' ')}`);
+  const writes = tableWritesIn({ source });
+  // The repository writes no other table: an upsert there edits a record.
+  const upserts =
+    path === REPOSITORY ? [...source.matchAll(/\.onConflictDoUpdate\b/g)] : [];
+  return [
+    ...writes.filter(({ verb }) => !(path === REPOSITORY && verb === 'insert')),
+    ...upserts.map(([match]) => ({ match })),
+  ].map(({ match }) => `${path}: ${match.replace(/\s+/g, ' ')}`);
 }
 
 interface SourceFile {
@@ -75,8 +95,8 @@ describe('the Operator Action log is append-only', () => {
     expect(sources.flatMap(writesIn)).toEqual([]);
     const repository = sources.find(({ path }) => path === REPOSITORY);
     expect(
-      [...(repository?.source ?? '').matchAll(DRIZZLE_WRITE)].map(
-        ([, verb]) => verb,
+      tableWritesIn({ source: repository?.source ?? '' }).map(
+        ({ verb }) => verb,
       ),
     ).toEqual(['insert']);
   });
@@ -90,6 +110,19 @@ describe('the Operator Action log is append-only', () => {
     ],
     ['an update in SQL', 'sql`UPDATE operator_action SET reason = 1`'],
     ['a delete in SQL', 'sql`delete from "public"."operator_action"`'],
+    [
+      'an update through an aliased import',
+      "import { operatorAction as log } from '@church/db';\nawait tx.update(log).set({ reason: 'x' });",
+    ],
+    [
+      'a delete in SQL through an aliased import',
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the source holds the interpolation as text
+      "import { operatorAction as log } from '@church/db';\nsql`delete from ${log}`",
+    ],
+    [
+      'an insert that becomes an update',
+      'tx.insert(operatorAction).values(row).onConflictDoUpdate({ target, set });',
+    ],
     ['a truncate in SQL', 'sql`TRUNCATE operator_action`'],
     // Plain strings: each source holds the interpolation as text.
     [
@@ -121,5 +154,11 @@ describe('the Operator Action log is append-only', () => {
   it('finds an update or delete inside the repository too', () => {
     const source = 'tx.update(operatorAction); tx.delete(operatorAction);';
     expect(writesIn({ path: REPOSITORY, source })).toHaveLength(2);
+  });
+
+  it("finds the repository's own insert once it can become an update", () => {
+    const source =
+      'tx.insert(operatorAction).values(row).onConflictDoUpdate({ target, set });';
+    expect(writesIn({ path: REPOSITORY, source })).toHaveLength(1);
   });
 });

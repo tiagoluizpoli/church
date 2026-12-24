@@ -71,8 +71,8 @@ Action) and prints no person's data. It prints the period and
 whether the job is paused, then each Church with a paid Module off:
 
 - `Church <slug> (<id>), Module <module>` and `off since`;
-- `deletion day` (the day the warnings name) and `deletes from` (the first day
-  a deletion may run, later if a warning counted late);
+- `deletion day`: the first day a deletion may run, which the counted warnings
+  name; later than the period's end if a warning counted late;
 - each warning: `not queued`; `queued <time>, not counted yet`;
   `counted <time> (queued <time>)`; or `failed, not stored (queued <time>)`
   when the outbox gave up on the Owner's bell of the attempt still marked
@@ -82,12 +82,14 @@ whether the job is paused, then each Church with a paid Module off:
   prefixed `paused; held:` while paused;
 - or `skipped: <rule>` instead: `no-retention-share` (the Module has no share
   in retention yet), `turn-off-waiting`, `on`, `never-turned-on`,
-  `already-deleted` (with `data deleted at`);
-- `rows now in the tables it deletes from (it can take fewer; Notifications
-  and reset rows aren't counted)`: the Church's row count in each table the
-  Module marks `delete`, whole. It is not the number a deletion would take:
-  that can be fewer, and the deletion also resets rows and deletes the
-  Church's Notifications and outbox rows of the Module, which aren't counted.
+  `already-deleted` (with `data deleted at` and the two warnings' times);
+- `rows a deletion running now would take (more Events end before the real
+  day)`: the Church's rows each step would remove or, where the name ends in
+  `_reset`, put back to a new Ministry's or an untouched stage, with the
+  Module's Notifications and outbox rows. The names are those the deletion
+  records in [`rows`](#the-deletion); only `ministry_scheduling_settings_added`
+  isn't counted, as it writes rows and takes none. On the real day the numbers
+  can be higher. A Module with no share in retention has no such list.
 
 ## A warning that failed for good
 

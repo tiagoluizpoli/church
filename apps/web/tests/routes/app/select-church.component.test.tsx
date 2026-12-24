@@ -383,7 +383,7 @@ describe('select-church route (church lobby)', () => {
       resolvedActiveChurchStatus({ churchId: 'church-b' }),
     );
 
-    renderSelectChurch('/app/select-church?redirect=%2Fapp%2Fcycles');
+    renderSelectChurch('/app/select-church?redirect=%2Fapp%2Fschedules');
     await user.click(await findOpenButton('Comunidade Esperança'));
 
     await waitFor(() => {

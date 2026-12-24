@@ -1,0 +1,2 @@
+-- rollback-incompatible: refuses a second member row per person and Church, which the previous application inserts when a member accepts a Church Invitation
+CREATE UNIQUE INDEX "member_organization_user_idx" ON "member" USING btree ("organization_id","user_id");

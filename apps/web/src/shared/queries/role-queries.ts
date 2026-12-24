@@ -27,7 +27,7 @@ export function useMinistryRoles({ ministryId }: UseMinistryRolesInput) {
 }
 
 /** Planning reads whose Role choices or names change with the registry. */
-const ROLE_READERS = [['prepare-role-catalog'], ['cycle-builder']] as const;
+const ROLE_READERS = [['cycle-builder']] as const;
 
 export async function invalidateRoleReads({
   queryClient,

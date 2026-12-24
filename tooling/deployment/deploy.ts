@@ -19,6 +19,8 @@ import { parseArgs } from 'node:util';
  *     Dokploy to finish (the compose's migrate service runs pending
  *     migrations once before the server starts) and succeeds only when the
  *     public frontend and API serve the revision with a reachable database.
+ *     When migrate reports that it failed and applied nothing, it deploys the
+ *     previous images again, and still fails.
  *     Staging also takes --candidate=<vX.Y.Z-rc.N> --content=<identity>: it
  *     withdraws the candidate's evidence before the backup and publishes
  *     fresh evidence on its GitHub release only after the rollout verified.
@@ -79,6 +81,14 @@ const ROLLOUT_TASK = 'church:verified-rollout';
 const MIGRATIONS = 'packages/db/src/migrations';
 const ROLLBACK_COMPATIBLE = /^-- rollback-compatible: \S/m;
 const DESCRIBED_REVISION = /revision ([0-9a-f]{40})/;
+// Docker Compose's line in the Dokploy deployment log when migrate fails.
+const MIGRATE_EXIT =
+  /service "migrate" didn't complete successfully: exit (\d+)/;
+// The code packages/db/src/scripts/deployment-migrate.ts exits with only when
+// it is certain that no migration was applied.
+const NOTHING_APPLIED = 3;
+const FAILED_MIGRATION_DOC =
+  'docs/operations/deployments.md, "After a failed migration"';
 // GitHub compare statuses meaning the commit is reachable from master.
 const ON_MASTER = new Set(['behind', 'identical']);
 const RELEASES_PAGE = 100;
@@ -113,6 +123,7 @@ interface CheckRun {
 interface DokployCompose {
   sourceType: string;
   env: string | null;
+  composeFile: string | null;
 }
 
 interface DokployDeployment {
@@ -716,34 +727,181 @@ async function deploymentIds(
   )) as DokployDeployment[];
 }
 
-interface AwaitDokployInput {
+interface DeployInput {
   dokploy: Dokploy;
   composeId: string;
-  revision: string;
-  previous: Set<string>;
+  composeFile: string;
+  env: string;
+  title: string;
+  description: string;
 }
 
-async function awaitDokploy(input: AwaitDokployInput): Promise<string> {
-  const { dokploy, composeId, revision, previous } = input;
+/** Deploys through Dokploy and returns the deployment once it has ended. */
+async function deployCompose(input: DeployInput): Promise<DokployDeployment> {
+  const { dokploy, composeId, composeFile, env, title, description } = input;
+  const before = await deploymentIds(dokploy, composeId);
+  const known = new Set(before.map(({ deploymentId }) => deploymentId));
+  await dokploy.mutate('compose.update', { composeId, composeFile, env });
+  await dokploy.mutate('compose.deploy', { composeId, title, description });
+  console.log(`Dokploy accepted ${description}; waiting for it to finish…`);
   for (let poll = 0; poll < DOKPLOY_POLLS; poll++) {
     const deployments = await deploymentIds(dokploy, composeId);
     const ours = deployments.find(
-      ({ deploymentId, description }) =>
-        !previous.has(deploymentId) && description?.includes(revision),
+      (deployment) =>
+        !known.has(deployment.deploymentId) &&
+        deployment.description?.includes(description),
     );
-    if (ours?.status === 'done') return ours.deploymentId;
-    if (ours?.status === 'error' || ours?.status === 'cancelled') {
-      // Its errorMessage can quote the compose's secrets; the log is in Dokploy.
-      throw new DeployFailure(
-        `Dokploy deployment ${ours.deploymentId} ended ${ours.status}. ` +
-          'If its migration failed, the site is down: the previous containers were already replaced. ' +
-          'See its Dokploy log for the reason and docs/operations/deployments.md for the way back.',
-      );
-    }
+    if (ours && ours.status !== 'running') return ours;
     await sleep(pollIntervalMs);
   }
   throw new DeployFailure(
-    `Dokploy accepted the deployment of ${revision} but did not report it finished.`,
+    `Dokploy accepted the deployment of ${description} but did not report it finished.`,
+  );
+}
+
+interface PreviousVersion extends Images {
+  env: string;
+  composeFile: string;
+  // Unknown when somebody deployed it by hand in Dokploy.
+  revision: string | undefined;
+}
+
+interface PreviousVersionInput {
+  compose: DokployCompose;
+  latest: DokployDeployment | undefined;
+}
+
+/**
+ * What the compose ran before this rollout. Only a deployment that finished
+ * proves that the images the compose names were running; there is none before
+ * the first deployment.
+ */
+function previousVersion(
+  input: PreviousVersionInput,
+): PreviousVersion | undefined {
+  const { compose, latest } = input;
+  const { composeFile } = compose;
+  const env = compose.env ?? '';
+  const serverImage = envValue(env, 'SERVER_IMAGE') ?? '';
+  const webImage = envValue(env, 'WEB_IMAGE') ?? '';
+  if (
+    latest?.status !== 'done' ||
+    !composeFile ||
+    !IMAGE_DIGEST.test(serverImage) ||
+    !IMAGE_DIGEST.test(webImage)
+  ) {
+    return undefined;
+  }
+  const revision = DESCRIBED_REVISION.exec(latest.description ?? '')?.[1];
+  return { env, composeFile, serverImage, webImage, revision };
+}
+
+interface MigrateExitInput {
+  dokploy: Dokploy;
+  deploymentId: string;
+}
+
+/**
+ * The code migrate failed with, from the log of that very deployment.
+ * Undefined when the log cannot be read or names no failure of migrate. The
+ * log itself is never printed.
+ */
+async function migrateExit(
+  input: MigrateExitInput,
+): Promise<number | undefined> {
+  const { dokploy, deploymentId } = input;
+  try {
+    const log = await dokploy.query(
+      `deployment.readLogs?deploymentId=${encodeURIComponent(deploymentId)}`,
+    );
+    const code = MIGRATE_EXIT.exec(String(log))?.[1];
+    return code === undefined ? undefined : Number(code);
+  } catch (error) {
+    console.error(`The deployment's log: ${(error as Error).message}`);
+    return undefined;
+  }
+}
+
+interface PutBackInput {
+  dokploy: Dokploy;
+  composeId: string;
+  origin: string;
+  previous: PreviousVersion;
+}
+
+async function putBack(input: PutBackInput): Promise<void> {
+  const { dokploy, composeId, origin, previous } = input;
+  const { env, composeFile, revision } = previous;
+  const { deploymentId, status } = await deployCompose({
+    dokploy,
+    composeId,
+    composeFile,
+    env,
+    title: `Church put back ${revision?.slice(0, 12) ?? 'the previous version'}`,
+    // Names the revision as every deployment does: the next failure and a
+    // rollback read it from here.
+    description: `${revision ? `revision ${revision}` : 'previous version'} put back after a failed migration`,
+  });
+  if (status !== 'done') {
+    throw new DeployFailure(
+      `Dokploy deployment ${deploymentId} ended ${status}.`,
+    );
+  }
+  if (revision) await awaitHealth({ origin, revision });
+}
+
+interface FailedDeploymentInput {
+  dokploy: Dokploy;
+  composeId: string;
+  origin: string;
+  ended: DokployDeployment;
+  previous: PreviousVersion | undefined;
+}
+
+/**
+ * Compose replaced the previous containers before migrate ran, so a failed
+ * migration leaves the site down. Puts the previous version back when it is
+ * certain that nothing was applied, and says what happened; always a failure.
+ */
+async function failedDeployment(
+  input: FailedDeploymentInput,
+): Promise<DeployFailure> {
+  const { dokploy, composeId, origin, ended, previous } = input;
+  const { deploymentId, status } = ended;
+  // Its errorMessage can quote the compose's secrets; the log is in Dokploy.
+  const outcome = `Dokploy deployment ${deploymentId} ended ${status}`;
+  const code = await migrateExit({ dokploy, deploymentId });
+  if (code === undefined) {
+    return new DeployFailure(
+      `${outcome}, and its log does not tell whether a migration failed or was applied. ` +
+        `Nothing was put back and the site may be down. Check it now, and see ${FAILED_MIGRATION_DOC}.`,
+    );
+  }
+  if (code !== NOTHING_APPLIED) {
+    return new DeployFailure(
+      `${outcome}: migrate failed (exit ${code}) without certainty that nothing was applied. ` +
+        `Nothing was put back and the site is down. See ${FAILED_MIGRATION_DOC}.`,
+    );
+  }
+  const failed = `${outcome}: the migration failed and nothing was applied`;
+  if (!previous) {
+    return new DeployFailure(
+      `${failed}. There is no previous version to put back, so the site is down. See ${FAILED_MIGRATION_DOC}.`,
+    );
+  }
+  const { serverImage, webImage, revision } = previous;
+  console.error(`${failed}; putting the previous version back…`);
+  try {
+    await putBack({ dokploy, composeId, origin, previous });
+  } catch (error) {
+    return new DeployFailure(
+      `${failed}. Putting the previous version back failed too: ${(error as Error).message} ` +
+        `The site is down. In Dokploy, set SERVER_IMAGE=${serverImage} and WEB_IMAGE=${webImage} and deploy there. See ${FAILED_MIGRATION_DOC}.`,
+    );
+  }
+  return new DeployFailure(
+    `${failed}. The previous version${revision ? ` (${revision})` : ''} was put back and is running again. ` +
+      `Fix the cause, which is in migrate's log in Loki, and deploy again. See ${FAILED_MIGRATION_DOC}.`,
   );
 }
 
@@ -943,7 +1101,7 @@ async function rollout(command: RolloutCommand): Promise<void> {
       `Dokploy deployment ${running.deploymentId} of ${environment} is still running; refusing to overlap its migrations. Wait for it to finish.`,
     );
   }
-  const previous = new Set(before.map(({ deploymentId }) => deploymentId));
+  const previous = previousVersion({ compose, latest: before[0] });
 
   const release = command.candidate
     ? await withdrawEvidence({ github, tag: command.candidate.tag })
@@ -951,24 +1109,32 @@ async function rollout(command: RolloutCommand): Promise<void> {
 
   await backUp(environment);
 
-  const nextEnv = withImages({ env, serverImage, webImage });
-  await dokploy.mutate('compose.update', {
+  const ended = await deployCompose({
+    dokploy,
     composeId,
     composeFile,
-    env: nextEnv,
-  });
-  await dokploy.mutate('compose.deploy', {
-    composeId,
+    env: withImages({ env, serverImage, webImage }),
     title: `Church ${command.rollback ? 'rollback ' : ''}${revision.slice(0, 12)}`,
     description: `${command.rollback ? 'rollback to ' : ''}revision ${revision}`,
   });
-  console.log(`Dokploy accepted ${revision}; waiting for it to finish…`);
-  const deploymentId = await awaitDokploy({
-    dokploy,
-    composeId,
-    revision,
-    previous,
-  });
+  const { deploymentId, status } = ended;
+  if (status !== 'done') {
+    // A rollback puts nothing back: its images can predate migrate's code.
+    if (command.rollback) {
+      throw new DeployFailure(
+        `Dokploy deployment ${deploymentId} ended ${status}. ` +
+          'If its migration failed, the site is down: the previous containers were already replaced. ' +
+          `See its Dokploy log for the reason and ${FAILED_MIGRATION_DOC}, for the way back.`,
+      );
+    }
+    throw await failedDeployment({
+      dokploy,
+      composeId,
+      origin,
+      ended,
+      previous,
+    });
+  }
   console.log(`✔ Dokploy deployment ${deploymentId} finished.`);
   await awaitHealth({ origin, revision });
   console.log(`✔ ${environment} serves ${revision} with a reachable database.`);

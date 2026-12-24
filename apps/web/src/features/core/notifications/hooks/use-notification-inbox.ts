@@ -69,7 +69,8 @@ function mergeKept({ items, kept }: MergeKeptInput) {
   const missing = kept.filter(({ id }) => !listed.has(id));
   return missing.length === 0
     ? items
-    : [...items, ...missing].sort((left, right) =>
+    : // list-order: puts back rows the server no longer lists, in its own order
+      [...items, ...missing].sort((left, right) =>
         newestFirst({ left, right }),
       );
 }
@@ -235,11 +236,10 @@ export function useNotificationInbox({ filters }: UseNotificationInboxInput) {
     );
   };
 
-  // The bell's and Home's unread rows and the dashboard follow the server;
+  // The bell's and Home's unread rows follow the server;
   // the inbox's other filtered views refetch when next shown.
   const refreshAfterRead = () =>
     Promise.all([
-      queryClient.invalidateQueries({ queryKey: ['volunteer-dashboard'] }),
       scope
         ? queryClient.invalidateQueries({
             queryKey: notificationQueryKey(scope),

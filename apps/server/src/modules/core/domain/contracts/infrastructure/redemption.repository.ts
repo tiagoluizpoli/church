@@ -63,6 +63,7 @@ export type DeclineChurchInvitationResult =
   | 'unavailable';
 
 export interface RecordChurchInvitationAcceptanceInput {
+  churchId: ChurchId;
   churchInvitationId: ChurchInvitationId;
   userId: UserId;
   acceptedAt: Date;
@@ -108,10 +109,10 @@ export interface RedemptionRepository {
     input: DeclineChurchInvitationInput,
   ): Promise<DeclineChurchInvitationResult>;
   /**
-   * Records the acceptance of a Church Invitation Better Auth just accepted,
-   * the step every acceptance path shares: who and when, keeping any earlier
-   * stamp, and the grant of the Access Role it offered. The Church's first
-   * admin becomes its Owner.
+   * Records the acceptance of a Church Invitation the caller locked, the step
+   * every acceptance path shares: accepted, unless Better Auth just wrote that,
+   * who and when, keeping any earlier stamp, and the grant of the Access Role
+   * it offered. The Church's first admin becomes its Owner.
    */
   recordChurchInvitationAcceptance(
     input: RecordChurchInvitationAcceptanceInput,

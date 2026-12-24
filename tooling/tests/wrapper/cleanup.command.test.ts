@@ -568,7 +568,8 @@ describe('wrapper:cleanup', () => {
         '',
       ].join('\n'),
     );
-    expect(calls('bun')).toEqual([local, server]);
+    // Machines are asked in parallel, so either may be logged first.
+    expect(calls('bun').sort()).toEqual([local, server].sort());
     expect(heads()).toEqual(['develop-modules', 'feat/901-merged']);
     expect(
       git({ args: ['worktree', 'list', '--porcelain'] })
@@ -603,7 +604,7 @@ describe('wrapper:cleanup', () => {
         '',
       ].join('\n'),
     );
-    expect(calls('bun')).toEqual([local, shared]);
+    expect(calls('bun').sort()).toEqual([local, shared].sort());
   });
 
   it('deletes a throwaway branch whose pull request is closed and keeps the rest', () => {

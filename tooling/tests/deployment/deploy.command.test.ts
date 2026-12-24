@@ -31,6 +31,9 @@ const WEB_IMAGE = `ghcr.io/church/church-web@sha256:${'2'.repeat(64)}`;
 const SECRET = 'super-secret-database-password';
 const S3_SECRET = 'synthetic-s3-secret-value';
 const S3_FLAGS = `--s3-access-key-id synthetic-key --s3-secret-access-key ${S3_SECRET}`;
+const OLD_SERVER_IMAGE = `ghcr.io/church/church-server@sha256:${'3'.repeat(64)}`;
+const OLD_WEB_IMAGE = `ghcr.io/church/church-web@sha256:${'4'.repeat(64)}`;
+const OLD_COMPOSE_FILE = 'services: { old: {} }\n';
 const COMPOSE_ID = 'compose-dev';
 const CANDIDATE = 'v1.2.0-rc.1';
 const CONTENT = 'c'.repeat(64);
@@ -70,11 +73,15 @@ interface State {
   upload: () => Response;
   branchHead: string;
   checkRuns: () => CheckRun[];
-  compose: { sourceType: string; env: string };
+  compose: { sourceType: string; env: string; composeFile?: string };
   manualBackup: () => Response;
   deployments: Deployment[];
-  // Status reported for the deployment `compose.deploy` creates, per poll.
-  deploymentStatus: () => { status: string; errorMessage: string | null };
+  // Status reported for a deployment `compose.deploy` created, per poll.
+  deploymentStatus: (description: string) => {
+    status: string;
+    errorMessage: string | null;
+  };
+  deploymentLog: () => Response;
   revisionTxt: () => Response;
   health: () => Response;
   releases: ListedRelease[];
@@ -141,6 +148,10 @@ function backupConfiguration() {
   };
 }
 
+function isCreated({ deploymentId }: Deployment): boolean {
+  return deploymentId.startsWith('new-deployment');
+}
+
 function handle(url: URL, body: string): Response {
   const { pathname } = url;
   if (pathname === '/repos/church/app/branches/develop') {
@@ -190,11 +201,19 @@ function handle(url: URL, body: string): Response {
   if (pathname === '/api/backup.manualBackupPostgres')
     return state.manualBackup();
   if (pathname === '/api/compose.one') return Response.json(state.compose);
-  if (pathname === '/api/compose.update') return Response.json(true);
+  if (pathname === '/api/compose.update') {
+    const { env, composeFile } = JSON.parse(body);
+    Object.assign(state.compose, { env, composeFile });
+    return Response.json(true);
+  }
+  if (pathname === '/api/deployment.readLogs') return state.deploymentLog();
   if (pathname === '/api/compose.deploy') {
     const { description } = JSON.parse(body) as { description: string };
+    const created = state.deployments.filter(isCreated).length;
     state.deployments.unshift({
-      deploymentId: 'new-deployment',
+      deploymentId: created
+        ? `new-deployment-${created + 1}`
+        : 'new-deployment',
       description,
       status: 'running',
       errorMessage: null,
@@ -204,8 +223,11 @@ function handle(url: URL, body: string): Response {
   if (pathname === '/api/deployment.allByCompose') {
     return Response.json(
       state.deployments.map((deployment) =>
-        deployment.deploymentId === 'new-deployment'
-          ? { ...deployment, ...state.deploymentStatus() }
+        isCreated(deployment)
+          ? {
+              ...deployment,
+              ...state.deploymentStatus(deployment.description ?? ''),
+            }
           : deployment,
       ),
     );
@@ -241,6 +263,7 @@ beforeEach(() => {
       },
     ],
     deploymentStatus: () => ({ status: 'done', errorMessage: null }),
+    deploymentLog: () => Response.json(''),
     revisionTxt: () => new Response(`${REVISION}\n`),
     health: () =>
       Response.json({ status: 'ok', database: 'ok', revision: REVISION }),
@@ -794,11 +817,7 @@ describe('deploy rollout', () => {
 
     expect(result.exitCode).toBe(1);
     expect(result.output).toContain('new-deployment ended error');
-    expect(result.output).toContain('Dokploy log');
-    expect(result.output).toContain(
-      'If its migration failed, the site is down',
-    );
-    expect(result.output).not.toContain('previous application running');
+    expect(result.output).toContain('the site may be down');
     expect(result.output).not.toContain(SECRET);
     expect(result.output).not.toContain(S3_SECRET);
     expect(requests.map((r) => r.path)).not.toContain('/api/health');
@@ -855,6 +874,178 @@ describe('deploy rollout', () => {
     expect(recordedRollouts()).toEqual([]);
     expect(result.summary).toBe('');
     expect(result.githubOutput).toBe('');
+  });
+});
+
+describe('deploy rollout whose migration fails', () => {
+  /** The log Docker Compose leaves in Dokploy when migrate exits with `code`. */
+  const migrateExited = (code: number) => () =>
+    Response.json(
+      ` Container church-migrate-1 Waiting \nDATABASE_URL=${SECRET}\nservice "migrate" didn't complete successfully: exit ${code}\nError: ❌ Docker command failed\n`,
+    );
+
+  const updates = () =>
+    requests
+      .filter((r) => r.path === '/api/compose.update')
+      .map((r) => JSON.parse(r.body));
+
+  const descriptions = () =>
+    requests
+      .filter((r) => r.path === '/api/compose.deploy')
+      .map((r) => JSON.parse(r.body).description);
+
+  // The environment runs OLD_REVISION, and only a put back succeeds.
+  function useFailingMigration(
+    environment = 'development',
+    env = composeEnv(environment),
+  ): void {
+    state.environment = environment;
+    state.compose.env = `${env.replace('SERVER_IMAGE=old-server\n', '')}SERVER_IMAGE=${OLD_SERVER_IMAGE}\nWEB_IMAGE=${OLD_WEB_IMAGE}\n`;
+    state.compose.composeFile = OLD_COMPOSE_FILE;
+    state.deploymentStatus = (description) => ({
+      status: description.includes('put back') ? 'done' : 'error',
+      errorMessage: null,
+    });
+    state.deploymentLog = migrateExited(3);
+    state.revisionTxt = () => new Response(`${OLD_REVISION}\n`);
+    state.health = () =>
+      Response.json({ status: 'ok', database: 'ok', revision: OLD_REVISION });
+  }
+
+  it.each([
+    ['development', () => useFailingMigration(), () => rolloutArgs()],
+    [
+      'modules',
+      () =>
+        useFailingMigration(
+          'modules',
+          composeEnv('development', 'church_modules'),
+        ),
+      () => rolloutArgs({ environment: 'modules' }),
+    ],
+    ['staging', () => useFailingMigration('staging'), () => stagingArgs()],
+    [
+      'production',
+      () => {
+        useProduction();
+        useFailingMigration('production');
+      },
+      () => promoteArgs(),
+    ],
+  ])('puts the previous version of %s back and still fails', async (_, prepare, args) => {
+    prepare();
+    const { env } = state.compose;
+
+    const result = await runDeploy(args());
+
+    expect(result.exitCode).toBe(1);
+    expect(updates()).toHaveLength(2);
+    expect(updates()[1]).toMatchObject({ env, composeFile: OLD_COMPOSE_FILE });
+    expect(descriptions()[1]).toContain(`revision ${OLD_REVISION}`);
+    expect(result.output).toContain(
+      'the migration failed and nothing was applied',
+    );
+    expect(result.output).toContain(
+      `The previous version (${OLD_REVISION}) was put back and is running again`,
+    );
+    expect(result.output).not.toContain(SECRET);
+    expect(recordedRollouts()).toEqual([]);
+    expect(result.summary).toBe('');
+  });
+
+  it('puts it back again after a second failure', async () => {
+    useFailingMigration();
+
+    await runDeploy(rolloutArgs());
+    const result = await runDeploy(rolloutArgs());
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('was put back and is running again');
+    expect(updates()).toHaveLength(4);
+    expect(updates()[3]).toEqual(updates()[1]);
+    expect(descriptions()[3]).toEqual(descriptions()[1]);
+  });
+
+  it.each([
+    1, 137,
+  ])('puts nothing back when migrate exits %i, which proves nothing', async (code) => {
+    useFailingMigration();
+    state.deploymentLog = migrateExited(code);
+
+    const result = await runDeploy(rolloutArgs());
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain(`migrate failed (exit ${code})`);
+    expect(result.output).toContain('the site is down');
+    expect(updates()).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      'names no failure of migrate, as when the server fails after the migrations were applied',
+      () => Response.json('dependency failed to start: server is unhealthy'),
+    ],
+    [
+      'cannot be read',
+      () => Response.json({ message: SECRET }, { status: 403 }),
+    ],
+  ])('puts nothing back and says it cannot tell when the log %s', async (_, log) => {
+    useFailingMigration();
+    state.deploymentLog = log;
+
+    const result = await runDeploy(rolloutArgs());
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('its log does not tell');
+    expect(result.output).toContain('the site may be down');
+    expect(result.output).toContain('docs/operations/deployments.md');
+    expect(result.output).not.toContain(SECRET);
+    expect(updates()).toHaveLength(1);
+  });
+
+  it.each([
+    [
+      'the first deployment ever',
+      () => {
+        state.compose.env = composeEnv('development').replace(
+          'SERVER_IMAGE=old-server\n',
+          '',
+        );
+        state.deployments = [];
+      },
+    ],
+    [
+      'a deployment after one that never finished',
+      () => {
+        Object.assign(state.deployments[0] ?? {}, { status: 'error' });
+      },
+    ],
+  ])('has nothing to put back on %s', async (_, prepare) => {
+    useFailingMigration();
+    prepare();
+
+    const result = await runDeploy(rolloutArgs());
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('There is no previous version to put back');
+    expect(result.output).toContain('the site is down');
+    expect(updates()).toHaveLength(1);
+  });
+
+  it('says the site is down and what to do when putting back fails too', async () => {
+    useFailingMigration();
+    state.deploymentStatus = () => ({ status: 'error', errorMessage: SECRET });
+
+    const result = await runDeploy(rolloutArgs());
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain(
+      'Putting the previous version back failed too: Dokploy deployment new-deployment-2 ended error',
+    );
+    expect(result.output).toContain('The site is down.');
+    expect(result.output).toContain(`SERVER_IMAGE=${OLD_SERVER_IMAGE}`);
+    expect(result.output).toContain(`WEB_IMAGE=${OLD_WEB_IMAGE}`);
+    expect(result.output).not.toContain(SECRET);
   });
 });
 
@@ -1351,6 +1542,23 @@ describe('deploy rollback to a verified image set', () => {
     expect(result.exitCode).toBe(1);
     expect(result.output).toContain('still running');
     expect(downstreamCalls()).toEqual([]);
+  });
+
+  it('puts nothing back when its migrate fails', async () => {
+    state.compose.env += `WEB_IMAGE=${WEB_IMAGE}\n`;
+    state.deploymentStatus = () => ({ status: 'error', errorMessage: null });
+    state.deploymentLog = () =>
+      Response.json('service "migrate" didn\'t complete successfully: exit 3');
+
+    const result = await runDeploy(rollbackArgs());
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain(
+      'If its migration failed, the site is down',
+    );
+    expect(
+      downstreamCalls().filter((path) => path === '/api/compose.deploy'),
+    ).toHaveLength(1);
   });
 
   it('fails while the newer application keeps serving its revision', async () => {

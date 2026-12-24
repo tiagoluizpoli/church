@@ -114,10 +114,11 @@ under Bun.
 
 ## Topology
 
-- `migrate` runs the read-only migration preflights, then `drizzle-kit
-  migrate` once, and exits. `server` starts only
-  after it succeeds. Compose has replaced the previous containers by then, so
-  a failed migration leaves the site down
+- `migrate` runs the read-only migration preflights, then the pending
+  migrations once, and exits. `server` starts only
+  after it succeeds. Compose has replaced the previous containers by then. When
+  a migration fails and it is certain that nothing was applied, the rollout
+  puts the previous version back; otherwise the site stays down
   ([what to do](../docs/operations/deployments.md#after-a-failed-migration)).
 - `server` is not routed publicly. Its healthcheck calls `/api/health`.
 - `web` routes a slug-shaped single root segment that is not an app route
@@ -145,7 +146,8 @@ Startup never seeds, provisions a Church or creates users. It keeps all data.
 Migrations only change the schema. A migration with its own preflight, such as
 `0028` in `docs/agents/backend.md`, has it run by `migrate` while that
 migration is pending (`packages/db/src/deployment-preflight.ts`). A failed
-preflight stops the deployment before any migration runs, with the site down.
+preflight stops the deployment before any migration runs, and the rollout puts
+the previous version back.
 While the Access Roles migrations run, nothing of the previous version may run;
 a deployment takes care of that
 ([deployments](../docs/operations/deployments.md#the-access-roles-migrations-0104-to-0108)).

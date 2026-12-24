@@ -53,7 +53,7 @@ describe('useActiveChurchTabSync', () => {
   });
 
   it('clears cache, navigates per route policy, and dismisses the block on continue', async () => {
-    mockHref = '/app/cycles?view=board';
+    mockHref = '/app/schedules?view=board';
     const queryClient = new QueryClient();
     queryClient.setQueryData(['cycles'], { church: 'church-a' });
     const { result } = renderTabSync(queryClient);

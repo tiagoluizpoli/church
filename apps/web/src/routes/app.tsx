@@ -25,7 +25,7 @@ export const Route = createFileRoute('/app')({
 // Here, not on the Active Church layout: the bell also shows on invitation pages,
 // and every signed-in page leaves when another tab signs out.
 function AppLayout() {
-  useSignedOutTabSync();
+  if (useSignedOutTabSync()) return null;
   return (
     <NotificationCatalogProvider catalog={notificationCatalog}>
       <Outlet />

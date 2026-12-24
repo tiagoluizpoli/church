@@ -497,6 +497,7 @@ export class DbVolunteerManager implements IVolunteerManager {
         this.shiftRepo.listRequirementsByParticipations({
           churchId,
           participationIds,
+          order: 'name',
         }),
         this.assignmentRepo.listByParticipations({
           churchId,

@@ -1130,7 +1130,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     expect(terms).toEqual([
       m.ministry_invitation_ministry_label(),
       m.ministry_invitation_accepted_joins_as(),
-      m.ministry_invitation_accepted_roles_label(),
+      m.ministry_invitation_roles_label(),
     ]);
     const values = screen
       .getAllByRole('definition')
@@ -1143,7 +1143,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     expect(
       within(
         screen.getByRole('list', {
-          name: m.ministry_invitation_accepted_roles_label(),
+          name: m.ministry_invitation_roles_label(),
         }),
       )
         .getAllByRole('listitem')
@@ -1197,12 +1197,12 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
 
     expect(
-      await screen.findByText(m.ministry_invitation_accepted_roles_label()),
+      await screen.findByText(m.ministry_invitation_roles_label()),
     ).toBeVisible();
     expect(screen.getByText(m.ministry_invitation_roles_none())).toBeVisible();
   });
 
-  it('shows an invitation accepted as leader without Roles on the schedule', async () => {
+  it('shows an invitation accepted as leader without Roles', async () => {
     getMinistryInvitationStatus.mockResolvedValue({
       ...ACCEPTED,
       ministryAccessLevel: 'leader',
@@ -1215,7 +1215,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
       await screen.findByText(m.ministry_invitation_accepted_leader()),
     ).toBeVisible();
     expect(
-      screen.queryByText(m.ministry_invitation_accepted_roles_label()),
+      screen.queryByText(m.ministry_invitation_roles_label()),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', {

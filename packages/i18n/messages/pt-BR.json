@@ -579,7 +579,6 @@
   "ministry_invitation_accepted_from": "Convite de {inviterName} para {ministryName}.",
   "ministry_invitation_accepted_joins_as": "Entra como",
   "ministry_invitation_accepted_leader": "Líder do ministério",
-  "ministry_invitation_accepted_roles_label": "Funções na escala",
   "ministry_invitation_accepted_continue": "Continuar",
   "ministry_invitation_joined_toast": "Você entrou em {ministryName}",
   "breadcrumb_church_invitation": "Convite para a igreja",

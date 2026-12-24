@@ -587,7 +587,9 @@ describe('repository list ordering', () => {
       // Same start; titles differ by capital, accent and space, which the
       // database's default collation orders apart from the screen's.
       for (const [n, title, end] of [
-        [9, 'Same', '02T16:00'],
+        // Ends later, so last, though its title and id come first.
+        [1, 'Aaa', '02T16:00'],
+        [9, 'Same', '02T15:00'],
         [6, 'Cultoa', '02T15:00'],
         [8, 'Same', '02T15:00'],
         [2, 'Culto', '02T15:00'],
@@ -624,6 +626,7 @@ describe('repository list ordering', () => {
         ['Same', uuid(7)],
         ['Same', uuid(8)],
         ['Same', uuid(9)],
+        ['Aaa', uuid(1)],
       ]);
     });
   });

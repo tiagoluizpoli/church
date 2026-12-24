@@ -357,20 +357,25 @@ describe('the order of a Ministry’s schedule', () => {
     expect(firstTwo).toEqual(namedAna.sort());
   });
 
-  it('keeps two orders on one screen: the rows’ own, and the filter’s by name', async () => {
+  it('lists the rows by Sector, then Role, each by name, as the filter does', async () => {
     const schedule = await seedSchedule();
-    const { scope, published, role } = schedule;
+    const { scope, published } = schedule;
     const { id: volunteerId } = await seedPerson({ ...scope, name: 'Ana' });
     // "_" sorts before a digit by name, and after it in the database's order.
-    for (const name of ['Kids_Baby', 'Kids1']) {
+    const roles = [];
+    for (const name of ['Kids1', 'Kids_Baby'])
+      roles.push(await seedRole({ ...scope, name }));
+    for (const name of ['Kids1', 'Kids_Baby']) {
       const { id: sectorId } = await buildSector({ db, ...scope, name });
-      await seedRequirement({
-        ...published,
-        churchId: scope.churchId,
-        roleId: role.id,
-        sectorId,
-        peopleNeeded: 1,
-      });
+      for (const { id: roleId } of roles) {
+        await seedRequirement({
+          ...published,
+          churchId: scope.churchId,
+          roleId,
+          sectorId,
+          peopleNeeded: 1,
+        });
+      }
     }
 
     const { events, options } = await ministryScheduleOf({
@@ -379,9 +384,13 @@ describe('the order of a Ministry’s schedule', () => {
     });
 
     const rows = events.flatMap((event) => event.rows);
-    expect(rows.map(({ sectorName }) => sectorName)).toEqual([
-      'Kids1',
-      'Kids_Baby',
+    expect(
+      rows.map(({ sectorName, roleName }) => `${sectorName}/${roleName}`),
+    ).toEqual([
+      'Kids_Baby/Kids_Baby',
+      'Kids_Baby/Kids1',
+      'Kids1/Kids_Baby',
+      'Kids1/Kids1',
     ]);
     expect(options.sectors.map(({ name }) => name)).toEqual([
       'Kids_Baby',

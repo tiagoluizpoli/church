@@ -325,7 +325,7 @@ function AcceptedInvitationReview({
         {isLeader ? null : (
           <div className="grid gap-1.5">
             <dt className="text-muted-foreground text-sm">
-              {m.ministry_invitation_accepted_roles_label()}
+              {m.ministry_invitation_roles_label()}
             </dt>
             <dd>
               {status.roleNames.length === 0 ? (
@@ -334,7 +334,7 @@ function AcceptedInvitationReview({
                 </span>
               ) : (
                 <ul
-                  aria-label={m.ministry_invitation_accepted_roles_label()}
+                  aria-label={m.ministry_invitation_roles_label()}
                   className="flex flex-wrap gap-2"
                 >
                   {status.roleNames.map((roleName) => (

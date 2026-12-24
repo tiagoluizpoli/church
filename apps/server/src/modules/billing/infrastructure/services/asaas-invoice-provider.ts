@@ -186,15 +186,23 @@ export class AsaasInvoiceProvider implements InvoiceProvider {
         message: `Invoice ${invoiceId} is ${found.state}: no cancel.`,
       });
     }
-    const notTaken = new InvoiceProviderError({
-      refusal: 'wrong-state',
-      message: `Asaas did not take the cancel of invoice ${invoiceId}.`,
-    });
-    const invoice = await refusable({
-      ask: () => this.client.cancelInvoice({ id: invoiceId }),
-      refusals: { [BAD_REQUEST]: notTaken, [NOT_FOUND]: unknown },
-    });
-    return invoiceOf({ invoice });
+    try {
+      const invoice = await refusable({
+        ask: () => this.client.cancelInvoice({ id: invoiceId }),
+        refusals: { [NOT_FOUND]: unknown },
+      });
+      return invoiceOf({ invoice });
+    } catch (error) {
+      const isBadRequest =
+        error instanceof AsaasRequestError && error.status === BAD_REQUEST;
+      if (!isBadRequest) throw error;
+    }
+    // Asaas won't cancel it, or it changed meanwhile: only a new read can say.
+    const reread = await this.read({ invoiceId });
+    if (!reread) throw unknown;
+    const { pdfUrl, ...invoice } = reread;
+    const isDenied = invoice.state === 'authorised';
+    return isDenied ? { ...invoice, state: 'cancel-denied' } : invoice;
   }
 
   /** The Bill's one customer, made or updated to this payer; answers its id. */

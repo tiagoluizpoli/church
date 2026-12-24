@@ -2,8 +2,15 @@ import { church, outboxMessage } from '@church/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { DrizzleServiceInvoiceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-service-invoice.repository';
+import { AsaasClient } from '@/modules/billing/infrastructure/services/asaas-client';
+import { AsaasInvoiceProvider } from '@/modules/billing/infrastructure/services/asaas-invoice-provider';
 import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { testDb as db } from '@/tests/integration/repositories/setup';
+import {
+  AsaasDocsServer,
+  DOCS_API_KEY,
+} from '@/tests/modules/billing/infrastructure/services/asaas-docs-server';
+import { invalidDataReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/errors.reply';
 import { setUpOperator } from '@/tests/test-support/bill-waiver';
 import {
   INVOICE_CHURCH,
@@ -45,6 +52,9 @@ const NONE_BY_ITSELF =
   'No new invoice comes by itself: issue-invoice makes one.';
 const ASKED_FOR =
   'Cancellation asked for. The job sends it within about 10 minutes; the city hall may deny it.';
+
+const DENIED =
+  'The city hall or Asaas denied its cancellation, so the invoice stays valid: take it to the accountant. Nothing changed.';
 
 const cancel = (
   target: string[] = MARCH,
@@ -158,13 +168,51 @@ describe('cancel-invoice on an authorised invoice', () => {
       },
     ]);
 
-    expect(await cancel()).toEqual(
-      refused(
-        'The city hall denied its cancellation, so the invoice stays valid: take it to the accountant. Nothing changed.',
-      ),
-    );
+    expect(await cancel()).toEqual(refused(DENIED));
     expect(await rows()).toEqual(before);
     expect(await invoiceActions()).toHaveLength(1);
+  });
+
+  it('Asaas answers 400: denied, asked no more, and one cancelled in its panel is still learnt', async () => {
+    const asaas = new AsaasDocsServer();
+    const adapter = new AsaasInvoiceProvider({
+      client: new AsaasClient({ apiKey: DOCS_API_KEY, http: asaas.http }),
+    });
+    steerable.steer('issue', (input) => adapter.issue(input));
+    steerable.steer('read', (input) => adapter.read(input));
+    steerable.steer('list', (input) => adapter.list(input));
+    steerable.steer('cancel', (input) => adapter.cancel(input));
+    await paidBill();
+    await issueAt('2027-03-05 12:10');
+    const invoiceId = (await rows())[0]?.providerInvoiceId ?? '';
+    asaas.invoices.move(invoiceId, 'AUTHORIZED');
+    await issueAt('2027-03-05 12:20');
+    at('2027-03-08 10:00');
+    await cancel();
+
+    asaas.failNext({
+      method: 'POST',
+      path: /\/cancel$/,
+      answer: invalidDataReply,
+    });
+    await issueAt('2027-03-08 10:10');
+    await issueAt('2027-03-08 10:20');
+    await checkAt('2027-03-10 03:00');
+    expect(steerable.inputsOf('cancel')).toEqual([{ invoiceId }]);
+    expect(await rows()).toMatchObject([
+      {
+        state: 'authorised',
+        cancelRequestedAt: REQUESTED_AT,
+        cancelDeniedAt: new Date('2027-03-08T13:10:00Z'),
+      },
+    ]);
+    const { printed } = await invoiceOperator({ argv: ['billing-status'] });
+    expect(printed.join('\n')).toContain('2027-03 invoice cancellation denied');
+    expect(await cancel()).toEqual(refused(DENIED));
+
+    asaas.invoices.move(invoiceId, 'CANCELED');
+    await checkAt('2027-03-11 03:00');
+    expect(await states()).toEqual(['cancelled']);
   });
 
   it('without --confirm: a preview, and nothing written', async () => {

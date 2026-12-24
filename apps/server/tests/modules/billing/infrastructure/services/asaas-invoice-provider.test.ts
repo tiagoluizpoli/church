@@ -593,19 +593,45 @@ describe('AsaasInvoiceProvider', () => {
       expect(requestsTo('POST', /\/cancel$/)).toEqual([]);
     });
 
-    it('Asaas does not take is a wrong state', async () => {
+    it('Asaas answers with 400 is denied while the invoice is still authorised', async () => {
       const issued = await authorised();
       server.failNext({
         method: 'POST',
         path: /\/cancel$/,
         answer: invalidDataReply,
       });
-      expect(await refusalOf(provider.cancel(issued))).toBe('wrong-state');
+      expect(await provider.cancel(issued)).toEqual({
+        ...issued,
+        state: 'cancel-denied',
+      });
+    });
+
+    it.each([
+      ['PROCESSING_CANCELLATION', 'cancelling'],
+      ['CANCELED', 'cancelled'],
+      ['CANCELLATION_DENIED', 'cancel-denied'],
+    ])('Asaas answers with 400 as it becomes %s is %s', async (status, state) => {
+      const issued = await authorised();
+      // It moves between our read and our request, so Asaas answers 400.
+      const moving = new AsaasInvoiceProvider({
+        client: new AsaasClient({
+          apiKey: DOCS_API_KEY,
+          http: async (request) => {
+            if (request.url.endsWith('/cancel')) {
+              server.invoices.move(issued.invoiceId, status);
+            }
+            return await server.http(request);
+          },
+        }),
+      });
+      expect(await moving.cancel(issued)).toEqual({ ...issued, state });
     });
 
     it.each([
       ['a bad key', unauthorizedReply],
+      ['a missing permission', forbiddenReply],
       ['a rate limit', rateLimitReply],
+      ["Asaas's own failure", serverErrorReply],
       ['a timeout', 'timeout' as const],
     ])('fails on %s, refusing nothing', async (_, answer) => {
       const issued = await authorised();
@@ -633,7 +659,7 @@ describe('AsaasInvoiceProvider', () => {
     server.invoices.move(issued.invoiceId, 'AUTHORIZED', TEXT);
     said.push(await byReference());
     server.failNext({ method: 'POST', path: /\/cancel$/, answer: refused });
-    said.push(await thrownBy(provider.cancel(issued)));
+    said.push(await provider.cancel(issued));
     said.push(await provider.cancel(issued));
 
     const told = said

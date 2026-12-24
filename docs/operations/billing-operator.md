@@ -143,9 +143,9 @@ operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> |
   | | `… live invoice: sent.` | The city hasn't answered yet |
   | | `… live invoice: authorised.` | Valid |
   | | `Invoice: refused.` and `A new invoice will be asked for.` | Refused |
-  | `cancel-invoice` | `Its cancellation was already asked for on <day>.` | Not cancelled yet: the job asks within 10 minutes, then the city decides |
+  | `cancel-invoice` | `Its cancellation was already asked for on <day>.` | Not cancelled yet: the job asks within 10 minutes, then the city or Asaas decides |
   | | `The Bill's invoice is cancelled; only an authorised one can be cancelled.` | Done |
-  | | `The city hall denied its cancellation, …` | Denied: it stays valid |
+  | | `The city hall or Asaas denied its cancellation, …` | Denied: it stays valid |
   | | `Invoice: authorised.` and `Its cancellation will be asked for.` | A valid invoice is still there: ask again, unless it is a new one you asked for since |
 
 - `--bill` is the only way to a deleted Church's Bill. `billing-status` prints
@@ -196,9 +196,12 @@ operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> |
   | Lost chargeback | Ask the accountant |
   | Partial refund, or a chargeback only requested | Leave the invoice |
 
-- **Cancellation denied:** the invoice stays valid and the case is the
-  accountant's. A second `cancel-invoice` is refused. The line stays in Review
-  for good, so an old one isn't new work.
+- **Cancellation denied, by the city or by Asaas:** the invoice stays valid and
+  the case is the accountant's. The reason stands in Asaas; the app doesn't store
+  it. A second `cancel-invoice` is refused, so if it can still be cancelled, do it
+  by hand in Asaas's panel: the daily check learns of it, for an invoice issued in
+  the last 180 days. While the app has it as valid the line stays in Review, so an
+  old one isn't new work.
 - **Changing the issuer in Asaas** wipes the account's login and service code
   ([Asaas's page](https://docs.asaas.com/reference/configurar-portal-emissor-de-notas-fiscais)).
   Set both again, the service code with the accountant's answer and the login as

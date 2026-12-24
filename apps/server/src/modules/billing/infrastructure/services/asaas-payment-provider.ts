@@ -3,9 +3,7 @@ import {
   addCalendarDays,
   type CalendarDay,
   compareCalendarDays,
-  isCalendarDay,
   now,
-  parseCalendarDay,
   today,
 } from '@lunalabs/time';
 import {
@@ -20,6 +18,7 @@ import type {
   AsaasPixAutomaticAuthorization,
   AsaasPixAutomaticInstruction,
 } from './asaas-client.types';
+import { findAsaasCustomers, switchOffAsaasNotices } from './asaas-customer';
 import type {
   AsaasAuthorizationInput,
   AsaasAuthorizationReplyInput,
@@ -27,7 +26,6 @@ import type {
   AsaasCursor,
   AsaasCursorInput,
   AsaasCustomerReferenceInput,
-  AsaasDateInput,
   AsaasFirstPaymentInput,
   AsaasInstructionInput,
   AsaasLiveInput,
@@ -39,6 +37,7 @@ import type {
   AsaasTokenInput,
 } from './asaas-payment-provider.types';
 import { AsaasRequestError } from './asaas-request-error';
+import { ASAAS_LARGEST_PAGE, asaasDayOf } from './asaas-values';
 import type {
   AuthorizationInput,
   CancelChargeResult,
@@ -84,9 +83,6 @@ export const ASAAS_MINIMUM_CHARGE_CENTS = 500;
  * QR code, which lasts 12 months after the due day (#1551, section 6).
  */
 export const ASAAS_BOLETO_VALIDITY_DAYS = 365;
-
-/** Asaas's largest page (https://docs.asaas.com/reference/listar-cobrancas). */
-const LARGEST_PAGE = 100;
 
 /**
  * How each Asaas charge status reads (https://docs.asaas.com/docs/webhook-para-cobrancas,
@@ -230,10 +226,10 @@ export class AsaasPaymentProvider implements PaymentProvider {
       await this.client.updateCustomer({ id: customer, body });
       reference = customer;
     }
-    for (const id of await this.enabledNoticeIds({ customer: reference })) {
-      await this.client.updateNotification({ id, body: { enabled: false } });
-    }
-    const stillOn = await this.enabledNoticeIds({ customer: reference });
+    const stillOn = await switchOffAsaasNotices({
+      client: this.client,
+      customer: reference,
+    });
     if (stillOn.length > 0) {
       throw new PaymentProviderError({
         refusal: 'notices-still-on',
@@ -300,11 +296,11 @@ export class AsaasPaymentProvider implements PaymentProvider {
   async findLiveCharge({
     reference,
   }: FindLiveChargeInput): Promise<ProviderCharge | null> {
-    for (let offset = 0; ; offset += LARGEST_PAGE) {
+    for (let offset = 0; ; offset += ASAAS_LARGEST_PAGE) {
       const page = await this.client.listPayments({
         externalReference: reference,
         offset,
-        limit: LARGEST_PAGE,
+        limit: ASAAS_LARGEST_PAGE,
       });
       const live = page.data
         .filter(({ deleted }) => deleted !== true)
@@ -400,9 +396,9 @@ export class AsaasPaymentProvider implements PaymentProvider {
     cursor,
     limit,
   }: FindChangedChargesInput): Promise<ChangedChargesPage> {
-    if (!Number.isInteger(limit) || limit < 1 || limit > LARGEST_PAGE) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > ASAAS_LARGEST_PAGE) {
       throw invalidRequest({
-        message: `A page holds 1 to ${LARGEST_PAGE} charges, not ${limit}.`,
+        message: `A page holds 1 to ${ASAAS_LARGEST_PAGE} charges, not ${limit}.`,
       });
     }
     if (statuses.length === 0 || statuses.includes('cancelled')) {
@@ -678,18 +674,10 @@ export class AsaasPaymentProvider implements PaymentProvider {
   async findChurchCustomers({
     churchId,
   }: FindChurchCustomersInput): Promise<ProviderCustomerReference[]> {
-    const found: ProviderCustomerReference[] = [];
-    for (let offset = 0; ; offset += LARGEST_PAGE) {
-      const page = await this.client.listCustomers({
-        externalReference: churchId,
-        offset,
-        limit: LARGEST_PAGE,
-      });
-      for (const { id, deleted } of page.data) {
-        if (deleted !== true) found.push(id);
-      }
-      if (!page.hasMore) return found;
-    }
+    return await findAsaasCustomers({
+      client: this.client,
+      externalReference: churchId,
+    });
   }
 
   private async requireCustomer({
@@ -712,34 +700,16 @@ export class AsaasPaymentProvider implements PaymentProvider {
     return charge;
   }
 
-  /** The notices of a customer still on, every page read. */
-  private async enabledNoticeIds({
-    customer,
-  }: AsaasCustomerReferenceInput): Promise<string[]> {
-    const enabled: string[] = [];
-    for (let offset = 0; ; offset += LARGEST_PAGE) {
-      const page = await this.client.listCustomerNotifications({
-        customer,
-        offset,
-        limit: LARGEST_PAGE,
-      });
-      for (const notice of page.data) {
-        if (notice.enabled && notice.deleted !== true) enabled.push(notice.id);
-      }
-      if (!page.hasMore) return enabled;
-    }
-  }
-
   /** The customer's authorization of `contractId` still created or active. */
   private async liveAuthorizationOf({
     customer,
     contractId,
   }: AsaasContractInput): Promise<AsaasPixAutomaticAuthorization | null> {
-    for (let offset = 0; ; offset += LARGEST_PAGE) {
+    for (let offset = 0; ; offset += ASAAS_LARGEST_PAGE) {
       const page = await this.client.listPixAutomaticAuthorizations({
         customerId: customer,
         offset,
-        limit: LARGEST_PAGE,
+        limit: ASAAS_LARGEST_PAGE,
       });
       const live = page.data.find(
         (authorization) =>
@@ -785,13 +755,13 @@ export class AsaasPaymentProvider implements PaymentProvider {
   }: AsaasFirstPaymentInput): Promise<ProviderCharge> {
     const tagged = await this.findLiveCharge({ reference });
     if (tagged) return tagged;
-    for (let offset = 0; ; offset += LARGEST_PAGE) {
+    for (let offset = 0; ; offset += ASAAS_LARGEST_PAGE) {
       const page = await this.client.listPayments({
         customer,
         billingType: 'PIX',
         status: 'PENDING',
         offset,
-        limit: LARGEST_PAGE,
+        limit: ASAAS_LARGEST_PAGE,
       });
       const untagged = page.data.find(
         (payment) =>
@@ -819,11 +789,11 @@ export class AsaasPaymentProvider implements PaymentProvider {
     chargeId,
   }: ChargeInput): Promise<AsaasPixAutomaticInstruction | null> {
     let latest: AsaasPixAutomaticInstruction | null = null;
-    for (let offset = 0; ; offset += LARGEST_PAGE) {
+    for (let offset = 0; ; offset += ASAAS_LARGEST_PAGE) {
       const page = await this.client.listPixAutomaticInstructions({
         paymentId: chargeId,
         offset,
-        limit: LARGEST_PAGE,
+        limit: ASAAS_LARGEST_PAGE,
       });
       for (const instruction of page.data) {
         if (
@@ -877,7 +847,7 @@ function instructionOf({
   return {
     status,
     attempt: instruction.retryAttempt ?? 0,
-    settlesOn: dayOf({ value: instruction.dueDate }),
+    settlesOn: asaasDayOf({ value: instruction.dueDate }),
   };
 }
 
@@ -905,7 +875,7 @@ function chargeOf({ payment }: AsaasPaymentInput): ProviderCharge {
     customer: payment.customer,
     reference: payment.externalReference ?? '',
     amountCents: Math.round(payment.value * 100),
-    dueDay: dayOf({ value: payment.dueDate }),
+    dueDay: asaasDayOf({ value: payment.dueDate }),
     state: stateOf({ payment }),
   };
 }
@@ -964,24 +934,16 @@ function paidOnOf({ payment }: AsaasPaymentInput): CalendarDay {
       `Asaas charge ${payment.id} is ${payment.status} with no payment day.`,
     );
   }
-  return dayOf({ value });
+  return asaasDayOf({ value });
 }
 
 function lastRefundDayOf({ refunds }: AsaasRefundsInput): CalendarDay | null {
   const days = refunds
     .map((refund) =>
-      dayOf({ value: refund.effectiveDate ?? refund.dateCreated }),
+      asaasDayOf({ value: refund.effectiveDate ?? refund.dateCreated }),
     )
     .sort();
   return days.at(-1) ?? null;
-}
-
-function dayOf({ value }: AsaasDateInput): CalendarDay {
-  const day = value.slice(0, 10);
-  if (!isCalendarDay({ value: day })) {
-    throw new Error(`Asaas wrote a day the adapter does not read: "${value}".`);
-  }
-  return parseCalendarDay({ value: day });
 }
 
 function walkOf({ statuses }: AsaasStatusesInput): string[] {

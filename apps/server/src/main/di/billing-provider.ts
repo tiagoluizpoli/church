@@ -10,6 +10,10 @@ import type { InvoiceProvider } from '@/modules/billing/domain/contracts/infrast
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { AsaasClient } from '@/modules/billing/infrastructure/services/asaas-client';
 import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
+import {
+  ASAAS_INVOICE_TIMEOUT_MS,
+  AsaasInvoiceProvider,
+} from '@/modules/billing/infrastructure/services/asaas-invoice-provider';
 import { AsaasPaymentProvider } from '@/modules/billing/infrastructure/services/asaas-payment-provider';
 import { DbFakeInvoiceProvider } from '@/modules/billing/infrastructure/services/fake-invoice-provider';
 import { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
@@ -98,13 +102,17 @@ export function buildFakeInvoiceProvider({
 }
 
 /**
- * The invoice seam for the same choice; null when billing is off, and for
- * Asaas until it has an adapter (#1959), so invoices are off there.
+ * The invoice seam for the same choice; null when billing is off. Its Asaas
+ * client is its own: an invoice request may take less time than a payment's.
  */
 export function buildInvoiceProvider({
   choice,
   database,
 }: BuildPaymentProviderInput): InvoiceProvider | null {
-  if (choice.provider !== 'fake') return null;
-  return buildFakeInvoiceProvider({ database });
+  if (choice.provider === 'off') return null;
+  if (choice.provider === 'fake') return buildFakeInvoiceProvider({ database });
+  const { apiKey } = choice;
+  return new AsaasInvoiceProvider({
+    client: new AsaasClient({ apiKey, timeoutMs: ASAAS_INVOICE_TIMEOUT_MS }),
+  });
 }

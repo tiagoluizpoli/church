@@ -5,6 +5,9 @@ import {
   asaasDeletedSchema,
   asaasErrorsSchema,
   asaasIdentificationFieldSchema,
+  asaasInvoiceListSchema,
+  asaasInvoiceSchema,
+  asaasInvoiceWithPdfSchema,
   asaasNotificationListSchema,
   asaasNotificationSchema,
   asaasPaymentListSchema,
@@ -21,6 +24,7 @@ import type {
   AsaasClientInput,
   AsaasConfirmedInput,
   AsaasCreateCustomerInput,
+  AsaasCreateInvoiceInput,
   AsaasCreatePaymentInput,
   AsaasCreatePixAutomaticAuthorizationInput,
   AsaasCreateWebhookInput,
@@ -29,7 +33,11 @@ import type {
   AsaasHttp,
   AsaasIdentificationField,
   AsaasIdInput,
+  AsaasInvoice,
+  AsaasInvoiceList,
+  AsaasInvoiceWithPdf,
   AsaasListCustomersInput,
+  AsaasListInvoicesInput,
   AsaasListNotificationsInput,
   AsaasListPaymentsInput,
   AsaasListPixAutomaticAuthorizationsInput,
@@ -366,6 +374,63 @@ export class AsaasClient implements AsaasApi {
       path: `/pix/automatic/paymentInstructions/${encodeURIComponent(id)}/retries`,
       body,
       schema: asaasPixAutomaticInstructionSchema,
+    });
+  }
+
+  /**
+   * https://docs.asaas.com/reference/agendar-nota-fiscal. No idempotency
+   * header here either: a retry looks the invoice up by its reference first.
+   */
+  async createInvoice({
+    body,
+  }: AsaasCreateInvoiceInput): Promise<AsaasInvoice> {
+    return await this.send({
+      method: 'POST',
+      path: '/invoices',
+      body,
+      schema: asaasInvoiceSchema,
+    });
+  }
+
+  /** https://docs.asaas.com/reference/recuperar-uma-nota-fiscal */
+  async getInvoice({ id }: AsaasIdInput): Promise<AsaasInvoiceWithPdf | null> {
+    return await this.read({
+      method: 'GET',
+      path: `/invoices/${encodeURIComponent(id)}`,
+      schema: asaasInvoiceWithPdfSchema,
+    });
+  }
+
+  /** https://docs.asaas.com/reference/listar-notas-fiscais */
+  async listInvoices({
+    externalReference,
+    effectiveSince,
+    offset,
+    limit,
+  }: AsaasListInvoicesInput): Promise<AsaasInvoiceList> {
+    return await this.send({
+      method: 'GET',
+      path: '/invoices',
+      query: {
+        externalReference,
+        'effectiveDate[Ge]': effectiveSince,
+        offset,
+        limit,
+      },
+      schema: asaasInvoiceListSchema,
+    });
+  }
+
+  /**
+   * https://docs.asaas.com/reference/cancelar-uma-nota-fiscal, with nothing in
+   * the body: `cancelOnlyOnAsaas` would leave the invoice valid for the city.
+   */
+  async cancelInvoice({ id }: AsaasIdInput): Promise<AsaasInvoice> {
+    return await this.send({
+      method: 'POST',
+      path: `/invoices/${encodeURIComponent(id)}/cancel`,
+      body: {},
+      schema: asaasInvoiceSchema,
     });
   }
 

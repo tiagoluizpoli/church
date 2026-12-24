@@ -184,22 +184,30 @@ integration tests.
 
 The version before 0135 doesn't know the two warnings' kinds: an inbox that
 holds one of them fails to list ("Unknown Notification kind"), and its outbox
-worker fails on a pending one. Before rolling back past 0135, delete those
-Notifications and their pending outbox rows:
+worker fails on a pending one. Before rolling back past 0135:
 
-```sql
-DELETE FROM notification
-WHERE kind IN ('module_data_deletion_soon', 'module_data_deletion_week');
-DELETE FROM outbox_message
-WHERE status IN ('pending', 'processing')
-  AND payload->>'kind' IN ('module_data_deletion_soon', 'module_data_deletion_week');
-```
+1. Set `module_retention_paused` to `true` with the SQL in
+   [the settings](#the-settings), so nothing new is queued.
+2. Clear the retention marks of every Module that is off, with the statement
+   of step 4 of [after a database restore](#after-a-database-restore). A
+   counted warning keeps its mark otherwise, and after deploying forward the
+   data could be deleted although its bell left the Owner's inbox.
+3. Delete the two kinds' Notifications and their pending outbox rows:
+
+   ```sql
+   DELETE FROM notification
+   WHERE kind IN ('module_data_deletion_soon', 'module_data_deletion_week');
+   DELETE FROM outbox_message
+   WHERE status IN ('pending', 'processing')
+     AND payload->>'kind' IN ('module_data_deletion_soon', 'module_data_deletion_week');
+   ```
+
+4. Roll back. After deploying forward again, set the pause back to what it
+   was: each Church then gets two new warnings and at least 30 days.
 
 The migration carries no marker for this: no warning can exist before a
-Module has been off for about 11 months. Deployed forward again, a warning
-whose rows were deleted stays queued and never counts, so nothing is deleted;
-send it again as in [a warning that failed for good](#a-warning-that-failed-for-good).
-Both statements are run as written in the retention integration tests.
+Module has been off for about 11 months. The statements of steps 2 and 3 are
+run as written in the retention integration tests.
 
 ## The deletion
 

@@ -878,7 +878,7 @@ describe('job modules.retain-off-data: under the locks', () => {
 });
 
 describe('the warnings (Testing 9)', () => {
-  it('the runbook SQL before rolling back past 0135 deletes their Notifications and pending rows', async () => {
+  it('the runbook SQL before rolling back past 0135 clears the marks and deletes their Notifications and pending rows', async () => {
     await offSince(midnight('2027-03-01'));
     await runAt(midnight('2028-01-31'));
     await runAt(midnight('2028-02-24'), { deliver: false });
@@ -893,7 +893,15 @@ describe('the warnings (Testing 9)', () => {
       return rows[0];
     };
     expect(await left()).toEqual({ bells: 2, pending: 2 });
+    expect((await marks())?.retentionFirstWarnedAt).not.toBeNull();
     // The runbook's statements, word for word.
+    await db.execute(
+      sql.raw(`UPDATE church_module
+SET retention_from = NULL, retention_deletion_on = NULL,
+  retention_first_queued_at = NULL, retention_last_queued_at = NULL,
+  retention_first_warned_at = NULL, retention_last_warned_at = NULL
+WHERE is_on = false;`),
+    );
     await db.execute(
       sql.raw(`DELETE FROM notification
 WHERE kind IN ('module_data_deletion_soon', 'module_data_deletion_week');`),
@@ -905,6 +913,15 @@ WHERE status IN ('pending', 'processing')
     );
 
     expect(await left()).toEqual({ bells: 0, pending: 0 });
+    expect(await marks()).toMatchObject({
+      isOn: false,
+      retentionFrom: null,
+      retentionDeletionOn: null,
+      retentionFirstQueuedAt: null,
+      retentionLastQueuedAt: null,
+      retentionFirstWarnedAt: null,
+      retentionLastWarnedAt: null,
+    });
   });
 
   it('bell and email to the Owner and Finance under Faturamento, never an Admin, once each', async () => {

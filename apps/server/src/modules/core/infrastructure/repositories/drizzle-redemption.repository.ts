@@ -375,6 +375,7 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
   }
 
   async recordChurchInvitationAcceptance({
+    churchId,
     churchInvitationId,
     userId,
     acceptedAt,
@@ -383,20 +384,18 @@ export class DrizzleRedemptionRepository implements RedemptionRepository {
     const db = getClient({ db: this.db, tx });
     const [accepted] = await db
       .update(churchInvitation)
-      .set({ acceptedAt, acceptedById: userId })
+      .set({ status: 'accepted', acceptedAt, acceptedById: userId })
       .where(
         and(
           eq(churchInvitation.id, churchInvitationId),
-          eq(churchInvitation.status, 'accepted'),
+          eq(churchInvitation.organizationId, churchId),
+          inArray(churchInvitation.status, ['pending', 'accepted']),
           isNull(churchInvitation.acceptedAt),
         ),
       )
-      .returning({
-        churchId: churchInvitation.organizationId,
-        offeredAccessRole: churchInvitation.offeredAccessRole,
-      });
+      .returning({ offeredAccessRole: churchInvitation.offeredAccessRole });
     if (accepted?.offeredAccessRole !== 'admin') return;
-    await grantChurchAdmin({ db, churchId: accepted.churchId, userId });
+    await grantChurchAdmin({ db, churchId, userId });
   }
 
   async recordChurchOnlyPartialAcceptance({

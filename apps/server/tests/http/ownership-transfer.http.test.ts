@@ -1401,6 +1401,7 @@ describe('races on one Church', () => {
     const accept = (beforeCommit = async () => {}) =>
       new DrizzleUnitOfWork({ db }).run(async (tx) => {
         await redemption.recordChurchInvitationAcceptance({
+          churchId: ChurchId.from(CHURCH),
           churchInvitationId: invitationId,
           userId: UserId.from('pat'),
           acceptedAt: toDate({ instant: after(DAY_MS) }),

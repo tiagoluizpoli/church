@@ -575,6 +575,7 @@ describe('queued in the same transaction as the change', () => {
       // Uncommitted, the grant is invisible to the job, which waits for it.
       await new DrizzleUnitOfWork({ db }).run(async (tx) => {
         await redemption.recordChurchInvitationAcceptance({
+          churchId: ChurchId.from(CHURCH),
           churchInvitationId: invitationId,
           userId: UserId.from('pat'),
           acceptedAt: toDate({ instant: after(DAY_MS) }),

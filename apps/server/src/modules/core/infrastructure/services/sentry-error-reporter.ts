@@ -34,6 +34,11 @@ export function initErrorReporting({
   return dsn;
 }
 
+/** Sends the reports still queued, for a process about to exit; at most `timeoutMs`. */
+export async function flushErrorReports(timeoutMs = 2000): Promise<void> {
+  await Sentry.flush(timeoutMs);
+}
+
 export class SentryErrorReporter implements ErrorReporter {
   report({
     error,

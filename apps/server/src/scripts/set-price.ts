@@ -14,6 +14,10 @@ export interface SetPriceInput {
   reais: string;
   /** A UTC instant, `yyyy-MM-ddTHH:mm:ssZ`. */
   effectiveFrom: string;
+  /** The Platform Operator's User, for the Operator Action. */
+  operatorId: string;
+  /** Already checked by the operator script. */
+  reason: string;
 }
 
 const WHOLE_NUMBER = /^\d+$/;
@@ -30,6 +34,8 @@ export async function setPrice({
   range,
   reais,
   effectiveFrom,
+  operatorId,
+  reason,
 }: SetPriceInput): Promise<number> {
   if (!SWITCHABLE_MODULES.includes(module)) {
     throw new Error(
@@ -65,5 +71,7 @@ export async function setPrice({
     priceReais,
     effectiveFrom: effective,
     announcedAt,
+    operatorId,
+    reason,
   });
 }

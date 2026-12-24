@@ -2,7 +2,7 @@ import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { expectAssignmentRequirementsToAgree } from './assignment-requirement-contract';
 import {
-  countAllRows,
+  expectPurgeToKeepOnlyOperatorActions,
   type GraphSnapshot,
   rowsMentioning,
   snapshotAllRows,
@@ -77,20 +77,19 @@ describe.each(RECIPE_NAMES)('journey recipe contract: %s', (recipeName) => {
     expect(await snapshotAllRows()).toEqual(first);
   });
 
-  it('purging its roots restores every table to the pre-load row count', async () => {
-    const baseline = await countAllRows();
-    await loadJourney({ recipeName, journeyKey: 'alpha' });
-    expect(await countAllRows()).not.toEqual(baseline);
-
-    const purgeOnly: E2eJourneyRecipe<null> = {
-      ...(await createRecipe({ recipeName, journeyKey: 'alpha' })),
-      async load() {
-        return null;
+  it('purging its roots leaves only the Operator Actions of its Churches', async () => {
+    await expectPurgeToKeepOnlyOperatorActions({
+      load: () => loadJourney({ recipeName, journeyKey: 'alpha' }),
+      purge: async () => {
+        const purgeOnly: E2eJourneyRecipe<null> = {
+          ...(await createRecipe({ recipeName, journeyKey: 'alpha' })),
+          async load() {
+            return null;
+          },
+        };
+        await runE2eJourneyRecipe({ db: testDb, recipe: purgeOnly });
       },
-    };
-    await runE2eJourneyRecipe({ db: testDb, recipe: purgeOnly });
-
-    expect(await countAllRows()).toEqual(baseline);
+    });
   });
 
   it('gives two keys disjoint graphs and reloading one leaves the other identical', async () => {

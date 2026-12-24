@@ -11,6 +11,10 @@ import type {
   StartModuleTrialInput,
   TrialNoticeState,
 } from '../../domain/contracts/infrastructure/module-trial.repository';
+import {
+  courtesyPeriodsColumn,
+  courtesyPeriodsFrom,
+} from './courtesy-periods.sql';
 import type { DrizzleModuleTrialRepositoryInput } from './drizzle-module-trial.repository.types';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
@@ -53,6 +57,7 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
         lastDay: moduleTrial.lastDay,
         chargeableFrom: moduleTrial.chargeableFrom,
         noticeDaysSent: moduleTrial.noticeDaysSent,
+        periods: courtesyPeriodsColumn(moduleTrial.churchId),
       })
       .from(moduleTrial)
       .innerJoin(church, eq(church.id, moduleTrial.churchId))
@@ -80,12 +85,15 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
       )
       .orderBy(asc(moduleTrial.churchId), asc(moduleTrial.module))
       .limit(limit);
-    return rows.map(({ churchId, lastDay, chargeableFrom, ...row }) => ({
-      ...row,
-      churchId: ChurchId.from(churchId),
-      lastDay: fromDateColumn({ date: lastDay }),
-      chargeableFrom: fromDateColumn({ date: chargeableFrom }),
-    }));
+    return rows.map(
+      ({ churchId, lastDay, chargeableFrom, periods, ...row }) => ({
+        ...row,
+        courtesyPeriods: courtesyPeriodsFrom(periods),
+        churchId: ChurchId.from(churchId),
+        lastDay: fromDateColumn({ date: lastDay }),
+        chargeableFrom: fromDateColumn({ date: chargeableFrom }),
+      }),
+    );
   }
 
   async markNoticeSent({
@@ -96,7 +104,7 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
   }: MarkTrialNoticeSentInput): Promise<boolean> {
     const client = getClient({ db: this.db, tx });
     // list-order: an EXISTS test, whose rows are never read.
-    const isOn = client
+    const isOnAndUnlocked = client
       .select({ one: sql`1` })
       .from(churchModule)
       .where(
@@ -104,6 +112,8 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
           eq(churchModule.churchId, churchId),
           eq(churchModule.module, module),
           eq(churchModule.isOn, true),
+          // Checked again here: a Lock committed after the list sends no notice (#1552).
+          isNull(churchModule.lockedSince),
         ),
       );
     // One statement: a second run waits for the first's row and then finds it sent.
@@ -117,7 +127,7 @@ export class DrizzleModuleTrialRepository implements ModuleTrialRepository {
           eq(moduleTrial.churchId, churchId),
           eq(moduleTrial.module, module),
           sql`not (${daysBefore}::smallint = any(${moduleTrial.noticeDaysSent}))`,
-          exists(isOn),
+          exists(isOnAndUnlocked),
         ),
       )
       .returning({ churchId: moduleTrial.churchId });

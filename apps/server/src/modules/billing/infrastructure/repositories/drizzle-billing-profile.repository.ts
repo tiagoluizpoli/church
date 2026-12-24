@@ -1,13 +1,21 @@
-import { billingProfile, identityAudit } from '@church/db';
+import { billingProfile, church, identityAudit } from '@church/db';
 import { fromDate, toDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import type {
   BillingProfileRepository,
+  BillingProfileWithCourtesy,
   FindBillingProfileInput,
   SaveBillingProfileInput,
   SavedBillingProfile,
 } from '../../domain/contracts/infrastructure/billing-profile.repository';
-import type { DrizzleBillingProfileRepositoryInput } from './drizzle-billing-profile.repository.types';
+import {
+  courtesyPeriodsColumn,
+  courtesyPeriodsFrom,
+} from './courtesy-periods.sql';
+import type {
+  BillingProfileRow,
+  DrizzleBillingProfileRepositoryInput,
+} from './drizzle-billing-profile.repository.types';
 import type {
   BillingAddress,
   BillingProfile,
@@ -33,26 +41,28 @@ export class DrizzleBillingProfileRepository
       .select()
       .from(billingProfile)
       .where(eq(billingProfile.churchId, churchId));
-    if (!row) return null;
-    const { legalName, document, email, street, number, complement } = row;
-    const { bairro: neighborhood, city, cep } = row;
+    return row ? savedProfileOf(row) : null;
+  }
+
+  async findWithCourtesy({
+    churchId,
+    tx,
+  }: FindBillingProfileInput): Promise<BillingProfileWithCourtesy> {
+    // list-order: one Church row and at most one Billing Profile (primary keys)
+    const [row] = await getClient({ db: this.db, tx })
+      .select({
+        timeZone: church.timezone,
+        periods: courtesyPeriodsColumn(church.id),
+        profile: billingProfile,
+      })
+      .from(church)
+      .leftJoin(billingProfile, eq(billingProfile.churchId, church.id))
+      .where(eq(church.id, churchId));
+    if (!row) throw new Error(`Church ${churchId} not found.`);
     return {
-      profile: {
-        legalName,
-        documentType: row.documentType as BillingProfile['documentType'],
-        document,
-        email,
-        address: {
-          street,
-          number,
-          complement,
-          bairro: neighborhood,
-          city,
-          uf: row.uf as BillingAddress['uf'],
-          cep,
-        },
-      },
-      savedAt: fromDate({ date: row.savedAt }),
+      saved: row.profile ? savedProfileOf(row.profile) : null,
+      timeZone: row.timeZone,
+      courtesyPeriods: courtesyPeriodsFrom(row.periods),
     };
   }
 
@@ -82,4 +92,28 @@ export class DrizzleBillingProfileRepository
       timestamp: savedAt,
     });
   }
+}
+
+/** A stored Billing Profile row as the domain reads it. */
+function savedProfileOf(row: BillingProfileRow): SavedBillingProfile {
+  const { legalName, document, email, street, number, complement } = row;
+  const { bairro: neighborhood, city, cep } = row;
+  return {
+    profile: {
+      legalName,
+      documentType: row.documentType as BillingProfile['documentType'],
+      document,
+      email,
+      address: {
+        street,
+        number,
+        complement,
+        bairro: neighborhood,
+        city,
+        uf: row.uf as BillingAddress['uf'],
+        cep,
+      },
+    },
+    savedAt: fromDate({ date: row.savedAt }),
+  };
 }

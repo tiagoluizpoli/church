@@ -11,6 +11,8 @@ export type AvailabilityStatus =
 export interface PoolVolunteer {
   volunteerId: string;
   volunteerName: string;
+  /** The Account photo's address; absent or null shows the initials. */
+  photoUrl?: string | null;
   status: AvailabilityStatus;
   conflictReason?: string;
   membership?: AssigneeMembership;

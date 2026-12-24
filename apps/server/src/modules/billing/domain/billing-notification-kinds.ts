@@ -254,6 +254,30 @@ export const billingUnlockedNotificationDataSchema = z.object({
   unlockedAt: instantSchema,
 });
 
+/** The Platform Operator waived a whole Bill (#1554); never the reason. */
+export const billWaivedNotificationDataSchema = z.object({
+  billId: z.uuid(),
+  month: calendarDaySchema,
+  amountCentavos: z.number().int().positive(),
+});
+
+/**
+ * A Courtesy ends in 30 days (spec #1554, section 5): its last day, the first
+ * Bill's day and what each paid Module on costs then, at the Church's Range.
+ */
+export const courtesyEndingNotificationDataSchema = z.object({
+  /** The Courtesy's last day, in the Church's days. */
+  until: calendarDaySchema,
+  /** The first Bill's day: the 1st of the month after `until`. */
+  firstBillOn: calendarDaySchema,
+  /** Each paid Module on, at the price in effect on `firstBillOn`; empty with none on. */
+  modules: z.array(
+    z.object({ module: z.string().min(1), priceReais: priceReaisSchema }),
+  ),
+  /** False adds "Adicione os dados de cobrança". */
+  hasBillingProfile: z.boolean(),
+});
+
 /**
  * An off Module's data is deleted on a day (spec #1555): 30 days before, then
  * 7. The Owner's stored bell counts the warning, so it carries the time off
@@ -318,6 +342,10 @@ export const billingNotificationKindDataSchemas = {
   billing_lock_applied: billingLockAppliedNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   billing_unlocked: billingUnlockedNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  courtesy_ending: courtesyEndingNotificationDataSchema,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_waived: billWaivedNotificationDataSchema,
 } as const;
 
 export type BillingNotificationKind =
@@ -375,6 +403,10 @@ export const billingNotificationKindCategories: InboxKindCategories<
   billing_lock_applied: 'billing',
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   billing_unlocked: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  courtesy_ending: 'billing',
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_waived: 'billing',
 };
 
 /** A billing notice names no Ministry, so no Ministry filter ever shows it. */
@@ -423,6 +455,10 @@ export const billingNotificationMinistryIdReaders: InboxMinistryIdReaders<
   billing_lock_applied: noMinistry,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   billing_unlocked: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  courtesy_ending: noMinistry,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_waived: noMinistry,
 };
 
 /**
@@ -540,6 +576,14 @@ export const billingNotificationRequestDataSchemas = {
     requiredChurchIdentitySchema.shape,
   ),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  courtesy_ending: courtesyEndingNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_waived: billWaivedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   billing_lock_applied_email:
     billingEmailOnlyDataSchemas.billing_lock_applied_email.extend(
       requiredChurchIdentitySchema.shape,
@@ -634,6 +678,14 @@ export const billingNotificationDeliveryFactsSchemas = {
     requiredChurchIdentitySchema.shape,
   ),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  courtesy_ending: courtesyEndingNotificationDataSchema.extend(
+    emailFactsSchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_waived: billWaivedNotificationDataSchema.extend(
+    requiredChurchIdentitySchema.shape,
+  ),
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   billing_lock_applied_email:
     billingEmailOnlyDataSchemas.billing_lock_applied_email.extend(
       emailFactsSchema.shape,
@@ -712,6 +764,12 @@ export type BillingLockAppliedDeliveryFacts =
 
 export type BillingUnlockedDeliveryFacts =
   BillingNotificationRequestDataOf<'billing_unlocked'>;
+
+export type CourtesyEndingDeliveryFacts = z.infer<
+  (typeof billingNotificationDeliveryFactsSchemas)['courtesy_ending']
+>;
+export type BillWaivedDeliveryFacts =
+  BillingNotificationRequestDataOf<'bill_waived'>;
 
 export type BillingLockAppliedEmailDeliveryFacts = z.infer<
   (typeof billingNotificationDeliveryFactsSchemas)['billing_lock_applied_email']

@@ -235,6 +235,14 @@ export interface AsaasReplyTextInput {
   text: string;
 }
 
+export interface AsaasConfirmedInput {
+  /** What Asaas answered: an id, and `deleted` for a removal. */
+  reply: { id: string; deleted?: boolean };
+  /** The id the request named. */
+  id: string;
+  path: string;
+}
+
 export interface AsaasRequestErrorInput {
   method: AsaasMethod;
   path: string;

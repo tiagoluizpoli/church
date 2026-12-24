@@ -9,6 +9,7 @@ export interface AddMinistryMemberDialogProps {
 
 export interface InitialsProps {
   name: string;
+  photoUrl: string | null;
 }
 
 export interface CandidateListProps {

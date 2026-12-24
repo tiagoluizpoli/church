@@ -187,6 +187,8 @@ export const WORKSPACES: Workspace[] = [
   { name: '@church/db', path: 'packages/db/' },
   { name: '@church/env', path: 'packages/env/' },
   { name: '@church/config', path: 'packages/config/' },
+  { name: '@church/app-config', path: 'packages/app-config/' },
+  { name: '@church/domain-rules', path: 'packages/domain-rules/' },
   { name: '@lunalabs/time', path: 'libs/time/' },
   { name: '@lunalabs/file-storage', path: 'libs/file-storage/' },
   { name: '@lunalabs/document-rendering', path: 'libs/document-rendering/' },
@@ -683,6 +685,8 @@ function getTestLayersForWorkspace({
     workspaceName === '@lunalabs/notifications' ||
     workspaceName === '@lunalabs/timed-work' ||
     workspaceName === '@lunalabs/permissions' ||
+    workspaceName === '@church/app-config' ||
+    workspaceName === '@church/domain-rules' ||
     workspaceName === '@church/web'
   ) {
     return ['test:unit'];

@@ -22,10 +22,13 @@ describe('createAuth', () => {
   // Allowlist (#1088): the app calls no organization route over HTTP, so all
   // 22 that Better Auth 1.7.7 registers are closed. A route an upgrade adds
   // closes by default and shows up here.
+  // `update-user` (#1773) too: the app never calls it, and it took any `name`
+  // or `image` from any signed-in User.
   it('closes every organization route the app does not call', () => {
     const built = createAuth({ database: createDb() });
     expect(built.options.disabledPaths).toEqual([
       '/sign-up/email',
+      '/update-user',
       '/organization/accept-invitation',
       '/organization/cancel-invitation',
       '/organization/check-slug',

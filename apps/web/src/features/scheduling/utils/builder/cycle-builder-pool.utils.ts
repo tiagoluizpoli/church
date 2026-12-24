@@ -46,6 +46,7 @@ export function pool({ data, shift, timeZone }: PoolInput): PoolVolunteer[] {
           result.set(volunteer.volunteerId, {
             volunteerId: volunteer.volunteerId,
             volunteerName: volunteer.volunteerName,
+            photoUrl: volunteer.photoUrl,
             status: overallStatus(answers),
             // In the Cycle's Role order (the server's, by name). Ids with no
             // matching role are dropped rather than shown raw: a uuid on the

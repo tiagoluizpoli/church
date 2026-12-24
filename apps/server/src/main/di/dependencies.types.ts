@@ -17,6 +17,7 @@ import type { BillNoticeRepository } from '@/modules/billing/domain/contracts/in
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
+import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { GraceRepository } from '@/modules/billing/domain/contracts/infrastructure/grace.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
@@ -28,6 +29,7 @@ import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contrac
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IAccountDeletionManager } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import type { IAccountDeletionShare } from '@/modules/core/domain/contracts/application/account-deletion-share';
+import type { IAccountPhotoManager } from '@/modules/core/domain/contracts/application/account-photo-manager';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IActiveChurchSelectionManager } from '@/modules/core/domain/contracts/application/active-church-selection-manager';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -61,6 +63,7 @@ import type { IUndoWindows } from '@/modules/core/domain/contracts/application/u
 import type { IVolunteerHomeManager } from '@/modules/core/domain/contracts/application/volunteer-home-manager';
 import type { IVolunteerTransferManager } from '@/modules/core/domain/contracts/application/volunteer-transfer-manager';
 import type { AccountDeletionRepository } from '@/modules/core/domain/contracts/infrastructure/account-deletion.repository';
+import type { AccountPhotoRepository } from '@/modules/core/domain/contracts/infrastructure/account-photo.repository';
 import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
 import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
 import type { AuthorityActorRepository } from '@/modules/core/domain/contracts/infrastructure/authority-actor.repository';
@@ -194,12 +197,14 @@ export interface CompositionRootDependencies {
   ministryMembershipRepository: MinistryMembershipRepository;
   membershipSchedulingRepository: MembershipSchedulingRepository;
   accountDeletionRepository: AccountDeletionRepository;
+  accountPhotoRepository: AccountPhotoRepository;
   namedMessageRepository: NamedMessageRepository;
   schedulingAccountDeletionRepository: SchedulingAccountDeletionRepository;
   schedulingRetentionRepository: SchedulingRetentionRepository;
   schedulingMinistryRepository: SchedulingMinistryRepository;
   priceTableRepository: PriceTableRepository;
   moduleTrialRepository: ModuleTrialRepository;
+  courtesyRepository: CourtesyRepository;
   billingAudienceRepository: BillingAudienceRepository;
   termsRepository: TermsRepository;
   memberCountRepository: MemberCountRepository;
@@ -257,6 +262,7 @@ export interface CompositionRootDependencies {
   accountDeletionManager: IAccountDeletionManager;
   /** Billing's step in a whole Church's deletion (#1545 W8), in its transaction. */
   churchDeletionBilling: IChurchDeletionBilling;
+  accountPhotoManager: IAccountPhotoManager;
   outboxDrainer: IOutboxDrainer;
   elapsedCycleResolver: IElapsedCycleResolver;
   /** The shared undo window (UI: Desfazer) every undoable action holds its

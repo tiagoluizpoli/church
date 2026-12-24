@@ -62,6 +62,7 @@ describe('a Church deleted whole (Q24)', () => {
         kind: 'ordinary',
         state: 'paid',
         createdAt: new Date('2027-04-01T03:05:00.000Z'),
+        stateReadAt: new Date('2027-04-01T03:05:00.000Z'),
       })
       .returning({ id: charge.id });
     if (!paidCharge) throw new Error('April’s charge was not stored');

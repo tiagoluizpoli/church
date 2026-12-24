@@ -137,3 +137,16 @@ describe('pool Role names', () => {
     expect(volunteer?.qualifiedRoleNames).toEqual(['Vocal', 'Áudio']);
   });
 });
+
+describe('pool photos', () => {
+  it('carries each Volunteer’s photo address onto the rail row', () => {
+    const shift = makeShift('shift-1', 'available');
+    const [ana] = shift.eligibleVolunteers;
+    if (!ana) throw new Error('fixture has no volunteer');
+    ana.photoUrl = 'https://storage.test/ana.webp';
+
+    const [row] = pool({ data: makeData([shift]), timeZone: 'UTC' });
+
+    expect(row?.photoUrl).toBe('https://storage.test/ana.webp');
+  });
+});

@@ -43,6 +43,8 @@ export const nextBillResponseSchema = z.object({
       unitPriceReais: z.number().int(),
       /** Rounded half-up to the centavo, line by line. */
       amountCentavos: z.number().int(),
+      /** O3: a locked Module's last day charged, the day before its Lock. */
+      throughDay: calendarDaySchema.optional(),
     }),
   ),
   /**
@@ -65,4 +67,9 @@ export const nextBillResponseSchema = z.object({
     ]),
   ),
   totalCentavos: z.number().int(),
+  /**
+   * `courtesy`: that month gets no Bill, because a Courtesy is in force at its
+   * first instant; no line, no note, nothing to pay. Left out for every other Bill.
+   */
+  noBillReason: z.enum(['courtesy']).optional(),
 });

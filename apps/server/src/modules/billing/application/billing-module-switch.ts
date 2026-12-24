@@ -1,4 +1,4 @@
-import type { Instant } from '@lunalabs/time';
+import { type Instant, now } from '@lunalabs/time';
 import {
   type BillingNotificationRequestSchemas,
   RETENTION_WARNING_KINDS,
@@ -12,11 +12,16 @@ import type {
 } from '../domain/contracts/application/billing-module-switch';
 import type { IBillingStanding } from '../domain/contracts/application/billing-standing';
 import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
+import type { CourtesyRepository } from '../domain/contracts/infrastructure/courtesy.repository';
 import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
 import type { BillingPermissionQuestion } from '../domain/permissions/billing-access';
+import {
+  courtesyInForceAt,
+  trialUsedByCourtesy,
+} from '../domain/services/courtesy/courtesy';
 import { memberCountMonthOf } from '../domain/services/pricing/member-count-month';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
@@ -57,6 +62,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   private readonly churchRepository: ChurchRepository;
   private readonly memberCountRepository: MemberCountRepository;
   private readonly moduleTrialRepository: ModuleTrialRepository;
+  private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly priceTableRepository: PriceTableRepository;
   private readonly termsRepository: TermsRepository;
   private readonly billingAudienceRepository: BillingAudienceRepository;
@@ -71,6 +77,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     churchRepository,
     memberCountRepository,
     moduleTrialRepository,
+    courtesyRepository,
     priceTableRepository,
     termsRepository,
     billingAudienceRepository,
@@ -84,6 +91,7 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     this.churchRepository = churchRepository;
     this.memberCountRepository = memberCountRepository;
     this.moduleTrialRepository = moduleTrialRepository;
+    this.courtesyRepository = courtesyRepository;
     this.priceTableRepository = priceTableRepository;
     this.termsRepository = termsRepository;
     this.billingAudienceRepository = billingAudienceRepository;
@@ -239,12 +247,16 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     modules,
     tx,
   }: FindTrialsInput): Promise<ModuleTrialView[]> {
-    const trials = await this.moduleTrialRepository.list({ churchId, tx });
+    const { timeZone, periods, trials } =
+      await this.courtesyRepository.findFacts({ churchId, tx });
+    // A Courtesy reads to Core as a neutral "free until" (spec #1554, section 8).
+    const courtesy = courtesyInForceAt({ periods, at: now(), timeZone });
+    const free = courtesy && { lastDay: courtesy.until };
     return modules.map((module) => {
       const trial = trials.find((row) => row.module === module);
-      if (!trial) return { module, trial: null, chargeableFrom: null };
+      if (!trial) return { module, trial: null, chargeableFrom: null, free };
       const { startedAt, lastDay, chargeableFrom } = trial;
-      return { module, trial: { startedAt, lastDay }, chargeableFrom };
+      return { module, trial: { startedAt, lastDay }, chargeableFrom, free };
     });
   }
 
@@ -258,16 +270,16 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     at,
     tx,
   }: ModuleSwitchBillingInput): Promise<void> {
-    const { timezone: timeZone } = await this.churchRepository.getById({
-      id: churchId,
-      tx,
-    });
     const repository = this.moduleTrialRepository;
-    const trials = await repository.list({ churchId, tx });
+    const { timeZone, periods, trials } =
+      await this.courtesyRepository.findFacts({ churchId, tx });
     const trial = trials.find((row) => row.module === module);
     if (!trial) {
       const { trialDays } = this;
-      const days = trialDaysOf({ startedAt: at, timeZone, trialDays });
+      // P2: first turned on during a Courtesy, the Trial is recorded as used.
+      const days = courtesyInForceAt({ periods, at, timeZone })
+        ? trialUsedByCourtesy({ at, timeZone })
+        : trialDaysOf({ startedAt: at, timeZone, trialDays });
       await repository.startIfAbsent({
         churchId,
         module,

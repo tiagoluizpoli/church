@@ -19,6 +19,7 @@ import {
   churchModule,
   churchSlugHistory,
   churchSocialLink,
+  courtesyPeriod,
   createChurch,
   cycle,
   debtReminder,
@@ -80,8 +81,14 @@ import {
   volunteer,
   volunteerTransfer,
 } from '@church/db';
+import { parseInstant } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
+import {
+  asTxContext,
+  DrizzleTransactionContext,
+} from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 
 /**
@@ -368,6 +375,12 @@ async function seedEveryTenantedTable(): Promise<void> {
     startedAt: new Date('2026-06-01T12:00:00Z'),
     lastDay: new Date('2026-06-30T00:00:00Z'),
     chargeableFrom: new Date('2026-07-01T00:00:00Z'),
+  });
+
+  await testDb.insert(courtesyPeriod).values({
+    churchId: IDS.church,
+    startedAt: new Date('2026-06-01T12:00:00Z'),
+    until: new Date('2026-08-31T00:00:00Z'),
   });
 
   await testDb.insert(memberCount).values({
@@ -709,6 +722,19 @@ async function seedEveryTenantedTable(): Promise<void> {
     correlationId: 'truncation-root-volunteer-transfer',
   });
 
+  // Append-only: only its repository writes the table, even here.
+  await testDb.transaction((tx) =>
+    new DrizzleOperatorActionRepository().record({
+      at: parseInstant({ value: '2026-06-07T09:00:00.000Z' }),
+      operatorId: IDS.user,
+      church: { id: IDS.church, name: 'Truncation Root Church' },
+      kind: 'church_provisioned',
+      reason: 'Truncation root fixture',
+      before: {},
+      after: { churchId: IDS.church },
+      tx: asTxContext(new DrizzleTransactionContext({ tx })),
+    }),
+  );
   await testDb.insert(bill).values({
     id: IDS.bill,
     churchId: IDS.church,
@@ -747,6 +773,7 @@ async function seedEveryTenantedTable(): Promise<void> {
     kind: 'ordinary',
     state: 'paid',
     createdAt: new Date('2026-06-01T03:05:00Z'),
+    stateReadAt: new Date('2026-06-01T03:05:00Z'),
   });
   await testDb.insert(paymentHistory).values({
     billId: IDS.bill,
@@ -773,8 +800,8 @@ async function seedEveryTenantedTable(): Promise<void> {
   // No foreign key: it outlives the Church whose customer it deletes.
   await testDb.insert(providerCleanUp).values({
     provider: 'fake',
-    kind: 'delete-customer',
-    reference: 'truncation-root-deleted-customer',
+    kind: 'delete-church-customers',
+    reference: 'truncation-root-deleted-church',
     requestedAt: new Date('2026-06-06T12:00:00Z'),
   });
   await testDb.insert(graceTimeline).values({

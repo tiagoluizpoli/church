@@ -85,6 +85,7 @@ const PRICED = {
   listPriceReais: 50,
   ...SEEDED_TRIAL,
   ...NO_DATA_RETENTION,
+  free: null,
 };
 const UNLOCKED = { locked: false, lockWaiting: false };
 const ON = {

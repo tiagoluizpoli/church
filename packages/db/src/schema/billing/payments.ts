@@ -92,15 +92,18 @@ export const paymentHint = pgTable(
 );
 
 export const PROVIDER_CLEAN_UP_KINDS = [
-  'delete-customer',
+  'delete-church-customers',
   'cancel-authorization',
+  'cancel-charge',
 ] as const;
 
 /**
- * A call owed to the provider after a Church was deleted whole (#1545 W8):
- * `billing.clean-provider` makes it after the commit and removes the row:
- * delete a customer, or cancel a Pix Automático authorization (spec #1551
- * section 8). It holds only the provider's reference.
+ * A call owed to the provider: `billing.clean-provider` makes it and removes
+ * the row. After a Church was deleted whole (#1545 W8), delete its customers,
+ * found by our reference for them, the Church's id, or cancel its Pix
+ * Automático authorization (spec #1551 section 8). Or cancel a charge no Bill
+ * keeps, or one beside the payment that settled its Bill. It holds only the
+ * provider's reference, or the deleted Church's id, which is no person's data.
  */
 export const providerCleanUp = pgTable(
   'provider_clean_up',
@@ -126,7 +129,7 @@ export const providerCleanUp = pgTable(
     ),
     check(
       'provider_clean_up_kind_check',
-      sql`${table.kind} in ('delete-customer', 'cancel-authorization')`,
+      sql`${table.kind} in ('delete-church-customers', 'cancel-authorization', 'cancel-charge')`,
     ),
   ],
 );

@@ -6,6 +6,7 @@ import {
   type BillingUnlockedDeliveryFacts,
   type BillOverdueDeliveryFacts,
   type BillReopenedDeliveryFacts,
+  type BillWaivedDeliveryFacts,
   billIssuedNotificationDataSchema,
   billingLockAppliedNotificationDataSchema,
   billingNotificationDeliveryFactsSchemas,
@@ -13,6 +14,9 @@ import {
   billingUnlockedNotificationDataSchema,
   billOverdueNotificationDataSchema,
   billReopenedNotificationDataSchema,
+  billWaivedNotificationDataSchema,
+  type CourtesyEndingDeliveryFacts,
+  courtesyEndingNotificationDataSchema,
   type DebtStillOwedDeliveryFacts,
   debtStillOwedNotificationDataSchema,
   type MemberRangeApproachingDeliveryFacts,
@@ -51,12 +55,15 @@ import type {
   ChurchNameOfInput,
   IBillingNotificationKinds,
   RetentionWarningKindInput,
+  ToWhoSeesBillsInput,
   TransactionalEmail,
   TransactionalEmailOfInput,
 } from '../domain/contracts/application/billing-notification-kinds';
 import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
+import type { BillingPermissionQuestion } from '../domain/permissions/billing-access';
 import { withQueuedIdentity } from '@/modules/core/application/queued-church-identity';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
   EmailMessageHandler,
@@ -77,8 +84,10 @@ const BILLING_PATH = '/app/billing';
 
 /**
  * Billing's notification kinds (spec #1550, section 8, and #1551, section 9),
- * and its Transactional emails to the Billing Profile's email. None answers "is this
- * still wanted?": every billing kind is sent whatever a Module's state. The
+ * and its Transactional emails to the Billing Profile's email. Every billing kind
+ * is sent whatever a Module's state; those queued for the Owner and Finance
+ * answer "is this still wanted?" with whether the person may still see the
+ * bills (section 9), so a former Finance holder is told nothing. The
  * Module and Terms kinds link nowhere: Finance can't open Módulos. The money
  * kinds open Faturamento, which the Owner and Finance can.
  */
@@ -96,6 +105,10 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
   /** Faturamento, where the Owner and Finance pay: their money emails' button. */
   private readonly billingUrl: string;
   private readonly defaultLocale: BillingNotificationKindsDependencies['defaultLocale'];
+  private readonly authorityManager: Pick<
+    IAuthorityManager<BillingPermissionQuestion>,
+    'decidePermission'
+  >;
 
   constructor({
     churchRepository,
@@ -104,12 +117,14 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
     emailPreparer,
     defaultLocale,
     webBaseUrl,
+    authorityManager,
   }: BillingNotificationKindsDependencies) {
     this.churchRepository = churchRepository;
     this.billingAudienceRepository = billingAudienceRepository;
     this.retentionMarks = retentionMarks;
     this.emailPreparer = emailPreparer;
     this.defaultLocale = defaultLocale;
+    this.authorityManager = authorityManager;
     this.billingUrl = webLink({ baseUrl: webBaseUrl, path: BILLING_PATH });
   }
 
@@ -168,6 +183,37 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       inbox: ({ data }) => ({
         kind: 'module_turned_off',
         data: moduleTurnedOffNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const courtesyEnding: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'courtesy_ending'>,
+      CourtesyEndingDeliveryFacts
+    > = {
+      kind: 'courtesy_ending',
+      dataSchema: billingNotificationRequestDataSchemas.courtesy_ending,
+      factsSchema: billingNotificationDeliveryFactsSchemas.courtesy_ending,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.courtesy-ending',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        until: data.until,
+        firstBillOn: data.firstBillOn,
+        modules: data.modules,
+        hasBillingProfile: data.hasBillingProfile,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'courtesy_ending',
+        data: courtesyEndingNotificationDataSchema.parse(data),
       }),
     };
 
@@ -634,6 +680,22 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
+    // Bell only, no email: the Waiver is no money event (#1554 section 5).
+    const waived: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'bill_waived'>,
+      BillWaivedDeliveryFacts
+    > = {
+      kind: 'bill_waived',
+      dataSchema: billingNotificationRequestDataSchemas.bill_waived,
+      factsSchema: billingNotificationDeliveryFactsSchemas.bill_waived,
+      loadFacts: async ({ data }) => ({ status: 'loaded', facts: data }),
+      inbox: ({ data }) => ({
+        kind: 'bill_waived',
+        data: billWaivedNotificationDataSchema.parse(data),
+      }),
+    };
+
     // The Owner and Finance's email beside the automatic turn-off's bell.
     const turnedOffAutomaticallyEmail: NotificationKindHandler<
       ChurchRecipient,
@@ -665,13 +727,14 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
-    return [
+    // Not asked: the Module and Lock bells also reach managers, the Terms and
+    // method-on-file kinds go to the Owner alone.
+    const toWhoSeesBills = [
       trialEnding,
-      moduleTurnedOff,
+      courtesyEnding,
       rangeApproaching,
       rangeCrossed,
       priceChange,
-      termsVersion,
       this.retentionWarningKind({ warning: 'first' }),
       this.retentionWarningKind({ warning: 'last' }),
       billIssued,
@@ -679,15 +742,39 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       paymentAttemptFailed,
       pixAutomaticUnavailable,
       paymentMethodStopped,
-      paymentMethodOnFile,
       billOverdue,
       billReopened,
       debtStillOwed,
-      lockApplied,
       lockAppliedEmail,
-      unlocked,
+      waived,
       turnedOffAutomaticallyEmail,
+    ].map((handler) => this.toWhoSeesBills({ handler }));
+    return [
+      ...toWhoSeesBills,
+      moduleTurnedOff,
+      termsVersion,
+      paymentMethodOnFile,
+      lockApplied,
+      unlocked,
     ];
+  }
+
+  /** Delivered only while the recipient may see the Church's bills. */
+  private toWhoSeesBills({
+    handler,
+  }: ToWhoSeesBillsInput): NotificationKindHandler<ChurchRecipient> {
+    return {
+      ...handler,
+      isStillWanted: async ({ to }) => {
+        const { churchId, userId } = to;
+        const { allowed } = await this.authorityManager.decidePermission({
+          churchId,
+          userId,
+          question: { permission: 'billing:bills.view', record: { churchId } },
+        });
+        return allowed;
+      },
+    };
   }
 
   emailMessageKinds(): EmailMessageHandler<OutboxMessage>[] {

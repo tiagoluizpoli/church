@@ -60,6 +60,7 @@ import type {
   EnsureCustomerInput,
   EnsuredCustomer,
   FindChangedChargesInput,
+  FindChurchCustomersInput,
   ParsedWebhook,
   ParseWebhookInput,
   PaymentInstructions,
@@ -67,6 +68,7 @@ import type {
   ProviderAuthorization,
   ProviderCharge,
   ProviderChargeState,
+  ProviderCustomerReference,
   ProviderInstruction,
   RequestRetryInput,
 } from '../../domain/contracts/infrastructure/payment-provider';
@@ -97,6 +99,9 @@ const MAX_PAGE_SIZE = 100;
 /** A 1×1 transparent PNG: the fake has no real Pix QR code. */
 const FAKE_QR_PNG_BASE64 =
   'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==';
+
+/** Every charge's card page: under .invalid (RFC 6761), so it never resolves. */
+const FAKE_CARD_PAGE_BASE_URL = 'https://payments.fake.invalid/charges/';
 
 const UUID = z.uuid();
 
@@ -402,7 +407,7 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
             pdfUrl: null,
             validUntil: fromDateColumn({ date: row.boletoValidUntil }),
           },
-      cardPageUrl: null,
+      cardPageUrl: `${FAKE_CARD_PAGE_BASE_URL}${row.id}`,
     };
   }
 
@@ -505,6 +510,22 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
       .where(eq(fakeProviderCustomer.id, customer));
   }
 
+  async findChurchCustomers({
+    churchId,
+  }: FindChurchCustomersInput): Promise<ProviderCustomerReference[]> {
+    const rows = await this.db
+      .select({ id: fakeProviderCustomer.id })
+      .from(fakeProviderCustomer)
+      .where(
+        and(
+          eq(fakeProviderCustomer.churchId, churchId),
+          isNull(fakeProviderCustomer.deletedAt),
+        ),
+      )
+      .orderBy(asc(fakeProviderCustomer.id));
+    return rows.map(({ id }) => id);
+  }
+
   /** Authentic when the event id is one the fake emitted; headers carry nothing. */
   async parseWebhook({ body }: ParseWebhookInput): Promise<ParsedWebhook> {
     const parsed = WEBHOOK_BODY.safeParse(body);
@@ -571,6 +592,18 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
       });
     }
     return event;
+  }
+
+  async clearCancelledBoleto({
+    chargeId,
+    paidOn: day = providerToday(),
+  }: ConfirmChargeInput): Promise<FakePaymentEvent> {
+    return await this.transition({
+      chargeId,
+      from: ['cancelled'],
+      set: { status: 'paid', paidOn: toDateColumn({ day }) },
+      type: 'confirmed',
+    });
   }
 
   async decline({ chargeId }: ChargeInput): Promise<FakePaymentEvent> {

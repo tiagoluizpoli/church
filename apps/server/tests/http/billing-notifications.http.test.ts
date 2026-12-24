@@ -30,6 +30,7 @@ import { BillingModuleSwitch } from '@/modules/billing/application/billing-modul
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
@@ -185,6 +186,7 @@ function buildTrialJob() {
     db,
   });
   const moduleTrialRepository = new DrizzleModuleTrialRepository({ db });
+  const courtesyRepository = new DrizzleCourtesyRepository({ db });
   const termsRepository = new DrizzleTermsRepository({ db });
   const priceTableRepository = new DrizzlePriceTableRepository({ db });
   return new NotifyTrialEndingJob({
@@ -198,6 +200,7 @@ function buildTrialJob() {
       churchRepository: new DrizzleChurchRepository({ db }),
       memberCountRepository: new DrizzleMemberCountRepository({ db }),
       moduleTrialRepository,
+      courtesyRepository,
       priceTableRepository,
       termsRepository,
       billingAudienceRepository,

@@ -53,6 +53,11 @@ export const appConfigSchema = z.object({
     windowMs: positiveInt,
     maxRequests: positiveInt,
   }),
+  /** Account photo uploads, per signed-in account; removing is never limited (#1773). */
+  accountPhotoUploadRateLimit: z.object({
+    windowMs: positiveInt,
+    maxRequests: positiveInt,
+  }),
   /** Sign-in-free Public Church Profile reads, per client IP. */
   publicProfileRateLimit: z.object({
     windowMs: positiveInt,
@@ -132,6 +137,8 @@ export const appConfigSchema = z.object({
     trialNoticeDays: z.array(positiveInt),
     /** How often the `billing.notify-trial-ending` timed job looks for a notice due. */
     trialNoticeIntervalMs: positiveInt,
+    /** How often the `billing.notify-courtesy-ending` timed job looks for a Courtesy's ending notice due. */
+    courtesyNoticeIntervalMs: positiveInt,
     /** How often the `billing.count-members` timed job counts the Churches' members. */
     memberCountIntervalMs: positiveInt,
     /** The share of a Member Range's upper boundary whose reach sends the approaching notice. */
@@ -146,7 +153,11 @@ export const appConfigSchema = z.object({
     reconcileIntervalMs: positiveInt,
     /** How far back reconciliation lists refunded and charged-back charges, in days. */
     reconcileReversalDays: positiveInt,
-    /** How often the `billing.clean-provider` timed job removes a deleted Church's customers. */
+    /**
+     * How often the `billing.clean-provider` timed job makes the provider calls
+     * owed: a deleted Church's customers and authorization, and the charges
+     * no Bill keeps.
+     */
     cleanProviderIntervalMs: positiveInt,
     /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
     notifyBillsIssuedIntervalMs: positiveInt,
@@ -286,6 +297,7 @@ export const appConfig = appConfigSchema.parse({
     perIp: { windowMs: MINUTE_MS, maxRequests: 1_000 },
   },
   volunteerTransferRateLimit: { windowMs: MINUTE_MS, maxRequests: 30 },
+  accountPhotoUploadRateLimit: { windowMs: HOUR_MS, maxRequests: 10 },
   publicProfileRateLimit: { windowMs: MINUTE_MS, maxRequests: 60 },
   errorReportTunnel: {
     path: '/api/error-reports',
@@ -322,6 +334,7 @@ export const appConfig = appConfigSchema.parse({
     trialDays: 30,
     trialNoticeDays: [7, 1],
     trialNoticeIntervalMs: HOUR_MS,
+    courtesyNoticeIntervalMs: HOUR_MS,
     memberCountIntervalMs: 6 * HOUR_MS,
     rangeApproachingRatio: 0.9,
     issueBillsIntervalMs: 15 * MINUTE_MS,

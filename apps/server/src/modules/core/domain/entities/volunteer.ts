@@ -21,6 +21,11 @@ export interface VolunteerProps {
   successorVolunteerId?: VolunteerId;
   /** Denormalized display name, populated when the user table is joined. */
   name?: string;
+  /**
+   * The User's `image` as stored, never sent as it is: see `accountPhotoUrl`.
+   * Only the reads that show a photo select it.
+   */
+  photoKey?: string;
 }
 
 export interface VolunteerInput {
@@ -74,6 +79,10 @@ export class Volunteer extends Entity<VolunteerProps, VolunteerId> {
 
   get name(): string | undefined {
     return this._props.name;
+  }
+
+  get photoKey(): string | undefined {
+    return this._props.photoKey;
   }
 
   public activate(): void {

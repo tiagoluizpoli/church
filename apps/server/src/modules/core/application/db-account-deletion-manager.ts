@@ -1,6 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import type { ObjectStorage } from '@lunalabs/file-storage';
 import { fromDate, nowAsDate } from '@lunalabs/time';
+import { accountPhotoPrefix } from '../domain/account-photo';
 import type { ChurchId } from '../domain/branded-ids/church-id';
 import { churchLogoPrefix } from '../domain/church-logo';
 import type {
@@ -13,6 +14,7 @@ import type {
   DbAccountDeletionManagerDependencies,
   DeleteAccountInput,
   DeleteAccountOutcome,
+  DeleteUnderInput,
   DescribeAccountDeletionInput,
   IAccountDeletionManager,
   NamedAccountDeletionRefusal,
@@ -20,6 +22,7 @@ import type {
   OperatorAccountDeletionPreview,
   OperatorDeleteAccountInput,
   OperatorDeleteAccountOutcome,
+  RemoveAccountPhotosInput,
   RemoveChurchFilesInput,
 } from '../domain/contracts/application/account-deletion-manager';
 import type {
@@ -186,6 +189,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       by: 'person',
       deletedChurchIds: [],
     });
+    await this.removeAccountPhotos({ userId });
     return { kind: 'deleted' };
   }
 
@@ -215,10 +219,12 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       userId,
       deletedChurchIds: outcome.deletedChurchIds,
     });
+    const photoRemovalFailed = await this.removeAccountPhotos({ userId });
     return {
       kind: 'deleted',
       deletedChurchIds: outcome.deletedChurchIds,
       logoRemovalFailures,
+      photoRemovalFailed,
     };
   }
 
@@ -382,10 +388,7 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
     const failures: ChurchId[] = [];
     for (const churchId of deletedChurchIds) {
       try {
-        const prefix = churchLogoPrefix({ churchId });
-        for (const key of await this.objectStorage.list({ prefix })) {
-          await this.objectStorage.delete({ key });
-        }
+        await this.deleteUnder({ prefix: churchLogoPrefix({ churchId }) });
       } catch (error) {
         failures.push(churchId);
         this.deletionLog.recordLogoRemovalFailure({
@@ -396,5 +399,36 @@ export class DbAccountDeletionManager implements IAccountDeletionManager {
       }
     }
     return failures;
+  }
+
+  /**
+   * After the commit, as the logo files: every file under the person's own
+   * prefix, an upload's that lost the race included. A failure is reported
+   * and the deletion stands; answers whether one happened.
+   */
+  private async removeAccountPhotos({
+    userId,
+  }: RemoveAccountPhotosInput): Promise<boolean> {
+    try {
+      await this.deleteUnder({ prefix: accountPhotoPrefix({ userId }) });
+      return false;
+    } catch (error) {
+      this.deletionLog.recordPhotoRemovalFailure({
+        userId,
+        errorName: error instanceof Error ? error.name : 'Error',
+      });
+      return true;
+    }
+  }
+
+  /** Every file under the prefix, going on past one that fails; then throws the first failure. */
+  private async deleteUnder({ prefix }: DeleteUnderInput): Promise<void> {
+    const failures: unknown[] = [];
+    for (const key of await this.objectStorage.list({ prefix })) {
+      await this.objectStorage
+        .delete({ key })
+        .catch((error: unknown) => failures.push(error));
+    }
+    if (failures.length > 0) throw failures[0];
   }
 }

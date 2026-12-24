@@ -1,4 +1,4 @@
--- rollback-compatible: it adds the Billing and fake-provider tables only, with an identity audit action value and an outbox kind, which the previous application neither reads nor writes.
+-- rollback-incompatible: it adds Billing, whose rows the previous application cannot handle: it cannot read the billing.transactional outbox kind, and it would delete a Church whole without queuing the clean-up of its customer and Pix Automático authorization at the payment provider, leaving the payer's name and document there.
 ALTER TYPE "public"."identity_audit_action" ADD VALUE 'billing_profile_saved';--> statement-breakpoint
 ALTER TYPE "public"."outbox_message_kind" ADD VALUE 'billing.transactional';--> statement-breakpoint
 CREATE TABLE "billing_profile" (
@@ -94,6 +94,7 @@ CREATE TABLE "charge" (
 	"state" text NOT NULL,
 	"created_at" timestamp with time zone NOT NULL,
 	"cancelled_at" timestamp with time zone,
+	"state_read_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "charge_reference_unique" UNIQUE("provider","reference"),
 	CONSTRAINT "charge_provider_check" CHECK ("charge"."provider" in ('fake', 'asaas')),
 	CONSTRAINT "charge_kind_check" CHECK ("charge"."kind" in ('ordinary', 'pix-automatic')),
@@ -202,7 +203,7 @@ CREATE TABLE "provider_clean_up" (
 	"requested_at" timestamp with time zone NOT NULL,
 	CONSTRAINT "provider_clean_up_unique" UNIQUE("provider","kind","reference"),
 	CONSTRAINT "provider_clean_up_provider_check" CHECK ("provider_clean_up"."provider" in ('fake', 'asaas')),
-	CONSTRAINT "provider_clean_up_kind_check" CHECK ("provider_clean_up"."kind" in ('delete-customer', 'cancel-authorization'))
+	CONSTRAINT "provider_clean_up_kind_check" CHECK ("provider_clean_up"."kind" in ('delete-church-customers', 'cancel-authorization', 'cancel-charge'))
 );
 --> statement-breakpoint
 CREATE TABLE "provider_customer" (

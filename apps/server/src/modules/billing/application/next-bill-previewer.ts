@@ -12,14 +12,23 @@ import type {
   PreviewNextBillOutcome,
 } from '../domain/contracts/application/next-bill-previewer';
 import type { BillRepository } from '../domain/contracts/infrastructure/bill.repository';
-import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
+import type { CourtesyRepository } from '../domain/contracts/infrastructure/courtesy.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import {
   BILL_MONTH_TAG,
   BillPriceMissingError,
 } from '../domain/errors/bill-price-missing-error';
-import { lockedFromOf, nextBillOf } from '../domain/services/bill/next-bill';
+import {
+  lockedFromOf,
+  nextBillOf,
+  noBillOf,
+} from '../domain/services/bill/next-bill';
 import type { NextBillModule } from '../domain/services/bill/next-bill.types';
+import {
+  courtesyInForceAt,
+  getsBill,
+  trialUsedByCourtesy,
+} from '../domain/services/courtesy/courtesy';
 import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
 import {
   chargeableFromOnTurnOn,
@@ -38,7 +47,7 @@ import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/err
 export class NextBillPreviewer implements INextBillPreviewer {
   private readonly churchRepository: ChurchRepository;
   private readonly churchModuleRepository: ChurchModuleRepository;
-  private readonly moduleTrialRepository: ModuleTrialRepository;
+  private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly priceTableRepository: PriceTableRepository;
   private readonly billRepository: Pick<BillRepository, 'findBilledMonth'>;
   private readonly moduleSwitchBilling: IModuleSwitchBilling;
@@ -49,7 +58,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
   constructor({
     churchRepository,
     churchModuleRepository,
-    moduleTrialRepository,
+    courtesyRepository,
     priceTableRepository,
     billRepository,
     moduleSwitchBilling,
@@ -59,7 +68,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
   }: NextBillPreviewerDependencies) {
     this.churchRepository = churchRepository;
     this.churchModuleRepository = churchModuleRepository;
-    this.moduleTrialRepository = moduleTrialRepository;
+    this.courtesyRepository = courtesyRepository;
     this.priceTableRepository = priceTableRepository;
     this.billRepository = billRepository;
     this.moduleSwitchBilling = moduleSwitchBilling;
@@ -81,14 +90,21 @@ export class NextBillPreviewer implements INextBillPreviewer {
       id: churchId,
     });
     const stored = await this.churchModuleRepository.list({ churchId });
-    const trials = await this.moduleTrialRepository.list({ churchId });
+    const { periods, trials } = await this.courtesyRepository.findFacts({
+      churchId,
+    });
     const { memberCount } = await this.moduleSwitchBilling.findListPrices({
       churchId,
       modules: [],
       at,
     });
-    const prices = await this.priceTableRepository.listPrices({ modules });
     const thisMonth = firstOfMonth({ day: today({ instant: at, timeZone }) });
+    const issuedOn = addCalendarMonths({ day: thisMonth, months: 1 });
+    // The one question: a month a Courtesy leaves without a Bill needs no price.
+    if (!getsBill({ periods, month: issuedOn, timeZone })) {
+      return { kind: 'no-bill', bill: noBillOf({ issuedOn, memberCount }) };
+    }
+    const prices = await this.priceTableRepository.listPrices({ modules });
     const billedThisMonth = await this.billRepository.findBilledMonth({
       churchId,
       month: thisMonth,
@@ -103,6 +119,9 @@ export class NextBillPreviewer implements INextBillPreviewer {
       const change = changes.find((row) => row.module === module);
       if (change?.isOn && !isOn) {
         const { trialDays } = this;
+        const firstTrial = courtesyInForceAt({ periods, at, timeZone })
+          ? trialUsedByCourtesy({ at, timeZone })
+          : trialDaysOf({ startedAt: at, timeZone, trialDays });
         return {
           module,
           isOn: true,
@@ -110,8 +129,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
           lockedFrom: null,
           chargeableFrom: trial
             ? chargeableFromOnTurnOn({ trial, at, timeZone })
-            : trialDaysOf({ startedAt: at, timeZone, trialDays })
-                .chargeableFrom,
+            : firstTrial.chargeableFrom,
         };
       }
       // A turn-off that already waits is neither asked for again nor cancelled.
@@ -153,6 +171,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
         modules: states,
         prices,
         billedThisMonth,
+        thisMonthFree: !getsBill({ periods, month: thisMonth, timeZone }),
       });
       return { kind: 'previewed', bill };
     } catch (error) {
@@ -162,7 +181,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
         error,
         churchId,
         tags: {
-          [BILL_MONTH_TAG]: addCalendarMonths({ day: thisMonth, months: 1 }),
+          [BILL_MONTH_TAG]: issuedOn,
         },
       });
       return { kind: 'price-missing' };

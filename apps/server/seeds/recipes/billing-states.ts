@@ -5,6 +5,11 @@ import {
   billingProfile,
   billLine,
   churchModule,
+  courtesyPeriod,
+  cycle,
+  event,
+  eventTimeBlock,
+  graceTimeline,
   memberCount,
   organization,
   user,
@@ -12,6 +17,7 @@ import {
 import {
   addCalendarDays,
   addCalendarMonths,
+  addMinutes,
   type CalendarDay,
   firstOfMonth,
   now,
@@ -26,6 +32,9 @@ import { and, eq, inArray } from 'drizzle-orm';
 import {
   BILLING_STATES_BILLS,
   BILLING_STATES_BLUEPRINT,
+  BILLING_STATES_COURTESY_DAYS_LEFT,
+  BILLING_STATES_LATE_BILLS,
+  BILLING_STATES_WAIVED_BILL,
 } from '../blueprints/billing-states';
 import { SEED_PERSONA_PASSWORD } from '../blueprints/credentials';
 import {
@@ -33,6 +42,7 @@ import {
   redeemChurchInvitation,
 } from '../builders/church';
 import { buildAuthenticatableUser } from '../builders/identity';
+import { requireInsertedRow } from '../builders/require-inserted-row';
 import type {
   SeededChurchSummary,
   SeedRecipe,
@@ -60,6 +70,8 @@ export interface CreateBillingStatesRecipeInput {
 }
 
 const { trialDays, rangeApproachingRatio } = appConfig.billing;
+/** The most a Lock waits for a running time block (spec #1552): 24 h. */
+const LOCK_WAIT_CAP_MINUTES = 24 * 60;
 const TIMEZONE = BILLING_STATES_BLUEPRINT.trialEndingSoon.church.timezone;
 
 /** 00:00 on `day` in the Churches' time zone, as the seed builder starts a Trial. */
@@ -76,7 +88,11 @@ async function purgeBillingStates({ db }: { db: SeedWriter }): Promise<void> {
   const churchIds = blueprints.map(({ church }) => church.id);
   const userIds = blueprints.map(({ owner }) => owner.userId);
   // A Bill outlives its Church (Q24): delete it by id, before its Church.
-  const billIds = Object.values(BILLING_STATES_BILLS).map(({ id }) => id);
+  const billIds = [
+    ...Object.values(BILLING_STATES_BILLS),
+    ...Object.values(BILLING_STATES_LATE_BILLS),
+    BILLING_STATES_WAIVED_BILL,
+  ].map(({ id }) => id);
   await db.delete(billedMonth).where(inArray(billedMonth.billId, billIds));
   await db.delete(bill).where(inArray(bill.id, billIds));
   await db.delete(organization).where(inArray(organization.id, churchIds));
@@ -147,35 +163,45 @@ const SEED_PAYER = {
 /** Volunteer Scheduling's launch price for 0–150 members, in reais. */
 const FIRST_RANGE_PRICE_REAIS = 50;
 
-interface IssueSeedBillInput {
+interface SeedBill {
+  id: string;
+  status: 'unpaid' | 'paid' | 'forgiven';
+  hasPayer: boolean;
+  month: CalendarDay;
+  issuedOn: CalendarDay;
+  dueOn: CalendarDay;
+  /** When the payer was given after issue; omitted, the Bill had it at issue. */
+  payerAttachedOn?: CalendarDay;
+}
+
+interface InsertSeedBillInput {
   db: SeedWriter;
-  key: keyof typeof BILLING_STATES_BILLS;
+  seedBill: SeedBill;
   churchId: string;
   churchName: string;
+  /** The seed's base date: the day a paid Bill was paid. */
   anchor: CalendarDay;
 }
 
 /**
- * This month's Bill as `billing.issue-bills` writes it on a late issue, with its Billed-month
- * row so the job doesn't issue another: one full month of Scheduling at R$ 50.
- * The unpaid one with a payer gets its charge from `billing.create-charges`.
+ * A Bill as `billing.issue-bills` writes it, with its Billed-month row so the
+ * job doesn't issue another: one full month of Scheduling at R$ 50. An unpaid
+ * one with a payer gets its charge from `billing.create-charges`.
  */
-async function issueSeedBill({
+async function insertSeedBill({
   db,
-  key,
+  seedBill,
   churchId,
   churchName,
   anchor,
-}: IssueSeedBillInput): Promise<void> {
-  const { id, status } = BILLING_STATES_BILLS[key];
-  const month = firstOfMonth({ day: anchor });
+}: InsertSeedBillInput): Promise<void> {
+  const { id, status, hasPayer, month, issuedOn, dueOn, payerAttachedOn } =
+    seedBill;
   const lastDay = addCalendarDays({
     day: addCalendarMonths({ day: month, months: 1 }),
     days: -1,
   });
-  // Issued on the base date, so its due day (9 days on) is never past on load.
-  const issuedAt = toDate({ instant: midnightOf(anchor) });
-  const hasPayer = key !== 'billNoPayer';
+  const issuedAt = toDate({ instant: midnightOf(issuedOn) });
   const totalCentavos = FIRST_RANGE_PRICE_REAIS * 100;
   const payer = SEED_PAYER;
   if (hasPayer) {
@@ -188,7 +214,7 @@ async function issueSeedBill({
     churchId,
     month: toDateColumn({ day: month }),
     issuedAt,
-    dueOn: toDateColumn({ day: billDueDayOf({ month, issuedOn: anchor }) }),
+    dueOn: toDateColumn({ day: dueOn }),
     memberCount: 1,
     memberRange: 1,
     memberRangeFrom: 0,
@@ -207,7 +233,11 @@ async function issueSeedBill({
       payerUf: payer.uf,
       payerCep: payer.cep,
     }),
+    ...(payerAttachedOn && {
+      payerAttachedAt: toDate({ instant: midnightOf(payerAttachedOn) }),
+    }),
     status,
+    ...(status === 'forgiven' && { forgivenReason: 'waived' as const }),
     ...(status === 'paid' && {
       paidOn: toDateColumn({ day: anchor }),
       paidLearntAt: toDate({ instant: midnightOf(anchor) }),
@@ -229,6 +259,165 @@ async function issueSeedBill({
     billId: id,
     settledAt: issuedAt,
   });
+}
+
+interface SettleMonthInput {
+  db: SeedWriter;
+  churchId: string;
+  month: CalendarDay;
+}
+
+/** A month the issuing job looked at and billed nothing for. */
+async function settleMonth({
+  db,
+  churchId,
+  month,
+}: SettleMonthInput): Promise<void> {
+  await db.insert(billedMonth).values({
+    churchId,
+    month: toDateColumn({ day: month }),
+    billId: null,
+    settledAt: toDate({ instant: midnightOf(month) }),
+  });
+}
+
+interface SchedulingModuleOfInput {
+  churchId: string;
+}
+
+const schedulingModuleOf = ({ churchId }: SchedulingModuleOfInput) =>
+  and(
+    eq(churchModule.churchId, churchId),
+    eq(churchModule.module, 'scheduling'),
+  );
+
+/** Days after the due day each notice of a seeded Grace Period went out. */
+const FIRST_NOTICE_DAYS = 5;
+const REMINDER_DAYS = 7;
+const LAST_NOTICE_DAYS = 12;
+/** The default Grace Period: the Lock falls this many days after the due day. */
+const GRACE_DAYS = 15;
+
+interface LateChurchInput {
+  db: SeedWriter;
+  churchId: string;
+  churchName: string;
+  key: keyof typeof BILLING_STATES_LATE_BILLS;
+  anchor: CalendarDay;
+}
+
+/**
+ * A late Church's Bill and Grace Period timeline, written directly: every
+ * notice due before the base date has gone out, so the job sends none again.
+ * A payer is attached the day after the due day, so the Bill is overdue from
+ * its due day whenever its charge is created.
+ */
+async function seedLateBill({
+  db,
+  churchId,
+  churchName,
+  key,
+  anchor,
+}: LateChurchInput): Promise<void> {
+  const { id, dueDaysAgo, hasPayer } = BILLING_STATES_LATE_BILLS[key];
+  const dueOn = addCalendarDays({ day: anchor, days: -dueDaysAgo });
+  const month = firstOfMonth({ day: dueOn });
+  await insertSeedBill({
+    db,
+    churchId,
+    churchName,
+    anchor,
+    seedBill: {
+      id,
+      status: 'unpaid',
+      hasPayer,
+      month,
+      issuedOn: month,
+      dueOn,
+      ...(hasPayer && {
+        payerAttachedOn: addCalendarDays({ day: dueOn, days: 1 }),
+      }),
+    },
+  });
+  // This month was looked at too, so the issuer leaves the Church as seeded.
+  const currentMonth = firstOfMonth({ day: anchor });
+  if (currentMonth !== month) {
+    await settleMonth({ db, churchId, month: currentMonth });
+  }
+  const sentAfter = (days: number) =>
+    dueDaysAgo >= days
+      ? toDate({
+          instant: midnightOf(addCalendarDays({ day: dueOn, days })),
+        })
+      : null;
+  const lastNoticeSentAt = sentAfter(LAST_NOTICE_DAYS);
+  const lockOn = addCalendarDays({ day: dueOn, days: GRACE_DAYS });
+  await db.insert(graceTimeline).values({
+    billId: id,
+    startsOn: toDateColumn({ day: dueOn }),
+    firstNoticeSentAt: sentAfter(FIRST_NOTICE_DAYS),
+    reminderSentAt: sentAfter(REMINDER_DAYS),
+    lastNoticeSentAt,
+    namedLockOn: lastNoticeSentAt && toDateColumn({ day: lockOn }),
+    lockAskedAt: sentAfter(GRACE_DAYS),
+  });
+}
+
+interface RunningBlockInput {
+  db: SeedWriter;
+  churchId: string;
+  anchor: CalendarDay;
+}
+
+/** How long the block that holds the waiting Lock runs, from seed time: 6 h. */
+const RUNNING_BLOCK_MINUTES = 6 * 60;
+
+/** An Event in an open Cycle with a time block running from now. */
+async function seedRunningBlock({
+  db,
+  churchId,
+  anchor,
+}: RunningBlockInput): Promise<void> {
+  const start = now();
+  const end = addMinutes({ instant: start, minutes: RUNNING_BLOCK_MINUTES });
+  const startDate = toDate({ instant: start });
+  const endDate = toDate({ instant: end });
+  const month = firstOfMonth({ day: anchor });
+  const cycles = await db
+    .insert(cycle)
+    .values({
+      churchId,
+      name: 'Ciclo em andamento',
+      startDate: toDateColumn({ day: month }),
+      endDate: toDateColumn({
+        day: addCalendarMonths({ day: month, months: 2 }),
+      }),
+      state: 'open',
+      hasBeenOpened: true,
+    })
+    .returning();
+  const { id: cycleId } = requireInsertedRow({
+    rows: cycles,
+    description: 'the running Cycle',
+  });
+  const events = await db
+    .insert(event)
+    .values({
+      churchId,
+      cycleId,
+      title: 'Ensaio geral',
+      start: startDate,
+      end: endDate,
+      status: 'scheduled',
+    })
+    .returning();
+  const { id: eventId } = requireInsertedRow({
+    rows: events,
+    description: 'the running Event',
+  });
+  await db
+    .insert(eventTimeBlock)
+    .values({ churchId, eventId, startTime: startDate, endTime: endDate });
 }
 
 export function createBillingStatesRecipe({
@@ -253,6 +442,12 @@ export function createBillingStatesRecipe({
         billUnpaid: usedStart,
         billPaid: usedStart,
         billNoPayer: usedStart,
+        graceOverdue: usedStart,
+        graceWaiting: usedStart,
+        graceLocked: usedStart,
+        graceNothingToLock: usedStart,
+        courtesy: usedStart,
+        billWaived: usedStart,
       };
 
       await purgeBillingStates({ db });
@@ -311,7 +506,29 @@ export function createBillingStatesRecipe({
       for (const key of Object.keys(BILLING_STATES_BILLS) as Array<
         keyof typeof BILLING_STATES_BILLS
       >) {
-        await issueSeedBill({
+        const { id, status } = BILLING_STATES_BILLS[key];
+        const month = firstOfMonth({ day: anchor });
+        // Issued on the base date, so its due day (9 days on) is never past on load.
+        await insertSeedBill({
+          db,
+          churchId: churches[key].church.id,
+          churchName: BILLING_STATES_BLUEPRINT[key].church.name,
+          anchor,
+          seedBill: {
+            id,
+            status,
+            hasPayer: key !== 'billNoPayer',
+            month,
+            issuedOn: anchor,
+            dueOn: billDueDayOf({ month, issuedOn: anchor }),
+          },
+        });
+      }
+
+      for (const key of Object.keys(BILLING_STATES_LATE_BILLS) as Array<
+        keyof typeof BILLING_STATES_LATE_BILLS
+      >) {
+        await seedLateBill({
           db,
           key,
           churchId: churches[key].church.id,
@@ -319,6 +536,90 @@ export function createBillingStatesRecipe({
           anchor,
         });
       }
+
+      const { graceWaiting, graceLocked, graceNothingToLock } = churches;
+      const waitingSince = toDate({ instant: now() });
+      await db
+        .update(churchModule)
+        .set({
+          lockRequestedAt: waitingSince,
+          lockLatestAt: toDate({
+            instant: addMinutes({
+              instant: now(),
+              minutes: LOCK_WAIT_CAP_MINUTES,
+            }),
+          }),
+        })
+        .where(schedulingModuleOf({ churchId: graceWaiting.church.id }));
+      await seedRunningBlock({
+        db,
+        churchId: graceWaiting.church.id,
+        anchor,
+      });
+      const lockedDay = addCalendarDays({
+        day: daysBefore(BILLING_STATES_LATE_BILLS.graceLocked.dueDaysAgo),
+        days: GRACE_DAYS,
+      });
+      await db
+        .update(churchModule)
+        .set({ lockedSince: toDate({ instant: midnightOf(lockedDay) }) })
+        .where(schedulingModuleOf({ churchId: graceLocked.church.id }));
+      await db
+        .update(churchModule)
+        .set({
+          isOn: false,
+          changedAt: toDate({ instant: midnightOf(anchor) }),
+        })
+        .where(schedulingModuleOf({ churchId: graceNothingToLock.church.id }));
+
+      // Scheduling off, so Módulos shows what turning it on would cost.
+      await db.insert(courtesyPeriod).values({
+        churchId: churches.courtesy.church.id,
+        startedAt: toDate({ instant: midnightOf(usedStart) }),
+        until: toDateColumn({
+          day: addCalendarDays({
+            day: anchor,
+            days: BILLING_STATES_COURTESY_DAYS_LEFT,
+          }),
+        }),
+        endingNoticeSentAt: toDate({ instant: midnightOf(anchor) }),
+      });
+      await db
+        .update(churchModule)
+        .set({
+          isOn: false,
+          changedAt: toDate({ instant: midnightOf(anchor) }),
+        })
+        .where(schedulingModuleOf({ churchId: churches.courtesy.church.id }));
+      await settleMonth({
+        db,
+        churchId: churches.courtesy.church.id,
+        month: firstOfMonth({ day: anchor }),
+      });
+
+      const lastMonth = addCalendarMonths({
+        day: firstOfMonth({ day: anchor }),
+        months: -1,
+      });
+      await insertSeedBill({
+        db,
+        churchId: churches.billWaived.church.id,
+        churchName: BILLING_STATES_BLUEPRINT.billWaived.church.name,
+        anchor,
+        seedBill: {
+          id: BILLING_STATES_WAIVED_BILL.id,
+          status: 'forgiven',
+          hasPayer: true,
+          month: lastMonth,
+          issuedOn: lastMonth,
+          dueOn: billDueDayOf({ month: lastMonth, issuedOn: lastMonth }),
+        },
+      });
+      await settleMonth({
+        db,
+        churchId: churches.billWaived.church.id,
+        month: firstOfMonth({ day: anchor }),
+      });
 
       return { churches };
     },

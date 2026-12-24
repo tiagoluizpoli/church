@@ -538,6 +538,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
             timeZone,
             at: now(),
           }),
+          free: trials[index]?.free ?? null,
         };
       }),
       openCycles: openCycles.map(({ name, endDate }) => ({ name, endDate })),

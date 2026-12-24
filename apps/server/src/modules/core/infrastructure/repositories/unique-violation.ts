@@ -10,6 +10,8 @@ import type {
 export const PG_UNIQUE_VIOLATION = '23505';
 /** PostgreSQL `exclusion_violation` SQLSTATE. */
 export const PG_EXCLUSION_VIOLATION = '23P01';
+/** PostgreSQL `foreign_key_violation` SQLSTATE: the row a link names is gone. */
+export const PG_FOREIGN_KEY_VIOLATION = '23503';
 /** PostgreSQL `restrict_violation` SQLSTATE: an `ON DELETE RESTRICT` link refused. */
 export const PG_RESTRICT_VIOLATION = '23001';
 

@@ -1,4 +1,5 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
+import type { CourtesyPeriod } from '../../services/courtesy/courtesy.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
@@ -21,6 +22,8 @@ export interface ChurchCountState {
   lastCount: { month: CalendarDay; countedAt: Instant } | null;
   /** When its newest `member` row was created; null with none. */
   newestMemberAt: Instant | null;
+  /** Its Courtesy periods, by start (spec #1554). */
+  courtesyPeriods: CourtesyPeriod[];
 }
 
 export interface ListCountStatesInput {

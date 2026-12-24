@@ -32,14 +32,15 @@ export const cycleBuilderShiftEligibilitySchema =
   });
 
 /** Each Volunteer some Shift on the board lists, once. */
-export const cycleBuilderVolunteerSchema = eligibleVolunteerResponseSchema.pick(
-  {
+export const cycleBuilderVolunteerSchema = eligibleVolunteerResponseSchema
+  .pick({
     volunteerId: true,
     volunteerName: true,
     qualifiedRoleIds: true,
     ministryAccessLevel: true,
-  },
-);
+  })
+  // The board alone shows a face: the other eligibility reads gain nothing.
+  .extend({ photoUrl: z.string().nullable() });
 export type CycleBuilderVolunteerResponse = z.infer<
   typeof cycleBuilderVolunteerSchema
 >;
@@ -188,12 +189,15 @@ export const cycleBuilderMapper = {
                     conflict,
                     lastServedAt,
                   } = assignMapper.eligibleVolunteerToResponse(volunteer);
+                  const photoUrl =
+                    view.photoUrls.get(volunteer.volunteerId) ?? null;
                   if (!volunteers.has(volunteerId))
                     volunteers.set(volunteerId, {
                       volunteerId,
                       volunteerName,
                       qualifiedRoleIds,
                       ministryAccessLevel,
+                      photoUrl,
                     });
                   return { volunteerId, answerState, conflict, lastServedAt };
                 },

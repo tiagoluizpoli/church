@@ -195,6 +195,36 @@ describe('scrubEvent', () => {
     });
   });
 
+  it('keeps Billing tags only in their form', () => {
+    const named = {
+      billing_bill: 'b111c0de-0000-4000-8000-0000000000a1',
+      billing_charge: 'pay_pCczZjBBr6RL',
+      billing_bill_month: '2027-04-01',
+      billing_anomaly: 'paid-twice',
+    };
+    const fakeCharge = {
+      billing_charge: 'c222c0de-0000-4000-8000-0000000000b2',
+      billing_anomaly: 'forgiven-bill-payment',
+    };
+    const misused = {
+      billing_bill: 'a@b.test',
+      billing_charge: 'pay_Ana Souza',
+      billing_bill_month: '2027-04-15',
+      billing_anomaly: 'Ana',
+    };
+
+    expect(scrubEvent({ event: { tags: named } })?.tags).toEqual(named);
+    expect(scrubEvent({ event: { tags: fakeCharge } })?.tags).toEqual(
+      fakeCharge,
+    );
+    expect(scrubEvent({ event: { tags: misused } })?.tags).toEqual({});
+    // A charge we never kept, naming a Bill it can't be kept for.
+    for (const kind of ['church-gone', 'other-customer', 'other-amount']) {
+      const notKept = { billing_anomaly: kind };
+      expect(scrubEvent({ event: { tags: notKept } })?.tags).toEqual(notKept);
+    }
+  });
+
   it('drops an event that is not an object', () => {
     expect(scrubEvent({ event: 'nope' })).toBeNull();
   });

@@ -11,6 +11,7 @@ import type {
   ProviderCustomerReference,
 } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
+import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contracts/infrastructure/provider-clean-up.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface ChargeBillInput {
@@ -39,7 +40,9 @@ export interface IBillCharger {
    * Ensures the Church's customer from the Bill's payer snapshot, then
    * creates the charge, due on the later of today and our due day. A Bill
    * that stopped being owed while the provider answered gets its new charge
-   * cancelled (#1554 rule 3).
+   * cancelled (#1554 rule 3). A charge created beside one another request
+   * kept is queued for cancelling in the transaction that keeps the other,
+   * then cancelled at once; its row goes once that succeeded.
    *
    * It goes through the Church's Pix Automático authorization, due on our
    * due day, while the setting is on, the authorization is active, the Bill
@@ -48,10 +51,14 @@ export interface IBillCharger {
    * otherwise it is an ordinary charge.
    */
   chargeBill(input: ChargeBillInput): Promise<void>;
-  /** The Church's customer at the provider, from the Bill's payer snapshot, kept. */
+  /**
+   * The Church's customer at the provider, from the Bill's payer snapshot,
+   * kept. Null when the Church was deleted meanwhile: the customer is queued
+   * for removal.
+   */
   ensureCustomer(
     input: EnsureCustomerInput,
-  ): Promise<ProviderCustomerReference>;
+  ): Promise<ProviderCustomerReference | null>;
   /**
    * Cancels the charge, confirmed, then charges the Bill anew, due today,
    * while it is still chargeable. It answers from the Bill's payable charge,
@@ -78,6 +85,10 @@ export interface BillChargerDependencies {
     'findLiveAuthorization' | 'hasCancelledPixAutomaticCharge'
   >;
   paymentApplier: IPaymentApplier;
+  providerCleanUpRepository: Pick<
+    ProviderCleanUpRepository,
+    'queueCleanUp' | 'removeCleanUp'
+  >;
   unitOfWork: UnitOfWork;
   policy: Pick<AppConfig['billing'], 'pixAutomaticEnabled'>;
 }
@@ -102,7 +113,9 @@ export interface CancelUnowedChargeInput {
   charge: StoredCharge;
 }
 
-export interface CancelAtProviderInput {
-  /** The provider's id for the charge. */
-  chargeId: string;
+export interface CancelUnkeptChargeInput {
+  /** The provider's id for the charge no Bill keeps. */
+  reference: string;
+  /** Its clean-up row; null when the same cancel was queued already. */
+  cleanUpId: string | null;
 }

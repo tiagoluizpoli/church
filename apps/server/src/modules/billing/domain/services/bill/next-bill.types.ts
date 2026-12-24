@@ -52,6 +52,11 @@ export interface NextBillOfInput {
    * month counts as covered (B2's calculation, spec #1551 section 4).
    */
   billedThisMonth: BilledThisMonth | null;
+  /**
+   * This month got no Bill because of a Courtesy: every day of it counts as
+   * covered, whatever its Billed-month row says (spec #1554, section 4).
+   */
+  thisMonthFree?: boolean;
 }
 
 export interface NextBillLine {
@@ -121,4 +126,10 @@ export interface PriceOnInput {
 export interface LockedFromOfInput {
   /** The Module's record as Core keeps it; none reads as off. */
   state: Pick<ChurchModule, 'lockedSince' | 'lockWaiting'> | undefined;
+}
+
+export interface NoBillOfInput {
+  /** The 1st of the month that gets no Bill. */
+  issuedOn: CalendarDay;
+  memberCount: number;
 }

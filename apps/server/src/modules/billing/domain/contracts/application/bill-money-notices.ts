@@ -24,8 +24,8 @@ export interface EmailBillIssuedInput {
   billId: string;
   /** The payable charge whose page was read; nothing goes if it was replaced since. */
   chargeReference: string;
-  /** That charge's provider page, read before the transaction; null where it has none. */
-  paymentUrl: string | null;
+  /** That charge's provider page, read before the transaction; the email waits for one. */
+  paymentUrl: string;
   tx: TransactionContext;
 }
 

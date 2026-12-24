@@ -10,11 +10,14 @@ import {
   and,
   asc,
   eq,
+  exists,
   gt,
   gte,
   isNotNull,
+  lte,
   notExists,
   type SQL,
+  sql,
 } from 'drizzle-orm';
 import { z } from 'zod';
 import type {
@@ -27,6 +30,7 @@ import type {
   FindChurchBillInput,
   FindCustomerInput,
   FindPayableChargeInput,
+  ListCancelledChargesInput,
   ListChargeableBillsInput,
   ListHistoryInput,
   ListPayableChargesInput,
@@ -36,8 +40,10 @@ import type {
   ReopenBillInput,
   SaveChargeInput,
   SaveCustomerInput,
+  SaveCustomerOutcome,
   SetChargeStateInput,
   StoredCharge,
+  WaiveBillInput,
 } from '../../domain/contracts/infrastructure/charge.repository';
 import type { ProviderCustomerReference } from '../../domain/contracts/infrastructure/payment-provider';
 import type { RecordedPayment } from '../../domain/services/payment/charge-payment.types';
@@ -50,9 +56,16 @@ import type {
 } from './drizzle-charge.repository.types';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
+import {
+  isConstraintViolation,
+  PG_FOREIGN_KEY_VIOLATION,
+} from '@/modules/core/infrastructure/repositories/unique-violation';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const UUID = z.uuid();
+
+/** The customer row's link to its Church: refused once the Church is gone. */
+const CUSTOMER_CHURCH_LINK = 'provider_customer_church_id_church_id_fk';
 
 const CHARGE_COLUMNS = {
   id: charge.id,
@@ -166,9 +179,10 @@ export class DrizzleChargeRepository implements ChargeRepository {
   async findCustomer({
     churchId,
     provider,
+    tx,
   }: FindCustomerInput): Promise<ProviderCustomerReference | null> {
     // list-order: one customer per Church and provider (primary key)
-    const [row] = await this.db
+    const [row] = await getClient({ db: this.db, tx })
       .select({ reference: providerCustomer.reference })
       .from(providerCustomer)
       .where(
@@ -185,20 +199,31 @@ export class DrizzleChargeRepository implements ChargeRepository {
     provider,
     customer,
     noticesCheckedAt,
-  }: SaveCustomerInput): Promise<void> {
+  }: SaveCustomerInput): Promise<SaveCustomerOutcome> {
     const checkedAt = toDate({ instant: noticesCheckedAt });
-    await this.db
-      .insert(providerCustomer)
-      .values({
-        churchId,
-        provider,
-        reference: customer,
-        noticesCheckedAt: checkedAt,
-      })
-      .onConflictDoUpdate({
-        target: [providerCustomer.churchId, providerCustomer.provider],
-        set: { reference: customer, noticesCheckedAt: checkedAt },
+    try {
+      await this.db
+        .insert(providerCustomer)
+        .values({
+          churchId,
+          provider,
+          reference: customer,
+          noticesCheckedAt: checkedAt,
+        })
+        .onConflictDoUpdate({
+          target: [providerCustomer.churchId, providerCustomer.provider],
+          set: { reference: customer, noticesCheckedAt: checkedAt },
+        });
+      return 'saved';
+    } catch (error) {
+      const isChurchGone = isConstraintViolation({
+        error,
+        code: PG_FOREIGN_KEY_VIOLATION,
+        constraint: CUSTOMER_CHURCH_LINK,
       });
+      if (isChurchGone) return 'church-gone';
+      throw error;
+    }
   }
 
   async findBillChurch({
@@ -218,15 +243,22 @@ export class DrizzleChargeRepository implements ChargeRepository {
     if (!UUID.safeParse(billId).success) return null;
     // list-order: a row lock by primary key
     const [row] = await getClient({ db: this.db, tx })
-      .select({ billId: bill.id, churchId: bill.churchId, status: bill.status })
+      .select({
+        billId: bill.id,
+        churchId: bill.churchId,
+        status: bill.status,
+        totalCentavos: bill.totalCentavos,
+        month: bill.month,
+      })
       .from(bill)
       .where(eq(bill.id, billId))
       .for('update');
     if (!row) return null;
-    const { churchId } = row;
+    const { churchId, month } = row;
     return {
       ...row,
       churchId: churchId === null ? null : ChurchId.from(churchId),
+      month: fromDateColumn({ date: month }),
     };
   }
 
@@ -236,6 +268,7 @@ export class DrizzleChargeRepository implements ChargeRepository {
     reference,
     state,
     createdAt,
+    readAt,
     kind = 'ordinary',
     authorizationId,
     tx,
@@ -251,6 +284,7 @@ export class DrizzleChargeRepository implements ChargeRepository {
         authorizationId: authorizationId ?? null,
         state,
         createdAt: toDate({ instant: createdAt }),
+        stateReadAt: toDate({ instant: readAt }),
       })
       .onConflictDoNothing({ target: [charge.provider, charge.reference] });
     const saved = await this.findCharge({ provider, reference, tx });
@@ -289,13 +323,23 @@ export class DrizzleChargeRepository implements ChargeRepository {
     chargeId,
     state,
     at,
+    readAt,
     tx,
-  }: SetChargeStateInput): Promise<void> {
-    const cancelledAt = state === 'cancelled' ? toDate({ instant: at }) : null;
-    await getClient({ db: this.db, tx })
+  }: SetChargeStateInput): Promise<boolean> {
+    const learntAt = toDate({ instant: at });
+    const stateReadAt = toDate({ instant: readAt });
+    // Read again cancelled, it keeps when we first learnt it was; one
+    // adopted already cancelled was stored with none.
+    const cancelledAt =
+      state === 'cancelled'
+        ? sql`coalesce(${charge.cancelledAt}, ${learntAt}::timestamptz)`
+        : null;
+    const written = await getClient({ db: this.db, tx })
       .update(charge)
-      .set({ state, cancelledAt })
-      .where(eq(charge.id, chargeId));
+      .set({ state, cancelledAt, stateReadAt })
+      .where(and(eq(charge.id, chargeId), lte(charge.stateReadAt, stateReadAt)))
+      .returning({ id: charge.id });
+    return written.length > 0;
   }
 
   async listHistory({
@@ -365,6 +409,35 @@ export class DrizzleChargeRepository implements ChargeRepository {
       .where(eq(bill.id, billId));
   }
 
+  async waiveBill({ billId, chargeId, tx }: WaiveBillInput): Promise<boolean> {
+    const client = getClient({ db: this.db, tx });
+    const charges = (...conditions: SQL[]) =>
+      // list-order: an EXISTS sub-select; no row is read out
+      client
+        .select({ id: charge.id })
+        .from(charge)
+        .where(and(eq(charge.billId, bill.id), ...conditions));
+    const noPayable = notExists(charges(eq(charge.state, 'payable')));
+    // The payment applier cancelled it before this commit; paid or refunded
+    // in the gap, it stops the Waiver.
+    const cancelled = chargeId
+      ? exists(charges(eq(charge.id, chargeId), eq(charge.state, 'cancelled')))
+      : undefined;
+    const rows = await client
+      .update(bill)
+      .set({ status: 'forgiven', forgivenReason: 'waived' })
+      .where(
+        and(
+          eq(bill.id, billId),
+          eq(bill.status, 'unpaid'),
+          noPayable,
+          cancelled,
+        ),
+      )
+      .returning({ id: bill.id });
+    return rows.length > 0;
+  }
+
   async listPayableCharges({
     provider,
     limit,
@@ -377,6 +450,28 @@ export class DrizzleChargeRepository implements ChargeRepository {
         and(
           eq(charge.provider, provider),
           eq(charge.state, 'payable'),
+          after ? gt(charge.id, after) : undefined,
+        ),
+      )
+      .orderBy(asc(charge.id))
+      .limit(limit);
+    return rows.map((row) => storedChargeOf({ row }));
+  }
+
+  async listCancelledCharges({
+    provider,
+    since,
+    limit,
+    after,
+  }: ListCancelledChargesInput): Promise<StoredCharge[]> {
+    const rows = await this.db
+      .select(CHARGE_COLUMNS)
+      .from(charge)
+      .where(
+        and(
+          eq(charge.provider, provider),
+          eq(charge.state, 'cancelled'),
+          gte(charge.cancelledAt, toDate({ instant: since })),
           after ? gt(charge.id, after) : undefined,
         ),
       )

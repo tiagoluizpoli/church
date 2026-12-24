@@ -4,18 +4,25 @@ import { S3ObjectStorage } from '@lunalabs/file-storage';
 import { now } from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import { announceTerms } from './announce-terms';
+import { billingStatusCommand } from './billing-status';
 import {
   assertConnectedTo,
   CONNECTED_IDENTITY_QUERY,
   type ConnectedEnvironment,
 } from './connected-environment';
+import { courtesyCommand } from './courtesy';
 import { deleteAccountCommand } from './delete-account';
 import {
   ensurePlatformOperator,
   PLATFORM_OPERATOR_EMAIL,
   type PlatformOperator,
 } from './ensure-platform-operator';
-import { buildOperatorBilling } from './operator-billing';
+import {
+  buildOperatorBilling,
+  buildOperatorBillingStatus,
+  buildOperatorCourtesy,
+} from './operator-billing';
+import { operatorWaive } from './operator-waive';
 import {
   type ProvisionChurchResult,
   provisionChurch,
@@ -31,7 +38,10 @@ import {
 } from '@/main/di/billing-provider';
 import type { BillingProviderSetting } from '@/main/di/billing-provider.types';
 import { PaymentHintRecorder } from '@/modules/billing/application/payment-hint-recorder';
+import type { IBillWaiver } from '@/modules/billing/domain/contracts/application/bill-waiver';
 import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/application/billing-announcements';
+import type { IBillingCourtesy } from '@/modules/billing/domain/contracts/application/billing-courtesy';
+import type { IBillingStatusReader } from '@/modules/billing/domain/contracts/application/billing-status-reader';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
 import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
@@ -43,16 +53,25 @@ import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositor
 const OPERATOR_ENVIRONMENTS = ['development', 'staging', 'production'] as const;
 type OperatorEnvironment = (typeof OPERATOR_ENVIRONMENTS)[number];
 
+const REASON_MAX_LENGTH = 500;
+
 const USAGE = [
   'Usage:',
   '  operator setup-identity --environment <env>',
-  '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>]',
-  '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant>',
-  '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant>',
+  '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>] --reason <why>',
+  '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant> --reason <why>',
+  '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant> --reason <why>',
   `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}> [--paid-on <yyyy-MM-dd> with confirm] [--on <yyyy-MM-dd> with refund]`,
   '  operator register-payment-webhook --environment <env> --base-url <https server address> --alert-email <email>',
   '  operator retention-status --environment <env>',
+  '  operator grant-courtesy --environment <env> --church <slug> [--until <YYYY-MM-DD>] --reason <why> [--confirm]',
+  '  operator end-courtesy --environment <env> --church <slug> [--on <YYYY-MM-DD>] --reason <why> [--confirm]',
+  '  operator waive --environment <env> --church <slug> --month <yyyy-MM> --reason <why> [--confirm]',
+  '  operator billing-status --environment <env>',
   '  operator delete-account --environment <env> (--email <email> | --user-id <id>) [--confirm <User ID>] [--delete-churches <id>[,<id>]]',
+  '',
+  'Run setup-identity first: every other command but delete-account refuses until it has run.',
+  `--reason: why, up to ${REASON_MAX_LENGTH} characters, kept for good. Never a name, CPF, CNPJ or contact.`,
 ].join('\n');
 
 export interface RunOperatorCommandInput {
@@ -62,10 +81,16 @@ export interface RunOperatorCommandInput {
   connected: ConnectedEnvironment;
   /** The price and Terms commands: they write and queue their Notifications together. */
   billing: IBillingAnnouncements;
+  /** The Courtesy commands; built on `db` when left out. */
+  courtesy?: IBillingCourtesy;
+  /** `billing-status`'s read; built on `db` when left out. */
+  billingStatus?: IBillingStatusReader;
   /** The BILLING_PROVIDER this process runs with; simulate-payment needs the fake. Unset is not the fake. */
   paymentProvider?: OperatorPaymentProvider;
   /** Set only when BILLING_PROVIDER=asaas; unset refuses register-payment-webhook. */
   asaas?: OperatorAsaas;
+  /** Built only for `waive`, with the configured provider. */
+  waiver?: IBillWaiver;
   /** delete-account: the server's own Account deletion. Absent, that command refuses. */
   accountDeletion?: OperatorAccountDeletion;
 }
@@ -95,12 +120,19 @@ interface ParseFlagsInput {
   argv: string[];
 }
 
+/** Every command's flags; a flag given twice is refused, so a second value never wins silently. */
 function parseFlags({ argv }: ParseFlagsInput): Map<string, string> {
   const flags = new Map<string, string>();
+  const seen = new Set<string>();
   for (let index = 0; index < argv.length; index += 1) {
     const arg = argv[index];
     const value = argv[index + 1];
-    if (arg?.startsWith('--') && value !== undefined) {
+    if (!arg?.startsWith('--')) continue;
+    if (seen.has(arg)) {
+      throw new Error(`${arg} is given twice.\n${USAGE}`);
+    }
+    seen.add(arg);
+    if (value !== undefined) {
       flags.set(arg.slice(2), value);
     }
   }
@@ -120,6 +152,29 @@ function requireFlags({ flags, names }: RequireFlagsInput): string[] {
     );
   }
   return names.map((name) => flags.get(name) as string);
+}
+
+interface ReasonOfInput {
+  flags: Map<string, string>;
+}
+
+/**
+ * Every changing command's `--reason`: trimmed, not blank, at most 500
+ * characters. A value that is the next flag (`--reason --environment …`)
+ * counts as missing.
+ */
+function reasonOf({ flags }: ReasonOfInput): string {
+  const reason = flags.get('reason')?.trim() ?? '';
+  if (reason === '' || reason.startsWith('--')) {
+    throw new Error(`Missing required input: --reason\n${USAGE}`);
+  }
+  // Counted as the database counts: by character, not by UTF-16 unit.
+  if ([...reason].length > REASON_MAX_LENGTH) {
+    throw new Error(
+      `--reason must be at most ${REASON_MAX_LENGTH} characters.`,
+    );
+  }
+  return reason;
 }
 
 interface AssertTargetInput {
@@ -150,8 +205,11 @@ export async function runOperatorCommand({
   argv,
   connected,
   billing,
+  courtesy = buildOperatorCourtesy({ db }),
+  billingStatus = buildOperatorBillingStatus({ db }),
   paymentProvider,
   asaas,
+  waiver,
   accountDeletion,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
   const [command, ...rest] = argv;
@@ -171,6 +229,7 @@ export async function runOperatorCommand({
       names: ['environment', 'name', 'admin-email'],
     }) as [string, string, string];
     const churchSlug = flags.get('slug');
+    const reason = reasonOf({ flags });
     assertTarget({ requested, connected });
 
     const operator = await ensurePlatformOperatorExisting({ db });
@@ -180,6 +239,7 @@ export async function runOperatorCommand({
       churchSlug,
       adminEmail,
       operatorUserId: operator.id,
+      reason,
       baseUrl: flags.get('base-url'),
     });
   }
@@ -189,13 +249,17 @@ export async function runOperatorCommand({
       flags,
       names: ['environment', 'module', 'range', 'reais', 'effective-from'],
     }) as [string, string, string, string, string];
+    const reason = reasonOf({ flags });
     assertTarget({ requested, connected });
+    const operator = await ensurePlatformOperatorExisting({ db });
     const told = await setPrice({
       billing,
       module,
       range,
       reais,
       effectiveFrom,
+      operatorId: operator.id,
+      reason,
     });
     console.log(
       `Price set: ${module}, Member Range ${range}, R$ ${reais} from ${effectiveFrom}. Churches told: ${told}.`,
@@ -208,8 +272,16 @@ export async function runOperatorCommand({
       flags,
       names: ['environment', 'version', 'effective-from'],
     }) as [string, string, string];
+    const reason = reasonOf({ flags });
     assertTarget({ requested, connected });
-    const told = await announceTerms({ billing, version, effectiveFrom });
+    const operator = await ensurePlatformOperatorExisting({ db });
+    const told = await announceTerms({
+      billing,
+      version,
+      effectiveFrom,
+      operatorId: operator.id,
+      reason,
+    });
     console.log(
       `Terms version ${version} announced, effective from ${effectiveFrom}. Churches told: ${told}.`,
     );
@@ -267,12 +339,77 @@ export async function runOperatorCommand({
   }
 
   if (command === 'retention-status') {
+    assertArguments({ rest, valueFlags: ['environment'], switches: [] });
     const [requested] = requireFlags({ flags, names: ['environment'] });
     assertTarget({ requested: requested as string, connected });
+    await ensurePlatformOperatorExisting({ db });
     const lines = await retentionStatus({ db, at: now() });
     for (const line of lines) {
       console.log(line);
     }
+    return undefined;
+  }
+
+  if (command === 'grant-courtesy' || command === 'end-courtesy') {
+    const dayFlag = command === 'grant-courtesy' ? 'until' : 'on';
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'church', dayFlag, 'reason'],
+      switches: ['confirm'],
+    });
+    const [requested, church] = requireFlags({
+      flags,
+      names: ['environment', 'church'],
+    }) as [string, string];
+    const reason = reasonOf({ flags });
+    assertTarget({ requested, connected });
+    const operator = await ensurePlatformOperatorExisting({ db });
+    const lines = await courtesyCommand({
+      courtesy,
+      command,
+      church,
+      day: flags.get(dayFlag),
+      operatorId: operator.id,
+      reason,
+      // A bare flag: parseFlags reads only flags with a value.
+      confirm: rest.includes('--confirm'),
+    });
+    for (const line of lines) console.log(line);
+    return undefined;
+  }
+
+  if (command === 'billing-status') {
+    assertArguments({ rest, valueFlags: ['environment'], switches: [] });
+    const [requested] = requireFlags({ flags, names: ['environment'] });
+    assertTarget({ requested: requested as string, connected });
+    await ensurePlatformOperatorExisting({ db });
+    const lines = await billingStatusCommand({ reader: billingStatus });
+    for (const line of lines) console.log(line);
+    return undefined;
+  }
+
+  if (command === 'waive') {
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'church', 'month', 'reason'],
+      switches: ['confirm'],
+    });
+    const [requested, churchSlug, month] = requireFlags({
+      flags,
+      names: ['environment', 'church', 'month'],
+    }) as [string, string, string];
+    const reason = reasonOf({ flags });
+    assertTarget({ requested, connected });
+    if (!waiver) throw new Error('waive needs the billing wiring.');
+    const operator = await ensurePlatformOperatorExisting({ db });
+    await operatorWaive({
+      waiver,
+      churchSlug,
+      month,
+      operatorId: operator.id,
+      reason,
+      confirm: rest.includes('--confirm'),
+    });
     return undefined;
   }
 
@@ -298,11 +435,52 @@ export async function runOperatorCommand({
   throw new Error(`Unknown command "${command ?? ''}".\n${USAGE}`);
 }
 
+interface AssertArgumentsInput {
+  rest: string[];
+  /** The flags that take a value. */
+  valueFlags: string[];
+  /** The flags that take none. */
+  switches: string[];
+}
+
+/** The flags whose missing value is said as a day's. */
+const DAY_FLAGS = ['until', 'on'];
+
+/**
+ * Refuses an unknown flag, a flag without its value and a word without a
+ * flag (parseFlags refuses a repeated one): it would drop each of them, and the
+ * command would act on something nobody typed. No refusal echoes a value.
+ */
+function assertArguments({ rest, valueFlags, switches }: AssertArgumentsInput) {
+  for (let index = 0; index < rest.length; index += 1) {
+    const arg = rest[index] ?? '';
+    if (!arg.startsWith('--')) {
+      throw new Error(
+        `A value without its flag: quote a value with spaces.\n${USAGE}`,
+      );
+    }
+    const name = arg.slice(2);
+    const takesValue = valueFlags.includes(name);
+    if (!takesValue && !switches.includes(name)) {
+      throw new Error(`${arg} is not a flag of this command.\n${USAGE}`);
+    }
+    if (!takesValue) continue;
+    const value = rest[index + 1];
+    if (value === undefined || value.startsWith('--')) {
+      const refusal = DAY_FLAGS.includes(name)
+        ? `${arg} needs a day as YYYY-MM-DD.`
+        : `Missing required input: ${arg}`;
+      throw new Error(`${refusal}\n${USAGE}`);
+    }
+    index += 1;
+  }
+}
+
 interface EnsurePlatformOperatorExistingInput {
   db: TenancyWriter;
 }
 
-/** Provisioning never creates the identity implicitly: setup is its own explicit step. */
+/** No changing command creates the identity implicitly: setup is its own explicit step. */
 async function ensurePlatformOperatorExisting({
   db,
 }: EnsurePlatformOperatorExistingInput): Promise<PlatformOperator> {
@@ -319,6 +497,9 @@ async function ensurePlatformOperatorExisting({
 
 if (import.meta.main) {
   const { env } = await import('@church/env/server');
+  const { flushErrorReports, initErrorReporting } = await import(
+    '@/modules/core/infrastructure/services/sentry-error-reporter'
+  );
   const db = createDb();
   const argv = process.argv.slice(2);
   const objectStorage = new S3ObjectStorage({
@@ -376,17 +557,28 @@ if (import.meta.main) {
           }
         : undefined;
   }
-  // delete-account runs the server's own deletion, wired as the server wires
-  // it. Only for that command, so no other one depends on the server's wiring.
-  const [command] = process.argv.slice(2);
-  let operatorAccountDeletion: OperatorAccountDeletion | undefined;
-  if (command === 'delete-account') {
-    const { createCompositionRoot } = await import(
-      '@/main/di/composition-root'
-    );
-    const root = createCompositionRoot({ db, objectStorage });
-    operatorAccountDeletion = root.operatorAccountDeletion;
+  // Only waive and delete-account need the server's wiring, built as the
+  // server builds it; no other command depends on it. A payment the Waiver
+  // applies may report an anomaly, so its reports are sent.
+  const wired = argv[0] === 'waive' || argv[0] === 'delete-account';
+  if (argv[0] === 'waive') {
+    initErrorReporting({
+      dsn: env.SENTRY_DSN,
+      enabled: env.ERROR_REPORTING_ENABLED,
+      environment: env.CHURCH_ENVIRONMENT,
+      revision: env.APP_REVISION,
+    });
   }
+  const root = wired
+    ? (await import('@/main/di/composition-root')).createCompositionRoot({
+        db,
+        objectStorage,
+      })
+    : undefined;
+  const exit = async (code: number) => {
+    await flushErrorReports();
+    process.exit(code);
+  };
   db.execute<{ database: string; role: string }>(
     sql.raw(CONNECTED_IDENTITY_QUERY),
   )
@@ -395,7 +587,7 @@ if (import.meta.main) {
         db,
         argv,
         billing,
-        accountDeletion: operatorAccountDeletion,
+        accountDeletion: root?.operatorAccountDeletion,
         connected: {
           environment: env.CHURCH_ENVIRONMENT,
           database: identity?.database ?? '',
@@ -403,11 +595,12 @@ if (import.meta.main) {
         },
         paymentProvider,
         asaas,
+        waiver: root?.billWaiver,
       }),
     )
-    .then(() => process.exit(0))
+    .then(() => exit(0))
     .catch((error) => {
       console.error('❌', error instanceof Error ? error.message : error);
-      process.exit(1);
+      return exit(1);
     });
 }

@@ -71,6 +71,14 @@ places as open. Fix forward instead. Restoring a database backup from before
 that release is the only way back, and it brings back every account deleted
 since ([account-deletion.md](account-deletion.md#after-a-restore)).
 
+**Billing (spec #1551) cannot be rolled back either.** Its migration
+`0132_married_orphan` declares `-- rollback-incompatible:`, so the command
+refuses every target older than the release that brought it. The previous
+application cannot read Billing's `billing.transactional` outbox kind, and
+it deletes a Church whole without queuing the clean-up of its customer and
+Pix Automático authorization at the payment provider, so the payer's name
+and document stay there with no Church behind them. Fix forward instead.
+
 ## Running it
 
 GitHub → Actions → **Roll Back** → Run workflow, choosing the environment and

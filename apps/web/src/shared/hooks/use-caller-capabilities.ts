@@ -101,6 +101,7 @@ export function useCallerCapabilities({
     access,
     rulesKey,
     modulesOn: capabilities.modulesOn,
+    moduleLocks: capabilities.moduleLocks,
     memberId: capabilities.memberId,
   };
 }

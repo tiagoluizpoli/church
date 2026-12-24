@@ -5,6 +5,7 @@ import {
   inboxKinds,
   notificationNamedFields,
 } from '@/main/di/notification-kinds';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
@@ -88,6 +89,8 @@ export function createMinistryInvitationTestHarness({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
     ministryRepository: ministryRepository,
+    // Every Module's permissions, as the app has them: Billing's notices ask.
+    permissionCatalog,
   });
   const unitOfWork = new DrizzleUnitOfWork({ db });
   const notificationRepository = new DrizzleNotificationRepository({
@@ -137,6 +140,7 @@ export function createMinistryInvitationTestHarness({
   }: BuildKindsInput): OutboxKindRegistry {
     return buildNotificationKinds({
       config,
+      authorityManager,
       churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
       invitationRepository: ministryInvitationRepository,

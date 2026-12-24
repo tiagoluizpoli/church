@@ -25,6 +25,7 @@ import {
   DOCS_WEBHOOK_TOKEN,
 } from '@/tests/modules/billing/infrastructure/services/asaas-docs-server';
 import { DOC_REPLIES } from '@/tests/modules/billing/infrastructure/services/asaas-replies';
+import { NOTIFICATIONS } from '@/tests/modules/billing/infrastructure/services/asaas-replies/notification.reply';
 import { webhookEventReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/webhook-event.reply';
 
 /** 12:00 in São Paulo, so Asaas's day is the 15th whatever the runner's zone. */
@@ -40,7 +41,7 @@ function providerFor(server: AsaasDocsServer): AsaasPaymentProvider {
 let contractServer: AsaasDocsServer;
 
 describePaymentProviderContract({
-  name: 'asaas, on replies from its documentation',
+  name: 'asaas, on replies recorded from its sandbox',
   subject: {
     setUp: async () => {
       setTestClock({ instant: NOON_IN_SAO_PAULO });
@@ -186,7 +187,7 @@ describe('AsaasPaymentProvider', () => {
       }
     });
 
-    it('switches off a notice Asaas left on, before the charge is created', async () => {
+    it('switches off every notice, one Asaas left a channel on included, before the charge is created', async () => {
       start({ noticeLeftOn: 'PAYMENT_DUEDATE_WARNING' });
       const owner = await customer();
       await charge(owner);
@@ -194,16 +195,15 @@ describe('AsaasPaymentProvider', () => {
       const create = server.requests.findIndex(
         ({ method, path }) => method === 'POST' && path === '/payments',
       );
-      const switchOff = server.requests.findIndex(
+      const lastSwitchOff = server.requests.findLastIndex(
         ({ method, path }) =>
           method === 'PUT' && path.startsWith('/notifications/'),
       );
       expect(server.requests[create]?.noticesOnAtRequest[owner]).toEqual([]);
       expect(
         requestsTo('PUT', /^\/notifications\/[^/]+$/).map(({ body }) => body),
-      ).toEqual([{ enabled: false }]);
-      expect(switchOff).toBeGreaterThanOrEqual(0);
-      expect(switchOff).toBeLessThan(create);
+      ).toEqual(NOTIFICATIONS.map(() => ({ enabled: false })));
+      expect(lastSwitchOff).toBeLessThan(create);
     });
 
     it('is refused when a notice stays on, so no charge follows', async () => {
@@ -480,7 +480,7 @@ describe('AsaasPaymentProvider', () => {
     }
   });
 
-  it('answers from documentation replies that each name their page', () => {
+  it('answers from replies that each name their documentation page', () => {
     for (const { pages } of DOC_REPLIES) {
       expect(pages.length).toBeGreaterThan(0);
       for (const page of pages) {

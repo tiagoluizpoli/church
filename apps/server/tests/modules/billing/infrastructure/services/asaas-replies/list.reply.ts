@@ -1,7 +1,8 @@
 import type { DocReply } from './doc-reply';
 
 /**
- * Every list reply's envelope (200). `data`, `hasMore`, `totalCount`,
+ * Every list reply's envelope (200), recorded from the sandbox on
+ * 2026-12-24. `data`, `hasMore`, `totalCount`,
  * `limit` and `offset` are overwritten with the page served.
  */
 export const listReply: DocReply = {

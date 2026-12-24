@@ -1,11 +1,9 @@
 import type { DocReply } from './doc-reply';
 
 /**
- * The charge example, the same on the create, read and list pages (200).
- * The simulated Asaas overwrites the fields it stores (`id`, `customer`,
- * `value`, `dueDate`, `status`, `externalReference`, `deleted`, the payment
- * days, `refunds`, the URLs and `billingType`). The docs' URLs are on
- * www.asaas.com, production's host; ours are rewritten to the sandbox's.
+ * A charge made with what the adapter sends, the same on create, read, update
+ * and list (200). Recorded from the sandbox on 2026-12-24; the ids, numbers and links are
+ * invented. The simulated Asaas overwrites the fields it stores.
  */
 export const paymentReply: DocReply = {
   pages: [
@@ -16,55 +14,62 @@ export const paymentReply: DocReply = {
   status: 200,
   body: {
     object: 'payment',
-    id: 'pay_080225913252',
-    dateCreated: '2017-03-10',
-    customer: 'cus_G7Dvo4iphUNk',
-    subscription: null,
-    installment: null,
-    checkoutSession: '356eb0c4-9eb7-4b7f-b2be-d9479af1d29f',
+    id: 'pay_0_a1b2c3d4e5f6g7',
+    dateCreated: '2026-12-24',
+    customer: 'cus_000000000001',
+    checkoutSession: null,
     paymentLink: null,
-    value: 129.9,
-    netValue: 124.9,
+    value: 5,
+    netValue: 4.01,
     originalValue: null,
     interestValue: null,
-    description: 'Pedido 056984',
-    billingType: 'BOLETO',
-    creditCard: null,
-    canBePaidAfterDueDate: true,
+    description: null,
+    billingType: 'UNDEFINED',
     pixTransaction: null,
-    pixQrCodeId: null,
     status: 'PENDING',
-    dueDate: '2017-06-10',
-    originalDueDate: '2017-06-10',
+    dueDate: '2026-12-29',
+    originalDueDate: '2026-12-29',
     paymentDate: null,
     clientPaymentDate: null,
     installmentNumber: null,
-    invoiceUrl: 'https://sandbox.asaas.com/i/080225913252',
+    invoiceUrl: 'https://sandbox.asaas.com/i/0_a1b2c3d4e5f6g7',
     invoiceNumber: '00005101',
-    externalReference: '056984',
+    walletButtonUrl: null,
+    externalReference: 'b111c0de-0000-4000-8000-0000000000f1',
     deleted: false,
     anticipated: false,
     anticipable: false,
-    creditDate: '2017-06-10',
-    estimatedCreditDate: '2017-06-10',
+    creditDate: null,
+    estimatedCreditDate: null,
     transactionReceiptUrl: null,
-    nossoNumero: '6453',
-    bankSlipUrl: 'https://sandbox.asaas.com/b/pdf/080225913252',
-    discount: null,
-    fine: null,
-    interest: null,
-    split: null,
+    nossoNumero: '00006543',
+    bankSlipUrl: 'https://sandbox.asaas.com/b/pdf/0_a1b2c3d4e5f6g7',
+    lastInvoiceViewedDate: null,
+    lastBankSlipViewedDate: null,
+    discount: {
+      value: 0,
+      limitDate: null,
+      dueDateLimitDays: 0,
+      type: 'FIXED',
+    },
+    fine: {
+      value: 0,
+      type: 'FIXED',
+    },
+    interest: {
+      value: 0,
+      type: 'PERCENTAGE',
+    },
     postalService: false,
-    daysAfterDueDateToRegistrationCancellation: null,
-    chargeback: null,
+    daysAfterDueDateToRegistrationCancellation: 365,
     escrow: null,
     refunds: null,
-    threeDSecureChallengeUrl: null,
   },
 };
 
 /**
- * One refund in a charge's `refunds`
+ * One finished refund in a charge's `refunds`, still the documentation's
+ * example: the sandbox leaves a refund awaiting the account holder's approval
  * (https://docs.asaas.com/reference/recuperar-uma-unica-cobranca, its
  * `PaymentRefundGetResponseDTO` example). `status`, `value` and the days are
  * overwritten.

@@ -12,10 +12,10 @@ import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-c
 import { AsaasPaymentProvider } from '@/modules/billing/infrastructure/services/asaas-payment-provider';
 import { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
 
-/** Asaas's minimum charge, R$ 5,00, so the fake answers as Asaas will (ticket 11 confirms it). */
+/** Asaas's minimum charge, R$ 5,00 (measured 2026-12-24), so the fake answers as Asaas does. */
 const FAKE_MINIMUM_CHARGE_CENTS = 500;
 
-/** Up to the Pix QR's 12 months after the due day (Q10); ticket 11 finds Asaas's longest. */
+/** Up to the Pix QR's 12 months after the due day, as the Asaas adapter (Q10). */
 const FAKE_BOLETO_VALIDITY_DAYS = 365;
 
 const FAKE_PAYMENT_POLICY: FakePaymentPolicy = {

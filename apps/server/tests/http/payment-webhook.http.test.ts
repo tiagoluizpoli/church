@@ -50,7 +50,7 @@ const post = (
     payload: body,
   });
 
-/** The Asaas adapter on its documentation's replies: no network, no key. */
+/** The Asaas adapter on its recorded replies: no network, no key. */
 function docsAsaas() {
   const docs = new AsaasDocsServer();
   return new AsaasPaymentProvider({

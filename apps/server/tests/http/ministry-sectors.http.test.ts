@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ministry, sector } from '@church/db';
+import { event, eventTimeBlock, ministry, sector } from '@church/db';
 import { m } from '@church/i18n/messages';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import {
@@ -634,7 +634,7 @@ async function seedRequirement(
       peopleNeeded: 1,
     });
   }
-  return { cycle, event, block };
+  return { cycle, event, block, participation };
 }
 
 async function seedUsualSetup(sectorId: string) {
@@ -735,6 +735,79 @@ describe('POST /ministries/:ministryId/sectors/:sectorId/archive', () => {
       })),
     });
     expect((await storedSector(fixture.stageId))?.archivedAt).toBeNull();
+  });
+
+  it('archives a Sector used only by a cancelled Event, its blocks still active', async () => {
+    const cancelled = await seedRequirement(fixture.stageId, {
+      title: 'Cancelled',
+      start: parseInstant({ value: '2026-06-20T12:00:00Z' }),
+      end: parseInstant({ value: '2026-06-20T14:00:00Z' }),
+    });
+    await schedulingTestDb
+      .update(event)
+      .set({ status: 'cancelled' })
+      .where(eq(event.id, cancelled.event.id));
+    signIn('admin');
+
+    expect((await archive(fixture.worshipId, fixture.stageId)).statusCode).toBe(
+      204,
+    );
+  });
+
+  it('counts only the live block of an Event, naming it alone, until that one is cancelled too', async () => {
+    const db = schedulingTestDb;
+    const live = await seedRequirement(fixture.stageId, {
+      title: 'Sunday',
+      start: parseInstant({ value: '2026-06-20T12:00:00Z' }),
+      end: parseInstant({ value: '2026-06-20T16:00:00Z' }),
+    });
+    const span = {
+      start: parseInstant({ value: '2026-06-20T14:00:00Z' }),
+      end: parseInstant({ value: '2026-06-20T16:00:00Z' }),
+    };
+    const cancelledBlock = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: live.event.id,
+      ...span,
+      status: 'cancelled',
+    });
+    const cancelledShift = await buildShift({
+      db,
+      churchId: CHURCH_A,
+      participationId: live.participation.id,
+      eventTimeBlockId: cancelledBlock.id,
+      ...span,
+    });
+    await buildShiftRequirement({
+      db,
+      churchId: CHURCH_A,
+      participationId: live.participation.id,
+      shiftId: cancelledShift.id,
+      roleId: fixture.roleId,
+      sectorId: fixture.stageId,
+      peopleNeeded: 1,
+    });
+    signIn('admin');
+
+    const refused = await archive(fixture.worshipId, fixture.stageId);
+
+    expect(refused.statusCode).toBe(409);
+    expect(
+      refused
+        .json()
+        .blockers.map(
+          (blocker: { eventTimeBlockId: string }) => blocker.eventTimeBlockId,
+        ),
+    ).toEqual([live.block.id]);
+
+    await db
+      .update(eventTimeBlock)
+      .set({ status: 'cancelled' })
+      .where(eq(eventTimeBlock.id, live.block.id));
+    expect((await archive(fixture.worshipId, fixture.stageId)).statusCode).toBe(
+      204,
+    );
   });
 
   it('refuses with a UsualSetup location for a retained headcount without any upcoming Event', async () => {

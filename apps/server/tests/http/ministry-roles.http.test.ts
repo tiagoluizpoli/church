@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import {
   assignment,
   cycle,
+  event,
+  eventTimeBlock,
   ministry,
   ministryMembershipRole,
   role,
@@ -771,6 +773,76 @@ describe('POST /ministries/:ministryId/roles/:roleId/archive', () => {
       ],
     });
     expect(await isArchived(fixture.singerId)).toBe(false);
+  });
+
+  it('archives a Role used only by a cancelled Event, its blocks still active', async () => {
+    const cancelled = await planEvent({
+      title: 'Cancelled',
+      start: '2026-11-22T12:00:00Z',
+      end: '2026-11-22T14:00:00Z',
+    });
+    await requireRole({ planned: cancelled, roleId: fixture.singerId });
+    await db
+      .update(event)
+      .set({ status: 'cancelled' })
+      .where(eq(event.id, cancelled.eventId));
+    signIn('admin');
+
+    const res = await archive(fixture.worshipId, fixture.singerId);
+
+    expect(res.statusCode).toBe(204);
+    expect(await isArchived(fixture.singerId)).toBe(true);
+  });
+
+  it('counts only the live block of an Event, naming it alone, until that one is cancelled too', async () => {
+    const live = await planEvent({
+      title: 'Sunday',
+      start: '2026-11-22T12:00:00Z',
+      end: '2026-11-22T16:00:00Z',
+    });
+    const cancelledStart = parseInstant({ value: '2026-11-22T14:00:00Z' });
+    const cancelledEnd = parseInstant({ value: '2026-11-22T16:00:00Z' });
+    const cancelledBlock = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: live.eventId,
+      start: cancelledStart,
+      end: cancelledEnd,
+      status: 'cancelled',
+    });
+    const cancelledShift = await buildShift({
+      db,
+      churchId: CHURCH_A,
+      participationId: live.participationId,
+      eventTimeBlockId: cancelledBlock.id,
+      start: cancelledStart,
+      end: cancelledEnd,
+    });
+    await requireRole({ planned: live, roleId: fixture.singerId });
+    await requireRole({
+      planned: { ...live, shiftId: cancelledShift.id },
+      roleId: fixture.singerId,
+    });
+    signIn('admin');
+
+    const refused = await archive(fixture.worshipId, fixture.singerId);
+
+    expect(refused.statusCode).toBe(409);
+    expect(
+      refused
+        .json()
+        .blockers.map(
+          (blocker: { eventTimeBlockId: string }) => blocker.eventTimeBlockId,
+        ),
+    ).toEqual([live.eventTimeBlockId]);
+
+    await db
+      .update(eventTimeBlock)
+      .set({ status: 'cancelled' })
+      .where(eq(eventTimeBlock.id, live.eventTimeBlockId));
+    expect(
+      (await archive(fixture.worshipId, fixture.singerId)).statusCode,
+    ).toBe(204);
   });
 
   it('refuses while only a retained UsualSetup headcount uses it', async () => {

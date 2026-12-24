@@ -147,6 +147,43 @@ export class DrizzleChurchModuleRepository {
     ]);
   });
 
+  it.each([
+    ['a patch built in a variable', 'return tx.update(church).set(patch);'],
+    ['a spread', 'return tx.update(church).set({ name, ...patch });'],
+    ['a computed key', 'return tx.update(church).set({ [column]: value });'],
+    [
+      'an upsert patch in a variable',
+      'return tx.insert(church).values(row).onConflictDoUpdate({ target: church.id, set: patch });',
+    ],
+    [
+      'a shorthand upsert patch',
+      'return tx.insert(church).values(row).onConflictDoUpdate({ target: church.id, set });',
+    ],
+    [
+      'a spread upsert config',
+      'return tx.insert(church).values(row).onConflictDoUpdate({ ...config });',
+    ],
+    [
+      'an upsert config in a variable',
+      'return tx.insert(church).values(row).onConflictDoUpdate(config);',
+    ],
+  ])('refuses %s on a Church, which it cannot read', (_, body) => {
+    expect(check({ source: inFunction(body) })).toEqual([
+      `${MANAGER}:3: planted patches a Church with a value this guard cannot read; name each column in an object literal there, so a change of its time zone shows (ADR-0029)`,
+    ]);
+  });
+
+  it('refuses a renamed import of clearModulesChange', () => {
+    expect(
+      check({
+        source: `import { clearModulesChange as mint } from '../domain/services/modules/modules-change-clearance';
+export const sneak = () => mint({ churchId, tx });`,
+      }),
+    ).toEqual([
+      `${MANAGER}:1: the module uses clearModulesChange; ${MINT_FIX}`,
+    ]);
+  });
+
   it('lets a Church be created with its time zone, and other columns change', () => {
     expect(
       check({

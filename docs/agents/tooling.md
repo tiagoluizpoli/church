@@ -936,9 +936,10 @@ integration branch), so the gate and the seed-impact trailer lookup see only
 the ticket's own commits:
 
 ```sh
-git config branch.<ticket-branch>.validateBase spec/<n>-<slug>
+git config branch.<ticket-branch>.validateBase origin/spec/<n>-<slug>
 ```
 
+The `origin/` is needed: a worktree has no local branch for the spec branch.
 The dry run's `Base ref:` line shows the choice.
 
 These guards fail closed when the clone lacks the base (#1233). A `--base`,

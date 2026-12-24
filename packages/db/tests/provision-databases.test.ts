@@ -393,7 +393,7 @@ describe('provisionDatabases', () => {
     });
     await queryDatabase({
       database: INT_DATABASE,
-      sql: "update drizzle.__drizzle_migrations set hash = 'other-branch' where id = (select max(id) from drizzle.__drizzle_migrations)",
+      sql: "update drizzle.__drizzle_migrations set hash = 'other-branch', created_at = created_at + 1 where id = (select max(id) from drizzle.__drizzle_migrations)",
     });
 
     const failure = await cloneDatabasesFromTemplate({
@@ -405,6 +405,33 @@ describe('provisionDatabases', () => {
     expect((failure as DatabaseProvisioningError).message).toContain(
       'migrated by another branch',
     );
+    expect(await databaseExists({ database: WORKER_DATABASE })).toBe(false);
+  });
+
+  it('names a migration edited after it was applied and says to drop the database', async () => {
+    await provisionDatabases({
+      databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],
+    });
+    await queryDatabase({
+      database: INT_DATABASE,
+      sql: "update drizzle.__drizzle_migrations set hash = 'before-the-edit' where id = (select max(id) from drizzle.__drizzle_migrations)",
+    });
+
+    const failure = await cloneDatabasesFromTemplate({
+      templateUrl: databaseUrlFor({ database: INT_DATABASE }),
+      databaseNames: [WORKER_DATABASE],
+    }).catch((error: unknown) => error);
+
+    const { message } = failure as DatabaseProvisioningError;
+    const { tag } = journal.entries.at(-1) as { tag: string };
+    expect(message).toContain(`Edited after it was applied: ${tag}.`);
+    expect(message).toContain(
+      `Drop this worktree's database "${INT_DATABASE}"`,
+    );
+    expect(message).toContain('bun run db:bootstrap');
+    expect(message).toContain('Missing from the template: none.');
+    expect(message).toContain('Applied but unknown to this branch: none.');
+    expect(message).not.toContain('another branch');
     expect(await databaseExists({ database: WORKER_DATABASE })).toBe(false);
   });
 

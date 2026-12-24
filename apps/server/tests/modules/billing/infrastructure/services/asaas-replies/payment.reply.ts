@@ -68,19 +68,16 @@ export const paymentReply: DocReply = {
 };
 
 /**
- * One finished refund in a charge's `refunds`, still the documentation's
- * example: the sandbox leaves a refund awaiting the account holder's approval
- * (https://docs.asaas.com/reference/recuperar-uma-unica-cobranca, its
- * `PaymentRefundGetResponseDTO` example). `status`, `value` and the days are
- * overwritten.
+ * One finished refund in a charge's `refunds`, recorded from a card charge
+ * refunded whole on the sandbox on 2026-12-24: it names no `effectiveDate`.
+ * `value` and the day are overwritten.
  */
-export const refundExample = {
-  dateCreated: '2024-10-18 10:19:06',
+export const refundReply = {
+  dateCreated: '2026-12-24 13:58:40',
   status: 'DONE',
-  value: 40,
+  value: 20,
   endToEndIdentifier: null,
-  description: null,
-  effectiveDate: '2024-10-19 10:19:06',
   transactionReceiptUrl: null,
+  description: null,
   refundedSplits: null,
 };

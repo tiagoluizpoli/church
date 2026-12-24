@@ -18,7 +18,7 @@ import {
 } from '@/tests/modules/billing/infrastructure/services/asaas-replies/notification.reply';
 import {
   paymentReply,
-  refundExample,
+  refundReply,
 } from '@/tests/modules/billing/infrastructure/services/asaas-replies/payment.reply';
 import { paymentDeletedReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/payment-deleted.reply';
 import { pixAutomaticAuthorizationReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/pix-automatic-authorization.reply';
@@ -140,8 +140,8 @@ interface Served {
 }
 
 /**
- * Asaas in memory, behaving as its sandbox did on 2026-12-24 (Pix Automático
- * and refunds: as its documentation describes them). Every reply is one in
+ * Asaas in memory, behaving as its sandbox did on 2026-12-24 (Pix Automático,
+ * a part refunded and a lost chargeback: as its documentation describes). Every reply is one in
  * `asaas-replies/`, filled with the state this server keeps. No network: a request for any
  * address but the sandbox's fails the test.
  */
@@ -792,11 +792,9 @@ export class AsaasDocsServer {
         payment.refunds.length === 0
           ? null
           : payment.refunds.map((refund) => ({
-              ...refundExample,
-              status: 'DONE',
+              ...refundReply,
               value: refund.value,
               dateCreated: `${refund.day} 10:19:06`,
-              effectiveDate: `${refund.day} 10:19:06`,
             })),
     };
   }

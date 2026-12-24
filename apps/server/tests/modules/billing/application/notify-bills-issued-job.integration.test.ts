@@ -1,5 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { bill, billingProfile, charge, outboxMessage } from '@church/db';
+import { formatCentavos } from '@church/domain-rules/billing-wording';
 import { m } from '@church/i18n/messages';
 import { EmailSendError } from '@lunalabs/email';
 import { parseCalendarDay } from '@lunalabs/time';
@@ -8,7 +9,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PaymentInstructions } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
 import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
-import { billingCentavos } from '@/modules/billing/infrastructure/services/billing-email-templates';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb as db } from '@/tests/integration/repositories/setup';
 import { runTimedWorkAt, saoPaulo } from '@/tests/test-support/bills';
@@ -587,7 +587,7 @@ describe('payment attempt failed', () => {
     );
     expect(email?.request.text).toContain(
       m.notification_payment_attempt_failed_body_last_email({
-        amount: billingCentavos({ centavos: APRIL_TOTAL, locale: 'pt-BR' }),
+        amount: formatCentavos({ centavos: APRIL_TOTAL, locale: 'pt-BR' }),
         date: '10/04/2027',
       }),
     );

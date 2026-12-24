@@ -175,7 +175,9 @@ export function ModuleRow({
             id={`${id}-price`}
             className="ms-auto font-medium text-sm tabular-nums"
           >
-            {listPriceReais === null ? null : pricePerMonth(listPriceReais)}
+            {listPriceReais === null
+              ? null
+              : pricePerMonth({ priceReais: listPriceReais })}
           </span>
         </div>
         <p

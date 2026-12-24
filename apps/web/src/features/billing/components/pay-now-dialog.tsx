@@ -56,7 +56,7 @@ export function PayNowDialog({
       description={(billPastDue({ dueOn: bill.dueOn, timeZone })
         ? m.billing_pay_summary_overdue
         : m.billing_pay_summary)({
-        amount: formatCentavos(bill.totalCentavos),
+        amount: formatCentavos({ centavos: bill.totalCentavos }),
         due: billDay(bill.dueOn),
       })}
       data-testid="pay-now-dialog"

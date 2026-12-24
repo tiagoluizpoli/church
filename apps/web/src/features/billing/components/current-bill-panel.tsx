@@ -67,7 +67,7 @@ export function CurrentBillPanel({
                     </p>
                   </div>
                   <span className="shrink-0 font-medium text-sm tabular-nums">
-                    {formatCentavos(line.amountCentavos)}
+                    {formatCentavos({ centavos: line.amountCentavos })}
                   </span>
                 </li>
               ))}
@@ -78,7 +78,7 @@ export function CurrentBillPanel({
               {m.next_bill_total()}
             </span>
             <span className="font-semibold text-lg tabular-nums">
-              {formatCentavos(bill.totalCentavos)}
+              {formatCentavos({ centavos: bill.totalCentavos })}
             </span>
           </div>
           {bill.forgivenReason ? (

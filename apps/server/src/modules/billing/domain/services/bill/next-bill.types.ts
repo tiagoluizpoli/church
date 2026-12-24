@@ -116,6 +116,10 @@ export interface UncoveredFromInput {
   billedThisMonth: BilledThisMonth | null;
 }
 
+export interface CentavosOfInput {
+  priceReais: number;
+}
+
 export interface PriceOnInput {
   prices: readonly BillPrice[];
   module: string;

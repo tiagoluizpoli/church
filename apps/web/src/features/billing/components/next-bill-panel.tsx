@@ -44,7 +44,7 @@ function lineDetail({ line, issuedOn }: LineDetailInput): string {
 }
 
 const totalText = (centavos: number) =>
-  centavos === 0 ? m.next_bill_nothing() : formatCentavos(centavos);
+  centavos === 0 ? m.next_bill_nothing() : formatCentavos({ centavos });
 
 /**
  * The Bill issued on the 1st, beside the list, for who may see the Church's
@@ -106,7 +106,7 @@ export function NextBillPanel({ changes, nameOf }: NextBillPanelProps) {
                     </p>
                   </div>
                   <span className="shrink-0 font-medium text-sm tabular-nums">
-                    {formatCentavos(line.amountCentavos)}
+                    {formatCentavos({ centavos: line.amountCentavos })}
                   </span>
                 </li>
               ))}

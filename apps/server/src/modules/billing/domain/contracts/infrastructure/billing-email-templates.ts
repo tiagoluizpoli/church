@@ -37,11 +37,6 @@ export interface BillingModuleNameInput {
   locale: EmailLocale;
 }
 
-export interface BillingPriceInput {
-  priceReais: number;
-  locale: EmailLocale;
-}
-
 export interface MemberRangeApproachingContentInput {
   payload: MemberRangeApproachingEmail;
   locale: EmailLocale;
@@ -94,11 +89,6 @@ export interface PaymentConfirmedContentInput {
 
 export interface PaymentAttemptFailedContentInput {
   payload: PaymentAttemptFailedEmail;
-  locale: EmailLocale;
-}
-
-export interface BillingCentavosInput {
-  centavos: number;
   locale: EmailLocale;
 }
 

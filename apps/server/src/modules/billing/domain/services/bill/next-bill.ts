@@ -15,6 +15,7 @@ import { BillPriceMissingError } from '../../errors/bill-price-missing-error';
 import { memberRangeOf } from '../pricing/member-range';
 import { billDueDayOf } from './bill-due-day';
 import type {
+  CentavosOfInput,
   FirstBillOnInput,
   LockedFromOfInput,
   NextBill,
@@ -30,6 +31,13 @@ import { proRate } from './pro-rating';
 /** When a Module was locked, or its waiting Lock asked; null with neither. */
 export function lockedFromOf({ state }: LockedFromOfInput): Instant | null {
   return state?.lockedSince ?? state?.lockWaiting?.requestedAt ?? null;
+}
+
+const REAIS_TO_CENTAVOS = 100;
+
+/** A whole month's list price as a Bill line's amount. */
+function centavosOf({ priceReais }: CentavosOfInput): number {
+  return priceReais * REAIS_TO_CENTAVOS;
 }
 
 /** Whether `left` comes before `right`. */
@@ -201,7 +209,7 @@ export function nextBillOf({
       kind: 'full',
       days: monthDays,
       unitPriceReais,
-      amountCentavos: unitPriceReais * 100,
+      amountCentavos: centavosOf({ priceReais: unitPriceReais }),
     });
   }
   return {

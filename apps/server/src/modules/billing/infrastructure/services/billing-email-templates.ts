@@ -1,3 +1,10 @@
+import {
+  formatCentavos,
+  formatListPrice,
+  formatMemberCount,
+  memberRangeText,
+  sumPrices,
+} from '@church/domain-rules/billing-wording';
 import { m } from '@church/i18n/messages';
 import {
   formatCalendarDay,
@@ -8,12 +15,10 @@ import {
 import type { BillingEmailPayload } from '../../domain/contracts/infrastructure/billing-email-sender';
 import type {
   BillIssuedContentInput,
-  BillingCentavosInput,
   BillingGreetingInput,
   BillingLockAppliedContentInput,
   BillingModuleNameInput,
   BillingModulePricesInput,
-  BillingPriceInput,
   BillingRangeInput,
   BillOverdueContentInput,
   BillReopenedContentInput,
@@ -76,18 +81,6 @@ export function billingModuleName({
     : module;
 }
 
-/** Whole reais, tax included, as Módulos shows a list price. */
-export function billingPrice({
-  priceReais,
-  locale,
-}: BillingPriceInput): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'BRL',
-    maximumFractionDigits: 0,
-  }).format(priceReais);
-}
-
 /** Title and body reuse the bell's catalog keys, so both channels agree. */
 function trialEndingContent({
   payload,
@@ -111,7 +104,7 @@ function trialEndingContent({
       priceReais === null
         ? m.notification_trial_ending_body_no_price({}, options)
         : m.notification_trial_ending_body(
-            { price: billingPrice({ priceReais, locale }) },
+            { price: formatListPrice({ priceReais, locale }) },
             options,
           ),
     ],
@@ -178,7 +171,7 @@ function courtesyEndingContent({
       return priceReais === null
         ? m.notification_member_range_module_no_price({ moduleName }, options)
         : m.notification_courtesy_ending_module_price(
-            { moduleName, price: billingPrice({ priceReais, locale }) },
+            { moduleName, price: formatListPrice({ priceReais, locale }) },
             options,
           );
     })
@@ -203,17 +196,15 @@ function courtesyEndingContent({
 /** A Member Range in words, as Módulos shows it: "faixa de 151 a 500 membros". */
 export function billingRange({ range, locale }: BillingRangeInput): string {
   const options = { locale };
-  const format = (count: number) => new Intl.NumberFormat(locale).format(count);
-  const { from, upTo } = range;
-  if (upTo === null) {
-    return m.church_modules_range_last({ above: format(from - 1) }, options);
-  }
-  return from === 0
-    ? m.church_modules_range_first({ upTo: format(upTo) }, options)
-    : m.church_modules_range_between(
-        { from: format(from), upTo: format(upTo) },
-        options,
-      );
+  return memberRangeText({
+    range,
+    locale,
+    wording: {
+      first: (words) => m.church_modules_range_first(words, options),
+      between: (words) => m.church_modules_range_between(words, options),
+      last: (words) => m.church_modules_range_last(words, options),
+    },
+  });
 }
 
 /** Each paid Module with its price per month, in one sentence's list. */
@@ -228,16 +219,11 @@ export function billingModulePrices({
       return priceReais === null
         ? m.notification_member_range_module_no_price({ moduleName }, options)
         : m.notification_member_range_module_price(
-            { moduleName, price: billingPrice({ priceReais, locale }) },
+            { moduleName, price: formatListPrice({ priceReais, locale }) },
             options,
           );
     })
     .join('; ');
-}
-
-/** The sum of the prices in effect, in whole reais. */
-function sumOf(prices: readonly (number | null)[]): number {
-  return prices.reduce<number>((sum, price) => sum + (price ?? 0), 0);
 }
 
 function greetingOf({
@@ -265,7 +251,7 @@ function rangeApproachingContent({
     facts: [
       m.notification_member_range_approaching_body(
         {
-          count: new Intl.NumberFormat(locale).format(payload.memberCount),
+          count: formatMemberCount({ count: payload.memberCount, locale }),
           range: billingRange({ range: payload.nextRange, locale }),
           prices: billingModulePrices({ modules: payload.modules, locale }),
         },
@@ -287,10 +273,12 @@ function rangeCrossedContent({
     { range: billingRange({ range: payload.memberRange, locale }) },
     options,
   );
-  const price = sumOf(modules.map(({ priceReais }) => priceReais));
-  const previousPrice = sumOf(
-    modules.map(({ previousPriceReais }) => previousPriceReais),
-  );
+  const price = sumPrices({
+    pricesReais: modules.map(({ priceReais }) => priceReais),
+  });
+  const previousPrice = sumPrices({
+    pricesReais: modules.map(({ previousPriceReais }) => previousPriceReais),
+  });
   return {
     subject,
     greeting: greetingOf({ ...payload, locale }),
@@ -298,9 +286,9 @@ function rangeCrossedContent({
     facts: [
       m.notification_member_range_crossed_body(
         {
-          count: new Intl.NumberFormat(locale).format(payload.memberCount),
-          price: billingPrice({ priceReais: price, locale }),
-          previousPrice: billingPrice({ priceReais: previousPrice, locale }),
+          count: formatMemberCount({ count: payload.memberCount, locale }),
+          price: formatListPrice({ priceReais: price, locale }),
+          previousPrice: formatListPrice({ priceReais: previousPrice, locale }),
         },
         options,
       ),
@@ -324,7 +312,7 @@ function priceChangeContent({
     options,
   );
   const range = billingRange({ range: payload.memberRange, locale });
-  const price = billingPrice({ priceReais, locale });
+  const price = formatListPrice({ priceReais, locale });
   return {
     subject,
     greeting: greetingOf({ ...payload, locale }),
@@ -339,7 +327,7 @@ function priceChangeContent({
             {
               range,
               price,
-              previousPrice: billingPrice({
+              previousPrice: formatListPrice({
                 priceReais: previousPriceReais,
                 locale,
               }),
@@ -381,17 +369,6 @@ function termsVersionContent({
   };
 }
 
-/** An amount to the centavo, as Faturamento shows it. */
-export function billingCentavos({
-  centavos,
-  locale,
-}: BillingCentavosInput): string {
-  return new Intl.NumberFormat(locale, {
-    style: 'currency',
-    currency: 'BRL',
-  }).format(centavos / 100);
-}
-
 /**
  * The Owner and Finance are greeted by name as billing contacts; the Billing
  * Profile's email, no member's, gets the Transactional greeting and footer.
@@ -426,7 +403,7 @@ function billIssuedContent({
   );
   const amount = m.notification_bill_issued_body(
     {
-      amount: billingCentavos({ centavos: payload.amountCentavos, locale }),
+      amount: formatCentavos({ centavos: payload.amountCentavos, locale }),
       date: formatCalendarDay({ day: payload.dueOn }),
     },
     options,
@@ -479,7 +456,7 @@ function paymentConfirmedContent({
     facts: [
       m.notification_payment_confirmed_body(
         {
-          amount: billingCentavos({ centavos: payload.amountCentavos, locale }),
+          amount: formatCentavos({ centavos: payload.amountCentavos, locale }),
           date: formatCalendarDay({ day: payload.paidOn }),
         },
         options,
@@ -496,7 +473,7 @@ function paymentAttemptFailedContent({
   const options = { locale };
   const { nextAttemptOn } = payload;
   const subject = m.notification_payment_attempt_failed_title({}, options);
-  const amount = billingCentavos({ centavos: payload.amountCentavos, locale });
+  const amount = formatCentavos({ centavos: payload.amountCentavos, locale });
   const date = formatCalendarDay({ day: payload.attemptedOn });
   return {
     subject,
@@ -641,7 +618,7 @@ function billOverdueContent({
     { month: formatMonthYear({ day: payload.month, locale }) },
     options,
   );
-  const amount = billingCentavos({ centavos: payload.amountCentavos, locale });
+  const amount = formatCentavos({ centavos: payload.amountCentavos, locale });
   const date = formatCalendarDay({ day: payload.dueOn });
   return {
     subject,
@@ -669,7 +646,7 @@ function billReopenedContent({
     { month: formatMonthYear({ day: payload.month, locale }) },
     options,
   );
-  const amount = billingCentavos({ centavos: payload.amountCentavos, locale });
+  const amount = formatCentavos({ centavos: payload.amountCentavos, locale });
   return {
     subject,
     ...moneyEmailFrame({ payload, locale }),
@@ -689,7 +666,7 @@ function debtStillOwedContent({
 }: DebtStillOwedContentInput): EmailContent {
   const options = { locale };
   const subject = m.notification_debt_still_owed_title({}, options);
-  const amount = billingCentavos({ centavos: payload.amountCentavos, locale });
+  const amount = formatCentavos({ centavos: payload.amountCentavos, locale });
   return {
     subject,
     ...moneyEmailFrame({ payload, locale }),
@@ -756,7 +733,7 @@ function moduleTurnedOffAutomaticallyContent({
         ? []
         : [
             m.notification_module_turned_off_price(
-              { price: billingPrice({ priceReais, locale }) },
+              { price: formatListPrice({ priceReais, locale }) },
               options,
             ),
           ]),

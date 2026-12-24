@@ -72,7 +72,9 @@ export function OverdueSection() {
                   <span className="text-foreground">
                     {m.billing_overdue_bill({
                       month,
-                      amount: formatCentavos(overdue.amountCentavos),
+                      amount: formatCentavos({
+                        centavos: overdue.amountCentavos,
+                      }),
                       due: billDay(overdue.dueOn),
                     })}
                   </span>

@@ -19,7 +19,7 @@ export function chargeFailureLine({
 }
 
 /** As Timed work names it: drizzle leaves its errors named plain "Error". */
-function errorNameOf(error: unknown): string {
+export function errorNameOf(error: unknown): string {
   if (!(error instanceof Error)) return 'UnknownError';
   const { name } = error;
   if (typeof name !== 'string' || name === '') return 'UnknownError';

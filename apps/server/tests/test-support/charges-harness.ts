@@ -5,6 +5,7 @@ import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { afterAll, afterEach, beforeAll, beforeEach, vi } from 'vitest';
 import { buildServerConfig } from '@/main/di/server-config';
+import type { InvoiceProvider } from '@/modules/billing/domain/contracts/infrastructure/invoice-provider';
 import { BillPaymentAnomalyError } from '@/modules/billing/domain/errors/bill-payment-anomaly-error';
 import {
   testDb as db,
@@ -55,6 +56,8 @@ export interface ChargedBill {
 export interface ChargesHarnessOptions {
   /** Billing's settings over the app's: Pix Automático on, for one. */
   billing?: Partial<AppConfig['billing']>;
+  /** With one, the app's invoice jobs run too. */
+  invoiceProvider?: InvoiceProvider;
 }
 
 /**
@@ -62,7 +65,10 @@ export interface ChargesHarnessOptions {
  * charge, payment-event, reconciliation and getBillPayment suites. Call it at
  * a test file's top level: it registers the file's hooks.
  */
-export function chargesHarness({ billing = {} }: ChargesHarnessOptions = {}) {
+export function chargesHarness({
+  billing = {},
+  invoiceProvider,
+}: ChargesHarnessOptions = {}) {
   const fake = buildTestFake();
   const steerable = new SteerableProvider(fake);
   const reporter = new RecordingErrorReporter();
@@ -144,6 +150,7 @@ export function chargesHarness({ billing = {} }: ChargesHarnessOptions = {}) {
     started = await startUserHeaderApp({
       errorReporter: reporter,
       paymentProvider: steerable.provider,
+      ...(invoiceProvider && { invoiceProvider }),
       config: buildServerConfig({
         config: { ...appConfig, billing: { ...appConfig.billing, ...billing } },
         undoWindowSeconds: env.UNDO_WINDOW_SECONDS,

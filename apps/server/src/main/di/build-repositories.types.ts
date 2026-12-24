@@ -67,6 +67,7 @@ export type Repositories = Pick<
   | 'chargeRepository'
   | 'paymentHintRepository'
   | 'pixAutomaticRepository'
+  | 'serviceInvoiceRepository'
   | 'providerCleanUpRepository'
   | 'graceRepository'
   | 'billNoticeRepository'

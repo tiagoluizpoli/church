@@ -16,6 +16,7 @@ import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/r
 import { DrizzlePixAutomaticRepository } from '@/modules/billing/infrastructure/repositories/drizzle-pix-automatic.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleProviderCleanUpRepository } from '@/modules/billing/infrastructure/repositories/drizzle-provider-clean-up.repository';
+import { DrizzleServiceInvoiceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-service-invoice.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { DrizzleAccountDeletionRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-deletion.repository';
 import { DrizzleAccountPhotoRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-photo.repository';
@@ -232,6 +233,9 @@ export function buildRepositories({
   const paymentHintRepository =
     overrides.paymentHintRepository ??
     new DrizzlePaymentHintRepository({ db: database });
+  const serviceInvoiceRepository =
+    overrides.serviceInvoiceRepository ??
+    new DrizzleServiceInvoiceRepository({ db: database });
   const pixAutomaticRepository =
     overrides.pixAutomaticRepository ??
     new DrizzlePixAutomaticRepository({ db: database });
@@ -348,6 +352,7 @@ export function buildRepositories({
     chargeRepository,
     paymentHintRepository,
     pixAutomaticRepository,
+    serviceInvoiceRepository,
     providerCleanUpRepository,
     graceRepository,
     billNoticeRepository,

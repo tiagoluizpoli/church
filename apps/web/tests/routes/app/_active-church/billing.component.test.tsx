@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
+import { onlineManager } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
@@ -1480,5 +1481,313 @@ describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
       'Março 2026Escala de voluntáriosR$ 99,00Dispensada',
     );
     expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
+  });
+});
+
+describe('Service Invoices (spec #1553, section 9)', () => {
+  type Invoice = NonNullable<Bill['serviceInvoice']>;
+  const READY: Invoice = { state: 'ready', canDownload: true };
+  const NO_DOWNLOAD: Invoice = { state: 'ready', canDownload: false };
+  const ISSUING: Invoice = { state: 'issuing', canDownload: false };
+  const LATE: Invoice = { state: 'late', canDownload: false };
+  const CANCELLED: Invoice = { state: 'cancelled', canDownload: false };
+  const PDF = 'https://fake-invoices.invalid/1957.pdf';
+  const CURRENT = bill().id;
+  const OCTOBER = 'b0000000-0000-4000-8000-000000000010';
+  /** Each download asked for, by Bill id. */
+  let downloads: string[];
+  /** What the next downloads answer: the link, a refusal or no network. */
+  let downloadAnswer: 'link' | 'refused' | 'broken' | 'offline';
+
+  const past = (invoices: (Invoice | null)[]): ListBills200 => ({
+    showsServiceInvoices: true,
+    bills: invoices.map((serviceInvoice, at) =>
+      bill({
+        id: at === 0 ? OCTOBER : `b0000000-0000-4000-8000-00000000002${at}`,
+        month: `2026-${String(10 - at).padStart(2, '0')}-01`,
+        standing: 'paid',
+        canPay: false,
+        serviceInvoice,
+      }),
+    ),
+  });
+  const showCurrent = (serviceInvoice: Invoice | null) => {
+    billing = {
+      ...billing,
+      showsServiceInvoices: true,
+      currentBill: bill({ standing: 'paid', canPay: false, serviceInvoice }),
+    };
+  };
+  const current = () =>
+    screen.findByRole('region', { name: m.billing_current_title() });
+  const table = () =>
+    screen.findByRole('grid', { name: m.billing_past_title() });
+  const cards = () => screen.findByTestId('data-table-mobile-list');
+  const headers = (grid: HTMLElement) =>
+    within(grid)
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent);
+  const downloadName = 'Baixar nota fiscal de Novembro 2026';
+  const askCurrent = async (user: ReturnType<typeof userEvent.setup>) =>
+    user.click(
+      await within(await current()).findByRole('button', {
+        name: downloadName,
+      }),
+    );
+
+  beforeEach(() => {
+    downloads = [];
+    downloadAnswer = 'link';
+    mswServer.use(
+      http.get(`${API}/billing/bills/:billId/service-invoice`, ({ params }) => {
+        downloads.push(String(params.billId));
+        if (downloadAnswer === 'offline') return HttpResponse.error();
+        if (downloadAnswer === 'broken') {
+          return HttpResponse.json(
+            { error: 'INTERNAL_SERVER_ERROR', message: 'do servidor' },
+            { status: 500 },
+          );
+        }
+        if (downloadAnswer === 'refused') {
+          return HttpResponse.json(
+            {
+              error: 'SERVICE_INVOICE_NOT_AVAILABLE',
+              message: m.error_service_invoice_not_available(),
+            },
+            { status: 409 },
+          );
+        }
+        return HttpResponse.json({ billId: params.billId, pdfUrl: PDF });
+      }),
+    );
+  });
+
+  afterEach(() => {
+    onlineManager.setOnline(true);
+    overwriteGetLocale(() => 'pt-BR');
+  });
+
+  it.each([
+    ['issuing', ISSUING, 'Nota fiscal sendo emitida'],
+    ['late', LATE, 'Nota fiscal atrasada. Estamos resolvendo.'],
+    ['cancelled', CANCELLED, 'Nota fiscal cancelada'],
+    ['ready with no download', NO_DOWNLOAD, 'Nota fiscal emitida'],
+  ])('says %s on Fatura atual in plain text, with no control', async (_, invoice, words) => {
+    showCurrent(invoice);
+    open();
+
+    const region = await current();
+
+    expect(await within(region).findByText(words)).toBeVisible();
+    expect(
+      within(region).queryByRole('button', { name: /nota fiscal/i }),
+    ).toBeNull();
+    expect(
+      within(region).queryByRole('link', { name: /nota fiscal/i }),
+    ).toBeNull();
+  });
+
+  it('says nothing on a Fatura atual with no invoice', async () => {
+    showCurrent(null);
+    open();
+
+    const region = await current();
+    await within(region).findByText('Paga');
+
+    expect(region).not.toHaveTextContent(/nota fiscal/i);
+  });
+
+  it('has a Nota fiscal column, each state in a word, before the actions', async () => {
+    pastPages = {
+      '': past([ISSUING, READY, LATE, CANCELLED, NO_DOWNLOAD, null]),
+    };
+    open();
+
+    const grid = await table();
+
+    expect(headers(grid)).toEqual([
+      'Mês',
+      'Módulos',
+      'Valor',
+      'Situação',
+      'Nota fiscal',
+      'Ações',
+    ]);
+    const cells = within(grid)
+      .getAllByRole('row')
+      .slice(1)
+      .map((row) => within(row).getAllByRole('gridcell')[3]?.textContent);
+    expect(cells).toEqual([
+      'Em emissão',
+      'Baixar',
+      'Atrasada',
+      'Cancelada',
+      'Emitida',
+      '–Sem nota fiscal',
+    ]);
+    expect(
+      within(grid).getByRole('button', {
+        name: 'Baixar nota fiscal de Setembro 2026',
+      }),
+    ).toBeVisible();
+  });
+
+  it('shows the state and the download on the phone card, and nothing for a Bill with none', async () => {
+    pastPages = { '': past([READY, LATE, null]) };
+    open();
+    await table();
+
+    const [ready, late, none] = within(await cards()).getAllByRole('listitem');
+
+    expect(
+      within(ready as HTMLElement).getByRole('button', {
+        name: 'Baixar nota fiscal de Outubro 2026',
+      }),
+    ).toHaveTextContent('Baixar nota fiscal');
+    expect(late).toHaveTextContent('Nota fiscal atrasada. Estamos resolvendo.');
+    expect(none).not.toHaveTextContent(/nota fiscal/i);
+  });
+
+  it('shows no column and no text while the server says not to', async () => {
+    pastPages = { '': { ...past([null]), showsServiceInvoices: false } };
+    open();
+
+    const grid = await table();
+    await current();
+
+    expect(headers(grid)).toEqual([
+      'Mês',
+      'Módulos',
+      'Valor',
+      'Situação',
+      'Ações',
+    ]);
+    expect(screen.queryByText(/nota fiscal/i)).toBeNull();
+  });
+
+  it('asks for the link only on the click, and offers it in a new tab that learns nothing of this one', async () => {
+    const user = userEvent.setup();
+    showCurrent(READY);
+    open();
+    const region = await current();
+    await within(region).findByRole('button', { name: downloadName });
+    expect(downloads).toEqual([]);
+
+    await askCurrent(user);
+
+    const link = await within(region).findByRole('link', {
+      name: 'Abrir nota fiscal de Novembro 2026',
+    });
+    expect(downloads).toEqual([CURRENT]);
+    expect(link).toHaveAttribute('href', PDF);
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link).toHaveAttribute('rel', 'noopener noreferrer');
+    // The keyboard and a screen reader are left on it, not on the page's start.
+    expect(link).toHaveFocus();
+    const kept = queryClient
+      .getQueryCache()
+      .getAll()
+      .map((query) => query.state.data);
+    expect(JSON.stringify(kept)).not.toContain(PDF);
+  });
+
+  it('downloads a past Bill’s from its row, and keeps Dispensada on a waived one', async () => {
+    const user = userEvent.setup();
+    pastPages = { '': past([READY]) };
+    Object.assign(pastPages['']?.bills[0] as Bill, {
+      standing: 'nothing-to-pay',
+      forgivenReason: 'waived',
+    });
+    open();
+    const grid = await table();
+    expect(grid).toHaveTextContent('Dispensada');
+
+    await user.click(
+      within(grid).getByRole('button', {
+        name: 'Baixar nota fiscal de Outubro 2026',
+      }),
+    );
+
+    expect(
+      await within(grid).findByRole('link', {
+        name: 'Abrir nota fiscal de Outubro 2026',
+      }),
+    ).toHaveAttribute('href', PDF);
+    expect(downloads).toEqual([OCTOBER]);
+  });
+
+  it.each([
+    'broken' as const,
+    'offline' as const,
+  ])('says so beside the button on a %s download, and tries again', async (answer) => {
+    const user = userEvent.setup();
+    showCurrent(READY);
+    downloadAnswer = answer;
+    open();
+    const region = await current();
+    await within(region).findByRole('button', { name: downloadName });
+    if (answer === 'offline') onlineManager.setOnline(false);
+
+    await askCurrent(user);
+
+    expect(await within(region).findByRole('alert')).toHaveTextContent(
+      'Não deu para baixar a nota fiscal. Tente de novo.',
+    );
+    downloadAnswer = 'link';
+    await askCurrent(user);
+    await within(region).findByRole('link', { name: /Abrir nota fiscal/ });
+    expect(within(region).queryByRole('alert')).toBeNull();
+    expect(downloads).toEqual([CURRENT, CURRENT]);
+  });
+
+  it('says why a download is refused and reads the Bills again', async () => {
+    const user = userEvent.setup();
+    showCurrent(READY);
+    pastPages = { '': past([READY]) };
+    downloadAnswer = 'refused';
+    open();
+    const region = await current();
+    await within(region).findByRole('button', { name: downloadName });
+    await table();
+    const before = { billingReads, pastReads };
+    billing = {
+      ...billing,
+      currentBill: bill({
+        standing: 'paid',
+        canPay: false,
+        serviceInvoice: CANCELLED,
+      }),
+    };
+
+    await askCurrent(user);
+
+    expect(await within(region).findByRole('alert')).toHaveTextContent(
+      'A nota fiscal desta fatura não pode ser baixada agora.',
+    );
+    expect(
+      await within(region).findByText('Nota fiscal cancelada'),
+    ).toBeVisible();
+    await waitFor(() => {
+      expect(billingReads).toBe(before.billingReads + 1);
+      expect(pastReads).toBe(before.pastReads + 1);
+    });
+  });
+
+  it('says it in English, keeping "nota fiscal"', async () => {
+    overwriteGetLocale(() => 'en');
+    showCurrent(READY);
+    pastPages = { '': past([ISSUING]) };
+    open();
+
+    expect(
+      await screen.findByRole('button', {
+        name: 'Download nota fiscal for November 2026',
+      }),
+    ).toHaveTextContent('Download nota fiscal');
+    const grid = await screen.findByRole('grid', {
+      name: m.billing_past_title(),
+    });
+    expect(headers(grid)).toContain('Nota fiscal');
+    expect(grid).toHaveTextContent('Being issued');
   });
 });

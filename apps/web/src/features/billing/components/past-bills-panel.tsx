@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { useId } from 'react';
 import { useBills } from '../billing-queries';
+import { BillInvoice } from './bill-invoice';
 import { BillStandingBadge } from './bill-standing-badge';
 import { billMonth } from './bill-text';
 import type { BillPanelProps, ChurchBill } from './bills.types';
@@ -23,6 +24,9 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
   const titleId = useId();
   const query = useBills();
   const bills = query.data?.pages.flatMap((page) => page.bills) ?? [];
+  const showsInvoices = query.data?.pages.some(
+    (page) => page.showsServiceInvoices,
+  );
   const modulesOf = (bill: ChurchBill) =>
     [...new Set(bill.lines.map(({ module }) => nameOf(module)))].join(', ');
 
@@ -52,6 +56,9 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
               { id: 'modules', name: m.billing_past_column_modules() },
               { id: 'amount', name: m.billing_past_column_amount() },
               { id: 'status', name: m.billing_past_column_status() },
+              ...(showsInvoices
+                ? [{ id: 'invoice', name: m.billing_invoice_title() }]
+                : []),
               { id: 'actions', name: m.billing_past_column_actions() },
             ]}
             items={bills}
@@ -66,6 +73,8 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
                 );
               if (column.id === 'status')
                 return <BillStandingBadge bill={item} />;
+              if (column.id === 'invoice')
+                return <BillInvoice bill={item} compact />;
               if (column.id === 'actions')
                 return <PayNowRowAction bill={item} />;
               return (
@@ -90,6 +99,9 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
                     {formatCentavos({ centavos: item.totalCentavos })}
                   </span>
                 </div>
+                {showsInvoices && item.serviceInvoice ? (
+                  <BillInvoice bill={item} />
+                ) : null}
               </div>
             )}
           />

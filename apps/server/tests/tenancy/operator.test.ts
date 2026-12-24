@@ -87,6 +87,8 @@ interface RunInput {
   runtimeEnvironment?: string;
   // The database and role the connection reports; church_<runtimeEnvironment> by default.
   connectedAs?: string;
+  // The role alone, when it differs from the database; connectedAs by default.
+  connectedRole?: string;
   paymentProvider?: OperatorPaymentProvider;
   asaas?: OperatorAsaas;
 }
@@ -96,6 +98,7 @@ function run({
   billing = operatorBilling,
   runtimeEnvironment = 'staging',
   connectedAs = `church_${runtimeEnvironment}`,
+  connectedRole = connectedAs,
   paymentProvider,
   asaas,
 }: RunInput) {
@@ -106,7 +109,7 @@ function run({
     connected: {
       environment: runtimeEnvironment,
       database: connectedAs,
-      role: connectedAs,
+      role: connectedRole,
     },
     paymentProvider,
     asaas,
@@ -250,6 +253,39 @@ describe('operator commands', () => {
     await expect(
       run({ argv, connectedAs: 'church_production' }),
     ).rejects.toThrow(/connected to database "church_production"/);
+    expect(await countRows()).toEqual({ users: 0, churches: 0 });
+  });
+
+  it.each([
+    ['development', 'development', 'church_development'],
+    ['modules', 'development', 'church_modules'],
+  ])('runs on %s labelled %s and connected to %s', async (requested, runtime, connectedAs) => {
+    await run({
+      argv: ['setup-identity', '--environment', requested],
+      runtimeEnvironment: runtime,
+      connectedAs,
+    });
+    expect(await countRows()).toEqual({ users: 1, churches: 0 });
+  });
+
+  it.each([
+    ['modules', 'staging', 'church_modules', 'church_modules'],
+    ['modules', 'production', 'church_modules', 'church_modules'],
+    ['modules', 'modules', 'church_modules', 'church_modules'],
+    ['modules', 'development', 'church_development', 'church_development'],
+    ['modules', 'development', 'church_modules', 'church_development'],
+    ['modules', 'development', 'church_development', 'church_modules'],
+    ['modules', 'development', 'church_staging', 'church_staging'],
+    ['development', 'development', 'church_modules', 'church_modules'],
+  ])('refuses %s labelled %s on database %s as role %s before writing', async (requested, runtime, connectedAs, connectedRole) => {
+    await expect(
+      run({
+        argv: ['setup-identity', '--environment', requested],
+        runtimeEnvironment: runtime,
+        connectedAs,
+        connectedRole,
+      }),
+    ).rejects.toThrow(/Refusing target/);
     expect(await countRows()).toEqual({ users: 0, churches: 0 });
   });
 

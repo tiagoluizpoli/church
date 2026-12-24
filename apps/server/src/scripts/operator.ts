@@ -50,7 +50,12 @@ import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-churc
 import type { OperatorAccountDeletion } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 
-const OPERATOR_ENVIRONMENTS = ['development', 'staging', 'production'] as const;
+const OPERATOR_ENVIRONMENTS = [
+  'development',
+  'modules',
+  'staging',
+  'production',
+] as const;
 type OperatorEnvironment = (typeof OPERATOR_ENVIRONMENTS)[number];
 
 const REASON_MAX_LENGTH = 500;
@@ -70,6 +75,7 @@ const USAGE = [
   '  operator billing-status --environment <env>',
   '  operator delete-account --environment <env> (--email <email> | --user-id <id>) [--confirm <User ID>] [--delete-churches <id>[,<id>]]',
   '',
+  `<env>: ${OPERATOR_ENVIRONMENTS.join(', ')}; the one this process runs as, on database and role church_<env>. modules runs as development.`,
   'Run setup-identity first: every other command but delete-account refuses until it has run.',
   `--reason: why, up to ${REASON_MAX_LENGTH} characters, kept for good. Never a name, CPF, CNPJ or contact.`,
 ].join('\n');

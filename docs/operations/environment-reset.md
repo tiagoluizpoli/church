@@ -105,6 +105,13 @@ $compose run --rm --no-deps \
 $compose start server web
 ```
 
+Operator commands take the same target, run in its server container:
+
+```sh
+docker compose -f compose.yml -f compose.shared-mailpit.yml \
+  exec server bun run operator billing-status --environment modules
+```
+
 A reset cannot undo an applied migration. If the database holds a migration
 the branch no longer has, recreate `church_modules` empty instead (drop and
 create it owned by `church_modules`, with `btree_gist`), re-run the deploy so

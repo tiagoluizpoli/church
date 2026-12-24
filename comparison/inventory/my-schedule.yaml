@@ -130,7 +130,7 @@ tree:
                   outcome: The Shift stays in your list at its new time.
                   coverage:
                     spec: tests/scheduling/j11-admin-edit-event.spec.ts
-                    test: "J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates"
+                    test: "J11 admin edit: extend an open Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates"
               - when: You search by Event, pick a month or (with more than one Ministry) a Ministry
                 branches:
                   - when: Something matches

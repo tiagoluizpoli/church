@@ -18,7 +18,7 @@ tree:
             evento".
           coverage:
             spec: tests/scheduling/us1-admin-plan.spec.ts
-            test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+            test: church admin can plan, review, and open a cycle while volunteers stay hidden from it
       - when: The Cycle is a Draft and you choose "Aplicar modelo"
         branches:
           - when: The templates fail to load with a server error
@@ -54,7 +54,7 @@ tree:
                     Events. Events and blocks already in the Cycle stay as they are.
                   coverage:
                     spec: tests/scheduling/us1-admin-plan.spec.ts
-                    test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+                    test: church admin can plan, review, and open a cycle while volunteers stay hidden from it
               - when: You apply and everything is already there
                 leaf:
                   id: apply-event-templates.nothing-new

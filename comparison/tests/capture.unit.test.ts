@@ -1,8 +1,10 @@
 import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { crc32, deflateSync } from 'node:zlib';
 import { describe, expect, test } from 'bun:test';
 import {
+  compareScreens,
   type FontFetch,
   fontResponse,
   GOOGLE_FONTS,
@@ -83,5 +85,49 @@ describe('openPage', () => {
 
     expect(waitUntil).toBe('domcontentloaded');
     expect(calls).toEqual(['goto', 'state:networkidle', 'busy']);
+  });
+});
+
+/** A plain grey RGB PNG of the given size. */
+function png(width: number, height: number): Buffer {
+  const chunk = (type: string, data: Buffer) => {
+    const body = Buffer.concat([Buffer.from(type), data]);
+    const out = Buffer.alloc(body.length + 8);
+    out.writeUInt32BE(data.length);
+    body.copy(out, 4);
+    out.writeUInt32BE(crc32(body), body.length + 4);
+    return out;
+  };
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(width);
+  header.writeUInt32BE(height, 4);
+  header.set([8, 2], 8);
+  const row = Buffer.alloc(1 + width * 3, 128);
+  row[0] = 0;
+  const rows = Buffer.concat(Array.from({ length: height }, () => row));
+  return Buffer.concat([
+    Buffer.from('89504e470d0a1a0a', 'hex'),
+    chunk('IHDR', header),
+    chunk('IDAT', deflateSync(rows)),
+    chunk('IEND', Buffer.alloc(0)),
+  ]);
+}
+
+describe('compareScreens', () => {
+  test('two sizes are a difference with a diff of the larger size', () => {
+    for (const [before, after] of [
+      [png(20, 10), png(20, 14)],
+      [png(24, 10), png(20, 10)],
+    ] as const) {
+      const comparison = compareScreens(before, after);
+      expect(comparison.same).toBe(false);
+      expect(comparison.message).toContain('Expected an image');
+      expect(comparison.diff?.readUInt32BE(16)).toBe(
+        Math.max(before.readUInt32BE(16), after.readUInt32BE(16)),
+      );
+      expect(comparison.diff?.readUInt32BE(20)).toBe(
+        Math.max(before.readUInt32BE(20), after.readUInt32BE(20)),
+      );
+    }
   });
 });

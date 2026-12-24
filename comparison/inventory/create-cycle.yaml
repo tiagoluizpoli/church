@@ -41,7 +41,7 @@ tree:
                     {nome} (dd/mm/aaaa – dd/mm/aaaa)." Nothing is created.
                   coverage:
                     spec: tests/scheduling/us1-admin-plan.spec.ts
-                    test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+                    test: church admin can plan, review, and open a cycle while volunteers stay hidden from it
               - when: The days have all passed (the last day is before today)
                 leaf:
                   id: create-cycle.own.past

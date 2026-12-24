@@ -243,16 +243,17 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       if (!state?.turningOff) return { kind: 'not-pending' };
       const at = now();
       // Refused before the clearance: a refused cancel issues no Bill.
-      if (
-        state.turningOff.kind === 'automatic' ||
-        isHeldByLock({ state, at })
-      ) {
+      const isAutomatic = state.turningOff.kind === 'automatic';
+      if (isAutomatic || isHeldByLock({ state, at })) {
         const maySeeBilling = await this.billing.maySeeBilling({
           churchId,
           actorId,
           tx,
         });
-        return { kind: 'automatic', maySeeBilling };
+        return {
+          kind: isAutomatic ? 'automatic' : 'held-by-lock',
+          maySeeBilling,
+        };
       }
       const cleared = await this.clearBeforeChange({ churchId, at, tx });
       if (cleared.kind === 'refused') {

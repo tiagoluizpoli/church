@@ -908,10 +908,17 @@ describe('a turn-off due at the month’s end, cancelled while the Module is loc
     await ticks(...NOTICE_DAYS, '2027-01-25 00:00', '2027-02-01 00:00');
     at('2027-02-01 00:30');
 
-    const refused = await cancel({ as: OWNER, church: CHURCH });
-
-    expect(refused.statusCode).toBe(409);
-    expect(refused.json().error).toBe('MODULE_TURN_OFF_AUTOMATIC');
+    for (const { as, message } of [
+      { as: OWNER, message: m.error_module_turn_off_held_billing() },
+      { as: ADMIN, message: m.error_module_turn_off_held() },
+    ]) {
+      const refused = await cancel({ as, church: CHURCH });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json()).toMatchObject({
+        error: 'MODULE_TURN_OFF_AUTOMATIC',
+        message,
+      });
+    }
     expect((await schedulingState()).offRequestedAt).not.toBeNull();
     await tick('2027-02-01 01:30');
     expect(await schedulingState()).toEqual(OFF);

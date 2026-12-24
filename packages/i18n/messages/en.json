@@ -142,6 +142,8 @@
   "error_module_turn_off_not_pending": "This module isn't waiting to be turned off any more.",
   "error_module_turn_off_automatic": "This turn-off is automatic and can't be cancelled here. Talk to the person responsible for the church.",
   "error_module_turn_off_automatic_billing": "This turn-off is automatic because a bill is overdue. It is cancelled once the bill is paid.",
+  "error_module_turn_off_held": "This turn-off can't be cancelled right now. Talk to the person responsible for the church.",
+  "error_module_turn_off_held_billing": "This turn-off can't be cancelled while a bill is overdue. After the payment, cancel it here if you want to keep the module on.",
   "error_module_price_missing": "This module doesn't have a price yet.",
   "error_terms_not_accepted": "The Owner needs to accept the Terms of Use before turning on a paid module.",
   "error_active_church_selection_required": "Select an active Church to continue.",

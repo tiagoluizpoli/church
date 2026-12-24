@@ -170,6 +170,15 @@ export class ChurchModulesController implements FastifyController {
             }),
           });
         }
+        if (outcome.kind === 'held-by-lock') {
+          // Its own words: it isn't automatic, and paying doesn't cancel it.
+          throw new RefusalError({
+            code: 'MODULE_TURN_OFF_AUTOMATIC',
+            sentence: outcome.maySeeBilling
+              ? m.error_module_turn_off_held_billing
+              : m.error_module_turn_off_held,
+          });
+        }
         if (outcome.kind === 'bill-not-issued') {
           throw new RefusalError({ code: outcome.reason });
         }

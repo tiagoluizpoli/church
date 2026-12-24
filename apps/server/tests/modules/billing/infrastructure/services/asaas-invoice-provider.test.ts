@@ -540,11 +540,36 @@ describe('AsaasInvoiceProvider', () => {
       expect(await byReference()).toEqual(ours);
     });
 
-    it("answers the company's other invoices with no reference", async () => {
-      server.invoices.add({ effectiveDate: '2027-03-02' });
+    const MALFORMED: [string, Parameters<typeof server.invoices.add>[0]][] = [
+      ['no customer', { customer: undefined }],
+      ['no value', { value: undefined }],
+      ['a day that is none', { effectiveDate: 'soon' }],
+    ];
+
+    it("by day, leaves out the company's other invoices, whatever is wrong with them", async () => {
+      for (const externalReference of [null, 'other-work-1']) {
+        server.invoices.add({ externalReference });
+        for (const [, fields] of MALFORMED) {
+          server.invoices.add({ externalReference, ...fields });
+        }
+      }
+      const ours = await provider.issue(INVOICE);
       expect(await provider.list({ by: 'day', issuedSince: DAY })).toEqual([
-        expect.objectContaining({ reference: '', amountCentavos: 30_000 }),
+        ours,
       ]);
+    });
+
+    it.each(
+      MALFORMED,
+    )('by day, fails on one of ours with %s', async (_, fields) => {
+      server.invoices.add({ externalReference: REFERENCE, ...fields });
+      await thrownBy(provider.list({ by: 'day', issuedSince: DAY }));
+    });
+
+    it('by reference, fails on any it cannot read: that one could be ours', async () => {
+      server.invoices.ignoreTheReferenceFilter();
+      server.invoices.add({ customer: undefined });
+      await thrownBy(byReference());
     });
   });
 

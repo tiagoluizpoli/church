@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AsaasPrefixedInvoiceListInput } from './asaas-client.types';
 
 /**
  * The parts of Asaas's replies the adapter reads, checked on arrival so a
@@ -200,3 +201,20 @@ export const asaasInvoiceListSchema = z.object({
   hasMore: z.boolean(),
   data: z.array(asaasInvoiceSchema),
 });
+
+/** The same page, with only the entries whose reference has the prefix checked. */
+export const asaasPrefixedInvoiceListSchema = ({
+  referencePrefix,
+}: AsaasPrefixedInvoiceListInput) =>
+  asaasInvoiceListSchema.extend({
+    data: z
+      .array(z.looseObject({ externalReference: z.unknown().optional() }))
+      .transform((entries) =>
+        entries.filter(
+          ({ externalReference }) =>
+            typeof externalReference === 'string' &&
+            externalReference.startsWith(referencePrefix),
+        ),
+      )
+      .pipe(z.array(asaasInvoiceSchema)),
+  });

@@ -34,6 +34,7 @@ import type {
   ReadProviderInvoice,
 } from '@/modules/billing/domain/contracts/infrastructure/invoice-provider';
 import { InvoiceProviderError } from '@/modules/billing/domain/errors/invoice-provider-error';
+import { INVOICE_REFERENCE_PREFIX } from '@/modules/billing/domain/services/invoice/invoice-reference';
 
 /**
  * How each Asaas invoice status reads
@@ -150,7 +151,11 @@ export class AsaasInvoiceProvider implements InvoiceProvider {
     const filter =
       input.by === 'reference'
         ? { externalReference: input.reference }
-        : { effectiveSince: input.issuedSince };
+        : {
+            effectiveSince: input.issuedSince,
+            // The company's other invoices may lack what we require of ours.
+            referencePrefix: INVOICE_REFERENCE_PREFIX,
+          };
     const found: ProviderInvoice[] = [];
     for (let offset = 0; ; offset += ASAAS_LARGEST_PAGE) {
       const page = await this.client.listInvoices({

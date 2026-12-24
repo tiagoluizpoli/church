@@ -310,6 +310,22 @@ describe('GET /public/churches/:slug', () => {
     });
   });
 
+  it('serves a CNPJ with letters', async () => {
+    const legalProfile = {
+      legalName: 'Igreja Batista Esperança LTDA',
+      cnpj: '12ABC34501DE35',
+    };
+    await buildChurchLegalProfile({
+      db,
+      churchId: CHURCH_A,
+      legalProfile: { ...legalProfile, isPublic: true },
+    });
+
+    const response = await readProfile('ib-esperanca');
+
+    expect(response.json().legalProfile).toEqual(legalProfile);
+  });
+
   it('answers an old slug with the current slug', async () => {
     await db
       .insert(churchSlugHistory)

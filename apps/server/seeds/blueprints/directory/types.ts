@@ -98,7 +98,7 @@ export interface ChurchIdentity {
   addresses?: readonly ChurchAddressBlueprint[];
   /** In display order; the network is detected from each URL. */
   socialLinks?: readonly ChurchSocialLinkBlueprint[];
-  /** The Church Legal Profile; the CNPJ is its 14 digits. */
+  /** The Church Legal Profile; the CNPJ is its 14 characters, no mask. */
   legalProfile?: {
     legalName: string;
     cnpj: string;

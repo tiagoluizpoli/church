@@ -119,17 +119,17 @@ describe('PublicLegalSection', () => {
     expect(container).toBeEmptyDOMElement();
   });
 
-  it('shows the legal name and the formatted CNPJ when public', () => {
+  it.each([
+    ['11222333000181', '11.222.333/0001-81'],
+    ['12ABC34501DE35', '12.ABC.345/01DE-35'],
+  ])('shows the legal name and the CNPJ %s as %s when public', (cnpj, masked) => {
     renderWithProviders(
       <PublicLegalSection
-        legalProfile={{
-          legalName: 'Igreja Batista Esperança LTDA',
-          cnpj: '11222333000181',
-        }}
+        legalProfile={{ legalName: 'Igreja Batista Esperança LTDA', cnpj }}
       />,
     );
 
     expect(screen.getByText('Igreja Batista Esperança LTDA')).toBeVisible();
-    expect(screen.getByText(/11\.222\.333\/0001-81/)).toBeVisible();
+    expect(screen.getByText(`CNPJ ${masked}`)).toBeVisible();
   });
 });

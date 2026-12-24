@@ -6,6 +6,7 @@ import type {
   MaskedDocumentInput,
 } from './billing-profile.types';
 import type { SaveBillingProfileBody } from '@/infrastructure/api/churchAPI.schemas';
+import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 
 const CEP_DIGITS = 8;
 
@@ -84,5 +85,5 @@ export function maskedDocument({ document }: MaskedDocumentInput): string {
   if (document.length === 11) {
     return document.replace(/^(.{3})(.{3})(.{3})(.{2})$/, '$1.$2.$3-$4');
   }
-  return document.replace(/^(.{2})(.{3})(.{3})(.{4})(.{2})$/, '$1.$2.$3/$4-$5');
+  return formatCnpj({ cnpj: document });
 }

@@ -72,7 +72,7 @@ export function toChurchSettingsForm({
     legalProfile: settings.legalProfile
       ? {
           ...settings.legalProfile,
-          cnpj: formatCnpj({ digits: settings.legalProfile.cnpj }),
+          cnpj: formatCnpj({ cnpj: settings.legalProfile.cnpj }),
         }
       : { legalName: '', cnpj: '', isPublic: false },
   };

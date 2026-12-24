@@ -1151,6 +1151,52 @@ describe('Church Legal Profile', () => {
     expect((await getSettings()).json().legalProfile).toEqual(expected);
   });
 
+  it.each([
+    '12.ABC.345/01DE-35',
+    '12.abc.345/01de-35',
+    '12ABC34501DE35',
+    '12abc34501de35',
+  ])('saves the CNPJ with letters %s in capitals, without a mask', async (cnpj) => {
+    signIn();
+
+    const res = await saveLegal({ ...LEGAL, cnpj });
+
+    expect(res.statusCode).toBe(200);
+    expect((await getSettings()).json().legalProfile).toMatchObject({
+      cnpj: '12ABC34501DE35',
+    });
+  });
+
+  it('refuses a CNPJ with letters and wrong check digits', async () => {
+    signIn();
+
+    const res = await saveLegal({ ...LEGAL, cnpj: '12.ABC.345/01DE-36' });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.json().fieldErrors).toEqual([
+      expect.objectContaining({
+        field: 'legalProfile.cnpj',
+        code: 'CNPJ_INVALID',
+      }),
+    ]);
+  });
+
+  it('counts a CNPJ in capitals and in small letters as the same one', async () => {
+    signIn({ churchId: CHURCH_B });
+    await saveLegal({ ...LEGAL, cnpj: '12.ABC.345/01DE-35' });
+    signIn();
+
+    const res = await saveLegal({ ...LEGAL, cnpj: '12abc34501de35' });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.json().fieldErrors).toEqual([
+      expect.objectContaining({
+        field: 'legalProfile.cnpj',
+        code: 'CNPJ_TAKEN',
+      }),
+    ]);
+  });
+
   it('saves the Público toggle and clears the profile when both fields are blank', async () => {
     signIn();
 

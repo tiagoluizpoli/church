@@ -203,7 +203,7 @@ export const churchLegalProfile = pgTable(
     ),
     check(
       'church_legal_profile_cnpj_check',
-      sql`${table.documentType} = 'CNPJ' AND ${table.documentNumber} ~ '^[0-9]{14}$'`,
+      sql`${table.documentType} = 'CNPJ' AND ${table.documentNumber} ~ '^[0-9A-Z]{12}[0-9]{2}$'`,
     ),
   ],
 );

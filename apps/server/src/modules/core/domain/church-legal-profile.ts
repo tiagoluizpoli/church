@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isValidCnpj } from './cnpj';
 
 export const LEGAL_PROFILE_FIELD_CODES = [
   'LEGAL_NAME_REQUIRED',
@@ -10,54 +11,24 @@ export const LEGAL_PROFILE_FIELD_CODES = [
 export type LegalProfileFieldCode = (typeof LEGAL_PROFILE_FIELD_CODES)[number];
 
 export const LEGAL_NAME_MAX = 150;
-const CNPJ_LENGTH = 14;
-const CNPJ_BASE_LENGTH = 12;
-const CNPJ_WEIGHT_CYCLE = 8;
-const CNPJ_MODULUS = 11;
+/** Bare or with its whole mask, in capitals or not; `isValidCnpj` checks the rest. */
+const TYPED_CNPJ =
+  /^([0-9A-Z]{14}|[0-9A-Z]{2}\.[0-9A-Z]{3}\.[0-9A-Z]{3}\/[0-9A-Z]{4}-\d{2})$/i;
 
-/** The Church Legal Profile as stored; the CNPJ is its 14 digits. */
+/** The Church Legal Profile as stored; the CNPJ is its 14 characters, in capitals. */
 export interface ChurchLegalProfile {
   legalName: string;
   cnpj: string;
   isPublic: boolean;
 }
 
-interface CheckDigitInput {
-  digits: readonly number[];
-}
-
-/** The CNPJ check digit of `digits`: weights 2..9 cycle from the right, mod 11. */
-function checkDigit({ digits }: CheckDigitInput): number {
-  const sum = digits.reduceRight(
-    (total, digit, index) =>
-      total + digit * (((digits.length - 1 - index) % CNPJ_WEIGHT_CYCLE) + 2),
-    0,
-  );
-  const rest = sum % CNPJ_MODULUS;
-  return rest < 2 ? 0 : CNPJ_MODULUS - rest;
-}
-
-/** A CNPJ, mask accepted, check digits validated; stored as its 14 digits. */
+/** A CNPJ, mask and small letters accepted, check digits validated; stored in capitals, no mask. */
 export const cnpjSchema = z
   .string()
   .transform((value) => value.trim())
-  .pipe(
-    z
-      .string()
-      .regex(/^(\d{14}|\d{2}\.\d{3}\.\d{3}\/\d{4}-\d{2})$/, 'CNPJ_INVALID'),
-  )
-  .transform((value) => value.replace(/\D/g, ''))
-  .refine((digits) => {
-    if (digits.length !== CNPJ_LENGTH || /^(\d)\1+$/.test(digits)) return false;
-    const numbers = [...digits].map(Number);
-    const first = checkDigit({ digits: numbers.slice(0, CNPJ_BASE_LENGTH) });
-    const second = checkDigit({
-      digits: [...numbers.slice(0, CNPJ_BASE_LENGTH), first],
-    });
-    return (
-      numbers[CNPJ_BASE_LENGTH] === first && numbers[CNPJ_LENGTH - 1] === second
-    );
-  }, 'CNPJ_INVALID');
+  .pipe(z.string().regex(TYPED_CNPJ, 'CNPJ_INVALID'))
+  .transform((value) => value.replace(/[./-]/g, '').toUpperCase())
+  .refine((cnpj) => isValidCnpj({ cnpj }), 'CNPJ_INVALID');
 
 function blankToNull(value: string | null | undefined): string | null {
   return value?.trim().replace(/\s+/g, ' ') || null;

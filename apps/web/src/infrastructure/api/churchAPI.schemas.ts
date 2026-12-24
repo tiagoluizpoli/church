@@ -4548,7 +4548,7 @@ export type UpdateChurchSettingsBodySocialLinksItem = {
 };
 
 /**
- * The Church Legal Profile: `legalName` and `cnpj` (mask accepted, check digits validated; stored as 14 digits) and the `isPublic` toggle (visitors see it only when true). Both blank clears the profile; one without the other is refused on the blank one. A CNPJ another Church holds is refused with a generic CNPJ_TAKEN that never names that Church.
+ * The Church Legal Profile: `legalName` and `cnpj` (letters allowed, mask and small letters accepted, check digits validated; stored as 14 characters, in capitals) and the `isPublic` toggle (visitors see it only when true). Both blank clears the profile; one without the other is refused on the blank one. A CNPJ another Church holds is refused with a generic CNPJ_TAKEN that never names that Church.
  */
 export type UpdateChurchSettingsBodyLegalProfile = {
   /** @nullable */
@@ -4600,7 +4600,7 @@ export type UpdateChurchSettingsBody = {
      * @maxItems 50
      */
   socialLinks: UpdateChurchSettingsBodySocialLinksItem[];
-  /** The Church Legal Profile: `legalName` and `cnpj` (mask accepted, check digits validated; stored as 14 digits) and the `isPublic` toggle (visitors see it only when true). Both blank clears the profile; one without the other is refused on the blank one. A CNPJ another Church holds is refused with a generic CNPJ_TAKEN that never names that Church. */
+  /** The Church Legal Profile: `legalName` and `cnpj` (letters allowed, mask and small letters accepted, check digits validated; stored as 14 characters, in capitals) and the `isPublic` toggle (visitors see it only when true). Both blank clears the profile; one without the other is refused on the blank one. A CNPJ another Church holds is refused with a generic CNPJ_TAKEN that never names that Church. */
   legalProfile: UpdateChurchSettingsBodyLegalProfile;
 };
 

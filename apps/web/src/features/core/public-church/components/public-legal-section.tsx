@@ -19,7 +19,7 @@ export function PublicLegalSection({ legalProfile }: PublicLegalSectionProps) {
       </h2>
       <p className="mt-4">{legalProfile.legalName}</p>
       <p className="text-muted-foreground text-sm">
-        {m.public_legal_cnpj()} {formatCnpj({ digits: legalProfile.cnpj })}
+        {m.public_legal_cnpj()} {formatCnpj({ cnpj: legalProfile.cnpj })}
       </p>
     </section>
   );

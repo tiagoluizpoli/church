@@ -68,6 +68,17 @@ describe('parseBehaviourLog', () => {
     ]);
   });
 
+  test('reads an operation without an id, named by method and path', () => {
+    const [entry] = parseBehaviourLog(
+      logWith([
+        '| x | #1 | y | `api:GET /api/auth/{*}`<br>`api:POST /webhooks/payments/asaas` |',
+      ]),
+    );
+    expect(
+      entry?.keys.map((key) => key.kind === 'api' && key.operationId),
+    ).toEqual(['GET /api/auth/{*}', 'POST /webhooks/payments/asaas']);
+  });
+
   test('reads api:<operationId> keys', () => {
     const [entry] = parseBehaviourLog(
       logWith([

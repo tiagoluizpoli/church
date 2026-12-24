@@ -614,6 +614,7 @@ export async function plantFilledChurch({
     const deletion = {
       module: 'scheduling',
       offSince: '2027-03-01T12:00:00.000Z',
+      queuedAt: '2028-01-31T03:00:00.000Z',
       deletionOn: '2028-03-02',
       hasOverdueBill: false,
     };

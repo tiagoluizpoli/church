@@ -126,6 +126,8 @@ export interface SaveRetentionWarningQueuedInput
 export interface SaveRetentionWarningCountedInput
   extends SaveRetentionMarkInput {
   warning: RetentionWarning;
+  /** The queue attempt the bell is of: it counts only while that is the mark. */
+  queuedAt: Instant;
   /** When the Owner's bell was stored. */
   at: Instant;
 }

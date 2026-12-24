@@ -293,10 +293,16 @@ window with the Church before starting.
 6. **Pause the retention job** before any app starts, so a Module turned on
    after the backup isn't deleted as off: set `module_retention_paused` to
    `true` with the SQL in [module data retention](module-data-retention.md#the-settings).
-   Once the app runs (step 8), run `operator retention-status`, compare each
-   Church it lists with what it had before the restore, turn back on by hand
-   any Module that was on, then set the pause back to `false`
-   ([steps](module-data-retention.md#after-a-database-restore)).
+   Keep it paused until all of this is done
+   ([steps](module-data-retention.md#after-a-database-restore)): put
+   `module_retention_months` back to what it was before the restore; clear
+   the retention marks of every Module that is off; once the app runs
+   (step 8), compare each Church in `operator retention-status`, on or off
+   and off since when, with the last known state, first the step 4 backup
+   restored into the isolated check database, then the notes and logs; turn
+   back on by hand in Módulos any Module that was on, and move `changed_at`
+   with the runbook's statement for one off since a later moment; run the
+   dry run again. Then set the pause back to `false`.
 7. **Match the application to the restored schema.** Compare
    `drizzle.__drizzle_migrations` with the journals of verified revisions.
    Start the compose only with images whose migrations are all in the

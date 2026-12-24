@@ -263,6 +263,7 @@ const dataDeletionSoon: GetNotifications200ItemsItem = {
   data: {
     module: 'scheduling',
     offSince: '2027-03-01T03:00:00.000Z',
+    queuedAt: '2028-01-31T03:00:00.000Z',
     deletionOn: '2028-03-02',
     hasOverdueBill: false,
   },
@@ -276,6 +277,7 @@ const dataDeletionWeek: GetNotifications200ItemsItem = {
   data: {
     module: 'scheduling',
     offSince: '2027-03-01T03:00:00.000Z',
+    queuedAt: '2028-02-24T03:00:00.000Z',
     deletionOn: '2028-03-02',
     hasOverdueBill: true,
   },

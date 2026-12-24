@@ -26,7 +26,11 @@ function useChurchModulesKey() {
   return ['church-modules', churchId] as const;
 }
 
-/** The Church's Modules as stored, checked again every minute while a turn-off waits. */
+/**
+ * The Church's Modules as stored, checked again every minute while a turn-off
+ * waits or an off Module's deletion day was told: an open page then learns of
+ * the deletion before a turn-on is confirmed.
+ */
 export function useChurchModules() {
   const queryKey = useChurchModulesKey();
   return useQuery({
@@ -34,7 +38,10 @@ export function useChurchModules() {
     queryFn: () => churchSettingsApi.getChurchModules(),
     meta: { showsOwnError: true },
     refetchInterval: ({ state }) =>
-      state.data?.modules.some(({ turningOff }) => turningOff)
+      state.data?.modules.some(
+        ({ turningOff, isOn, dataRetention }) =>
+          turningOff || (!isOn && dataRetention?.toldDeletionOn),
+      )
         ? WAITING_CHECK_INTERVAL_MS
         : false,
   });

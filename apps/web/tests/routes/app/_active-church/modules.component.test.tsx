@@ -1679,6 +1679,24 @@ describe.each([
     expect(await row()).toHaveTextContent(text.comesBack);
   });
 
+  it('an open page checks a told day every minute: the unsaved turn-on then says it starts empty', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    at('2028-03-01');
+    off({ toldDeletionOn: TOLD });
+    open();
+    await flipIt();
+    expect(await row()).toHaveTextContent(text.comesBack);
+
+    // Deleted on its day while the page stays open, the change still unsaved.
+    off({ deletedOn: TOLD });
+    await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
+
+    await waitFor(async () =>
+      expect(await row()).toHaveTextContent(text.startsEmpty),
+    );
+    expect(await row()).not.toHaveTextContent(text.comesBack);
+  });
+
   it('says the data is gone after the deletion, and nothing about keeping it', async () => {
     off({ deletedOn: TOLD });
     open();

@@ -47,7 +47,7 @@ export class RetainOffModuleDataJob implements TimedJob {
   private readonly cycleRepository: Pick<CycleRepository, 'acquireChurchLock'>;
   private readonly platformSettingsRepository: Pick<
     PlatformSettingsRepository,
-    'findModuleRetentionMonths' | 'findModuleRetentionPaused'
+    'findModuleRetentionSettings'
   >;
   private readonly billing: Pick<IModuleSwitchBilling, 'queueRetentionWarning'>;
   private readonly shares: readonly IModuleRetentionDeletionShare[];
@@ -126,13 +126,20 @@ export class RetainOffModuleDataJob implements TimedJob {
     });
     if (picked.status === 'skipped') return;
     if (share && picked.next.step === 'delete') {
-      await this.deleteOne({ candidate, share, at });
+      await this.deleteOne({ candidate, share });
       return;
     }
     if (picked.next.step !== 'queue-warning' && !picked.clock.dropsMarks)
       return;
     await this.unitOfWork.run(async (tx) => {
-      await this.churchAccessRepository.lockChurch({ churchId, tx });
+      // The same bound as the deletion: a held Church never stops the run.
+      await this.churchAccessRepository.lockChurch({
+        churchId,
+        maxWaitMs: this.lockWaitMs,
+        tx,
+      });
+      // Read again under the lock: this instant decides, marks and queues.
+      const lockedAt = now();
       const records = await this.churchModuleRepository.list({ churchId, tx });
       const settings = await this.readSettings({ tx, report: false });
       const decision = decideRetention({
@@ -141,7 +148,7 @@ export class RetainOffModuleDataJob implements TimedJob {
         months: settings.months,
         paused: settings.paused,
         timeZone,
-        at,
+        at: lockedAt,
       });
       if (decision.status === 'skipped') return;
       const { clock, next } = decision;
@@ -167,7 +174,7 @@ export class RetainOffModuleDataJob implements TimedJob {
           offSince,
           warning,
           deletionOn: clock.deletionOn,
-          at,
+          at: lockedAt,
           tx,
         });
       if (!isQueued) return;
@@ -177,7 +184,7 @@ export class RetainOffModuleDataJob implements TimedJob {
         warning,
         offSince,
         deletionOn: next.deletionOn,
-        at,
+        at: lockedAt,
         tx,
       });
       this.logInfo(
@@ -192,7 +199,7 @@ export class RetainOffModuleDataJob implements TimedJob {
    * all of it, under them. Only a "delete" then deletes, in this one
    * transaction: a failure leaves the Church as it was.
    */
-  private async deleteOne({ candidate, share, at }: DeleteOneInput) {
+  private async deleteOne({ candidate, share }: DeleteOneInput) {
     const { churchId, module } = candidate;
     const deleted = await this.unitOfWork.run(
       async (tx): Promise<ModuleDataDeleted | null> => {
@@ -204,6 +211,8 @@ export class RetainOffModuleDataJob implements TimedJob {
         });
         await this.cycleRepository.acquireChurchLock({ churchId, tx });
         await share.lock({ churchId, tx });
+        // Read again under the locks: it decides, dates the record and goes to the share.
+        const at = now();
         const found = await this.churchModuleRepository.findWithTimeZone({
           churchId,
           module,
@@ -261,14 +270,14 @@ export class RetainOffModuleDataJob implements TimedJob {
     tx,
     report,
   }: RetentionSettingsInput): Promise<RetentionSettings> {
-    const repository = this.platformSettingsRepository;
-    const storedMonths = await repository.findModuleRetentionMonths({ tx });
-    const storedPause = await repository.findModuleRetentionPaused({ tx });
+    // One statement: two would let a change committed between them combine.
+    const stored =
+      await this.platformSettingsRepository.findModuleRetentionSettings({ tx });
     const { months, isInvalid } = parseRetentionMonths({
-      stored: storedMonths,
+      stored: stored.months,
     });
     const { paused, isUnreadable } = parseRetentionPaused({
-      stored: storedPause,
+      stored: stored.paused,
     });
     // Never the value: it is free-form operator input.
     if (report && isInvalid) {

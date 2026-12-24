@@ -22,7 +22,7 @@ export interface RetainOffModuleDataJobDependencies {
   cycleRepository: Pick<CycleRepository, 'acquireChurchLock'>;
   platformSettingsRepository: Pick<
     PlatformSettingsRepository,
-    'findModuleRetentionMonths' | 'findModuleRetentionPaused'
+    'findModuleRetentionSettings'
   >;
   /** Billing queues the warnings to the Owner and Finance. */
   billing: Pick<IModuleSwitchBilling, 'queueRetentionWarning'>;
@@ -49,13 +49,13 @@ export interface RetentionSettings {
 export interface RetainOneInput {
   candidate: OffModuleRecord;
   months: number;
+  /** The run's instant, only to pick: the decision reads the clock again. */
   at: Instant;
 }
 
 export interface DeleteOneInput {
   candidate: OffModuleRecord;
   share: IModuleRetentionDeletionShare;
-  at: Instant;
 }
 
 /** What the deletion's log line names, once its transaction committed. */

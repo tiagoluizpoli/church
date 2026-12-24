@@ -1,6 +1,7 @@
 import {
   event,
   eventTimeBlock,
+  notification,
   organization,
   shiftRequirement,
 } from '@church/db';
@@ -11,7 +12,7 @@ import {
   resetClock,
   setTestClock,
 } from '@lunalabs/time';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -22,6 +23,7 @@ import {
   it,
 } from 'vitest';
 import type { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
+import { schedulingNotificationKindCategories } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildMinistryInvitation } from '@/seeds/builders/ministry';
 import {
@@ -60,6 +62,7 @@ import {
  */
 
 const FILLED = '9b111111-1111-4111-8111-111111111111';
+const SCHEDULING_KINDS = Object.keys(schedulingNotificationKindCategories);
 const DESTINATION = '9b222222-2222-4222-8222-222222222222';
 
 /** The tables that hold a person (decision 6). */
@@ -106,6 +109,7 @@ beforeEach(async () => {
     transferTo: destination,
   });
   job = buildRetentionJob({ logged: [] });
+  server.emailSender.sent.length = 0;
   setTestClock({ instant: DELETION_AT });
   await job.run();
 });
@@ -208,6 +212,24 @@ async function buildMover() {
     expiresAt: new Date('2028-03-10T12:00:00Z'),
   });
   return { ...mover, invitationId: invitation.id };
+}
+
+/** The outbox drained: the Scheduling bells the Church holds and the emails sent. */
+async function drained() {
+  await server.root.outboxDrainer.drainOnce({ limit: 100 });
+  const bells = await db
+    .select({ kind: notification.kind })
+    .from(notification)
+    .where(
+      and(
+        eq(notification.churchId, FILLED),
+        inArray(notification.kind, SCHEDULING_KINDS),
+      ),
+    );
+  return {
+    bells: bells.map(({ kind }) => kind),
+    emails: server.emailSender.sent.map(({ kind }) => kind),
+  };
 }
 
 describe('test 5: deleting once is enough (decision 6)', () => {
@@ -365,6 +387,15 @@ describe('test 5: deleting once is enough (decision 6)', () => {
     for (const table of PERSON_TABLES) {
       expect(await countOf(table), table).toBe(0);
     }
+    // Delivered while off: no Scheduling bell or email, only Core's Ministry emails.
+    expect(await drained()).toEqual({
+      bells: [],
+      emails: [
+        'ministry.leader-level-changed',
+        'ministry.removed',
+        'ministry.removed',
+      ],
+    });
     // Left out on purpose: a block added to a Draft Event, by the API's block
     // creation or an edit adding one, writes a Shift with no participation
     // check; it is item "block added to a Draft Event" of bug bucket #1655.
@@ -409,9 +440,23 @@ describe('test 6: turning on the day after', () => {
       isOn: true,
     });
     expect(turned.statusCode, turned.body).toBe(200);
+    // The Trial of its first turn-on, never a new one; charged from today.
+    const billing = {
+      trial: { startedAt: '2027-01-04T03:00:00.000Z', lastDay: '2027-02-02' },
+      chargeableFrom: '2028-03-03',
+    };
+    expect(turned.json().modules).toEqual([
+      expect.objectContaining({ module: 'scheduling', isOn: true, ...billing }),
+    ]);
 
     // Módulos, Escalas, Prepare, the builder, Minha escala, Início and the inbox.
-    await ask({ method: 'GET', path: '/church-settings/modules' });
+    const modules = await ask({
+      method: 'GET',
+      path: '/church-settings/modules',
+    });
+    expect(modules.json().modules).toEqual([
+      expect.objectContaining({ module: 'scheduling', ...billing }),
+    ]);
     await ask({ method: 'GET', path: '/prepare/schedules', as: leader });
     const prepare = await ask({
       method: 'GET',
@@ -539,6 +584,19 @@ describe('test 6: turning on the day after', () => {
     const told = await messagesOf(FILLED);
     expect(told).toContain('schedule_published');
     expect(told).not.toContain('schedule_updated');
+    // On again, the ask and the publish reach the volunteers' bells and email.
+    expect(await drained()).toEqual({
+      bells: [
+        'availability_opened',
+        'availability_opened',
+        'schedule_published',
+      ],
+      emails: [
+        'availability.opened',
+        'availability.opened',
+        'schedule.published',
+      ],
+    });
 
     // A Draft opens with no Ministry pre-filled: Usual Setup is gone.
     const k3 = filled.id('K3');

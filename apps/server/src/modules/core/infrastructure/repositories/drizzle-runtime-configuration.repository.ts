@@ -1,9 +1,10 @@
 import { runtimeConfiguration } from '@church/db';
 import type { RuntimeConfigurationRepository } from '@lunalabs/email';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type {
   FindPlatformSettingInput,
   PlatformSettingsRepository,
+  StoredRetentionSettings,
 } from '../../domain/contracts/infrastructure/platform-settings.repository';
 import type {
   DrizzleRuntimeConfigurationRepositoryInput,
@@ -58,8 +59,29 @@ export class DrizzleRuntimeConfigurationRepository
     return this.findRaw({ ...input, code: MODULE_RETENTION_MONTHS_CODE });
   }
 
-  findModuleRetentionPaused(input: FindPlatformSettingInput): Promise<unknown> {
-    return this.findRaw({ ...input, code: MODULE_RETENTION_PAUSED_CODE });
+  async findModuleRetentionSettings({
+    tx,
+  }: FindPlatformSettingInput): Promise<StoredRetentionSettings> {
+    // Raw, as in findRaw.
+    // list-order: at most two rows, each found by its code
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        code: runtimeConfiguration.code,
+        value: sql<unknown>`${runtimeConfiguration.value}`,
+      })
+      .from(runtimeConfiguration)
+      .where(
+        inArray(runtimeConfiguration.code, [
+          MODULE_RETENTION_MONTHS_CODE,
+          MODULE_RETENTION_PAUSED_CODE,
+        ]),
+      );
+    const storedValue = (code: string) =>
+      rows.find((row) => row.code === code)?.value;
+    return {
+      months: storedValue(MODULE_RETENTION_MONTHS_CODE),
+      paused: storedValue(MODULE_RETENTION_PAUSED_CODE),
+    };
   }
 
   private async findRaw({ code, tx }: FindRawSettingInput): Promise<unknown> {

@@ -257,7 +257,6 @@ describe('pre-push hook on ticket branches', () => {
     SPEC_BASE,
     'spec/9-review-fixes',
     'develop',
-    'develop',
     'master',
     'chore/tidy-hooks',
   ])('validates %s even with the marker', (branch) => {

@@ -97,6 +97,7 @@ const bill = (overrides: Partial<Bill> = {}): Bill => ({
   standing: 'open',
   forgivenReason: null,
   canPay: true,
+  serviceInvoice: null,
   lines: [
     {
       module: 'scheduling',
@@ -164,8 +165,9 @@ beforeEach(() => {
     pixAutomatic: null,
     alerts: [],
     courtesy: null,
+    showsServiceInvoices: false,
   };
-  pastPages = { '': { bills: [] } };
+  pastPages = { '': { bills: [], showsServiceInvoices: false } };
   payment = PAYMENT;
   paymentReads = [];
   profile = PREFILL;
@@ -1232,6 +1234,7 @@ describe('Faturas anteriores', () => {
     const user = userEvent.setup();
     pastPages = {
       '': {
+        showsServiceInvoices: false,
         bills: [
           bill({
             id: 'b0000000-0000-4000-8000-000000000010',
@@ -1249,6 +1252,7 @@ describe('Faturas anteriores', () => {
         nextCursor: '2026-09-01',
       },
       '2026-09-01': {
+        showsServiceInvoices: false,
         bills: [
           bill({
             id: 'b0000000-0000-4000-8000-000000000008',
@@ -1353,7 +1357,12 @@ describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
   };
 
   it('shows nothing new to a Church with neither', async () => {
-    pastPages = { '': { bills: [bill({ month: '2026-10-01' })] } };
+    pastPages = {
+      '': {
+        bills: [bill({ month: '2026-10-01' })],
+        showsServiceInvoices: false,
+      },
+    };
     open();
 
     await screen.findByRole('grid', { name: m.billing_past_title() });
@@ -1450,6 +1459,7 @@ describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
   it('reads Dispensada on a waived Bill among the past ones, with its amount and no action', async () => {
     pastPages = {
       '': {
+        showsServiceInvoices: false,
         bills: [
           bill({
             month: '2026-03-01',

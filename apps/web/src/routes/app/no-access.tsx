@@ -19,7 +19,8 @@ function NoAccessRoute() {
   const signOut = useSignOut();
 
   return (
-    <div className="workspace-page">
+    // Outside the shell, so it sets the padding the shell's <main> gives.
+    <div className="workspace-page px-(--workspace-pad-x) py-(--workspace-pad-y)">
       <div className="workspace-section-header">
         <h1 className="text-balance font-semibold text-3xl tracking-[-0.02em] md:text-4xl">
           {m.no_access_title()}

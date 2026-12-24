@@ -14,6 +14,7 @@ import { fileURLToPath } from 'node:url';
  */
 export const ISOLATED_SPECS = [
   'church-identity/church-identity-journey.spec.ts',
+  'components/responsive-form-surface.spec.ts',
   'public-church/public-church-profile.spec.ts',
   'identity/account-deletion-journey.spec.ts',
   'identity/account-photo-journey.spec.ts',

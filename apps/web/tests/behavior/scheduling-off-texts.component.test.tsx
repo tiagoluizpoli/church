@@ -43,6 +43,8 @@ vi.mock('@/shared/hooks/use-caller-capabilities', async (importOriginal) => ({
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
   useNavigate: () => vi.fn(),
+  // No router here: nothing is ever being left.
+  useRouterState: () => false,
   Link: ({ children }: { children: ReactNode }) => <a href="/">{children}</a>,
 }));
 

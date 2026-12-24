@@ -212,9 +212,10 @@ export function ResponsiveFormSurface({
               : 'text-left'
           }
         >
+          {/* Clear of the ×; both sides, so a centred title stays centred. */}
           <DrawerTitle
             className={
-              reviewSummary ? 'pr-12 font-semibold text-base' : undefined
+              reviewSummary ? 'pr-12 font-semibold text-base' : 'px-12'
             }
           >
             {title}

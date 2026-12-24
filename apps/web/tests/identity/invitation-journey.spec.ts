@@ -229,10 +229,9 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
 });
 
 // #1655: the router keeps the old page on screen while the next route's code
-// loads, so a click there lands on the old page's own "Convidar pessoa". The
-// dialog opens on that page and vanishes with it. Expected to fail until fixed.
+// loads, so the old page's own "Convidar pessoa" must not open there.
 test.describe('J4 — the invite dialog across the Convites page swap', () => {
-  test('a dialog opened while Convites loads stays open when the page arrives (#1655)', async ({
+  test('no dialog opens on the page being left while Convites loads (#1655)', async ({
     page,
   }, testInfo) => {
     const journey = loadInvitationJourney({ testInfo });
@@ -257,22 +256,19 @@ test.describe('J4 — the invite dialog across the Convites page swap', () => {
       .click();
     await expect(page).toHaveURL(/\/app\/people\/invitations$/);
     await expect.poll(() => held).toBe(true);
-    await page
-      .getByRole('button', { name: m.invitations_invite_open({}, PT) })
-      .click();
-    const dialog = page.getByRole('dialog', {
-      name: m.invitations_invite_title({}, PT),
-    });
-    // It opens over the old Members page.
-    await expect(dialog).toBeVisible();
+    // Still the old Members page, whose dialog would vanish with it.
     await expect(search).toBeVisible();
+    const open = page.getByRole('button', {
+      name: m.invitations_invite_open({}, PT),
+    });
+    await expect(open).toBeDisabled();
     release();
     await expect(
       page.getByLabel(m.invitations_filter_status({}, PT)),
     ).toBeVisible();
-    // #1655: today the dialog went with the Members page. Declared here, so
-    // every step above must really pass.
-    test.fail();
-    await expect(dialog).toBeVisible({ timeout: 2_000 });
+    await open.click();
+    await expect(
+      page.getByRole('dialog', { name: m.invitations_invite_title({}, PT) }),
+    ).toBeVisible();
   });
 });

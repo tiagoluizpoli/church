@@ -9,6 +9,7 @@ import { parseCalendarDay } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createCompositionRoot } from '@/main/di/composition-root';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { testDb as db } from '@/tests/integration/repositories/setup';
@@ -146,6 +147,10 @@ async function providerCallsOf(work: () => Promise<unknown>) {
     calls.push(`get ${input.chargeId}`);
     return await fake.getCharge(input);
   });
+  steerable.steer('findLiveCharge', async (input) => {
+    calls.push(`find ${input.reference}`);
+    return await fake.findLiveCharge(input);
+  });
   steerable.steer('createCharge', async (input) => {
     calls.push('create');
     return await fake.createCharge(input);
@@ -156,6 +161,7 @@ async function providerCallsOf(work: () => Promise<unknown>) {
     for (const method of [
       'cancelCharge',
       'getCharge',
+      'findLiveCharge',
       'createCharge',
     ] as const) {
       steerable.release(method);
@@ -558,7 +564,7 @@ describe('operator waive (spec #1554 table A)', () => {
     expect(await waiverActions()).toHaveLength(1);
   });
 
-  it('the commit failing after the cancel, run again before create-charges: no provider call, the Bill waived with no charge', async () => {
+  it('the commit failing after the cancel, run again before create-charges: the provider has no charge left to cancel, the Bill waived with none', async () => {
     const { billId, chargeId } = await waiverFailedAfterCancel();
 
     let output = '';
@@ -567,7 +573,7 @@ describe('operator waive (spec #1554 table A)', () => {
     });
 
     expect(output).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
-    expect(calls).toEqual([]);
+    expect(calls).toEqual([`find ${billId}`]);
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await chargesOf(billId)).toEqual([
       { reference: chargeId, state: 'cancelled' },
@@ -786,7 +792,7 @@ describe('operator waive (spec #1554 table A)', () => {
     expect(await lockLines()).toEqual(LOCK_BELLS);
   });
 
-  it('a reopened Bill: paid Mon 08/03, refunded whole and learnt Mon 05/04, no payable charge; waived Tue 06/04 with no provider call', async () => {
+  it('a reopened Bill: paid Mon 08/03, refunded whole and learnt Mon 05/04, no live charge; waived Tue 06/04 with nothing to cancel', async () => {
     const { billId, chargeId } = await chargedMarch();
     const paid = await fake.confirm({ chargeId, paidOn: day('2027-03-08') });
     await learn('2027-03-08 10:00', paid.eventId);
@@ -807,7 +813,7 @@ describe('operator waive (spec #1554 table A)', () => {
     });
 
     expect(output).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
-    expect(calls).toEqual([]);
+    expect(calls).toEqual([`find ${billId}`]);
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await waivedBells()).toEqual(waivedBellsOf(billId, '2027-03-01'));
     expect(await waiverActions()).toEqual([
@@ -815,7 +821,7 @@ describe('operator waive (spec #1554 table A)', () => {
     ]);
   });
 
-  it('no payer: a Bill issued with no Billing Profile and no charge is waived with no provider call', async () => {
+  it('no payer: a Bill issued with no Billing Profile and no charge is waived with nothing to cancel', async () => {
     await buildPaying();
     await withFinance();
     await ticks('2027-03-01 00:05', '2027-03-01 00:07');
@@ -829,7 +835,7 @@ describe('operator waive (spec #1554 table A)', () => {
     });
 
     expect(output).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
-    expect(calls).toEqual([]);
+    expect(calls).toEqual([`find ${billId}`]);
     expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
     expect(await waiverActions()).toEqual([
       await actionOf({ at: '2027-03-03 10:00', billId, month: MARCH }),
@@ -1107,5 +1113,133 @@ describe('operator waive (spec #1554 table A)', () => {
         }),
       ],
     });
+  });
+});
+
+/** March charged at the provider, but its create's answer never reached us: no row of ours. */
+async function lostMarch() {
+  let chargeId = '';
+  await buildPaying();
+  await withFinance();
+  at('2027-02-20 10:00');
+  await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
+  steerable.steer('createCharge', async (input) => {
+    ({ chargeId } = await fake.createCharge(input));
+    throw new Error('Planted: the answer was lost.');
+  });
+  await ticks('2027-03-01 00:05', '2027-03-01 00:07');
+  const billId = await billIdOf('2027-03-01');
+  expect(chargeId).not.toBe('');
+  expect(await chargesOf(billId)).toEqual([]);
+  at('2027-03-03 10:00');
+  return { billId, chargeId };
+}
+
+describe('operator waive on a charge the provider has and we never stored (#1919)', () => {
+  it("finds and cancels it, naming it in the record, and leaves another Bill's and another Church's alone", async () => {
+    const { billId, chargeId } = await lostMarch();
+    const others = [];
+    for (const [churchId, reference] of [
+      [CHURCH, 'b111c0de-0000-4000-8000-000000000001'],
+      [
+        'c5555555-1919-4555-8555-555555555555',
+        'b111c0de-0000-4000-8000-000000000002',
+      ],
+    ] as const) {
+      const { customer } = await fake.ensureCustomer({
+        churchId: ChurchId.from(churchId),
+        customer: null,
+        payer: { name: 'Igreja Outra', document: '11222333000181' },
+      });
+      others.push(
+        await fake.createCharge({
+          customer,
+          reference,
+          amountCents: 9900,
+          dueDay: day('2027-03-10'),
+        }),
+      );
+    }
+
+    let output = '';
+    const calls = await providerCallsOf(async () => {
+      output = await waive();
+    });
+
+    expect(output).toBe(`${NAMED}Bill 2027-03 waived: R$ 99.00.`);
+    expect(calls).toEqual([`find ${billId}`, `cancel ${chargeId}`]);
+    expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+      status: 'cancelled',
+    });
+    for (const other of others) {
+      expect(await fake.getCharge({ chargeId: other.chargeId })).toEqual(other);
+    }
+    expect(await waiverStateOf(billId)).toEqual(FORGIVEN);
+    expect(await waiverActions()).toEqual([
+      await actionOf({
+        at: '2027-03-03 10:00',
+        billId,
+        month: MARCH,
+        chargeId,
+      }),
+    ]);
+  });
+
+  it('already paid: exit 1, the payment kept and the Bill paid, not waived', async () => {
+    const { billId, chargeId } = await lostMarch();
+    await fake.confirm({ chargeId, paidOn: day('2027-03-03') });
+
+    expect(
+      await waiveRefusal({ waiver: waiver(), church: SLUG, month: MARCH }),
+    ).toBe('Bill was already paid; not waived.');
+
+    expect(await waiverStateOf(billId)).toEqual({
+      status: 'paid',
+      forgivenReason: null,
+    });
+    expect(await chargesOf(billId)).toEqual([
+      { reference: chargeId, state: 'paid' },
+    ]);
+    expect(await waiverActions()).toEqual([]);
+    expect(await waivedBells()).toEqual([]);
+  });
+
+  it('the provider down at the lookup: exit 1 "Nothing changed. Run it again." with the cause; nothing written', async () => {
+    const { billId, chargeId } = await lostMarch();
+    const before = await writtenFor(billId);
+    steerable.steer('findLiveCharge', async () => {
+      throw new Error('The provider is down');
+    });
+
+    expect(
+      await waiveRefusal({ waiver: waiver(), church: SLUG, month: MARCH }),
+    ).toBe('Nothing changed. Run it again.\nCause: The provider is down');
+
+    expect(await writtenFor(billId)).toEqual(before);
+    expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+      status: 'payable',
+    });
+  });
+
+  it('the commit failing after its cancel: "Not waived: the charge is cancelled …", the Bill unpaid and nothing recorded', async () => {
+    const { billId, chargeId } = await lostMarch();
+    const before = await writtenFor(billId);
+    vi.spyOn(
+      DrizzleOperatorActionRepository.prototype,
+      'record',
+    ).mockRejectedValueOnce(
+      new Error('Planted: the record cannot be written.'),
+    );
+
+    expect(
+      await waiveRefusal({ waiver: waiver(), church: SLUG, month: MARCH }),
+    ).toBe(
+      'Not waived: the charge is cancelled, and the Bill stays unpaid and gets a new charge. Run it again once the cause is fixed.\nCause: Planted: the record cannot be written.',
+    );
+
+    expect((await fake.getCharge({ chargeId }))?.state).toEqual({
+      status: 'cancelled',
+    });
+    expect(await writtenFor(billId)).toEqual(before);
   });
 });

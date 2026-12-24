@@ -253,6 +253,38 @@ export function describePaymentProviderContract({
       });
     });
 
+    describe("find a Bill's live charge", () => {
+      it('answers the charge while it is payable and while it is paid', async () => {
+        const created = await charge();
+        expect(await provider.findLiveCharge({ reference: BILL })).toEqual(
+          created,
+        );
+        await subject.pay({ chargeId: created.chargeId });
+        expect(
+          await provider.findLiveCharge({ reference: BILL }),
+        ).toMatchObject({
+          chargeId: created.chargeId,
+          state: { status: 'paid' },
+        });
+      });
+
+      it("answers null with none, whatever another Bill's charge is", async () => {
+        await charge({ reference: OTHER_BILL });
+        expect(await provider.findLiveCharge({ reference: BILL })).toBeNull();
+      });
+
+      it('answers null once it was cancelled or refunded whole', async () => {
+        const cancelled = await charge();
+        await provider.cancelCharge({ chargeId: cancelled.chargeId });
+        expect(await provider.findLiveCharge({ reference: BILL })).toBeNull();
+
+        const refunded = await charge();
+        await subject.pay({ chargeId: refunded.chargeId });
+        await subject.refund({ chargeId: refunded.chargeId });
+        expect(await provider.findLiveCharge({ reference: BILL })).toBeNull();
+      });
+    });
+
     describe('cancel a charge', () => {
       it('cancels a payable charge, and the Bill can be charged anew', async () => {
         const first = await charge();

@@ -61,7 +61,7 @@ export class CheckPixAutomaticJob implements TimedJob {
   >;
   private readonly chargeRepository: Pick<
     ChargeRepository,
-    'findPayableCharge' | 'findChargeableBill'
+    'findPayableCharge' | 'findChargeableBill' | 'lockBill'
   >;
   private readonly billingAudienceRepository: Pick<
     BillingAudienceRepository,
@@ -162,11 +162,15 @@ export class CheckPixAutomaticJob implements TimedJob {
   }
 
   private async fallBack({ payable }: FallBackInput): Promise<void> {
-    const { churchId, dueOn } = payable;
+    const { churchId, dueOn, charge } = payable;
+    const { billId } = charge;
     await this.replaceThenTell({
-      charge: payable.charge,
+      charge,
       tell: async () => {
         await this.unitOfWork.run(async (tx) => {
+          // Paid or waived while the new charge was created: nothing to tell.
+          const bill = await this.chargeRepository.lockBill({ billId, tx });
+          if (bill?.status !== 'unpaid') return;
           const contacts =
             await this.billingAudienceRepository.listBillingContacts({
               churchId,

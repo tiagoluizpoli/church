@@ -5,12 +5,14 @@ import type {
   BillWaiverDependencies,
   CommitWaiverInput,
   IBillWaiver,
+  LiveChargeReferenceInput,
   LostWaiverRaceInput,
   WaiveInput,
   WaiveOutcome,
   WaiverPreview,
   WaiverPreviewInput,
 } from '../domain/contracts/application/bill-waiver';
+import type { ProviderChargeId } from '../domain/contracts/infrastructure/payment-provider';
 import type { ChurchSlug } from '@/modules/core/domain/entities/church';
 
 /**
@@ -61,32 +63,56 @@ export class BillWaiver implements IBillWaiver {
         preview: await this.previewOf({ church, bill, payable }),
       };
     }
-    if (payable && paymentApplier) {
-      let cancelled: boolean;
+    let reference: ProviderChargeId | null = null;
+    if (paymentApplier) {
+      let cancelled = true;
       try {
-        // Marks our row cancelled in its own transaction, before the commit.
-        cancelled = await paymentApplier.cancel({
-          reference: payable.reference,
-        });
+        reference = await this.liveReferenceOf({ billId: bill.id, payable });
+        if (reference) {
+          // Marks our row cancelled in its own transaction, before the commit.
+          cancelled = await paymentApplier.cancel({ reference });
+        }
       } catch (error) {
         return { kind: 'provider-failed', cause: causeOf(error) };
       }
-      if (!cancelled) return this.afterAlreadyPaid({ input, church, payable });
+      if (!cancelled) {
+        const billId = bill.id;
+        return this.afterAlreadyPaid({ input, church, billId, payable });
+      }
     }
     try {
-      return await this.commit({ input, church, bill, payable });
+      return await this.commit({
+        input,
+        church,
+        bill,
+        payable,
+        cancelled: reference,
+      });
     } catch (error) {
-      // Our charge row says cancelled: create-charges makes the Bill a new one.
-      return payable
+      // No live charge is left: create-charges makes the Bill a new one.
+      return reference
         ? { kind: 'not-waived-after-cancel', cause: causeOf(error) }
         : { kind: 'not-waived', cause: causeOf(error) };
     }
+  }
+
+  /** The charge to cancel: ours, or one the provider made whose save failed. */
+  private async liveReferenceOf({
+    billId,
+    payable,
+  }: LiveChargeReferenceInput): Promise<ProviderChargeId | null> {
+    if (payable) return payable.reference;
+    const lost = await this.deps.paymentProvider?.findLiveCharge({
+      reference: billId,
+    });
+    return lost?.chargeId ?? null;
   }
 
   /** "Already paid": its payment was applied in its own transaction, so the Bill says what happened. */
   private async afterAlreadyPaid({
     input,
     church,
+    billId,
     payable,
   }: AfterAlreadyPaidInput): Promise<WaiveOutcome> {
     const { billRepository, chargeRepository, unitOfWork } = this.deps;
@@ -101,10 +127,8 @@ export class BillWaiver implements IBillWaiver {
       );
     }
     // Nothing applied: the provider returned no charge to read back.
-    const still = await chargeRepository.findPayableCharge({
-      billId: payable.billId,
-    });
-    if (still?.id === payable.id) {
+    const still = await chargeRepository.findPayableCharge({ billId });
+    if (still?.id === payable?.id) {
       return {
         kind: 'provider-failed',
         cause: 'the provider answered "already paid" but returned no charge',
@@ -119,6 +143,7 @@ export class BillWaiver implements IBillWaiver {
     church,
     bill,
     payable,
+    cancelled,
   }: CommitWaiverInput): Promise<WaiveOutcome> {
     const {
       churchAccessRepository,
@@ -157,12 +182,12 @@ export class BillWaiver implements IBillWaiver {
           month: bill.month.slice(0, 7),
           totalCentavos: bill.totalCentavos,
           status: 'unpaid',
-          charge: payable?.reference ?? 'none',
+          charge: cancelled ?? 'none',
         },
         after: {
           status: 'forgiven',
           forgivenReason: 'waived',
-          charge: payable ? 'cancelled' : 'none',
+          charge: cancelled ? 'cancelled' : 'none',
         },
         tx,
       });

@@ -6,11 +6,17 @@ import {
 } from '@/modules/billing/domain/errors/bill-payment-anomaly-error';
 import { BILL_MONTH_TAG } from '@/modules/billing/domain/errors/bill-price-missing-error';
 import {
+  setUpOperator,
+  waiveCommand,
+  waiverStateOf,
+} from '@/tests/test-support/bill-waiver';
+import {
   APRIL,
   APRIL_TOTAL,
   CHURCH,
   chargesHarness,
   OWNER,
+  SLUG,
 } from '@/tests/test-support/charges-harness';
 import { billStateOf, buildPayments } from '@/tests/test-support/payments';
 import {
@@ -174,6 +180,44 @@ describe('Pix Automático, with the setting on', () => {
     await tick('2027-05-06 11:00');
     expect(await routedChargesOf(mayId)).toHaveLength(2);
     expect(await queued('pix_automatic_unavailable')).toHaveLength(1);
+  });
+
+  it('tells nothing when the Bill is waived while its ordinary charge is created', async () => {
+    const { mayId } = await chargedMay();
+    await setUpOperator();
+    steerable.steer('createCharge', async (input) => {
+      const created = await fake.createCharge(input);
+      // The Waiver commits before our side stores this charge.
+      steerable.release('createCharge');
+      await waiveCommand({
+        waiver: app().root.billWaiver,
+        church: SLUG,
+        month: '2027-05',
+      });
+      return created;
+    });
+
+    await tick('2027-05-06 09:00');
+
+    expect(await waiverStateOf(mayId)).toEqual({
+      status: 'forgiven',
+      forgivenReason: 'waived',
+    });
+    expect(await queued('pix_automatic_unavailable')).toEqual([]);
+  });
+
+  it('tells nothing when the Bill is paid while its ordinary charge is created', async () => {
+    const { mayId } = await chargedMay();
+    steerable.steer('createCharge', async (input) => {
+      const created = await fake.createCharge(input);
+      await fake.confirm({ chargeId: created.chargeId });
+      return await fake.createCharge(input);
+    });
+
+    await tick('2027-05-06 09:00');
+
+    expect(await waiverStateOf(mayId)).toMatchObject({ status: 'paid' });
+    expect(await queued('pix_automatic_unavailable')).toEqual([]);
   });
 
   it('leaves a scheduled attempt alone past the fallback day', async () => {

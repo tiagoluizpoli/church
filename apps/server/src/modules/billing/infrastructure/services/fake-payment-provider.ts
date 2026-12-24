@@ -61,6 +61,7 @@ import type {
   EnsuredCustomer,
   FindChangedChargesInput,
   FindChurchCustomersInput,
+  FindLiveChargeInput,
   ParsedWebhook,
   ParseWebhookInput,
   PaymentInstructions,
@@ -347,15 +348,22 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
             }),
       })
       .onConflictDoNothing();
+    const live = await this.findLiveCharge({ reference });
+    if (!live) {
+      throw new Error(`Fake charge for ${reference} was not written.`);
+    }
+    return live;
+  }
+
+  async findLiveCharge({
+    reference,
+  }: FindLiveChargeInput): Promise<ProviderCharge | null> {
     // list-order: at most one live charge per reference (the partial unique index)
     const [row] = await this.db
       .select()
       .from(fakeProviderCharge)
       .where(and(eq(fakeProviderCharge.reference, reference), LIVE_CHARGE));
-    if (!row) {
-      throw new Error(`Fake charge for ${reference} was not written.`);
-    }
-    return chargeOf({ row });
+    return row ? chargeOf({ row }) : null;
   }
 
   async getCharge({ chargeId }: ChargeInput): Promise<ProviderCharge | null> {
@@ -763,15 +771,11 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
     }
     const existing = await this.findLiveAuthorization({ contractId });
     if (existing) return await this.createdOf({ row: existing, customer });
-    // list-order: at most one live charge per reference (the partial unique index)
-    const [live] = await this.db
-      .select({ id: fakeProviderCharge.id })
-      .from(fakeProviderCharge)
-      .where(and(eq(fakeProviderCharge.reference, reference), LIVE_CHARGE));
+    const live = await this.findLiveCharge({ reference });
     if (live) {
       throw new PaymentProviderError({
         refusal: 'wrong-state',
-        message: `Reference ${reference} has live charge ${live.id}.`,
+        message: `Reference ${reference} has live charge ${live.chargeId}.`,
       });
     }
     const firstChargeId = randomUUID();

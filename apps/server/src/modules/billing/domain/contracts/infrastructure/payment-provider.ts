@@ -56,6 +56,11 @@ export interface CreateChargeInput {
   authorizationId?: ProviderAuthorizationId;
 }
 
+export interface FindLiveChargeInput {
+  /** The Bill's id. */
+  reference: string;
+}
+
 export interface ChargeInput {
   chargeId: ProviderChargeId;
 }
@@ -332,6 +337,11 @@ export interface PaymentProvider {
   createCharge(input: CreateChargeInput): Promise<ProviderCharge>;
   /** Null for a charge the provider doesn't know. */
   getCharge(input: ChargeInput): Promise<ProviderCharge | null>;
+  /**
+   * The Bill's live charge, the one a second create would answer, stored by us
+   * or not; null with none.
+   */
+  findLiveCharge(input: FindLiveChargeInput): Promise<ProviderCharge | null>;
   /**
    * Cancelled (again, if it already was), or "already paid". After "already
    * paid" the caller reads the charge again and applies its state: it may have

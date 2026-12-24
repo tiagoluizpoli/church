@@ -7,6 +7,7 @@ import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  GetBilling200,
   GetBillingProfile200,
   GetChurchModules200,
   PreviewNextBill200,
@@ -1406,9 +1407,12 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     return screen.getByRole('listitem', { name: NAME });
   };
   let billingReads: number;
+  /** The Courtesy in force, as `getBilling` answers it. */
+  let courtesy: GetBilling200['courtesy'];
 
   beforeEach(() => {
     billingReads = 0;
+    courtesy = { until: '2027-06-30', endingNoticeSent: false };
     stored = { ...stored, isOn: false, free: { lastDay: '2027-06-30' } };
     mswServer.use(
       http.post(`${MODULES}/next-bill`, async ({ request }) => {
@@ -1423,7 +1427,7 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
       }),
       http.get(`${API}/billing`, () => {
         billingReads += 1;
-        return new HttpResponse(null, { status: 403 });
+        return HttpResponse.json({ courtesy });
       }),
     );
   });
@@ -1505,12 +1509,13 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
   it('names no day or price while open-ended', async () => {
     caller = OWNER;
     stored = { ...stored, free: { lastDay: null } };
+    courtesy = { until: null, endingNoticeSent: false };
     open();
 
     expect(await row()).toHaveTextContent('Sem custo durante a cortesia.');
-    expect(screen.getByTestId('modules-courtesy-chip')).toHaveTextContent(
-      /^Cortesia$/,
-    );
+    expect(
+      await screen.findByTestId('modules-courtesy-chip'),
+    ).toHaveTextContent(/^Cortesia$/);
   });
 
   it('keeps the row quiet while an overdue Bill blocks turning on', async () => {
@@ -1528,12 +1533,38 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     expect(
       await screen.findByText('No cost until 30/06/2027. Then R$99/month.'),
     ).toBeVisible();
-    expect(screen.getByTestId('modules-courtesy-chip')).toHaveTextContent(
-      'Courtesy until30/06/2027',
-    );
+    expect(
+      await screen.findByTestId('modules-courtesy-chip'),
+    ).toHaveTextContent('Courtesy until30/06/2027');
     expect(
       await screen.findByText('No bill during the courtesy'),
     ).toBeVisible();
+  });
+
+  it.each([
+    { isOn: true, text: 'Continua funcionando até 31/12' },
+    { isOn: false, text: 'Sem custo até 31/12/2026. Depois, R$ 99/mês.' },
+  ])('speaks of no money to the end of a month the ended Courtesy freed, with no chip (on: $isOn)', async ({
+    isOn,
+    text,
+  }) => {
+    caller = OWNER;
+    courtesy = null;
+    stored = {
+      ...stored,
+      isOn,
+      trial: { startedAt: '2026-10-01T12:00:00.000Z', lastDay: '2026-10-30' },
+      chargeableFrom: '2026-10-31',
+      free: { lastDay: '2026-12-31' },
+    };
+    open();
+    await flip();
+
+    const item = await row();
+    expect(item).toHaveTextContent(text);
+    expect(item).not.toHaveTextContent(/pago|reembolso|proporcional/);
+    await waitFor(() => expect(billingReads).toBe(1));
+    expect(chip()).toBeNull();
   });
 
   it('shows nothing new to a Church with none', async () => {
@@ -1552,6 +1583,7 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     expect(chip()).toBeNull();
     expect(await row()).not.toHaveTextContent('Sem custo');
     expect(screen.queryByText('Sem fatura durante a cortesia')).toBeNull();
+    expect(billingReads).toBe(0);
   });
 });
 

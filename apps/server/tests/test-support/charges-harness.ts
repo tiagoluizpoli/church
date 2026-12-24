@@ -163,6 +163,7 @@ export function chargesHarness({ billing = {} }: ChargesHarnessOptions = {}) {
       'createCharge',
       'cancelCharge',
       'getCharge',
+      'findLiveCharge',
       'getPaymentInstructions',
       'requestRetry',
       'createAuthorization',

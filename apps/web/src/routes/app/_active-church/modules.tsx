@@ -6,6 +6,7 @@ import {
   BILLING_PROFILE_KEY,
   BILLS_KEY,
   NEXT_BILL_KEY,
+  useBilling,
   useProRatedAmounts,
 } from '@/features/billing/billing-queries';
 import { MissingProfileAlert } from '@/features/billing/components/missing-profile-alert';
@@ -53,9 +54,10 @@ function ModulesWithNextBill() {
   const [changes, setChanges] = useState<ModuleChange[]>([]);
   const proRated = useProRatedAmounts({ changes, enabled: seesBills });
   const modules = useChurchModules();
-  // "Free until" rides on every Module's row while a Courtesy is in force.
-  const free = modules.data?.modules[0]?.free;
-  const courtesy = free && { until: free.lastDay };
+  // `free` outlives a Courtesy that ended mid-month: only Billing says one is
+  // in force. A Church with nothing free makes no extra read.
+  const isFree = modules.data?.modules.some(({ free }) => free) ?? false;
+  const billing = useBilling({ enabled: seesBills && isFree });
 
   return (
     <ChurchModulesPage
@@ -76,7 +78,7 @@ function ModulesWithNextBill() {
         <RangeChips
           {...range}
           testIdPrefix="modules"
-          courtesy={seesBills ? courtesy : null}
+          courtesy={isFree ? billing.data?.courtesy : null}
         />
       )}
       onModulesChanged={() => {

@@ -23,6 +23,19 @@ export interface GetsBillInput {
   timeZone: string;
 }
 
+export interface FreeUntilInput {
+  periods: readonly CourtesyPeriod[];
+  at: Instant;
+  timeZone: string;
+  /** The Module's Trial; null for one never turned on. */
+  trial: { lastDay: CalendarDay } | null;
+}
+
+/** Until when a Module costs nothing; `lastDay` is null while open-ended. */
+export interface FreeUntil {
+  lastDay: CalendarDay | null;
+}
+
 export interface CourtesyDayInput {
   day: CalendarDay;
 }

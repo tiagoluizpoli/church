@@ -10,6 +10,7 @@ import {
   earliestCourtesyEnd,
   firstBillAfterCourtesy,
   firstBilledMonthFrom,
+  freeUntil,
   getsBill,
   trialUsedByCourtesy,
   waitsForEndingNotice,
@@ -133,6 +134,52 @@ describe("a Courtesy's days", () => {
     expect(waits([UNTIL_JUNE])).toBe(true);
     expect(waits([{ ...UNTIL_JUNE, endingNoticeSentAt: at }])).toBe(false);
     expect(waits([])).toBe(false);
+  });
+});
+
+describe('until when a Module is free', () => {
+  /** Granted Sat 10/04/2027, its last day mid-month: Sat 15/05. */
+  const UNTIL_MAY_15: CourtesyPeriod = {
+    ...UNTIL_JUNE,
+    startedAt: instant('2027-04-10T13:00:00.000Z'),
+    until: day('2027-05-15'),
+  };
+  const USED = { lastDay: day('2026-01-30') };
+  const until = (at: string, trial: { lastDay: CalendarDay } | null = USED) =>
+    freeUntil({
+      periods: [UNTIL_MAY_15],
+      at: instant(at),
+      timeZone: SAO_PAULO,
+      trial,
+    });
+
+  it.each([
+    ['before it', '2027-04-05T13:00:00.000Z', null],
+    ['in force: its last day', '2027-05-10T13:00:00.000Z', '2027-05-15'],
+    // 00:00 on 16/05 in São Paulo.
+    [
+      'once ended: the month it freed',
+      '2027-05-16T03:00:00.000Z',
+      '2027-05-31',
+    ],
+    // 23:30 on 31/05 in São Paulo, 01/06 in UTC.
+    [
+      'to the last instant of that month',
+      '2027-06-01T02:30:00.000Z',
+      '2027-05-31',
+    ],
+    ['from the next 1st: no longer', '2027-06-01T03:00:00.000Z', null],
+  ])('%s', (_case, at, lastDay) => {
+    expect(until(at)).toEqual(lastDay && { lastDay });
+  });
+
+  it('once ended, leaves a Module with no Trial, or still in it, to its Trial', () => {
+    const at = '2027-05-20T13:00:00.000Z';
+    expect(until(at, null)).toBeNull();
+    expect(until(at, { lastDay: day('2027-05-20') })).toBeNull();
+    expect(until(at, { lastDay: day('2027-05-19') })).toEqual({
+      lastDay: '2027-05-31',
+    });
   });
 });
 

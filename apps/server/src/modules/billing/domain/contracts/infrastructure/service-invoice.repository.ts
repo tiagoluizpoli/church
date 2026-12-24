@@ -4,6 +4,7 @@ import type { PaymentProviderName } from './payment-provider';
 import type { StoredBillStatus } from '@/modules/billing/domain/services/bill/bill-standing.types';
 import type { InvoiceRowState } from '@/modules/billing/domain/services/invoice/invoice-answer.types';
 import type { InvoiceOrigin } from '@/modules/billing/domain/services/invoice/invoice-decision.types';
+import type { AskedBill } from '@/modules/billing/domain/services/invoice/operator-invoice-refusal.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
@@ -41,6 +42,33 @@ export interface AddJobInvoiceInput {
   provider: PaymentProviderName;
   createdAt: Instant;
   tx: TransactionContext;
+}
+
+export interface AddOperatorInvoiceInput {
+  billId: string;
+  provider: PaymentProviderName;
+  createdAt: Instant;
+  tx: TransactionContext;
+}
+
+export interface RequestCancellationInput {
+  id: string;
+  at: Instant;
+  tx: TransactionContext;
+}
+
+/** The Bill as the operator's commands show it: no payer, only whether it has one. */
+export interface OperatorInvoiceBill extends AskedBill {
+  billId: string;
+  month: CalendarDay;
+  /** Null once the Church is deleted. */
+  church: OperatorInvoiceChurch | null;
+}
+
+export interface OperatorInvoiceChurch {
+  id: string;
+  name: string;
+  slug: string;
 }
 
 export interface InvoicesOfProviderInput {
@@ -110,6 +138,19 @@ export interface ServiceInvoiceRepository {
   lockBill(input: InvoiceBillInput): Promise<boolean>;
   /** Adds the job's `waiting` row, only while the Bill still is one to invoice. */
   addForJob(input: AddJobInvoiceInput): Promise<boolean>;
+  /** Adds the operator's `waiting` row, on a Bill locked and checked; its id. */
+  addForOperator(input: AddOperatorInvoiceInput): Promise<string>;
+  /** Notes the operator's request to cancel, on a Bill locked and checked. */
+  requestCancellation(input: RequestCancellationInput): Promise<void>;
+  /** The Bill's invoice: its live row, else its newest. */
+  findBillInvoice(
+    input: InvoiceBillInput,
+  ): Promise<StoredServiceInvoice | null>;
+  findBillForOperator(
+    input: InvoiceBillInput,
+  ): Promise<OperatorInvoiceBill | null>;
+  /** Paid Bills above R$ 0 whose invoice is refused, by month. */
+  listRefusedBills(): Promise<string[]>;
   /** Every `waiting` row: never tried first, then the oldest try. */
   listWaiting(input: InvoicesOfProviderInput): Promise<InvoiceOfBill[]>;
   findBill(input: InvoiceBillInput): Promise<InvoiceBill | null>;

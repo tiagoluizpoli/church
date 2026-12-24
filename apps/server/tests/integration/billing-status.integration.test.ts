@@ -10,6 +10,7 @@ import {
   organization,
   outboxMessage,
   runtimeConfiguration,
+  serviceInvoice,
   user,
 } from '@church/db';
 import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
@@ -51,6 +52,7 @@ import {
   courtesyCommands,
   operator,
 } from '@/tests/test-support/courtesy';
+import { insertBill } from '@/tests/test-support/invoice-bills';
 import { insertDueBill } from '@/tests/test-support/overdue-bills';
 import { buildPayments, buildTestFake } from '@/tests/test-support/payments';
 import { countStatementsOf } from '@/tests/test-support/statement-count';
@@ -92,7 +94,11 @@ async function report() {
   const lines = await billingStatus();
   const end = lines.findIndex((line) => line.includes('; overdue total '));
   const footer = lines[end];
-  const after = lines.slice(end + 1);
+  // `operator` runs with no invoice provider: the line is always this one.
+  expect(lines[end + 1]).toMatch(
+    /^Invoices: off, no invoice provider: see BILLING_PROVIDER/,
+  );
+  const after = lines.slice(end + 2);
   const rows = lines.slice(1, end).map((line) => {
     const cells = line.split('|').map((cell) => cell.trim());
     return Object.fromEntries(
@@ -621,13 +627,28 @@ describe('what it reads and prints', () => {
   it('runs the same number of statements for 3 Churches and for 300', async () => {
     const build = async (from: number, to: number) => {
       for (let index = from; index < to; index += 1) {
+        const churchId = randomUUID();
         await buildChurch({
           db,
-          id: randomUUID(),
+          id: churchId,
           name: `church-${index}`,
           slug: `church-${index}`,
           timezone: 'America/Sao_Paulo',
           trialStartDay: day('2026-11-01'),
+        });
+        const billId = await insertBill({
+          churchId,
+          month: day('2027-03-01'),
+          status: 'paid',
+          totalCentavos: 9900,
+          paidOn: day('2027-03-05'),
+        });
+        await db.insert(serviceInvoice).values({
+          billId,
+          provider: 'fake',
+          state: 'refused',
+          origin: 'job',
+          createdAt: dateAt('2027-03-05 12:10'),
         });
       }
     };
@@ -637,8 +658,12 @@ describe('what it reads and prints', () => {
     await build(3, 300);
     const large = await countStatementsOf({ work: billingStatus });
 
-    // Header and footer beside a row per Church.
-    expect(large.result).toHaveLength(302);
+    // Header, footer and the invoices line beside a row per Church.
+    expect(large.result).toHaveLength(303);
+    const listed = large.result.filter((line) =>
+      line.endsWith('| 2027-03 invoice refused'),
+    );
+    expect(listed).toHaveLength(300);
     expect(large.statements).toBe(small.statements);
   }, 60_000);
 

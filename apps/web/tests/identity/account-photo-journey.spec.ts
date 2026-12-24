@@ -48,14 +48,18 @@ function menuTrigger({ page, name }: MenuInput) {
     .filter({ visible: true });
 }
 
-/** In another tab of the same browser, signs the one person out and the other in. */
+/**
+ * In another tab of the same browser, the one person's session ends and the
+ * other signs in. Not with "Sair": since #1892 it sends every other tab to
+ * sign-in, so the session ends as it does when it expires.
+ */
 async function switchPerson({ page, from, to }: SwitchPersonInput) {
   await page.goto('/app');
-  await menuTrigger({ page, name: from }).click();
-  await page
-    .getByRole('menuitem', { name: m.user_menu_sign_out({}, PT) })
-    .click();
-  await expect(page).toHaveURL(/\/login/);
+  await expect(menuTrigger({ page, name: from })).toBeVisible();
+  // Off the app first: a signed-in page that loses its cookie reloads into sign-in.
+  await page.goto('about:blank');
+  await page.context().clearCookies();
+  await page.goto('/login');
   await signIn({ page, persona: to });
   await expect(page).toHaveURL(/\/app/);
 }

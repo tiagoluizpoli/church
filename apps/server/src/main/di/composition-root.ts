@@ -73,6 +73,10 @@ export function createCompositionRoot(
   const auth = buildAuth({ database, repositories, overrides });
   // No provider, no Bills: `off` issues nothing and settles no month.
   const issuesBills = paymentProvider !== null;
+  const invoiceSettings = new InvoiceSettingsReader({
+    provider: invoiceProvider?.provider ?? null,
+    platformSettingsRepository: repositories.platformSettingsRepository,
+  });
   const managers = buildManagers({
     config,
     overrides,
@@ -80,6 +84,8 @@ export function createCompositionRoot(
     services,
     auth,
     paymentProvider,
+    invoiceProvider,
+    invoiceSettings,
   });
   const billingPayments =
     paymentProvider &&
@@ -123,10 +129,6 @@ export function createCompositionRoot(
     schedulingRetentionRepository,
     unitOfWork,
   } = repositories;
-  const invoiceSettings = new InvoiceSettingsReader({
-    provider: invoiceProvider?.provider ?? null,
-    platformSettingsRepository,
-  });
   const openLocksWhileOff = issuesBills
     ? null
     : new OpenLocksWhileOffJob({

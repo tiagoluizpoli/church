@@ -24,6 +24,14 @@ export interface CurrentBillPanelProps extends BillPanelProps {
   bill: ChurchBill | null;
   /** No payment is ever prepared then (#1912). */
   isBillingOff: boolean;
+  /** False: nothing about Service Invoices, not a word. */
+  showsServiceInvoices: boolean;
+}
+
+export interface BillInvoiceProps {
+  bill: Pick<ChurchBill, 'id' | 'month' | 'serviceInvoice'>;
+  /** The table's column: a word per state, on the row's one line. */
+  compact?: boolean;
 }
 
 export interface PayNowButtonProps {

@@ -63,8 +63,9 @@ is reported as missing.
 bun run --cwd apps/server operator -- retention-status --environment <environment>
 ```
 
-It refuses any environment but the one it is connected to, writes nothing (no
-row, no Operator Action) and prints no person's data. It prints the period and
+It refuses any environment but the one it is connected to, and refuses until
+`operator setup-identity` has run; it writes nothing (no row, no Operator
+Action) and prints no person's data. It prints the period and
 whether the job is paused, then each Church with a paid Module off:
 
 - `Church <slug> (<id>), Module <module>` and `off since`;

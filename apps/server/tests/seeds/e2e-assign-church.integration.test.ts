@@ -16,7 +16,10 @@ import {
 import { verifyPassword } from 'better-auth/crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { countAllRows, snapshotAllRows } from './journey-graph-snapshot';
+import {
+  expectPurgeToKeepOnlyOperatorActions,
+  snapshotAllRows,
+} from './journey-graph-snapshot';
 import { qualifiedRoleIds } from './qualified-role-ids';
 import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
 import { SEED_PLATFORM_OPERATOR_ID } from '@/seeds/blueprints/credentials';
@@ -278,14 +281,11 @@ describe('Assign Church base for E2E journey recipes', () => {
     expect(sectorRows).toHaveLength(2);
   });
 
-  it('declares root kinds that purge the whole graph', async () => {
-    const baseline = await countAllRows();
-    await build({ journeyKey: 'alpha', plan: PLAN });
-    expect(await countAllRows()).not.toEqual(baseline);
-
-    await purgeRoots({ journeyKey: 'alpha' });
-
-    expect(await countAllRows()).toEqual(baseline);
+  it('declares root kinds that purge the whole graph but its Operator Actions', async () => {
+    await expectPurgeToKeepOnlyOperatorActions({
+      load: () => build({ journeyKey: 'alpha', plan: PLAN }),
+      purge: () => purgeRoots({ journeyKey: 'alpha' }),
+    });
   });
 
   it('rebuilds an identical graph after a purge, and keys never collide', async () => {
@@ -572,14 +572,12 @@ describe('scoped Assign Churches', () => {
     ).rejects.toThrow('already a member');
   });
 
-  it('declares merged root kinds that purge both Churches and every User', async () => {
-    const baseline = await countAllRows();
-    await buildTwoChurches({ journeyKey: 'alpha' });
-    expect(await countAllRows()).not.toEqual(baseline);
-
-    await purgeRoots({ journeyKey: 'alpha', kinds: TWO_CHURCH_ROOT_KINDS });
-
-    expect(await countAllRows()).toEqual(baseline);
+  it('declares merged root kinds that purge both Churches and every User, keeping their Operator Actions', async () => {
+    await expectPurgeToKeepOnlyOperatorActions({
+      load: () => buildTwoChurches({ journeyKey: 'alpha' }),
+      purge: () =>
+        purgeRoots({ journeyKey: 'alpha', kinds: TWO_CHURCH_ROOT_KINDS }),
+    });
   });
 
   it('rebuilds an identical two-Church graph after a purge, beside another journey', async () => {

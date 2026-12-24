@@ -15,10 +15,12 @@
   /* Layout / spacing tokens */
   /* Top bar height: the shell's headers and anything sized against the visible workspace. */
   --app-topbar-h: 4rem;
+  /* The shell's notices under it set --app-strip-h on the root. */
   /* The scrolling workspace's inner height, for page regions that stick inside it. */
   --workspace-visible-h: calc(
     100dvh -
     var(--app-topbar-h) -
+    var(--app-strip-h, 0px) -
     2 *
     var(--workspace-pad-y)
   );

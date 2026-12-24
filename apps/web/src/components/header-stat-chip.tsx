@@ -6,7 +6,8 @@ interface HeaderStatChipProps {
   label: string;
   labelClassName?: string;
   valueClassName?: string;
-  value: React.ReactNode;
+  /** A chip that only names a state has none. */
+  value?: React.ReactNode;
   testIdOnValue?: boolean;
 }
 export function HeaderStatChip({
@@ -25,12 +26,14 @@ export function HeaderStatChip({
       <span className={cn('text-muted-foreground text-xs', labelClassName)}>
         {label}
       </span>
-      <span
-        className={cn('font-medium text-xs', valueClassName)}
-        data-testid={testIdOnValue ? testId : undefined}
-      >
-        {value}
-      </span>
+      {value === undefined ? null : (
+        <span
+          className={cn('font-medium text-xs', valueClassName)}
+          data-testid={testIdOnValue ? testId : undefined}
+        >
+          {value}
+        </span>
+      )}
     </div>
   );
 }

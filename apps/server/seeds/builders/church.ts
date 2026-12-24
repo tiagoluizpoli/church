@@ -59,8 +59,9 @@ export interface ProvisionedChurch {
 /**
  * Church Provisioning is a domain origin every seeded Church must pass
  * through, so this runs the real operation — organization, Church extension
- * row and first Church Invitation — as the local stand-in Platform Operator,
- * then turns Volunteer Scheduling on: a provisioned Church has no paid Module.
+ * row, first Church Invitation and its Operator Action — as the local
+ * stand-in Platform Operator, then turns Volunteer Scheduling on: a
+ * provisioned Church has no paid Module.
  */
 export async function buildProvisionedChurch({
   db,
@@ -84,7 +85,13 @@ export async function buildProvisionedChurch({
     timezone,
     adminEmail,
     operatorUserId: operator.id,
+    reason: 'Seed: development recipe',
     invitationId: adminInvitationId,
+    // Derived from the Church's own derived id, so a reseed repeats it.
+    operatorActionId: deriveSeedId({
+      kind: 'operator-action',
+      parentIds: [id],
+    }),
     // The seed redeems the invitation itself, so its path is already spent.
     reportRedemptionPath: false,
   });

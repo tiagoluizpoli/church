@@ -73,6 +73,22 @@ describe('DrizzleModuleTrialRepository, the Trial-ending notices', () => {
     expect(row?.noticeDaysSent).toEqual([]);
   });
 
+  it('records none while the Module is locked: a Trial listed before the Lock (spec #1552)', async () => {
+    await db
+      .update(churchModule)
+      .set({ lockedSince: toDate({ instant: NOW }) })
+      .where(
+        and(
+          eq(churchModule.churchId, CHURCH),
+          eq(churchModule.module, 'scheduling'),
+        ),
+      );
+
+    expect(await markSeven()).toBe(false);
+    const [row] = await trialsOf();
+    expect(row?.noticeDaysSent).toEqual([]);
+  });
+
   it('reads only the Trials whose Module is on', async () => {
     await turnOff(OTHER_CHURCH);
 
@@ -88,6 +104,7 @@ describe('DrizzleModuleTrialRepository, the Trial-ending notices', () => {
         lastDay,
         chargeableFrom: SEEDED_TRIAL.chargeableFrom,
         noticeDaysSent: [],
+        courtesyPeriods: [],
       },
     ]);
   });
@@ -115,6 +132,7 @@ describe('DrizzleModuleTrialRepository, the Trial-ending notices', () => {
         lastDay,
         chargeableFrom: SEEDED_TRIAL.chargeableFrom,
         noticeDaysSent: [],
+        courtesyPeriods: [],
       },
     ]);
   });

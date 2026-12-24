@@ -1,3 +1,4 @@
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import type {
   DbMinistryMembersListManagerDependencies,
   IMinistryMembersListManager,
@@ -11,19 +12,23 @@ import type {
   MinistryMembersPage,
   MinistrySummaryCounts,
 } from '../domain/entities/ministry-member';
+import { accountPhotoUrl } from './account-photo-url';
 
 /** A Ministry's Membros tab: who serves there, with the same page size as the people list. */
 export class DbMinistryMembersListManager
   implements IMinistryMembersListManager
 {
   private readonly ministryMembersRepository: MinistryMembersRepository;
+  private readonly objectStorage: Pick<ObjectStorage, 'publicUrl'>;
   private readonly defaultPageSize: number;
 
   constructor({
     ministryMembersRepository,
+    objectStorage,
     config,
   }: DbMinistryMembersListManagerDependencies) {
     this.ministryMembersRepository = ministryMembersRepository;
+    this.objectStorage = objectStorage;
     this.defaultPageSize = config.people.pageSize;
   }
 
@@ -43,15 +48,25 @@ export class DbMinistryMembersListManager
     });
   }
 
-  listCandidates({
+  async listCandidates({
     limit,
     ...request
   }: ListMinistryCandidatesRequest): Promise<
     MinistryCandidatesPage | undefined
   > {
-    return this.ministryMembersRepository.listCandidates({
+    const page = await this.ministryMembersRepository.listCandidates({
       ...request,
       limit: limit ?? this.defaultPageSize,
     });
+    if (!page) return undefined;
+    const items = page.items.map(({ userId, photoKey, ...candidate }) => ({
+      ...candidate,
+      photoUrl: accountPhotoUrl({
+        objectStorage: this.objectStorage,
+        userId,
+        key: photoKey,
+      }),
+    }));
+    return { ...page, items };
   }
 }

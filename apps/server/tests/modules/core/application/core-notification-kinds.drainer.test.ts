@@ -74,6 +74,7 @@ function createDrainer(): OutboxDrainer {
       schedulingFacts: {} as never,
       emailPreparer: emailSender as never,
       webBaseUrl: 'https://app.test',
+      authorityManager: {} as never,
     }),
     emailTransport: emailSender as never,
     notifier: { send: vi.fn() },

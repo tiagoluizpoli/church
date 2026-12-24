@@ -41,12 +41,18 @@ export interface FindChargeableBillInput {
 export interface FindCustomerInput {
   churchId: ChurchId;
   provider: PaymentProviderName;
+  tx?: TransactionContext;
 }
 
-export interface SaveCustomerInput extends FindCustomerInput {
+export interface SaveCustomerInput {
+  churchId: ChurchId;
+  provider: PaymentProviderName;
   customer: ProviderCustomerReference;
   noticesCheckedAt: Instant;
 }
+
+/** Saved, or the Church was deleted while the provider created its customer. */
+export type SaveCustomerOutcome = 'saved' | 'church-gone';
 
 export interface LockBillInput {
   billId: string;
@@ -59,6 +65,9 @@ export interface LockedBill {
   /** Null once the Church was deleted whole: the Bill stays for our books. */
   churchId: ChurchId | null;
   status: BillStatus;
+  totalCentavos: number;
+  /** The Bill's month, its 1st: an anomaly report names it. */
+  month: CalendarDay;
 }
 
 /**
@@ -87,6 +96,8 @@ export interface SaveChargeInput {
   reference: string;
   state: ProviderChargeStatus;
   createdAt: Instant;
+  /** When the provider read that answered the state began. */
+  readAt: Instant;
   /** Ordinary when omitted. */
   kind?: ChargeKind;
   /** Our id of the authorization, for a Pix Automático charge. */
@@ -110,6 +121,8 @@ export interface SetChargeStateInput {
   state: ProviderChargeStatus;
   /** When we learnt it; kept as the cancel's time for a cancelled charge. */
   at: Instant;
+  /** When the provider read that answered the state began. */
+  readAt: Instant;
   tx: TransactionContext;
 }
 
@@ -133,6 +146,13 @@ export interface MarkBillPaidInput {
   tx: TransactionContext;
 }
 
+export interface WaiveBillInput {
+  billId: string;
+  /** Our id of the charge the Waiver cancelled at the provider; null with none. */
+  chargeId: string | null;
+  tx: TransactionContext;
+}
+
 export interface ReopenBillInput {
   billId: string;
   at: Instant;
@@ -141,6 +161,15 @@ export interface ReopenBillInput {
 
 export interface ListPayableChargesInput {
   provider: PaymentProviderName;
+  limit: number;
+  /** The last charge of the batch before; omitted for the first batch. */
+  after?: string;
+}
+
+export interface ListCancelledChargesInput {
+  provider: PaymentProviderName;
+  /** Cancelled on or after this moment. */
+  since: Instant;
   limit: number;
   /** The last charge of the batch before; omitted for the first batch. */
   after?: string;
@@ -180,8 +209,11 @@ export interface ChargeRepository {
   findCustomer(
     input: FindCustomerInput,
   ): Promise<ProviderCustomerReference | null>;
-  /** Writes the Church's customer, or the time its notices were checked. */
-  saveCustomer(input: SaveCustomerInput): Promise<void>;
+  /**
+   * Writes the Church's customer, or the time its notices were checked;
+   * writes nothing for a Church deleted meanwhile.
+   */
+  saveCustomer(input: SaveCustomerInput): Promise<SaveCustomerOutcome>;
   /**
    * The Bill's Church, read without a lock, so a payment can take the
    * Church's lock before the Bill's; null for a Bill we don't have, or one
@@ -197,7 +229,12 @@ export interface ChargeRepository {
   findPayableCharge(
     input: FindPayableChargeInput,
   ): Promise<StoredCharge | null>;
-  setChargeState(input: SetChargeStateInput): Promise<void>;
+  /**
+   * Writes the state and its read's moment, unless the charge holds a newer
+   * read's: false then. A cancelled charge keeps when it was first learnt
+   * cancelled. Under the Bill's lock, as every state write.
+   */
+  setChargeState(input: SetChargeStateInput): Promise<boolean>;
   /**
    * The Bill's payment history, of every charge, oldest first: by when we
    * learnt it, then the day it happened.
@@ -209,10 +246,22 @@ export interface ChargeRepository {
   /** A paid Bill goes back to unpaid, keeping when. */
   reopenBill(input: ReopenBillInput): Promise<void>;
   /**
+   * Forgives the Bill as waived only while it is unpaid, no charge of it is
+   * payable, and `chargeId` (when given) is cancelled: true when it did.
+   */
+  waiveBill(input: WaiveBillInput): Promise<boolean>;
+  /**
    * Every payable charge, whatever its Bill's status, by charge id, for
    * reconciliation: a payable charge on a Bill nobody owes is cancelled.
    */
   listPayableCharges(input: ListPayableChargesInput): Promise<StoredCharge[]>;
+  /**
+   * The charges we cancelled since a moment, by charge id, for
+   * reconciliation: a late payment on one is learnt without its webhook.
+   */
+  listCancelledCharges(
+    input: ListCancelledChargesInput,
+  ): Promise<StoredCharge[]>;
   /** The Church's Bill with that id; null for another Church's or none. */
   findChurchBill(input: FindChurchBillInput): Promise<ChurchBill | null>;
 }

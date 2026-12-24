@@ -27,6 +27,8 @@ interface CallerCapabilitiesFixtureInput {
   schedulingLocked?: boolean;
   /** Sees and changes the Church's bills, as the Owner and Finance do. */
   seesBills?: boolean;
+  /** The Lock waits for a running time block: not locked yet. */
+  schedulingLockWaiting?: boolean;
   /** The caller's own Church Member id; null without a Church Membership. */
   memberId?: string | null;
 }
@@ -201,6 +203,7 @@ export function callerCapabilitiesFixture({
   rules,
   schedulingOff = false,
   schedulingLocked = false,
+  schedulingLockWaiting = false,
   seesBills = false,
   memberId = CALLER_MEMBER_ID,
 }: CallerCapabilitiesFixtureInput = {}): GetCallerCapabilities200 {
@@ -227,7 +230,7 @@ export function callerCapabilitiesFixture({
           {
             module: 'scheduling',
             locked: schedulingLocked,
-            lockWaiting: false,
+            lockWaiting: schedulingLockWaiting,
           },
         ],
     rules: schedulingOff

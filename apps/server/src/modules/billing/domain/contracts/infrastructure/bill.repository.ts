@@ -51,6 +51,8 @@ export interface ListChurchBillsInput {
   /** Only months before this 1st, so a page starts after the last one shown. */
   before: CalendarDay;
   limit: number;
+  /** Omitted for a read outside any change. */
+  tx?: TransactionContext;
 }
 
 /** A line of a Bill, as the Church reads it. */

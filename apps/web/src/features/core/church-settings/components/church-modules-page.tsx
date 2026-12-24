@@ -71,6 +71,7 @@ const MODULE_TEXTS = {
       m.church_modules_scheduling_turn_on_kept,
     ],
     waiting: m.church_modules_scheduling_waiting,
+    automaticWaiting: m.church_modules_scheduling_automatic_waiting,
     offKept: m.church_modules_scheduling_off_kept,
     cancelled: m.church_modules_scheduling_turn_off_cancelled,
     cancelTooLate: m.church_modules_scheduling_cancel_too_late,
@@ -112,6 +113,21 @@ function pricePerMonth(priceReais: number): string {
 
 const dayAndMonth = (day: CalendarDay) => formatDayAndMonth({ day });
 
+/** An off Module under a Courtesy: what it costs, with the Courtesy's day. */
+function courtesyMeaning({
+  free,
+  listPriceReais,
+}: Pick<ChurchModule, 'free' | 'listPriceReais'>): string | null {
+  if (!free || listPriceReais === null) return null;
+  if (!free.lastDay) return m.church_modules_courtesy();
+  return m.church_modules_courtesy_until({
+    date: formatCalendarDay({
+      day: parseCalendarDay({ value: free.lastDay }),
+    }),
+    price: pricePerMonth(listPriceReais),
+  });
+}
+
 /**
  * What a flipped switch means for the Module's Trial, in the Church's days: a
  * first turn-on starts it, one inside it is free to its last day, one after it
@@ -119,7 +135,7 @@ const dayAndMonth = (day: CalendarDay) => formatDayAndMonth({ day });
  * it waits for the end of the month already paid for.
  */
 function trialMeaning({
-  item: { isOn, trial, listPriceReais },
+  item: { isOn, trial, free, listPriceReais },
   timeZone,
   proRatedCentavos,
 }: TrialMeaningInput): string | null {
@@ -136,7 +152,11 @@ function trialMeaning({
     }
     const nextMonth = addCalendarMonths({ day: churchToday, months: 1 });
     const monthEnd = addCalendarDays({ day: nextMonth, days: -1 });
-    return m.church_modules_month_end_off({ date: dayAndMonth(monthEnd) });
+    const date = dayAndMonth(monthEnd);
+    // Under a Courtesy no month is paid, so nothing speaks of money.
+    return free
+      ? m.church_modules_month_end_off_courtesy({ date })
+      : m.church_modules_month_end_off({ date });
   }
   if (listPriceReais === null) return null;
   const price = pricePerMonth(listPriceReais);
@@ -273,16 +293,22 @@ function ModuleRow({
   proRatedCentavos,
   onFlip,
   onNotice,
+  turnOnBlocked,
   onModulesChanged,
 }: ModuleRowProps) {
   const { module, isOn, turningOff, listPriceReais } = item;
   const texts = MODULE_TEXTS[module];
-  // Fails closed, as the server does: no price, no turning on.
-  const cannotTurnOn = !isOn && listPriceReais === null;
+  // Fails closed, as the server does: no price, or a Bill overdue, no turning on.
+  const cannotTurnOn = !isOn && (listPriceReais === null || turnOnBlocked);
+  // Billing asked it for a Module still locked, so nobody cancels it (spec #1552).
+  const isAutomaticOff = turningOff?.kind === 'automatic';
   const { churchTimezone } = useTimezone();
-  const trialText = unsaved
-    ? trialMeaning({ item, timeZone: churchTimezone, proRatedCentavos })
-    : null;
+  // Under a Courtesy the off row says so before the flip, and never "teste".
+  const courtesyText = isOn || cannotTurnOn ? null : courtesyMeaning(item);
+  const trialText =
+    unsaved && !courtesyText
+      ? trialMeaning({ item, timeZone: churchTimezone, proRatedCentavos })
+      : null;
   const appliesNotBefore =
     turningOff && parseInstant({ value: turningOff.appliesNotBefore });
   // The day it turns off, while it waits for the month's end; past it only a
@@ -322,7 +348,7 @@ function ModuleRow({
       <Switch
         ref={switchRef}
         id={`${id}-switch`}
-        aria-describedby={`${id}-description ${id}-state ${id}-price`}
+        aria-describedby={`${id}-description ${id}-state ${id}-price ${id}-courtesy`}
         checked={unsaved ? !isOn : isOn}
         // Not disabled, so it keeps the focus; while a turn-off waits only Cancelar cancels it.
         readOnly={
@@ -385,6 +411,11 @@ function ModuleRow({
                 : m.church_modules_already_changed()}
             </p>
           ) : null}
+          {courtesyText ? (
+            <p id={`${id}-courtesy`} className="font-medium">
+              {courtesyText}
+            </p>
+          ) : null}
           {trialText ? <p className="font-medium">{trialText}</p> : null}
           {unsaved && isOn ? <TurnOffMeaning openCycles={openCycles} /> : null}
           {unsaved && !isOn ? (
@@ -398,7 +429,7 @@ function ModuleRow({
             <p>
               {turnsOffOn
                 ? m.church_modules_month_end_waiting({ date: turnsOffOn })
-                : texts.waiting({
+                : (isAutomaticOff ? texts.automaticWaiting : texts.waiting)({
                     time: formatInstantOf({
                       value: turningOff.latestAt,
                       timeZone: churchTimezone,
@@ -408,7 +439,7 @@ function ModuleRow({
           ) : null}
           {!isOn && !unsaved ? <p>{texts.offKept()}</p> : null}
         </div>
-        {turningOff ? (
+        {turningOff && !isAutomaticOff ? (
           <Button
             type="button"
             variant="outline"
@@ -438,6 +469,7 @@ function ModulesList({
   ownerNeededId,
   onChanges,
   proRated,
+  turnOnBlocked,
   onModulesChanged,
 }: ModulesListProps) {
   const save = useSaveChurchModules({ onModulesChanged });
@@ -515,6 +547,7 @@ function ModulesList({
             isUnsaved={unsaved.includes(item)}
             isSaving={save.isPending}
             notice={notices[item.module]}
+            turnOnBlocked={turnOnBlocked}
             proRatedCentavos={proRated[item.module]}
             onFlip={() => flip(item)}
             onNotice={(notice) =>
@@ -642,6 +675,7 @@ export function ChurchModulesPage({
               modules={modules}
               openCycles={data.openCycles}
               terms={data.terms}
+              turnOnBlocked={data.turnOnBlocked}
               ownerNeededId={ownerNeededId}
               onChanges={onChanges}
               proRated={proRated}

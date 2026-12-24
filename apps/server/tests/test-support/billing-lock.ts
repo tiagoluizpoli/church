@@ -10,6 +10,7 @@ import { BillingModuleSwitch } from '@/modules/billing/application/billing-modul
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
@@ -79,6 +80,7 @@ export function buildLockingSide({
     churchRepository,
     memberCountRepository: new DrizzleMemberCountRepository({ db }),
     moduleTrialRepository: new DrizzleModuleTrialRepository({ db }),
+    courtesyRepository: new DrizzleCourtesyRepository({ db }),
     priceTableRepository: new DrizzlePriceTableRepository({ db }),
     termsRepository: new DrizzleTermsRepository({ db }),
     billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),

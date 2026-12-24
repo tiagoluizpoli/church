@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { overwriteGetLocale } from '@church/i18n/runtime';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
@@ -107,18 +108,23 @@ const billFor = ({ changes }: PreviewNextBillBody): PreviewNextBill200 => {
   };
 };
 
+/** A Bill is overdue: no Module turns on until it is paid. */
+let turnOnBlocked: boolean;
+let standingReads: number;
+
 const answer = (): GetChurchModules200 => ({
   ...range,
   modules: [{ module: 'scheduling', ...stored }],
   openCycles,
   terms,
-  turnOnBlocked: false,
+  turnOnBlocked,
 });
 
 /** The Billing Profile as `getBillingProfile` answers; saved unless a test says. */
 const SAVED_PROFILE: GetBillingProfile200 = {
   saved: true,
   paidModuleOn: true,
+  courtesyHidesAlert: false,
   savedAt: '2026-12-20T13:00:00.000Z',
   legalName: 'Igreja Semente',
   documentType: 'cnpj',
@@ -149,6 +155,7 @@ beforeEach(() => {
     trial: null,
     chargeableFrom: null,
     dataRetention: { periodMonths: 12, toldDeletionOn: null, deletedOn: null },
+    free: null,
   };
   range = { memberCount: 212, memberRange: { from: 151, upTo: 500 } };
   openCycles = OPEN_CYCLES;
@@ -164,6 +171,8 @@ beforeEach(() => {
   reads = 0;
   cancels = 0;
   previews = [];
+  turnOnBlocked = false;
+  standingReads = 0;
   accessHasScheduling = undefined;
   mswServer.use(
     http.get(`${API}/active-church/status`, () =>
@@ -210,6 +219,27 @@ beforeEach(() => {
       else if (running) stored.turningOff ??= WAITING;
       else stored.isOn = false;
       return HttpResponse.json(answer());
+    }),
+    http.get(`${API}/billing/standing`, () => {
+      standingReads += 1;
+      return HttpResponse.json({
+        overdueBills: turnOnBlocked
+          ? [
+              {
+                billId: 'b1',
+                month: '2026-11-01',
+                amountCentavos: 9900,
+                dueOn: '2026-11-10',
+                daysLate: 8,
+                firstNoticeOn: '2026-11-15',
+                reminderOn: '2026-11-17',
+                lastNoticeOn: '2026-11-22',
+                lockOn: '2026-11-25',
+              },
+            ]
+          : [],
+        nothingToLock: false,
+      });
     }),
     http.get(`${API}/billing/profile`, () => {
       profileReads += 1;
@@ -1151,6 +1181,37 @@ describe('the next Bill', () => {
     expect(total(region)).toHaveTextContent('TotalNada a pagar');
   });
 
+  it('names the days a locked Module is charged, up to the day before its Lock (O3)', async () => {
+    caller = OWNER;
+    // #1809's O3 example: a Trial over on 04/01 and a Lock on 25/01.
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, () =>
+        HttpResponse.json({
+          ...billFor({ changes: [] }),
+          issuedOn: '2027-02-01',
+          dueOn: '2027-02-10',
+          lines: [
+            {
+              module: 'scheduling',
+              kind: 'pro-rated',
+              days: 20,
+              unitPriceReais: 99,
+              amountCentavos: 6387,
+              throughDay: '2027-01-24',
+            },
+          ],
+          notes: [{ module: 'scheduling', locked: true }],
+          totalCentavos: 6387,
+        }),
+      ),
+    );
+    open();
+
+    const region = await panel();
+    await within(region).findByText('05/01 a 24/01, proporcional (20 dias)');
+    expect(total(region)).toHaveTextContent('TotalR$ 63,87');
+  });
+
   it('says a locked Module stays off the Bill while it is read-only', async () => {
     caller = OWNER;
     mswServer.use(
@@ -1282,5 +1343,212 @@ describe('the missing billing details alert', () => {
     expect(await theSwitch()).toBeInTheDocument();
     await waitFor(() => expect(profileReads).toBe(1));
     expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+  });
+});
+
+describe('while a Bill is overdue', () => {
+  const MONEY = /fatura|pag|cobran|R\$/i;
+
+  beforeEach(() => {
+    turnOnBlocked = true;
+    stored.isOn = false;
+  });
+
+  it('tells an Admin, with no word about money, and turns nothing on', async () => {
+    open();
+
+    const alert = await screen.findByText(m.error_module_turn_on_blocked());
+    expect(alert).toBeVisible();
+    expect(m.error_module_turn_on_blocked()).not.toMatch(MONEY);
+    expect(await theSwitch()).toHaveAttribute('aria-readonly', 'true');
+    expect(screen.queryByText(m.error_bill_overdue())).toBeNull();
+    expect(standingReads).toBe(0);
+  });
+
+  it('tells who sees the bills that paying opens it again', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    open();
+
+    expect(await screen.findByText(m.error_bill_overdue())).toBeVisible();
+    expect(await theSwitch()).toHaveAttribute('aria-readonly', 'true');
+    expect(screen.queryByText(m.error_module_turn_on_blocked())).toBeNull();
+  });
+});
+
+describe('a turn-off Billing asked for', () => {
+  it('says when it applies and offers no cancel', async () => {
+    stored.locked = true;
+    stored.turningOff = { ...WAITING, kind: 'automatic' };
+    open();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    expect(await within(row).findByText('Desligando')).toBeVisible();
+    expect(row).toHaveTextContent(
+      m.church_modules_scheduling_automatic_waiting({
+        time: '20/12/2026 19:00',
+      }),
+    );
+    expect(
+      screen.queryByRole('button', {
+        name: m.church_modules_cancel_turn_off(),
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('under a Courtesy (spec #1554, section 8)', () => {
+  const OWNER = { isChurchAdmin: true, seesBills: true };
+  const chip = () => screen.queryByTestId('modules-courtesy-chip');
+  const row = async () => {
+    await theSwitch();
+    return screen.getByRole('listitem', { name: NAME });
+  };
+  let billingReads: number;
+
+  beforeEach(() => {
+    billingReads = 0;
+    stored = { ...stored, isOn: false, free: { lastDay: '2027-06-30' } };
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, async ({ request }) => {
+        const body = (await request.json()) as PreviewNextBillBody;
+        previews.push(body);
+        return HttpResponse.json({
+          ...billFor(body),
+          lines: [],
+          totalCentavos: 0,
+          noBillReason: 'courtesy',
+        });
+      }),
+      http.get(`${API}/billing`, () => {
+        billingReads += 1;
+        return new HttpResponse(null, { status: 403 });
+      }),
+    );
+  });
+
+  afterEach(() => overwriteGetLocale(() => 'pt-BR'));
+
+  it('shows who sees bills the chip and "Sem fatura" beside the list', async () => {
+    caller = OWNER;
+    open();
+
+    expect(
+      await screen.findByTestId('modules-courtesy-chip'),
+    ).toHaveTextContent('Cortesia até30/06/2027');
+    const region = await screen.findByRole('region', {
+      name: m.next_bill_title(),
+    });
+    expect(
+      await within(region).findByText('Sem fatura durante a cortesia'),
+    ).toBeVisible();
+    expect(region).not.toHaveTextContent('Total');
+  });
+
+  it('speaks of no paid month on the turn-off row, to an Admin too', async () => {
+    stored = {
+      ...stored,
+      isOn: true,
+      trial: { startedAt: '2026-12-01T12:00:00.000Z', lastDay: '2026-12-20' },
+      chargeableFrom: '2027-01-20',
+    };
+    open();
+    await flip();
+
+    const flipped = await row();
+    expect(flipped).toHaveTextContent(
+      'Continua funcionando até 31/12 e desliga no fim do mês.',
+    );
+    expect(flipped).not.toHaveTextContent(/pago|reembolso/);
+  });
+
+  it('shows an Admin only the turn-on row, and asks for no money', async () => {
+    open();
+
+    expect(await row()).toHaveTextContent(
+      'Sem custo até 30/06/2027. Depois, R$ 99/mês.',
+    );
+    expect(chip()).toBeNull();
+    expect(
+      screen.queryByRole('region', { name: m.next_bill_title() }),
+    ).toBeNull();
+    expect(previews).toEqual([]);
+    expect([billingReads, profileReads, standingReads]).toEqual([0, 0, 0]);
+  });
+
+  it('never says "teste" on the flipped row', async () => {
+    open();
+    await flip();
+
+    const item = await row();
+    expect(item).toHaveTextContent(
+      'Sem custo até 30/06/2027. Depois, R$ 99/mês.',
+    );
+    expect(item).not.toHaveTextContent('teste');
+    expect(item).not.toHaveTextContent('grátis');
+  });
+
+  it("says the cost in the switch's description, before and after Space", async () => {
+    const cost = /Sem custo até 30\/06\/2027\. Depois, R\$\s99\/mês\./;
+    open();
+    const toggle = await theSwitch();
+    expect(toggle).toHaveAccessibleDescription(cost);
+
+    toggle.focus();
+    await userEvent.keyboard(' ');
+
+    expect(toggle).toBeChecked();
+    expect(toggle).toHaveAccessibleDescription(cost);
+  });
+
+  it('names no day or price while open-ended', async () => {
+    caller = OWNER;
+    stored = { ...stored, free: { lastDay: null } };
+    open();
+
+    expect(await row()).toHaveTextContent('Sem custo durante a cortesia.');
+    expect(screen.getByTestId('modules-courtesy-chip')).toHaveTextContent(
+      /^Cortesia$/,
+    );
+  });
+
+  it('keeps the row quiet while an overdue Bill blocks turning on', async () => {
+    turnOnBlocked = true;
+    open();
+
+    expect(await row()).not.toHaveTextContent('Sem custo');
+  });
+
+  it('says it in English', async () => {
+    overwriteGetLocale(() => 'en');
+    caller = OWNER;
+    open();
+
+    expect(
+      await screen.findByText('No cost until 30/06/2027. Then R$99/month.'),
+    ).toBeVisible();
+    expect(screen.getByTestId('modules-courtesy-chip')).toHaveTextContent(
+      'Courtesy until30/06/2027',
+    );
+    expect(
+      await screen.findByText('No bill during the courtesy'),
+    ).toBeVisible();
+  });
+
+  it('shows nothing new to a Church with none', async () => {
+    caller = OWNER;
+    stored = { ...stored, free: null };
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, async ({ request }) =>
+        HttpResponse.json(
+          billFor((await request.json()) as PreviewNextBillBody),
+        ),
+      ),
+    );
+    open();
+
+    await screen.findByText('Total');
+    expect(chip()).toBeNull();
+    expect(await row()).not.toHaveTextContent('Sem custo');
+    expect(screen.queryByText('Sem fatura durante a cortesia')).toBeNull();
   });
 });

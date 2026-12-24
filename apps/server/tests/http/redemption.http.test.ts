@@ -1393,6 +1393,8 @@ async function provisionPlainInvitation(): Promise<ProvisionedPlainInvitation> {
       `plain-grace-${suffix}`,
       '--admin-email',
       PLAIN_ADMIN_EMAIL,
+      '--reason',
+      'Test: provision a Church',
     ],
   });
   if (!provisioned) throw new Error('Expected a provisioned Church.');

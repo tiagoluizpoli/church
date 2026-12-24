@@ -140,6 +140,29 @@ describe('the fake payment provider', () => {
     );
   });
 
+  it('gives an ordinary and a Pix-only charge a card page that never resolves', async () => {
+    const { chargeId } = await chargeOnce({ provider });
+    const { customer } = await provider.ensureCustomer({
+      churchId: CHURCH,
+      customer: null,
+      payer: PAYER,
+    });
+    const { firstCharge } = await provider.createAuthorization({
+      customer,
+      contractId: 'fakecontract1',
+      reference: randomUUID(),
+      amountCents: 10_000,
+      startDay: DUE_DAY,
+    });
+
+    for (const id of [chargeId, firstCharge.chargeId]) {
+      const { cardPageUrl } = await provider.getPaymentInstructions({
+        chargeId: id,
+      });
+      expect(cardPageUrl).toBe(`https://payments.fake.invalid/charges/${id}`);
+    }
+  });
+
   it('keeps a declined charge payable and tells of the decline', async () => {
     const { chargeId } = await chargeOnce({ provider });
 
@@ -199,6 +222,25 @@ describe('the fake payment provider', () => {
     expect(
       (await provider.listEvents({ chargeId })).map(({ type }) => type),
     ).toEqual(['confirmed', 'chargeback-requested', 'chargeback-lost']);
+  });
+
+  it('clears a boleto paid before its cancel: the cancelled charge is paid, and only a cancelled one', async () => {
+    const { chargeId } = await chargeOnce({ provider });
+    expect(
+      await refusalOf({ call: provider.clearCancelledBoleto({ chargeId }) }),
+    ).toBe('wrong-state');
+    await provider.cancelCharge({ chargeId });
+
+    const cleared = await provider.clearCancelledBoleto({
+      chargeId,
+      paidOn: parseCalendarDay({ value: '2027-03-12' }),
+    });
+
+    expect(cleared.type).toBe('confirmed');
+    expect((await provider.getCharge({ chargeId }))?.state).toEqual({
+      status: 'paid',
+      paidOn: '2027-03-12',
+    });
   });
 
   it('refuses a control on a charge in the wrong state', async () => {

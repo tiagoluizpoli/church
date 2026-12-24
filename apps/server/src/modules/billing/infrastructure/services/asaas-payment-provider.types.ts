@@ -11,7 +11,6 @@ import type {
   ProviderChargeStatus,
   ProviderCustomerReference,
 } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
-import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 
 export interface AsaasPaymentProviderInput {
   client: AsaasApi;
@@ -66,10 +65,6 @@ export interface AsaasLiveInput {
 
 export interface AsaasMessageInput {
   message: string;
-}
-
-export interface AsaasChurchInput {
-  churchId: ChurchId;
 }
 
 export interface AsaasContractInput {

@@ -11,6 +11,10 @@ import type {
   SaveCountInput,
   SavedCount,
 } from '../../domain/contracts/infrastructure/member-count.repository';
+import {
+  courtesyPeriodsColumn,
+  courtesyPeriodsFrom,
+} from './courtesy-periods.sql';
 import type { DrizzleMemberCountRepositoryInput } from './drizzle-member-count.repository.types';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
@@ -56,7 +60,11 @@ export class DrizzleMemberCountRepository implements MemberCountRepository {
     after,
   }: ListCountStatesInput): Promise<ChurchCountState[]> {
     const churches = await this.db
-      .select({ id: church.id, timeZone: church.timezone })
+      .select({
+        id: church.id,
+        timeZone: church.timezone,
+        periods: courtesyPeriodsColumn(church.id),
+      })
       .from(church)
       .where(after ? gt(church.id, after) : undefined)
       .orderBy(asc(church.id))
@@ -79,7 +87,7 @@ export class DrizzleMemberCountRepository implements MemberCountRepository {
       .from(member)
       .where(inArray(member.organizationId, ids))
       .groupBy(member.organizationId);
-    return churches.map(({ id, timeZone }) => {
+    return churches.map(({ id, timeZone, periods }) => {
       const last = lastCounts.find((row) => row.churchId === id);
       const newest = newestMembers.find((row) => row.churchId === id)?.at;
       return {
@@ -92,6 +100,7 @@ export class DrizzleMemberCountRepository implements MemberCountRepository {
             }
           : null,
         newestMemberAt: newest ? fromDate({ date: newest }) : null,
+        courtesyPeriods: courtesyPeriodsFrom(periods),
       };
     });
   }

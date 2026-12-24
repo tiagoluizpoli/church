@@ -5,7 +5,7 @@ import { SEED_PERSONA_PASSWORD } from '../blueprints/credentials';
 const COMMAND = 'db:seed:billing-states';
 
 /**
- * `bun run db:seed:billing-states`: adds the four billing-states Churches to
+ * `bun run db:seed:billing-states`: adds the billing-states Churches to
  * this worktree's development database beside the development graph, or
  * replaces them; nothing else is touched.
  */

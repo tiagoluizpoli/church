@@ -194,7 +194,7 @@ container (it already has that environment's `DATABASE_URL` and
 docker compose exec server bun run operator setup-identity --environment staging
 docker compose exec server bun run operator provision-church --environment staging \
   --name '<Church name>' --slug '<slug>' --admin-email '<admin email>' \
-  --base-url 'https://<environment origin>'
+  --base-url 'https://<environment origin>' --reason '<why>'
 ```
 
 - `--environment` is required and must be `development`, `staging` or
@@ -203,8 +203,16 @@ docker compose exec server bun run operator provision-church --environment stagi
   value, including `local`, or a `DATABASE_URL` reaching another
   environment, is refused before a write.
 - `setup-identity` is idempotent. It creates the Platform Operator User with
-  no credentials, password or Church Membership. `provision-church` refuses
-  until it has run.
+  no credentials, password or Church Membership. `provision-church`,
+  `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy` and `waive`
+  refuse until it has run.
+- `--reason` is required on every changing command (`provision-church`,
+  `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy`, `waive`):
+  at most 500 characters, kept for good in the
+  Operator Action log with who, when and what. Never write a name, CPF, CNPJ
+  or contact in it ([runbook](../docs/operations/billing-operator.md)).
+- `operator billing-status --environment <env>` prints one row per Church and
+  writes nothing ([runbook](../docs/operations/billing-operator.md#billing-status)).
 - `provision-church` reuses Church provisioning: one Church and one pending
   ChurchAdmin invitation. Nobody is created with a password; the invited admin
   redeems the printed `/invitations/church/<id>` link through normal

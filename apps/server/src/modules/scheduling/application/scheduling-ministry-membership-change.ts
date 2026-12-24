@@ -37,15 +37,18 @@ export class SchedulingMinistryMembershipChange
   private readonly availabilityOpener: IAvailabilityOpener;
   private readonly notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
   private readonly repository: MembershipSchedulingRepository;
+  private readonly churchModuleRepository: SchedulingMinistryMembershipChangeDependencies['churchModuleRepository'];
 
   constructor({
     availabilityOpener,
     notifications,
     repository,
+    churchModuleRepository,
   }: SchedulingMinistryMembershipChangeDependencies) {
     this.availabilityOpener = availabilityOpener;
     this.notifications = notifications;
     this.repository = repository;
+    this.churchModuleRepository = churchModuleRepository;
   }
 
   lock(input: LockMembershipChangeInput): Promise<void> {
@@ -114,6 +117,11 @@ export class SchedulingMinistryMembershipChange
       path: 'settle',
       tx,
     });
+    // Under the Lock the check still opens, but the notice asks for no answer it would refuse.
+    const modules = await this.churchModuleRepository.list({ churchId, tx });
+    const isLocked = modules.some(
+      ({ module, lockedSince }) => module === this.module && lockedSince,
+    );
     // What's open is resolved now, under the Schedule locks, not at delivery.
     const openChecks = schedules.flatMap(
       ({ cycleId, cycleName, created, reopened }) =>
@@ -144,7 +152,7 @@ export class SchedulingMinistryMembershipChange
             .sort((a, b) => a.checkId.localeCompare(b.checkId)),
       },
       notice: {
-        ...(openChecks.length > 0 && { openChecks }),
+        ...(!isLocked && openChecks.length > 0 && { openChecks }),
         ...(publishedSchedules.length > 0 && { publishedSchedules }),
       },
     };

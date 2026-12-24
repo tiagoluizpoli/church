@@ -26,7 +26,7 @@ export function AvailabilityDetailHeader({
   answer,
 }: AvailabilityDetailHeaderProps) {
   const { churchTimezone } = useTimezone();
-  const { check, confirmed, allPublished, canEdit } = answer;
+  const { check, readOnly, confirmed, allPublished, canEdit } = answer;
   const daysLeft = check.answerBy
     ? calendarDaysBetween({
         start: today({ instant: now(), timeZone: churchTimezone }),
@@ -35,7 +35,7 @@ export function AvailabilityDetailHeader({
     : null;
   const overdue = daysLeft !== null && daysLeft < 0;
   // The deadline chip carries the date, so the description stays one instruction.
-  const description = check.readOnly
+  const description = readOnly
     ? m.availability_detail_read_only()
     : allPublished
       ? m.availability_detail_help_locked()
@@ -55,7 +55,7 @@ export function AvailabilityDetailHeader({
       autoFocusTitle
       aside={
         <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:max-w-2xl xl:justify-end">
-          {allPublished && !check.readOnly ? (
+          {allPublished && !readOnly ? (
             <HeaderStatChip
               testId="availability-published-chip"
               label={m.availability_detail_published_day()}
@@ -113,7 +113,7 @@ export function AvailabilityDetailHeader({
                           {m.answers_overdue()}
                         </span>
                       </>
-                    ) : daysLeft !== null && !check.readOnly ? (
+                    ) : daysLeft !== null && !readOnly ? (
                       <>
                         <span aria-hidden> · </span>
                         <span

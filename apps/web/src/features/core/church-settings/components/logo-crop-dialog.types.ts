@@ -15,16 +15,6 @@ export interface LogoCropDialogProps {
   onCancel: () => void;
 }
 
-export interface Offset {
-  dx: number;
-  dy: number;
-}
-
-export interface Point {
-  x: number;
-  y: number;
-}
-
 export type CropEditorProps = Omit<LogoCropDialogProps, 'file'> & {
   file: File;
 };
@@ -39,11 +29,6 @@ export interface DrawLogoInput {
 export interface ProbeInput {
   source: HTMLImageElement;
   image: Size;
-}
-
-export interface DistanceInput {
-  a: Point;
-  b: Point;
 }
 
 export interface SegmentedOption<Value extends string> {

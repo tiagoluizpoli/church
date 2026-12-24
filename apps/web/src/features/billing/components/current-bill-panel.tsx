@@ -27,7 +27,7 @@ export function CurrentBillPanel({ bill, nameOf }: CurrentBillPanelProps) {
           <h2 id={titleId} className="font-semibold text-lg">
             {m.billing_current_title()}
           </h2>
-          {bill ? <BillStandingBadge standing={bill.standing} /> : null}
+          {bill ? <BillStandingBadge bill={bill} /> : null}
         </div>
         {bill ? (
           <p className="text-muted-foreground text-sm">

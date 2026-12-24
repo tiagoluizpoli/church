@@ -19,16 +19,27 @@ export class DrizzlePriceTableRepository implements PriceTableRepository {
     this.db = db;
   }
 
-  async findPriceInEffect({
+  async findPriceInEffect(
+    input: FindPriceInEffectInput,
+  ): Promise<number | null> {
+    return (await this.findRowInEffect(input))?.priceReais ?? null;
+  }
+
+  async findRowInEffect({
     module,
     memberRange,
     at,
     tx,
-  }: FindPriceInEffectInput): Promise<number | null> {
+  }: FindPriceInEffectInput): Promise<BillPrice | null> {
     const atDate = toDate({ instant: at });
     // One row per Module, Range and effective-from; the id only fixes the order.
     const [row] = await getClient({ db: this.db, tx })
-      .select({ priceReais: priceTable.priceReais })
+      .select({
+        module: priceTable.module,
+        memberRange: priceTable.memberRange,
+        priceReais: priceTable.priceReais,
+        effectiveFrom: priceTable.effectiveFrom,
+      })
       .from(priceTable)
       .where(
         and(
@@ -39,7 +50,9 @@ export class DrizzlePriceTableRepository implements PriceTableRepository {
       )
       .orderBy(desc(priceTable.effectiveFrom), desc(priceTable.id))
       .limit(1);
-    return row?.priceReais ?? null;
+    return row
+      ? { ...row, effectiveFrom: fromDate({ date: row.effectiveFrom }) }
+      : null;
   }
 
   async listPrices({ modules, tx }: ListPricesInput): Promise<BillPrice[]> {

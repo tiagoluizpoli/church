@@ -33,6 +33,8 @@ export interface PriceTableRepository {
    * or null with none.
    */
   findPriceInEffect(input: FindPriceInEffectInput): Promise<number | null>;
+  /** The latest row effective at or before `at`, or null with none. */
+  findRowInEffect(input: FindPriceInEffectInput): Promise<BillPrice | null>;
   /** Every row of these Modules, by effective-from, then by id. */
   listPrices(input: ListPricesInput): Promise<BillPrice[]>;
   /** Adds a row; a row is never edited. */

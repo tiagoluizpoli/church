@@ -40,6 +40,8 @@ import {
 } from '@/tests/test-support/account-deletion-app';
 import { saoPaulo } from '@/tests/test-support/bills';
 import { DAY_MS, moduleCalls } from '@/tests/test-support/church-modules';
+import { courtesyCommands, operator } from '@/tests/test-support/courtesy';
+import { insertDueBill } from '@/tests/test-support/overdue-bills';
 import { buildLaunchPrices } from '@/tests/test-support/price-table';
 import {
   DELETION_AT,
@@ -501,6 +503,23 @@ async function plantOthers() {
   return others;
 }
 
+/** For C1 and C2: a Courtesy, its Operator Action and a waived Bill (spec #1554). */
+async function plantBillingRecords() {
+  await operator('setup-identity', '--environment', 'staging');
+  for (const [churchId, slug] of [
+    [FILLED, 'ret-a'],
+    [FILLED_ON, 'ret-b'],
+  ] as const) {
+    await courtesyCommands(slug).grant();
+    await insertDueBill({
+      churchId,
+      month: '2027-01-01',
+      dueOn: '2027-01-10',
+      status: 'forgiven',
+    });
+  }
+}
+
 /** C1's retention marks: with the Module off, the rule would say "delete" at T. */
 function dueMarks() {
   return {
@@ -572,7 +591,14 @@ async function everyRowButTheDeletion() {
 describe('test 4: nothing changes for anyone else', () => {
   it('every row of every table compares equal, but the deleted Church’s Scheduling data, record and mark', async () => {
     await plantOthers();
+    await plantBillingRecords();
     const before = await everyRowButTheDeletion();
+    // No statement of the deletion names these, and no foreign key reaches them.
+    expect(before.courtesy_period).toHaveLength(2);
+    expect(before.operator_action).toHaveLength(2);
+    expect(before.bill?.filter((row) => row.includes('"waived"'))).toHaveLength(
+      2,
+    );
     const others = await Promise.all(
       [FILLED_ON, LOCKED, REQUESTED, AUTOMATIC, NEVER, DELETED].map(
         everyRowOfChurch,

@@ -4,7 +4,9 @@
  * - `delete`: it goes;
  * - `anonymise`: it stays, without the link to the Person;
  * - `log`: it stays, without the link, and keeps the name for a year;
- * - `stays`: it refers to no Person, or is text nobody can search (W4).
+ * - `stays`: it refers to no Person, or is text nobody can search (W4). A
+ *   link to a Person is never `stays`, except the Operator Action's operator:
+ *   the Platform Operator's User, which can't be deleted (#1554).
  */
 export type PersonDataMark = 'delete' | 'anonymise' | 'log' | 'stays';
 

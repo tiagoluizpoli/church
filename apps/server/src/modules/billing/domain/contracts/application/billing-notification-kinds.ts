@@ -2,7 +2,9 @@ import type { AppConfig } from '@church/app-config';
 import type { BillingTransactionalPayload } from '../../billing-transactional-email';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingEmailPayload } from '@/modules/billing/domain/contracts/infrastructure/billing-email-sender';
+import type { BillingPermissionQuestion } from '@/modules/billing/domain/permissions/billing-access';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
   EmailMessageHandler,
@@ -14,7 +16,10 @@ import type { EmailPreparer } from '@/modules/core/domain/contracts/infrastructu
 import type { OutboxMessage } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
 import type { RetentionWarning } from '@/modules/core/domain/entities/church-module';
 
-/** Billing's kinds, filed under Faturamento; each runs whatever a Module's state. */
+/**
+ * Billing's kinds, filed under Faturamento; each runs whatever a Module's state.
+ * Those sent to the Owner and Finance reach only who may still see the bills.
+ */
 export interface IBillingNotificationKinds {
   notificationKinds(): NotificationKindHandler<ChurchRecipient>[];
   /** `billing.transactional`: the Transactional emails to the Billing Profile's email. */
@@ -34,6 +39,15 @@ export interface BillingNotificationKindsDependencies {
   defaultLocale: AppConfig['defaultLocale'];
   /** The web app's address: the money emails' button opens Faturamento. */
   webBaseUrl: string;
+  /** Asks, at each delivery, who may still see the Church's bills. */
+  authorityManager: Pick<
+    IAuthorityManager<BillingPermissionQuestion>,
+    'decidePermission'
+  >;
+}
+
+export interface ToWhoSeesBillsInput {
+  handler: NotificationKindHandler<ChurchRecipient>;
 }
 
 export interface TransactionalEmailOfInput {

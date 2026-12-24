@@ -23,6 +23,7 @@ import type {
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
 import { firstBillOnOf } from '../domain/services/bill/next-bill';
+import { getsBill } from '../domain/services/courtesy/courtesy';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import { dueTrialNotice } from '../domain/services/trial/trial-notice';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
@@ -108,6 +109,13 @@ export class NotifyTrialEndingJob implements TimedJob {
           sent: trial.noticeDaysSent,
         });
         if (daysBefore === null) continue;
+        // No notice, and no mark, while its first Bill's month gets no Bill (spec #1554, section 6).
+        const freeMonth = !getsBill({
+          periods: trial.courtesyPeriods,
+          month: firstBillOnOf({ chargeableFrom: trial.chargeableFrom }),
+          timeZone: trial.timeZone,
+        });
+        if (freeMonth) continue;
         try {
           await this.sendNotice({ trial, daysBefore });
         } catch (error) {

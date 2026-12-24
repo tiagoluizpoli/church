@@ -14,7 +14,7 @@ import type {
 } from './add-ministry-member-dialog.types';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -45,9 +45,11 @@ function firstName(name: string): string {
   return name.trim().split(/\s+/)[0] ?? name;
 }
 
-function Initials({ name }: InitialsProps) {
+function Initials({ name, photoUrl }: InitialsProps) {
   return (
     <Avatar aria-hidden="true" className="size-9">
+      {/* Always mounted, so a photo that goes brings the initials back. */}
+      <AvatarImage src={photoUrl ?? undefined} alt="" />
       <AvatarFallback className="font-medium text-xs">
         {formatVolunteerInitials({ volunteerName: name })}
       </AvatarFallback>
@@ -68,7 +70,7 @@ function CandidateRow({ candidate, picked }: CandidateRowProps) {
         className="sr-only"
         aria-labelledby={`${id}-name ${id}-email${blocked ? ` ${id}-blocked` : ''}`}
       />
-      <Initials name={candidate.name} />
+      <Initials name={candidate.name} photoUrl={candidate.photoUrl} />
       <span className="min-w-0 flex-1">
         <span id={`${id}-name`} className="flex items-center gap-2">
           <span
@@ -241,7 +243,7 @@ function CandidateList({
 function PickedCard({ candidate, onChange }: PickedCardProps) {
   return (
     <div className="flex items-center gap-3 rounded-lg border p-3">
-      <Initials name={candidate.name} />
+      <Initials name={candidate.name} photoUrl={candidate.photoUrl} />
       <span className="min-w-0 flex-1">
         <span className="block truncate font-medium">{candidate.name}</span>
         <span className="block truncate text-muted-foreground text-xs">

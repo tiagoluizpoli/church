@@ -1,8 +1,8 @@
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
 import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
 import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
+import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
-import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
@@ -40,7 +40,7 @@ export function buildBillIssuer({
   return new BillIssuer({
     churchRepository: new DrizzleChurchRepository({ db }),
     churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
-    moduleTrialRepository: new DrizzleModuleTrialRepository({ db }),
+    courtesyRepository: new DrizzleCourtesyRepository({ db }),
     memberCountRepository: new DrizzleMemberCountRepository({ db }),
     priceTableRepository: new DrizzlePriceTableRepository({ db }),
     billingProfileRepository: new DrizzleBillingProfileRepository({ db }),

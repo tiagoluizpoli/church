@@ -4,6 +4,7 @@ import { buildRetentionDeletionShares } from '@/main/di/retention-deletion-share
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
@@ -69,6 +70,7 @@ export function buildRetentionJob({
       billIssuer: buildBillIssuer({ switchableModules: ['scheduling'] }),
       billingStanding: buildBillingStanding(),
       churchModuleRepository,
+      courtesyRepository: new DrizzleCourtesyRepository({ db }),
       config: appConfig,
     }),
     shares:

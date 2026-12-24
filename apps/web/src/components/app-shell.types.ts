@@ -11,6 +11,8 @@ export interface AppShellProps {
   children: React.ReactNode;
   breadcrumbOverrides?: BreadcrumbSegmentOverride[];
   notificationBell: React.ReactNode;
+  /** What the shell says under its top bar: the Grace Period and Lock notices. */
+  notice?: React.ReactNode;
 }
 export interface NavIconProps {
   className?: string;

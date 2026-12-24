@@ -193,4 +193,10 @@ export async function deleteAccountCommand({
         `Remove them by hand: ${RUNBOOK}`,
     );
   }
+  if (outcome.photoRemovalFailed) {
+    console.warn(
+      `Account photo files of ${account.id} could not all be removed; the deletion stands. ` +
+        `Remove them by hand: ${RUNBOOK}`,
+    );
+  }
 }

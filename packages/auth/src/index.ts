@@ -140,9 +140,12 @@ export function createAuth({
     // organization route the app does not call (an allowlist): membership
     // data and changes go through the app's own API (ADR 0009). Redemption,
     // app-managed access changes and Church Settings use trusted server APIs,
-    // which do not traverse these HTTP routes.
+    // which do not traverse these HTTP routes. `update-user` would let any
+    // signed-in User write their own `name` and `image`; only the app's
+    // Account photo operations write `image` (spec #1773, section 2).
     disabledPaths: [
       '/sign-up/email',
+      '/update-user',
       ...closedOrganizationPaths({ endpoints: organizationPlugin.endpoints }),
     ],
     secret: env.BETTER_AUTH_SECRET,

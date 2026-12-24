@@ -1,3 +1,4 @@
+import type { GetCallerCapabilities200ModuleLocksItem } from '@/infrastructure/api/churchAPI.schemas';
 import type { CallerAccess } from '@/shared/hooks/caller-access.types';
 
 export interface UseCallerCapabilitiesInput {
@@ -18,6 +19,8 @@ export interface CallerCapabilitiesState {
   rulesKey: string;
   /** The Church's Modules that are on; undefined while unknown. Read it through `isModuleOff`. */
   modulesOn?: readonly string[];
+  /** Each paid Module that is on, and whether it is locked or its Lock waits; undefined while unknown. */
+  moduleLocks?: GetCallerCapabilities200ModuleLocksItem[];
   /** The caller's own Church Member id; undefined while unknown, null without a Church Membership. */
   memberId?: string | null;
 }

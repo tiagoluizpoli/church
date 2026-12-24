@@ -5692,6 +5692,17 @@ export type GetChurchModules200ModulesItemDataRetention = {
   deletedOn: string | null;
 } | null;
 
+/**
+ * @nullable
+ */
+export type GetChurchModules200ModulesItemFree = {
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  lastDay: string | null;
+} | null;
+
 export type GetChurchModules200ModulesItem = {
   module: string;
   isOn: boolean;
@@ -5714,6 +5725,8 @@ export type GetChurchModules200ModulesItem = {
   chargeableFrom: string | null;
   /** @nullable */
   dataRetention: GetChurchModules200ModulesItemDataRetention;
+  /** @nullable */
+  free: GetChurchModules200ModulesItemFree;
 };
 
 export type GetChurchModules200OpenCyclesItem = {
@@ -5874,6 +5887,17 @@ export type UpdateChurchModules200ModulesItemDataRetention = {
   deletedOn: string | null;
 } | null;
 
+/**
+ * @nullable
+ */
+export type UpdateChurchModules200ModulesItemFree = {
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  lastDay: string | null;
+} | null;
+
 export type UpdateChurchModules200ModulesItem = {
   module: string;
   isOn: boolean;
@@ -5896,6 +5920,8 @@ export type UpdateChurchModules200ModulesItem = {
   chargeableFrom: string | null;
   /** @nullable */
   dataRetention: UpdateChurchModules200ModulesItemDataRetention;
+  /** @nullable */
+  free: UpdateChurchModules200ModulesItemFree;
 };
 
 export type UpdateChurchModules200OpenCyclesItem = {
@@ -6070,6 +6096,8 @@ export type PreviewNextBill200LinesItem = {
      * @maximum 9007199254740991
      */
   amountCentavos: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  throughDay?: string;
 };
 
 export type PreviewNextBill200NotesItem = {
@@ -6082,6 +6110,13 @@ export type PreviewNextBill200NotesItem = {
   module: string;
   locked: true;
 };
+
+export type PreviewNextBill200NoBillReason = typeof PreviewNextBill200NoBillReason[keyof typeof PreviewNextBill200NoBillReason];
+
+
+export const PreviewNextBill200NoBillReason = {
+  courtesy: 'courtesy',
+} as const;
 
 export type PreviewNextBill200 = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
@@ -6101,6 +6136,7 @@ export type PreviewNextBill200 = {
      * @maximum 9007199254740991
      */
   totalCentavos: number;
+  noBillReason?: PreviewNextBill200NoBillReason;
 };
 
 export type PreviewNextBill401 = {
@@ -6286,6 +6322,18 @@ export type GetBilling200AlertsItem = {
 };
 };
 
+/**
+ * @nullable
+ */
+export type GetBilling200Courtesy = {
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  until: string | null;
+  endingNoticeSent: boolean;
+} | null;
+
 export type GetBilling200 = {
   /** @nullable */
   currentBill: GetBilling200CurrentBill;
@@ -6293,6 +6341,8 @@ export type GetBilling200 = {
   /** @nullable */
   pixAutomatic: GetBilling200PixAutomatic;
   alerts: GetBilling200AlertsItem[];
+  /** @nullable */
+  courtesy: GetBilling200Courtesy;
 };
 
 export type GetBilling401 = {
@@ -6596,6 +6646,7 @@ export type GetBillingProfile200Address = {
 export type GetBillingProfile200 = {
   saved: boolean;
   paidModuleOn: boolean;
+  courtesyHidesAlert: boolean;
   /**
      * @nullable
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
@@ -6797,6 +6848,7 @@ export type SaveBillingProfile200Address = {
 export type SaveBillingProfile200 = {
   saved: boolean;
   paidModuleOn: boolean;
+  courtesyHidesAlert: boolean;
   /**
      * @nullable
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
@@ -8249,6 +8301,8 @@ export type ListMinistryAddCandidates200ItemsItem = {
   email: string;
   isSelf: boolean;
   volunteersInAnotherChurch: boolean;
+  /** @nullable */
+  photoUrl: string | null;
 };
 
 export type ListMinistryAddCandidates200 = {
@@ -10533,6 +10587,8 @@ export type GetCycleBuilderData200VolunteersItem = {
   volunteerName: string;
   qualifiedRoleIds: string[];
   ministryAccessLevel: GetCycleBuilderData200VolunteersItemMinistryAccessLevel;
+  /** @nullable */
+  photoUrl: string | null;
 };
 
 export type GetCycleBuilderData200RolesItem = {
@@ -13255,6 +13311,52 @@ export type GetNotifications200ItemsItem = {
   createdAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  kind: 'courtesy_ending';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church' | 'billing';
+  data: {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  until: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  firstBillOn: string;
+  modules: ({
+  /** @minLength 1 */
+  module: string;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  priceReais: number | null;
+})[];
+  hasBillingProfile: boolean;
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readAt?: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  kind: 'bill_waived';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church' | 'billing';
+  data: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  billId: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  month: string;
+  /**
+     * @maximum 9007199254740991
+     * @exclusiveMinimum 0
+     */
+  amountCentavos: number;
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readAt?: string;
 };
 
 export type GetNotifications200 = {
@@ -15778,6 +15880,142 @@ export type DeleteAccount503 = {
   message: string;
 };
 
+export type GetAccountPhoto200 = {
+  /** @nullable */
+  photoUrl: string | null;
+};
+
+export type GetAccountPhoto401Error = typeof GetAccountPhoto401Error[keyof typeof GetAccountPhoto401Error];
+
+
+export const GetAccountPhoto401Error = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+} as const;
+
+export type GetAccountPhoto401 = {
+  error: GetAccountPhoto401Error;
+  message: string;
+};
+
+export type GetAccountPhoto503Error = typeof GetAccountPhoto503Error[keyof typeof GetAccountPhoto503Error];
+
+
+export const GetAccountPhoto503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetAccountPhoto503 = {
+  error: GetAccountPhoto503Error;
+  message: string;
+};
+
+export type UploadAccountPhotoBody = {
+  file: Blob | File;
+};
+
+export type UploadAccountPhoto200 = {
+  /** @nullable */
+  photoUrl: string | null;
+};
+
+export type UploadAccountPhoto401Error = typeof UploadAccountPhoto401Error[keyof typeof UploadAccountPhoto401Error];
+
+
+export const UploadAccountPhoto401Error = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+} as const;
+
+export type UploadAccountPhoto401 = {
+  error: UploadAccountPhoto401Error;
+  message: string;
+};
+
+export type UploadAccountPhoto403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type UploadAccountPhoto413 = {
+  error: string;
+  message: string;
+};
+
+export type UploadAccountPhoto415 = {
+  error: string;
+  message: string;
+};
+
+export type UploadAccountPhoto422 = {
+  error: string;
+  message: string;
+};
+
+export type UploadAccountPhoto429Error = typeof UploadAccountPhoto429Error[keyof typeof UploadAccountPhoto429Error];
+
+
+export const UploadAccountPhoto429Error = {
+  RATE_LIMITED: 'RATE_LIMITED',
+} as const;
+
+export type UploadAccountPhoto429 = {
+  error: UploadAccountPhoto429Error;
+  message: string;
+};
+
+export type UploadAccountPhoto503Error = typeof UploadAccountPhoto503Error[keyof typeof UploadAccountPhoto503Error];
+
+
+export const UploadAccountPhoto503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type UploadAccountPhoto503 = {
+  error: UploadAccountPhoto503Error;
+  message: string;
+};
+
+export type RemoveAccountPhoto200 = {
+  /** @nullable */
+  photoUrl: string | null;
+};
+
+export type RemoveAccountPhoto401Error = typeof RemoveAccountPhoto401Error[keyof typeof RemoveAccountPhoto401Error];
+
+
+export const RemoveAccountPhoto401Error = {
+  UNAUTHORIZED: 'UNAUTHORIZED',
+} as const;
+
+export type RemoveAccountPhoto401 = {
+  error: RemoveAccountPhoto401Error;
+  message: string;
+};
+
+export type RemoveAccountPhoto403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type RemoveAccountPhoto503Error = typeof RemoveAccountPhoto503Error[keyof typeof RemoveAccountPhoto503Error];
+
+
+export const RemoveAccountPhoto503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type RemoveAccountPhoto503 = {
+  error: RemoveAccountPhoto503Error;
+  message: string;
+};
+
 export type GetPublicChurchProfile200ContactGroupsItemContactsItemKind = typeof GetPublicChurchProfile200ContactGroupsItemContactsItemKind[keyof typeof GetPublicChurchProfile200ContactGroupsItemContactsItemKind];
 
 
@@ -17149,6 +17387,52 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   createdAt: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   readAt?: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  kind: 'courtesy_ending';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church' | 'billing';
+  data: {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  until: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  firstBillOn: string;
+  modules: ({
+  /** @minLength 1 */
+  module: string;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  priceReais: number | null;
+})[];
+  hasBillingProfile: boolean;
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readAt?: string;
+} | {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  id: string;
+  kind: 'bill_waived';
+  category: 'schedules' | 'availability' | 'swaps' | 'ministries' | 'events' | 'church' | 'billing';
+  data: {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  billId: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  month: string;
+  /**
+     * @maximum 9007199254740991
+     * @exclusiveMinimum 0
+     */
+  amountCentavos: number;
+};
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  createdAt: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  readAt?: string;
 };
 
 export type GetVolunteerDashboard200MinistryOptionsItem = {
@@ -17238,6 +17522,8 @@ export type GetAssignmentDetail200RosterItemPeopleItem = {
   /** @nullable */
   name: string | null;
   isYou: boolean;
+  /** @nullable */
+  photoUrl: string | null;
 };
 
 export type GetAssignmentDetail200RosterItem = {

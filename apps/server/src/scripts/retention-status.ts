@@ -115,7 +115,7 @@ async function describeOne({
         ? `waits: ${step.reason}`
         : step.step === 'queue-warning'
           ? `would queue the ${step.warning} warning, naming ${step.deletionOn}`
-          : 'would delete (not in this version: nothing is deleted)';
+          : 'would delete';
     lines.push(`  ${next.step === 'paused' ? 'paused; held: ' : ''}${due}`);
   }
   lines.push('  rows a deletion would take:');

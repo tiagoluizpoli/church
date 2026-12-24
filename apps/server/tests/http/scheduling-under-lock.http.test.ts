@@ -65,6 +65,7 @@ import {
   DAY_MS,
   dateAfter,
   HOUR_MS,
+  MINUTE_MS,
   moduleCalls,
   NOW,
   OTHER_CHURCH,
@@ -774,6 +775,75 @@ describe('Notification delivery under the Lock (spec #1552 section 10)', () => {
     await drain();
 
     expect(server.emailSender.sent).toEqual([]);
+  });
+});
+
+describe('the added-to-a-Ministry notice under the Lock (spec #1552, story 26)', () => {
+  let church: SchedulingChurch;
+
+  // November asks for availability for one Shift needing Voz, not published yet.
+  beforeEach(async () => {
+    church = await startOver();
+    const asked = await church.staffedEvent({
+      title: 'Culto',
+      day: 8,
+      bounds: ['09:00', '10:00'],
+      blocks: [{ label: 'Primeiro', bounds: ['09:00', '10:00'] }],
+    });
+    await church.askAvailability(asked.shiftIds);
+    server.emailSender.delivered.length = 0;
+  });
+
+  /** Nina, in no Ministry yet, added to Louvor as Voz; her bell's data and her email, delivered. */
+  const addNina = async () => {
+    await church.ask({
+      method: 'POST',
+      path: `/ministries/${church.ministryId}/members`,
+      payload: {
+        memberId: `m-${church.key('nina')}`,
+        ministryAccessLevel: 'volunteer',
+        roleIds: [church.roleId],
+      },
+    });
+    // Past the add's undo window.
+    setTestClock({ instant: after(5 * MINUTE_MS) });
+    await drain();
+    const res = await server.call({
+      as: church.key('nina'),
+      church: church.churchId,
+      method: 'GET',
+      path: '/notifications',
+    });
+    expect(res.statusCode).toBe(200);
+    const bell = res
+      .json()
+      .items.find(({ kind }: { kind: string }) => kind === 'ministry_added');
+    const email = server.emailSender.delivered.find(
+      ({ payload }) => payload.kind === 'ministry.added',
+    );
+    return { bell, email: JSON.stringify(email?.request) };
+  };
+
+  const ANSWER = 'Responda sua disponibilidade para Novembro';
+
+  it('asks for her availability unlocked', async () => {
+    const { bell, email } = await addNina();
+
+    expect(bell.data.openChecks).toEqual([
+      expect.objectContaining({ cycleName: 'Novembro' }),
+    ]);
+    expect(email).toContain(ANSWER);
+  });
+
+  it('asks for none locked, in the bell and the email', async () => {
+    await lock();
+
+    const { bell, email } = await addNina();
+
+    expect(bell).toBeDefined();
+    expect(bell.data.openChecks ?? []).toEqual([]);
+    expect(email).toContain('Você agora faz parte de Louvor');
+    expect(email).not.toContain(ANSWER);
   });
 });
 

@@ -58,7 +58,7 @@ export class NextBillController implements FastifyController {
           operationId: 'previewNextBill',
           summary: "Preview the Active Church's next Bill",
           description:
-            "The Bill issued on the 1st of next month in the Church's time zone, as its Modules stand or as the proposed changes would leave them once confirmed: its issue and due dates, the member count and Member Range that price it, one line per Module charged (the full month it covers, or the pro-rated rest of this month) in centavos rounded line by line, notes for Modules still in their Trial, and the total. Changes nothing. A Module that doesn't exist or is always on is refused as not switchable, and a next Bill whose line has no price in effect on its 1st is refused as `BILL_PRICE_MISSING`, with no line invented; the Platform Operator gets an error report. Only who may see the Church's bills: the Owner and Finance.",
+            "The Bill issued on the 1st of next month in the Church's time zone, as its Modules stand or as the proposed changes would leave them once confirmed: its issue and due dates, the member count and Member Range that price it, one line per Module charged (the full month it covers, or the pro-rated rest of this month) in centavos rounded line by line, notes for Modules still in their Trial, and the total. A month a Courtesy leaves without a Bill answers `noBillReason: courtesy`, with no line. Changes nothing. A Module that doesn't exist or is always on is refused as not switchable, and a next Bill whose line has no price in effect on its 1st is refused as `BILL_PRICE_MISSING`, with no line invented; the Platform Operator gets an error report. Only who may see the Church's bills: the Owner and Finance.",
           body: previewNextBillBodySchema,
           response: {
             200: nextBillResponseSchema,
@@ -88,7 +88,11 @@ export class NextBillController implements FastifyController {
         }
         const { memberRange, ...bill } = outcome.bill;
         const { from, upTo } = memberRange;
-        return reply.send({ ...bill, memberRange: { from, upTo } });
+        return reply.send({
+          ...bill,
+          memberRange: { from, upTo },
+          ...(outcome.kind === 'no-bill' && { noBillReason: 'courtesy' }),
+        });
       },
     );
   }

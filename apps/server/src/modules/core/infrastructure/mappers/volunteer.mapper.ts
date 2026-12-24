@@ -6,7 +6,11 @@ import type { VolunteerProps } from '../../domain/entities/volunteer';
 import { Volunteer } from '../../domain/entities/volunteer';
 import type { MapVolunteerInput } from './volunteer.mapper.types';
 
-export function mapVolunteer({ row, name }: MapVolunteerInput): Volunteer {
+export function mapVolunteer({
+  row,
+  name,
+  photoKey,
+}: MapVolunteerInput): Volunteer {
   const props: VolunteerProps = {
     churchId: row.churchId as ChurchId,
     userId: row.userId as UserId,
@@ -16,6 +20,7 @@ export function mapVolunteer({ row, name }: MapVolunteerInput): Volunteer {
     successorVolunteerId:
       (row.successorVolunteerId as VolunteerId) ?? undefined,
     name: name ?? undefined,
+    photoKey: photoKey ?? undefined,
   };
 
   return new Volunteer({

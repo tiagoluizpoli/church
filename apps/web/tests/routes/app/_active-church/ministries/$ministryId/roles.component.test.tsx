@@ -282,6 +282,46 @@ describe('/app/ministries/$ministryId/operational (roles panel)', () => {
     await waitFor(async () => expect(await roleRows()).toEqual(['drums']));
   });
 
+  it("shows the server's own sentence when the Lock refuses the archive", async () => {
+    asLeader();
+    archiveMinistryRole.mockRejectedValue(
+      refusal(409, {
+        error: 'SCHEDULING_READ_ONLY',
+        message: 'A frase do servidor.',
+        blockers: [
+          {
+            kind: 'usual_setup',
+            ministryId: MINISTRY_ID,
+            ministryName: 'Worship',
+            templateTimeBlockId: 't1',
+          },
+        ],
+      }),
+    );
+    const user = userEvent.setup();
+    renderRoles();
+    await roleRows();
+
+    await chooseRowAction({
+      user,
+      record: 'Singer',
+      action: m.ministry_roles_archive(),
+    });
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.ministry_roles_archive_confirm(),
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText('A frase do servidor.'),
+    ).toBeVisible();
+    expect(
+      within(dialog).queryByText(m.ministry_roles_archive_blocked()),
+    ).toBeNull();
+  });
+
   it('lists blocking locations with new-tab links when archive is refused', async () => {
     asLeader();
     archiveMinistryRole.mockRejectedValue(

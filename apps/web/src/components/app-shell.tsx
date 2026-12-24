@@ -630,6 +630,7 @@ export function AppShell({
   children,
   breadcrumbOverrides,
   notificationBell,
+  notice,
 }: AppShellProps) {
   // Read on first render, so a reload never flashes the other layout.
   const [navMemory, setNavMemory] = React.useState(readNavMemory);
@@ -1114,6 +1115,8 @@ export function AppShell({
             <UserMenu />
           </div>
         </header>
+
+        {notice}
 
         {/* Main Content Area. `relative` makes it the containing block of
             absolute descendants (sr-only text), so they can't stretch the

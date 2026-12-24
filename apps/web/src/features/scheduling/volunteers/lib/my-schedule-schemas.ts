@@ -132,7 +132,12 @@ export const cachedAssignmentDetailSchema = z.object({
       roleName: z.string(),
       // A null name: a Person who deleted their account fills the place.
       people: z.array(
-        z.object({ name: z.string().nullable(), isYou: z.boolean() }),
+        z.object({
+          name: z.string().nullable(),
+          isYou: z.boolean(),
+          // Absent in copies stored before the field existed.
+          photoUrl: z.string().nullable().default(null),
+        }),
       ),
       openCount: z.number(),
     }),

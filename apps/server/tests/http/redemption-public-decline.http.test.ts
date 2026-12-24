@@ -239,6 +239,7 @@ describe('public Church Invitation decline over HTTP', () => {
       churchSlug: `plain-grace-${crypto.randomUUID().slice(0, 8)}`,
       adminEmail: 'first-admin@fixture.test',
       operatorUserId: fixture.adminA,
+      reason: 'Test: provision a second Church',
       reportRedemptionPath: false,
     });
 

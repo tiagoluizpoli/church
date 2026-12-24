@@ -1,18 +1,21 @@
 import {
   bill,
   billedMonth,
+  charge,
+  PAYMENT_PROVIDERS,
   paymentHint,
   pixAutomaticAuthorization,
   providerCleanUp,
   providerCustomer,
 } from '@church/db';
 import { toDate } from '@lunalabs/time';
-import { and, asc, eq, gt, inArray } from 'drizzle-orm';
+import { and, asc, eq, gt, inArray, or } from 'drizzle-orm';
 import type {
   DeleteChurchBillingInput,
   ListCleanUpsInput,
   ProviderCleanUp,
   ProviderCleanUpRepository,
+  QueueCleanUpInput,
   RemoveCleanUpInput,
 } from '../../domain/contracts/infrastructure/provider-clean-up.repository';
 import type { DrizzleProviderCleanUpRepositoryInput } from './drizzle-provider-clean-up.repository.types';
@@ -33,11 +36,48 @@ export class DrizzleProviderCleanUpRepository
 
   async deleteChurchBilling({
     churchId,
+    provider,
     at,
     tx,
   }: DeleteChurchBillingInput): Promise<void> {
     const client = getClient({ db: this.db, tx });
-    await client.delete(paymentHint).where(eq(paymentHint.churchId, churchId));
+    // A hint stored before its charge or authorization was has no Church:
+    // the reference it names is the Church's all the same.
+    // list-order: a set, read only to name the hints that go
+    const charges = await client
+      .select({ provider: charge.provider, reference: charge.reference })
+      .from(charge)
+      .innerJoin(bill, eq(bill.id, charge.billId))
+      .where(eq(bill.churchId, churchId));
+    // list-order: a set, read only to name the hints that go
+    const authorizationRows = await client
+      .select({
+        provider: pixAutomaticAuthorization.provider,
+        reference: pixAutomaticAuthorization.reference,
+      })
+      .from(pixAutomaticAuthorization)
+      .where(eq(pixAutomaticAuthorization.churchId, churchId));
+    const named = PAYMENT_PROVIDERS.flatMap((owner) => {
+      const chargeReferences = charges
+        .filter((row) => row.provider === owner)
+        .map((row) => row.reference);
+      const authorizationReferences = authorizationRows
+        .filter((row) => row.provider === owner)
+        .map((row) => row.reference);
+      return [
+        and(
+          eq(paymentHint.provider, owner),
+          inArray(paymentHint.chargeReference, chargeReferences),
+        ),
+        and(
+          eq(paymentHint.provider, owner),
+          inArray(paymentHint.authorizationReference, authorizationReferences),
+        ),
+      ];
+    });
+    await client
+      .delete(paymentHint)
+      .where(or(eq(paymentHint.churchId, churchId), ...named));
     // A Billed month holds its Bill (RESTRICT): the rows go before the R$ 0 Bills.
     await client.delete(billedMonth).where(eq(billedMonth.churchId, churchId));
     await client
@@ -66,27 +106,50 @@ export class DrizzleProviderCleanUpRepository
     const customers = await client
       .delete(providerCustomer)
       .where(eq(providerCustomer.churchId, churchId))
-      .returning({
-        provider: providerCustomer.provider,
-        reference: providerCustomer.reference,
-      });
+      .returning({ provider: providerCustomer.provider });
+    // The configured provider may have created a customer we never stored:
+    // it is found there by the Church's id.
+    const customerProviders = new Set(
+      customers.map(({ provider: owner }) => owner),
+    );
+    if (provider) customerProviders.add(provider);
     const requestedAt = toDate({ instant: at });
     const rows = [
-      ...authorizations.map(({ provider, reference }) => ({
-        provider,
+      ...authorizations.map(({ provider: owner, reference }) => ({
+        provider: owner,
         kind: 'cancel-authorization' as const,
         reference,
         requestedAt,
       })),
-      ...customers.map(({ provider, reference }) => ({
-        provider,
-        kind: 'delete-customer' as const,
-        reference,
+      ...[...customerProviders].map((owner) => ({
+        provider: owner,
+        kind: 'delete-church-customers' as const,
+        reference: churchId,
         requestedAt,
       })),
     ];
     if (rows.length === 0) return;
     await client.insert(providerCleanUp).values(rows).onConflictDoNothing();
+  }
+
+  async queueCleanUp({
+    provider,
+    kind,
+    reference,
+    at,
+    tx,
+  }: QueueCleanUpInput): Promise<string | null> {
+    const [row] = await getClient({ db: this.db, tx })
+      .insert(providerCleanUp)
+      .values({
+        provider,
+        kind,
+        reference,
+        requestedAt: toDate({ instant: at }),
+      })
+      .onConflictDoNothing()
+      .returning({ id: providerCleanUp.id });
+    return row?.id ?? null;
   }
 
   async listCleanUps({

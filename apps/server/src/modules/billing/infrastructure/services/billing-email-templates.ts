@@ -17,6 +17,7 @@ import type {
   BillingRangeInput,
   BillOverdueContentInput,
   BillReopenedContentInput,
+  CourtesyEndingContentInput,
   DebtStillOwedContentInput,
   GraceLinesInput,
   LastAttemptFailedBodyInput,
@@ -42,6 +43,7 @@ import type { EmailTemplates } from '@/modules/core/domain/contracts/infrastruct
 /** Billing's wording, one template per kind it emails. */
 export const billingEmailTemplates: EmailTemplates<BillingEmailPayload> = {
   'billing.trial-ending': { content: trialEndingContent },
+  'billing.courtesy-ending': { content: courtesyEndingContent },
   'billing.member-range-approaching': { content: rangeApproachingContent },
   'billing.member-range-crossed': { content: rangeCrossedContent },
   'billing.price-change': { content: priceChangeContent },
@@ -143,15 +145,12 @@ function moduleDataDeletionContent({
     warning === 'first'
       ? m.notification_module_data_deletion_soon_title(words, options)
       : m.notification_module_data_deletion_week_title(words, options);
-  const firstName = payload.recipientFirstName.trim();
   const overdue = hasOverdueBill
     ? [m.notification_module_data_deletion_overdue({}, options)]
     : [];
   return {
     subject,
-    greeting: firstName
-      ? m.email_greeting_notification({ firstName }, options)
-      : m.email_greeting_transactional({}, options),
+    greeting: greetingOf({ ...payload, locale }),
     heading: subject,
     facts: [
       m.notification_module_data_deletion_body({ moduleName }, options),
@@ -159,6 +158,45 @@ function moduleDataDeletionContent({
       ...overdue,
     ],
     footer: m.email_footer_billing({ churchName }, options),
+  };
+}
+
+/** Title and body reuse the bell's catalog keys, so both channels agree. */
+function courtesyEndingContent({
+  payload,
+  locale,
+}: CourtesyEndingContentInput): EmailContent {
+  const options = { locale };
+  const { until, firstBillOn, modules, hasBillingProfile } = payload;
+  const subject = m.notification_courtesy_ending_title(
+    { date: formatCalendarDay({ day: until }) },
+    options,
+  );
+  const prices = modules
+    .map(({ module, priceReais }) => {
+      const moduleName = billingModuleName({ module, locale });
+      return priceReais === null
+        ? m.notification_member_range_module_no_price({ moduleName }, options)
+        : m.notification_courtesy_ending_module_price(
+            { moduleName, price: billingPrice({ priceReais, locale }) },
+            options,
+          );
+    })
+    .join('; ');
+  const date = formatCalendarDay({ day: firstBillOn });
+  return {
+    subject,
+    greeting: greetingOf({ ...payload, locale }),
+    heading: subject,
+    facts: [
+      modules.length === 0
+        ? m.notification_courtesy_ending_body_no_module({}, options)
+        : m.notification_courtesy_ending_body({ date, prices }, options),
+      ...(hasBillingProfile
+        ? []
+        : [m.notification_courtesy_ending_add_profile({}, options)]),
+    ],
+    footer: m.email_footer_billing({ churchName: payload.churchName }, options),
   };
 }
 

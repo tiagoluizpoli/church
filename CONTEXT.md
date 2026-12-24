@@ -14,6 +14,10 @@ _Avoid_: Individual, account, user (for the human)
 A Person removing themselves from the whole platform. What belongs to them is deleted; what is a Church's record, such as past Assignments, Arrivals, Check-ins and Calls, is kept with them shown as "Conta excluída", and log entries keep their name until they are a year old. It takes effect at once after they confirm, and Children of a Family left with no Guardian are deleted with it. An Owner must hand ownership on first, and a Guardian with an open Check-in must wait for check-out. A Church whose only member is the Owner deleting their account is deleted with it, by the Platform Operator. Signing up again later makes a new Person.
 _Avoid_: Account closure, deactivation, leaving (for a Church)
 
+**Account photo** (pt-BR: Foto):
+A picture a Person sets for themselves on "Minha conta", shown in place of their initials in every Church they belong to. It is deleted with their Account deletion.
+_Avoid_: avatar (that is the circle that shows it), profile photo (it isn't part of a Volunteer profile, which belongs to one Church)
+
 **User**:
 A Person's login identity: what authenticates and signs in. It is never shown on screen.
 _Avoid_: Account, Person (for the login), member
@@ -63,7 +67,7 @@ The sign-in-free, publicly reachable page of a Church that any visitor can read 
 _Avoid_: Church landing page, church website, public page
 
 **Platform Operator**:
-The trusted actor that provisions Churches. It is a single User per environment, identified by configuration, that never holds Church Membership in any Church and exists only to create a Church and invite its first ChurchAdmin.
+The trusted actor that provisions Churches. It is a single User per environment, identified by configuration, that never holds Church Membership in any Church. It creates a Church and invites its first ChurchAdmin, sets prices and Terms, waives Bills and grants Courtesies.
 _Avoid_: Superadmin, root user, system user
 
 **Church Provisioning**:
@@ -131,15 +135,15 @@ The Platform Operator's forgiving of one whole unpaid Bill after it was issued, 
 _Avoid_: Credit, discount, write-off, refund
 
 **Courtesy** (pt-BR: Cortesia):
-A Church's use of its paid Modules free of charge, granted and ended only by the Platform Operator, for a stated reason and optionally until a set day. While it lasts no Bills are issued, a paid Module turns on without starting a Trial, and the Terms of Use must still be accepted. It is decided before any Bill, where a Waiver forgives one already issued; it does not cancel a Bill already owed. When it ends, Bills start with the next month, announced 30 days ahead.
+A Church's use of its paid Modules free of charge, granted and ended only by the Platform Operator, for a stated reason and optionally until a set day: the last day it is in force, at least 30 days after it is set and late enough that the period holds the first instant of a month. A month is free when the Courtesy is in force at its first instant. While it lasts no Bills are issued, a paid Module turns on without starting a Trial, and the Terms of Use must still be accepted. It is decided before any Bill, where a Waiver forgives one already issued; it does not cancel a Bill already owed. When it ends, Bills start with the next month, announced 30 days ahead.
 _Avoid_: Free plan, comp, discount, sponsorship
 
 **Operator Action** (pt-BR: Ação do operador):
-A record of one change the Platform Operator made to a Church, such as provisioning it, a Waiver or a Courtesy: who, when, which Church, what changed and the reason given. Records are never edited or removed. The Church sees the effect of the change but not the record or its reason.
+A record of one change the Platform Operator made, to a Church or to the platform's prices and Terms, such as provisioning a Church, a price, a Waiver or a Courtesy: who, when, which Church, what changed and the reason given. Records are never edited or removed. The Church sees the effect of the change but not the record or its reason.
 _Avoid_: Admin log, operator note
 
 **Billing Lock** (pt-BR: Bloqueio por inadimplência):
-The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid. An unpaid Bill stays owed until it is paid or the Platform Operator waives it; turning Modules off does not cancel it, and no paid Module can be turned on while it lasts. Read-only means nothing new is started or changed, while what is already there can be seen and exported and a child already checked in can always go home. It never starts during a Running time block: it waits until none is running, for at most a day unless the Platform Operator sets another limit. A Church is never locked unless its last notice went out at least 3 days before: the Lock is asked only on the Lock date that notice named, and a last notice sent late moves it.
+The state of a Church whose Bill is still unpaid after the Grace Period: its paid Modules become read-only, Core keeps working, no data is deleted, and it ends as soon as every overdue Bill is paid or waived. An unpaid Bill stays owed until it is paid or the Platform Operator waives it; turning Modules off does not cancel it, and no paid Module can be turned on while it lasts. Read-only means nothing new is started or changed, while what is already there can be seen and exported and a child already checked in can always go home. It never starts during a Running time block: it waits until none is running, for at most a day unless the Platform Operator sets another limit. A Church is never locked unless its last notice went out at least 3 days before: the Lock is asked only on the Lock date that notice named, and a last notice sent late moves it.
 _Avoid_: Suspension, block, cancellation
 
 **Module Setup** (pt-BR: Configuração do módulo):

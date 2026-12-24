@@ -25,6 +25,7 @@ import { AccountDeletionLeaderNotice } from '@/modules/core/application/account-
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchRecipients } from '@/modules/core/application/church-recipients';
 import { DbAccountDeletionManager } from '@/modules/core/application/db-account-deletion-manager';
+import { DbAccountPhotoManager } from '@/modules/core/application/db-account-photo-manager';
 import { DbActiveChurchSelectionManager } from '@/modules/core/application/db-active-church-selection-manager';
 import { DbChurchAccessManager } from '@/modules/core/application/db-church-access-manager';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
@@ -57,6 +58,7 @@ import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notifi
 import { coreGrantedChurchRoles } from '@/modules/core/domain/permissions/core-permissions';
 import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
 import { ConsoleAccountDeletionLog } from '@/modules/core/infrastructure/services/console-account-deletion-log';
+import { ConsoleAccountPhotoLog } from '@/modules/core/infrastructure/services/console-account-photo-log';
 import { ConsoleRedemptionFailureLog } from '@/modules/core/infrastructure/services/console-redemption-failure-log';
 import {
   AssignmentFactsReader,
@@ -145,12 +147,14 @@ export function buildManagers({
     ministryMembershipRepository,
     membershipSchedulingRepository,
     accountDeletionRepository,
+    accountPhotoRepository,
     namedMessageRepository,
     schedulingAccountDeletionRepository,
     schedulingMinistryRepository,
     priceTableRepository,
     memberCountRepository,
     moduleTrialRepository,
+    courtesyRepository,
     billingAudienceRepository,
     termsRepository,
     billingProfileRepository,
@@ -220,7 +224,7 @@ export function buildManagers({
     new BillIssuer({
       churchRepository,
       churchModuleRepository,
-      moduleTrialRepository,
+      courtesyRepository,
       memberCountRepository,
       priceTableRepository,
       billingProfileRepository,
@@ -240,6 +244,7 @@ export function buildManagers({
       churchRepository,
       memberCountRepository,
       moduleTrialRepository,
+      courtesyRepository,
       priceTableRepository,
       termsRepository,
       billingAudienceRepository,
@@ -376,6 +381,7 @@ export function buildManagers({
       availabilityOpener,
       notifications: schedulingNotifications,
       repository: membershipSchedulingRepository,
+      churchModuleRepository,
     }),
   ];
   const redemptionManager =
@@ -417,6 +423,7 @@ export function buildManagers({
   });
   const notificationKinds = buildNotificationKinds({
     config,
+    authorityManager,
     invitationRepository: ministryInvitationRepository,
     churchRepository,
     churchModuleRepository,
@@ -550,6 +557,7 @@ export function buildManagers({
       churchRepo: churchRepository,
       authorityManager,
       unitOfWork,
+      objectStorage,
     });
   const swapRequestListManager =
     overrides.swapRequestListManager ??
@@ -650,6 +658,7 @@ export function buildManagers({
       volunteerRepository,
       scheduleChangeReader,
       participationReader,
+      objectStorage,
     });
   const assignmentProposalManager =
     overrides.assignmentProposalManager ??
@@ -791,7 +800,10 @@ export function buildManagers({
   // The same step for the person's own deletion and the operator's command.
   const churchDeletionBilling =
     overrides.churchDeletionBilling ??
-    new BillingChurchDeletion({ providerCleanUpRepository });
+    new BillingChurchDeletion({
+      providerCleanUpRepository,
+      provider: paymentProvider?.provider ?? null,
+    });
   const accountDeletionManager =
     overrides.accountDeletionManager ??
     new DbAccountDeletionManager({
@@ -806,6 +818,14 @@ export function buildManagers({
       deletionLog: new ConsoleAccountDeletionLog(),
       objectStorage,
       config,
+    });
+  const accountPhotoManager =
+    overrides.accountPhotoManager ??
+    new DbAccountPhotoManager({
+      unitOfWork,
+      repository: accountPhotoRepository,
+      objectStorage,
+      photoLog: new ConsoleAccountPhotoLog(),
     });
   const churchModuleManager =
     overrides.churchModuleManager ??
@@ -832,7 +852,7 @@ export function buildManagers({
     new NextBillPreviewer({
       churchRepository,
       churchModuleRepository,
-      moduleTrialRepository,
+      courtesyRepository,
       priceTableRepository,
       billRepository,
       moduleSwitchBilling,
@@ -843,7 +863,7 @@ export function buildManagers({
   const billingReader =
     overrides.billingReader ??
     new BillingReader({
-      churchRepository,
+      courtesyRepository,
       billRepository,
       memberCountRepository,
       churchModuleRepository,
@@ -869,6 +889,7 @@ export function buildManagers({
       billRepository,
       churchAccessRepository,
       billSettler,
+      authorityManager,
       unitOfWork,
     });
   const peopleListManager =
@@ -882,7 +903,11 @@ export function buildManagers({
     });
   const ministryMembersListManager =
     overrides.ministryMembersListManager ??
-    new DbMinistryMembersListManager({ ministryMembersRepository, config });
+    new DbMinistryMembersListManager({
+      ministryMembersRepository,
+      objectStorage,
+      config,
+    });
 
   const setupProgressManager =
     overrides.setupProgressManager ??
@@ -945,6 +970,7 @@ export function buildManagers({
     accountDeletionShares,
     accountDeletionManager,
     churchDeletionBilling,
+    accountPhotoManager,
     outboxDrainer,
     elapsedCycleResolver,
     undoWindows,

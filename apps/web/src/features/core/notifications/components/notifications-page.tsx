@@ -2,7 +2,13 @@ import './notifications-page.css';
 import { m } from '@church/i18n/messages';
 import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { CheckCheck, ChevronDown, MailOpen } from 'lucide-react';
-import { useCallback, useEffect, useRef, useState } from 'react';
+import {
+  type ComponentProps,
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import {
   RowActions,
   RowActionsMenu,
@@ -16,6 +22,11 @@ import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
 import {
   WorkspaceIntroPanel,
   WorkspacePage,
@@ -63,6 +74,10 @@ const DETAIL_LABEL: Record<NotificationDetailLabel, () => string> = {
   removed: m.notification_detail_removed,
   changed: m.notification_detail_changed,
 };
+
+interface NotificationLineProps extends NotificationTextProps {
+  words: NotificationWords;
+}
 
 /** 36px on desktop, 44px where the pointer is a finger. */
 const ROW_BUTTON = 'size-11 md:size-9 pointer-coarse:size-11';
@@ -138,9 +153,11 @@ function NotificationText({
   className,
   onOpen,
   children,
-}: NotificationTextProps) {
+  ...props
+}: NotificationTextProps & ComponentProps<'button'>) {
   return (
     <button
+      {...props}
       type="button"
       tabIndex={-1}
       onClick={onOpen}
@@ -153,6 +170,29 @@ function NotificationText({
       ) : null}
       {children}
     </button>
+  );
+}
+
+function isCut(row: Element | null): boolean {
+  const texts = [...(row?.querySelectorAll('.truncate') ?? [])];
+  return texts.some((text) => text.scrollWidth > text.clientWidth);
+}
+
+/** The desktop row's line. When it cuts the title or summary, hover or keyboard focus shows both whole. */
+function NotificationLine({ words, ...props }: NotificationLineProps) {
+  const [open, setOpen] = useState(false);
+  const line = useRef<HTMLButtonElement>(null);
+  return (
+    <Tooltip
+      open={open}
+      onOpenChange={(next) => setOpen(next && isCut(line.current))}
+    >
+      <TooltipTrigger render={<NotificationText {...props} ref={line} />} />
+      <TooltipContent className="grid gap-1 text-pretty">
+        <span className="font-semibold">{words.title}</span>
+        <span>{words.summary}</span>
+      </TooltipContent>
+    </Tooltip>
   );
 }
 
@@ -446,6 +486,7 @@ export function NotificationsPage() {
               </div>
               <DataTable<NotificationTableRow>
                 aria-label={m.notification_inbox_title()}
+                className="notification-table"
                 columns={COLUMNS()}
                 items={rows}
                 mobileItems={rows.filter((row) => row.type !== 'detail')}
@@ -511,7 +552,8 @@ export function NotificationsPage() {
                   }
                   if (column.id === 'actions') return buttons(item);
                   return (
-                    <NotificationText
+                    <NotificationLine
+                      words={words}
                       item={item}
                       onOpen={() => open(item)}
                       className="flex w-full max-w-4xl items-center gap-3"
@@ -522,7 +564,7 @@ export function NotificationsPage() {
                         {words.summary}
                       </span>{' '}
                       <NotificationActionTag action={words.action} />
-                    </NotificationText>
+                    </NotificationLine>
                   );
                 }}
                 renderMobileCard={({ item: row }) => {

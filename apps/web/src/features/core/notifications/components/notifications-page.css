@@ -1,5 +1,15 @@
 /* The Notifications page's table (DESIGN.md, Notifications). Loaded with the route chunk, out of the entry stylesheet's budget. */
 
+/* The text cell takes what is left and no more, so a long row is cut and its buttons stay in the card. */
+.notification-table [role="rowheader"] {
+  width: 100%;
+  max-width: 0;
+}
+/* The shared table never wraps; a long line of the expanded detail must. */
+.notification-detail-row > * {
+  white-space: normal;
+}
+
 /* Day rows sit on a band that holds in both themes. */
 .notification-day-row,
 .notification-day-row:hover {

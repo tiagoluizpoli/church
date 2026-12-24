@@ -3,6 +3,45 @@ import { expect, test } from '@playwright/test';
 import { signInPersonaPage } from '@/tests/fixtures/journeys/assign-church';
 import { loadVolunteerDashboardJourney } from '@/tests/fixtures/journeys/volunteer-dashboard';
 
+const LONG = ' com um nome comprido demais para caber numa linha da tabela';
+
+test('a long Notification is cut, keeps its actions in view and reads whole on focus', async ({
+  page,
+}, testInfo) => {
+  const journey = loadVolunteerDashboardJourney({ testInfo });
+  const { ministryName } = journey.notification;
+  const longName = `${ministryName}${LONG.repeat(3)}`;
+  // Only the words grow: the stored Notification stays as the journey seeded it.
+  await page.route(/\/api\/v1\/notifications(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: body.replaceAll(ministryName, longName),
+    });
+  });
+  await signInPersonaPage({ page, persona: journey.personas.volunteer });
+  await page.goto('/app/notifications');
+
+  const table = page.getByRole('grid');
+  const eye = table.locator('[data-notification-open]');
+  for (const width of [1024, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(eye).toBeInViewport({ ratio: 1 });
+  }
+
+  const title = m.email_invitation_serve_title(
+    { ministryName: longName },
+    { locale: 'pt-BR' },
+  );
+  await table.getByRole('row').filter({ hasText: longName }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(
+    title,
+  );
+});
+
 test('US2: bell shows unread count, opens dropdown, deep-links, and views full history', async ({
   page,
 }, testInfo) => {

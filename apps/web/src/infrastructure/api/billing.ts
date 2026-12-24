@@ -9,6 +9,7 @@ import type {
   GetBilling200,
   GetBillingProfile200,
   GetBillingStanding200,
+  GetServiceInvoiceDownload200,
   ListBills200,
   ListBillsParams,
   SaveBillingProfile200,
@@ -23,7 +24,7 @@ import { apiClient } from '../../utils/api-client';
 
   export const getBilling = () => {
 /**
- * This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method (Pix Automático while it is active) and Pix Automático's state, null while the deployment's setting is off or it has no payment provider: not set up (never, cancelled, or a QR code nobody paid), pending its first payment, active, or stopped (the bank refused it, or it expired or was revoked at the bank after it worked). The Member Range alerts (approaching the next Range, crossed into a higher one) while a paid Module is on. The next Bill is `previewNextBill`'s. `isBillingOff` says the deployment has no payment provider: then no Bill is overdue and Pagar agora is never offered. Calls no provider. Only who may see the Church's bills: the Owner and Finance.
+ * This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method (Pix Automático while it is active) and Pix Automático's state, null while the deployment's setting is off or it has no payment provider: not set up (never, cancelled, or a QR code nobody paid), pending its first payment, active, or stopped (the bank refused it, or it expired or was revoked at the bank after it worked). The Member Range alerts (approaching the next Range, crossed into a higher one) while a paid Module is on. The next Bill is `previewNextBill`'s. `isBillingOff` says the deployment has no payment provider: then no Bill is overdue and Pagar agora is never offered. Each Bill's Service Invoice (nota fiscal) by its last saved state; `showsServiceInvoices` is false while invoices are off and no Bill of the Church has one. Calls no provider. Only who may see the Church's bills: the Owner and Finance.
  * @summary The Active Church's Faturamento
  */
 const getBilling = (
@@ -35,7 +36,7 @@ const getBilling = (
       );
     }
   /**
- * One page of the Church's Bills before this month (this month's is `getBilling`'s), latest month first, each with its standing and whether Pagar agora is offered. Pass `nextCursor` as `cursor` for the next page. Calls no provider. Only who may see the Church's bills: the Owner and Finance.
+ * One page of the Church's Bills before this month (this month's is `getBilling`'s), latest month first, each with its standing and whether Pagar agora is offered. Pass `nextCursor` as `cursor` for the next page. Each Bill's Service Invoice (nota fiscal) by its last saved state; `showsServiceInvoices` is false while invoices are off and no Bill of the Church has one. Calls no provider. Only who may see the Church's bills: the Owner and Finance.
  * @summary The Active Church's past Bills
  */
 const listBills = (
@@ -56,6 +57,18 @@ const getBillPayment = (
  ) => {
       return apiClient<GetBillPayment200>(
       {url: `/api/v1/billing/bills/${billId}/payment`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * The PDF link of the Bill's Service Invoice, asked of the provider for this answer. It is never stored, logged or cached (`Cache-Control: no-store`): open it at once and ask again next time. A Bill with no valid invoice, or whose provider can't be asked (billing is off), is refused as `SERVICE_INVOICE_NOT_AVAILABLE`. A Bill of another Church is not found. Only who may see the Church's bills: the Owner and Finance.
+ * @summary Download a Bill's Service Invoice (nota fiscal)
+ */
+const getServiceInvoiceDownload = (
+    billId: string,
+ ) => {
+      return apiClient<GetServiceInvoiceDownload200>(
+      {url: `/api/v1/billing/bills/${billId}/service-invoice`, method: 'GET'
     },
       );
     }
@@ -121,10 +134,11 @@ const cancelPixAutomatic = (
     },
       );
     }
-  return {getBilling,listBills,getBillPayment,getBillingProfile,saveBillingProfile,getBillingStanding,startPixAutomatic,cancelPixAutomatic}};
+  return {getBilling,listBills,getBillPayment,getServiceInvoiceDownload,getBillingProfile,saveBillingProfile,getBillingStanding,startPixAutomatic,cancelPixAutomatic}};
 export type GetBillingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBilling']>>>
 export type ListBillsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['listBills']>>>
 export type GetBillPaymentResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillPayment']>>>
+export type GetServiceInvoiceDownloadResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getServiceInvoiceDownload']>>>
 export type GetBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingProfile']>>>
 export type SaveBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['saveBillingProfile']>>>
 export type GetBillingStandingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingStanding']>>>

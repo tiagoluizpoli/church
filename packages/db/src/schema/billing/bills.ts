@@ -116,6 +116,14 @@ export const bill = pgTable(
       withTimezone: true,
       mode: 'date',
     }),
+    /**
+     * Since when its "Payment confirmed" waits for the Service Invoice (spec
+     * #1553, section 8); null when none waits.
+     */
+    paymentConfirmedWaitsSince: timestamp('payment_confirmed_waits_since', {
+      withTimezone: true,
+      mode: 'date',
+    }),
   },
   (table) => [
     unique('bill_church_month_unique').on(table.churchId, table.month),

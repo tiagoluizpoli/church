@@ -5,11 +5,14 @@ import type {
   FindPlatformSettingInput,
   PlatformSettingsRepository,
   SaveBillingBackOnInput,
+  StoredInvoiceSettings,
   StoredRetentionSettings,
 } from '../../domain/contracts/infrastructure/platform-settings.repository';
 import type {
   DrizzleRuntimeConfigurationRepositoryInput,
+  FindRawPairInput,
   FindRawSettingInput,
+  RawSettingPair,
 } from './drizzle-runtime-configuration.repository.types';
 import { getClient } from './helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
@@ -20,6 +23,8 @@ const MODULE_TURN_OFF_MAX_WAIT_CODE = 'module_turn_off_max_wait';
 const BILLING_GRACE_PERIOD_DAYS_CODE = 'billing_grace_period_days';
 const BILLING_SWITCH_CODE = 'billing_switch';
 const BILLING_OFF = 'off';
+const BILLING_INVOICES_FROM_CODE = 'billing_invoices_from';
+const BILLING_INVOICE_TAX_VALUES_CODE = 'billing_invoice_tax_values';
 const MODULE_RETENTION_MONTHS_CODE = 'module_retention_months';
 const MODULE_RETENTION_PAUSED_CODE = 'module_retention_paused';
 
@@ -92,6 +97,28 @@ export class DrizzleRuntimeConfigurationRepository
   async findModuleRetentionSettings({
     tx,
   }: FindPlatformSettingInput): Promise<StoredRetentionSettings> {
+    const [months, paused] = await this.findRawPair({
+      tx,
+      codes: [MODULE_RETENTION_MONTHS_CODE, MODULE_RETENTION_PAUSED_CODE],
+    });
+    return { months, paused };
+  }
+
+  async findInvoiceSettings({
+    tx,
+  }: FindPlatformSettingInput): Promise<StoredInvoiceSettings> {
+    const [opensOn, taxValues] = await this.findRawPair({
+      tx,
+      codes: [BILLING_INVOICES_FROM_CODE, BILLING_INVOICE_TAX_VALUES_CODE],
+    });
+    return { opensOn, taxValues };
+  }
+
+  /** Two values in one statement, in the order asked. */
+  private async findRawPair({
+    codes,
+    tx,
+  }: FindRawPairInput): Promise<RawSettingPair> {
     // Raw, as in findRaw.
     // list-order: at most two rows, each found by its code
     const rows = await getClient({ db: this.db, tx })
@@ -100,18 +127,11 @@ export class DrizzleRuntimeConfigurationRepository
         value: sql<unknown>`${runtimeConfiguration.value}`,
       })
       .from(runtimeConfiguration)
-      .where(
-        inArray(runtimeConfiguration.code, [
-          MODULE_RETENTION_MONTHS_CODE,
-          MODULE_RETENTION_PAUSED_CODE,
-        ]),
-      );
+      .where(inArray(runtimeConfiguration.code, codes));
     const storedValue = (code: string) =>
       rows.find((row) => row.code === code)?.value;
-    return {
-      months: storedValue(MODULE_RETENTION_MONTHS_CODE),
-      paused: storedValue(MODULE_RETENTION_PAUSED_CODE),
-    };
+    const [first, second] = codes;
+    return [storedValue(first), storedValue(second)];
   }
 
   private async findRaw({ code, tx }: FindRawSettingInput): Promise<unknown> {

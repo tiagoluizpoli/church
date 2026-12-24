@@ -13,4 +13,9 @@ export interface IsAllowedTagInput {
 
 export interface ScrubEventInput {
   event: unknown;
+  /**
+   * Our own report, not a browser's through the tunnel: only then are
+   * Billing's invoice context and fingerprint kept.
+   */
+  isFromServer?: boolean;
 }

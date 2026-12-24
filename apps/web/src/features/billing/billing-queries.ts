@@ -18,6 +18,7 @@ import type {
   SaveBillingProfileBody,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { requestErrorCode } from '@/shared/utils/request-error-message';
 import { billingApi, churchSettingsApi } from '@/utils/api-instances';
 
 export const BILLING_PROFILE_KEY = ['billing-profile'] as const;
@@ -129,6 +130,27 @@ export function useBillPayment({ billId }: UseBillPaymentInput) {
     gcTime: 0,
     retry: false,
     meta: { showsOwnError: true },
+  });
+}
+
+/**
+ * Baixar nota fiscal: the provider's link, asked on each click. A mutation, so
+ * it never enters the query cache; a refusal means the Bills have changed.
+ */
+export function useServiceInvoiceDownload() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (billId: string) =>
+      billingApi.getServiceInvoiceDownload(billId),
+    gcTime: 0,
+    // With no network it fails and says so, instead of waiting for one.
+    networkMode: 'always',
+    onError: (error) => {
+      const code = requestErrorCode({ error });
+      if (code !== 'SERVICE_INVOICE_NOT_AVAILABLE') return;
+      void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
+      void queryClient.invalidateQueries({ queryKey: BILLS_KEY });
+    },
   });
 }
 

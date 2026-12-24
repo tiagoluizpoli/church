@@ -149,6 +149,7 @@ const shown = (
     standing,
     forgivenReason: extra.forgivenReason ?? null,
     canPay,
+    serviceInvoice: null,
     lines:
       totalCentavos > 0
         ? [
@@ -198,6 +199,7 @@ describe('getBilling', () => {
       pixAutomatic: null,
       alerts: [],
       courtesy: null,
+      showsServiceInvoices: false,
     });
   });
 
@@ -460,9 +462,11 @@ describe('listBills', () => {
         shown(september, '2026-09-01', 'paid', false),
       ],
       nextCursor: '2026-09-01',
+      showsServiceInvoices: false,
     });
     expect(second.json()).toEqual({
       bills: [shown(august, '2026-08-01', 'no-payer', false)],
+      showsServiceInvoices: false,
     });
   });
 
@@ -475,6 +479,7 @@ describe('listBills', () => {
 
       expect(res.json()).toEqual({
         bills: [shown(october, '2026-10-01', 'overdue', true)],
+        showsServiceInvoices: false,
       });
     }
   });
@@ -483,7 +488,7 @@ describe('listBills', () => {
     const res = await get('olga', '/billing/bills');
 
     expect(res.statusCode).toBe(200);
-    expect(res.json()).toEqual({ bills: [] });
+    expect(res.json()).toEqual({ bills: [], showsServiceInvoices: false });
   });
 
   it('refuses a page larger than 48 Bills', async () => {

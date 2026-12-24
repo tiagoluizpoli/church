@@ -9,6 +9,7 @@ import {
   pixAutomaticAuthorization,
   providerCleanUp,
   providerCustomer,
+  serviceInvoice,
 } from '@church/db';
 import { env } from '@church/env/server';
 import {
@@ -417,6 +418,31 @@ describe('a Church deleted whole: Billing’s step (#1545 W8, Q24)', () => {
         reference: CHURCH,
       },
     ]);
+  });
+
+  it('keeps every invoice row of its Bills above R$ 0, unchanged (#1954)', async () => {
+    const { april, may } = await arrange();
+    const at = new Date('2027-05-01T12:00:00.000Z');
+    const sent = { provider: 'fake', origin: 'job', createdAt: at } as const;
+    await db.insert(serviceInvoice).values([
+      { ...sent, billId: april, state: 'refused' },
+      {
+        ...sent,
+        billId: april,
+        state: 'authorised',
+        sentAt: at,
+        providerInvoiceId: 'invoice-1',
+      },
+      { ...sent, billId: may, state: 'waiting' },
+    ]);
+    const invoices = () =>
+      db.select().from(serviceInvoice).orderBy(asc(serviceInvoice.id));
+    const before = await invoices();
+
+    await deleteChurchWhole('2027-05-03 10:00');
+
+    expect(before).toHaveLength(3);
+    expect(await invoices()).toEqual(before);
   });
 
   it('deletes the customer at the provider after the commit, which cancels its payable charge', async () => {

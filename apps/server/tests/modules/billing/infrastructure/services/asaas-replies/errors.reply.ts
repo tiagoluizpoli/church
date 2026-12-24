@@ -73,3 +73,58 @@ export const notFoundReply: DocReply = {
   status: 404,
   body: null,
 };
+
+/**
+ * Data Asaas rejects (400). The invoice pages document only this placeholder,
+ * with no list of codes.
+ */
+export const invalidDataReply: DocReply = {
+  pages: [
+    'https://docs.asaas.com/reference/agendar-nota-fiscal',
+    'https://docs.asaas.com/reference/cancelar-uma-nota-fiscal',
+    'https://docs.asaas.com/reference/criar-novo-cliente',
+    'https://docs.asaas.com/reference/atualizar-cliente-existente',
+  ],
+  status: 400,
+  body: {
+    errors: [{ code: 'error_code', description: 'Descrição do erro' }],
+  },
+};
+
+/**
+ * A permission the key lacks (403). The page gives the code and no body, so
+ * this one is empty.
+ */
+export const forbiddenReply: DocReply = {
+  pages: ['https://docs.asaas.com/reference/codigos-http-das-respostas'],
+  status: 403,
+  body: null,
+};
+
+/**
+ * The 12-hour quota is used up (429). The message is the first page's; that
+ * page doesn't show the 429's body, so it stands in the `errors` array the
+ * second page documents, with a code of ours.
+ */
+export const rateLimitReply: DocReply = {
+  pages: [
+    'https://docs.asaas.com/reference/rate-e-quota-limit',
+    'https://docs.asaas.com/reference/codigos-http-das-respostas',
+  ],
+  status: 429,
+  body: {
+    errors: [
+      {
+        code: 'code_not_documented',
+        description: 'Cota de requisições das últimas 12 horas excedida.',
+      },
+    ],
+  },
+};
+
+/** Asaas failed on its side (500). The page gives the code and no body. */
+export const serverErrorReply: DocReply = {
+  pages: ['https://docs.asaas.com/reference/codigos-http-das-respostas'],
+  status: 500,
+  body: null,
+};

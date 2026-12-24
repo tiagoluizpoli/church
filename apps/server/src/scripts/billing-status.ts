@@ -1,4 +1,5 @@
 import { type Instant, today, toTimeOfDay } from '@lunalabs/time';
+import { statusText } from './operator-invoices';
 import { reais } from './operator-waive';
 import { printable } from './printable';
 import {
@@ -7,7 +8,10 @@ import {
   type ChurchModuleStanding,
   type IBillingStatusReader,
 } from '@/modules/billing/domain/contracts/application/billing-status-reader';
+import { INVOICE_TIME_ZONE } from '@/modules/billing/domain/services/invoice/invoice-content';
+import type { InvoiceSettings } from '@/modules/billing/domain/services/invoice/invoice-settings.types';
 import type { MemberRange } from '@/modules/billing/domain/services/pricing/member-range.types';
+import type { InvoiceReviewLine } from '@/modules/billing/domain/services/report/invoice-review.types';
 import type { ReviewLine } from '@/modules/billing/domain/services/report/review.types';
 
 const HEADERS = [
@@ -60,9 +64,49 @@ function reviewText(line: ReviewLine): string {
   return `${month} ${what}, ${amount} to refund`;
 }
 
+function invoiceText(line: InvoiceReviewLine): string {
+  const invoice = `${line.month.slice(0, 'yyyy-MM'.length)} invoice`;
+  if (line.kind !== 'valid') {
+    if (line.kind === 'refused') return `${invoice} refused`;
+    const { createdAt: instant } = line;
+    return `${invoice} late, since ${today({ instant, timeZone: INVOICE_TIME_ZONE })}`;
+  }
+  const { cancellation, status } = line;
+  const bill = status === 'paid' ? '' : `, Bill ${statusText(line)}`;
+  if (cancellation === 'denied') return `${invoice} cancellation denied${bill}`;
+  const asked = cancellation === 'asked' ? ', cancellation asked' : '';
+  return `${invoice} valid${bill}${asked}`;
+}
+
+/** Whether invoices are on, from which day, and each value to fix. */
+function invoiceSettingsText(settings: InvoiceSettings): string {
+  const { provider, opensOn, startDateProblem, taxValueProblems } = settings;
+  const why = !provider
+    ? ', BILLING_PROVIDER=off'
+    : startDateProblem
+      ? `, ${startDateProblem.setting} ${startDateProblem.why}`
+      : opensOn
+        ? ''
+        : ', no start date';
+  const state = settings.isOn ? `on from ${opensOn}` : `off${why}`;
+  const problems = taxValueProblems.map(
+    (found) => `${found.setting} ${found.why}`,
+  );
+  return problems.length === 0
+    ? `Invoices: ${state}`
+    : `Invoices: ${state}; missing a value: ${problems.join('; ')}`;
+}
+
 function cellsOf(status: ChurchBillingStatus): string[] {
   const { name, slug, timeZone, state, overdue, lock, courtesy } = status;
-  const { modules, members, memberRange, isNearBoundary, review } = status;
+  const {
+    modules,
+    members,
+    memberRange,
+    isNearBoundary,
+    review,
+    invoiceReview,
+  } = status;
   const lockCell = !lock
     ? ''
     : lock.kind === 'locked'
@@ -79,7 +123,7 @@ function cellsOf(status: ChurchBillingStatus): string[] {
     modules.map(moduleCell).join(', '),
     memberRange ? `${members}, ${rangeText(memberRange)}` : '',
     isNearBoundary ? '⚑' : '',
-    review.map(reviewText).join('; '),
+    [...review.map(reviewText), ...invoiceReview.map(invoiceText)].join('; '),
   ];
 }
 
@@ -103,7 +147,8 @@ export interface BillingStatusCommandInput {
 export async function billingStatusCommand({
   reader,
 }: BillingStatusCommandInput): Promise<string[]> {
-  const { churches: statuses, deletedChurchRefunds } = await reader.read();
+  const report = await reader.read();
+  const { churches: statuses, deletedChurchRefunds } = report;
   const rows = [HEADERS, ...statuses.map(cellsOf)];
   const widths = HEADERS.map((_, column) =>
     Math.max(...rows.map((row) => row[column]?.length ?? 0)),
@@ -124,5 +169,21 @@ export async function billingStatusCommand({
             ({ billId, line }) => `Bill ${billId}: ${reviewText(line)}`,
           ),
         ];
-  return [...table, footerOf(statuses), ...refunds];
+  const { deletedChurchInvoices, invoiceSettings } = report;
+  const invoices =
+    deletedChurchInvoices.length === 0
+      ? []
+      : [
+          'Invoices to look at on Bills of deleted Churches:',
+          ...deletedChurchInvoices.map(
+            ({ billId, line }) => `Bill ${billId}: ${invoiceText(line)}`,
+          ),
+        ];
+  return [
+    ...table,
+    footerOf(statuses),
+    invoiceSettingsText(invoiceSettings),
+    ...refunds,
+    ...invoices,
+  ];
 }

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { AsaasPrefixedInvoiceListInput } from './asaas-client.types';
 
 /**
  * The parts of Asaas's replies the adapter reads, checked on arrival so a
@@ -6,9 +7,13 @@ import { z } from 'zod';
  * every other field Asaas sends is ignored.
  */
 
-/** https://docs.asaas.com/reference/recuperar-um-unico-cliente */
+/**
+ * https://docs.asaas.com/reference/recuperar-um-unico-cliente. The reference
+ * must be there, null or not: without it a search would read as "no match".
+ */
 export const asaasCustomerSchema = z.object({
   id: z.string().min(1),
+  externalReference: z.string().nullable(),
   deleted: z.boolean().optional(),
 });
 
@@ -170,3 +175,46 @@ export const asaasInstructionWebhookEventSchema = z.object({
     paymentId: z.string().min(1),
   }),
 });
+
+/**
+ * A Service Invoice, as the create, the cancel and the list answer it
+ * (https://docs.asaas.com/reference/agendar-nota-fiscal). Asaas also sends
+ * `statusDescription`, which may repeat the payer, and the PDF link: neither
+ * is read here, so neither can reach a log.
+ */
+export const asaasInvoiceSchema = z.object({
+  id: z.string().min(1),
+  status: z.string().min(1),
+  customer: z.string().min(1),
+  value: z.number(),
+  effectiveDate: z.string(),
+  externalReference: z.string().nullish(),
+});
+
+/** https://docs.asaas.com/reference/recuperar-uma-nota-fiscal: the one reply whose PDF link is read. */
+export const asaasInvoiceWithPdfSchema = asaasInvoiceSchema.extend({
+  pdfUrl: z.string().nullish(),
+});
+
+/** https://docs.asaas.com/reference/listar-notas-fiscais */
+export const asaasInvoiceListSchema = z.object({
+  hasMore: z.boolean(),
+  data: z.array(asaasInvoiceSchema),
+});
+
+/** The same page, with only the entries whose reference has the prefix checked. */
+export const asaasPrefixedInvoiceListSchema = ({
+  referencePrefix,
+}: AsaasPrefixedInvoiceListInput) =>
+  asaasInvoiceListSchema.extend({
+    data: z
+      .array(z.looseObject({ externalReference: z.unknown().optional() }))
+      .transform((entries) =>
+        entries.filter(
+          ({ externalReference }) =>
+            typeof externalReference === 'string' &&
+            externalReference.startsWith(referencePrefix),
+        ),
+      )
+      .pipe(z.array(asaasInvoiceSchema)),
+  });

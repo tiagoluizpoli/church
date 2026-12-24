@@ -1,12 +1,16 @@
 import { now } from '@lunalabs/time';
 import type {
   BillIssuedFactsInput,
+  BillingAddressOfInput,
   BillMoneyNoticesDependencies,
   EmailBillIssuedInput,
   EmailBillingAddressInput,
   IBillMoneyNotices,
+  NeedsInvoiceLinkInput,
   OwedNoticeOfInput,
   OwnedBillNotice,
+  SendPaymentConfirmedNoticeInput,
+  SendWaitingPaymentConfirmedInput,
   TellBillIssuedInput,
   TellContactsInput,
   TellDebtStillOwedInput,
@@ -18,6 +22,8 @@ import {
   billIssuedStep,
   sendsMoneyNotices,
 } from '../domain/services/bill/bill-issued-notice';
+import { paymentConfirmedStepOf } from '../domain/services/invoice/payment-confirmed-step';
+import { qualifiesForInvoice } from '../domain/services/invoice/qualifying-bill';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 
 /** See IBillMoneyNotices (spec #1551 section 9). */
@@ -26,6 +32,7 @@ export class BillMoneyNotices implements IBillMoneyNotices {
   private readonly audience: BillMoneyNoticesDependencies['billingAudienceRepository'];
   private readonly notifications: BillMoneyNoticesDependencies['notifications'];
   private readonly churchIdentity: BillMoneyNoticesDependencies['churchIdentity'];
+  private readonly invoiceSettings: BillMoneyNoticesDependencies['invoiceSettings'];
   private readonly fallbackHours: number;
 
   constructor({
@@ -33,12 +40,14 @@ export class BillMoneyNotices implements IBillMoneyNotices {
     billingAudienceRepository,
     notifications,
     churchIdentity,
+    invoiceSettings,
     policy,
   }: BillMoneyNoticesDependencies) {
     this.repository = billNoticeRepository;
     this.audience = billingAudienceRepository;
     this.notifications = notifications;
     this.churchIdentity = churchIdentity;
+    this.invoiceSettings = invoiceSettings;
     this.fallbackHours = policy.billIssuedFallbackHours;
   }
 
@@ -95,29 +104,70 @@ export class BillMoneyNotices implements IBillMoneyNotices {
   async tellPaymentConfirmed({
     billId,
     paidOn,
+    learntAt,
     tx,
   }: TellPaymentConfirmedInput): Promise<void> {
     const bill = this.owedNoticeOf({
       bill: await this.repository.lockBillNotice({ billId, tx }),
     });
     if (!bill) return;
-    const facts = {
-      billId,
-      month: bill.month,
-      amountCentavos: bill.totalCentavos,
-      paidOn,
-    };
-    await this.notifications.enqueue({
-      tx,
-      kind: 'payment_confirmed',
-      to: await this.contacts({ churchId: bill.churchId, tx }),
-      data: facts,
-    });
-    await this.emailBillingAddress({
+    const { status, totalCentavos } = bill;
+    const { isOn, opensOn } = await this.invoiceSettings.read({ tx });
+    const waits =
+      isOn && qualifiesForInvoice({ status, totalCentavos, paidOn, opensOn });
+    if (waits) {
+      await this.repository.setPaymentConfirmedWait({
+        billId,
+        since: learntAt,
+        tx,
+      });
+      return;
+    }
+    await this.sendPaymentConfirmed({
       bill,
-      event: { ...facts, notice: 'payment-confirmed' },
+      paidOn,
+      step: 'no-invoice',
+      link: null,
       tx,
     });
+  }
+
+  async needsInvoiceLink(input: NeedsInvoiceLinkInput): Promise<boolean> {
+    const address = await this.billingAddressOf(input);
+    return address !== null;
+  }
+
+  async sendWaitingPaymentConfirmed({
+    billId,
+    link,
+    tx,
+  }: SendWaitingPaymentConfirmedInput): Promise<void> {
+    const bill = this.owedNoticeOf({
+      bill: await this.repository.lockBillNotice({ billId, tx }),
+    });
+    if (!bill) return;
+    const { isOn, opensOn } = await this.invoiceSettings.read({ tx });
+    // Read after the lock: a refund, an invoice's answer or another server's
+    // run is written under it.
+    const waiting = await this.repository.findWaitingPaymentConfirmed({
+      billId,
+      opensOn: isOn ? opensOn : null,
+      tx,
+    });
+    if (!waiting) return;
+    const { invoice, paidOn } = waiting;
+    const isLinkOfInvoice =
+      link !== null && link.invoiceId === invoice?.providerInvoiceId;
+    const { churchId, billingEmail } = bill;
+    const address = await this.billingAddressOf({ churchId, billingEmail, tx });
+    const step = paymentConfirmedStepOf({
+      ...waiting,
+      hasLink: isLinkOfInvoice || address === null,
+      at: now(),
+    });
+    if (step === 'wait') return;
+    await this.sendPaymentConfirmed({ bill, paidOn, step, link, tx });
+    await this.repository.setPaymentConfirmedWait({ billId, since: null, tx });
   }
 
   async tellPaymentAttemptFailed({
@@ -214,6 +264,38 @@ export class BillMoneyNotices implements IBillMoneyNotices {
     });
   }
 
+  /** The bell and the billing email; only the email has the link. */
+  private async sendPaymentConfirmed({
+    bill,
+    paidOn,
+    step,
+    link,
+    tx,
+  }: SendPaymentConfirmedNoticeInput): Promise<void> {
+    const facts = {
+      billId: bill.billId,
+      month: bill.month,
+      amountCentavos: bill.totalCentavos,
+      paidOn,
+      ...(step !== 'no-invoice' && { invoice: step }),
+    };
+    await this.notifications.enqueue({
+      tx,
+      kind: 'payment_confirmed',
+      to: await this.contacts({ churchId: bill.churchId, tx }),
+      data: facts,
+    });
+    await this.emailBillingAddress({
+      bill,
+      event: {
+        ...facts,
+        notice: 'payment-confirmed',
+        ...(step === 'ready' && link && { invoiceUrl: link.url }),
+      },
+      tx,
+    });
+  }
+
   /** What every Bill issued says: the Bill, its month, amount and due day. */
   private billIssuedFacts({ bill }: BillIssuedFactsInput) {
     return {
@@ -242,21 +324,32 @@ export class BillMoneyNotices implements IBillMoneyNotices {
   }
 
   /**
-   * The Transactional email to the Billing Profile's email (ADR-0008),
-   * skipped with none saved, or when it is an Owner's or Finance member's.
+   * The Billing Profile's email; null with none saved, or when it is an
+   * Owner's or Finance member's.
    */
+  private async billingAddressOf({
+    churchId,
+    billingEmail: email,
+    tx,
+  }: BillingAddressOfInput): Promise<string | null> {
+    if (email === null) return null;
+    const isContact = await this.audience.isBillingContactEmail({
+      churchId,
+      email,
+      tx,
+    });
+    return isContact ? null : email;
+  }
+
+  /** The Transactional email to the Billing Profile's email (ADR-0008). */
   private async emailBillingAddress({
     bill,
     event,
     tx,
   }: EmailBillingAddressInput): Promise<void> {
-    const { churchId, billingEmail: to } = bill;
+    const { churchId, billingEmail } = bill;
+    const to = await this.billingAddressOf({ churchId, billingEmail, tx });
     if (to === null) return;
-    if (
-      await this.audience.isBillingContactEmail({ churchId, email: to, tx })
-    ) {
-      return;
-    }
     const { churchLogoUrl, churchAccent } = await this.churchIdentity.snapshot({
       churchId,
       tx,

@@ -122,6 +122,10 @@ export interface PaymentConfirmedEmail extends BillingMoneyEmailBase {
   kind: 'billing.payment-confirmed';
   month: CalendarDay;
   paidOn: CalendarDay;
+  /** Its Service Invoice: ready, to appear on Faturamento later, or none coming. */
+  invoice: 'ready' | 'later' | null;
+  /** The button: the provider's PDF of a ready invoice; null without it. */
+  actionUrl: string | null;
 }
 
 /** A payment attempt failed (a Pix Automático attempt, a saved card later). */

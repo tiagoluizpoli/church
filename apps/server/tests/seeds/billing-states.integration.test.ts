@@ -8,6 +8,7 @@ import {
   cycle,
   event,
   eventTimeBlock,
+  fakeProviderInvoice,
   graceTimeline,
   invitation,
   member,
@@ -15,6 +16,7 @@ import {
   moduleTrial,
   operatorAction,
   organization,
+  serviceInvoice,
   termsAcceptance,
   user,
 } from '@church/db';
@@ -120,6 +122,8 @@ const ROW_TABLES = {
   event,
   eventTimeBlock,
   courtesyPeriod,
+  serviceInvoice,
+  fakeProviderInvoice,
 };
 
 async function rowCounts() {
@@ -268,6 +272,7 @@ describe('billing-states seed recipe', () => {
       graceNothingToLock: { ...costingMoney, isOn: false },
       courtesy: { ...costingMoney, isOn: false },
       billWaived: costingMoney,
+      billInvoices: costingMoney,
     });
   });
 
@@ -425,6 +430,67 @@ describe('billing-states seed recipe', () => {
       },
     ]);
     expect((await read('billWaived', '/billing')).currentBill).toBeNull();
+  });
+
+  it('gives one Church a Bill in each Service Invoice state, the ready one to download', async () => {
+    // 12:00 on 20/01/2027 in São Paulo.
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-20T15:00:00.000Z' }),
+    });
+    const seeded = await runSeedRecipe({
+      db: testDb,
+      recipe: createBillingStatesRecipe({}),
+    });
+    const { church, owner } = seeded.churches.billInvoices;
+    const read = async (path: string) => {
+      const res = await server.call({
+        as: owner.userId,
+        church: church.id,
+        method: 'GET',
+        path,
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json();
+    };
+
+    const { currentBill } = await read('/billing');
+    const { bills, showsServiceInvoices } = await read('/billing/bills');
+
+    expect(showsServiceInvoices).toBe(true);
+    expect(
+      [currentBill, ...bills].map((shown: Record<string, unknown>) => ({
+        month: shown.month,
+        standing: shown.standing,
+        serviceInvoice: shown.serviceInvoice,
+      })),
+    ).toEqual([
+      {
+        month: '2027-01-01',
+        standing: 'paid',
+        serviceInvoice: { state: 'issuing', canDownload: false },
+      },
+      {
+        month: '2026-12-01',
+        standing: 'paid',
+        serviceInvoice: { state: 'ready', canDownload: true },
+      },
+      {
+        month: '2026-11-01',
+        standing: 'paid',
+        serviceInvoice: { state: 'late', canDownload: false },
+      },
+      {
+        month: '2026-10-01',
+        standing: 'paid',
+        serviceInvoice: { state: 'cancelled', canDownload: false },
+      },
+      { month: '2026-09-01', standing: 'nothing-to-pay', serviceInvoice: null },
+    ]);
+    const [ready] = bills;
+    const { pdfUrl } = await read(`/billing/bills/${ready.id}/service-invoice`);
+    expect(pdfUrl).toBe(
+      'https://fake-invoices.invalid/b111ca00-0000-4000-8000-000000009015.pdf',
+    );
   });
 
   it('gives each Church an Owner who can sign in', async () => {

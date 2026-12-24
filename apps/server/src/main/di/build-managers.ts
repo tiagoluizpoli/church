@@ -10,6 +10,7 @@ import { buildNotificationKinds } from './build-notification-kinds';
 import { inboxKinds, notificationNamedFields } from './notification-kinds';
 import { RETENTION_SHARES } from './retention-shares';
 import { SWITCHABLE_MODULES } from './switchable-modules';
+import { BillInvoiceReader } from '@/modules/billing/application/bill-invoice-reader';
 import { BillIssuer } from '@/modules/billing/application/bill-issuer';
 import { BillSettler } from '@/modules/billing/application/bill-settler';
 import { BillingChurchDeletion } from '@/modules/billing/application/billing-church-deletion';
@@ -162,6 +163,7 @@ export function buildManagers({
     pixAutomaticRepository,
     churchLegalDetailsRepository,
     billRepository,
+    billInvoiceRepository,
     graceRepository,
     providerCleanUpRepository,
     chargeRepository,
@@ -179,6 +181,8 @@ export function buildManagers({
   },
   auth: { churchMembershipRepository, authorityManager, activeChurchResolver },
   paymentProvider,
+  invoiceProvider,
+  invoiceSettings,
 }: BuildManagersInput): Managers {
   const issuesBills = paymentProvider !== null;
   // One instance each, shared by every manager; each call runs in the caller's transaction.
@@ -877,6 +881,13 @@ export function buildManagers({
       errorReporter,
       config,
     });
+  const billInvoiceReader =
+    overrides.billInvoiceReader ??
+    new BillInvoiceReader({
+      billInvoiceRepository,
+      invoiceSettings,
+      invoiceProvider,
+    });
   const billingReader =
     overrides.billingReader ??
     new BillingReader({
@@ -886,6 +897,7 @@ export function buildManagers({
       churchModuleRepository,
       pixAutomaticRepository,
       platformSettingsRepository,
+      billInvoiceReader,
       provider: paymentProvider?.provider ?? null,
       policy: config.billing,
     });
@@ -1023,6 +1035,7 @@ export function buildManagers({
     churchModuleManager,
     nextBillPreviewer,
     billingReader,
+    billInvoiceReader,
     listPriceReader,
     moduleSwitchBilling,
     billingNotifications,

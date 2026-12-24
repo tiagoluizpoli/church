@@ -37,6 +37,10 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_bill_not_payable,
   },
+  SERVICE_INVOICE_NOT_AVAILABLE: {
+    status: 409,
+    message: m.error_service_invoice_not_available,
+  },
   // A turn-on refused while a Bill is overdue: BILL_OVERDUE only to who may see
   // billing; MODULE_TURN_ON_BLOCKED, without a word about money, to the others.
   BILL_OVERDUE: { status: 409, message: m.error_bill_overdue },

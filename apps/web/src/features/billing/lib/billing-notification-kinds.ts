@@ -327,18 +327,26 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     payment_confirmed: {
-      words: ({ data }) => ({
-        title: m.notification_payment_confirmed_title({
-          month: monthOf(data.month),
-        }),
-        summary: m.notification_payment_confirmed_body({
+      words: ({ data }) => {
+        const received = m.notification_payment_confirmed_body({
           amount: formatCentavos({ centavos: data.amountCentavos }),
           date: formatCalendarDay({
             day: parseCalendarDay({ value: data.paidOn }),
           }),
-        }),
-        details: [],
-      }),
+        });
+        const invoice =
+          data.invoice === 'ready'
+            ? m.notification_payment_confirmed_invoice_ready()
+            : m.notification_payment_confirmed_invoice_later();
+        return {
+          title: m.notification_payment_confirmed_title({
+            month: monthOf(data.month),
+          }),
+          // Spec #1553: with no invoice coming it says nothing of one.
+          summary: data.invoice ? `${received} ${invoice}` : received,
+          details: [],
+        };
+      },
       destination: () => BILLING,
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case

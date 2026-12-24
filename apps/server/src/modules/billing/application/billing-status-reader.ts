@@ -13,9 +13,11 @@ import type {
   ChurchLock,
   ChurchModuleStanding,
   ChurchOverdue,
+  DeletedChurchInvoice,
   DeletedChurchRefund,
   DeletedChurchRefundsOfInput,
   IBillingStatusReader,
+  InvoiceReviewOfInput,
   IsNearBoundaryInput,
   LockOfInput,
   OverdueOfInput,
@@ -35,6 +37,7 @@ import {
 import { memberCountMonthOf } from '../domain/services/pricing/member-count-month';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import { dueRangeNotices } from '../domain/services/pricing/range-notice';
+import { invoiceReviewLineOf } from '../domain/services/report/invoice-review';
 import { reviewLinesOf } from '../domain/services/report/review';
 import type {
   ReviewedBill,
@@ -50,6 +53,7 @@ import type {
 export class BillingStatusReader implements IBillingStatusReader {
   private readonly repository: BillingStatusRepository;
   private readonly platformSettingsRepository: BillingStatusReaderDependencies['platformSettingsRepository'];
+  private readonly invoiceSettings: BillingStatusReaderDependencies['invoiceSettings'];
   private readonly unitOfWork: BillingStatusReaderDependencies['unitOfWork'];
   private readonly switchableModules: readonly string[];
   private readonly approachingRatio: number;
@@ -57,12 +61,14 @@ export class BillingStatusReader implements IBillingStatusReader {
   constructor({
     billingStatusRepository,
     platformSettingsRepository,
+    invoiceSettings,
     unitOfWork,
     switchableModules,
     policy,
   }: BillingStatusReaderDependencies) {
     this.repository = billingStatusRepository;
     this.platformSettingsRepository = platformSettingsRepository;
+    this.invoiceSettings = invoiceSettings;
     this.unitOfWork = unitOfWork;
     this.switchableModules = switchableModules;
     this.approachingRatio = policy.rangeApproachingRatio;
@@ -98,12 +104,15 @@ export class BillingStatusReader implements IBillingStatusReader {
       tx,
     });
     const payments = await repository.listReviewPayments({ tx });
+    const invoices = await repository.listReviewInvoices({ tx });
+    const invoiceSettings = await this.invoiceSettings.read({ tx });
 
     const modulesOf = Map.groupBy(moduleRows, ({ churchId }) => churchId);
     const trialsOf = Map.groupBy(trials, ({ churchId }) => churchId);
     const billsOf = Map.groupBy(bills, ({ churchId }) => churchId);
     const countsOf = Map.groupBy(counts, ({ churchId }) => churchId);
     const paymentsOf = Map.groupBy(payments, ({ bill }) => bill.churchId);
+    const invoicesOf = Map.groupBy(invoices, ({ churchId }) => churchId);
     const statuses = churches.map((church) => {
       const { churchId, timeZone } = church;
       const month = memberCountMonthOf({ at, timeZone });
@@ -116,6 +125,7 @@ export class BillingStatusReader implements IBillingStatusReader {
         bills: billsOf.get(churchId) ?? [],
         members: count?.highestCount ?? null,
         payments: paymentsOf.get(churchId) ?? [],
+        invoices: invoicesOf.get(churchId) ?? [],
         backOnAt,
       });
     });
@@ -125,6 +135,11 @@ export class BillingStatusReader implements IBillingStatusReader {
         payments: paymentsOf.get(null) ?? [],
         at,
       }),
+      deletedChurchInvoices: invoiceReviewOf({
+        invoices: invoicesOf.get(null) ?? [],
+        at,
+      }),
+      invoiceSettings,
     };
   }
 
@@ -136,6 +151,7 @@ export class BillingStatusReader implements IBillingStatusReader {
     bills,
     members,
     payments,
+    invoices,
     backOnAt,
   }: StatusOfInput): ChurchBillingStatus {
     const { name, slug, timeZone, courtesyPeriods: periods } = church;
@@ -180,6 +196,7 @@ export class BillingStatusReader implements IBillingStatusReader {
       memberRange: members === null ? null : memberRangeOf({ count: members }),
       isNearBoundary: this.isNearBoundary({ members }),
       review: reviewOf({ payments, today }),
+      invoiceReview: invoiceReviewOf({ invoices, at }).map(({ line }) => line),
     };
   }
 
@@ -272,6 +289,17 @@ function deletedChurchRefundsOf({
       line.kind === 'partial-refund' ? [] : [{ billId, line }],
     ),
   );
+}
+
+/** The invoices somebody has to look at, in the order read. */
+function invoiceReviewOf({
+  invoices,
+  at,
+}: InvoiceReviewOfInput): DeletedChurchInvoice[] {
+  return invoices.flatMap(({ billId, invoice }) => {
+    const line = invoiceReviewLineOf({ invoice, at });
+    return line ? [{ billId, line }] : [];
+  });
 }
 
 /** The Church's Review lines, Bill by Bill in the order read. */

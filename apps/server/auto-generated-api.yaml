@@ -13297,8 +13297,10 @@ paths:
         Range, crossed into a higher one) while a paid Module is on. The next
         Bill is `previewNextBill`'s. `isBillingOff` says the deployment has no
         payment provider: then no Bill is overdue and Pagar agora is never
-        offered. Calls no provider. Only who may see the Church's bills: the
-        Owner and Finance."
+        offered. Each Bill's Service Invoice (nota fiscal) by its last saved
+        state; `showsServiceInvoices` is false while invoices are off and no
+        Bill of the Church has one. Calls no provider. Only who may see the
+        Church's bills: the Owner and Finance."
       responses:
         "200":
           description: Default Response
@@ -13349,6 +13351,23 @@ paths:
                           - waived
                       canPay:
                         type: boolean
+                      serviceInvoice:
+                        nullable: true
+                        type: object
+                        properties:
+                          state:
+                            type: string
+                            enum:
+                              - issuing
+                              - ready
+                              - late
+                              - cancelled
+                          canDownload:
+                            type: boolean
+                        required:
+                          - state
+                          - canDownload
+                        additionalProperties: false
                       lines:
                         type: array
                         items:
@@ -13399,6 +13418,7 @@ paths:
                       - standing
                       - forgivenReason
                       - canPay
+                      - serviceInvoice
                       - lines
                     additionalProperties: false
                   paymentMethod:
@@ -13502,6 +13522,8 @@ paths:
                       - until
                       - endingNoticeSent
                     additionalProperties: false
+                  showsServiceInvoices:
+                    type: boolean
                 required:
                   - isBillingOff
                   - currentBill
@@ -13509,6 +13531,7 @@ paths:
                   - pixAutomatic
                   - alerts
                   - courtesy
+                  - showsServiceInvoices
                 additionalProperties: false
         "401":
           description: Default Response
@@ -13594,8 +13617,10 @@ paths:
       description: "One page of the Church's Bills before this month (this month's is
         `getBilling`'s), latest month first, each with its standing and whether
         Pagar agora is offered. Pass `nextCursor` as `cursor` for the next page.
-        Calls no provider. Only who may see the Church's bills: the Owner and
-        Finance."
+        Each Bill's Service Invoice (nota fiscal) by its last saved state;
+        `showsServiceInvoices` is false while invoices are off and no Bill of
+        the Church has one. Calls no provider. Only who may see the Church's
+        bills: the Owner and Finance."
       parameters:
         - schema:
             type: string
@@ -13661,6 +13686,23 @@ paths:
                             - waived
                         canPay:
                           type: boolean
+                        serviceInvoice:
+                          nullable: true
+                          type: object
+                          properties:
+                            state:
+                              type: string
+                              enum:
+                                - issuing
+                                - ready
+                                - late
+                                - cancelled
+                            canDownload:
+                              type: boolean
+                          required:
+                            - state
+                            - canDownload
+                          additionalProperties: false
                         lines:
                           type: array
                           items:
@@ -13711,14 +13753,18 @@ paths:
                         - standing
                         - forgivenReason
                         - canPay
+                        - serviceInvoice
                         - lines
                       additionalProperties: false
                   nextCursor:
                     type: string
                     format: date
                     pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                  showsServiceInvoices:
+                    type: boolean
                 required:
                   - bills
+                  - showsServiceInvoices
                 additionalProperties: false
         "401":
           description: Default Response
@@ -13905,6 +13951,166 @@ paths:
                   - pix
                   - boleto
                   - cardPageUrl
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+  /api/v1/billing/bills/{billId}/service-invoice:
+    get:
+      operationId: getServiceInvoiceDownload
+      summary: Download a Bill's Service Invoice (nota fiscal)
+      tags:
+        - billing
+      description: "The PDF link of the Bill's Service Invoice, asked of the provider
+        for this answer. It is never stored, logged or cached (`Cache-Control:
+        no-store`): open it at once and ask again next time. A Bill with no
+        valid invoice, or whose provider can't be asked (billing is off), is
+        refused as `SERVICE_INVOICE_NOT_AVAILABLE`. A Bill of another Church is
+        not found. Only who may see the Church's bills: the Owner and Finance."
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: billId
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  billId:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  pdfUrl:
+                    type: string
+                required:
+                  - billId
+                  - pdfUrl
                 additionalProperties: false
         "401":
           description: Default Response
@@ -30194,6 +30400,11 @@ paths:
                                   type: string
                                   format: date
                                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                invoice:
+                                  type: string
+                                  enum:
+                                    - ready
+                                    - later
                               required:
                                 - billId
                                 - month
@@ -40694,6 +40905,11 @@ paths:
                                   type: string
                                   format: date
                                   pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                                invoice:
+                                  type: string
+                                  enum:
+                                    - ready
+                                    - later
                               required:
                                 - billId
                                 - month

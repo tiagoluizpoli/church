@@ -4,6 +4,7 @@ import type {
 } from './build-repositories.types';
 import { inboxKinds } from './notification-kinds';
 import { DrizzleBillRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill.repository';
+import { DrizzleBillInvoiceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-invoice.repository';
 import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
@@ -16,6 +17,7 @@ import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/r
 import { DrizzlePixAutomaticRepository } from '@/modules/billing/infrastructure/repositories/drizzle-pix-automatic.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleProviderCleanUpRepository } from '@/modules/billing/infrastructure/repositories/drizzle-provider-clean-up.repository';
+import { DrizzleServiceInvoiceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-service-invoice.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { DrizzleAccountDeletionRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-deletion.repository';
 import { DrizzleAccountPhotoRepository } from '@/modules/core/infrastructure/repositories/drizzle-account-photo.repository';
@@ -227,11 +229,17 @@ export function buildRepositories({
     new DrizzleBillingProfileRepository({ db: database });
   const billRepository =
     overrides.billRepository ?? new DrizzleBillRepository({ db: database });
+  const billInvoiceRepository =
+    overrides.billInvoiceRepository ??
+    new DrizzleBillInvoiceRepository({ db: database });
   const chargeRepository =
     overrides.chargeRepository ?? new DrizzleChargeRepository({ db: database });
   const paymentHintRepository =
     overrides.paymentHintRepository ??
     new DrizzlePaymentHintRepository({ db: database });
+  const serviceInvoiceRepository =
+    overrides.serviceInvoiceRepository ??
+    new DrizzleServiceInvoiceRepository({ db: database });
   const pixAutomaticRepository =
     overrides.pixAutomaticRepository ??
     new DrizzlePixAutomaticRepository({ db: database });
@@ -345,9 +353,11 @@ export function buildRepositories({
     memberCountRepository,
     billingProfileRepository,
     billRepository,
+    billInvoiceRepository,
     chargeRepository,
     paymentHintRepository,
     pixAutomaticRepository,
+    serviceInvoiceRepository,
     providerCleanUpRepository,
     graceRepository,
     billNoticeRepository,

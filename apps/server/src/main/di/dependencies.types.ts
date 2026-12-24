@@ -6,6 +6,7 @@ import type { IOutboxDrainer } from '@lunalabs/notifications';
 import type { TimedJobRepository } from '@lunalabs/timed-work';
 import type { ChurchPermissionQuestion } from './permission-catalog.types';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import type { IBillInvoiceReader } from '@/modules/billing/domain/contracts/application/bill-invoice-reader';
 import type { IBillIssuer } from '@/modules/billing/domain/contracts/application/bill-issuer';
 import type { IBillSettler } from '@/modules/billing/domain/contracts/application/bill-settler';
 import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
@@ -14,12 +15,14 @@ import type { IBillingStanding } from '@/modules/billing/domain/contracts/applic
 import type { IListPriceReader } from '@/modules/billing/domain/contracts/application/list-price-reader';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
+import type { BillInvoiceRepository } from '@/modules/billing/domain/contracts/infrastructure/bill-invoice.repository';
 import type { BillNoticeRepository } from '@/modules/billing/domain/contracts/infrastructure/bill-notice.repository';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
 import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { GraceRepository } from '@/modules/billing/domain/contracts/infrastructure/grace.repository';
+import type { InvoiceProvider } from '@/modules/billing/domain/contracts/infrastructure/invoice-provider';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PaymentHintRepository } from '@/modules/billing/domain/contracts/infrastructure/payment-hint.repository';
@@ -27,6 +30,7 @@ import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrast
 import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contracts/infrastructure/provider-clean-up.repository';
+import type { ServiceInvoiceRepository } from '@/modules/billing/domain/contracts/infrastructure/service-invoice.repository';
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IAccountDeletionManager } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import type { IAccountDeletionShare } from '@/modules/core/domain/contracts/application/account-deletion-share';
@@ -212,9 +216,11 @@ export interface CompositionRootDependencies {
   billingProfileRepository: BillingProfileRepository;
   churchLegalDetailsRepository: ChurchLegalDetailsRepository;
   billRepository: BillRepository;
+  billInvoiceRepository: BillInvoiceRepository;
   chargeRepository: ChargeRepository;
   paymentHintRepository: PaymentHintRepository;
   pixAutomaticRepository: PixAutomaticRepository;
+  serviceInvoiceRepository: ServiceInvoiceRepository;
   providerCleanUpRepository: ProviderCleanUpRepository;
   graceRepository: GraceRepository;
   billNoticeRepository: BillNoticeRepository;
@@ -289,6 +295,7 @@ export interface CompositionRootDependencies {
   churchModuleManager: IChurchModuleManager;
   nextBillPreviewer: INextBillPreviewer;
   billingReader: IBillingReader;
+  billInvoiceReader: IBillInvoiceReader;
   /** A Church's list prices and the member count behind them. */
   listPriceReader: IListPriceReader;
   /** Billing's answers to the Module switch. */
@@ -308,4 +315,6 @@ export interface CompositionRootDependencies {
   ministryMembershipManager: IMinistryMembershipManager;
   /** The payment seam BILLING_PROVIDER selects; null when it is off. */
   paymentProvider: PaymentProvider | null;
+  /** The invoice seam, chosen with the payment seam; null with none. */
+  invoiceProvider: InvoiceProvider | null;
 }

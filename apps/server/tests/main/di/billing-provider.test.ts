@@ -1,13 +1,16 @@
 import { db } from '@church/db';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
+  buildInvoiceProvider,
   buildPaymentProvider,
   selectBillingProvider,
 } from '@/main/di/billing-provider';
+import { AsaasInvoiceProvider } from '@/modules/billing/infrastructure/services/asaas-invoice-provider';
 import {
   ASAAS_MINIMUM_CHARGE_CENTS,
   AsaasPaymentProvider,
 } from '@/modules/billing/infrastructure/services/asaas-payment-provider';
+import { DbFakeInvoiceProvider } from '@/modules/billing/infrastructure/services/fake-invoice-provider';
 import { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
 
 // Not real secrets: the selection only checks that they are present.
@@ -140,5 +143,37 @@ describe('buildPaymentProvider', () => {
     });
     expect(provider).toBeInstanceOf(AsaasPaymentProvider);
     expect(provider?.minimumChargeCents()).toBe(ASAAS_MINIMUM_CHARGE_CENTS);
+  });
+});
+
+describe('buildInvoiceProvider', () => {
+  it('builds nothing when billing is off', () => {
+    expect(
+      buildInvoiceProvider({ choice: { provider: 'off' }, database: db }),
+    ).toBeNull();
+  });
+
+  it('builds the fake beside the fake payments', () => {
+    expect(
+      buildInvoiceProvider({ choice: { provider: 'fake' }, database: db }),
+    ).toBeInstanceOf(DbFakeInvoiceProvider);
+  });
+
+  it('builds the Asaas adapter, each request limited to 10 seconds', async () => {
+    const limit = vi.spyOn(AbortSignal, 'timeout');
+    const sent = vi.fn(async () => Response.json({ hasMore: false, data: [] }));
+    vi.stubGlobal('fetch', sent);
+    const provider = buildInvoiceProvider({
+      choice: { provider: 'asaas', ...KEYS },
+      database: db,
+    });
+
+    expect(provider).toBeInstanceOf(AsaasInvoiceProvider);
+    await provider?.list({ by: 'reference', reference: 'church-nfse-none' });
+
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(limit.mock.calls).toEqual([[10_000]]);
+    vi.unstubAllGlobals();
+    limit.mockRestore();
   });
 });

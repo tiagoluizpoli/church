@@ -14,7 +14,9 @@ import type { PersonDataDeclaration } from '@/modules/core/domain/person-data/pe
  * The provider customer, charge, payment hint, clean-up and Pix Automático
  * authorization rows hold only provider references and event types, never a
  * name, a document or a webhook's payload, and link to no Person (spec #1551
- * sections 6, 7, 8, 11).
+ * sections 6, 7, 8, 11). A Service Invoice's row and the fake's hold provider
+ * references, states and times, never the payer, a refusal's text or the PDF
+ * link (spec #1553 section 4).
  */
 export const BILLING_PERSON_DATA: PersonDataDeclaration = {
   module: 'billing',
@@ -29,6 +31,7 @@ export const BILLING_PERSON_DATA: PersonDataDeclaration = {
     { table: 'fake_provider_charge', mark: 'stays' },
     { table: 'fake_provider_customer', mark: 'stays' },
     { table: 'fake_provider_event', mark: 'stays' },
+    { table: 'fake_provider_invoice', mark: 'stays' },
     { table: 'member_count', mark: 'stays' },
     { table: 'module_trial', mark: 'stays' },
     { table: 'price_table', mark: 'stays' },
@@ -62,6 +65,7 @@ export const BILLING_PERSON_DATA: PersonDataDeclaration = {
     { table: 'provider_customer', mark: 'stays' },
     { table: 'charge', mark: 'stays' },
     { table: 'payment_hint', mark: 'stays' },
+    { table: 'service_invoice', mark: 'stays' },
     { table: 'provider_clean_up', mark: 'stays' },
     { table: 'grace_timeline', mark: 'stays' },
     { table: 'debt_reminder', mark: 'stays' },

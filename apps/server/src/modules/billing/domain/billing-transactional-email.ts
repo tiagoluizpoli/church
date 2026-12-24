@@ -19,6 +19,12 @@ const paymentUrl = z.url().nullable();
  */
 const chargeReference = z.string().min(1).nullable().optional();
 
+/**
+ * The provider's PDF of the Service Invoice, read just before queueing (spec
+ * #1553, section 8). Kept nowhere else, and never logged; missing without one.
+ */
+const invoiceUrl = z.url().optional();
+
 const addressed = {
   /** The Billing Profile's email when queued: no Owner's or Finance member's. */
   to: z.email(),
@@ -36,6 +42,7 @@ export const billingTransactionalPayloadSchema = z.discriminatedUnion(
       .extend({ link: z.literal('ready'), paymentUrl, chargeReference })
       .extend({ notice: z.literal('bill-issued'), ...addressed }),
     paymentConfirmedNotificationDataSchema.extend({
+      invoiceUrl,
       notice: z.literal('payment-confirmed'),
       ...addressed,
     }),

@@ -4,10 +4,12 @@ import { env } from '@church/env/server';
 import { PruneSentOutboxJob } from '@lunalabs/notifications';
 import { type TimedJob, TimedWorkRunner } from '@lunalabs/timed-work';
 import {
+  buildInvoiceProvider,
   buildPaymentProvider,
   selectBillingProvider,
 } from './billing-provider';
 import { buildAuth } from './build-auth';
+import { buildBillingInvoices } from './build-billing-invoices';
 import { buildBillingPayments } from './build-billing-payments';
 import { buildControllers } from './build-controllers';
 import { buildManagers } from './build-managers';
@@ -20,6 +22,7 @@ import { buildServerConfig } from './server-config';
 import { BillWaiver } from '@/modules/billing/application/bill-waiver';
 import { BillingSwitchRecorder } from '@/modules/billing/application/billing-switch-recorder';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
+import { InvoiceSettingsReader } from '@/modules/billing/application/invoice-settings-reader';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
 import { NotifyCourtesyEndingJob } from '@/modules/billing/application/notify-courtesy-ending-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
@@ -57,12 +60,24 @@ export function createCompositionRoot(
     overrides.paymentProvider !== undefined
       ? overrides.paymentProvider
       : buildPaymentProvider({ choice: billingProvider, database });
+  // No payments, no invoices: billing is switched off whole.
+  const selectedInvoiceProvider = paymentProvider
+    ? buildInvoiceProvider({ choice: billingProvider, database })
+    : null;
+  const invoiceProvider =
+    overrides.invoiceProvider !== undefined
+      ? overrides.invoiceProvider
+      : selectedInvoiceProvider;
 
   const repositories = buildRepositories({ config, database, overrides });
   const services = buildServices({ overrides });
   const auth = buildAuth({ database, repositories, overrides });
   // No provider, no Bills: `off` issues nothing and settles no month.
   const issuesBills = paymentProvider !== null;
+  const invoiceSettings = new InvoiceSettingsReader({
+    provider: invoiceProvider?.provider ?? null,
+    platformSettingsRepository: repositories.platformSettingsRepository,
+  });
   const managers = buildManagers({
     config,
     overrides,
@@ -70,12 +85,16 @@ export function createCompositionRoot(
     services,
     auth,
     paymentProvider,
+    invoiceProvider,
+    invoiceSettings,
   });
   const billingPayments =
     paymentProvider &&
     buildBillingPayments({
       config,
       paymentProvider,
+      invoiceProvider,
+      invoiceSettings,
       repositories,
       services,
       notifications: managers.billingNotifications,
@@ -113,6 +132,16 @@ export function createCompositionRoot(
     schedulingRetentionRepository,
     unitOfWork,
   } = repositories;
+  const billingInvoices =
+    invoiceProvider &&
+    buildBillingInvoices({
+      config,
+      invoiceProvider,
+      invoiceSettings,
+      repositories,
+      services,
+      logError: (message) => console.error(message),
+    });
   const openLocksWhileOff = issuesBills
     ? null
     : new OpenLocksWhileOffJob({
@@ -195,6 +224,7 @@ export function createCompositionRoot(
       policy: config.billing,
     }),
     ...(billingPayments?.jobs ?? []),
+    ...(billingInvoices?.jobs ?? []),
     ...(openLocksWhileOff ? [openLocksWhileOff] : []),
     new ClearExpiredLogNamesJob({
       logs: [
@@ -225,6 +255,8 @@ export function createCompositionRoot(
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
     paymentProvider,
+    invoiceProvider,
+    invoiceSettings,
     billingSwitch: new BillingSwitchRecorder({
       platformSettingsRepository,
       openLocks: openLocksWhileOff,

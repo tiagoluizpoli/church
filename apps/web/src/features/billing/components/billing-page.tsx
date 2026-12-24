@@ -61,14 +61,20 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
       </WorkspaceIntroPanel>
       <OverdueSection />
       <MissingProfileAlert />
-      {billing.data?.courtesy?.endingNoticeSent &&
+      {/* It says the Bills come back: untrue while billing is off (#1912). */}
+      {!billing.data?.isBillingOff &&
+      billing.data?.courtesy?.endingNoticeSent &&
       billing.data.courtesy.until ? (
         <CourtesyEndingAlert until={billing.data.courtesy.until} />
       ) : null}
       {billing.data ? <RangeAlerts alerts={billing.data.alerts} /> : null}
       <div className={COLUMNS}>
         {billing.data ? (
-          <CurrentBillPanel bill={billing.data.currentBill} nameOf={nameOf} />
+          <CurrentBillPanel
+            bill={billing.data.currentBill}
+            isBillingOff={billing.data.isBillingOff}
+            nameOf={nameOf}
+          />
         ) : billing.isError ? (
           <RetryAlert
             message={m.billing_current_load_error()}

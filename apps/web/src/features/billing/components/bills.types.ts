@@ -22,6 +22,8 @@ export interface BillPanelProps {
 
 export interface CurrentBillPanelProps extends BillPanelProps {
   bill: ChurchBill | null;
+  /** No payment is ever prepared then (#1912). */
+  isBillingOff: boolean;
 }
 
 export interface PayNowButtonProps {

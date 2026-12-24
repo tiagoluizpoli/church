@@ -18,6 +18,7 @@ import type {
 } from '../domain/contracts/application/apply-grace-job';
 import type { GraceNotice } from '../domain/contracts/application/bill-money-notices';
 import type { LogError } from '../domain/contracts/application/charge-failure-line';
+import { parseBillingSwitch } from '../domain/services/grace/billing-switch';
 import {
   arrivedLastNoticeOf,
   graceDatesOf,
@@ -70,6 +71,7 @@ function sentDaysOf({
  * arrived last notice names has come, it asks Core to lock the Church, once
  * per timeline, recorded in the same transaction. A Church that fails keeps
  * its notices for the next run, and the run then fails with the first error.
+ * While billing is off nothing is late (#1912): the job does nothing.
  */
 export class ApplyGraceJob implements TimedJob {
   readonly name = 'billing.apply-grace';
@@ -104,6 +106,11 @@ export class ApplyGraceJob implements TimedJob {
 
   async run(): Promise<void> {
     const at = now();
+    // Read, not wired: a server still running from before the switch obeys it.
+    const { isOff, backOnAt } = parseBillingSwitch({
+      stored: await this.platformSettingsRepository.findBillingSwitch({}),
+    });
+    if (isOff) return;
     const failures: unknown[] = [];
     const graceDays = await this.readGraceDays();
     let after: ChurchId | undefined;
@@ -115,7 +122,7 @@ export class ApplyGraceJob implements TimedJob {
       });
       for (const churchId of batch) {
         try {
-          await this.applyToChurch({ churchId, at, graceDays });
+          await this.applyToChurch({ churchId, at, graceDays, backOnAt });
         } catch (error) {
           failures.push(error);
         }
@@ -143,6 +150,7 @@ export class ApplyGraceJob implements TimedJob {
     churchId,
     at,
     graceDays,
+    backOnAt,
   }: ApplyToChurchInput): Promise<void> {
     await this.unitOfWork.run(async (tx) => {
       await this.churchAccessRepository.lockChurch({ churchId, tx });
@@ -157,6 +165,7 @@ export class ApplyGraceJob implements TimedJob {
         today: today({ instant: at, timeZone }),
         nothingToLock: !hasPaidModuleOn,
         graceDays,
+        backOnAt,
         tx,
       };
       const overdue: RemindOfDebtInput['overdue'] = [];
@@ -178,10 +187,11 @@ export class ApplyGraceJob implements TimedJob {
     today: churchToday,
     nothingToLock,
     graceDays,
+    backOnAt,
     at,
     tx,
   }: ApplyToBillInput): Promise<BillOutcome> {
-    const facts = unpaidBillFactsOf({ bill, timeZone });
+    const facts = unpaidBillFactsOf({ bill, timeZone, backOnAt });
     const start = graceTimelineStartOf({ bill: facts });
     if (!start || !isOverdue({ bill: facts, today: churchToday })) {
       return NOTHING_TODAY;

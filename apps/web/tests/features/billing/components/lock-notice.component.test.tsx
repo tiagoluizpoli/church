@@ -120,6 +120,7 @@ let audience: Audience;
 let churchId: string;
 let state: State;
 let bills: Overdue[];
+let lockedModulesOffOn: GetBillingStanding200['lockedModulesOffOn'];
 let standingReads: number;
 /** The Bills whose payment was read: the ones Pagar agora opened. */
 let paidBills: string[];
@@ -135,6 +136,7 @@ let paymentFails: boolean;
 const standing = (): GetBillingStanding200 => ({
   overdueBills: state === 'paid' ? [] : bills,
   nothingToLock: state === 'nothing',
+  lockedModulesOffOn: state === 'paid' ? null : lockedModulesOffOn,
 });
 
 beforeEach(() => {
@@ -143,6 +145,7 @@ beforeEach(() => {
   audience = 'owner';
   churchId = DEFAULT_CHURCH_ID;
   state = 'overdue';
+  lockedModulesOffOn = '2026-12-01';
   bills = [overdueBill()];
   standingReads = 0;
   paidBills = [];
@@ -718,6 +721,18 @@ describe('Faturamento', () => {
     );
     openBilling();
     expect(await screen.findByText(expected())).toBeVisible();
+  });
+
+  it('names the 1st the server says, this month during a vigil on it (#1912)', async () => {
+    vi.setSystemTime(new Date('2026-12-01T03:30:00.000Z'));
+    state = 'locked';
+    bills = [overdueBill()];
+    openBilling();
+    expect(
+      await screen.findByText(
+        m.billing_overdue_unlock_one({ month: 'dezembro' }),
+      ),
+    ).toBeVisible();
   });
 
   it('shows no ruler with nothing to lock', async () => {

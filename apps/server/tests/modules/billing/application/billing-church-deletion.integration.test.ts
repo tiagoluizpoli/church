@@ -668,6 +668,7 @@ describe('a Church deleted whole: Billing’s step (#1545 W8, Q24)', () => {
           hadPayerOnDueDay: true,
           firstChargeOn: day('2027-04-01'),
           reopenedOn: day('2027-05-10'),
+          billingBackOn: null,
         },
         today: day('2027-12-31'),
       }),

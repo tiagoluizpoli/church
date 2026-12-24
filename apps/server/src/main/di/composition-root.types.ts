@@ -4,6 +4,7 @@ import type { ITimedWorkRunner } from '@lunalabs/timed-work';
 import type { PaymentWebhookWiring } from '../fastify/payment-webhook.types';
 import type { LocaleSettings } from '../fastify/setup.types';
 import type { IBillWaiver } from '@/modules/billing/domain/contracts/application/bill-waiver';
+import type { IBillingSwitchRecorder } from '@/modules/billing/domain/contracts/application/billing-switch-recorder';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { OperatorAccountDeletion } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import type { IChurchDeletionBilling } from '@/modules/core/domain/contracts/application/church-deletion-billing';
@@ -23,6 +24,8 @@ export interface CompositionRoot {
   errorReporter: ErrorReporter;
   /** The payment seam BILLING_PROVIDER selects at startup; null when it is off. */
   paymentProvider: PaymentProvider | null;
+  /** Run once by the server before its jobs: building the root writes nothing. */
+  billingSwitch: IBillingSwitchRecorder;
   /** The provider's webhook route; null when BILLING_PROVIDER is off. */
   paymentWebhook: PaymentWebhookWiring | null;
   /** Billing's step in a whole Church's deletion (#1545 W8), in its transaction. */

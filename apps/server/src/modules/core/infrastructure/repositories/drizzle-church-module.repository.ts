@@ -23,6 +23,7 @@ import type {
   ChurchModuleRepository,
   ChurchTurningOff,
   FindModuleRecordInput,
+  ListChurchesHeldForDebtInput,
   ListChurchesTurningOffInput,
   ListChurchModulesInput,
   ListModulesOffInput,
@@ -222,6 +223,31 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
       ...row,
       churchId: ChurchId.from(row.churchId),
     }));
+  }
+
+  async listHeldForDebt({
+    limit,
+    after,
+  }: ListChurchesHeldForDebtInput): Promise<ChurchId[]> {
+    const { churchId, lockedSince, lockRequestedAt, offRequestedAt, offKind } =
+      churchModule;
+    // list-order: one row per Church, by the id the batch continues from
+    const rows = await this.db
+      .selectDistinct({ churchId })
+      .from(churchModule)
+      .where(
+        and(
+          or(
+            isNotNull(lockedSince),
+            isNotNull(lockRequestedAt),
+            and(isNotNull(offRequestedAt), eq(offKind, 'automatic')),
+          ),
+          after && gt(churchId, after),
+        ),
+      )
+      .orderBy(asc(churchId))
+      .limit(limit);
+    return rows.map((row) => ChurchId.from(row.churchId));
   }
 
   async listOff({

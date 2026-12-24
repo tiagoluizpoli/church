@@ -62,11 +62,11 @@ import type {
   RetentionWarningKindInput,
   RetentionWarningNow,
   RetentionWarningNowInput,
-  ToWhoSeesBillsInput,
   TransactionalEmail,
   TransactionalEmailOfInput,
   TransactionalFate,
   TransactionalFateInput,
+  WrapHandlerInput,
 } from '../domain/contracts/application/billing-notification-kinds';
 import { withQueuedIdentity } from '@/modules/core/application/queued-church-identity';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -781,16 +781,18 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       paymentAttemptFailed,
       pixAutomaticUnavailable,
       paymentMethodStopped,
-      billOverdue,
-      billReopened,
-      debtStillOwed,
       lockAppliedEmail,
       waived,
       turnedOffAutomaticallyEmail,
       unlocked,
     ].map((handler) => this.toWhoSeesBills({ handler }));
+    const whileOverdue = [billOverdue, billReopened, debtStillOwed].map(
+      (handler) =>
+        this.whileOverdue({ handler: this.toWhoSeesBills({ handler }) }),
+    );
     return [
       ...toWhoSeesBills,
+      ...whileOverdue,
       moduleTurnedOff,
       termsVersion,
       paymentMethodOnFile,
@@ -823,7 +825,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
   /** Delivered only while the recipient may see the Church's bills. */
   private toWhoSeesBills({
     handler,
-  }: ToWhoSeesBillsInput): NotificationKindHandler<ChurchRecipient> {
+  }: WrapHandlerInput): NotificationKindHandler<ChurchRecipient> {
     return {
       ...handler,
       isStillWanted: async ({ to }) => {
@@ -835,6 +837,24 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         });
         return allowed;
       },
+    };
+  }
+
+  /**
+   * A late notice goes only while the Church is late: one queued before
+   * billing went off says what no longer holds (#1912).
+   */
+  private whileOverdue({
+    handler,
+  }: WrapHandlerInput): NotificationKindHandler<ChurchRecipient> {
+    return {
+      ...handler,
+      isStillWanted: async ({ to }) =>
+        ((await handler.isStillWanted?.({ to })) ?? true) &&
+        (await this.billingStanding.hasOverdueBill({
+          churchId: to.churchId,
+          at: now(),
+        })),
     };
   }
 
@@ -895,7 +915,8 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
   /**
    * Whether the email still says what is true: a Bill no longer unpaid is owed
    * nothing but its Payment confirmed, and a link must be of the charge payable
-   * now. A row that doesn't say whose its link is counts as an old one.
+   * now. An overdue notice goes only while the Church is late (#1912). A row
+   * that doesn't say whose its link is counts as an old one.
    */
   private async transactionalFate({
     message,
@@ -908,9 +929,14 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       billId,
     });
     if (bill?.status !== 'unpaid') return 'settled';
-    if (payload.notice === 'bill-overdue' || payload.paymentUrl === null) {
-      return 'send';
+    if (payload.notice === 'bill-overdue') {
+      const isLate = await this.billingStanding.hasOverdueBill({
+        churchId: message.scopeId,
+        at: now(),
+      });
+      return isLate ? 'send' : 'settled';
     }
+    if (payload.paymentUrl === null) return 'send';
     const payable = await this.chargeRepository.findPayableCharge({ billId });
     return payable !== null && payable.reference === payload.chargeReference
       ? 'send'

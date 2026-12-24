@@ -32,6 +32,12 @@ export interface ListChurchesTurningOffInput {
   after?: ChurchTurningOff;
 }
 
+export interface ListChurchesHeldForDebtInput {
+  limit: number;
+  /** The last one of the batch before; omitted for the first batch. */
+  after?: ChurchId;
+}
+
 export interface SaveChurchModuleInput {
   churchId: ChurchId;
   module: string;
@@ -153,6 +159,11 @@ export interface ChurchModuleRepository {
   listTurningOff(
     input: ListChurchesTurningOffInput,
   ): Promise<ChurchTurningOff[]>;
+  /**
+   * Churches with a Lock, a waiting Lock or an automatic turn-off waiting on
+   * any Module, by id.
+   */
+  listHeldForDebt(input: ListChurchesHeldForDebtInput): Promise<ChurchId[]>;
   /** Every Module that is off, in every Church, by Church then Module. */
   listOff(input: ListModulesOffInput): Promise<OffModuleRecord[]>;
   /**

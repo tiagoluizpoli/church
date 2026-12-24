@@ -1,12 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import {
-  addCalendarMonths,
-  firstOfMonth,
-  formatMonthName,
-  now,
-  today,
-} from '@lunalabs/time';
+import { formatMonthName, parseCalendarDay } from '@lunalabs/time';
 import { CircleAlert } from 'lucide-react';
 import { useId } from 'react';
 import {
@@ -19,7 +13,6 @@ import { GraceRuler } from './grace-ruler';
 import { OverduePayButton } from './overdue-pay-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { formatCentavos } from '@/shared/billing/format-centavos';
-import { useTimezone } from '@/shared/hooks/use-timezone';
 
 /**
  * Faturamento's overdue, Lock and nothing-to-lock alert with every overdue
@@ -27,7 +20,6 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
  */
 export function OverdueSection() {
   const titleId = useId();
-  const { churchTimezone: timeZone } = useTimezone();
   const { data } = useBillingStanding();
   const { locked, lockWaiting } = useModuleLock();
   const bills = data?.overdueBills ?? [];
@@ -35,14 +27,15 @@ export function OverdueSection() {
   if (!data || !bill) return null;
 
   const several = bills.length > 1;
-  const nextMonth = firstOfMonth({
-    day: addCalendarMonths({
-      day: today({ instant: now(), timeZone }),
-      months: 1,
-    }),
-  });
+  const { lockedModulesOffOn } = data;
+  // The server decides the day (#1912): this month's 1st while a turn-off waits.
   const unlocking = {
-    month: formatMonthName({ day: nextMonth, locale: getLocale() }),
+    month: lockedModulesOffOn
+      ? formatMonthName({
+          day: parseCalendarDay({ value: lockedModulesOffOn }),
+          locale: getLocale(),
+        })
+      : '',
   };
   const overdueTitle = several
     ? m.billing_overdue_title_many()

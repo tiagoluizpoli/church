@@ -92,9 +92,7 @@ function planLines(plan: CourtesyPlan): string[] {
       ? 'No month is free.'
       : `First free month: ${monthOf(plan.firstFreeMonth)}.`,
     plan.until === null ? 'End: none (open-ended).' : `End: ${plan.until}.`,
-    plan.firstBillOn === null
-      ? 'First Bill after it: none while open-ended.'
-      : `First Bill after it: ${plan.firstBillOn}.`,
+    `First Bill after it: ${plan.firstBillOn ?? (plan.isBillingOff ? 'none while billing is off' : 'none while open-ended')}.`,
     ...(plan.stillBilledMonth === null
       ? []
       : [`${monthOf(plan.stillBilledMonth)} will still be billed.`]),

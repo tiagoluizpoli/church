@@ -1,7 +1,10 @@
 import {
   addCalendarMonths,
+  calendarDayBounds,
   compareCalendarDays,
+  compareInstants,
   firstOfMonth,
+  fromDate,
   now,
   today as todayOf,
 } from '@lunalabs/time';
@@ -22,6 +25,7 @@ import {
   getsBill,
 } from '../domain/services/courtesy/courtesy';
 import type { CourtesyPeriod } from '../domain/services/courtesy/courtesy.types';
+import { parseBillingSwitch } from '../domain/services/grace/billing-switch';
 import { isOverdue, unpaidBillFactsOf } from '../domain/services/grace/overdue';
 import type { ChurchSlug } from '@/modules/core/domain/entities/church';
 
@@ -138,6 +142,7 @@ export class BillingCourtesy implements IBillingCourtesy {
       const plan = await this.planOf({
         change: { churchId, running, until },
         churchName: found.name,
+        churchCreatedAt: fromDate({ date: found.createdAt }),
         periods: changed,
         timeZone,
         today,
@@ -168,16 +173,32 @@ export class BillingCourtesy implements IBillingCourtesy {
   private async planOf({
     change: { churchId, running, until },
     churchName,
+    churchCreatedAt,
     periods,
     timeZone,
     today,
     tx,
   }: PlanOfInput): Promise<CourtesyPlan> {
-    const { billRepository, churchModuleRepository } = this.deps;
+    const {
+      billRepository,
+      churchModuleRepository,
+      platformSettingsRepository,
+    } = this.deps;
+    const { isOff, backOnAt } = parseBillingSwitch({
+      stored: await platformSettingsRepository.findBillingSwitch({ tx }),
+    });
     const thisMonth = firstOfMonth({ day: today });
     const nextMonth = addCalendarMonths({ day: thisMonth, months: 1 });
     const free = (month: typeof thisMonth) =>
       !getsBill({ periods, month, timeZone });
+    // As the issuing step decides: only a month that started after the Church
+    // was created is billed.
+    const { start: monthStart } = calendarDayBounds({
+      day: thisMonth,
+      timeZone,
+    });
+    const existedOnThe1st =
+      compareInstants({ left: churchCreatedAt, right: monthStart }) < 0;
     const billed = await billRepository.findBilledMonth({
       churchId,
       month: thisMonth,
@@ -195,15 +216,21 @@ export class BillingCourtesy implements IBillingCourtesy {
       running: running !== null,
       until,
       firstFreeMonth: [thisMonth, nextMonth].find(free) ?? null,
-      firstBillOn: until && firstBillAfterCourtesy({ day: until }),
-      stillBilledMonth: !billed && !free(thisMonth) ? thisMonth : null,
+      isBillingOff: isOff,
+      firstBillOn: isOff
+        ? null
+        : until && firstBillAfterCourtesy({ day: until }),
+      stillBilledMonth:
+        !isOff && existedOnThe1st && !billed && !free(thisMonth)
+          ? thisMonth
+          : null,
       unpaidBills: bills
         .filter(({ status }) => status === 'unpaid')
         .map((bill) => ({
           month: bill.month,
           totalCentavos: bill.totalCentavos,
           overdue: isOverdue({
-            bill: unpaidBillFactsOf({ bill, timeZone }),
+            bill: unpaidBillFactsOf({ bill, timeZone, backOnAt }),
             today,
           }),
         }))

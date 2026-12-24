@@ -13,11 +13,12 @@ import type {
   ChurchBillView,
   ChurchToday,
   IBillingReader,
+  IsLateInput,
   ListBillsInput,
   PixAutomaticOfInput,
   ReadBillingInput,
   TodayOfInput,
-  ViewOfInput,
+  ViewsOfInput,
 } from '../domain/contracts/application/billing-reader';
 import type { BillRepository } from '../domain/contracts/infrastructure/bill.repository';
 import type { CourtesyRepository } from '../domain/contracts/infrastructure/courtesy.repository';
@@ -32,6 +33,7 @@ import {
   courtesyInForceAt,
   waitsForEndingNotice,
 } from '../domain/services/courtesy/courtesy';
+import { parseBillingSwitch } from '../domain/services/grace/billing-switch';
 import { isOverdue, unpaidBillFactsOf } from '../domain/services/grace/overdue';
 import { pixAutomaticStateOf } from '../domain/services/payment/pix-automatic-state';
 import type { PixAutomaticState } from '../domain/services/payment/pix-automatic-state.types';
@@ -39,29 +41,15 @@ import { dueRangeNotices } from '../domain/services/pricing/range-notice';
 import type { RangeNotice } from '../domain/services/pricing/range-notice.types';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 
-/** A Bill with its standing and Pagar agora, as both reads show it. */
-function viewOf({
+/** Vencida follows the one overdue rule (#1552), read only for an unpaid Bill. */
+function isLate({
   summary,
   today: day,
   timeZone,
-}: ViewOfInput): ChurchBillView {
-  const { id, month, issuedAt, dueOn, totalCentavos, forgivenReason, lines } =
-    summary;
-  const { status, hasPayer, hasPayableCharge } = summary;
-  // Vencida follows the one overdue rule (#1552), read only for an unpaid Bill.
-  const facts = unpaidBillFactsOf({ bill: summary, timeZone });
-  const overdue = status === 'unpaid' && isOverdue({ bill: facts, today: day });
-  return {
-    id,
-    month,
-    issuedAt,
-    dueOn,
-    totalCentavos,
-    forgivenReason,
-    lines,
-    standing: billStandingOf({ status, hasPayer, isOverdue: overdue }),
-    canPay: canPayBill({ status, totalCentavos, hasPayableCharge }),
-  };
+  backOnAt,
+}: IsLateInput): boolean {
+  const bill = unpaidBillFactsOf({ bill: summary, timeZone, backOnAt });
+  return summary.status === 'unpaid' && isOverdue({ bill, today: day });
 }
 
 /**
@@ -89,6 +77,7 @@ export class BillingReader implements IBillingReader {
     PixAutomaticRepository,
     'findLatestAuthorization'
   >;
+  private readonly platformSettingsRepository: BillingReaderDependencies['platformSettingsRepository'];
   private readonly provider: PaymentProviderName | null;
   private readonly approachingRatio: number;
   private readonly pixAutomaticEnabled: boolean;
@@ -99,6 +88,7 @@ export class BillingReader implements IBillingReader {
     memberCountRepository,
     churchModuleRepository,
     pixAutomaticRepository,
+    platformSettingsRepository,
     provider,
     policy,
   }: BillingReaderDependencies) {
@@ -107,6 +97,7 @@ export class BillingReader implements IBillingReader {
     this.memberCountRepository = memberCountRepository;
     this.churchModuleRepository = churchModuleRepository;
     this.pixAutomaticRepository = pixAutomaticRepository;
+    this.platformSettingsRepository = platformSettingsRepository;
     this.provider = provider;
     this.approachingRatio = policy.rangeApproachingRatio;
     this.pixAutomaticEnabled = policy.pixAutomaticEnabled;
@@ -119,13 +110,19 @@ export class BillingReader implements IBillingReader {
       churchId,
       month,
     });
+    const [currentBill = null] = await this.viewsOf({
+      summaries: summary ? [summary] : [],
+      today: day,
+      timeZone,
+    });
     const pixAutomatic = await this.pixAutomaticOf({ churchId });
     const at = now();
     const courtesy = courtesyInForceAt({ periods, at, timeZone });
     // The alerts follow the count job's rule (spec #1554, section 6).
     const holdsAlerts = waitsForEndingNotice({ periods, at, timeZone });
     return {
-      currentBill: summary ? viewOf({ summary, today: day, timeZone }) : null,
+      isBillingOff: this.provider === null,
+      currentBill,
       paymentMethod:
         pixAutomatic === 'active' ? 'pix-automatic' : 'pix-or-boleto-monthly',
       pixAutomatic,
@@ -156,13 +153,59 @@ export class BillingReader implements IBillingReader {
       limit: limit + 1,
     });
     const page = found.slice(0, limit);
-    const bills = page.map((summary) =>
-      viewOf({ summary, today: day, timeZone }),
-    );
+    const bills = await this.viewsOf({
+      summaries: page,
+      today: day,
+      timeZone,
+    });
     const last = page.at(-1);
     return found.length > limit && last
       ? { bills, nextCursor: last.month }
       : { bills };
+  }
+
+  /**
+   * Each Bill with its standing and Pagar agora, as both reads show it. With
+   * billing off none is late and none can be paid (#1912).
+   */
+  private async viewsOf({
+    summaries,
+    today: day,
+    timeZone,
+  }: ViewsOfInput): Promise<ChurchBillView[]> {
+    const isOff = this.provider === null;
+    const facts = { today: day, timeZone };
+    const late = isOff
+      ? []
+      : summaries.filter((summary) =>
+          isLate({ ...facts, summary, backOnAt: null }),
+        );
+    // Read only with a Bill it can change: coming back on moves a start later.
+    const { backOnAt } = parseBillingSwitch({
+      stored:
+        late.length > 0
+          ? await this.platformSettingsRepository.findBillingSwitch({})
+          : undefined,
+    });
+    return summaries.map((summary) => {
+      const { id, month, issuedAt, dueOn, totalCentavos } = summary;
+      const { forgivenReason, lines } = summary;
+      const { status, hasPayer, hasPayableCharge } = summary;
+      const overdue =
+        late.includes(summary) && isLate({ ...facts, summary, backOnAt });
+      return {
+        id,
+        month,
+        issuedAt,
+        dueOn,
+        totalCentavos,
+        forgivenReason,
+        lines,
+        standing: billStandingOf({ status, hasPayer, isOverdue: overdue }),
+        canPay:
+          !isOff && canPayBill({ status, totalCentavos, hasPayableCharge }),
+      };
+    });
   }
 
   /** Null while the setting is off or the deployment has no payment provider. */

@@ -63,6 +63,9 @@ async function start(): Promise<void> {
       ? app.log.info(message)
       : app.log.error({ err: error }, message);
 
+  // Before any job, delivery or request reads whether billing is on (#1912).
+  await root.billingSwitch.recordStart();
+
   const outboxPoller: IOutboxPoller = createOutboxPoller({
     app,
     drainer: root.outboxDrainer,

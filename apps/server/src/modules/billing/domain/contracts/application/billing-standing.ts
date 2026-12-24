@@ -5,6 +5,7 @@ import type {
 } from '@/modules/billing/domain/contracts/infrastructure/grace.repository';
 import type { GraceDates } from '@/modules/billing/domain/services/grace/grace-dates.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
@@ -37,6 +38,11 @@ export interface BillingStandingView {
   overdueBills: OverdueBillView[];
   /** Overdue with no paid Module on: no Lock is threatened; false with nothing overdue. */
   nothingToLock: boolean;
+  /**
+   * The 1st on which its locked Modules are turned off unless it pays; null
+   * with nothing overdue.
+   */
+  lockedModulesOffOn: CalendarDay | null;
 }
 
 /** A Church's overdue Bills now; never empty. */
@@ -46,6 +52,15 @@ export interface OverdueBillsNow {
   today: CalendarDay;
   hasPaidModuleOn: boolean;
   bills: UnpaidDueBill[];
+  /** When billing last came back on; null if it never was off. */
+  backOnAt: Instant | null;
+}
+
+export interface OverdueAmongInput {
+  bills: UnpaidDueBill[];
+  timeZone: string;
+  today: CalendarDay;
+  backOnAt: Instant | null;
 }
 
 export interface OverdueBillViewInput {
@@ -58,13 +73,15 @@ export interface BillingStandingDependencies {
   graceRepository: GraceRepository;
   platformSettingsRepository: Pick<
     PlatformSettingsRepository,
-    'findBillingGracePeriodDays'
+    'findBillingGracePeriodDays' | 'findBillingSwitch'
   >;
+  churchModuleRepository: Pick<ChurchModuleRepository, 'list'>;
 }
 
 /**
  * The overdue rule as Billing answers it (spec #1552, sections 5 and 6): the
- * turn-on refusal, `turnOnBlocked` and `getBillingStanding` ask it.
+ * turn-on refusal, `turnOnBlocked` and `getBillingStanding` ask it. While
+ * billing is off nothing is overdue (#1912).
  */
 export interface IBillingStanding {
   /** Whether any Bill of the Church is overdue at `at`. */

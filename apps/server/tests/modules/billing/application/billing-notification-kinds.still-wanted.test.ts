@@ -27,12 +27,15 @@ const decidePermission = vi.fn(
   },
 );
 
+const hasOverdueBill = vi.fn(async () => true);
+
 const kinds = buildNotificationKinds({
   config: appConfig,
   webBaseUrl: 'https://app.test',
   // No paid Module is on: the answer must not depend on one.
   churchModuleRepository: { listOn: vi.fn(async () => []) },
   authorityManager: { decidePermission },
+  billingStanding: { hasOverdueBill },
 } as never);
 
 const isWanted = (kind: string, userId: UserId) =>
@@ -55,6 +58,19 @@ describe("a Billing notice's answer to whether it is still wanted", () => {
   ])('%s: only while the recipient may see the bills', async (kind) => {
     expect(await isWanted(kind, FINANCE)).toBe(true);
     expect(await isWanted(kind, FORMER)).toBe(false);
+  });
+
+  it.each([
+    'bill_overdue',
+    'bill_reopened',
+    'debt_still_owed',
+  ])('%s: only while the Church is late too (#1912)', async (kind) => {
+    expect(await isWanted(kind, FINANCE)).toBe(true);
+    expect(await isWanted(kind, FORMER)).toBe(false);
+
+    // Paid meanwhile, or billing went off.
+    hasOverdueBill.mockResolvedValueOnce(false);
+    expect(await isWanted(kind, FINANCE)).toBe(false);
   });
 
   // The Lock and turn-off bells answer with their facts instead: they also reach managers.

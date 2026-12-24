@@ -240,6 +240,7 @@ beforeEach(() => {
             ]
           : [],
         nothingToLock: false,
+        lockedModulesOffOn: turnOnBlocked ? '2026-12-01' : null,
       });
     }),
     http.get(`${API}/billing/profile`, () => {

@@ -1,5 +1,5 @@
 import type { AppConfig } from '@church/app-config';
-import type { CalendarDay } from '@lunalabs/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type {
   BillRepository,
   ChurchBillSummary,
@@ -14,6 +14,7 @@ import type { PixAutomaticState } from '@/modules/billing/domain/services/paymen
 import type { RangeNotice } from '@/modules/billing/domain/services/pricing/range-notice.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
+import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
 
 /** A Church's Bill as Faturamento shows it. */
 export interface ChurchBillView
@@ -40,6 +41,8 @@ export interface ReadBillingInput {
 
 /** Faturamento's top (spec #1551, section 12, `getBilling`). */
 export interface BillingOverview {
+  /** The deployment has no payment provider: nothing can be paid (#1912). */
+  isBillingOff: boolean;
   /** This month's Bill, in the Church's time zone; null without one. */
   currentBill: ChurchBillView | null;
   paymentMethod: BillingPaymentMethod;
@@ -77,11 +80,20 @@ export interface BillsPage {
   nextCursor?: CalendarDay;
 }
 
-export interface ViewOfInput {
+export interface ViewsOfInput {
+  summaries: ChurchBillSummary[];
+  today: CalendarDay;
+  /** The Church's: the overdue rule reads the Bill's instants as its days. */
+  timeZone: string;
+}
+
+export interface IsLateInput {
   summary: ChurchBillSummary;
   today: CalendarDay;
   /** The Church's: the overdue rule reads the Bill's instants as its days. */
   timeZone: string;
+  /** When billing last came back on; null if it never was off. */
+  backOnAt: Instant | null;
 }
 
 /** Today in the Church's time zone, and that time zone. */
@@ -124,6 +136,11 @@ export interface BillingReaderDependencies {
   pixAutomaticRepository: Pick<
     PixAutomaticRepository,
     'findLatestAuthorization'
+  >;
+  /** When billing came back on, read only for a Bill past its due day. */
+  platformSettingsRepository: Pick<
+    PlatformSettingsRepository,
+    'findBillingSwitch'
   >;
   /** The deployment's payment provider; null when it has none. */
   provider: PaymentProviderName | null;

@@ -11,7 +11,7 @@ import {
   setTestClock,
   toDate,
 } from '@lunalabs/time';
-import { eq } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -28,6 +28,7 @@ import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { runbookQuery } from '@/tests/test-support/billing-switch-runbook';
 import {
   billedMonthsOf,
   billFor,
@@ -319,6 +320,95 @@ describe('granting a Courtesy on the 1st', () => {
       lines: [fullLine(day('2027-04-01'), day('2027-04-30'), 30)],
     });
   });
+});
+
+describe('a Courtesy while billing is off (#1912)', () => {
+  let off: UserHeaderApp;
+
+  beforeAll(async () => {
+    off = await startUserHeaderApp({ paymentProvider: null });
+  });
+
+  afterAll(async () => {
+    await off.app.close();
+  });
+
+  it('names no Bill in the preview, neither after it nor of this month', async () => {
+    await buildPaying();
+    at('2027-04-01 08:00');
+    await off.root.billingSwitch.recordStart();
+
+    const lines = await grant('2027-06-30', { confirm: false });
+
+    expect(lines).toEqual([
+      'Preview: nothing changed. Run again with --confirm to grant it.',
+      'Church: cortesia.',
+      'First free month: 2027-05.',
+      'End: 2027-06-30.',
+      'First Bill after it: none while billing is off.',
+    ]);
+  });
+
+  it('sends no ending notice, then sends it once billing is back for one still running', async () => {
+    await buildPaying();
+    at('2027-03-10 10:00');
+    await grant('2027-06-30');
+    await off.root.billingSwitch.recordStart();
+
+    // Its day was 31/05.
+    await runTimedWorkAt(off, saoPaulo('2027-05-31 09:00'));
+    await runTimedWorkAt(off, saoPaulo('2027-06-09 09:00'));
+    expect(await queued('courtesy_ending')).toEqual([]);
+
+    at('2027-06-10 10:00');
+    await server.root.billingSwitch.recordStart();
+    await tick('2027-06-10 10:01');
+    await tick('2027-06-11 09:00');
+
+    expect((await queued('courtesy_ending')).map(({ to }) => to)).toEqual(
+      expect.arrayContaining([OWNER, FIN]),
+    );
+    expect(await queued('courtesy_ending')).toHaveLength(2);
+  });
+
+  it('is listed by the runbook when it ended unannounced meanwhile', async () => {
+    await buildPaying();
+    at('2027-03-10 10:00');
+    await grant('2027-06-30');
+    await off.root.billingSwitch.recordStart();
+    await runTimedWorkAt(off, saoPaulo('2027-07-05 09:00'));
+
+    const { rows } = await db.execute(
+      // The database's own clock isn't the test's.
+      sql.raw(
+        runbookQuery('Courtesies that ended unannounced').replace(
+          'now()',
+          "timestamptz '2027-07-05 09:00-03'",
+        ),
+      ),
+    );
+
+    expect(rows.map((found) => Object.values(found))).toEqual([
+      ['cortesia', SLUG, '2027-06-30'],
+    ]);
+  });
+});
+
+it('never says the month the Church was created in will still be billed (#1912)', async () => {
+  await buildBillChurch({
+    id: CHURCH,
+    slug: SLUG,
+    trialStartDay: day('2026-01-01'),
+    createdAt: toDate({ instant: saoPaulo('2027-04-01 00:00') }),
+  });
+  at('2027-04-05 08:00');
+
+  const lines = await grant('2027-06-30', { confirm: false });
+
+  expect(lines.join()).not.toContain('will still be billed');
+  // As issuing decides: no Bill of April.
+  await tick('2027-04-05 09:00');
+  expect(await billFor(CHURCH, day('2027-04-01'))).toBeUndefined();
 });
 
 describe('a Courtesy with a Bill owed', () => {

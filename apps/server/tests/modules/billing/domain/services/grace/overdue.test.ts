@@ -25,6 +25,7 @@ const unpaid = (facts: Partial<OverdueBillFacts>): OverdueBillFacts => ({
   hadPayerOnDueDay: true,
   firstChargeOn: day('2027-01-01'),
   reopenedOn: null,
+  billingBackOn: null,
   ...facts,
 });
 
@@ -168,6 +169,44 @@ describe('the overdue rule', () => {
     }
   });
 
+  describe('once billing came back on (#1912)', () => {
+    it('starts again on that day, with its clearing days: back Wed 03/02, overdue from Sat 06/02', () => {
+      const bill = unpaid({ billingBackOn: day('2027-02-03') });
+
+      expect(graceTimelineStartOf({ bill })).toEqual({
+        startsOn: '2027-02-03',
+        isReopened: false,
+      });
+      expect(isOverdue({ bill, today: day('2027-02-05') })).toBe(false);
+      expect(isOverdue({ bill, today: day('2027-02-06') })).toBe(true);
+    });
+
+    it('starts again a reopened Bill too, as any other', () => {
+      const bill = unpaid({
+        reopenedOn: day('2027-01-20'),
+        billingBackOn: day('2027-02-03'),
+      });
+
+      expect(graceTimelineStartOf({ bill })).toEqual({
+        startsOn: '2027-02-03',
+        isReopened: false,
+      });
+    });
+
+    it('moves nothing of a Bill due, or reopened, later', () => {
+      const billingBackOn = day('2027-01-05');
+
+      expect(graceTimelineStartOf({ bill: unpaid({ billingBackOn }) })).toEqual(
+        { startsOn: '2027-01-10', isReopened: false },
+      );
+      expect(
+        graceTimelineStartOf({
+          bill: unpaid({ billingBackOn, reopenedOn: day('2027-02-01') }),
+        }),
+      ).toEqual({ startsOn: '2027-02-01', isReopened: true });
+    });
+  });
+
   it('is never overdue once its Church was deleted, even reopened by a refund', () => {
     const bill = unpaid({
       hasChurch: false,
@@ -190,7 +229,11 @@ describe('a stored unpaid Bill as the overdue rule reads it', () => {
     ...bill,
   });
   const factsOf = (bill: Partial<StoredUnpaidBill>) =>
-    unpaidBillFactsOf({ bill: stored(bill), timeZone: 'America/Sao_Paulo' });
+    unpaidBillFactsOf({
+      bill: stored(bill),
+      timeZone: 'America/Sao_Paulo',
+      backOnAt: null,
+    });
 
   it('reads each instant as its day in the Church’s time zone', () => {
     // 01:30Z on 11/01 is still 10/01 in São Paulo.
@@ -206,7 +249,18 @@ describe('a stored unpaid Bill as the overdue rule reads it', () => {
       hadPayerOnDueDay: true,
       firstChargeOn: day('2027-01-01'),
       reopenedOn: day('2027-03-03'),
+      billingBackOn: null,
     });
+  });
+
+  it('reads the moment billing came back on as its day there too', () => {
+    const { billingBackOn } = unpaidBillFactsOf({
+      bill: stored({}),
+      timeZone: 'America/Sao_Paulo',
+      backOnAt: instant('2027-02-04T01:30:00.000Z'),
+    });
+
+    expect(billingBackOn).toBe('2027-02-03');
   });
 
   it('had a payer on its due day when issued with one, or given one by that day', () => {

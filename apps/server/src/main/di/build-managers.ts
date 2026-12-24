@@ -238,7 +238,11 @@ export function buildManagers({
     });
   const billingStanding =
     overrides.billingStanding ??
-    new BillingStanding({ graceRepository, platformSettingsRepository });
+    new BillingStanding({
+      graceRepository,
+      platformSettingsRepository,
+      churchModuleRepository,
+    });
   const moduleSwitchBilling =
     overrides.moduleSwitchBilling ??
     new BillingModuleSwitch({
@@ -874,6 +878,7 @@ export function buildManagers({
       memberCountRepository,
       churchModuleRepository,
       pixAutomaticRepository,
+      platformSettingsRepository,
       provider: paymentProvider?.provider ?? null,
       policy: config.billing,
     });

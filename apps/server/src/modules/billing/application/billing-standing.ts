@@ -5,11 +5,16 @@ import type {
   GetBillingStandingInput,
   HasOverdueBillInput,
   IBillingStanding,
+  OverdueAmongInput,
   OverdueBillsNow,
   OverdueBillView,
   OverdueBillViewInput,
 } from '../domain/contracts/application/billing-standing';
-import type { GraceRepository } from '../domain/contracts/infrastructure/grace.repository';
+import type {
+  GraceRepository,
+  UnpaidDueBill,
+} from '../domain/contracts/infrastructure/grace.repository';
+import { parseBillingSwitch } from '../domain/services/grace/billing-switch';
 import {
   arrivedLastNoticeOf,
   graceDatesOf,
@@ -19,27 +24,46 @@ import {
   MIN_GRACE_PERIOD_DAYS,
   parseGracePeriod,
 } from '../domain/services/grace/grace-period';
+import { lockedModulesOffOn } from '../domain/services/grace/locked-modules-off';
 import {
   graceTimelineStartOf,
   isOverdue,
   unpaidBillFactsOf,
 } from '../domain/services/grace/overdue';
 
+function overdueAmong({
+  bills,
+  timeZone,
+  today: churchToday,
+  backOnAt,
+}: OverdueAmongInput): UnpaidDueBill[] {
+  return bills.filter((bill) =>
+    isOverdue({
+      bill: unpaidBillFactsOf({ bill, timeZone, backOnAt }),
+      today: churchToday,
+    }),
+  );
+}
+
 /**
  * The overdue rule for one Church (spec #1552, sections 5 and 6): the
  * turn-on refusal, `turnOnBlocked` and `getBillingStanding` all ask it. A
- * Church with nothing overdue costs one statement.
+ * Church with nothing overdue costs one statement. While billing is off
+ * nothing is overdue, and once back every late Bill counts from that day (#1912).
  */
 export class BillingStanding implements IBillingStanding {
   private readonly graceRepository: GraceRepository;
   private readonly platformSettingsRepository: BillingStandingDependencies['platformSettingsRepository'];
+  private readonly churchModuleRepository: BillingStandingDependencies['churchModuleRepository'];
 
   constructor({
     graceRepository,
     platformSettingsRepository,
+    churchModuleRepository,
   }: BillingStandingDependencies) {
     this.graceRepository = graceRepository;
     this.platformSettingsRepository = platformSettingsRepository;
+    this.churchModuleRepository = churchModuleRepository;
   }
 
   async hasOverdueBill(input: HasOverdueBillInput): Promise<boolean> {
@@ -50,8 +74,16 @@ export class BillingStanding implements IBillingStanding {
     churchId,
     logError,
   }: GetBillingStandingInput): Promise<BillingStandingView> {
-    const overdue = await this.findOverdue({ churchId, at: now() });
-    if (!overdue) return { overdueBills: [], nothingToLock: false };
+    const at = now();
+    const overdue = await this.findOverdue({ churchId, at });
+    if (!overdue) {
+      return {
+        overdueBills: [],
+        nothingToLock: false,
+        lockedModulesOffOn: null,
+      };
+    }
+    const modules = await this.churchModuleRepository.list({ churchId });
     const stored =
       await this.platformSettingsRepository.findBillingGracePeriodDays({});
     const { graceDays, isInvalid } = parseGracePeriod({ stored });
@@ -66,6 +98,11 @@ export class BillingStanding implements IBillingStanding {
         this.viewOf({ bill, overdue, graceDays }),
       ),
       nothingToLock: !overdue.hasPaidModuleOn,
+      lockedModulesOffOn: lockedModulesOffOn({
+        modules,
+        at,
+        today: overdue.today,
+      }),
     };
   }
 
@@ -78,14 +115,17 @@ export class BillingStanding implements IBillingStanding {
       await this.graceRepository.listUnpaidDue({ churchId, at, tx });
     if (timeZone === null) return null;
     const churchToday = today({ instant: at, timeZone });
-    const overdue = bills.filter((bill) =>
-      isOverdue({
-        bill: unpaidBillFactsOf({ bill, timeZone }),
-        today: churchToday,
-      }),
-    );
+    const facts = { timeZone, today: churchToday };
+    const late = overdueAmong({ ...facts, bills, backOnAt: null });
+    if (late.length === 0) return null;
+    // Coming back on only moves a start later: a Bill not late stays so.
+    const { isOff, backOnAt } = parseBillingSwitch({
+      stored: await this.platformSettingsRepository.findBillingSwitch({ tx }),
+    });
+    if (isOff) return null;
+    const overdue = overdueAmong({ ...facts, bills: late, backOnAt });
     if (overdue.length === 0) return null;
-    return { timeZone, today: churchToday, hasPaidModuleOn, bills: overdue };
+    return { ...facts, hasPaidModuleOn, bills: overdue, backOnAt };
   }
 
   private viewOf({
@@ -93,9 +133,9 @@ export class BillingStanding implements IBillingStanding {
     overdue,
     graceDays,
   }: OverdueBillViewInput): OverdueBillView {
-    const { timeZone, today: churchToday } = overdue;
+    const { timeZone, today: churchToday, backOnAt } = overdue;
     const start = graceTimelineStartOf({
-      bill: unpaidBillFactsOf({ bill, timeZone }),
+      bill: unpaidBillFactsOf({ bill, timeZone, backOnAt }),
     });
     if (!start) {
       throw new Error(`Bill ${bill.billId} is listed overdue without a start.`);

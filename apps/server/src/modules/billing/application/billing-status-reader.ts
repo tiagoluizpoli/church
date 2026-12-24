@@ -25,6 +25,7 @@ import type {
 } from '../domain/contracts/application/billing-status-reader';
 import type { BillingStatusRepository } from '../domain/contracts/infrastructure/billing-status.repository';
 import { courtesyInForceAt } from '../domain/services/courtesy/courtesy';
+import { parseBillingSwitch } from '../domain/services/grace/billing-switch';
 import {
   graceTimelineStartOf,
   isOverdue,
@@ -42,18 +43,23 @@ import type {
 /**
  * `billing-status` (spec #1554, section 7): loads everything in a fixed set of
  * statements, then asks the same rules the app asks, in memory. Writes nothing.
+ * While billing is off it still lists what is owed as overdue (#1912): the
+ * app's rule says nothing is, but the debts stay.
  */
 export class BillingStatusReader implements IBillingStatusReader {
   private readonly repository: BillingStatusRepository;
+  private readonly platformSettingsRepository: BillingStatusReaderDependencies['platformSettingsRepository'];
   private readonly switchableModules: readonly string[];
   private readonly approachingRatio: number;
 
   constructor({
     billingStatusRepository,
+    platformSettingsRepository,
     switchableModules,
     policy,
   }: BillingStatusReaderDependencies) {
     this.repository = billingStatusRepository;
+    this.platformSettingsRepository = platformSettingsRepository;
     this.switchableModules = switchableModules;
     this.approachingRatio = policy.rangeApproachingRatio;
   }
@@ -62,6 +68,9 @@ export class BillingStatusReader implements IBillingStatusReader {
     const at = now();
     const repository = this.repository;
     const modules = this.switchableModules;
+    const { backOnAt } = parseBillingSwitch({
+      stored: await this.platformSettingsRepository.findBillingSwitch({}),
+    });
     const churches = await repository.listChurches();
     const moduleRows = await repository.listModules({ modules });
     const trials = await repository.listTrials({ modules });
@@ -91,6 +100,7 @@ export class BillingStatusReader implements IBillingStatusReader {
         bills: billsOf.get(churchId) ?? [],
         members: count?.highestCount ?? null,
         payments: paymentsOf.get(churchId) ?? [],
+        backOnAt,
       });
     });
     return {
@@ -110,13 +120,14 @@ export class BillingStatusReader implements IBillingStatusReader {
     bills,
     members,
     payments,
+    backOnAt,
   }: StatusOfInput): ChurchBillingStatus {
     const { name, slug, timeZone, courtesyPeriods: periods } = church;
     const today = dayOf({ instant: at, timeZone });
     const standings = this.switchableModules.map((module) =>
       standingOf({ module, modules, trials, today, timeZone }),
     );
-    const overdue = overdueOf({ bills, today, timeZone });
+    const overdue = overdueOf({ bills, today, timeZone, backOnAt });
     const period = courtesyInForceAt({ periods, at, timeZone });
     const lock = lockOf({ modules });
     const isInTrial = modules.some(
@@ -211,9 +222,10 @@ function overdueOf({
   bills,
   today,
   timeZone,
+  backOnAt,
 }: OverdueOfInput): ChurchOverdue | null {
   const overdue = bills.flatMap((stored) => {
-    const bill = unpaidBillFactsOf({ bill: stored, timeZone });
+    const bill = unpaidBillFactsOf({ bill: stored, timeZone, backOnAt });
     if (!isOverdue({ bill, today })) return [];
     const start = graceTimelineStartOf({ bill });
     if (!start) return [];

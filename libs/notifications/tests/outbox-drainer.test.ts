@@ -154,3 +154,135 @@ describe('a kind asked whether its message is still wanted', () => {
     expect(markSent).toHaveBeenCalledTimes(2);
   });
 });
+
+/** A retry of the row, whose first attempt froze these facts. */
+const retryOf = (extra: object = {}) => ({
+  attempts: 1,
+  payload: {
+    to: TO,
+    kind: 'greeting',
+    data: { text: 'hi' },
+    facts: { text: 'old' },
+  },
+  ...extra,
+});
+
+describe('the facts a retry uses', () => {
+  it('are the frozen ones for a kind that does not ask to read them again', async () => {
+    await drain({ kind: handler, message: retryOf() });
+
+    expect(loadFacts).not.toHaveBeenCalled();
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ data: { text: 'old' } }),
+    );
+  });
+
+  it('are read and frozen again for a kind that asks', async () => {
+    loadFacts.mockResolvedValue({ status: 'loaded', facts: { text: 'new' } });
+
+    await drain({
+      kind: { ...handler, rereadsFacts: true },
+      message: retryOf(),
+    });
+
+    expect(recordDeliveryFacts).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'row-1', facts: { text: 'new' } }),
+    );
+    expect(send).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ data: { text: 'new' } }),
+    );
+  });
+
+  it('skip a row whose subject is gone by the retry, though its email was prepared', async () => {
+    loadFacts.mockResolvedValue({ status: 'gone' });
+
+    await drain({
+      kind: { ...handler, rereadsFacts: true },
+      message: retryOf({
+        channelOutcomes: { inbox: 'delivered' },
+        emailDelivery: {},
+      }),
+    });
+
+    expect(send).not.toHaveBeenCalled();
+    expect(markSent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        channelOutcomes: { email: 'skipped', inbox: 'delivered' },
+      }),
+    );
+  });
+});
+
+describe('a direct email whose subject is gone', () => {
+  const settle = vi.fn();
+  const report = vi.fn();
+  const tx = { name: 'the one transaction' };
+
+  function drainEmail(row: object = {}) {
+    const drainer = new OutboxDrainer({
+      outboxRepository: {
+        claimPending: async () => [
+          {
+            id: 'row-2',
+            claimToken: 'claim',
+            kind: 'letter',
+            attempts: 0,
+            ...row,
+          },
+        ],
+        markSent,
+        markFailed,
+      } as never,
+      kinds: {
+        notificationKind: () => undefined,
+        emailMessageKind: () => ({
+          kind: 'letter',
+          load: async () => ({ status: 'gone', settle }),
+        }),
+      },
+      emailTransport: {} as never,
+      notifier: { send },
+      unitOfWork: { run: (work) => work(tx) },
+      policy: {
+        maxAttempts: 5,
+        backoffBaseMinutes: 1,
+        backoffCapMinutes: 60,
+        processingLeaseMs: 60_000,
+        emailIdempotencyRetentionMs: 60_000,
+      } as never,
+      errorReporter: { report },
+      tracing: { inSpan: ({ run }) => run(), activeTraceId: () => undefined },
+    });
+    return drainer.drainOnce({ limit: 10 });
+  }
+
+  it('is settled in one transaction with what replaces it, and reported to nobody', async () => {
+    markSent.mockResolvedValue(true);
+
+    expect(await drainEmail()).toEqual({ claimed: 1, sent: 1, failed: 0 });
+
+    expect(markSent).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ id: 'row-2', claimToken: 'claim', tx }),
+    );
+    expect(settle).toHaveBeenCalledExactlyOnceWith({ tx });
+    expect(report).not.toHaveBeenCalled();
+    expect(markFailed).not.toHaveBeenCalled();
+  });
+
+  it('replaces nothing once another drainer holds the row', async () => {
+    markSent.mockResolvedValue(false);
+
+    await drainEmail();
+
+    expect(settle).not.toHaveBeenCalled();
+  });
+
+  it('replaces nothing when the email was already delivered', async () => {
+    markSent.mockResolvedValue(true);
+
+    await drainEmail({ emailDelivery: { deliveredAt: 'before' } });
+
+    expect(markSent).toHaveBeenCalledTimes(1);
+    expect(settle).not.toHaveBeenCalled();
+  });
+});

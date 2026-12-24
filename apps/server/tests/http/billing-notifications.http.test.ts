@@ -1,8 +1,10 @@
 import { appConfig } from '@church/app-config';
 import {
+  accessGrant,
   churchModule,
   member,
   memberCount,
+  outboxMessage,
   termsAcceptance,
   termsVersion,
 } from '@church/db';
@@ -15,7 +17,7 @@ import {
   setTestClock,
   toDate,
 } from '@lunalabs/time';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -379,6 +381,60 @@ describe('the turn-off bell, from modules.apply-turn-offs', () => {
       abe: [forManagers],
       pat: [],
     });
+  });
+
+  /** The turn-off applied and its bells queued, none delivered yet. */
+  async function queuedAtMonthEnd() {
+    setTestClock({ instant: PAST_TRIAL });
+    expect((await turn({ as: 'abe', isOn: false })).statusCode).toBe(200);
+    setTestClock({ instant: MONTH_END });
+    await server.root.timedWork.runner.runDue({ logError: () => {} });
+  }
+
+  const loseRole = (key: string, role: 'finance' | 'admin') =>
+    db
+      .delete(accessGrant)
+      .where(and(eq(accessGrant.userId, key), eq(accessGrant.role, role)));
+
+  const deliverNow = () =>
+    server.root.outboxDrainer.drainOnce({ limit: OUTBOX_BATCH });
+
+  it('asks again at delivery: nothing to who lost Finance or Admin, no amount to who only manages Modules (#1913)', async () => {
+    await buildPerson({ key: 'both', roles: ['finance', 'admin'] });
+    await queuedAtMonthEnd();
+    await loseRole('fin', 'finance');
+    await loseRole('both', 'finance');
+    await loseRole('abe', 'admin');
+
+    expect((await deliverNow()).failed).toBe(0);
+
+    const { forBilling, forManagers } = turnedOff(MONTH_END);
+    expect(await inboxes()).toEqual({
+      olga: [forBilling],
+      fin: [],
+      ada: [forManagers],
+      abe: [],
+      pat: [],
+    });
+    expect(await inboxOf('both')).toEqual([forManagers]);
+  });
+
+  it('asks again on a retry: the amount an earlier attempt froze is not told (#1913)', async () => {
+    await buildPerson({ key: 'both', roles: ['finance', 'admin'] });
+    await queuedAtMonthEnd();
+    // The first attempt froze its facts and then died before the bell.
+    await db.update(outboxMessage).set({
+      attempts: 1,
+      payload: sql`${outboxMessage.payload} || jsonb_build_object('facts', ${outboxMessage.payload}->'data')`,
+    });
+    await loseRole('both', 'finance');
+    await loseRole('fin', 'finance');
+
+    expect((await deliverNow()).failed).toBe(0);
+
+    const { forManagers } = turnedOff(MONTH_END);
+    expect(await inboxOf('both')).toEqual([forManagers]);
+    expect(await inboxOf('fin')).toEqual([]);
   });
 
   it('never goes for a turn-off applied in its request', async () => {

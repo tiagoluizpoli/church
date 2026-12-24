@@ -17,6 +17,7 @@ import type { INotifier } from './notifier.types';
 import type { ErrorReporter, TraceReader, UnitOfWork } from './observability';
 import {
   type ChannelOutcomes,
+  type EmailOutboxMessage,
   NOTIFICATION_MESSAGE_KIND,
   type NotificationOutboxMessage,
   type OutboxMessage,
@@ -38,6 +39,7 @@ import type {
   ProcessOneInput,
   ReportFailureInput,
   RetryOrFailInput,
+  SettleGoneEmailMessageInput,
   SkipDeliveryInput,
 } from './outbox-drainer.types';
 import type { OutboxKindLookup } from './outbox-kinds';
@@ -78,7 +80,8 @@ export class OutboxDrainer<
   private readonly kinds: OutboxKindLookup<
     TRecipient,
     Message<TRecipient, TEmail>,
-    TEmail
+    TEmail,
+    TTx
   >;
   private readonly emailTransport: EmailTransport<TEmail>;
   private readonly notifier: INotifier<TRecipient, string, unknown>;
@@ -205,6 +208,10 @@ export class OutboxDrainer<
       await this.failTerminally({ message, reason: subject.reason });
       return 'failed';
     }
+    if (subject.status === 'gone') {
+      await this.settleGoneEmail({ message, subject });
+      return 'sent';
+    }
     if (message.emailDelivery) {
       return this.deliverEmail({ message, delivery: message.emailDelivery });
     }
@@ -249,7 +256,7 @@ export class OutboxDrainer<
       });
       return 'failed';
     }
-    let facts = message.payload.facts;
+    let facts = handler.rereadsFacts ? undefined : message.payload.facts;
     // A saved email replays as stored; only an unprepared row renders from facts.
     if (
       facts &&
@@ -279,7 +286,7 @@ export class OutboxDrainer<
       }
       facts = loaded.facts;
       const frozenFacts = facts;
-      // Every retry re-renders from these, never from live objects.
+      // Every retry re-renders from these, unless the kind reads them again.
       await this.unitOfWork.run((tx) =>
         this.outboxRepository.recordDeliveryFacts({
           id: message.id,
@@ -362,6 +369,33 @@ export class OutboxDrainer<
       }),
     );
     return 'sent';
+  }
+
+  /**
+   * Settles a direct email unsent, and writes what replaces it in the same
+   * transaction: a crash between the two leaves neither.
+   */
+  private async settleGoneEmail({
+    message,
+    subject,
+  }: SettleGoneEmailMessageInput<
+    EmailOutboxMessage<TEmail>,
+    TTx
+  >): Promise<void> {
+    console.warn(
+      `[Outbox] email ${message.id} (${message.kind}) skipped: it is no longer wanted`,
+    );
+    const wasDelivered = message.emailDelivery?.deliveredAt !== undefined;
+    await this.unitOfWork.run(async (tx) => {
+      const isSettled = await this.outboxRepository.markSent({
+        id: message.id,
+        claimToken: message.claimToken,
+        providerMessageId: message.providerMessageId,
+        sentAt: nowAsDate(),
+        tx,
+      });
+      if (isSettled && !wasDelivered) await subject.settle?.({ tx });
+    });
   }
 
   /** Settles every unsettled sink as skipped: nothing can be rendered, or nobody wants it. */

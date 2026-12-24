@@ -9,7 +9,7 @@ import type {
   OutboxMessage,
   OutboxRepository,
 } from './outbox.repository';
-import type { OutboxKindLookup } from './outbox-kinds';
+import type { GoneEmailMessage, OutboxKindLookup } from './outbox-kinds';
 
 export interface DrainOnceInput {
   limit: number;
@@ -49,7 +49,8 @@ export interface OutboxDrainerDependencies<
   kinds: OutboxKindLookup<
     TRecipient,
     OutboxMessage<TRecipient, TEmail>,
-    TEmail
+    TEmail,
+    TTx
   >;
   emailTransport: EmailTransport<TEmail>;
   notifier: INotifier<TRecipient, string, unknown>;
@@ -90,6 +91,11 @@ export interface DeliverEmailInput<TMessage, TEmail extends DeliverableEmail> {
 export interface SkipDeliveryInput<TMessage> {
   message: TMessage;
   why: string;
+}
+
+export interface SettleGoneEmailMessageInput<TMessage, TTx> {
+  message: TMessage;
+  subject: GoneEmailMessage<TTx>;
 }
 
 export interface MarkSentInput<TMessage> {

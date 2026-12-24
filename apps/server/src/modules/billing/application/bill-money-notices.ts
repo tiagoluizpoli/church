@@ -84,6 +84,7 @@ export class BillMoneyNotices implements IBillMoneyNotices {
         notice: 'bill-issued',
         link: 'ready',
         paymentUrl,
+        chargeReference,
       },
       tx,
     });
@@ -144,7 +145,12 @@ export class BillMoneyNotices implements IBillMoneyNotices {
     });
     await this.emailBillingAddress({
       bill,
-      event: { ...facts, notice: 'payment-attempt-failed', paymentUrl },
+      event: {
+        ...facts,
+        notice: 'payment-attempt-failed',
+        paymentUrl,
+        chargeReference: bill.chargeReference,
+      },
       tx,
     });
   }

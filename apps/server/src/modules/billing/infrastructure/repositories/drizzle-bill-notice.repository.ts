@@ -138,6 +138,13 @@ export class DrizzleBillNoticeRepository implements BillNoticeRepository {
       .where(eq(bill.id, billId));
   }
 
+  async clearIssuedEmailed({ billId, tx }: BillNoticeInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .update(bill)
+      .set({ issuedEmailedAt: null })
+      .where(eq(bill.id, billId));
+  }
+
   async enqueueTransactionalEmail({
     churchId,
     payload,

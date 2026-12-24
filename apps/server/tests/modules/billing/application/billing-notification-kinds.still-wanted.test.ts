@@ -51,16 +51,17 @@ describe("a Billing notice's answer to whether it is still wanted", () => {
     'price_change',
     'member_range_approaching',
     'member_range_crossed',
+    'billing_unlocked',
   ])('%s: only while the recipient may see the bills', async (kind) => {
     expect(await isWanted(kind, FINANCE)).toBe(true);
     expect(await isWanted(kind, FORMER)).toBe(false);
   });
 
+  // The Lock and turn-off bells answer with their facts instead: they also reach managers.
   it.each([
-    'module_turned_off',
     'terms_version',
     'payment_method_on_file',
-  ])('%s, also sent to who may not see the bills: never asked', (kind) => {
+  ])('%s, sent to the Owner alone: never asked', (kind) => {
     const handler = kinds.notificationKind({ kind });
     expect(handler).toBeDefined();
     expect(handler?.isStillWanted).toBeUndefined();

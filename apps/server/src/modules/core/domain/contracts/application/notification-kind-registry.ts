@@ -23,6 +23,7 @@ import type { TransactionContext } from '@/shared/domain/contracts/infrastructur
 
 export type {
   EmailMessageSubject,
+  GoneEmailMessage,
   KindLookupInput,
   KindRefusal,
   LoadEmailMessageInput,
@@ -96,7 +97,8 @@ export type PreparedMessageEmail = PackagePreparedMessageEmail<PreparedEmail>;
 /** One direct email outbox message kind (an invitation), preparing a Church email. */
 export type EmailMessageHandler<TMessage> = PackageEmailMessageHandler<
   TMessage,
-  PreparedEmail
+  PreparedEmail,
+  TransactionContext
 >;
 
 export interface NotificationKindRegistryInput<TRecipient, TMessage> {
@@ -107,7 +109,7 @@ export interface NotificationKindRegistryInput<TRecipient, TMessage> {
 /** Every registered kind; a kind looked up but never registered is `undefined`. */
 export interface INotificationKindRegistry<TRecipient, TMessage>
   extends IInboxPageRewording<TRecipient>,
-    OutboxKindLookup<TRecipient, TMessage, PreparedEmail> {
+    OutboxKindLookup<TRecipient, TMessage, PreparedEmail, TransactionContext> {
   notificationKind(
     input: KindLookupInput,
   ): NotificationKindHandler<TRecipient> | undefined;

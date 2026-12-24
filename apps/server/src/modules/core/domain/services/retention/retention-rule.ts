@@ -24,6 +24,8 @@ import type {
   RetentionDecision,
   RetentionView,
   RetentionViewInput,
+  RetentionWarningDayInput,
+  SameInstantInput,
 } from './retention-rule.types';
 
 /** Days before the deletion day each warning is due, and counts for. */
@@ -97,10 +99,13 @@ function clockOf({ record, months, timeZone }: ClockOfInput): RetentionClock {
   const frozen = forThisTimeOff.firstWarnedAt
     ? forThisTimeOff.deletionOn
     : null;
-  // A longer period moves the day: the warnings start again for the new one.
+  // A longer period moves the day: the warnings start again for the new one, a
+  // queued one that hasn't counted too. The stored day is the period's when
+  // the first was queued, never the later one a late warning names.
+  const storedDay = forThisTimeOff.deletionOn;
   const dropsMarks =
-    frozen !== null &&
-    compareCalendarDays({ left: byPeriod, right: frozen }) > 0;
+    storedDay !== null &&
+    compareCalendarDays({ left: byPeriod, right: storedDay }) > 0;
   const marks = dropsMarks ? NO_MARKS : forThisTimeOff;
   const deletionOn = (!dropsMarks && frozen) || byPeriod;
   const firstDay = dayOf({ instant: marks.firstWarnedAt, timeZone });
@@ -236,6 +241,54 @@ export function decideRetention({
     clock,
     next: paused ? { step: 'paused', held: action } : action,
   };
+}
+
+const isSameInstant = ({ left, right }: SameInstantInput) =>
+  left !== null && compareInstants({ left, right }) === 0;
+
+/**
+ * The day a warning delivered at `at` names: the deletion day once its bell is
+ * stored then, or the day it already made when it counted before. Null when it
+ * must not be delivered: the Module isn't off since `offSince` any more, its
+ * data went, or the warning was dropped or queued again since.
+ */
+export function retentionWarningDay({
+  record,
+  warning,
+  offSince,
+  queuedAt,
+  months,
+  timeZone,
+  at,
+}: RetentionWarningDayInput): CalendarDay | null {
+  const decision = decideRetention({
+    // It was queued, so the Module has a retention share.
+    hasShare: true,
+    record,
+    months,
+    paused: false,
+    timeZone,
+    at,
+  });
+  if (decision.status === 'skipped') return null;
+  const { deletionOn, deletesFrom, marks, offSince: offNow } = decision.clock;
+  const isFirst = warning === 'first';
+  const markedAt = isFirst ? marks.firstQueuedAt : marks.lastQueuedAt;
+  if (
+    !isSameInstant({ left: offNow, right: offSince }) ||
+    !isSameInstant({ left: markedAt, right: queuedAt })
+  ) {
+    return null;
+  }
+  const countedAt = isFirst ? marks.firstWarnedAt : marks.lastWarnedAt;
+  if (countedAt) return deletesFrom;
+  const todayIs = today({ instant: at, timeZone });
+  if (!isFirst) {
+    return namedDay({ from: deletesFrom, todayIs, days: LAST_WARNING_DAYS });
+  }
+  // A period made shorter since keeps the day the warning was queued with.
+  const from = latestDay({ days: [deletionOn, marks.deletionOn] });
+  return namedDay({ from, todayIs, days: FIRST_WARNING_DAYS });
 }
 
 /**

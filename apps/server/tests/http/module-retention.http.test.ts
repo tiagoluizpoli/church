@@ -4,6 +4,7 @@ import {
   accessGrant,
   assignmentAudit,
   assignmentProposalApplication,
+  bill,
   churchModule,
   identityAudit,
   notification,
@@ -12,6 +13,7 @@ import {
   transferChurchOwner,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
+import { EmailSendError } from '@lunalabs/email';
 import { type Instant, resetClock, setTestClock, toDate } from '@lunalabs/time';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import {
@@ -1164,6 +1166,199 @@ async function bellsAndEmails() {
       .sort(),
   };
 }
+
+/** What a person's inbox says of the data's deletion, newest first. */
+async function warningBellsOf(as: string) {
+  const res = await server.call({
+    as,
+    church: CHURCH,
+    method: 'GET',
+    path: '/notifications',
+  });
+  expect(res.statusCode, res.body).toBe(200);
+  const items = res.json().items as WarningBell[];
+  return items.map(({ kind, data }) => ({
+    kind,
+    deletionOn: data.deletionOn,
+    hasOverdueBill: data.hasOverdueBill,
+  }));
+}
+
+interface WarningBell {
+  kind: string;
+  data: { deletionOn: string; hasOverdueBill: boolean };
+}
+
+/** The warning emails the Owner got, as text. */
+const ownerEmails = () =>
+  server.emailSender.delivered
+    .filter(({ payload }) => payload.to === 'olga@modules.test')
+    .map(({ request }) => request.text);
+
+describe('a warning whose facts changed before it was delivered (#1913)', () => {
+  const OVERDUE = m.notification_module_data_deletion_overdue(
+    {},
+    { locale: 'pt-BR' },
+  );
+  const NOTHING_TOLD = { bells: [], emails: [] };
+
+  it('is not delivered and does not count once the Module is on', async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    await turnOnAt(saoPaulo('2028-01-31 09:00'));
+
+    const drained = await deliverAt(saoPaulo('2028-01-31 10:00'));
+
+    expect(drained.failed).toBe(0);
+    expect(await bellsAndEmails()).toEqual(NOTHING_TOLD);
+    expect((await marks())?.retentionFirstWarnedAt).toBeNull();
+  });
+
+  it('is not delivered and does not count once the Module was turned on and off again', async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    await turnOnAt(saoPaulo('2028-01-31 09:00'));
+    await offSince(saoPaulo('2028-01-31 09:30'));
+
+    await deliverAt(saoPaulo('2028-01-31 10:00'));
+
+    expect(await bellsAndEmails()).toEqual(NOTHING_TOLD);
+    expect((await marks())?.retentionFirstWarnedAt).toBeNull();
+    expect(await isDueAt(midnight('2028-03-02'))).toBe(false);
+  });
+
+  it('is not retried by email once the Module is on, though its email was prepared', async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    const busy = vi
+      .spyOn(server.emailSender, 'deliver')
+      .mockRejectedValue(
+        new EmailSendError({ message: 'busy', retryable: true }),
+      );
+    expect((await deliverAt(midnight('2028-01-31'))).failed).toBe(2);
+    busy.mockRestore();
+    await turnOnAt(saoPaulo('2028-01-31 00:05'));
+
+    const drained = await deliverAt(saoPaulo('2028-01-31 10:00'));
+
+    expect(drained).toMatchObject({ claimed: 2, failed: 0 });
+    expect(ownerEmails()).toEqual([]);
+  });
+
+  it('names the day Módulos shows and the job uses, and today’s overdue line', async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    await insertDueBill({
+      churchId: CHURCH,
+      month: '2028-01-01',
+      dueOn: '2028-01-20',
+    });
+    const late = saoPaulo('2028-02-03 10:00');
+    await deliverAt(late);
+
+    // 30 days from Thursday 03/02/2028 is Saturday 04/03/2028.
+    const told = {
+      kind: 'module_data_deletion_soon',
+      deletionOn: '2028-03-04',
+      hasOverdueBill: true,
+    };
+    expect(await warningBellsOf('olga')).toEqual([told]);
+    expect(await warningBellsOf('fin')).toEqual([told]);
+    const [email] = ownerEmails();
+    expect(email).toContain('04/03/2028');
+    expect(email).not.toContain('02/03/2028');
+    expect(email).toContain(OVERDUE);
+    expect(await modulesView(late)).toMatchObject({
+      toldDeletionOn: '2028-03-04',
+    });
+
+    // The last one late too, with the Bill paid by then.
+    await runAt(midnight('2028-02-26'), { deliver: false });
+    await db.update(bill).set({ status: 'forgiven', forgivenReason: 'waived' });
+    const lateAgain = saoPaulo('2028-02-29 10:00');
+    await deliverAt(lateAgain);
+    expect((await warningBellsOf('olga'))[0]).toEqual({
+      kind: 'module_data_deletion_week',
+      deletionOn: '2028-03-07',
+      hasOverdueBill: false,
+    });
+    expect(ownerEmails()[1]).not.toContain(OVERDUE);
+    expect(await modulesView(lateAgain)).toMatchObject({
+      toldDeletionOn: '2028-03-07',
+    });
+    expect(await isDueAt(lastMinute('2028-03-06'))).toBe(false);
+    expect(await isDueAt(midnight('2028-03-07'))).toBe(true);
+  });
+
+  it('names the day read by the retry, not the one its first attempt froze', async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    // The first attempt froze its facts and then died before any channel.
+    await db.update(outboxMessage).set({
+      attempts: 1,
+      payload: sql`${outboxMessage.payload} || jsonb_build_object('facts',
+        ${outboxMessage.payload}->'data' || '{"churchName":"Frozen"}'::jsonb)`,
+    });
+
+    await deliverAt(saoPaulo('2028-02-03 10:00'));
+
+    expect(await warningBellsOf('olga')).toMatchObject([
+      { deletionOn: '2028-03-04' },
+    ]);
+  });
+
+  /** First warning queued 31/01/2028 and stuck, then the period made 24 months. */
+  async function madeLongerWhileStuck() {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    await setMonths(24);
+    const drained = await deliverAt(saoPaulo('2028-02-03 10:00'));
+    expect(drained).toMatchObject({ claimed: 2, failed: 0 });
+  }
+
+  it('is not delivered and does not count once a longer period moved the day: both warnings start again', async () => {
+    await madeLongerWhileStuck();
+
+    expect(await bellsAndEmails()).toEqual(NOTHING_TOLD);
+    expect((await marks())?.retentionFirstWarnedAt).toBeNull();
+    // The next run forgets the attempt, though nothing had counted.
+    await runAt(saoPaulo('2028-02-03 11:00'));
+    expect(await marks()).toMatchObject({
+      retentionFrom: null,
+      retentionDeletionOn: null,
+      retentionFirstQueuedAt: null,
+    });
+    await runAt(midnight('2028-02-24'));
+    expect(await warnings()).toEqual([soon('2028-03-02')]);
+    expect(await isDueAt(midnight('2028-03-02'))).toBe(false);
+
+    await walk({ first: '2029-01-31', last: '2029-02-23', due: '2029-03-02' });
+    expect(await modulesView(midnight('2029-01-31'))).toMatchObject({
+      toldDeletionOn: '2029-03-02',
+    });
+  });
+
+  it('a longer period taken back after the marks dropped: warned again, 30 days before the deletion', async () => {
+    await madeLongerWhileStuck();
+    await runAt(saoPaulo('2028-02-03 11:00'));
+    await setMonths(12);
+    await runAt(midnight('2028-02-10'));
+
+    // 30 days from Thursday 10/02/2028 is Saturday 11/03/2028.
+    expect(await warningBellsOf('olga')).toMatchObject([
+      { kind: 'module_data_deletion_soon', deletionOn: '2028-03-11' },
+    ]);
+    expect((await marks())?.retentionFirstWarnedAt).toEqual(
+      toDate({ instant: midnight('2028-02-10') }),
+    );
+    expect(await modulesView(midnight('2028-02-10'))).toMatchObject({
+      toldDeletionOn: '2028-03-11',
+    });
+    await runAt(midnight('2028-03-04'));
+    expect(await isDueAt(lastMinute('2028-03-10'))).toBe(false);
+    expect(await isDueAt(midnight('2028-03-11'))).toBe(true);
+  });
+});
 
 /** Scheduling's 15 tables, each marked retention delete. */
 const SCHEDULING_TABLES = [

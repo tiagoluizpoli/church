@@ -25,6 +25,8 @@ Load for backend, API, database, security, tenancy, or infrastructure work.
   before the deploy still carry the old shape: treat a missing required fact as
   skip-and-log (never invent a value), and cover an old-shape row in the outbox
   integration suite.
+  A kind whose facts can stop being true sets `rereadsFacts`: every attempt
+  then reads them again, and `gone` skips the row (#1913).
 - Enforce Church tenancy with `church_id`. Keep credential-sensitive work on
   the server.
 - Functions, methods, constructors and function types take at most one

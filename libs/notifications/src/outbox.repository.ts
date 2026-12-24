@@ -227,7 +227,8 @@ export interface OutboxRepository<
     input: ClaimPendingOutboxMessagesInput<TTx>,
   ): Promise<TMessage[]>;
 
-  markSent(input: MarkOutboxMessageSentInput<TTx>): Promise<void>;
+  /** False, and nothing written, once this claim no longer holds the row. */
+  markSent(input: MarkOutboxMessageSentInput<TTx>): Promise<boolean>;
 
   markFailed(input: MarkOutboxMessageFailedInput<TTx>): Promise<void>;
 

@@ -59,6 +59,14 @@ export interface NotificationKindDelivery<
    * channel already delivered stays. Absent: always wanted.
    */
   isStillWanted?(input: IsStillWantedInput<TRecipient>): Promise<boolean>;
+  /**
+   * True reads the facts again on every attempt, a prepared email's replay
+   * included, and freezes them anew: a retry then says what is true by then,
+   * or skips a row that is `gone` by then. What a channel already delivered
+   * and an email already prepared stay as they are. Absent: a retry reuses the
+   * facts of the first attempt.
+   */
+  rereadsFacts?: boolean;
   /** The display facts, read at first delivery and frozen on the row. */
   loadFacts(
     input: LoadKindFactsInput<TRecipient, TData>,
@@ -72,6 +80,22 @@ export interface EmailMessageSubject<TEmail extends DeliverableEmail> {
   prepare(): Promise<PreparedMessageEmail<TEmail>>;
 }
 
+export interface SettleGoneEmailInput<TTx> {
+  /** The transaction that settles the row. */
+  tx: TTx;
+}
+
+/** A direct email message nobody needs any more: settled unsent, not a failure. */
+export interface GoneEmailMessage<TTx> {
+  status: 'gone';
+  /**
+   * What takes its place, written in the transaction that settles the row, so
+   * neither happens without the other. Not asked when this claim lost the row
+   * or its email was already delivered.
+   */
+  settle?(input: SettleGoneEmailInput<TTx>): Promise<void>;
+}
+
 export interface LoadEmailMessageInput<TMessage> {
   message: TMessage;
 }
@@ -80,15 +104,16 @@ export interface LoadEmailMessageInput<TMessage> {
 export interface EmailMessageHandler<
   TMessage,
   TEmail extends DeliverableEmail,
+  TTx = unknown,
 > {
   kind: string;
   /**
    * Reads the message's subject before every attempt, a saved email's replay
-   * included; a refusal fails the message for good.
+   * included; a refusal fails the message for good, `gone` settles it unsent.
    */
   load(
     input: LoadEmailMessageInput<TMessage>,
-  ): Promise<EmailMessageSubject<TEmail> | KindRefusal>;
+  ): Promise<EmailMessageSubject<TEmail> | GoneEmailMessage<TTx> | KindRefusal>;
 }
 
 export interface KindLookupInput {
@@ -100,11 +125,12 @@ export interface OutboxKindLookup<
   TRecipient,
   TMessage,
   TEmail extends DeliverableEmail,
+  TTx = unknown,
 > {
   notificationKind(
     input: KindLookupInput,
   ): NotificationKindDelivery<TRecipient> | undefined;
   emailMessageKind(
     input: KindLookupInput,
-  ): EmailMessageHandler<TMessage, TEmail> | undefined;
+  ): EmailMessageHandler<TMessage, TEmail, TTx> | undefined;
 }

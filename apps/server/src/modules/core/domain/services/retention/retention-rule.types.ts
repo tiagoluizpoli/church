@@ -138,6 +138,23 @@ export interface NextActionInput {
   today: CalendarDay;
 }
 
+/** One warning being delivered: whose time off and queue attempt it is of. */
+export interface RetentionWarningDayInput {
+  /** Null when the Church has no record of the Module. */
+  record: ChurchModule | null;
+  warning: RetentionWarning;
+  offSince: Instant;
+  queuedAt: Instant;
+  months: number;
+  timeZone: string;
+  at: Instant;
+}
+
+export interface SameInstantInput {
+  left: Instant | null;
+  right: Instant;
+}
+
 export interface RetentionViewInput {
   /** The Module answers the retention extension point. */
   hasShare: boolean;

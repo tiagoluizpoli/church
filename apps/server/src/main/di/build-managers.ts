@@ -163,6 +163,8 @@ export function buildManagers({
     billRepository,
     graceRepository,
     providerCleanUpRepository,
+    chargeRepository,
+    billNoticeRepository,
     unitOfWork,
   },
   services: {
@@ -443,6 +445,10 @@ export function buildManagers({
     emailPreparer: emailSender,
     webBaseUrl: env.CORS_ORIGIN,
     billingAudienceRepository,
+    platformSettingsRepository,
+    billingStanding,
+    chargeRepository,
+    billNoticeRepository,
   });
   const outboxDrainer =
     overrides.outboxDrainer ??

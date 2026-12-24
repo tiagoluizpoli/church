@@ -6,7 +6,9 @@ import {
   notificationNamedFields,
 } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
+import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
@@ -32,6 +34,7 @@ import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositor
 import { DrizzleOwnershipTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-ownership-transfer.repository';
 import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
 import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { DrizzleVolunteerTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { SchedulingNotificationFacts } from '@/modules/scheduling/application/scheduling-notification-facts';
@@ -39,6 +42,7 @@ import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/d
 import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
+import { buildBillingStanding } from '@/tests/test-support/billing-standing';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 
 export interface MinistryInvitationTestHarnessOptions {
@@ -143,6 +147,12 @@ export function createMinistryInvitationTestHarness({
       authorityManager,
       churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
+      platformSettingsRepository: new DrizzleRuntimeConfigurationRepository({
+        db,
+      }),
+      billingStanding: buildBillingStanding(),
+      chargeRepository: new DrizzleChargeRepository({ db }),
+      billNoticeRepository: new DrizzleBillNoticeRepository({ db }),
       invitationRepository: ministryInvitationRepository,
       churchRepository,
       ministryRepository,

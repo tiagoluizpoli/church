@@ -87,7 +87,7 @@ describe('AsaasClient', () => {
       codes: ['invalid_customer'],
       message: 'Asaas answered 400 to POST /payments (invalid_customer).',
     });
-    expect(JSON.stringify(badRequestReply.body)).toContain('Customer Inválido');
+    expect(JSON.stringify(badRequestReply.body)).toContain('Customer inválido');
   });
 
   it('throws on a wrong key', async () => {

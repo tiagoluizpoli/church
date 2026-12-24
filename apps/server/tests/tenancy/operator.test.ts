@@ -32,6 +32,11 @@ import {
   runOperatorCommand,
 } from '@/scripts/operator';
 import { buildOperatorBilling } from '@/scripts/operator-billing';
+import {
+  PAYMENT_WEBHOOK_EVENTS,
+  PIX_AUTOMATIC_WEBHOOK_EVENTS,
+  registerPaymentWebhook,
+} from '@/scripts/register-payment-webhook';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import {
   AsaasDocsServer,
@@ -1154,6 +1159,23 @@ describe('operator commands', () => {
       expect(server.requests[0]?.body?.events).toEqual(
         expect.arrayContaining(['PAYMENT_RECEIVED', 'PAYMENT_REFUNDED']),
       );
+    });
+
+    it.each([
+      [false, 'leaves out', PAYMENT_WEBHOOK_EVENTS],
+      [
+        true,
+        'adds',
+        [...PAYMENT_WEBHOOK_EVENTS, ...PIX_AUTOMATIC_WEBHOOK_EVENTS],
+      ],
+    ])('with pixAutomaticEnabled %s, %s its events, which Asaas refuses on an account without it', async (pixAutomaticEnabled, _verb, events) => {
+      await registerPaymentWebhook({
+        ...asaas,
+        baseUrl: 'https://church.example',
+        alertEmail: 'operator@church.example',
+        pixAutomaticEnabled,
+      });
+      expect(server.requests[0]?.body?.events).toEqual(events);
     });
 
     it('is refused unless BILLING_PROVIDER=asaas, calling nothing', async () => {

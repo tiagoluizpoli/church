@@ -1,3 +1,4 @@
+import { appConfig } from '@church/app-config';
 import { createDb, type TenancyWriter, user } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { S3ObjectStorage } from '@lunalabs/file-storage';
@@ -337,6 +338,7 @@ export async function runOperatorCommand({
       webhookToken: asaas.webhookToken,
       baseUrl,
       alertEmail,
+      pixAutomaticEnabled: appConfig.billing.pixAutomaticEnabled,
     });
     console.log(
       `Payment webhook ${webhook.id} registered for ${webhook.url} (${webhook.sendType}).`,

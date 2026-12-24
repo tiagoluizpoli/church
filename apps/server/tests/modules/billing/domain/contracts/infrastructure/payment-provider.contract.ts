@@ -53,9 +53,16 @@ export interface PaymentProviderContractSubject {
   ): Promise<ParseWebhookInput>;
 }
 
+/** What a subject may be unable to make happen on the provider's side. */
+export type ContractGap = 'refund' | 'webhook' | 'pix-automatic';
+
 export interface ContractRun {
   name: string;
   subject: PaymentProviderContractSubject;
+  /** The cases that need these are reported as skipped. */
+  cannot?: ContractGap[];
+  /** False reports the whole suite as skipped. */
+  run?: boolean;
 }
 
 const CHURCH = ChurchId.from('c0ffee00-0000-4000-8000-000000000001');
@@ -92,8 +99,16 @@ async function refusalOf({ call }: RefusalInput): Promise<string> {
 export function describePaymentProviderContract({
   name,
   subject,
+  cannot = [],
+  run = true,
 }: ContractRun): void {
-  describe(`payment provider contract: ${name}`, () => {
+  const describeSuite = describe.runIf(run);
+  const describePixAutomatic = describe.skipIf(
+    cannot.includes('pix-automatic'),
+  );
+  const needs = (gap: ContractGap) => it.skipIf(cannot.includes(gap));
+
+  describeSuite(`payment provider contract: ${name}`, () => {
     let provider: PaymentProvider;
     let dueDay: CalendarDay;
 
@@ -189,41 +204,48 @@ export function describePaymentProviderContract({
         expect(again.chargeId).toBe(first.chargeId);
       });
 
-      it('charges a Bill anew once its charge was refunded whole', async () => {
-        const first = await charge();
-        await subject.pay({ chargeId: first.chargeId });
-        await subject.refund({ chargeId: first.chargeId });
+      needs('refund')(
+        'charges a Bill anew once its charge was refunded whole',
+        async () => {
+          const first = await charge();
+          await subject.pay({ chargeId: first.chargeId });
+          await subject.refund({ chargeId: first.chargeId });
 
-        const next = await charge();
+          const next = await charge();
 
-        expect(next.chargeId).not.toBe(first.chargeId);
-        expect(next).toMatchObject({
-          reference: BILL,
-          state: { status: 'payable' },
-        });
-        expect(
-          (await provider.getCharge({ chargeId: first.chargeId }))?.state
-            .status,
-        ).toBe('refunded');
-      });
+          expect(next.chargeId).not.toBe(first.chargeId);
+          expect(next).toMatchObject({
+            reference: BILL,
+            state: { status: 'payable' },
+          });
+          expect(
+            (await provider.getCharge({ chargeId: first.chargeId }))?.state
+              .status,
+          ).toBe('refunded');
+        },
+      );
 
-      it('reads a whole refund as refunded, on the day the money returned or on no day', async () => {
-        const { chargeId } = await charge();
-        await subject.pay({ chargeId });
-        await subject.refund({ chargeId });
+      needs('refund')(
+        'reads a whole refund as refunded, on the day the money returned or on no day',
+        async () => {
+          const { chargeId } = await charge();
+          await subject.pay({ chargeId });
+          await subject.refund({ chargeId });
 
-        const state = (await provider.getCharge({ chargeId }))?.state;
+          const state = (await provider.getCharge({ chargeId }))?.state;
 
-        expect(state).toMatchObject({
-          status: 'refunded',
-          paidOn: subject.today(),
-          refundedCents: provider.minimumChargeCents(),
-          whole: true,
-        });
-        // The port never invents the day: it is the provider's, or null.
-        if (state?.status !== 'refunded') throw new Error('expected refunded');
-        expect([subject.today(), null]).toContain(state.refundedOn);
-      });
+          expect(state).toMatchObject({
+            status: 'refunded',
+            paidOn: subject.today(),
+            refundedCents: provider.minimumChargeCents(),
+            whole: true,
+          });
+          // The port never invents the day: it is the provider's, or null.
+          if (state?.status !== 'refunded')
+            throw new Error('expected refunded');
+          expect([subject.today(), null]).toContain(state.refundedOn);
+        },
+      );
 
       it('refuses an amount below its minimum', async () => {
         const below = provider.minimumChargeCents() - 1;
@@ -273,16 +295,19 @@ export function describePaymentProviderContract({
         expect(await provider.findLiveCharge({ reference: BILL })).toBeNull();
       });
 
-      it('answers null once it was cancelled or refunded whole', async () => {
-        const cancelled = await charge();
-        await provider.cancelCharge({ chargeId: cancelled.chargeId });
-        expect(await provider.findLiveCharge({ reference: BILL })).toBeNull();
+      needs('refund')(
+        'answers null once it was cancelled or refunded whole',
+        async () => {
+          const cancelled = await charge();
+          await provider.cancelCharge({ chargeId: cancelled.chargeId });
+          expect(await provider.findLiveCharge({ reference: BILL })).toBeNull();
 
-        const refunded = await charge();
-        await subject.pay({ chargeId: refunded.chargeId });
-        await subject.refund({ chargeId: refunded.chargeId });
-        expect(await provider.findLiveCharge({ reference: BILL })).toBeNull();
-      });
+          const refunded = await charge();
+          await subject.pay({ chargeId: refunded.chargeId });
+          await subject.refund({ chargeId: refunded.chargeId });
+          expect(await provider.findLiveCharge({ reference: BILL })).toBeNull();
+        },
+      );
     });
 
     describe('cancel a charge', () => {
@@ -356,47 +381,50 @@ export function describePaymentProviderContract({
     });
 
     describe('find changed charges', () => {
-      it('lists every charge changed in the asked states since the day, by cursor', async () => {
-        const refunded = await charge();
-        await subject.pay({ chargeId: refunded.chargeId });
-        await subject.refund({ chargeId: refunded.chargeId });
-        const alsoRefunded = await charge({ reference: OTHER_BILL });
-        await subject.pay({ chargeId: alsoRefunded.chargeId });
-        await subject.refund({ chargeId: alsoRefunded.chargeId });
-        const payable = await charge({
-          reference: 'b111c0de-0000-4000-8000-000000000003',
-        });
+      needs('refund')(
+        'lists every charge changed in the asked states since the day, by cursor',
+        async () => {
+          const refunded = await charge();
+          await subject.pay({ chargeId: refunded.chargeId });
+          await subject.refund({ chargeId: refunded.chargeId });
+          const alsoRefunded = await charge({ reference: OTHER_BILL });
+          await subject.pay({ chargeId: alsoRefunded.chargeId });
+          await subject.refund({ chargeId: alsoRefunded.chargeId });
+          const payable = await charge({
+            reference: 'b111c0de-0000-4000-8000-000000000003',
+          });
 
-        // `changedSince` is a lower bound: older charges may come too, so
-        // only what must be there and what must not are asserted.
-        const listed: ProviderCharge[] = [];
-        let page = await provider.findChangedCharges({
-          statuses: ['refunded'],
-          changedSince: subject.today(),
-          cursor: null,
-          limit: 1,
-        });
-        expect(page.nextCursor).not.toBeNull();
-        listed.push(...page.charges);
-        while (page.nextCursor !== null) {
-          page = await provider.findChangedCharges({
+          // `changedSince` is a lower bound: older charges may come too, so
+          // only what must be there and what must not are asserted.
+          const listed: ProviderCharge[] = [];
+          let page = await provider.findChangedCharges({
             statuses: ['refunded'],
             changedSince: subject.today(),
-            cursor: page.nextCursor,
+            cursor: null,
             limit: 1,
           });
+          expect(page.nextCursor).not.toBeNull();
           listed.push(...page.charges);
-        }
+          while (page.nextCursor !== null) {
+            page = await provider.findChangedCharges({
+              statuses: ['refunded'],
+              changedSince: subject.today(),
+              cursor: page.nextCursor,
+              limit: 1,
+            });
+            listed.push(...page.charges);
+          }
 
-        const listedIds = listed.map(({ chargeId }) => chargeId);
-        expect(listedIds).toEqual(
-          expect.arrayContaining([refunded.chargeId, alsoRefunded.chargeId]),
-        );
-        expect(listedIds).not.toContain(payable.chargeId);
-        expect(
-          listed.filter(({ state }) => state.status !== 'refunded'),
-        ).toEqual([]);
-      });
+          const listedIds = listed.map(({ chargeId }) => chargeId);
+          expect(listedIds).toEqual(
+            expect.arrayContaining([refunded.chargeId, alsoRefunded.chargeId]),
+          );
+          expect(listedIds).not.toContain(payable.chargeId);
+          expect(
+            listed.filter(({ state }) => state.status !== 'refunded'),
+          ).toEqual([]);
+        },
+      );
     });
 
     describe('delete customer', () => {
@@ -466,25 +494,28 @@ export function describePaymentProviderContract({
     });
 
     describe('parse a webhook', () => {
-      it('turns an authentic webhook into a hint naming the charge', async () => {
-        const { chargeId } = await charge();
-        await subject.pay({ chargeId });
-        const webhook = await subject.latestWebhook({ chargeId });
+      needs('webhook')(
+        'turns an authentic webhook into a hint naming the charge',
+        async () => {
+          const { chargeId } = await charge();
+          await subject.pay({ chargeId });
+          const webhook = await subject.latestWebhook({ chargeId });
 
-        const parsed = await provider.parseWebhook(webhook);
-        const again = await provider.parseWebhook(webhook);
+          const parsed = await provider.parseWebhook(webhook);
+          const again = await provider.parseWebhook(webhook);
 
-        expect(parsed).toMatchObject({
-          outcome: 'hint',
-          hint: { target: { kind: 'charge', chargeId } },
-        });
-        // A redelivery carries the same event id.
-        expect(again).toEqual(parsed);
-        if (parsed.outcome !== 'hint') throw new Error('expected a hint');
-        const { eventId, type } = parsed.hint;
-        expect(eventId).not.toBe('');
-        expect(type).not.toBe('');
-      });
+          expect(parsed).toMatchObject({
+            outcome: 'hint',
+            hint: { target: { kind: 'charge', chargeId } },
+          });
+          // A redelivery carries the same event id.
+          expect(again).toEqual(parsed);
+          if (parsed.outcome !== 'hint') throw new Error('expected a hint');
+          const { eventId, type } = parsed.hint;
+          expect(eventId).not.toBe('');
+          expect(type).not.toBe('');
+        },
+      );
 
       it('refuses a webhook the provider never sent', async () => {
         expect(await provider.parseWebhook(subject.forgedWebhook())).toEqual({
@@ -494,7 +525,7 @@ export function describePaymentProviderContract({
       });
     });
 
-    describe('Pix Automático authorization', () => {
+    describePixAutomatic('Pix Automático authorization', () => {
       let owner: string;
 
       beforeEach(async () => {
@@ -636,7 +667,9 @@ export function describePaymentProviderContract({
         );
         expect(
           await refusalOf({
-            call: provider.cancelAuthorization({ authorizationId: UNKNOWN_ID }),
+            call: provider.cancelAuthorization({
+              authorizationId: UNKNOWN_ID,
+            }),
           }),
         ).toBe('unknown-authorization');
       });

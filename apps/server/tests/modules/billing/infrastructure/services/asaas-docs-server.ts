@@ -1,25 +1,24 @@
 import { type CalendarDay, now, today } from '@lunalabs/time';
 import { ASAAS_SANDBOX_URL } from '@/modules/billing/infrastructure/services/asaas-client';
-import {
-  BLANK_CONTACT,
-  customerReply,
-} from '@/tests/modules/billing/infrastructure/services/asaas-replies/customer.reply';
+import { customerReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/customer.reply';
 import { customerDeletedReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/customer-deleted.reply';
 import type { DocReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/doc-reply';
 import {
   badRequestReply,
+  invalidActionReply,
   notFoundReply,
+  removedCustomerReply,
   unauthorizedReply,
 } from '@/tests/modules/billing/infrastructure/services/asaas-replies/errors.reply';
 import { identificationFieldReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/identification-field.reply';
 import { listReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/list.reply';
 import {
-  NOTIFICATION_EVENTS,
+  NOTIFICATIONS,
   notificationReply,
 } from '@/tests/modules/billing/infrastructure/services/asaas-replies/notification.reply';
 import {
   paymentReply,
-  refundExample,
+  refundReply,
 } from '@/tests/modules/billing/infrastructure/services/asaas-replies/payment.reply';
 import { paymentDeletedReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/payment-deleted.reply';
 import { pixAutomaticAuthorizationReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/pix-automatic-authorization.reply';
@@ -71,7 +70,10 @@ interface StoredNotification {
   id: string;
   customer: string;
   event: string;
+  scheduleOffset: number;
   enabled: boolean;
+  /** Whether any channel is on; switching the notice off leaves it as it was. */
+  channelOn: boolean;
 }
 
 interface StoredRefund {
@@ -126,7 +128,7 @@ interface StoredAuthorizationEvent {
 }
 
 export interface AsaasDocsServerOptions {
-  /** Asaas ignores `notificationDisabled` for this event's notice, which stays on. */
+  /** Asaas ignores `notificationDisabled` for this event's notice, which keeps a channel on. */
   noticeLeftOn?: string;
   /** The notice above won't switch off either: every update is ignored. */
   noticeStaysOn?: boolean;
@@ -138,9 +140,9 @@ interface Served {
 }
 
 /**
- * Asaas as its documentation describes it, in memory: every reply is one of
- * the documentation's examples (`asaas-replies/`, each naming its page),
- * filled with the state this server keeps. No network: a request for any
+ * Asaas in memory, behaving as its sandbox did on 2026-12-24 (Pix Automático,
+ * a part refunded and a lost chargeback: as its documentation describes). Every reply is one in
+ * `asaas-replies/`, filled with the state this server keeps. No network: a request for any
  * address but the sandbox's fails the test.
  */
 export class AsaasDocsServer {
@@ -391,22 +393,27 @@ export class AsaasDocsServer {
         return { reply: paymentReply, body: this.paymentBody(payment) };
       }
       if (method === 'DELETE' && !sub) {
-        // Asaas removes a charge only while it waits for payment.
-        if (!PAYABLE.includes(payment.status) || payment.deleted) {
-          return { reply: badRequestReply };
+        // Asaas removes a charge only while it waits for payment, and
+        // answers a second removal as the first.
+        if (!PAYABLE.includes(payment.status)) {
+          return { reply: invalidActionReply };
         }
-        payment.deleted = true;
-        this.emit(payment, 'PAYMENT_DELETED');
+        if (!payment.deleted) {
+          payment.deleted = true;
+          this.emit(payment, 'PAYMENT_DELETED');
+        }
         return {
           reply: paymentDeletedReply,
           body: { ...paymentDeletedReply.body, id: payment.id },
         };
       }
-      if (method === 'GET' && sub === 'pixQrCode')
-        return { reply: pixQrCodeReply };
+      if (method === 'GET' && sub === 'pixQrCode') {
+        const payable = PAYABLE.includes(payment.status) && !payment.deleted;
+        return { reply: payable ? pixQrCodeReply : invalidActionReply };
+      }
       if (method === 'GET' && sub === 'identificationField') {
         // A PIX payment has no boleto, so no line either.
-        if (payment.billingType === 'PIX') return { reply: badRequestReply };
+        if (payment.billingType === 'PIX') return { reply: invalidActionReply };
         return { reply: identificationFieldReply };
       }
     }
@@ -549,12 +556,14 @@ export class AsaasDocsServer {
       deleted: false,
     };
     this.customers.set(customer.id, customer);
-    for (const event of NOTIFICATION_EVENTS) {
+    for (const { event, scheduleOffset } of NOTIFICATIONS) {
       const notice: StoredNotification = {
         id: this.nextId('not_'),
         customer: customer.id,
         event,
-        enabled:
+        scheduleOffset,
+        enabled: true,
+        channelOn:
           !customer.notificationDisabled || event === this.options.noticeLeftOn,
       };
       this.notifications.set(notice.id, notice);
@@ -585,6 +594,7 @@ export class AsaasDocsServer {
     customer: StoredCustomer,
     body: Record<string, unknown>,
   ): Served {
+    if (customer.deleted) return { reply: removedCustomerReply };
     if (typeof body.name === 'string') customer.name = body.name;
     if (typeof body.cpfCnpj === 'string') customer.cpfCnpj = body.cpfCnpj;
     if (typeof body.notificationDisabled === 'boolean') {
@@ -732,7 +742,6 @@ export class AsaasDocsServer {
       reply: customerReply,
       body: {
         ...customerReply.body,
-        ...BLANK_CONTACT,
         id: customer.id,
         name: customer.name,
         cpfCnpj: customer.cpfCnpj,
@@ -749,7 +758,9 @@ export class AsaasDocsServer {
       id: notice.id,
       customer: notice.customer,
       event: notice.event,
+      scheduleOffset: notice.scheduleOffset,
       enabled: notice.enabled,
+      emailEnabledForCustomer: notice.channelOn,
     };
   }
 
@@ -768,6 +779,11 @@ export class AsaasDocsServer {
       deleted: payment.deleted,
       paymentDate: payment.paymentDate,
       clientPaymentDate: payment.paymentDate,
+      // Asaas leaves the field out until then, and for a payment in cash.
+      ...(payment.paymentDate !== null &&
+        payment.status !== 'RECEIVED_IN_CASH' && {
+          confirmedDate: payment.paymentDate,
+        }),
       daysAfterDueDateToRegistrationCancellation:
         payment.daysAfterDueDateToRegistrationCancellation,
       invoiceUrl: `https://sandbox.asaas.com/i/${shortId}`,
@@ -776,11 +792,9 @@ export class AsaasDocsServer {
         payment.refunds.length === 0
           ? null
           : payment.refunds.map((refund) => ({
-              ...refundExample,
-              status: 'DONE',
+              ...refundReply,
               value: refund.value,
               dateCreated: `${refund.day} 10:19:06`,
-              effectiveDate: `${refund.day} 10:19:06`,
             })),
     };
   }
@@ -876,7 +890,8 @@ interface ServeInput {
 }
 
 function respond({ reply, body }: Served): Response {
-  return new Response(JSON.stringify(body ?? reply.body), {
+  const answered = body ?? reply.body;
+  return new Response(answered === null ? '' : JSON.stringify(answered), {
     status: reply.status,
     headers: { 'content-type': 'application/json' },
   });

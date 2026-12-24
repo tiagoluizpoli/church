@@ -3,7 +3,9 @@ import { customerDeletedReply } from './customer-deleted.reply';
 import type { DocReply } from './doc-reply';
 import {
   badRequestReply,
+  invalidActionReply,
   notFoundReply,
+  removedCustomerReply,
   unauthorizedReply,
 } from './errors.reply';
 import { identificationFieldReply } from './identification-field.reply';
@@ -34,6 +36,8 @@ export const DOC_REPLIES: DocReply[] = [
   pixAutomaticInstructionReply,
   pixAutomaticWebhookEventReply,
   badRequestReply,
+  invalidActionReply,
+  removedCustomerReply,
   unauthorizedReply,
   notFoundReply,
 ];

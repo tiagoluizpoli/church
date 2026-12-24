@@ -69,7 +69,8 @@ const platformHttp: AsaasHttp = (request) => fetch(request);
 
 /**
  * Our own typed REST client for Asaas's v3 API, written from its published
- * documentation. Every request carries the `access_token` header and a
+ * documentation and proven on its sandbox (#1795; Pix Automático waits for
+ * #1796). Every request carries the `access_token` header and a
  * User-Agent (https://docs.asaas.com/docs/autenticação-1). A 404 on a read
  * answers null; any other error status throws an `AsaasRequestError`.
  */

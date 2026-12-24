@@ -1,9 +1,9 @@
 import type { DocReply } from './doc-reply';
 
 /**
- * A customer's notification, the same on the list and update pages (200).
- * The list wraps it as every list reply does
- * (https://docs.asaas.com/reference/listagem-e-paginacao).
+ * A notification of a customer made with `notificationDisabled: true`, the
+ * same on the list and update pages (200). Recorded from the sandbox on 2026-12-24: every
+ * channel is off, yet `enabled` stays true until it is switched off.
  */
 export const notificationReply: DocReply = {
   pages: [
@@ -13,30 +13,29 @@ export const notificationReply: DocReply = {
   status: 200,
   body: {
     object: 'notification',
-    id: 'not_wuGp97JeCr7G',
-    customer: 'cus_000005401844',
+    id: 'not_a1b2c3d4e5f6g7h8',
+    customer: 'cus_000000000001',
     enabled: true,
-    emailEnabledForProvider: true,
-    smsEnabledForProvider: true,
-    emailEnabledForCustomer: true,
-    smsEnabledForCustomer: true,
+    emailEnabledForProvider: false,
+    smsEnabledForProvider: false,
+    emailEnabledForCustomer: false,
+    smsEnabledForCustomer: false,
     phoneCallEnabledForCustomer: false,
     whatsappEnabledForCustomer: false,
-    event: 'PAYMENT_CREATED',
-    scheduleOffset: 1,
+    event: 'PAYMENT_RECEIVED',
+    scheduleOffset: 0,
     deleted: false,
   },
 };
 
-/**
- * The events a customer's notifications cover, from the same page's
- * `event` enum.
- */
-export const NOTIFICATION_EVENTS = [
-  'PAYMENT_CREATED',
-  'PAYMENT_UPDATED',
-  'PAYMENT_RECEIVED',
-  'PAYMENT_OVERDUE',
-  'PAYMENT_DUEDATE_WARNING',
-  'SEND_LINHA_DIGITAVEL',
+/** The eight notifications a customer is made with; two events come twice. */
+export const NOTIFICATIONS = [
+  { event: 'PAYMENT_RECEIVED', scheduleOffset: 0 },
+  { event: 'PAYMENT_OVERDUE', scheduleOffset: 0 },
+  { event: 'PAYMENT_DUEDATE_WARNING', scheduleOffset: 10 },
+  { event: 'PAYMENT_DUEDATE_WARNING', scheduleOffset: 0 },
+  { event: 'PAYMENT_CREATED', scheduleOffset: 0 },
+  { event: 'PAYMENT_UPDATED', scheduleOffset: 0 },
+  { event: 'SEND_LINHA_DIGITAVEL', scheduleOffset: 0 },
+  { event: 'PAYMENT_OVERDUE', scheduleOffset: 7 },
 ];

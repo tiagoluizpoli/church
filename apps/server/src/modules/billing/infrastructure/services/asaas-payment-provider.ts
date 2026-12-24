@@ -70,17 +70,18 @@ import type {
 import { PaymentProviderError } from '@/modules/billing/domain/errors/payment-provider-error';
 
 /**
- * PROVISIONAL (open decision N1): the smallest charge Asaas takes. Asaas
- * doesn't document it; R$ 5,00 is the figure the fake also answers. Ticket 11
- * (#1795) measures it on the sandbox.
+ * The smallest charge Asaas takes, for Pix, boleto and card alike (N1).
+ * Asaas doesn't document it: measured on the sandbox on 2026-12-24, R$ 5,00
+ * is taken and R$ 4,99 refused.
  */
 export const ASAAS_MINIMUM_CHARGE_CENTS = 500;
 
 /**
- * PROVISIONAL (open decision Q10): the boleto's validity after the due day,
+ * The boleto's validity after the due day,
  * `daysAfterDueDateToRegistrationCancellation`
- * (https://docs.asaas.com/reference/criar-nova-cobranca), set to the Pix QR's
- * 12 months. Asaas doesn't document its maximum; ticket 11 (#1795) measures it.
+ * (https://docs.asaas.com/reference/criar-nova-cobranca). Measured on the
+ * sandbox on 2026-12-24, Asaas takes up to 3650 days; ours stops with the Pix
+ * QR code, which lasts 12 months after the due day (#1551, section 6).
  */
 export const ASAAS_BOLETO_VALIDITY_DAYS = 365;
 

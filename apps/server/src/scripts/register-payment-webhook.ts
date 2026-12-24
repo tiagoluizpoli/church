@@ -9,9 +9,8 @@ export const PAYMENT_WEBHOOK_PATH = '/webhooks/payments/asaas';
 
 /**
  * The payment events Billing reads a charge again for
- * (https://docs.asaas.com/docs/webhook-para-cobrancas), and Pix Automático's,
- * read again by authorization or charge. The webhook is a hint only: every
- * one is applied by reading the charge or the authorization again.
+ * (https://docs.asaas.com/docs/webhook-para-cobrancas). The webhook is a hint
+ * only: every one is applied by reading the charge again.
  */
 export const PAYMENT_WEBHOOK_EVENTS = [
   'PAYMENT_CONFIRMED',
@@ -25,8 +24,15 @@ export const PAYMENT_WEBHOOK_EVENTS = [
   'PAYMENT_CHARGEBACK_DISPUTE',
   'PAYMENT_AWAITING_CHARGEBACK_REVERSAL',
   'PAYMENT_CREDIT_CARD_CAPTURE_REFUSED',
-  // Pix Automático (https://docs.asaas.com/docs/eventos-para-pix-autom%C3%A1tico):
-  // an authorization read again, or its charge's instruction.
+];
+
+/**
+ * Pix Automático's (https://docs.asaas.com/docs/eventos-para-pix-autom%C3%A1tico):
+ * an authorization read again, or its charge's instruction. Asaas refuses the
+ * whole webhook when it names one and the account has no Pix Automático
+ * (sandbox, 2026-12-24), so they are asked for only once it is enabled.
+ */
+export const PIX_AUTOMATIC_WEBHOOK_EVENTS = [
   'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_ACTIVATED',
   'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_CANCELLED',
   'PIX_AUTOMATIC_RECURRING_AUTHORIZATION_EXPIRED',
@@ -44,6 +50,8 @@ export interface RegisterPaymentWebhookInput {
   baseUrl: string;
   /** Where Asaas writes when deliveries fail: the Platform Operator's. */
   alertEmail: string;
+  /** `billing.pixAutomaticEnabled`: turning it on needs the webhook registered again. */
+  pixAutomaticEnabled: boolean;
 }
 
 /**
@@ -57,6 +65,7 @@ export async function registerPaymentWebhook({
   webhookToken,
   baseUrl,
   alertEmail,
+  pixAutomaticEnabled,
 }: RegisterPaymentWebhookInput): Promise<AsaasWebhook> {
   const base = new URL(baseUrl);
   if (base.protocol !== 'https:' || base.pathname !== '/' || base.search) {
@@ -73,7 +82,9 @@ export async function registerPaymentWebhook({
     apiVersion: 3,
     authToken: webhookToken,
     sendType: 'NON_SEQUENTIALLY',
-    events: PAYMENT_WEBHOOK_EVENTS,
+    events: pixAutomaticEnabled
+      ? [...PAYMENT_WEBHOOK_EVENTS, ...PIX_AUTOMATIC_WEBHOOK_EVENTS]
+      : PAYMENT_WEBHOOK_EVENTS,
   };
   return await client.createWebhook({ body });
 }

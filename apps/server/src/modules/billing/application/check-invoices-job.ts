@@ -45,10 +45,14 @@ export class CheckInvoicesJob implements TimedJob {
       limitMs: this.runLimitMs,
       logError: this.logError,
     });
-    await this.invoiceFollower.followOpen({ run, side: 'before' });
-    await this.invoiceFollower.checkListed({ run });
-    await this.reportLate({ run });
-    reportInvoiceRun({ run, errorReporter: this.errorReporter });
+    try {
+      await this.invoiceFollower.followOpen({ run, side: 'before' });
+      await this.invoiceFollower.checkListed({ run });
+      await this.reportLate({ run });
+    } finally {
+      // A refusal is written once and found by no later run.
+      reportInvoiceRun({ run, errorReporter: this.errorReporter });
+    }
     if (run.failures.length > 0) throw run.failures[0];
   }
 

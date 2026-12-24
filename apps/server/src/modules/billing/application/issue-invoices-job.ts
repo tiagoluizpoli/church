@@ -50,11 +50,15 @@ export class IssueInvoicesJob implements TimedJob {
       limitMs: this.runLimitMs,
       logError: this.logError,
     });
-    await this.invoiceSender.addDue({ run });
-    await this.invoiceSender.sendWaiting({ run });
-    await this.invoiceFollower.followOpen({ run, side: 'since' });
-    await this.reportValidOnUnpaidBills();
-    reportInvoiceRun({ run, errorReporter: this.errorReporter });
+    try {
+      await this.invoiceSender.addDue({ run });
+      await this.invoiceSender.sendWaiting({ run });
+      await this.invoiceFollower.followOpen({ run, side: 'since' });
+      await this.reportValidOnUnpaidBills();
+    } finally {
+      // A refusal is written once and found by no later run.
+      reportInvoiceRun({ run, errorReporter: this.errorReporter });
+    }
     this.checkSettings({ run });
     if (run.failures.length > 0) throw run.failures[0];
   }

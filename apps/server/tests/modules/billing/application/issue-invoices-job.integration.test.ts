@@ -1,7 +1,8 @@
 import { bill, serviceInvoice } from '@church/db';
 import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { InvoiceProviderError } from '@/modules/billing/domain/errors/invoice-provider-error';
+import { DrizzleServiceInvoiceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-service-invoice.repository';
 import { testDb as db } from '@/tests/integration/repositories/setup';
 import { saoPaulo } from '@/tests/test-support/bills';
 import { insertBill } from '@/tests/test-support/invoice-bills';
@@ -382,6 +383,27 @@ describe('a refusal and a failure', () => {
     expect(await atProvider()).toEqual([]);
   });
 
+  it('still reports a refusal when a later step fails', async () => {
+    const billId = await paidBill();
+    steerable.steer('issue', () =>
+      Promise.reject(
+        new InvoiceProviderError({
+          refusal: 'invalid-request',
+          message: 'refused',
+        }),
+      ),
+    );
+    vi.spyOn(
+      DrizzleServiceInvoiceRepository.prototype,
+      'listOpen',
+    ).mockRejectedValueOnce(new Error('connection lost'));
+    await expect(issueAt('2027-03-05 12:10')).rejects.toThrow(
+      'connection lost',
+    );
+    expect(await states()).toEqual(['refused']);
+    expect(reports()).toEqual([{ kind: 'refused', named: [billId] }]);
+  });
+
   it('refuses nothing while the provider is unreachable, then sends it once', async () => {
     await paidBill();
     steerable.steer('list', connectionLost);
@@ -667,6 +689,55 @@ describe('when an invoice is replaced', () => {
       .where(eq(serviceInvoice.id, rowId));
     await insertRow({ billId, createdAt: '2027-03-05 14:00' });
   }
+
+  /** A second live one of the row's reference, listed only after the first died. */
+  async function secondOf(rowId: string, wallClock: string) {
+    at(wallClock);
+    const { invoiceId } = await fake.issue({
+      ...issueInputFor(rowId),
+      issueOn: '2027-03-05' as never,
+    });
+    await fake.authorise({ invoiceId });
+    return invoiceId;
+  }
+
+  /** The row holds the second one, clean, and two more runs leave both alone. */
+  async function expectTakenOver(rowId: string, second: string) {
+    steerable.reset();
+    await issueAt('2027-03-05 14:10');
+    await issueAt('2027-03-05 14:20');
+    await issueAt('2027-03-05 14:30');
+    expect(steerable.inputsOf('issue')).toEqual([]);
+    expect(steerable.inputsOf('cancel')).toEqual([]);
+    expect(await rows()).toMatchObject([
+      {
+        id: rowId,
+        state: 'authorised',
+        providerInvoiceId: second,
+        sentAt: date('2027-03-05 14:10'),
+        cancelRequestedAt: null,
+        cancelDeniedAt: null,
+      },
+    ]);
+    expect(await atProvider()).toHaveLength(2);
+  }
+
+  it('makes none when its own was refused and another of its reference is live', async () => {
+    await refusedThenAsked();
+    const rowId = (await rows())[0]?.id ?? '';
+    await expectTakenOver(rowId, await secondOf(rowId, '2027-03-05 14:05'));
+  });
+
+  it('makes none when its own was cancelled as asked and another of its reference is live', async () => {
+    const { billId, invoiceId, rowId } = await authorisedBill();
+    await requestCancel(rowId, '2027-03-05 13:00');
+    await issueAt('2027-03-05 13:10');
+    await fake.finishCancellation({ invoiceId });
+    await issueAt('2027-03-05 13:20');
+    expect(await states()).toEqual(['cancelled']);
+    await insertRow({ billId, createdAt: '2027-03-05 14:00' });
+    await expectTakenOver(rowId, await secondOf(rowId, '2027-03-05 14:05'));
+  });
 
   it('makes none when one is cancelled while the Bill stays paid', async () => {
     const { invoiceId, rowId } = await authorisedBill();

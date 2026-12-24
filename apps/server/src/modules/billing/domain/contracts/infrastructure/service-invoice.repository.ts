@@ -120,7 +120,10 @@ export interface ServiceInvoiceRepository {
   removeWaiting(input: WaitingInvoiceInput): Promise<boolean>;
   /** Marks refused a `waiting` row that is still this try's. */
   refuseWaiting(input: WaitingInvoiceInput): Promise<boolean>;
-  /** Writes a provider's answer, unless the row holds a later one. */
+  /**
+   * Writes a provider's answer, unless the row holds a later one. A row that
+   * moves to another invoice may be reported as valid on an unpaid Bill again.
+   */
   saveState(input: SaveInvoiceStateInput): Promise<boolean>;
   /** `sent`, or `authorised` with a cancellation in progress; longest unread first. */
   listOpen(input: ListOpenInvoicesInput): Promise<StoredServiceInvoice[]>;

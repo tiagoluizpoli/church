@@ -20,6 +20,8 @@ export interface InvoiceAnswerWriterDependencies {
 
 export interface WriteInvoiceAnswerInput {
   row: InvoiceOfBill;
+  /** The invoice the row holds, when the same read shows it beside another. */
+  own?: ProviderInvoice;
   invoice: ProviderInvoice;
   /** When the call began. */
   readAt: Instant;
@@ -41,7 +43,7 @@ export interface WrittenInvoiceAnswer {
 export interface IInvoiceAnswerWriter {
   /**
    * Null when it changed nothing: the row is gone, it holds a later answer or
-   * another invoice, or its Bill has another live row.
+   * another invoice it can't leave, or its Bill has another live row.
    */
   write(input: WriteInvoiceAnswerInput): Promise<WrittenInvoiceAnswer | null>;
   writeLocked(

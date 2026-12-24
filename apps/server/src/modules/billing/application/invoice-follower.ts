@@ -4,11 +4,16 @@ import type {
   FollowOpenInvoicesInput,
   IInvoiceFollower,
   InvoiceFollowerDependencies,
+  InvoicesOfOursInput,
+  ListedInvoice,
   ListedInvoicesInput,
   WriteListedInvoicesInput,
 } from '../domain/contracts/application/invoice-follower';
 import type { InvoiceRunInput } from '../domain/contracts/application/invoice-sender';
+import type { ProviderInvoice } from '../domain/contracts/infrastructure/invoice-provider';
+import type { StoredServiceInvoice } from '../domain/contracts/infrastructure/service-invoice.repository';
 import {
+  adoptedInvoiceOf,
   isLiveAtProvider,
   isNewAnswer,
 } from '../domain/services/invoice/invoice-answer';
@@ -70,31 +75,51 @@ export class InvoiceFollower implements IInvoiceFollower {
           return id === undefined ? [] : [{ id, invoice }];
         });
         // Read after the list: a row written meanwhile is known.
-        const ids = ours.map(({ id }) => id);
-        const rows = await repository.findMany({ provider, ids });
-        const rowOf = new Map(rows.map((row) => [row.id, row]));
-        const listed = ours.map(({ id, invoice }) => ({
-          invoice,
-          row: rowOf.get(id),
-        }));
-        await this.writeListed({ listed, readAt, run });
+        await this.writeListed({
+          listed: await this.withRows({ ours }),
+          readAt,
+          run,
+        });
+        // Read again: a row may just have taken over another invoice.
+        const listed = await this.withRows({ ours });
         await this.noteUnexpected({ listed, run });
       },
     });
   }
 
-  /** What the list says that our rows don't. */
+  private async withRows({
+    ours,
+  }: InvoicesOfOursInput): Promise<ListedInvoice[]> {
+    const rows = await this.serviceInvoiceRepository.findMany({
+      provider: this.invoiceProvider.provider,
+      ids: ours.map(({ id }) => id),
+    });
+    const rowOf = new Map(rows.map((row) => [row.id, row]));
+    return ours.map(({ id, invoice }) => ({ invoice, row: rowOf.get(id) }));
+  }
+
+  /** What the list says that our rows don't, by one invoice for each row. */
   private async writeListed({
     listed,
     readAt,
     run,
   }: WriteListedInvoicesInput): Promise<void> {
+    const invoicesOf = new Map<StoredServiceInvoice, ProviderInvoice[]>();
+    for (const { row, invoice } of listed) {
+      if (!row) continue;
+      invoicesOf.set(row, [...(invoicesOf.get(row) ?? []), invoice]);
+    }
     await run.each({
-      rows: listed,
-      nameOf: ({ row }) => `bill=${row?.billId} invoice=${row?.id}`,
-      handle: async ({ row, invoice }) => {
-        if (!row || !isNewAnswer({ row, invoice, readAt })) return;
-        await this.answerWriter.write({ row, invoice, readAt, run });
+      rows: [...invoicesOf],
+      nameOf: ([{ id, billId }]) => `bill=${billId} invoice=${id}`,
+      handle: async ([row, invoices]) => {
+        const ownId = row.providerInvoiceId;
+        const invoice = adoptedInvoiceOf({ invoices, ownId });
+        if (!invoice) return;
+        const own = invoices.find(({ invoiceId }) => invoiceId === ownId);
+        const answer = { row, own, invoice, readAt };
+        if (!isNewAnswer(answer)) return;
+        await this.answerWriter.write({ ...answer, run });
       },
     });
   }
@@ -127,7 +152,7 @@ export class InvoiceFollower implements IInvoiceFollower {
       if (liveIds.size > 1) run.twoLiveBillIds.add(billId);
     }
     for (const { row, invoice } of listed) {
-      // Our row holds another one, no longer live: nobody follows this one.
+      // Our row holds a dead one and couldn't move: nobody follows this one.
       const isUnheld =
         row?.providerInvoiceId && row.providerInvoiceId !== invoice.invoiceId;
       if (!isUnheld || !isLiveAtProvider(invoice)) continue;

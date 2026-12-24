@@ -35,17 +35,34 @@ export function isLiveRow({ state }: Pick<InvoiceRowState, 'state'>): boolean {
  * The row after a provider's answer, or null when it changes nothing: one read
  * earlier than the answer the row holds, or one about another invoice.
  *
+ * One reference can have two invoices: a row whose own is refused or cancelled
+ * moves to a live other, and starts clean, since what was asked or noted of
+ * its own (a cancellation, a denial) was never asked of that one.
+ *
  * A cancellation counts from when it was requested; one nobody here asked for
  * counts from when we first saw it, and so does a new one after a denial.
  */
 export function rowAfterAnswer({
   row,
+  own,
   invoice,
   readAt,
 }: RowAfterAnswerInput): InvoiceRowState | null {
   const { invoiceId, customerId, state } = invoice;
   const { stateReadAt, providerInvoiceId, sentAt } = row;
-  if (providerInvoiceId && providerInvoiceId !== invoiceId) return null;
+  if (providerInvoiceId && providerInvoiceId !== invoiceId) {
+    const current =
+      (own && rowAfterAnswer({ row, invoice: own, readAt })) ?? row;
+    if (isLiveRow(current) || !isLiveAtProvider(invoice)) return null;
+    const clean = {
+      ...row,
+      providerInvoiceId: null,
+      sentAt: null,
+      cancelRequestedAt: null,
+      cancelDeniedAt: null,
+    };
+    return rowAfterAnswer({ row: clean, invoice, readAt });
+  }
   if (
     stateReadAt &&
     compareInstants({ left: readAt, right: stateReadAt }) < 0
@@ -79,8 +96,9 @@ export function rowAfterAnswer({
 }
 
 /** Whether an answer says more than when it was read. */
-export function isNewAnswer({ row, invoice, readAt }: RowAfterAnswerInput) {
-  const next = rowAfterAnswer({ row, invoice, readAt });
+export function isNewAnswer(answer: RowAfterAnswerInput) {
+  const { row } = answer;
+  const next = rowAfterAnswer(answer);
   if (!next) return false;
   return (
     next.state !== row.state ||
@@ -90,9 +108,15 @@ export function isNewAnswer({ row, invoice, readAt }: RowAfterAnswerInput) {
   );
 }
 
-/** One reference found twice: always the same one, the oldest live, else the oldest. */
+/**
+ * One reference found twice: always the same one. The row's own while live,
+ * else the oldest live, else the row's own, else the oldest.
+ */
 export function adoptedInvoiceOf({
   invoices,
+  ownId,
 }: AdoptedInvoiceInput): ProviderInvoice | undefined {
-  return invoices.find(isLiveAtProvider) ?? invoices[0];
+  const own = invoices.find(({ invoiceId }) => invoiceId === ownId);
+  if (own && isLiveAtProvider(own)) return own;
+  return invoices.find(isLiveAtProvider) ?? own ?? invoices[0];
 }

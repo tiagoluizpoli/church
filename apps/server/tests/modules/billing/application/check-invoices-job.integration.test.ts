@@ -1,5 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import type { ProviderInvoiceState } from '@/modules/billing/domain/contracts/infrastructure/invoice-provider';
+import { DrizzleServiceInvoiceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-service-invoice.repository';
 import { saoPaulo } from '@/tests/test-support/bills';
 import { invoicesHarness } from '@/tests/test-support/invoice-jobs';
 import { storeInvoiceSettings } from '@/tests/test-support/invoice-settings';
@@ -9,6 +10,7 @@ const {
   fake,
   steerable,
   reporter,
+  at,
   issueAt,
   checkAt,
   paidBill,
@@ -143,6 +145,38 @@ describe('billing.check-invoices, on invoices we sent', () => {
     expect(reports()).toEqual([]);
   });
 
+  it('takes the live one of two listed for a row whose answers were lost', async () => {
+    const billId = await paidBill();
+    const rowId = await insertRow({
+      billId,
+      origin: 'job',
+      createdAt: '2027-03-05 11:00',
+      over: { triedAt: date('2027-03-05 11:20') },
+    });
+    at('2027-03-05 11:05');
+    await madeAtProvider(`church-nfse-${rowId}`, 'refused');
+    at('2027-03-05 11:20');
+    const live = await madeAtProvider(`church-nfse-${rowId}`, 'authorised');
+    await checkAt('2027-03-05 12:10');
+    expect(await rows()).toMatchObject([
+      { state: 'authorised', providerInvoiceId: live },
+    ]);
+    expect(reports()).toEqual([]);
+  });
+
+  it('still reports a refusal when a later step fails', async () => {
+    const { billId, invoiceId } = await sentBill();
+    await fake.refuse({ invoiceId });
+    vi.spyOn(
+      DrizzleServiceInvoiceRepository.prototype,
+      'listLate',
+    ).mockRejectedValueOnce(new Error('connection lost'));
+    await expect(checkAt('2027-03-05 20:00')).rejects.toThrow(
+      'connection lost',
+    );
+    expect(reports()).toEqual([{ kind: 'refused', named: [billId] }]);
+  });
+
   it('reports one refused that it learns of, once', async () => {
     const { billId, invoiceId } = await sentBill();
     await fake.refuse({ invoiceId });
@@ -217,15 +251,47 @@ describe('what billing.check-invoices reports', () => {
     expect(reports()).toHaveLength(1);
   });
 
-  it('names the second of one reference as unknown once ours is cancelled', async () => {
+  it('takes over the second of one reference once ours is cancelled, and names nothing', async () => {
     const { rowId, invoiceId } = await authorisedBill();
-    await madeAtProvider(`church-nfse-${rowId}`);
+    const second = await madeAtProvider(`church-nfse-${rowId}`);
     await fake.finishCancellation({ invoiceId });
     await checkAt('2027-03-05 13:00');
-    expect(await states()).toEqual(['cancelled']);
-    expect(reports()).toEqual([
+    expect(await rows()).toMatchObject([
+      { state: 'sent', providerInvoiceId: second, cancelRequestedAt: null },
+    ]);
+    expect(reports()).toEqual([]);
+  });
+
+  it('names the second as unknown while a waiting replacement keeps our row from it', async () => {
+    const { billId, rowId, invoiceId } = await sentBill();
+    await fake.refuse({ invoiceId });
+    await issueAt('2027-03-05 12:20');
+    await insertRow({ billId, createdAt: '2027-03-05 12:30' });
+    await madeAtProvider(`church-nfse-${rowId}`);
+    await checkAt('2027-03-05 13:00');
+    expect(await states()).toEqual(['refused', 'waiting']);
+    expect(reports().slice(1)).toEqual([
       { kind: 'unknown', named: [`church-nfse-${rowId}`] },
     ]);
+  });
+
+  it('reports one taken over on a Bill already reported unpaid, once', async () => {
+    const { billId, rowId, invoiceId } = await authorisedBill();
+    await refund(billId, '2027-03-05 12:30');
+    await issueAt('2027-03-05 12:40');
+    const valid = { kind: 'valid-on-unpaid-bill', named: [billId] };
+    expect(reports()).toEqual([valid]);
+
+    const second = await madeAtProvider(`church-nfse-${rowId}`, 'authorised');
+    await fake.finishCancellation({ invoiceId });
+    await checkAt('2027-03-05 13:00');
+    expect(await rows()).toMatchObject([
+      { state: 'authorised', providerInvoiceId: second },
+    ]);
+    await issueAt('2027-03-05 13:10');
+    await issueAt('2027-03-05 13:20');
+    expect(reports()).toEqual([valid, valid]);
+    expect(steerable.inputsOf('cancel')).toEqual([]);
   });
 
   it('names a Bill whose replaced invoice turns out valid', async () => {

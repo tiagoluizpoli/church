@@ -115,6 +115,69 @@ describe('what an answer makes of our row', () => {
   });
 });
 
+describe('a row whose own invoice is dead, on another of its reference', () => {
+  const CANCELLED: InvoiceRowState = {
+    ...SENT,
+    state: 'cancelled',
+    cancelRequestedAt: NOON,
+  };
+  const REFUSED: InvoiceRowState = { ...SENT, state: 'refused' };
+
+  it.each([
+    ['refused', 'issuing', REFUSED, 'sent'],
+    ['refused', 'authorised', REFUSED, 'authorised'],
+    ['cancelled', 'issuing', CANCELLED, 'sent'],
+    ['cancelled', 'authorised', CANCELLED, 'authorised'],
+  ] as const)('%s, starts clean on one %s', (_name, state, row, ours) => {
+    expect(
+      rowAfterAnswer({ row, invoice: invoice(state, 'inv-2'), readAt: ONE }),
+    ).toEqual({
+      state: ours,
+      sentAt: ONE,
+      stateReadAt: ONE,
+      providerInvoiceId: 'inv-2',
+      providerCustomerId: 'cus-1',
+      cancelRequestedAt: null,
+      cancelDeniedAt: null,
+    });
+  });
+
+  it.each([
+    'refused',
+    'cancelled',
+  ] as const)('stays when the other is %s', (state) => {
+    for (const row of [REFUSED, CANCELLED]) {
+      expect(
+        rowAfterAnswer({ row, invoice: invoice(state, 'inv-2'), readAt: ONE }),
+      ).toBeNull();
+    }
+  });
+
+  it('stays on an answer read earlier than the one it holds', () => {
+    expect(
+      rowAfterAnswer({
+        row: { ...REFUSED, stateReadAt: ONE },
+        invoice: invoice('authorised', 'inv-2'),
+        readAt: NOON,
+      }),
+    ).toBeNull();
+  });
+
+  it.each([
+    ['refused', 'inv-2'],
+    ['cancelled', 'inv-2'],
+    ['authorised', undefined],
+  ] as const)('that the same read shows its own %s, holds %s', (own, holds) => {
+    const after = rowAfterAnswer({
+      row: AUTHORISED,
+      own: invoice(own),
+      invoice: invoice('authorised', 'inv-2'),
+      readAt: ONE,
+    });
+    expect(after?.providerInvoiceId).toBe(holds);
+  });
+});
+
 describe('which of the invoices found by one reference is adopted', () => {
   it.each([
     ['the oldest', ['issuing', 'issuing'], 'inv-0'],
@@ -125,6 +188,19 @@ describe('which of the invoices found by one reference is adopted', () => {
       invoice(state, `inv-${index}`),
     );
     expect(adoptedInvoiceOf({ invoices })?.invoiceId).toBe(expected);
+  });
+
+  it.each([
+    ['its own while live', ['issuing', 'issuing'], 'inv-1'],
+    ['the live one when its own is dead', ['issuing', 'refused'], 'inv-0'],
+    ['its own when all are dead', ['cancelled', 'refused'], 'inv-1'],
+  ] as const)('for a row that holds the second, %s', (_name, states, expected) => {
+    const invoices = states.map((state, index) =>
+      invoice(state, `inv-${index}`),
+    );
+    expect(adoptedInvoiceOf({ invoices, ownId: 'inv-1' })?.invoiceId).toBe(
+      expected,
+    );
   });
 
   it('is none when nothing is found', () => {

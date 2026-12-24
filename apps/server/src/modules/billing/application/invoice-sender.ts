@@ -250,12 +250,18 @@ export class InvoiceSender implements IInvoiceSender {
     return false;
   }
 
-  /** As its provider has it now; a try with no answer is found by its reference. */
+  /**
+   * As its provider has it now. One reference can have two invoices, so when
+   * the one the row holds isn't live, or it holds none, all are looked at.
+   */
   private async readOlder({
     row: { id, providerInvoiceId },
   }: OlderInvoiceInput): Promise<ProviderInvoice | null> {
     if (providerInvoiceId) {
-      return this.invoiceProvider.read({ invoiceId: providerInvoiceId });
+      const own = await this.invoiceProvider.read({
+        invoiceId: providerInvoiceId,
+      });
+      if (own && isLiveAtProvider(own)) return own;
     }
     const invoices = await this.invoiceProvider.list({
       by: 'reference',

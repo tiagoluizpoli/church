@@ -29,6 +29,11 @@ export interface FollowOpenInvoicesInput
   extends InvoiceRunInput,
     Pick<ListOpenInvoicesInput, 'side'> {}
 
+/** Those the provider lists with our prefix, by the row id they name. */
+export interface InvoicesOfOursInput {
+  ours: { id: string; invoice: ProviderInvoice }[];
+}
+
 /** One the provider lists with our prefix, and the row its reference names. */
 export interface ListedInvoice {
   invoice: ProviderInvoice;

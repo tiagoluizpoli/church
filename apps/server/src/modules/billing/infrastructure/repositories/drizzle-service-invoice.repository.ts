@@ -311,6 +311,11 @@ export class DrizzleServiceInvoiceRepository
         cancelRequestedAt:
           cancelRequestedAt && toDate({ instant: cancelRequestedAt }),
         cancelDeniedAt: cancelDeniedAt && toDate({ instant: cancelDeniedAt }),
+        // Read here, not from `next`: the report is noted under no lock.
+        unpaidReportedAt: sql`case
+          when ${serviceInvoice.providerInvoiceId} <> ${providerInvoiceId} then null
+          else ${serviceInvoice.unpaidReportedAt}
+        end`,
       })
       .where(
         and(

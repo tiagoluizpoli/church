@@ -46,6 +46,7 @@ export class InvoiceAnswerWriter implements IInvoiceAnswerWriter {
 
   async writeLocked({
     row: { id, billId },
+    own,
     invoice,
     readAt,
     tx,
@@ -53,7 +54,7 @@ export class InvoiceAnswerWriter implements IInvoiceAnswerWriter {
     const rows = await this.serviceInvoiceRepository.listOfBill({ billId, tx });
     const before = rows.find((row) => row.id === id);
     if (!before) return null;
-    const after = rowAfterAnswer({ row: before, invoice, readAt });
+    const after = rowAfterAnswer({ row: before, own, invoice, readAt });
     if (!after) return null;
     const hasOtherLive = rows.some((row) => row.id !== id && isLiveRow(row));
     // One live row per Bill: the sender or the daily check settles which.

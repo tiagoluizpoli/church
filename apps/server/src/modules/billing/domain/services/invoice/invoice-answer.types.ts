@@ -23,6 +23,8 @@ export interface InvoiceRowState {
 
 export interface RowAfterAnswerInput {
   row: InvoiceRowState;
+  /** The invoice the row holds, when the same read shows it beside another. */
+  own?: ProviderInvoice;
   invoice: ProviderInvoice;
   /** When the call began. */
   readAt: Instant;
@@ -31,4 +33,6 @@ export interface RowAfterAnswerInput {
 export interface AdoptedInvoiceInput {
   /** Oldest first, as the provider lists them. */
   invoices: ProviderInvoice[];
+  /** The one the row holds, if any. */
+  ownId?: string | null;
 }

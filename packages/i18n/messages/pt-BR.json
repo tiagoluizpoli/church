@@ -142,6 +142,8 @@
   "error_module_turn_off_not_pending": "Este módulo não está mais esperando para ser desligado.",
   "error_module_turn_off_automatic": "Este desligamento é automático e não pode ser cancelado aqui. Fale com o Responsável pela igreja.",
   "error_module_turn_off_automatic_billing": "Este desligamento é automático porque há uma fatura em atraso. Ele é cancelado quando a fatura for paga.",
+  "error_module_turn_off_held": "Este desligamento não pode ser cancelado agora. Fale com o Responsável pela igreja.",
+  "error_module_turn_off_held_billing": "Este desligamento não pode ser cancelado enquanto houver uma fatura em atraso. Depois do pagamento, cancele-o aqui se quiser manter o módulo ligado.",
   "error_module_price_missing": "Este módulo ainda não tem preço.",
   "error_terms_not_accepted": "O Responsável precisa aceitar os Termos de uso antes de ligar um módulo pago.",
   "error_active_church_selection_required": "Escolha uma Igreja ativa para continuar.",

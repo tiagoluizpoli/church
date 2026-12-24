@@ -129,6 +129,8 @@ let standingFails: boolean;
 let profile: GetBillingProfile200;
 /** A closed Pagar agora dialog finds the Bill paid. */
 let paidOnRead: boolean;
+/** Every read of a payment fails from now on. */
+let paymentFails: boolean;
 
 const standing = (): GetBillingStanding200 => ({
   overdueBills: state === 'paid' ? [] : bills,
@@ -148,6 +150,7 @@ beforeEach(() => {
   standingFails = false;
   profile = PROFILE;
   paidOnRead = false;
+  paymentFails = false;
   mswServer.use(
     http.get(`${API}/active-church/status`, () =>
       HttpResponse.json(
@@ -215,6 +218,12 @@ beforeEach(() => {
         return HttpResponse.json(
           { error: 'BILL_NOT_PAYABLE', message: 'Esta fatura já foi paga.' },
           { status: 409 },
+        );
+      }
+      if (paymentFails) {
+        return HttpResponse.json(
+          { error: 'INTERNAL', message: 'do servidor' },
+          { status: 500 },
         );
       }
       if (paidOnRead) state = 'paid';
@@ -604,6 +613,22 @@ describe('the Pagar agora window', () => {
     // Its button is gone: focus goes to the page's heading.
     const heading = screen.getByRole('heading', { level: 1, hidden: true });
     await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('drops the codes when the Bill is no longer overdue and its payment cannot be read (#1918)', async () => {
+    bills = [october()];
+    openCorePage();
+    await userEvent.click(
+      within(await banner()).getByRole('button', { name: m.billing_pay_now() }),
+    );
+    await screen.findByText('PIX');
+    paymentFails = true;
+    bills = [];
+    await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
+
+    const alert = await screen.findByTestId('pay-now-error');
+    expect(within(alert).getByRole('button')).toBeVisible();
+    expect(screen.queryByText('PIX')).toBeNull();
   });
 
   it("keeps its Bill when opened from Faturamento's alert", async () => {

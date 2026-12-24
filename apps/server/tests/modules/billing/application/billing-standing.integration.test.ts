@@ -18,12 +18,14 @@ import { buildBillChurch, saoPaulo } from '@/tests/test-support/bills';
 import {
   insertDueBill,
   insertGraceTimeline,
+  insertLastNoticeBell,
 } from '@/tests/test-support/overdue-bills';
 import { countStatementsOf } from '@/tests/test-support/statement-count';
 
 const GRACE_PERIOD_CODE = 'billing_grace_period_days';
 const CHURCH = 'c7777777-1552-4777-8777-777777777777';
 const OTHER = 'c8888888-1552-4888-8888-888888888888';
+const OWNER = 'overdue-owner';
 const standing = buildBillingStanding();
 const logged: string[] = [];
 const logError = (message: string) => logged.push(message);
@@ -288,7 +290,23 @@ describe('getBillingStanding', () => {
     expect(logged).toHaveLength(1);
   });
 
-  it('keeps the Lock day the last notice named once it was sent', async () => {
+  it.each([
+    {
+      what: 'keeps the Lock day the last notice was queued with, once it arrived',
+      arrivedLockOn: '2027-01-26',
+      expected: { lastNoticeOn: '2027-01-23', lockOn: '2027-01-26' },
+    },
+    {
+      what: 'shows the day the bell names when it arrived a day late (#1918)',
+      arrivedLockOn: '2027-01-27',
+      expected: { lastNoticeOn: '2027-01-24', lockOn: '2027-01-27' },
+    },
+    {
+      what: 'moves the Lock day on while the last notice is still queued (#1918)',
+      arrivedLockOn: null,
+      expected: { lastNoticeOn: '2027-01-24', lockOn: '2027-01-27' },
+    },
+  ])('$what', async ({ arrivedLockOn, expected }) => {
     const billId = await januaryBill();
     await insertGraceTimeline({
       billId,
@@ -296,13 +314,18 @@ describe('getBillingStanding', () => {
       lastNoticeSentAt: parseInstant({ value: '2027-01-23T12:00:00.000Z' }),
       namedLockOn: '2027-01-26',
     });
+    if (arrivedLockOn) {
+      await insertLastNoticeBell({
+        billId,
+        churchId: CHURCH,
+        userId: OWNER,
+        lockOn: arrivedLockOn,
+      });
+    }
     at('2027-01-24 10:00');
 
     expect((await standingNow()).overdueBills).toEqual([
-      expect.objectContaining({
-        lastNoticeOn: '2027-01-23',
-        lockOn: '2027-01-26',
-      }),
+      expect.objectContaining(expected),
     ]);
   });
 

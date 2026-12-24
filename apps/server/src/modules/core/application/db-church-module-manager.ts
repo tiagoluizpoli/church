@@ -42,6 +42,7 @@ import { clearModulesChange } from '../domain/services/modules/modules-change-cl
 import type { ModulesChangeClearance } from '../domain/services/modules/modules-change-clearance.types';
 import {
   isDue,
+  isHeldByLock,
   isIdle,
   planRun,
   turningOffOf,
@@ -240,16 +241,20 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       const stored = await this.churchModuleRepository.list({ churchId, tx });
       const state = stored.find((row) => row.module === module);
       if (!state?.turningOff) return { kind: 'not-pending' };
+      const at = now();
       // Refused before the clearance: a refused cancel issues no Bill.
-      if (state.turningOff.kind === 'automatic') {
+      const isAutomatic = state.turningOff.kind === 'automatic';
+      if (isAutomatic || isHeldByLock({ state, at })) {
         const maySeeBilling = await this.billing.maySeeBilling({
           churchId,
           actorId,
           tx,
         });
-        return { kind: 'automatic', maySeeBilling };
+        return {
+          kind: isAutomatic ? 'automatic' : 'held-by-lock',
+          maySeeBilling,
+        };
       }
-      const at = now();
       const cleared = await this.clearBeforeChange({ churchId, at, tx });
       if (cleared.kind === 'refused') {
         return { kind: 'bill-not-issued', reason: cleared.reason };

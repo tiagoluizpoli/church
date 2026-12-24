@@ -90,6 +90,7 @@ export function OverduePayFlow({
   return (
     <PayNowDialog
       bill={{ id: billId, month, dueOn, totalCentavos: amountCentavos }}
+      noLongerOverdue={isNoLongerOverdue}
       onClose={close}
     />
   );

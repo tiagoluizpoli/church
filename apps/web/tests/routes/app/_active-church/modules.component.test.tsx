@@ -800,6 +800,27 @@ describe('an unsaved change', () => {
   });
 });
 
+describe('a cancel refused until an overdue Bill is paid (#1918)', () => {
+  it('shows the server’s sentence, with the turn-off still waiting', async () => {
+    const message = m.error_module_turn_off_held_billing();
+    stored.turningOff = WAITING;
+    mswServer.use(
+      http.delete(`${MODULES}/scheduling/turn-off`, () =>
+        HttpResponse.json(
+          { error: 'MODULE_TURN_OFF_AUTOMATIC', message },
+          { status: 409 },
+        ),
+      ),
+    );
+    open();
+    await screen.findByText('Desligando');
+    await userEvent.click(button('Cancelar desligamento'));
+
+    expect((await screen.findByRole('alert')).textContent).toBe(message);
+    expect(screen.getByText('Desligando')).toBeVisible();
+  });
+});
+
 describe('confirming', () => {
   it("turns off at once, and the person's own pages follow with no reload", async () => {
     queryClient.setQueryData(CHURCH_OPTIONS_KEY, { churches: [] });

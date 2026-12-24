@@ -5,12 +5,15 @@ import {
   churchModule,
   debtReminder,
   graceTimeline,
+  member,
+  notification,
   outboxMessage,
 } from '@church/db';
 import {
   calendarDayBounds,
   fromDate,
   fromDateColumn,
+  parseCalendarDay,
   toDate,
   toDateColumn,
   today,
@@ -21,6 +24,7 @@ import {
   eq,
   exists,
   gt,
+  inArray,
   isNotNull,
   lt,
   notExists,
@@ -81,6 +85,27 @@ export class DrizzleGraceRepository implements GraceRepository {
           eq(churchModule.isOn, true),
         ),
       );
+    // By its members, for the inbox index, which starts with the person.
+    const churchMembers = client
+      .select({ userId: member.userId })
+      .from(member)
+      .where(eq(member.organizationId, bill.churchId));
+    const namedLockDay = sql`to_char(${graceTimeline.namedLockOn}, 'YYYY-MM-DD')`;
+    // A bell never names an earlier day than the notice was queued with, and
+    // an earlier timeline's named one before this timeline's.
+    const arrivedLockDay = client
+      .select({ lockOn: sql`max(${notification.data}->>'lockOn')` })
+      .from(notification)
+      .where(
+        and(
+          inArray(notification.userId, churchMembers),
+          eq(notification.churchId, bill.churchId),
+          eq(notification.kind, 'bill_overdue'),
+          sql`${notification.data}->>'billId' = ${bill.id}::text`,
+          sql`${notification.data}->>'stage' = 'last'`,
+          sql`${notification.data}->>'lockOn' >= ${namedLockDay}`,
+        ),
+      );
     const rows = await client
       .select({
         billId: bill.id,
@@ -96,6 +121,12 @@ export class DrizzleGraceRepository implements GraceRepository {
         reminderSentAt: graceTimeline.reminderSentAt,
         lastNoticeSentAt: graceTimeline.lastNoticeSentAt,
         namedLockOn: graceTimeline.namedLockOn,
+        // Once the Lock was asked, its day stays, whoever deleted their bell.
+        arrivedLockOn: sql<string | null>`case
+          when ${graceTimeline.namedLockOn} is null then null
+          when ${graceTimeline.lockAskedAt} is null then (${arrivedLockDay})
+          else coalesce((${arrivedLockDay}), ${namedLockDay})
+        end`,
         lockAskedAt: graceTimeline.lockAskedAt,
         timeZone: church.timezone,
         hasPaidModuleOn: exists(paidModulesOn).mapWith(Boolean),
@@ -144,6 +175,10 @@ export class DrizzleGraceRepository implements GraceRepository {
                 fromDate({ date: row.lastNoticeSentAt }),
               namedLockOn:
                 row.namedLockOn && fromDateColumn({ date: row.namedLockOn }),
+              arrivedLockOn:
+                row.arrivedLockOn === null
+                  ? null
+                  : parseCalendarDay({ value: row.arrivedLockOn }),
               lockAskedAt:
                 row.lockAskedAt && fromDate({ date: row.lockAskedAt }),
             }

@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import {
   accessGrant,
   bill,
@@ -9,7 +10,7 @@ import {
 } from '@church/db';
 import { m } from '@church/i18n/messages';
 import { parseCalendarDay } from '@lunalabs/time';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BILL_MONTH_TAG,
@@ -24,6 +25,7 @@ import {
   buildVigil,
   dateAt,
   FINANCE,
+  isWaitingLastNotice,
   LOCK_BELLS,
   lockedSince,
   lockHarness,
@@ -51,6 +53,7 @@ import { operatorBilling } from '@/tests/test-support/operator-billing';
 import {
   chargesOf,
   hintsStored,
+  PAYER_PROFILE,
   saveBillingProfile,
 } from '@/tests/test-support/payments';
 import { buildPrice, LAUNCHED_AT } from '@/tests/test-support/price-table';
@@ -67,6 +70,7 @@ const {
   app,
   at,
   tick,
+  tickUndelivered,
   buildPaying,
   billIdOf,
   deliver,
@@ -81,7 +85,7 @@ const SECOND_CHURCH = 'c5555555-1809-4555-8555-555555555555';
 const SECOND_SLUG = 'charges-b';
 
 const day = (value: string) => parseCalendarDay({ value });
-const { change, turn } = moduleCalls(app);
+const { change, turn, cancel } = moduleCalls(app);
 
 /** The emails a drain delivers of one kind; the fake sender keeps earlier tests' too. */
 async function emailTexts(kind: string) {
@@ -745,6 +749,200 @@ describe('a locked Church paying on the 1st with the price missing (spec #1552)'
           amountCentavos: 8968,
         },
       ],
+    });
+  });
+});
+
+describe('the Lock waits for its last notice to arrive (#1918)', () => {
+  const BEFORE_LAST = NOTICE_DAYS.slice(0, 2);
+  const lockWords = (date: string) =>
+    m.notification_bill_overdue_lock_on({ date });
+
+  const standingDates = async () => {
+    const answer = await app().call({
+      as: OWNER,
+      church: CHURCH,
+      method: 'GET',
+      path: '/billing/standing',
+    });
+    return answer
+      .json()
+      .overdueBills.map(
+        ({ lastNoticeOn, lockOn }: Record<string, string>) =>
+          `${lastNoticeOn} → ${lockOn}`,
+      );
+  };
+
+  const lastBells = () =>
+    db
+      .select({ userId: notification.userId, data: notification.data })
+      .from(notification)
+      // list-order: by the person each bell went to
+      .where(
+        and(
+          eq(notification.kind, 'bill_overdue'),
+          sql`${notification.data}->>'stage' = 'last'`,
+        ),
+      )
+      .orderBy(notification.userId);
+
+  /** Queued Fri 22/01 09:00, naming Mon 25/01, with the outbox standing still. */
+  async function queuedOnly() {
+    const { billId } = await chargedJanuary();
+    await ticks(...BEFORE_LAST);
+    await tickUndelivered('2027-01-22 09:00');
+    return { billId };
+  }
+
+  /** The query of the operator's runbook, as written there. */
+  async function runbookBills() {
+    const runbook = readFileSync(
+      new URL('../../../../docs/operations/grace-period.md', import.meta.url),
+      'utf8',
+    );
+    const query = runbook.split('```sql\n').at(-1)?.split('```')[0];
+    if (!query?.includes('SELECT')) throw new Error('No query in the runbook');
+    const { rows } = await db.execute(sql.raw(query));
+    return rows.map(({ bill_id }) => bill_id);
+  }
+
+  it('arrived only Tue 26/01, after the day it was queued with: every copy, the banner and the ruler name Fri 29/01, and the Lock comes then', async () => {
+    const { billId } = await queuedOnly();
+    await tickUndelivered('2027-01-25 00:00');
+    await tickUndelivered('2027-01-26 09:00');
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    expect(await lockAskedOf(billId)).toEqual([null]);
+    // The billing email's provider answers a day later than the bells.
+    await db
+      .update(outboxMessage)
+      .set({ scheduledFor: dateAt('2027-01-27 09:00') })
+      .where(
+        and(
+          isWaitingLastNotice,
+          eq(outboxMessage.kind, 'billing.transactional'),
+        ),
+      );
+
+    at('2027-01-26 10:00');
+    const memberTexts = await emailTexts('billing.bill-overdue');
+
+    const bells = await lastBells();
+    expect(bells.map(({ userId }) => userId).toSorted()).toEqual(
+      [OWNER, FINANCE].toSorted(),
+    );
+    for (const { data } of bells) expect(data.lockOn).toBe('2027-01-29');
+    const lastTexts = memberTexts.filter((text) =>
+      text.includes(m.notification_bill_overdue_pix_counts()),
+    );
+    expect(lastTexts).toHaveLength(2);
+    for (const text of lastTexts) {
+      expect(text).toContain(lockWords('29/01/2027'));
+    }
+    expect(await standingDates()).toEqual(['2027-01-26 → 2027-01-29']);
+
+    at('2027-01-27 10:00');
+    const before = app().emailSender.delivered.length;
+    await app().root.outboxDrainer.drainOnce({ limit: 100 });
+    const [billingEmail] = app().emailSender.delivered.slice(before);
+    expect(billingEmail?.payload.to).toBe(PAYER_PROFILE.email);
+    expect(billingEmail?.request.text).toContain(lockWords('29/01/2027'));
+
+    await tick('2027-01-28 23:59');
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    await tick('2027-01-29 00:00');
+    expect(await schedulingState()).toEqual(lockedSince('2027-01-29 00:00'));
+    expect(await standingDates()).toEqual(['2027-01-26 → 2027-01-29']);
+  });
+
+  it('one copy arrived on its day and Finance’s failed for good: the Lock comes on the named day', async () => {
+    const { billId } = await queuedOnly();
+    await db
+      .update(outboxMessage)
+      .set({ status: 'failed' })
+      .where(
+        and(
+          isWaitingLastNotice,
+          sql`${outboxMessage.payload}->'to'->>'userId' = ${FINANCE}`,
+        ),
+      );
+    await app().root.outboxDrainer.drainOnce({ limit: 100 });
+    expect((await lastBells()).map(({ userId }) => userId)).toEqual([OWNER]);
+    expect(await runbookBills()).not.toContain(billId);
+
+    await tick('2027-01-24 23:59');
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    await tick('2027-01-25 00:00');
+    expect(await schedulingState()).toEqual(lockedSince('2027-01-25 00:00'));
+  });
+
+  it('none arrived: nobody is locked, and the runbook’s query lists the Bill', async () => {
+    const { billId } = await queuedOnly();
+    await db
+      .update(outboxMessage)
+      .set({ status: 'failed' })
+      .where(isWaitingLastNotice);
+
+    await ticks('2027-01-25 00:00', '2027-01-26 09:00', '2027-01-31 09:00');
+
+    expect(await lastBells()).toEqual([]);
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    expect(await lockAskedOf(billId)).toEqual([null]);
+    expect(await standingDates()).toEqual(['2027-01-31 → 2027-02-03']);
+    expect(await runbookBills()).toEqual([billId]);
+  });
+});
+
+describe('a turn-off due at the month’s end, cancelled while the Module is locked (#1918)', () => {
+  /** Locked Mon 25/01, off asked for 01/02, and the vigil holds it past midnight. */
+  async function lockedPastMidnight() {
+    const charged = await chargedJanuary();
+    await buildVigil();
+    at('2027-01-20 10:00');
+    const asked = await turn({ as: OWNER, church: CHURCH, isOn: false });
+    expect(asked.statusCode).toBe(200);
+    return charged;
+  }
+
+  it('is refused at 00:30 on 01/02, with no month left unbilled: off at 01:30, after the vigil', async () => {
+    await lockedPastMidnight();
+    await ticks(...NOTICE_DAYS, '2027-01-25 00:00', '2027-02-01 00:00');
+    at('2027-02-01 00:30');
+
+    for (const { as, message } of [
+      { as: OWNER, message: m.error_module_turn_off_held_billing() },
+      { as: ADMIN, message: m.error_module_turn_off_held() },
+    ]) {
+      const refused = await cancel({ as, church: CHURCH });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json()).toMatchObject({
+        error: 'MODULE_TURN_OFF_AUTOMATIC',
+        message,
+      });
+    }
+    expect((await schedulingState()).offRequestedAt).not.toBeNull();
+    await tick('2027-02-01 01:30');
+    expect(await schedulingState()).toEqual(OFF);
+  });
+
+  it('is cancelled before the 1st, locked or not, and again on the 1st once the Bill is paid', async () => {
+    const { chargeId } = await lockedPastMidnight();
+    await ticks(...NOTICE_DAYS, '2027-01-25 00:00');
+    at('2027-01-26 10:00');
+    expect((await cancel({ as: OWNER, church: CHURCH })).statusCode).toBe(204);
+    const again = await turn({ as: OWNER, church: CHURCH, isOn: false });
+    expect(again.statusCode).toBe(200);
+    await tick('2027-02-01 00:00');
+    const paid = await fake.confirm({ chargeId, paidOn: day('2027-01-31') });
+    await learn('2027-02-01 00:20', paid.eventId);
+    at('2027-02-01 00:30');
+
+    expect((await cancel({ as: OWNER, church: CHURCH })).statusCode).toBe(204);
+
+    expect(await schedulingState()).toEqual(UNLOCKED_ON);
+    // March's Bill then charges February in full, as #1551 decided.
+    await tick('2027-03-01 00:00');
+    expect(await billFor(CHURCH, day('2027-03-01'))).toMatchObject({
+      totalCentavos: 19800,
     });
   });
 });

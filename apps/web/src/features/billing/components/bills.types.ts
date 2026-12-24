@@ -30,6 +30,8 @@ export interface PayNowButtonProps {
 
 export interface PayNowDialogProps {
   bill: Pick<ChurchBill, 'id' | 'month' | 'dueOn' | 'totalCentavos'>;
+  /** Paid, most likely: codes that can't be read again are not shown. */
+  noLongerOverdue?: boolean;
   onClose: () => void;
 }
 

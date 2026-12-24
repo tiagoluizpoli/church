@@ -4,7 +4,12 @@ import {
   type CalendarDayComparisonInput,
   compareCalendarDays,
 } from '@lunalabs/time';
-import type { GraceDates, GraceDatesInput } from './grace-dates.types';
+import type {
+  ArrivedLastNoticeInput,
+  GraceDates,
+  GraceDatesInput,
+  SentGraceNotices,
+} from './grace-dates.types';
 import { overdueFromOf } from './overdue';
 
 /** The last notice goes at least this many days before the Lock (O2). */
@@ -15,6 +20,32 @@ export const REMINDER_DAYS = 7;
 
 function laterOf({ left, right }: CalendarDayComparisonInput): CalendarDay {
   return compareCalendarDays({ left, right }) > 0 ? left : right;
+}
+
+/**
+ * The last notice as the dates count it (#1918): only once a bell of it was
+ * stored. One still queued counts as going today at the earliest, so its Lock
+ * is never due. One that arrived late named 3 days after that day.
+ */
+export function arrivedLastNoticeOf({
+  queuedOn,
+  namedLockOn,
+  arrivedLockOn,
+}: ArrivedLastNoticeInput): SentGraceNotices {
+  if (!namedLockOn || !arrivedLockOn) {
+    return { lastNoticeOn: null, namedLockOn };
+  }
+  const isLate =
+    compareCalendarDays({ left: arrivedLockOn, right: namedLockOn }) > 0;
+  return {
+    lastNoticeOn: isLate
+      ? addCalendarDays({
+          day: arrivedLockOn,
+          days: -LAST_NOTICE_DAYS_BEFORE_LOCK,
+        })
+      : queuedOn,
+    namedLockOn: arrivedLockOn,
+  };
 }
 
 /**

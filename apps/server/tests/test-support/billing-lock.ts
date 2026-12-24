@@ -1,7 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { outboxMessage, runtimeConfiguration } from '@church/db';
 import { millisecondsBetween, toDate } from '@lunalabs/time';
-import { eq } from 'drizzle-orm';
+import { and, eq, sql } from 'drizzle-orm';
 import { beforeEach, expect } from 'vitest';
 import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { RETENTION_SHARES } from '@/main/di/retention-shares';
@@ -221,6 +221,12 @@ export const REQUESTED_OFF_BELLS = [
   `module_turned_off manager → ${ADMIN}`,
 ].toSorted();
 
+/** The last notices still queued: the Lock waits for one of their bells (#1918). */
+export const isWaitingLastNotice = and(
+  eq(outboxMessage.status, 'pending'),
+  sql`coalesce(${outboxMessage.payload}->'data', ${outboxMessage.payload})->>'stage' = 'last'`,
+);
+
 /** Volunteer Scheduling's Lock and turn-off facts, as Core keeps them. */
 export async function schedulingState() {
   const row = await stateOf(CHURCH);
@@ -305,14 +311,29 @@ export const buildVigil = () =>
 /**
  * The charges harness for the Lock suites, with a Grace Period of 15 and the
  * steps every Lock case starts from. Call it at a test file's top level.
+ * `tick` also delivers a last notice it queued, as the running server does;
+ * `tickUndelivered` is an outbox that stands still.
  */
 export function lockHarness() {
   const harness = chargesHarness();
-  const { app, at, tick, deliver, buildPaying, billIdOf, steerable } = harness;
+  const { app, at, deliver, buildPaying, billIdOf, steerable } = harness;
+  const tickUndelivered = harness.tick;
 
   beforeEach(async () => {
     await setGracePeriod(15);
   });
+
+  /** Runs every job of the server once, then the outbox when a last notice waits. */
+  async function tick(wallClock: string) {
+    await tickUndelivered(wallClock);
+    // list-order: an existence test, whose one row is never ordered
+    const [waiting] = await db
+      .select({ id: outboxMessage.id })
+      .from(outboxMessage)
+      .where(isWaitingLastNotice)
+      .limit(1);
+    if (waiting) await app().root.outboxDrainer.drainOnce({ limit: 100 });
+  }
 
   /** Runs every job of the server once at each wall clock, in order. */
   async function ticks(...wallClocks: string[]) {
@@ -365,6 +386,8 @@ export function lockHarness() {
 
   return {
     ...harness,
+    tick,
+    tickUndelivered,
     ticks,
     learn,
     withFinance,

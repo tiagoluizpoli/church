@@ -1,4 +1,10 @@
-import { compareCalendarDays, firstOfMonth, now, today } from '@lunalabs/time';
+import {
+  compareCalendarDays,
+  firstOfMonth,
+  type Instant,
+  now,
+  today,
+} from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
 import type {
   ApplyGraceJobDependencies,
@@ -7,12 +13,17 @@ import type {
   BillOutcome,
   ChurchRunInput,
   RemindOfDebtInput,
+  SentDaysOfInput,
   SentGraceInstants,
 } from '../domain/contracts/application/apply-grace-job';
 import type { GraceNotice } from '../domain/contracts/application/bill-money-notices';
 import type { LogError } from '../domain/contracts/application/charge-failure-line';
-import { graceDatesOf } from '../domain/services/grace/grace-dates';
+import {
+  arrivedLastNoticeOf,
+  graceDatesOf,
+} from '../domain/services/grace/grace-dates';
 import { dueGraceStageOf } from '../domain/services/grace/grace-notice';
+import type { SentGraceDays } from '../domain/services/grace/grace-notice.types';
 import {
   MAX_GRACE_PERIOD_DAYS,
   MIN_GRACE_PERIOD_DAYS,
@@ -36,15 +47,29 @@ const NOTHING_SENT: SentGraceInstants = {
   lastNoticeSentAt: null,
 };
 
+/** The Church's day each notice of a timeline went out. */
+function sentDaysOf({
+  sent: { firstNoticeSentAt, reminderSentAt, lastNoticeSentAt },
+  timeZone,
+}: SentDaysOfInput): SentGraceDays {
+  const dayOf = (instant: Instant | null) =>
+    instant && today({ instant, timeZone });
+  return {
+    firstNoticeOn: dayOf(firstNoticeSentAt),
+    reminderOn: dayOf(reminderSentAt),
+    lastNoticeOn: dayOf(lastNoticeSentAt),
+  };
+}
+
 /**
  * The Grace Period timeline (spec #1552, section 6): tells the Owner and
  * Finance, and the billing email, of an overdue Bill on its notice days, and
  * a Church with nothing to lock of its debt on the 1st. Each Church runs in
  * one transaction under its lock, so two runs never send one notice twice,
- * and each notice commits with its timeline record. Once the Lock date has
- * come, it asks Core to lock the Church, once per timeline, recorded in the
- * same transaction. A Church that fails keeps its notices for the next run,
- * and the run then fails with the first error.
+ * and each notice commits with its timeline record. Once the Lock date its
+ * arrived last notice names has come, it asks Core to lock the Church, once
+ * per timeline, recorded in the same transaction. A Church that fails keeps
+ * its notices for the next run, and the run then fails with the first error.
  */
 export class ApplyGraceJob implements TimedJob {
   readonly name = 'billing.apply-grace';
@@ -164,34 +189,36 @@ export class ApplyGraceJob implements TimedJob {
     // A row written for an earlier start, before a reopen, sent nothing on this one.
     const current =
       bill.timeline?.startsOn === start.startsOn ? bill.timeline : null;
-    const { firstNoticeSentAt, reminderSentAt, lastNoticeSentAt } =
-      current ?? NOTHING_SENT;
-    const sent = {
-      firstNoticeOn:
-        firstNoticeSentAt && today({ instant: firstNoticeSentAt, timeZone }),
-      reminderOn:
-        reminderSentAt && today({ instant: reminderSentAt, timeZone }),
-      lastNoticeOn:
-        lastNoticeSentAt && today({ instant: lastNoticeSentAt, timeZone }),
-    };
+    const earlier = current ? null : bill.timeline;
+    if (
+      earlier &&
+      Object.values(sentDaysOf({ sent: earlier, timeZone })).includes(
+        churchToday,
+      )
+    ) {
+      // Reopened on the day of a notice: its own goes tomorrow (#1918).
+      return { overdue: true, noticedToday: true };
+    }
+    const sent = sentDaysOf({ sent: current ?? NOTHING_SENT, timeZone });
     const dates = graceDatesOf({
       start,
       graceDays,
       today: churchToday,
-      sent: {
-        lastNoticeOn: sent.lastNoticeOn,
+      sent: arrivedLastNoticeOf({
+        queuedOn: sent.lastNoticeOn,
         namedLockOn: current?.namedLockOn ?? null,
-      },
+        arrivedLockOn: current?.arrivedLockOn ?? null,
+      }),
     });
     const noticedToday = Object.values(sent).includes(churchToday);
     const stage = dueGraceStageOf({ dates, today: churchToday, sent });
     const { billId, hasPayer } = bill;
     const record = { billId, startsOn: start.startsOn, at, tx };
     if (!stage) {
-      // O2: only a timeline whose last notice went out, never on that day.
+      // O2: only a timeline whose last notice arrived, never on that day.
       const lockDue =
         current !== null &&
-        current.lastNoticeSentAt !== null &&
+        current.arrivedLockOn !== null &&
         current.lockAskedAt === null &&
         !noticedToday &&
         !nothingToLock &&

@@ -61,6 +61,13 @@ import {
   formatInstantOf,
 } from '@/shared/utils/church-time';
 import type { SwitchableModule } from '@/shared/utils/module-state.types';
+import {
+  requestErrorCode,
+  requestErrorMessage,
+} from '@/shared/utils/request-error-message';
+
+/** The server says why, in words for who asked (#1918). */
+const TURN_OFF_NOT_CANCELLABLE = 'MODULE_TURN_OFF_AUTOMATIC';
 
 /** Each Module's own words; one the app doesn't know yet has no row. */
 const MODULE_TEXTS = {
@@ -500,7 +507,10 @@ function ModuleRow({
         ) : null}
         {cancel.isError && turningOff ? (
           <p role="alert" className="text-destructive text-sm">
-            {m.church_modules_cancel_failed()}
+            {requestErrorCode({ error: cancel.error }) ===
+            TURN_OFF_NOT_CANCELLABLE
+              ? requestErrorMessage(cancel.error)
+              : m.church_modules_cancel_failed()}
           </p>
         ) : null}
       </div>

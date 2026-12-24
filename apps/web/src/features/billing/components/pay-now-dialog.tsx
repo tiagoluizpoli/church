@@ -26,7 +26,11 @@ import {
  * on the provider's page. A button the provider gives nothing for isn't shown,
  * nor the boleto part of a Pix Automático charge, which is Pix only.
  */
-export function PayNowDialog({ bill, onClose }: PayNowDialogProps) {
+export function PayNowDialog({
+  bill,
+  noLongerOverdue = false,
+  onClose,
+}: PayNowDialogProps) {
   const queryClient = useQueryClient();
   const { churchTimezone: timeZone } = useTimezone();
   const payment = useBillPayment({ billId: bill.id });
@@ -34,7 +38,9 @@ export function PayNowDialog({ bill, onClose }: PayNowDialogProps) {
   const notPayable =
     payment.isError &&
     requestErrorCode({ error: payment.error }) === 'BILL_NOT_PAYABLE';
-  const data = notPayable ? undefined : payment.data;
+  // On any other failed read the codes stay (#1790), unless the Bill left the overdue ones (#1918).
+  const codesAreOld = notPayable || (noLongerOverdue && payment.isError);
+  const data = codesAreOld ? undefined : payment.data;
   const close = () => {
     void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
     void queryClient.invalidateQueries({ queryKey: BILLS_KEY });

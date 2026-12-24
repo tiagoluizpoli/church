@@ -126,6 +126,8 @@ export type CancelModuleTurnOffOutcome =
   | { kind: 'not-pending' }
   /** Billing's turn-off: never cancelled here; the words depend on the caller. */
   | { kind: 'automatic'; maySeeBilling: boolean }
+  /** A person's turn-off, due while the Module is locked: only the payment lets it be cancelled. */
+  | { kind: 'held-by-lock'; maySeeBilling: boolean }
   /** This month's Bill couldn't be issued first: the turn-off still waits. */
   | { kind: 'bill-not-issued'; reason: ModulesChangeRefusalReason }
   | { kind: 'applied' };

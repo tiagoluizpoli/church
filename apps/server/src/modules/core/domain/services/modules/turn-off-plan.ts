@@ -2,6 +2,7 @@ import { compareInstants } from '@lunalabs/time';
 import type { ChurchModule } from '../../entities/church-module';
 import type {
   IsDueInput,
+  IsHeldByLockInput,
   MayApplyInput,
   PlanRunInput,
   RunPlan,
@@ -22,6 +23,25 @@ export function turningOffOf({
 /** Due once `from` has come. */
 export function isDue({ from, at }: IsDueInput): boolean {
   return compareInstants({ left: from, right: at }) <= 0;
+}
+
+/**
+ * A turn-off for the month's end that is due while its Module is locked, or
+ * its Lock waits (#1918): the month's Bill has already left the Module out and
+ * nothing would bill it later, so a person's cancel waits for the payment. One
+ * asked inside a Trial applies from its request, and stays free to cancel.
+ */
+export function isHeldByLock({
+  state: { turningOff, lockedSince, lockWaiting },
+  at,
+}: IsHeldByLockInput): boolean {
+  if (!turningOff || (lockedSince === null && lockWaiting === null)) {
+    return false;
+  }
+  const { requestedAt, appliesNotBefore } = turningOff;
+  const isForMonthEnd =
+    compareInstants({ left: appliesNotBefore, right: requestedAt }) > 0;
+  return isForMonthEnd && isDue({ from: appliesNotBefore, at });
 }
 
 /** A due change applies once no time block runs, or at its latest time. */

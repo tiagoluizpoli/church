@@ -10,7 +10,10 @@ import type {
   OverdueBillViewInput,
 } from '../domain/contracts/application/billing-standing';
 import type { GraceRepository } from '../domain/contracts/infrastructure/grace.repository';
-import { graceDatesOf } from '../domain/services/grace/grace-dates';
+import {
+  arrivedLastNoticeOf,
+  graceDatesOf,
+} from '../domain/services/grace/grace-dates';
 import {
   MAX_GRACE_PERIOD_DAYS,
   MIN_GRACE_PERIOD_DAYS,
@@ -101,10 +104,11 @@ export class BillingStanding implements IBillingStanding {
     const current =
       bill.timeline?.startsOn === start.startsOn ? bill.timeline : null;
     const lastNoticeAt = current?.lastNoticeSentAt ?? null;
-    const sent = {
-      lastNoticeOn: lastNoticeAt && today({ instant: lastNoticeAt, timeZone }),
+    const sent = arrivedLastNoticeOf({
+      queuedOn: lastNoticeAt && today({ instant: lastNoticeAt, timeZone }),
       namedLockOn: current?.namedLockOn ?? null,
-    };
+      arrivedLockOn: current?.arrivedLockOn ?? null,
+    });
     return {
       billId: bill.billId,
       month: bill.month,

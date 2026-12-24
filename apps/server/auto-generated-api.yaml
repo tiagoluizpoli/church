@@ -12877,10 +12877,13 @@ paths:
         is refused as not pending, and it never turns a Module on. An automatic
         turn-off is never cancelled here: it is refused as
         `MODULE_TURN_OFF_AUTOMATIC`, and only a caller who may see the Church's
-        billing is told why. A Module that doesn't exist or is always on is
-        refused as not switchable. When this month's Bill can't be issued first,
-        for a price missing on its 1st, it is refused as `BILL_PRICE_MISSING`
-        and the turn-off still waits. Only the Owner and Admins."
+        billing is told why. A turn-off asked for the month's end is refused the
+        same way once that moment has come while the Module is locked, or its
+        Lock waits: it can be cancelled again once the Bill is paid. A Module
+        that doesn't exist or is always on is refused as not switchable. When
+        this month's Bill can't be issued first, for a price missing on its 1st,
+        it is refused as `BILL_PRICE_MISSING` and the turn-off still waits. Only
+        the Owner and Admins."
       parameters:
         - schema:
             type: string

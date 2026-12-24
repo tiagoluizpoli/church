@@ -19,7 +19,7 @@ environment is caught before the backup.
 
 | Kept | Removed |
 | --- | --- |
-| `runtime_configuration` (`email_delivery_mode`, `ownership_transfer_wait`, `module_turn_off_max_wait`, `billing_grace_period_days`, `billing_switch`) | every other `public` table: Churches, users, accounts, sessions, verifications, invitations, Ministries, schedules and the rest |
+| `runtime_configuration` (`email_delivery_mode`, `ownership_transfer_wait`, `module_turn_off_max_wait`, `billing_grace_period_days`, `billing_switch`, `billing_invoices_from`, `billing_invoice_tax_values`) | every other `public` table: Churches, users, accounts, sessions, verifications, invitations, Ministries, schedules and the rest |
 | `price_table`, the Price Table: platform data a migration writes once; without it no paid Module could be turned on | |
 | the schema and migration history (`drizzle.__drizzle_migrations`); no migration runs | pending, processing and failed outbox email |
 | Dokploy configuration: `DATABASE_URL`, `CHURCH_ENVIRONMENT`, secrets, domains, backups | every message captured in the environment's Mailpit |

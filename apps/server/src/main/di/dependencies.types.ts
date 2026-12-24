@@ -20,6 +20,7 @@ import type { BillingProfileRepository } from '@/modules/billing/domain/contract
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
 import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { GraceRepository } from '@/modules/billing/domain/contracts/infrastructure/grace.repository';
+import type { InvoiceProvider } from '@/modules/billing/domain/contracts/infrastructure/invoice-provider';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PaymentHintRepository } from '@/modules/billing/domain/contracts/infrastructure/payment-hint.repository';
@@ -308,4 +309,6 @@ export interface CompositionRootDependencies {
   ministryMembershipManager: IMinistryMembershipManager;
   /** The payment seam BILLING_PROVIDER selects; null when it is off. */
   paymentProvider: PaymentProvider | null;
+  /** The invoice seam, chosen with the payment seam; null with none. */
+  invoiceProvider: InvoiceProvider | null;
 }

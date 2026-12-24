@@ -197,9 +197,12 @@ export const WORKSPACES: Workspace[] = [
   { name: '@lunalabs/permissions', path: 'libs/permissions/' },
 ];
 
-const DEPENDENTS: Record<string, string[]> = {
+export const DEPENDENTS: Record<string, string[]> = {
+  '@church/app-config': ['@church/server', '@church/web'],
   '@church/auth': ['@church/server'],
   '@church/config': [
+    '@church/app-config',
+    '@church/domain-rules',
     '@church/auth',
     '@lunalabs/building-blocks',
     '@church/db',
@@ -224,12 +227,14 @@ const DEPENDENTS: Record<string, string[]> = {
   '@lunalabs/time': [
     '@church/auth',
     '@church/db',
+    '@church/domain-rules',
     '@church/server',
     '@church/web',
     '@lunalabs/notifications',
     '@lunalabs/timed-work',
   ],
   '@church/db': ['@church/auth', '@church/server'],
+  '@church/domain-rules': ['@church/db', '@church/server', '@church/web'],
   '@church/env': [
     '@church/auth',
     '@church/db',

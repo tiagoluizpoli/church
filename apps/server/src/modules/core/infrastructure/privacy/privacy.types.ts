@@ -1,4 +1,13 @@
 import type { z } from 'zod';
-import type { reportEventSchema } from './privacy';
+import type { reportEventSchema, serverReportSchema } from './privacy';
 
-export type ScrubbedEvent = z.infer<typeof reportEventSchema>;
+type ServerReport = z.infer<typeof serverReportSchema>;
+
+export type ScrubbedEvent = Omit<
+  z.infer<typeof reportEventSchema>,
+  'contexts'
+> & {
+  contexts?: z.infer<typeof reportEventSchema>['contexts'] &
+    ServerReport['contexts'];
+  fingerprint?: ServerReport['fingerprint'];
+};

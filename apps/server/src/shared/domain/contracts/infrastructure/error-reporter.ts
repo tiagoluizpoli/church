@@ -13,6 +13,10 @@ export interface ErrorReport {
   request?: ReportedRequest;
   /** Extra id tags, e.g. the outbox message id. */
   tags?: Record<string, string>;
+  /** Named facts for the operator; the privacy module keeps only those it lists. */
+  contexts?: Record<string, Record<string, unknown>>;
+  /** Reports with the same one are one issue; the privacy module checks its form. */
+  fingerprint?: string[];
 }
 
 /** Sends an unexpected error to the error tracker; a no-op when reporting is off. */

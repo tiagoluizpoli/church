@@ -300,7 +300,7 @@ describe('a message naming her is being sent (R10)', () => {
     expect(await recording).toMatch(/no longer being sent/);
     expect(await inboxOf(sendingId)).toEqual([]);
     // The worker's own bookkeeping, as on its last allowed attempt.
-    await new DrizzleUnitOfWork({ db: facter.db }).run((tx) =>
+    const isSettled = await new DrizzleUnitOfWork({ db: facter.db }).run((tx) =>
       facter.outbox.markFailed({
         id: sendingId,
         claimToken: CLAIM,
@@ -310,6 +310,7 @@ describe('a message naming her is being sent (R10)', () => {
         tx,
       }),
     );
+    expect(isSettled).toBe(false);
     const row = await rowOf(sendingId);
     expect(row?.status).toBe('pending');
     expect(row?.attempts).toBe(0);

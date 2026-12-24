@@ -26,6 +26,7 @@ import {
   EVENT_START_TIME,
 } from './assign-church';
 import { type AssignEvent, buildAssignEvent } from './assign-event';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 
 /**
  * The starting graph of the Volunteer Dashboard journeys (#329): a small
@@ -252,6 +253,7 @@ export function createVolunteerDashboardRecipe({
           }),
         },
       },
+      named: { inviter: UserId.from(base.personas.leader.userId) },
       createdAt: notificationCreatedAt,
     });
 

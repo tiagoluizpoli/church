@@ -158,7 +158,7 @@ export class DrizzleOutboxRepository implements OutboxRepository {
 
   async markFailed(
     input: MarkOutboxMessageFailedInput<TransactionContext>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const {
       id,
       claimToken,
@@ -169,12 +169,14 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       channelOutcomes,
       tx,
     } = input;
-    await getClient({ db: this.db, tx })
+    const settled = await getClient({ db: this.db, tx })
       .update(outboxMessage)
       .set({ status, attempts, lastError, scheduledFor, channelOutcomes })
       // A message an account deletion handed back keeps its new retry, so a
       // refused attempt never counts toward the last one (spec #1545).
-      .where(and(eq(outboxMessage.id, id), heldBy(claimToken)));
+      .where(and(eq(outboxMessage.id, id), heldBy(claimToken)))
+      .returning({ id: outboxMessage.id });
+    return settled.length > 0;
   }
 
   async recordEmailPrepared(

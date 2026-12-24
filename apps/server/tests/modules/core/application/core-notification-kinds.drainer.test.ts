@@ -321,6 +321,7 @@ describe('OutboxDrainer.drainOnce', () => {
   });
 
   it('reports a terminal delivery failure once, by id and kind only', async () => {
+    outboxRepository.markFailed.mockResolvedValue(true);
     outboxRepository.claimPending.mockResolvedValue([buildMessage()]);
     invitationRepository.findById.mockResolvedValue(buildInvitation());
     emailSender.deliver.mockRejectedValue(

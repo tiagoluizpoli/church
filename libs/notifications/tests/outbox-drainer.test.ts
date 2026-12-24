@@ -286,3 +286,48 @@ describe('a direct email whose subject is gone', () => {
     expect(settle).not.toHaveBeenCalled();
   });
 });
+
+describe('a message refused for good', () => {
+  const report = vi.fn();
+
+  function drainRefused() {
+    const drainer = new OutboxDrainer({
+      outboxRepository: {
+        claimPending: async () => [
+          { id: 'row-3', claimToken: 'claim', kind: 'letter', attempts: 0 },
+        ],
+        markFailed,
+      } as never,
+      kinds: {
+        notificationKind: () => undefined,
+        emailMessageKind: () => ({
+          kind: 'letter',
+          load: async () => ({ status: 'refused', reason: 'closed' }),
+        }),
+      },
+      emailTransport: {} as never,
+      notifier: { send },
+      unitOfWork: { run: (work) => work(undefined) },
+      policy: { maxAttempts: 5, processingLeaseMs: 60_000 } as never,
+      errorReporter: { report },
+      tracing: { inSpan: ({ run }) => run(), activeTraceId: () => undefined },
+    });
+    return drainer.drainOnce({ limit: 10 });
+  }
+
+  it('is reported once its row is stored as failed', async () => {
+    markFailed.mockResolvedValue(true);
+
+    await drainRefused();
+
+    expect(report).toHaveBeenCalledTimes(1);
+  });
+
+  it('is reported to nobody once this drainer no longer holds its row', async () => {
+    markFailed.mockResolvedValue(false);
+
+    expect(await drainRefused()).toEqual({ claimed: 1, sent: 0, failed: 1 });
+
+    expect(report).not.toHaveBeenCalled();
+  });
+});

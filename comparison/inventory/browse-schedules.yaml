@@ -48,8 +48,8 @@ tree:
         leaf:
           id: browse-schedules.empty
           outcome: >-
-            The stage counts all read 0 and the page says "Nenhum Ciclo enviado aos seus
-            Ministérios ainda."
+            The stage counts all read 0 and the page says "Nenhum ciclo aberto para os seus
+            ministérios ainda."
           coverage: harness
       - when: The list fails with a server error
         leaf:

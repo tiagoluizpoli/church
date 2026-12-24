@@ -2399,13 +2399,13 @@ Screens: `/app/cycles`
     - If there is no current or upcoming Cycle, only closed ones → You see "Só um ciclo encerrado corresponde a estes filtros." (or "Só N ciclos encerrados…") with "Ver encerrados", which switches the list to closed Cycles.
       <br>`browse-cycles.default.only-past` · needs a harness journey
     - If there are current or upcoming Cycles:
-      - If you are on a computer → A table lists each Cycle newest first with Nome, Datas, Eventos (e.g. "Nenhum evento", "3 eventos") and Situação ("Rascunho" or "Enviado", plus "Em andamento" on the Cycle running today). Clicking the row text does nothing; its "Ver" opens it.
+      - If you are on a computer → A table lists each Cycle newest first with Nome, Datas, Eventos (e.g. "Nenhum evento", "3 eventos") and Situação ("Rascunho" or "Aberto", plus "Em andamento" on the Cycle running today). Clicking the row text does nothing; its "Ver" opens it.
         <br>`browse-cycles.default.filled.computer` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles table view — desktop (US1/US2) › cycles index renders as a table on desktop”
       - If you are on a phone → Each Cycle is a card with its name, days, Event count, state and a "Ver" button. The name and Situação filters are always shown; only the dates sit behind a "Período" toggle.
         <br>`browse-cycles.default.filled.phone` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles table view — mobile no-regression (US3) › all three screens keep their card/list layout below the desktop breakpoint”
       - If closed Cycles also exist → Below the list you see "N ciclos encerrados não aparecem aqui." with "Ver encerrados". A Draft or Sent Cycle whose last day has passed counts as closed ("Encerrado") from then on.
         <br>`browse-cycles.default.filled.past-hidden` · needs a harness journey
-  - If you narrow the list by name, Situação (Todos, Rascunhos, Enviados, Encerrados) or dates:
+  - If you narrow the list by name, Situação (Todos, Rascunhos, Abertos, Encerrados) or dates:
     - If some Cycles match → Only the matching Cycles show, with "Limpar filtros". The filters stay in the address, so reload and back keep them.
       <br>`browse-cycles.filtered.match` · needs a harness journey
     - If nothing current or upcoming matches, but closed Cycles do → You see "Só N ciclos encerrados correspondem a estes filtros." with "Ver encerrados".
@@ -2591,7 +2591,7 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles`
       <br>`edit-draft-cycle.edit.event-outside` · needs a harness journey
     - If the end day is before the start, the name is too long or blank → The same messages as in New cycle ("A data de término não pode ser anterior…", "Use no máximo 255 caracteres.") and "Salvar alterações" stays disabled.
       <br>`edit-draft-cycle.edit.invalid` · needs a harness journey
-    - If the Cycle was sent or closed meanwhile (another tab or admin) → The dialog closes on its own with no message: the page refreshes to the Cycle's real state ("Enviado" or "Encerrado") and the Draft buttons disappear. Nothing changes.
+    - If the Cycle was sent or closed meanwhile (another tab or admin) → The dialog closes on its own with no message: the page refreshes to the Cycle's real state ("Aberto" or "Encerrado") and the Draft buttons disappear. Nothing changes.
       <br>`edit-draft-cycle.edit.no-longer-draft` · not compared: race: the Cycle is sent or closed in another tab while the dialog is open
     - If the Cycle was deleted meanwhile (another tab or admin) → The dialog stays open with "Não encontramos o que você pediu."; behind it the review says "Este ciclo não existe ou não está mais disponível." while the header still shows the Draft's name, "Rascunho" and its buttons.
       <br>`edit-draft-cycle.edit.deleted-meanwhile` · not compared: race: the Cycle is deleted in another tab while the dialog is open
@@ -2606,7 +2606,7 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles`
       <br>`edit-draft-cycle.delete.confirmed` · needs a harness journey
     - If you choose "Manter rascunho" → Nothing is deleted.
       <br>`edit-draft-cycle.delete.kept` · needs a harness journey
-    - If the Cycle was sent or closed meanwhile → The dialog closes on its own with no message; the page refreshes to the real state ("Enviado" or "Encerrado"). Nothing is deleted.
+    - If the Cycle was sent or closed meanwhile → The dialog closes on its own with no message; the page refreshes to the real state ("Aberto" or "Encerrado"). Nothing is deleted.
       <br>`edit-draft-cycle.delete.no-longer-draft` · not compared: race: the Cycle is sent or closed while the dialog is open
     - If the Cycle was already deleted meanwhile → The dialog stays open with "Não encontramos o que você pediu."; behind it the review says "Este ciclo não existe ou não está mais disponível." while the header still shows the Draft's name and buttons. "Manter rascunho" closes it; you stay on that address.
       <br>`edit-draft-cycle.delete.deleted-meanwhile` · not compared: race: the Cycle is deleted elsewhere while the dialog is open
@@ -2663,7 +2663,7 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/$eventId`
       <br>`edit-draft-event.block-delete.confirmed` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls”
     - If it is the Event's only time block → "Excluir horário" is disabled.
       <br>`edit-draft-event.block-delete.last` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls”
-    - If the Cycle was sent meanwhile, or the delete fails → A toast with the reason (e.g. "Esta mudança não é permitida no estado atual."); nothing is deleted. The review is not refreshed: after a send elsewhere it still reads "Rascunho" with "Enviar aos ministérios", the Draft buttons and "Excluir horário".
+    - If the Cycle was sent meanwhile, or the delete fails → A toast with the reason (e.g. "Esta mudança não é permitida no estado atual."); nothing is deleted. The review is not refreshed: after a send elsewhere it still reads "Rascunho" with "Abrir ciclo", the Draft buttons and "Excluir horário".
       <br>`edit-draft-event.block-delete.refused` · not compared: race or transient failure: the Cycle is sent meanwhile, or the delete fails
 
 **To confirm:**
@@ -2948,7 +2948,7 @@ Screens: `/app/cycles/$cycleId`
   - If the Cycle fails to load with a server error → After three quiet retries you see "Não foi possível carregar este ciclo." with "Tentar novamente", and at the same time the toast "Algo deu errado. Tente novamente." with its own "Tentar novamente". With no answer at all the review keeps loading instead.
     <br>`review-cycle.load-failed` · not compared: transient failure: the Cycle fails to load
   - If the Cycle is a Draft:
-    - If it has no Events yet → You see "Ainda não há eventos neste ciclo. Aplique modelos de evento ou adicione um evento." "Enviar aos ministérios" is disabled with "Adicione pelo menos um evento antes de enviar este ciclo." "Aplicar modelo", "Adicionar evento", "Editar ciclo" and "Excluir rascunho" are offered.
+    - If it has no Events yet → You see "Ainda não há eventos neste ciclo. Aplique modelos de evento ou adicione um evento." "Abrir ciclo" is disabled with "Adicione pelo menos um evento antes de abrir este ciclo." "Aplicar modelo", "Adicionar evento", "Editar ciclo" and "Excluir rascunho" are offered.
       <br>`review-cycle.draft.empty` · needs a harness journey
     - If it has Events:
       - If you are on a computer → A table groups Events by week ("Semana de … a …"). Each row expands to its time blocks, and "Expandir tudo" / "Recolher tudo" open or close every row once. Each Event has "Ver" to its page; each time block has "Excluir horário". The header shows the period and Event and time block counts.
@@ -2959,8 +2959,8 @@ Screens: `/app/cycles/$cycleId`
         <br>`review-cycle.draft.filled.church-timezone` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles mobile timezone formatting (US2, 021) › the card list shows the Worship block at its Church Timezone time, not the browser zone”
       - If you resize the window across the phone/computer width → The layout switches between table and cards and the same Cycle stays open.
         <br>`review-cycle.draft.filled.resize` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles table view — breakpoint crossing (US3) › crossing the desktop breakpoint switches layout without losing the selected cycle”
-  - If the Cycle has been sent ("Enviado"):
-    - If its Events have not started yet → The review is read-only: no "Enviar aos ministérios", "Aplicar modelo", "Editar ciclo", "Excluir rascunho", "Ver" or "Excluir horário". "Adicionar evento" stays. Each Event's ⋯ menu offers "Prever alteração de horário", "Editar horários" and "Cancelar evento".
+  - If the Cycle has been sent ("Aberto"):
+    - If its Events have not started yet → The review is read-only: no "Abrir ciclo", "Aplicar modelo", "Editar ciclo", "Excluir rascunho", "Ver" or "Excluir horário". "Adicionar evento" stays. Each Event's ⋯ menu offers "Prever alteração de horário", "Editar horários" and "Cancelar evento".
       <br>`review-cycle.sent.upcoming` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles table view — desktop (US1/US2) › open cycle calendar review table stays read-only”
     - If you open the ⋯ menu of a time block that has not started:
       - If you are on a computer (the Event's row expanded) → The block's ⋯ menu offers only "Cancelar bloco".
@@ -2989,34 +2989,34 @@ Screens: `/app/cycles/$cycleId`
 
 - [x] Approved by the owner on 2026-12-11
 
-When a Draft Cycle is ready, a Church admin sends it with "Enviar aos ministérios": its Events become scheduled and every Ministry leader is told to start preparing.
+When a Draft Cycle is ready, a Church admin sends it with "Abrir ciclo": its Events become scheduled and every Ministry leader is told to start preparing.
 
 Screens: `/app/cycles/$cycleId`
 
 - If you are a Church admin on a Draft Cycle _(Church Owner, Church admin)_:
-  - If the Cycle has no Events → "Enviar aos ministérios" is disabled with "Adicione pelo menos um evento antes de enviar este ciclo."
+  - If the Cycle has no Events → "Abrir ciclo" is disabled with "Adicione pelo menos um evento antes de abrir este ciclo."
     <br>`send-cycle.empty` · needs a harness journey
-  - If you choose "Enviar aos ministérios":
+  - If you choose "Abrir ciclo":
     - If the counts fail with a server error, or the request is throttled or times out → "Não foi possível carregar o que será enviado." with "Tentar novamente", plus the toast "Algo deu errado. Tente novamente."; the send button stays disabled. A 408 or 429 is not retried.
       <br>`send-cycle.summary-failed` · not compared: transient failure: the counts fail to load
     - If the counts get no answer (no connection, or the server is unreachable) → The dialog keeps its loading lines under the "Sem conexão com o servidor, reconectando…" banner and the send button stays disabled until the server answers.
       <br>`send-cycle.summary-unreachable` · not compared: transient failure: the counts get no answer
-    - If some saved Events break the Event rules → "Alguns eventos precisam ser corrigidos antes de enviar este ciclo…" listing their titles, as soon as the dialog opens (the counts read checks the Events), not on confirm. Nothing is sent.
+    - If some saved Events break the Event rules → "Alguns eventos precisam ser corrigidos antes de abrir este ciclo…" listing their titles, as soon as the dialog opens (the counts read checks the Events), not on confirm. Nothing is sent.
       <br>`send-cycle.invalid-events` · not compared: unreachable: every Event and Cycle write checks the Event rules Send checks
-    - If the Cycle was already sent or closed elsewhere → The dialog closes on its own with no message and the page refreshes to the real state ("Enviado" or "Encerrado", read-only).
+    - If the Cycle was already sent or closed elsewhere → The dialog closes on its own with no message and the page refreshes to the real state ("Aberto" or "Encerrado", read-only).
       <br>`send-cycle.no-longer-draft` · not compared: race: the Cycle is sent or closed elsewhere while the dialog is open
     - If the dialog shows "Enviar {nome} aos ministérios?", that sending cannot be undone, "N eventos serão agendados." and how many Ministries the Usual setup pre-fills:
       - If you choose "Cancelar" → The dialog closes and the Cycle stays a Draft.
         <br>`send-cycle.cancelled` · needs a harness journey
-      - If you confirm and the Church has Ministry leaders → "Ciclo enviado aos ministérios". The Cycle reads "Enviado" and becomes read-only; its Events are scheduled; staffing is pre-filled from each Ministry's Usual setup; each leader of an active Ministry gets a "Cycle ready" notice that opens that Ministry's Schedule for the Cycle.
+      - If you confirm and the Church has Ministry leaders → "Ciclo aberto para os ministérios". The Cycle reads "Aberto" and becomes read-only; its Events are scheduled; staffing is pre-filled from each Ministry's Usual setup; each leader of an active Ministry gets a "Cycle ready" notice that opens that Ministry's Schedule for the Cycle.
         <br>`send-cycle.sent` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and open a cycle while volunteers stay hidden from it”
       - If you confirm and no Ministry has a leader → The Cycle is sent all the same; nobody is notified (no fallback to admins).
         <br>`send-cycle.sent.no-leaders` · needs a harness journey
       - If the Draft already holds staffing from an earlier preparation → "Este ciclo já tem turnos e pessoas necessárias de uma preparação anterior… nada foi alterado." The Cycle stays a Draft.
         <br>`send-cycle.has-staffing` · not compared: unreachable: no screen or API puts staffing on a Draft; only legacy data could
-      - If the connection fails → "Não foi possível enviar o ciclo. Tente novamente." The dialog stays open to retry and the Cycle is still a Draft.
+      - If the connection fails → "Não foi possível abrir o ciclo. Tente novamente." The dialog stays open to retry and the Cycle is still a Draft.
         <br>`send-cycle.network-failure` · checked by E2E: `tests/scheduling/cross-cutting.spec.ts` › “DL4-X2 network failure on open › a network failure on open shows an error and leaves the cycle in draft”
-      - If another send of the same Cycle went through first (second tab, second admin) → Only one send happens. The later one is refused; its dialog closes on its own with no message and no toast, and the page refreshes to "Enviado".
+      - If another send of the same Cycle went through first (second tab, second admin) → Only one send happens. The later one is refused; its dialog closes on its own with no message and no toast, and the page refreshes to "Aberto".
         <br>`send-cycle.double` · checked by E2E: `tests/scheduling/cross-cutting.spec.ts` › “DL4-X3 double-submit has no duplicate side effect › two concurrent open requests for the same cycle produce exactly one success”
 
 **To confirm:**
@@ -3024,7 +3024,7 @@ Screens: `/app/cycles/$cycleId`
 - Refused personas are listed in planning-access. Sent and closed Cycles show no send button.
 - send-cycle.double: the X3 test fires the two sends at the server directly, not through the dialog. It proves exactly one send happens but not what the second tab shows.
 - A double click in one dialog cannot send twice; the button is disabled while sending.
-- Verification pass: changed send-cycle.no-longer-draft and send-cycle.double (seen on a render: the Cycle was sent over the API while the dialog was open; confirming closed the dialog with no message or toast and the page showed "Enviado"). Nothing added or removed.
+- Verification pass: changed send-cycle.no-longer-draft and send-cycle.double (seen on a render: the Cycle was sent over the API while the dialog was open; confirming closed the dialog with no message or toast and the page showed "Aberto"). Nothing added or removed.
 - Bug (confirmed 2026-12-11): when the Cycle was already sent, the Send dialog unmounts before "Esta mudança não é permitida no estado atual." can show (send-cycle.no-longer-draft).
 - Deep check: changed send-cycle.summary-failed (a server error, 408 or 429, not a connection problem) and added send-cycle.summary-unreachable (seen on a render). The possible bug reproduced. Rest matches the server (empty, invalid Events, earlier staffing, one send under the Church lock).
 - Bug (confirmed 2026-12-11): a failed counts read shows its error twice, in the dialog and as the generic toast (send-cycle.summary-failed).
@@ -3338,7 +3338,7 @@ Screens: `/app/schedules`
   - If you open /app/schedules by its address → The page stays at the address and shows "Você não tem acesso a esta página."; no Schedule, filter or count is shown. The toast "Você não tem permissão para fazer isso." also shows, with a "Tentar novamente" that only repeats the refusal.
     <br>`browse-schedules.non-leader.refused` · checked by E2E: `tests/scheduling/planning-role-guard-matrix.spec.ts` › “Volunteer-only denial across all 3 scheduling routes › a Volunteer is denied at /cycles, /schedules, and the cycle builder”
 - If you are a ChurchAdmin or lead at least one Ministry _(Church Owner, Church admin, Ministry admin, Leader)_:
-  - If no Cycle has been sent to your Ministries yet → The stage counts all read 0 and the page says "Nenhum Ciclo enviado aos seus Ministérios ainda."
+  - If no Cycle has been sent to your Ministries yet → The stage counts all read 0 and the page says "Nenhum ciclo aberto para os seus ministérios ainda."
     <br>`browse-schedules.empty` · needs a harness journey
   - If the list fails with a server error → After three quiet retries the filters and counts go and a message says "Não foi possível carregar as Escalas dos ministérios. Tente novamente." with "Tentar novamente"; the toast "Algo deu errado. Tente novamente." shows too, with its own "Tentar novamente".
     <br>`browse-schedules.load-error` · not compared: transient failure: the list fails to load

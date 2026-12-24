@@ -5,6 +5,7 @@ import {
   perSide,
   setup,
 } from '../_planning/helpers';
+import { OPEN_CYCLE } from '@/app-calls';
 import { act, defineJourney } from '@/journey';
 
 const cycle = perSide<string>();
@@ -20,8 +21,8 @@ export default defineJourney({
     ),
     openCycle('open the Draft', cycle.get),
     act('press Enviar aos ministérios', async ({ page }) => {
-      await page.getByTestId('send-cycle-button').click();
-      await page.getByTestId('cycle-send-summary').waitFor();
+      await page.getByTestId(OPEN_CYCLE.buttonTestId).click();
+      await page.getByTestId(OPEN_CYCLE.summaryTestId).waitFor();
     }),
     act('press Cancelar', ({ page }) => closeDialogWith(page, 'Cancelar')),
   ],

@@ -1,4 +1,5 @@
 import type { Page } from '@playwright/test';
+import { OPEN_CYCLE } from '@/app-calls';
 import { act, defineJourney, navigate } from '@/journey';
 
 /** Creates the next suggested Cycle, applies every template and sends it. */
@@ -16,12 +17,12 @@ async function planNextMonth(page: Page) {
     .getByRole('button', { name: 'Aplicar modelos selecionados' })
     .click();
   await page.getByRole('dialog').waitFor({ state: 'detached' });
-  await page.getByRole('button', { name: 'Enviar aos ministérios' }).click();
+  await page.getByRole('button', { name: OPEN_CYCLE.button }).click();
   const send = page.getByRole('alertdialog', {
-    name: /^Enviar .* aos ministérios\?$/,
+    name: OPEN_CYCLE.dialog,
   });
-  await send.getByRole('button', { name: /^Enviar/ }).click();
-  await page.getByText('Ciclo enviado aos ministérios').first().waitFor();
+  await send.getByRole('button', { name: OPEN_CYCLE.confirm }).click();
+  await page.getByText(OPEN_CYCLE.toast).first().waitFor();
 }
 
 /** Leaf `public-church-profile.events.load-more`: over 20 public Events, “Carregar mais”. */

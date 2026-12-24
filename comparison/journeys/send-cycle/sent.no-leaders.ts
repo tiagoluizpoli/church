@@ -12,6 +12,7 @@ import {
   signInWithForm,
   toastsGone,
 } from '../_planning/helpers';
+import { OPEN_CYCLE } from '@/app-calls';
 import { act, defineJourney, navigate } from '@/journey';
 
 const cycle = perSide<string>();
@@ -50,14 +51,14 @@ export default defineJourney({
     ),
     openCycle('open the Draft', cycle.get),
     act('press Enviar aos ministérios', async ({ page }) => {
-      await page.getByTestId('send-cycle-button').click();
-      await page.getByTestId('cycle-send-summary').waitFor();
+      await page.getByTestId(OPEN_CYCLE.buttonTestId).click();
+      await page.getByTestId(OPEN_CYCLE.summaryTestId).waitFor();
     }),
     act('confirm the send', async ({ page }) => {
-      await page.getByTestId('confirm-cycle-send-button').click();
+      await page.getByTestId(OPEN_CYCLE.confirmTestId).click();
       await page.getByRole('dialog').waitFor({ state: 'detached' });
       await page
-        .getByText('Enviado')
+        .getByText(OPEN_CYCLE.badge)
         .filter({ visible: true })
         .first()
         .waitFor();

@@ -785,10 +785,11 @@ export class DbRedemptionManager implements IRedemptionManager {
     });
     if (reviewTokenFor({ bundle }) !== reviewToken)
       throw new ReviewedOfferChanged();
-    if (churchInvitationId && bundle.churchAccessLevel) {
+    if (churchInvitationId && bundle.churchExpiresAt) {
       await this.acceptChurchHalf({
         churchId,
         churchInvitationId: ChurchInvitationId.from(churchInvitationId),
+        churchExpiresAt: bundle.churchExpiresAt,
         userId,
         sessionCookie,
         acceptedAt,
@@ -835,11 +836,13 @@ export class DbRedemptionManager implements IRedemptionManager {
   /**
    * Joins a signed-in person to the Church, under the Church lock. Better Auth
    * always inserts a `member` row, and a refused insert ends the transaction,
-   * so it is not asked for somebody who already is a member (#1906).
+   * so it is not asked for somebody who already is a member (#1906); its
+   * checks on the invitation's expiry and addressee are made here instead.
    */
   private async acceptChurchHalf({
     churchId,
     churchInvitationId,
+    churchExpiresAt,
     userId,
     sessionCookie,
     acceptedAt,
@@ -850,7 +853,21 @@ export class DbRedemptionManager implements IRedemptionManager {
       userId,
       tx,
     });
-    if (!isMember) {
+    if (isMember) {
+      const isAddressed =
+        await this.invitationRepository.isChurchInvitationAddressedToUser({
+          churchInvitationId,
+          userId,
+          tx,
+        });
+      if (
+        !isAddressed ||
+        !isUnexpired({ expiresAt: churchExpiresAt, now: acceptedAt })
+      )
+        throw new IdentityAcceptFailure({
+          cause: new Error('The Church Invitation expired or is not theirs.'),
+        });
+    } else {
       try {
         await this.identityGateway.acceptChurchInvitation({
           churchInvitationId,
@@ -1085,6 +1102,7 @@ export class DbRedemptionManager implements IRedemptionManager {
         await this.acceptChurchHalf({
           churchId,
           churchInvitationId,
+          churchExpiresAt: bundle.churchExpiresAt,
           userId,
           sessionCookie,
           acceptedAt: now,

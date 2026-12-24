@@ -1,5 +1,11 @@
 import { randomUUID } from 'node:crypto';
-import { invitation, member, ministryMembership, volunteer } from '@church/db';
+import {
+  invitation,
+  member,
+  ministryInvitation,
+  ministryMembership,
+  volunteer,
+} from '@church/db';
 import { env } from '@church/env/server';
 import { and, eq, isNull } from 'drizzle-orm';
 import type { LightMyRequestResponse } from 'fastify';
@@ -118,7 +124,9 @@ async function reviewed(path: string, reviewPath = path): Promise<Request> {
 }
 
 /** An admin offer to Marta, made before she became a member another way. */
-async function adminOffer(): Promise<string> {
+async function adminOffer({
+  expiresAt = new Date(Date.now() + HOUR_MS),
+} = {}): Promise<string> {
   const id = randomUUID();
   await buildChurchInvitation({
     db,
@@ -128,7 +136,7 @@ async function adminOffer(): Promise<string> {
     accessLevel: 'admin',
     inviterId: owner.id,
     createdAt: new Date(Date.now() - HOUR_MS),
-    expiresAt: new Date(Date.now() + HOUR_MS),
+    expiresAt,
   });
   return id;
 }
@@ -191,6 +199,16 @@ const activeMinistries = async () => {
   return rows.map(({ ministryId }) => ministryId).sort();
 };
 
+const offerStatuses = (invitationId: string) =>
+  db
+    .select({ church: invitation.status, ministry: ministryInvitation.status })
+    .from(invitation)
+    .innerJoin(
+      ministryInvitation,
+      eq(ministryInvitation.churchInvitationId, invitation.id),
+    )
+    .where(eq(invitation.id, invitationId));
+
 async function expectOneAdminMembership(invitationId: string) {
   expect(await membershipsOfMarta()).toEqual([
     { id: marta.memberId, role: 'admin' },
@@ -247,6 +265,30 @@ describe('a member accepts a Church Invitation that was still pending', () => {
     });
     await expectOneAdminMembership(invitationId);
     expect(await activeMinistries()).toEqual([louvor.ministryId]);
+  });
+
+  it('refuses a paired offer whole when its Church Invitation has expired', async () => {
+    const invitationId = await adminOffer({
+      expiresAt: new Date(Date.now() - 60_000),
+    });
+    const accept = await acceptanceInto(
+      await ministryWithRole('Louvor'),
+      invitationId,
+    );
+
+    const refused = await accept();
+
+    expect(refused.json(), refused.body).toEqual({
+      kind: 'terminal-failure',
+      reason: 'IDENTITY_FAILED',
+    });
+    expect(await membershipsOfMarta()).toEqual([
+      { id: marta.memberId, role: 'member' },
+    ]);
+    expect(await offerStatuses(invitationId)).toEqual([
+      { church: 'pending', ministry: 'pending' },
+    ]);
+    expect(await activeProfiles()).toEqual([]);
   });
 
   it('leaves one row when two acceptances meet', async () => {

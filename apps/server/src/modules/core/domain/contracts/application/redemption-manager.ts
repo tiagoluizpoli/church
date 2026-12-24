@@ -395,6 +395,8 @@ export type LockInvitedSchedulesInput = LockInvitedMinistriesInput;
 export interface AcceptChurchHalfInput {
   churchId: ChurchId;
   churchInvitationId: ChurchInvitationId;
+  /** Read under the locks, while the invitation was pending. */
+  churchExpiresAt: Date;
   userId: UserId;
   sessionCookie: string;
   acceptedAt: Date;

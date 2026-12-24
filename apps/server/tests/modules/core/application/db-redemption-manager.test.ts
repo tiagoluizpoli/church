@@ -543,6 +543,19 @@ describe('DbRedemptionManager signed-in Church-only acceptance', () => {
     expect(identityGateway.setActiveChurch).not.toHaveBeenCalled();
   });
 
+  it('answers IDENTITY_FAILED to a member the invitation is no longer addressed to under the lock', async () => {
+    const { manager, invitationRepository, identityGateway } = createHarness();
+    vi.mocked(invitationRepository.isChurchInvitationAddressedToUser)
+      .mockResolvedValueOnce(true)
+      .mockResolvedValue(false);
+
+    expect(await acceptReviewed(manager)).toEqual({
+      kind: 'terminal-failure',
+      reason: 'IDENTITY_FAILED',
+    });
+    expect(identityGateway.setActiveChurch).not.toHaveBeenCalled();
+  });
+
   it('answers INVITATION_UNAVAILABLE when the invitation expires between the review and the lock', async () => {
     const { manager, invitationRepository, identityGateway } = createHarness();
     vi.mocked(invitationRepository.findRedemptionBundle).mockResolvedValue({

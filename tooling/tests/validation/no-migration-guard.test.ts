@@ -7,7 +7,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join, resolve } from 'node:path';
+import { join, resolve, sep } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 import { getNoMigrationFailures } from '../../validation/no-migration-guard';
 
@@ -48,8 +48,12 @@ function commitMigrations() {
   expect(result.exitCode).toBe(0);
 }
 
+/** The package's own files: the `node_modules` link, not what is behind it. */
 function listFiles() {
-  return readdirSync(packageDirectory, { recursive: true }).map(String).sort();
+  return readdirSync(packageDirectory, { recursive: true })
+    .map(String)
+    .filter((path) => !path.startsWith(`node_modules${sep}`))
+    .sort();
 }
 
 function getFailures() {

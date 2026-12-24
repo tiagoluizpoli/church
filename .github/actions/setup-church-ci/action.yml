@@ -44,7 +44,15 @@ runs:
       run: |
         if ! command -v pdftotext >/dev/null || ! command -v xz >/dev/null; then
           SUDO=$(command -v sudo || true)
-          $SUDO apt-get update -q && $SUDO apt-get install -y -q --no-install-recommends poppler-utils xz-utils
+          # A package server we don't use can fail the update; only the tools matter.
+          $SUDO apt-get update -q || echo "apt-get update failed; installing from the package lists at hand"
+          $SUDO apt-get install -y -q --no-install-recommends poppler-utils xz-utils || true
+          for tool in pdftotext pdffonts xz; do
+            if ! command -v "$tool" >/dev/null; then
+              echo "::error::$tool is missing: installing poppler-utils and xz-utils with apt-get failed"
+              exit 1
+            fi
+          done
         fi
         bun run typst:install
 

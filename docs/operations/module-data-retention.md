@@ -141,7 +141,10 @@ transaction, under the Church lock, the calendar lock and the Module's own
 locks, after reading the rule again under them. A failure rolls the whole
 Church back, the next Church is still deleted, and Timed work tries the failed
 one again later; it reports after 5 failures (`timedWork.reportAfterFailures`).
-After the commit the job logs:
+Billing's records stay whole: Bills (a waived one too), Courtesy periods
+(`courtesy_period`) and the Operator Action log (`operator_action`). No
+statement of the deletion names them, and no foreign key reaches them from a
+row it deletes. After the commit the job logs:
 
 ```text
 [ModuleRetention] deleted scheduling for church <churchId> off since <YYYY-MM-DD>

@@ -196,7 +196,7 @@ export function statusText({
 function refusalText(refusal: OperatorInvoiceRefusal): string {
   switch (refusal.kind) {
     case 'no-provider':
-      return 'This environment has no invoice provider: see BILLING_PROVIDER.';
+      return 'This environment has no invoice provider (BILLING_PROVIDER=off).';
     case 'incomplete-tax-values':
       return `The invoice tax values are incomplete: ${refusal.problems.map(({ setting, why }) => `${setting} ${why}`).join('; ')}.`;
     case 'no-bill':

@@ -95,9 +95,7 @@ async function report() {
   const end = lines.findIndex((line) => line.includes('; overdue total '));
   const footer = lines[end];
   // `operator` runs with no invoice provider: the line is always this one.
-  expect(lines[end + 1]).toMatch(
-    /^Invoices: off, no invoice provider: see BILLING_PROVIDER/,
-  );
+  expect(lines[end + 1]).toMatch(/^Invoices: off, BILLING_PROVIDER=off/);
   const after = lines.slice(end + 2);
   const rows = lines.slice(1, end).map((line) => {
     const cells = line.split('|').map((cell) => cell.trim());

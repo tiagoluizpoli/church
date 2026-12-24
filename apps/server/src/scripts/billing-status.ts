@@ -82,7 +82,7 @@ function invoiceText(line: InvoiceReviewLine): string {
 function invoiceSettingsText(settings: InvoiceSettings): string {
   const { provider, opensOn, startDateProblem, taxValueProblems } = settings;
   const why = !provider
-    ? ', no invoice provider: see BILLING_PROVIDER'
+    ? ', BILLING_PROVIDER=off'
     : startDateProblem
       ? `, ${startDateProblem.setting} ${startDateProblem.why}`
       : opensOn

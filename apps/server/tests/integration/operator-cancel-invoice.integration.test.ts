@@ -316,7 +316,7 @@ describe('cancel-invoice refuses', () => {
     expect((await cancel()).error).toContain('retainIss must be false');
     expect(await cancel(MARCH, { invoiceProvider: null })).toEqual(
       refused(
-        'This environment has no invoice provider: see BILLING_PROVIDER. Nothing changed.',
+        'This environment has no invoice provider (BILLING_PROVIDER=off). Nothing changed.',
       ),
     );
     expect(await rows()).toMatchObject([{ cancelRequestedAt: null }]);

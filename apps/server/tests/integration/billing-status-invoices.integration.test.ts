@@ -99,9 +99,7 @@ describe('whether invoices are on', () => {
   it('no provider: off, and what is stored is still listed', async () => {
     await march({ billId: await paidBill(), state: 'refused' });
     const { invoices, review } = await report(null);
-    expect(invoices).toBe(
-      'Invoices: off, no invoice provider: see BILLING_PROVIDER',
-    );
+    expect(invoices).toBe('Invoices: off, BILLING_PROVIDER=off');
     expect(review).toEqual(['2027-03 invoice refused']);
   });
 });

@@ -346,7 +346,7 @@ describe('issue-invoice refuses', () => {
     await paidBill();
     expect(await issue(MARCH, { invoiceProvider: null })).toEqual(
       refused(
-        'This environment has no invoice provider: see BILLING_PROVIDER. Nothing changed.',
+        'This environment has no invoice provider (BILLING_PROVIDER=off). Nothing changed.',
       ),
     );
     expect(await rows()).toEqual([]);

@@ -6,6 +6,7 @@ Two things enforce it, because a forgotten question would charge the wrong month
 
 - **A proof value.** Core mints a `ModulesChangeClearance` only after Billing answers ready, in one place (`DbChurchModuleManager.clearBeforeChange`). Every save of the Module repository takes one and refuses a clearance made for another Church or another transaction. Core never imports Billing (ADR-0022): the question and the clearance are Core's own types.
 - **A guard test.** `bun run validate:module-writes` refuses a write of `church_module` outside the repository's two writing methods, a change of a Church's time zone, and a clearance minted anywhere else. It is part of `lint` and `validate:affected`.
+- **Retention marks (spec [#1555](https://github.com/tiagoluizpoli/church/issues/1555)).** A third writing method, `writeRetention`, writes only the retention job's marks on `church_module`, never a Module's state, so it takes no clearance; the guard allows it in that method alone.
 
 When Billing can't issue the Bill (a line has no price on the month's 1st), the change doesn't happen. The person gets 409 `BILL_PRICE_MISSING`, the Platform Operator gets an error report, and a waiting turn-off keeps waiting until a later run. With `BILLING_PROVIDER=off` Billing answers ready and issues nothing.
 

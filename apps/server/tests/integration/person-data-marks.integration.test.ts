@@ -1,7 +1,13 @@
 import { sql } from 'drizzle-orm';
 import { describe, expect, it } from 'vitest';
-import { type Catalog, findUnanswered, readCatalog } from './person-data-check';
+import {
+  type Catalog,
+  findUnanswered,
+  findUnmarkedRetention,
+  readCatalog,
+} from './person-data-check';
 import { PERSON_DATA_DECLARATIONS } from '@/main/di/person-data';
+import { SWITCHABLE_MODULES } from '@/main/di/switchable-modules';
 import type { PersonDataDeclaration } from '@/modules/core/domain/person-data/person-data-declaration';
 import { testDb } from '@/tests/integration/repositories/setup';
 
@@ -236,5 +242,40 @@ describe('test 1: nothing is left without an answer (spec #1545)', () => {
         findUnanswered({ catalog, declarations: PERSON_DATA_DECLARATIONS }),
       ).toEqual(['operator_action.operator_id: links to user, marked stays']);
     });
+  });
+});
+
+describe('test 1: every table of a switchable Module has a retention mark (spec #1555)', () => {
+  it('marks each one delete or keep', () => {
+    expect(
+      findUnmarkedRetention({
+        declarations: PERSON_DATA_DECLARATIONS,
+        switchableModules: SWITCHABLE_MODULES,
+      }),
+    ).toEqual([]);
+  });
+
+  it('fails on a planted table of a switchable Module without one', () => {
+    const planted: PersonDataDeclaration = {
+      module: SWITCHABLE_MODULES[0] ?? 'scheduling',
+      tables: [{ table: 'planted_rota', mark: 'stays' }],
+    };
+    expect(
+      findUnmarkedRetention({
+        declarations: [...PERSON_DATA_DECLARATIONS, planted],
+        switchableModules: SWITCHABLE_MODULES,
+      }),
+    ).toEqual(['planted_rota: scheduling gives it no retention mark']);
+  });
+
+  it('asks nothing of a Module that is always on', () => {
+    expect(
+      findUnmarkedRetention({
+        declarations: [
+          { module: 'core', tables: [{ table: 'church', mark: 'stays' }] },
+        ],
+        switchableModules: SWITCHABLE_MODULES,
+      }),
+    ).toEqual([]);
   });
 });

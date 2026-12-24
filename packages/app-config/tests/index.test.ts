@@ -152,6 +152,28 @@ describe('timed work config', () => {
   });
 });
 
+describe('module retention config', () => {
+  it('looks at the off Modules every hour, 10 at a time, waiting at most 5 seconds for each lock', () => {
+    expect(appConfig.moduleRetention).toEqual({
+      intervalMs: 60 * 60 * 1000,
+      batchSize: 10,
+      lockWaitMs: 5 * 1000,
+    });
+  });
+
+  it('refuses a zero or fractional number', () => {
+    for (const moduleRetention of [
+      { ...appConfig.moduleRetention, intervalMs: 0 },
+      { ...appConfig.moduleRetention, batchSize: 1.5 },
+      { ...appConfig.moduleRetention, lockWaitMs: -1000 },
+    ]) {
+      expect(
+        appConfigSchema.safeParse({ ...appConfig, moduleRetention }).success,
+      ).toBe(false);
+    }
+  });
+});
+
 describe('outbox sent pruning', () => {
   it('prunes sent rows every hour, keeping them 30 days', () => {
     expect(appConfig.outbox.sentPruneIntervalMs).toBe(60 * 60 * 1000);

@@ -1,4 +1,5 @@
 import type { AppConfig } from '@church/app-config';
+import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingPermissionQuestion } from '@/modules/billing/domain/permissions/billing-access';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -26,6 +27,8 @@ export interface BuildNotificationKindsInput {
   emailPreparer: EmailPreparer;
   /** Base URL of the web app, for deep links in emails. */
   webBaseUrl: string;
+  /** Whose stored bell counts a retention warning (spec #1555). */
+  billingAudienceRepository: BillingAudienceRepository;
   /** Billing's notices reach only who may still see the bills. */
   authorityManager: Pick<
     IAuthorityManager<BillingPermissionQuestion>,

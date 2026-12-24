@@ -304,6 +304,21 @@ export interface ChurchModuleChangedDetails {
   latestAt?: string;
 }
 
+/**
+ * `module_data_deleted` details (spec #1555, decision 8): the time off it
+ * counted from, both warnings' stored times and the rows each step removed or
+ * reset, by table. No names, no contents.
+ */
+export interface ModuleDataDeletedDetails {
+  module: string;
+  /** The `changed_at` the period counted from (ISO). */
+  changedAt: string;
+  /** When each warning's Owner bell was stored (ISO). */
+  firstWarnedAt: string;
+  lastWarnedAt: string;
+  rows: Record<string, number>;
+}
+
 /** `terms_accepted` details: the Terms of Use version the Owner accepted. */
 export interface TermsAcceptedDetails {
   version: string;
@@ -315,6 +330,7 @@ export type IdentityAuditDetails =
   | AccessRoleChangedDetails
   | OwnershipTransferDetails
   | ChurchModuleChangedDetails
+  | ModuleDataDeletedDetails
   | TermsAcceptedDetails
   | MinistryRolesChangedDetails
   | MinistryMembershipEndedDetails
@@ -331,7 +347,11 @@ export const identityAudit = pgTable('identity_audit', {
     () => ministryInvitation.id,
     { onDelete: 'cascade' },
   ),
-  /** Empty once the actor deletes their account (spec #1545). */
+  /**
+   * Empty once the actor deletes their account (spec #1545). The one
+   * exception: an empty actor on `module_data_deleted` is the retention job
+   * (spec #1555).
+   */
   actorId: text('actor_id').references(() => user.id, {
     onDelete: 'restrict',
   }),

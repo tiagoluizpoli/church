@@ -33,10 +33,17 @@ interface Place {
 
 const MODULE_REPOSITORY =
   'apps/server/src/modules/core/infrastructure/repositories/drizzle-church-module.repository.ts';
-/** The only writes of `church_module`; each asserts its clearance first. */
+/**
+ * The only writes of `church_module`. Each asserts its clearance first, but the
+ * retention job's marks (spec #1555): they change no Module, so no Bill.
+ */
 export const MODULE_WRITE_PLACES: Place[] = [
   { path: MODULE_REPOSITORY, in: 'DrizzleChurchModuleRepository.saveOn' },
   { path: MODULE_REPOSITORY, in: 'DrizzleChurchModuleRepository.write' },
+  {
+    path: MODULE_REPOSITORY,
+    in: 'DrizzleChurchModuleRepository.writeRetention',
+  },
 ];
 
 const CLEARANCE_PATH =
@@ -224,7 +231,7 @@ function checkFile({ path, source }: SourceFile): string[] {
       if (table === MODULE_TABLE && !mayWriteModules(node)) {
         report({
           node,
-          text: `writes church_module; only ${MODULE_WRITE_PLACES.map((place) => place.in).join(' and ')} may, with a clearance (ADR-0029)`,
+          text: `writes church_module; only ${MODULE_WRITE_PLACES.map((place) => place.in).join(', ')} may, with a clearance but for the retention marks (ADR-0029)`,
         });
       }
       if (table === CHURCH_TABLE) {

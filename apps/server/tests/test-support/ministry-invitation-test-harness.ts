@@ -6,6 +6,7 @@ import {
   notificationNamedFields,
 } from '@/main/di/notification-kinds';
 import { permissionCatalog } from '@/main/di/permission-catalog';
+import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
@@ -141,6 +142,7 @@ export function createMinistryInvitationTestHarness({
       config,
       authorityManager,
       churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+      billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
       invitationRepository: ministryInvitationRepository,
       churchRepository,
       ministryRepository,

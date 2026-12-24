@@ -120,6 +120,15 @@ export const appConfigSchema = z.object({
      */
     applyLockWaitMs: positiveInt,
   }),
+  /** An off Module's data, kept for a period then deleted (spec #1555). */
+  moduleRetention: z.object({
+    /** How often the `modules.retain-off-data` timed job looks at the off Modules. */
+    intervalMs: positiveInt,
+    /** How many off Modules the job reads at a time; a run reads every batch. */
+    batchSize: positiveInt,
+    /** How long a deletion waits for each of its locks before that Church fails alone. */
+    lockWaitMs: positiveInt,
+  }),
   /** Billing (spec #1550). */
   billing: z.object({
     /** A paid Module's Trial: its start day and the days after it, in the Church's time zone. */
@@ -315,6 +324,11 @@ export const appConfig = appConfigSchema.parse({
     applyIntervalMs: MINUTE_MS,
     applyBatchSize: 20,
     applyLockWaitMs: 5 * SECOND_MS,
+  },
+  moduleRetention: {
+    intervalMs: HOUR_MS,
+    batchSize: 10,
+    lockWaitMs: 5 * SECOND_MS,
   },
   billing: {
     trialDays: 30,

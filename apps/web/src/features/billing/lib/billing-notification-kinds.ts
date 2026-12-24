@@ -11,7 +11,9 @@ import { ReceiptText } from 'lucide-react';
 import type { BillingNoticeModulePrice } from '@/features/billing/lib/billing-notice-module-price.types';
 import type {
   BillingNotificationKind,
+  DeletionWordsInput,
   GraceLinesInput,
+  WhatGoesInput,
 } from '@/features/billing/lib/billing-notification-kinds.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatCount, rangeText } from '@/shared/billing/member-range-text';
@@ -19,6 +21,7 @@ import type {
   NotificationCategoryDisplay,
   NotificationKinds,
   NotificationNavigationTarget,
+  NotificationWords,
 } from '@/shared/components/notification-catalog.types';
 import { formatInstantOf } from '@/shared/utils/church-time';
 
@@ -108,6 +111,36 @@ const OVERDUE_TITLES = {
 /** The sum of the prices in effect, in whole reais. */
 const sumOf = (prices: readonly (number | null)[]) =>
   prices.reduce<number>((sum, value) => sum + (value ?? 0), 0);
+
+/** A retention warning's words: what goes on which day, and how to keep it. */
+function deletionWords({ data, title }: DeletionWordsInput): NotificationWords {
+  const body = m.notification_module_data_deletion_body({
+    moduleName: moduleName(data.module),
+  });
+  return {
+    title: title({
+      moduleName: moduleName(data.module),
+      date: formatCalendarDay({
+        day: parseCalendarDay({ value: data.deletionOn }),
+      }),
+    }),
+    // First, so a summary cut to a line or two still says it.
+    summary: data.hasOverdueBill
+      ? `${m.notification_module_data_deletion_overdue()} ${body}`
+      : body,
+    details: whatGoes({ module: data.module }).map((text) => ({ text })),
+  };
+}
+
+/** What goes with an off Module's data and what stays, as the email says it. */
+function whatGoes({ module }: WhatGoesInput): string[] {
+  return module === 'scheduling'
+    ? [
+        m.notification_module_data_deletion_what_goes_scheduling(),
+        m.notification_module_data_deletion_what_stays_scheduling(),
+      ]
+    : [m.notification_module_data_deletion_what_goes_other()];
+}
 
 /**
  * Billing's notice kinds. None opens a place: Finance can't open Módulos, and
@@ -250,6 +283,25 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
               details: [],
             };
       },
+      destination: () => null,
+    },
+    // Owner and Finance, 30 and 7 days before an off Module's data goes (#1555).
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    module_data_deletion_soon: {
+      words: ({ data }) =>
+        deletionWords({
+          data,
+          title: m.notification_module_data_deletion_soon_title,
+        }),
+      destination: () => null,
+    },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    module_data_deletion_week: {
+      words: ({ data }) =>
+        deletionWords({
+          data,
+          title: m.notification_module_data_deletion_week_title,
+        }),
       destination: () => null,
     },
     // Money events (spec #1551 section 9): the payment link is in the email.

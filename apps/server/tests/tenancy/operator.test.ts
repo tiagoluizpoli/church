@@ -1,6 +1,7 @@
 import {
   bill,
   charge,
+  churchModule,
   createChurch,
   invitation,
   operatorAction,
@@ -10,9 +11,14 @@ import {
   termsVersion,
   user,
 } from '@church/db';
-import { parseCalendarDay, parseInstant, setTestClock } from '@lunalabs/time';
+import {
+  parseCalendarDay,
+  parseInstant,
+  resetClock,
+  setTestClock,
+} from '@lunalabs/time';
 import { count, eq } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { buildFakePaymentProvider } from '@/main/di/billing-provider';
 import { PaymentHintRecorder } from '@/modules/billing/application/payment-hint-recorder';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
@@ -34,6 +40,7 @@ import {
 } from '@/tests/modules/billing/infrastructure/services/asaas-docs-server';
 import { RecordingErrorReporter } from '@/tests/test-support/bill-issuer';
 import {
+  actionsOf,
   buildModuleChurches,
   buildPerson,
   CHURCH,
@@ -1135,6 +1142,69 @@ describe('operator commands', () => {
         run({ argv: register(), asaas, runtimeEnvironment: 'development' }),
       ).rejects.toThrow();
       expect(server.requests).toEqual([]);
+    });
+  });
+
+  describe('retention-status', () => {
+    const STATUS = ['retention-status', '--environment', 'staging'];
+
+    afterEach(() => {
+      resetClock();
+      vi.restoreAllMocks();
+    });
+
+    beforeEach(async () => {
+      await buildModuleChurches();
+      await testDb
+        .update(churchModule)
+        .set({ isOn: false, changedAt: new Date('2027-03-01T03:00:00.000Z') })
+        .where(eq(churchModule.churchId, CHURCH));
+    });
+
+    it('prints each Church with a paid Module off, by the one rule, writing nothing', async () => {
+      const lines: string[] = [];
+      vi.spyOn(console, 'log').mockImplementation((line: string) => {
+        lines.push(line);
+      });
+      setTestClock({
+        instant: parseInstant({ value: '2028-01-30T03:00:00.000Z' }),
+      });
+      await setupIdentity();
+      const setUp = await actionsOf();
+      const setUpOperator = await operatorActions();
+
+      await run({ argv: STATUS });
+
+      expect(lines).toContain(
+        'Church modules-a (93333333-3333-4333-8333-333333333333), Module scheduling',
+      );
+      expect(lines).toContain('  first warning: not queued');
+      expect(await testDb.select().from(outboxMessage)).toEqual([]);
+      expect(await actionsOf()).toEqual(setUp);
+      // Read only: no Operator Action either.
+      expect(await operatorActions()).toEqual(setUpOperator);
+    });
+
+    it('refuses until setup-identity has run, printing nothing', async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await expect(run({ argv: STATUS })).rejects.toThrow(/setup-identity/);
+      expect(log).not.toHaveBeenCalled();
+    });
+
+    it('refuses a wrong environment or a stray argument, printing nothing', async () => {
+      const log = vi.spyOn(console, 'log').mockImplementation(() => {});
+
+      await expect(
+        run({ argv: STATUS, runtimeEnvironment: 'development' }),
+      ).rejects.toThrow();
+      await expect(
+        run({ argv: ['retention-status', '--environment', 'local'] }),
+      ).rejects.toThrow('Refusing target "local"');
+      await expect(run({ argv: [...STATUS, 'now'] })).rejects.toThrow(
+        'A value without its flag',
+      );
+      expect(log).not.toHaveBeenCalled();
     });
   });
 });

@@ -154,6 +154,7 @@ beforeEach(() => {
     listPriceReais: 99,
     trial: null,
     chargeableFrom: null,
+    dataRetention: { periodMonths: 12, toldDeletionOn: null, deletedOn: null },
     free: null,
   };
   range = { memberCount: 212, memberRange: { from: 151, upTo: 500 } };
@@ -662,7 +663,9 @@ describe("a flipped row and the Module's Trial", () => {
     expect(row).toHaveTextContent(
       'Desliga agora. Os dias de teste que faltam (até 19/01) se perdem.',
     );
-    expect(row).toHaveTextContent('Nada é apagado.');
+    expect(row).toHaveTextContent(
+      'Os dados da escala ficam guardados por 12 meses e depois são apagados.',
+    );
   });
 
   it('off after its Trial: it keeps working to the end of the paid month', async () => {
@@ -706,7 +709,7 @@ describe('an unsaved change', () => {
     const row = screen.getByRole('listitem', { name: NAME });
     expect(within(row).getByText(UNSAVED)).toBeVisible();
     expect(row).toHaveTextContent(
-      'Nada é apagado. Os eventos, os ciclos e as datas continuam; só deixa de aparecer quem serve, onde e quando.',
+      'Os eventos, os ciclos e as datas continuam; só deixa de aparecer quem serve, onde e quando. Os dados da escala ficam guardados por 12 meses e depois são apagados.',
     );
     expect(row).toHaveTextContent(
       'As pessoas deixam de ver as escalas destes ciclos, que continuam abertos:',
@@ -1549,5 +1552,214 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     expect(chip()).toBeNull();
     expect(await row()).not.toHaveTextContent('Sem custo');
     expect(screen.queryByText('Sem fatura durante a cortesia')).toBeNull();
+  });
+});
+
+describe.each([
+  {
+    locale: 'pt-BR' as const,
+    name: NAME,
+    turnOff: (months: number) =>
+      `só deixa de aparecer quem serve, onde e quando. Os dados da escala ficam guardados por ${months} meses e depois são apagados.`,
+    off: (months: number) =>
+      `Os dados ficam guardados por ${months} meses depois do desligamento e então são apagados. Ao ligar antes disso, volta tudo.`,
+    told: 'Os dados da Escala de voluntários serão apagados em 02/03/2028. Ligue o módulo antes dessa data para mantê-los.',
+    refused:
+      'Os dados da Escala de voluntários serão apagados em 02/03/2028. Para mantê-los, o módulo precisa ser ligado antes dessa data.',
+    deleted: 'Os dados da Escala de voluntários foram apagados em 02/03/2028.',
+    startsEmpty:
+      'Os dados deste módulo foram apagados em 02/03/2028. Ele começa vazio: todos os ministérios voltam a atuar na escala, com tempo de preparo e de encerramento 0.',
+    comesBack: 'Se a igreja já usava, volta o que estava guardado.',
+    promise: /Nada (é|foi) apagado/,
+    retention: /apagad|guardados/,
+  },
+  {
+    locale: 'en' as const,
+    name: 'Volunteer Scheduling',
+    turnOff: (months: number) =>
+      `only who serves, where and when stops showing. The scheduling data is kept for ${months} months and then deleted.`,
+    off: (months: number) =>
+      `The data is kept for ${months} months after the turn-off and then deleted. When you turn it on before then, everything comes back.`,
+    told: 'Volunteer Scheduling data will be deleted on 02/03/2028. Turn the module on before that date to keep it.',
+    refused:
+      'Volunteer Scheduling data will be deleted on 02/03/2028. To keep it, the module has to be turned on before then.',
+    deleted: 'Volunteer Scheduling data was deleted on 02/03/2028.',
+    startsEmpty:
+      "This module's data was deleted on 02/03/2028. It starts empty: every Ministry serves in scheduling again, with Prep and Wrap-up times of 0.",
+    comesBack: 'If the church used it before, what was saved comes back.',
+    promise: /Nothing (is|was) deleted/,
+    retention: /deleted|is kept/,
+  },
+])('what happens to the data of an off Module ($locale)', (text) => {
+  const TOLD = '2028-03-02';
+  type Retention = NonNullable<Stored['dataRetention']>;
+  const retention = (given: Partial<Retention>): Retention => ({
+    periodMonths: 12,
+    toldDeletionOn: null,
+    deletedOn: null,
+    ...given,
+  });
+  /** Off since 01/03/2027, its Trial long over. */
+  const off = (given: Partial<Retention> = {}) => {
+    stored = {
+      ...stored,
+      isOn: false,
+      trial: { startedAt: '2026-12-01T12:00:00.000Z', lastDay: '2026-12-30' },
+      dataRetention: retention(given),
+    };
+  };
+  const row = () => screen.findByRole('listitem', { name: text.name });
+  const flipIt = async () =>
+    userEvent.click(await screen.findByRole('switch', { name: text.name }));
+  const at = (day: string) =>
+    setTestClock({ instant: parseInstant({ value: `${day}T15:00:00.000Z` }) });
+
+  beforeEach(() => {
+    overwriteGetLocale(() => text.locale);
+    at('2028-01-15');
+  });
+
+  afterEach(() => {
+    overwriteGetLocale(() => 'pt-BR');
+    vi.unstubAllEnvs();
+  });
+
+  it.each([
+    12, 24,
+  ])('the turn-off confirm names the %i months of the setting', async (periodMonths) => {
+    stored.dataRetention = retention({ periodMonths });
+    open();
+    await flipIt();
+
+    expect(await row()).toHaveTextContent(text.turnOff(periodMonths));
+    expect(await row()).not.toHaveTextContent(text.promise);
+  });
+
+  it('names only the period before the first warning', async () => {
+    off();
+    open();
+
+    const item = await row();
+    expect(item).toHaveTextContent(text.off(12));
+    expect(item).not.toHaveTextContent(/\d{2}\/\d{2}\/\d{4}/);
+    expect(item).not.toHaveTextContent(text.promise);
+  });
+
+  it('names the longer period again once it dropped the warnings', async () => {
+    at('2028-02-15');
+    off({ periodMonths: 24 });
+    open();
+
+    const item = await row();
+    expect(item).toHaveTextContent(text.off(24));
+    expect(item).not.toHaveTextContent('02/03/2028');
+  });
+
+  // The told day is the Church's calendar day: a browser west or east of it
+  // reads the same one. The same read holds while retention is paused.
+  it.each([
+    'Pacific/Honolulu',
+    'Pacific/Kiritimati',
+  ])('names the told day, with the browser in %s', async (browserZone) => {
+    vi.stubEnv('TZ', browserZone);
+    off({ toldDeletionOn: TOLD });
+    open();
+
+    const item = await row();
+    expect(item).toHaveTextContent(text.told);
+    expect(item).not.toHaveTextContent(text.off(12));
+  });
+
+  it('keeps what comes back on the turn-on confirm before the day', async () => {
+    at('2028-03-01');
+    off({ toldDeletionOn: TOLD });
+    open();
+    await flipIt();
+
+    expect(await row()).toHaveTextContent(text.comesBack);
+  });
+
+  it('an open page checks a told day every minute: the unsaved turn-on then says it starts empty', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    at('2028-03-01');
+    off({ toldDeletionOn: TOLD });
+    open();
+    await flipIt();
+    expect(await row()).toHaveTextContent(text.comesBack);
+
+    // Deleted on its day while the page stays open, the change still unsaved.
+    off({ deletedOn: TOLD });
+    await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
+
+    await waitFor(async () =>
+      expect(await row()).toHaveTextContent(text.startsEmpty),
+    );
+    expect(await row()).not.toHaveTextContent(text.comesBack);
+  });
+
+  it('says the data is gone after the deletion, and nothing about keeping it', async () => {
+    off({ deletedOn: TOLD });
+    open();
+
+    const item = await row();
+    expect(item).toHaveTextContent(text.deleted);
+    expect(item).not.toHaveTextContent(text.off(12));
+    expect(item).not.toHaveTextContent(text.told);
+    expect(item).not.toHaveTextContent(text.promise);
+  });
+
+  it('says on the turn-on confirm after the deletion that it starts empty, with no Trial', async () => {
+    at('2028-04-10');
+    off({ deletedOn: TOLD });
+    open();
+    await flipIt();
+
+    const item = await row();
+    expect(item).toHaveTextContent(text.startsEmpty);
+    expect(item).not.toHaveTextContent(text.comesBack);
+    expect(item).not.toHaveTextContent(/30 dias grátis|30 days free/);
+  });
+
+  it.each([
+    ['a Bill is overdue', () => (turnOnBlocked = true)],
+    ['there is no price', () => (stored.listPriceReais = null)],
+  ])('asks for no turn-on of the reader while %s refuses it', async (_, refuse) => {
+    off({ toldDeletionOn: TOLD });
+    refuse();
+    open();
+
+    const item = await row();
+    expect(item).toHaveTextContent(text.refused);
+    expect(item).not.toHaveTextContent(text.told);
+  });
+
+  it('says only that the data is gone while a Bill is overdue', async () => {
+    off({ deletedOn: TOLD });
+    turnOnBlocked = true;
+    open();
+
+    const item = await row();
+    expect(item).toHaveTextContent(text.deleted);
+    expect(item).not.toHaveTextContent(text.refused);
+  });
+
+  it('promises nothing where the Module has no retention', async () => {
+    off();
+    stored.dataRetention = null;
+    open();
+
+    expect(await row()).not.toHaveTextContent(text.retention);
+    await flipIt();
+    expect(await row()).toHaveTextContent(text.comesBack);
+  });
+
+  it('adds no retention sentence to the turn-off confirm with none', async () => {
+    stored.dataRetention = null;
+    open();
+    await flipIt();
+
+    const item = await row();
+    expect(item).not.toHaveTextContent(text.retention);
+    expect(item).not.toHaveTextContent(text.promise);
   });
 });

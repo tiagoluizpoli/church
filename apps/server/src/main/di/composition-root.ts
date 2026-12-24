@@ -15,6 +15,7 @@ import { buildRepositories } from './build-repositories';
 import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
+import { buildRetentionDeletionShares } from './retention-deletion-shares';
 import { buildServerConfig } from './server-config';
 import { BillWaiver } from '@/modules/billing/application/bill-waiver';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
@@ -24,6 +25,7 @@ import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { ClearExpiredLogNamesJob } from '@/modules/core/application/clear-expired-log-names-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
+import { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
 import { DrizzleExpiredLogNameRepository } from '@/modules/core/infrastructure/repositories/drizzle-expired-log-name.repository';
 import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { DrizzleSchedulingExpiredLogNameRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-expired-log-name.repository';
@@ -104,6 +106,9 @@ export function createCompositionRoot(
     termsRepository,
     billRepository,
     churchAccessRepository,
+    platformSettingsRepository,
+    cycleRepository,
+    schedulingRetentionRepository,
     unitOfWork,
   } = repositories;
   const timedJobs: TimedJob[] = [
@@ -117,6 +122,21 @@ export function createCompositionRoot(
       churchModuleRepository,
       churchModuleManager: managers.churchModuleManager,
       policy: config.moduleTurnOff,
+    }),
+    new RetainOffModuleDataJob({
+      churchModuleRepository,
+      churchAccessRepository,
+      cycleRepository,
+      platformSettingsRepository,
+      billing: managers.moduleSwitchBilling,
+      shares: buildRetentionDeletionShares({
+        schedulingRetentionRepository,
+        outboxRepository,
+      }),
+      unitOfWork,
+      policy: config.moduleRetention,
+      logInfo: (message) => console.info(message),
+      logError: (message) => console.error(message),
     }),
     new CountMembersJob({
       memberCountRepository,

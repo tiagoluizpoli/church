@@ -79,6 +79,17 @@ it deletes a Church whole without queuing the clean-up of its customer and
 Pix Automático authorization at the payment provider, so the payer's name
 and document stay there with no Church behind them. Fix forward instead.
 
+**Module data retention (spec #1555): delete its warnings before rolling back
+past `0135_module_retention`.** The version before it can't show an inbox that
+holds one of the two retention warnings, and its outbox worker fails on a
+pending one. First pause the retention job, clear the retention marks of every
+Module that is off, and delete the Notifications of the two kinds and their
+pending outbox rows; after deploying forward again, set the pause back. The
+steps and SQL are in
+[module data retention](module-data-retention.md#rolling-back-past-0135_module_retention).
+The migration has no marker for this: no warning can exist before a Module has
+been off for about 11 months.
+
 ## Running it
 
 GitHub → Actions → **Roll Back** → Run workflow, choosing the environment and

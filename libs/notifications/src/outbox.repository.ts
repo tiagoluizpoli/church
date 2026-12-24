@@ -185,6 +185,20 @@ export interface DeleteSentOutboxMessagesInput {
   sentBefore: Date;
 }
 
+export interface DeleteNotificationsOfKindsInput<TTx> {
+  /** The scope whose rows go; every other scope's stay. */
+  scopeId: string;
+  /** The Notification kinds that go, whatever their status. */
+  kinds: readonly string[];
+  tx: TTx;
+}
+
+/** How many rows went from each table. */
+export interface DeletedNotificationsOfKinds {
+  outboxMessages: number;
+  notifications: number;
+}
+
 /**
  * The outbox's storage, implemented by the app over its own tables. `TTx` is
  * the app's transaction, passed through unopened.
@@ -259,6 +273,17 @@ export interface OutboxRepository<
 
   /** Deletes the still-pending rows tagged with `undoKey`. */
   deletePendingByUndoKey(input: UndoKeyRowsInput<TTx>): Promise<void>;
+
+  /**
+   * Deletes a scope's `notification` rows of these kinds, pending, sent or
+   * failed, then the inbox Notifications of these kinds in that scope, in the
+   * caller's transaction. The outbox rows go first: an inbox insert in flight
+   * holds a share lock on its source row, so the delete waits for it, and the
+   * Notification it stored is then seen and deleted too.
+   */
+  deleteNotificationsOfKinds(
+    input: DeleteNotificationsOfKindsInput<TTx>,
+  ): Promise<DeletedNotificationsOfKinds>;
 
   /** The email channel's persisted delivery state for a row, if prepared. */
   findEmailDelivery(

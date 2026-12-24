@@ -1,7 +1,10 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
-import type { ModuleTurnOffKind } from '../../entities/church-module';
+import type {
+  ModuleTurnOffKind,
+  RetentionWarning,
+} from '../../entities/church-module';
 import type { ModulesChangeRefusalReason } from '../../services/modules/modules-change-clearance.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
@@ -153,6 +156,20 @@ export interface AcceptTermsInput {
   tx: TransactionContext;
 }
 
+/** Asked by the retention job under the Church lock, in its transaction. */
+export interface QueueRetentionWarningInput {
+  churchId: ChurchId;
+  module: string;
+  /** `first`, 30 days before the day; `last`, 7 days before. */
+  warning: RetentionWarning;
+  /** When the Module went off: the time off the warning is for. */
+  offSince: Instant;
+  /** The day the data is deleted if the warning is stored today. */
+  deletionOn: CalendarDay;
+  at: Instant;
+  tx: TransactionContext;
+}
+
 /**
  * The Module switch's billing extension point (ADR-0022): what Core's switch
  * asks Billing, which implements it, so Core imports nothing from Billing.
@@ -210,6 +227,11 @@ export interface IModuleSwitchBilling {
    * locked. One cleared by a turn-off applying with it is never told.
    */
   onLockApplied(input: ModuleSwitchBillingInput): Promise<void>;
+  /**
+   * Queues a retention warning (spec #1555) to the Owner and every Finance
+   * holder, in the job's transaction. Its Owner's bell, once stored, counts.
+   */
+  queueRetentionWarning(input: QueueRetentionWarningInput): Promise<void>;
   /**
    * May this caller see the Church's billing? Core picks the words of an answer
    * by it and never says why.

@@ -89,6 +89,10 @@ export const notificationKindDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   terms_version: billing.terms_version,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_soon: billing.module_data_deletion_soon,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  module_data_deletion_week: billing.module_data_deletion_week,
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   bill_issued: billing.bill_issued,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_confirmed: billing.payment_confirmed,

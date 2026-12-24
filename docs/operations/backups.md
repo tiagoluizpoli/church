@@ -287,19 +287,32 @@ window with the Church before starting.
    or with `--role=church_<environment>` (see above), never another
    environment's database or dump. Then rerun
    `db:provision:environment <environment>` to reapply ownership and the
-   CONNECT restriction. Before step 6 starts the compose again, follow
+   CONNECT restriction. Before step 7 starts the compose again, follow
    [after a restore](account-deletion.md#after-a-restore): its step 5 deletes
    the Account photo files no User's `image` names.
-6. **Match the application to the restored schema.** Compare
+6. **Pause the retention job** before any app starts, so a Module turned on
+   after the backup isn't deleted as off: set `module_retention_paused` to
+   `true` with the SQL in [module data retention](module-data-retention.md#the-settings).
+   Keep it paused until all of this is done
+   ([steps](module-data-retention.md#after-a-database-restore)): put
+   `module_retention_months` back to what it was before the restore; clear
+   the retention marks of every Module that is off; once the app runs
+   (step 8), compare each Church in `operator retention-status`, on or off
+   and off since when, with the last known state, first the step 4 backup
+   restored into the isolated check database, then the notes and logs; turn
+   back on by hand in Módulos any Module that was on, and move `changed_at`
+   with the runbook's statement for one off since a later moment; run the
+   dry run again. Then set the pause back to `false`.
+7. **Match the application to the restored schema.** Compare
    `drizzle.__drizzle_migrations` with the journals of verified revisions.
    Start the compose only with images whose migrations are all in the
    restored ledger or newer and compatible; usually redeploy the revision
    that was running when the backup was taken, through
    [Roll Back](rollback.md) or a normal deployment (whose backup and
    `migrate` then run against the restored database).
-7. **Verify** `/api/health` reports the expected revision and database `ok`,
-   sign in, and check the data from step 2.
-8. **Record** the backup file, the lost-data window, who approved it and
+8. **Verify** `/api/health` reports the expected revision and database `ok`,
+   sign in, and check the data from step 2. Then finish step 6.
+9. **Record** the backup file, the lost-data window, who approved it and
    the verification result on the incident issue.
 
 A failed migration rolls back every migration of the same deployment, so it

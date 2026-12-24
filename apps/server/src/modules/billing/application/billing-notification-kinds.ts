@@ -21,10 +21,12 @@ import {
   debtStillOwedNotificationDataSchema,
   type MemberRangeApproachingDeliveryFacts,
   type MemberRangeCrossedDeliveryFacts,
+  type ModuleDataDeletionDeliveryFacts,
   type ModuleTurnedOffAutomaticallyEmailDeliveryFacts,
   type ModuleTurnedOffDeliveryFacts,
   memberRangeApproachingNotificationDataSchema,
   memberRangeCrossedNotificationDataSchema,
+  moduleDataDeletionNotificationDataSchema,
   moduleTurnedOffNotificationDataSchema,
   type PaymentAttemptFailedDeliveryFacts,
   type PaymentConfirmedDeliveryFacts,
@@ -38,6 +40,7 @@ import {
   paymentMethodStoppedNotificationDataSchema,
   pixAutomaticUnavailableNotificationDataSchema,
   priceChangeNotificationDataSchema,
+  RETENTION_WARNING_KINDS,
   type TermsVersionDeliveryFacts,
   type TrialEndingDeliveryFacts,
   termsVersionNotificationDataSchema,
@@ -51,12 +54,15 @@ import type {
   BillingNotificationKindsDependencies,
   ChurchNameOfInput,
   IBillingNotificationKinds,
+  RetentionWarningKindInput,
   ToWhoSeesBillsInput,
   TransactionalEmail,
   TransactionalEmailOfInput,
 } from '../domain/contracts/application/billing-notification-kinds';
+import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingPermissionQuestion } from '../domain/permissions/billing-access';
 import { withQueuedIdentity } from '@/modules/core/application/queued-church-identity';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
@@ -64,6 +70,7 @@ import type {
   NotificationKindHandler,
 } from '@/modules/core/domain/contracts/application/notification-kind-registry';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { EmailPreparer } from '@/modules/core/domain/contracts/infrastructure/email-sender';
 import type {
   BillingTransactionalOutboxMessage,
@@ -86,6 +93,14 @@ const BILLING_PATH = '/app/billing';
  */
 export class BillingNotificationKinds implements IBillingNotificationKinds {
   private readonly churchRepository: ChurchRepository;
+  private readonly billingAudienceRepository: Pick<
+    BillingAudienceRepository,
+    'listOwners'
+  >;
+  private readonly retentionMarks: Pick<
+    ChurchModuleRepository,
+    'saveRetentionWarningCounted'
+  >;
   private readonly emailPreparer: EmailPreparer;
   /** Faturamento, where the Owner and Finance pay: their money emails' button. */
   private readonly billingUrl: string;
@@ -97,12 +112,16 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
 
   constructor({
     churchRepository,
+    billingAudienceRepository,
+    retentionMarks,
     emailPreparer,
     defaultLocale,
     webBaseUrl,
     authorityManager,
   }: BillingNotificationKindsDependencies) {
     this.churchRepository = churchRepository;
+    this.billingAudienceRepository = billingAudienceRepository;
+    this.retentionMarks = retentionMarks;
     this.emailPreparer = emailPreparer;
     this.defaultLocale = defaultLocale;
     this.authorityManager = authorityManager;
@@ -716,6 +735,8 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       rangeApproaching,
       rangeCrossed,
       priceChange,
+      this.retentionWarningKind({ warning: 'first' }),
+      this.retentionWarningKind({ warning: 'last' }),
       billIssued,
       paymentConfirmed,
       paymentAttemptFailed,
@@ -845,6 +866,70 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
           actionUrl: null,
         };
     }
+  }
+
+  /**
+   * A retention warning (spec #1555): bell and email to the Owner and Finance.
+   * The Owner's bell, once stored, asks Core to mark it counted, in the same
+   * transaction; no other copy counts.
+   */
+  private retentionWarningKind({
+    warning,
+  }: RetentionWarningKindInput): NotificationKindHandler<
+    ChurchRecipient,
+    BillingNotificationRequestDataOf<'module_data_deletion_soon'>,
+    ModuleDataDeletionDeliveryFacts
+  > {
+    const kind = RETENTION_WARNING_KINDS[warning];
+    return {
+      kind,
+      dataSchema: billingNotificationRequestDataSchemas[kind],
+      factsSchema: billingNotificationDeliveryFactsSchemas[kind],
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.module-data-deletion',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        module: data.module,
+        warning,
+        deletionOn: data.deletionOn,
+        hasOverdueBill: data.hasOverdueBill,
+      }),
+      inbox: ({ data }) => ({
+        kind,
+        data: moduleDataDeletionNotificationDataSchema.parse(data),
+      }),
+      onInboxStored: async ({ notification, at, tx }) => {
+        const churchId = ChurchId.from(notification.scopeId);
+        const owners = await this.billingAudienceRepository.listOwners({
+          churchId,
+          tx,
+        });
+        if (!owners.some((owner) => owner === notification.recipientId)) {
+          return;
+        }
+        const { module, offSince, queuedAt } =
+          moduleDataDeletionNotificationDataSchema.parse(
+            notification.payload.data,
+          );
+        await this.retentionMarks.saveRetentionWarningCounted({
+          churchId,
+          module,
+          offSince,
+          queuedAt,
+          warning,
+          at,
+          tx,
+        });
+      },
+    };
   }
 
   /** The Church's name, read at delivery. */

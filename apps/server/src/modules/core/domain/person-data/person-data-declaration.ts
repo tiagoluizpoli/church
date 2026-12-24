@@ -10,6 +10,13 @@
  */
 export type PersonDataMark = 'delete' | 'anonymise' | 'log' | 'stays';
 
+/**
+ * What happens to a switchable Module's table once the Module has been off
+ * for the retention period (spec #1555): `delete` its Church's rows, or `keep`
+ * them.
+ */
+export type RetentionMark = 'delete' | 'keep';
+
 /** Column names as the database has them, by their mark. */
 export type PersonDataColumns = Readonly<
   Partial<Record<PersonDataMark, readonly string[]>>
@@ -30,6 +37,8 @@ export interface TablePersonData {
    * never cascades.
    */
   readonly columns?: PersonDataColumns;
+  /** Required on every table of a switchable Module (test 1, spec #1555). */
+  readonly retention?: RetentionMark;
 }
 
 /**

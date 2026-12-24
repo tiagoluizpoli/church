@@ -184,8 +184,9 @@ on (`churchMembership.modulesOn`).
   own passes them on as `ModuleOffError` and `ModuleLockedError`.
 - The capabilities answer lists the Modules that are on (`modulesOn`), so the
   browser can tell "off" from "not yours".
-- `DbChurchModuleManager` is the only writer after `createChurch`, through the
-  repository's cleared saves. Every change
+- `DbChurchModuleManager` is the only writer of a Module's state after
+  `createChurch`, through the repository's cleared saves; the retention job
+  writes only its marks, through `writeRetention`, with no clearance. Every change
   takes the Church lock first (`ChurchAccessRepository.lockChurch`) and decides
   from what it reads after it: the state, the caller's permission and the time.
   Each writes its one `identity_audit` row in the same transaction, except a
@@ -197,6 +198,30 @@ on (`churchMembership.modulesOn`).
   `modules.apply-turn-offs` applies it. Its latest time is set once, by whoever
   first finds it due (the request, Billing's command, or the job's first due
   run, with a conditional write under the Church lock), and never moved.
+- An off Module's data is kept for the retention period, then deleted
+  ([runbook](../operations/module-data-retention.md), spec #1555). One rule,
+  `decideRetention`, gives the dates and what is due; `modules.retain-off-data`
+  asks it before and again under the Church lock, writes only the retention
+  marks (`writeRetention`, the one write of `church_module` that needs no
+  clearance), and has Billing queue the warnings through
+  `IModuleSwitchBilling.queueRetentionWarning`. A warning counts when the
+  Owner's bell is stored: the kind's `onInboxStored` answer runs in the bell's
+  transaction and must be safe to run twice. A Module takes part through a
+  `ModuleRetentionShare` and a `retention` mark on each table it declares;
+  test 1 fails on a switchable Module's table without one.
+- The deletion (ADR-0030) runs only from that job, once the rule, read again
+  under the Church lock, the calendar lock and the share's own locks, answers
+  "delete". It calls the Module's `IModuleRetentionDeletionShare`
+  (`main/di/retention-deletion-shares.ts`, which names the same Modules as
+  `RETENTION_SHARES`), then `saveDataDeleted` writes `data_deleted_at` and one
+  `module_data_deleted` audit row, all in one transaction. A Module's deletion
+  share is written so: `lock` takes the Module's own row locks in the order
+  every other path takes them; `delete` runs the Module's own statements, each
+  with the Church in its own WHERE (also where a join already gives it), and
+  returns how many rows each step removed, added or reset; it never calls a
+  save path, and it touches no Core row. Outside its own tables it removes
+  only its Module's own kinds of Notifications and outbox rows (the outbox
+  rows through the outbox repository).
 - Billing drives a Lock and an automatic turn-off through Core's commands
   (`ModuleLockCommands`: `requestLock`, `unlock`, `turnOffAutomatically`),
   in Billing's own transaction, which may already hold the Church lock. They
@@ -223,7 +248,7 @@ on (`churchMembership.modulesOn`).
   job leaves the turn-off waiting). Only on ready does
   `DbChurchModuleManager.clearBeforeChange` mint a `ModulesChangeClearance`,
   and every save of `ChurchModuleRepository` needs it, for the same Church and
-  transaction. `bun run validate:module-writes` refuses a write of
+  transaction, but for the retention marks, which change no Module. `bun run validate:module-writes` refuses a write of
   `church_module` anywhere else, a change of the Church's time zone, and a
   clearance minted anywhere else. A new path that changes Modules goes through
   the manager. The job `billing.issue-bills` runs the same issuing step for
@@ -248,7 +273,8 @@ on (`churchMembership.modulesOn`).
   again in its own transaction, as a transfer does the former Church's.
 - The archive blockers extension point is the one place an off Module's data
   is changed, an owner-decided exception to "an off Module's data is kept"
-  (#1355; spec #1550 section 14). A Role or Sector used only in a Configuração
+  until retention deletes it, which #1555 decided (#1355; spec #1550 section
+  14). A Role or Sector used only in a Configuração
   padrão would otherwise stay unarchivable until the Module is turned on, and
   paid for. So Core tells each answer whether its Module is on (`moduleOn`);
   while Scheduling is off it answers its UsualSetup headcounts as `removable`,
@@ -356,15 +382,17 @@ doc comment has them in general words):
   grow with the number of Churches works in small batches and leaves the rest
   for its next run. Three exceptions read batch after batch in one run. Applying
   Modules' turn-offs: one that still waits for a running block stays in the
-  list, and must not hide those behind it. And completing due Ownership
+  list, and must not hide those behind it. Completing due Ownership
   Transfers. A transfer whose time has come may not wait for
   a later run, and each has its own transaction, because "a failing one never
   blocks another Church's" (spec
-  [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). And clearing
-  a year-old name from the logs (`logs.clear-expired-names`): it runs once a
-  day, so a backlog left for the next run would keep names for days past their
-  year (spec [#1545](https://github.com/tiagoluizpoli/church/issues/1545),
-  section 11).
+  [#1544](https://github.com/tiagoluizpoli/church/issues/1544)). And counting
+  off Modules' data towards deletion (`modules.retain-off-data`, spec #1555): a
+  warning due today must not wait for a later run, and an off Module that
+  waits stays in the list. And clearing a year-old name from the logs
+  (`logs.clear-expired-names`): it runs once a day, so a backlog left for the
+  next run would keep names for days past their year (spec
+  [#1545](https://github.com/tiagoluizpoli/church/issues/1545), section 11).
   Without a reason like that, leave the rest for the next run.
 - **Check again.** It reads the current state when it runs, and does nothing
   if it isn't needed.
@@ -409,6 +437,10 @@ marks, on a link marked `anonymise` or `log` that still cascades, and on a
 link marked `stays`. The one exception is `operator_action.operator_id`, the
 Platform Operator's User, which can't be deleted: it may be `stays` only while
 its link is on delete restrict (#1554).
+
+An empty `identity_audit.actor_id` reads as a person who deleted their account
+(#1774). The one exception: an empty actor on `module_data_deleted` is the
+retention job (#1555); the column's comment says so too.
 
 A hand edit is a last resort, for SQL drizzle cannot produce or run. Before
 making one, exhaust the drizzle path: split the change across releases, reorder

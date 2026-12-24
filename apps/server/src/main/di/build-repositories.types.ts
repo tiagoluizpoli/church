@@ -53,6 +53,7 @@ export type Repositories = Pick<
   | 'accountPhotoRepository'
   | 'namedMessageRepository'
   | 'schedulingAccountDeletionRepository'
+  | 'schedulingRetentionRepository'
   | 'schedulingMinistryRepository'
   | 'priceTableRepository'
   | 'moduleTrialRepository'

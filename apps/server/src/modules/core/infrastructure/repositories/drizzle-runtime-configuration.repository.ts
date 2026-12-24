@@ -1,9 +1,10 @@
 import { runtimeConfiguration } from '@church/db';
 import type { RuntimeConfigurationRepository } from '@lunalabs/email';
-import { eq, sql } from 'drizzle-orm';
+import { eq, inArray, sql } from 'drizzle-orm';
 import type {
   FindPlatformSettingInput,
   PlatformSettingsRepository,
+  StoredRetentionSettings,
 } from '../../domain/contracts/infrastructure/platform-settings.repository';
 import type {
   DrizzleRuntimeConfigurationRepositoryInput,
@@ -16,6 +17,8 @@ const EMAIL_DELIVERY_MODE_CODE = 'email_delivery_mode';
 const OWNERSHIP_TRANSFER_WAIT_CODE = 'ownership_transfer_wait';
 const MODULE_TURN_OFF_MAX_WAIT_CODE = 'module_turn_off_max_wait';
 const BILLING_GRACE_PERIOD_DAYS_CODE = 'billing_grace_period_days';
+const MODULE_RETENTION_MONTHS_CODE = 'module_retention_months';
+const MODULE_RETENTION_PAUSED_CODE = 'module_retention_paused';
 
 /** Freezes the current mode into an outbox insert, in that same statement. */
 export const currentEmailDeliveryMode = sql`(SELECT ${runtimeConfiguration.value} FROM ${runtimeConfiguration} WHERE ${runtimeConfiguration.code} = ${EMAIL_DELIVERY_MODE_CODE})`;
@@ -50,6 +53,35 @@ export class DrizzleRuntimeConfigurationRepository
     input: FindPlatformSettingInput,
   ): Promise<unknown> {
     return this.findRaw({ ...input, code: BILLING_GRACE_PERIOD_DAYS_CODE });
+  }
+
+  findModuleRetentionMonths(input: FindPlatformSettingInput): Promise<unknown> {
+    return this.findRaw({ ...input, code: MODULE_RETENTION_MONTHS_CODE });
+  }
+
+  async findModuleRetentionSettings({
+    tx,
+  }: FindPlatformSettingInput): Promise<StoredRetentionSettings> {
+    // Raw, as in findRaw.
+    // list-order: at most two rows, each found by its code
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        code: runtimeConfiguration.code,
+        value: sql<unknown>`${runtimeConfiguration.value}`,
+      })
+      .from(runtimeConfiguration)
+      .where(
+        inArray(runtimeConfiguration.code, [
+          MODULE_RETENTION_MONTHS_CODE,
+          MODULE_RETENTION_PAUSED_CODE,
+        ]),
+      );
+    const storedValue = (code: string) =>
+      rows.find((row) => row.code === code)?.value;
+    return {
+      months: storedValue(MODULE_RETENTION_MONTHS_CODE),
+      paused: storedValue(MODULE_RETENTION_PAUSED_CODE),
+    };
   }
 
   private async findRaw({ code, tx }: FindRawSettingInput): Promise<unknown> {

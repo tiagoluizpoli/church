@@ -11,6 +11,7 @@ export function buildNotificationKinds({
   churchModuleRepository,
   schedulingFacts,
   webBaseUrl,
+  billingAudienceRepository,
   authorityManager,
   ...coreDependencies
 }: BuildNotificationKindsInput): OutboxKindRegistry {
@@ -21,6 +22,8 @@ export function buildNotificationKinds({
   });
   const billing = new BillingNotificationKinds({
     churchRepository: coreDependencies.churchRepository,
+    billingAudienceRepository,
+    retentionMarks: churchModuleRepository,
     emailPreparer: coreDependencies.emailPreparer,
     defaultLocale: coreDependencies.config.defaultLocale,
     webBaseUrl,

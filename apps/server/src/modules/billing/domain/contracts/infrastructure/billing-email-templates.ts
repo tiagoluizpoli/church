@@ -9,6 +9,7 @@ import type {
   DebtStillOwedEmail,
   MemberRangeApproachingEmail,
   MemberRangeCrossedEmail,
+  ModuleDataDeletionEmail,
   ModuleTurnedOffAutomaticallyEmail,
   PaymentAttemptFailedEmail,
   PaymentConfirmedEmail,
@@ -53,6 +54,11 @@ export interface MemberRangeCrossedContentInput {
 
 export interface PriceChangeContentInput {
   payload: PriceChangeEmail;
+  locale: EmailLocale;
+}
+
+export interface ModuleDataDeletionContentInput {
+  payload: ModuleDataDeletionEmail;
   locale: EmailLocale;
 }
 

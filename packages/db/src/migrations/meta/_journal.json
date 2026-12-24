@@ -946,6 +946,13 @@
       "when": 1798050187902,
       "tag": "0134_operator-action-and-courtesy-period",
       "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798071768123,
+      "tag": "0135_module_retention",
+      "breakpoints": true
     }
   ]
 }

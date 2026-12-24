@@ -12,6 +12,7 @@ import {
 import { asc, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { notificationNamedFields } from '@/main/di/notification-kinds';
+import { RETENTION_SHARES } from '@/main/di/retention-shares';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
@@ -52,6 +53,7 @@ import {
   DAY_MS,
   HOUR_MS,
   MINUTE_MS,
+  NO_DATA_RETENTION,
   NOW,
   SEEDED_TRIAL,
   stateOf,
@@ -129,6 +131,7 @@ function buildManager(
     unitOfWork: new DrizzleUnitOfWork({ db }),
     billing,
     switchableModules: ['scheduling', 'kids'],
+    retentionShares: RETENTION_SHARES,
     config: appConfig,
   });
 }
@@ -207,6 +210,7 @@ describe('two changes in one request', () => {
             lockWaiting: false,
             listPriceReais: 50,
             ...SEEDED_TRIAL,
+            ...NO_DATA_RETENTION,
             free: null,
           },
           {
@@ -217,6 +221,8 @@ describe('two changes in one request', () => {
             lockWaiting: false,
             listPriceReais: 30,
             ...SEEDED_TRIAL,
+            // Kids has no retention share: nothing of it is counted.
+            dataRetention: null,
             free: null,
             // Started by this turn-on, on the seeded Trial's day.
             trial: { ...SEEDED_TRIAL.trial, startedAt: NOW },
@@ -350,6 +356,7 @@ describe('what Billing answers the Module switch', () => {
       lockWaiting: false,
       listPriceReais: 50,
       ...SEEDED_TRIAL,
+      ...NO_DATA_RETENTION,
       free: null,
     };
     const view = async () =>
@@ -371,6 +378,7 @@ describe('what Billing answers the Module switch', () => {
       lockWaiting: false,
       listPriceReais: 50,
       ...SEEDED_TRIAL,
+      ...NO_DATA_RETENTION,
       free: null,
     });
   });

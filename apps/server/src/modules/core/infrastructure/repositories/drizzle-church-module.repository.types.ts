@@ -8,6 +8,7 @@ import type {
   SaveChurchModuleInput,
   SaveModuleOffInput,
   SaveModuleStateInput,
+  SaveRetentionMarkInput,
 } from '../../domain/contracts/infrastructure/church-module.repository';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -26,6 +27,24 @@ export interface WriteChurchModuleInput {
   when?: SQL;
 }
 
+/** Migration 0135's columns: the only ones a write with no clearance takes (ADR-0029). */
+export type ChurchModuleRetentionColumns = Pick<
+  ChurchModuleRow,
+  | 'retentionFrom'
+  | 'retentionDeletionOn'
+  | 'retentionFirstQueuedAt'
+  | 'retentionLastQueuedAt'
+  | 'retentionFirstWarnedAt'
+  | 'retentionLastWarnedAt'
+  | 'dataDeletedAt'
+>;
+
+export interface WriteRetentionInput {
+  mark: SaveRetentionMarkInput;
+  values: Partial<ChurchModuleRetentionColumns>;
+  when?: SQL;
+}
+
 export interface WriteChurchModuleAuditInput {
   change: SaveChurchModuleInput;
   action: Extract<
@@ -34,4 +53,8 @@ export interface WriteChurchModuleAuditInput {
   >;
   /** Facts of this step beside the Module. */
   facts?: Pick<ChurchModuleChangedDetails, 'appliesNotBefore' | 'latestAt'>;
+}
+
+export interface InstantOfInput {
+  date: Date | null;
 }

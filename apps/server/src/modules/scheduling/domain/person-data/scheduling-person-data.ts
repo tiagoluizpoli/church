@@ -3,7 +3,8 @@ import type { PersonDataDeclaration } from '@/modules/core/domain/person-data/pe
 
 /**
  * Volunteer Scheduling's tables (`packages/db/src/schema/scheduling/`), marked
- * as spec #1545 section 2 recommends (W1, W4, W6).
+ * as spec #1545 section 2 recommends (W1, W4, W6). Every one goes once the
+ * Module has been off for the retention period (spec #1555, decision 12).
  */
 export const SCHEDULING_PERSON_DATA: PersonDataDeclaration = {
   module: SCHEDULING_MODULE,
@@ -12,6 +13,7 @@ export const SCHEDULING_PERSON_DATA: PersonDataDeclaration = {
     {
       table: 'assignment',
       mark: 'anonymise',
+      retention: 'delete',
       columns: {
         anonymise: ['volunteer_id', 'assigned_by'],
         stays: ['reason'],
@@ -20,6 +22,7 @@ export const SCHEDULING_PERSON_DATA: PersonDataDeclaration = {
     {
       table: 'assignment_audit',
       mark: 'log',
+      retention: 'delete',
       columns: {
         log: ['actor_id', 'actor_name'],
         stays: ['reason', 'correlation_id'],
@@ -29,6 +32,7 @@ export const SCHEDULING_PERSON_DATA: PersonDataDeclaration = {
     {
       table: 'assignment_proposal_application',
       mark: 'anonymise',
+      retention: 'delete',
       columns: {
         anonymise: ['applied_by', 'additions'],
         stays: ['review_token'],
@@ -38,12 +42,14 @@ export const SCHEDULING_PERSON_DATA: PersonDataDeclaration = {
     {
       table: 'availability_check',
       mark: 'delete',
+      retention: 'delete',
       columns: { delete: ['ministry_membership_id'] },
     },
-    { table: 'unavailable_shift', mark: 'delete' },
+    { table: 'unavailable_shift', mark: 'delete', retention: 'delete' },
     {
       table: 'schedule_last_told',
       mark: 'delete',
+      retention: 'delete',
       columns: { delete: ['volunteer_id', 'assignments'] },
     },
     // W6: requests they raised go with reason and undo data. On others' requests
@@ -52,6 +58,7 @@ export const SCHEDULING_PERSON_DATA: PersonDataDeclaration = {
     {
       table: 'swap_request',
       mark: 'delete',
+      retention: 'delete',
       columns: {
         delete: ['raised_by', 'note'],
         anonymise: [
@@ -63,16 +70,21 @@ export const SCHEDULING_PERSON_DATA: PersonDataDeclaration = {
         stays: ['status', 'reply', 'placed_message'],
       },
     },
-    { table: 'availability_ask', mark: 'stays' },
-    { table: 'event_group', mark: 'stays' },
-    { table: 'event_group_template', mark: 'stays' },
-    { table: 'ministry_participation', mark: 'stays' },
-    { table: 'ministry_scheduling_settings', mark: 'stays' },
-    { table: 'shift', mark: 'stays' },
-    { table: 'shift_requirement', mark: 'stays' },
+    { table: 'availability_ask', mark: 'stays', retention: 'delete' },
+    { table: 'event_group', mark: 'stays', retention: 'delete' },
+    { table: 'event_group_template', mark: 'stays', retention: 'delete' },
+    { table: 'ministry_participation', mark: 'stays', retention: 'delete' },
+    {
+      table: 'ministry_scheduling_settings',
+      mark: 'stays',
+      retention: 'delete',
+    },
+    { table: 'shift', mark: 'stays', retention: 'delete' },
+    { table: 'shift_requirement', mark: 'stays', retention: 'delete' },
     {
       table: 'usual_setup',
       mark: 'stays',
+      retention: 'delete',
       columns: { stays: ['shift_split', 'headcounts'] },
     },
   ],

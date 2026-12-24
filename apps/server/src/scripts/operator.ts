@@ -1,6 +1,7 @@
 import { createDb, type TenancyWriter, user } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { S3ObjectStorage } from '@lunalabs/file-storage';
+import { now } from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import { announceTerms } from './announce-terms';
 import { billingStatusCommand } from './billing-status';
@@ -27,6 +28,7 @@ import {
   provisionChurch,
 } from './provision-church';
 import { registerPaymentWebhook } from './register-payment-webhook';
+import { retentionStatus } from './retention-status';
 import { setPrice } from './set-price';
 import { SIMULATED_PAYMENT_EVENTS, simulatePayment } from './simulate-payment';
 import {
@@ -61,6 +63,7 @@ const USAGE = [
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant> --reason <why>',
   `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}> [--paid-on <yyyy-MM-dd> with confirm] [--on <yyyy-MM-dd> with refund]`,
   '  operator register-payment-webhook --environment <env> --base-url <https server address> --alert-email <email>',
+  '  operator retention-status --environment <env>',
   '  operator grant-courtesy --environment <env> --church <slug> [--until <YYYY-MM-DD>] --reason <why> [--confirm]',
   '  operator end-courtesy --environment <env> --church <slug> [--on <YYYY-MM-DD>] --reason <why> [--confirm]',
   '  operator waive --environment <env> --church <slug> --month <yyyy-MM> --reason <why> [--confirm]',
@@ -332,6 +335,18 @@ export async function runOperatorCommand({
     console.log(
       `Payment webhook ${webhook.id} registered for ${webhook.url} (${webhook.sendType}).`,
     );
+    return undefined;
+  }
+
+  if (command === 'retention-status') {
+    assertArguments({ rest, valueFlags: ['environment'], switches: [] });
+    const [requested] = requireFlags({ flags, names: ['environment'] });
+    assertTarget({ requested: requested as string, connected });
+    await ensurePlatformOperatorExisting({ db });
+    const lines = await retentionStatus({ db, at: now() });
+    for (const line of lines) {
+      console.log(line);
+    }
     return undefined;
   }
 

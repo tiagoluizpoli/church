@@ -83,7 +83,7 @@ The Owner's request to hand the Owner role to another Church Member. It needs no
 _Avoid_: Ownership handover, transfer request, acceptance
 
 **Module** (pt-BR: Módulo):
-A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted, with warnings to the Owner and Finance beforehand. Core data is never deleted this way. A Module with no record for a Church is off there. A Module turned off during a Running time block, any one of the Church and not only one of that Module's, stays on until none is running, for at most a day unless the Platform Operator sets another limit; until then the turn-off can be cancelled. Turning off a paid Module past its Trial takes effect when the month its Bill covers ends, at 00:00 on the 1st in the Church's time zone, and only then waits for a Running time block; it can be cancelled until it takes effect.
+A part of the product that is turned on or off per Church as a whole, such as Volunteer Scheduling or Kids. A Module is either included, and so always on, or paid, and so on only while its Church pays for it. A Module that is off keeps its data, hidden, for a retention period the Platform Operator sets (12 months by default), and turning it on again in that time brings everything back; once the period ends, that Module's own data is deleted once, after two warnings to the Owner and Finance; what the calendar writes for it afterwards, while it stays off, is kept. Core data is never deleted this way. A Module with no record for a Church is off there. A Module turned off during a Running time block, any one of the Church and not only one of that Module's, stays on until none is running, for at most a day unless the Platform Operator sets another limit; until then the turn-off can be cancelled. Turning off a paid Module past its Trial takes effect when the month its Bill covers ends, at 00:00 on the 1st in the Church's time zone, and only then waits for a Running time block; it can be cancelled until it takes effect.
 _Avoid_: Feature, plan, add-on, package
 
 **Core** (pt-BR: Base):
@@ -159,11 +159,11 @@ A Ministry serves a block when it works at that time: usually, for a TemplateTim
 _Avoid_: opted into (as a Core term), included, participates
 
 **Prep time** (pt-BR: Tempo de preparo):
-How long before a block a Ministry starts working for it in one Module, such as Kids opening check-in or projection setting up slides. Each Module keeps its own value in its part of each Ministry, 0 minutes by default, so a Ministry that serves two Modules may have two. In Volunteer Scheduling it moves the arrival time shown on the Ministry's first Shift in a block; the Shift itself still starts with the block.
+How long before a block a Ministry starts working for it in one Module, such as Kids opening check-in or projection setting up slides. Each Module keeps its own value in its part of each Ministry, 0 minutes by default and back to 0 after a retention deletion of that Module, so a Ministry that serves two Modules may have two. In Volunteer Scheduling it moves the arrival time shown on the Ministry's first Shift in a block; the Shift itself still starts with the block.
 _Avoid_: lead time, buffer, setup time
 
 **Wrap-up time** (pt-BR: Tempo de encerramento):
-How long after a block, or after the Ministry's last Shift in it, a Ministry keeps working in one Module, such as checking children out or turning gear off. Kept like Prep time, per Module and Ministry, 0 by default. It extends the Ministry's last Shift only for clash warnings: it warns and never blocks.
+How long after a block, or after the Ministry's last Shift in it, a Ministry keeps working in one Module, such as checking children out or turning gear off. Kept like Prep time, per Module and Ministry, 0 by default and after a retention deletion. It extends the Ministry's last Shift only for clash warnings: it warns and never blocks.
 _Avoid_: buffer, teardown
 
 **Running time block** (pt-BR: Horário em andamento):
@@ -239,7 +239,7 @@ A Church Member who participates in one or more Ministries and may serve in one 
 _Avoid_: User, member, worker
 
 **Retired Volunteer Profile**:
-The Volunteer profile a Person held in a Church they have transferred away from. It is never deleted, except by Account deletion (its Person's, or its Church's when the Church is deleted with its only member), and never re-attributed to another Church: it keeps its original Church and carries the Assignments, Ministry Memberships, and AvailabilityCheck history served under it, so past service always reads as service to the Church it was given to. It grants no participation — a retired profile receives no Assignments and answers no AvailabilityCheck. A Person may hold many retired profiles but only one active one.
+The Volunteer profile a Person held in a Church they have transferred away from. It is never deleted, except by Account deletion (its Person's, or its Church's when the Church is deleted with its only member), and never re-attributed to another Church: it keeps its original Church and carries the Assignments, Ministry Memberships, and AvailabilityCheck history served under it, so past service always reads as service to the Church it was given to, until a retention deletion of Volunteer Scheduling in that Church: its Assignments then go with the Church's other Scheduling data. It grants no participation — a retired profile receives no Assignments and answers no AvailabilityCheck. A Person may hold many retired profiles but only one active one.
 _Avoid_: Inactive volunteer, archived volunteer, old profile
 
 **Volunteer Transfer** (pt-BR: Transferência de voluntário):

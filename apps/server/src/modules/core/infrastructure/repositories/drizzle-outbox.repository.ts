@@ -7,6 +7,8 @@ import type { EmailDestination } from '@lunalabs/email';
 import type {
   ChannelOutcomes,
   ClaimPendingOutboxMessagesInput,
+  DeletedNotificationsOfKinds,
+  DeleteNotificationsOfKindsInput,
   DeleteSentOutboxMessagesInput,
   FindOutboxEmailDeliveryInput,
   HeldOutboxRow,
@@ -292,6 +294,39 @@ export class DrizzleOutboxRepository implements OutboxRepository {
           eq(outboxMessage.status, 'pending'),
         ),
       );
+  }
+
+  async deleteNotificationsOfKinds({
+    scopeId,
+    kinds,
+    tx,
+  }: DeleteNotificationsOfKindsInput<TransactionContext>): Promise<DeletedNotificationsOfKinds> {
+    const db = getClient({ db: this.db, tx });
+    // First: an inbox insert in flight holds its source row FOR SHARE, so this
+    // waits for it to commit, and the delete below then sees its Notification.
+    const outboxMessages = await db
+      .delete(outboxMessage)
+      .where(
+        and(
+          eq(outboxMessage.churchId, scopeId),
+          eq(outboxMessage.kind, 'notification'),
+          inArray(sql<string>`${outboxMessage.payload} ->> 'kind'`, [...kinds]),
+        ),
+      )
+      .returning({ id: outboxMessage.id });
+    const notifications = await db
+      .delete(notification)
+      .where(
+        and(
+          eq(notification.churchId, scopeId),
+          inArray(notification.kind, [...kinds]),
+        ),
+      )
+      .returning({ id: notification.id });
+    return {
+      outboxMessages: outboxMessages.length,
+      notifications: notifications.length,
+    };
   }
 
   async findEmailDelivery(

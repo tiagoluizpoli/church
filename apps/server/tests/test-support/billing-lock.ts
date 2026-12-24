@@ -4,6 +4,7 @@ import { millisecondsBetween, toDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, expect } from 'vitest';
 import { notificationNamedFields } from '@/main/di/notification-kinds';
+import { RETENTION_SHARES } from '@/main/di/retention-shares';
 import { BillSettler } from '@/modules/billing/application/bill-settler';
 import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
@@ -113,6 +114,7 @@ export function buildLockingSide({
     unitOfWork: new DrizzleUnitOfWork({ db }),
     billing,
     switchableModules: ['scheduling'],
+    retentionShares: RETENTION_SHARES,
     config: appConfig,
   });
   const payments = buildPayments({

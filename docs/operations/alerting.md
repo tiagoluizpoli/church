@@ -167,8 +167,11 @@ so the Grafana rule above is what tells the owner again months later.
 
 Service Invoice reports (`InvoiceReportError`, from `billing.issue-invoices` and
 `billing.check-invoices`) are the exception: each run's report is an issue of
-its own, so each one alerts. Late and unknown invoices are reported every day
-until solved. The issue's `billing_invoices` context names the Bills.
+its own, so each one alerts. What the daily check repeats until solved (late
+invoices, unknown ones, Bills with two live ones) has one issue a day for each
+kind: it alerts every day, and a retry on the same São Paulo day adds to that
+day's issue without a new alert. The issue's `billing_invoices` context names
+the Bills.
 
 Alerts are grouped by rule name and repeat at most every 4 hours while they
 fire, so an outage sends one alert and one *resolved* message per rule.

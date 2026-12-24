@@ -17,7 +17,10 @@ export type InvoiceReportInput = InvoiceReportOfBills | InvoiceReportOfUnknown;
 export interface InvoiceReportOfBills {
   kind: Exclude<InvoiceReportKind, 'unknown'>;
   billIds: readonly string[];
-  /** The run's time: each run's report is an issue of its own, so it alerts. */
+  /**
+   * Reports with one time are one issue, which alerts once. The run's own time,
+   * or the start of the day for what the daily check repeats until solved.
+   */
   at: Instant;
 }
 

@@ -53,19 +53,21 @@ export function startInvoiceRun({
 /** One report for everything the run found of a kind, never one per invoice. */
 export function reportInvoiceRun({
   run,
+  repeatedAt = run.startedAt,
   errorReporter,
 }: ReportInvoiceRunInput): void {
-  const { refusedBillIds, twoLiveBillIds, unknownReferences } = run;
-  const at = run.startedAt;
+  const { startedAt, refusedBillIds, twoLiveBillIds, unknownReferences } = run;
   const found = [
-    { kind: 'refused', billIds: [...refusedBillIds] },
-    { kind: 'two-live', billIds: [...twoLiveBillIds] },
+    { kind: 'refused', billIds: [...refusedBillIds], at: startedAt },
+    { kind: 'two-live', billIds: [...twoLiveBillIds], at: repeatedAt },
   ] as const;
-  for (const { kind, billIds } of found) {
+  for (const { kind, billIds, at } of found) {
     if (billIds.length === 0) continue;
     errorReporter.report(invoiceReport({ kind, billIds, at }));
   }
   if (unknownReferences.size === 0) return;
   const references = [...unknownReferences];
-  errorReporter.report(invoiceReport({ kind: 'unknown', references, at }));
+  errorReporter.report(
+    invoiceReport({ kind: 'unknown', references, at: repeatedAt }),
+  );
 }

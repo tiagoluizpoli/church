@@ -34,7 +34,8 @@ earliest. The ending notice goes out 30 days before it.
 ## Billing status
 
 `operator billing-status --environment <env>` prints one row per Church and
-writes nothing.
+writes nothing. It reads everything at one moment, so a Waiver granted
+meanwhile shows whole or not at all.
 
 - **`billing-status`:** read State first; act on Review lines by refunding by
   hand in Asaas; the table holds no personal data, so it can be pasted into a

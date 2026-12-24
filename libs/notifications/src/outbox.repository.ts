@@ -286,6 +286,11 @@ export interface OutboxRepository<
     input: DeleteNotificationsOfKindsInput<TTx>,
   ): Promise<DeletedNotificationsOfKinds>;
 
+  /** The rows `deleteNotificationsOfKinds` would delete now; it writes nothing. */
+  countNotificationsOfKinds(
+    input: DeleteNotificationsOfKindsInput<TTx>,
+  ): Promise<DeletedNotificationsOfKinds>;
+
   /** The email channel's persisted delivery state for a row, if prepared. */
   findEmailDelivery(
     input: FindOutboxEmailDeliveryInput<TTx>,

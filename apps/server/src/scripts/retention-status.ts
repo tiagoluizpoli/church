@@ -4,10 +4,10 @@ import { and, count, eq, inArray, sql } from 'drizzle-orm';
 import type {
   DescribeOneInput,
   RetentionStatusInput,
-  TableRowCount,
   WarningLineInput,
+  WarningLinesInput,
 } from './retention-status.types';
-import { PERSON_DATA_DECLARATIONS } from '@/main/di/person-data';
+import { buildRetentionDeletionShares } from '@/main/di/retention-deletion-shares';
 import { RETENTION_SHARES } from '@/main/di/retention-shares';
 import { RETENTION_WARNING_KINDS } from '@/modules/billing/domain/billing-notification-kinds';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
@@ -18,16 +18,17 @@ import {
   parseRetentionPaused,
 } from '@/modules/core/domain/services/retention/retention-settings';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
+import { DrizzleSchedulingRetentionRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-retention.repository';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 
 const BATCH = 100;
 
 /**
  * The retention dry run (spec #1555): every Church with a paid Module off, its
- * dates, each warning's marks, and how many of the Church's rows each table a
- * deletion deletes from holds now. Read-only: it writes nothing, not even an Operator
- * Action, and names no person.
+ * dates, each warning's marks, and the rows a deletion running now would take.
+ * Read-only: it writes nothing, not even an Operator Action, and names no person.
  */
 export async function retentionStatus({
   db,
@@ -95,19 +96,17 @@ async function describeOne({
     lines.push(`  skipped: ${decision.reason}`);
     if (decision.reason === 'already-deleted') {
       lines.push(`  data deleted at: ${record.dataDeletedAt}`);
+      lines.push(
+        ...(await warningLines({ db, candidate, marks: record.retention })),
+      );
     }
   } else {
     const { clock, next } = decision;
-    lines.push(`  deletion day: ${clock.deletionOn}`);
-    lines.push(`  deletes from: ${clock.deletesFrom}`);
+    lines.push(`  deletion day: ${clock.deletesFrom}`);
     if (clock.dropsMarks) {
       lines.push('  a longer period moved the day: its warnings start again');
     }
-    for (const warning of ['first', 'last'] as const) {
-      lines.push(
-        await warningLine({ db, candidate, warning, marks: clock.marks }),
-      );
-    }
+    lines.push(...(await warningLines({ db, candidate, marks: clock.marks })));
     const step = next.step === 'paused' ? next.held : next;
     const due =
       step.step === 'wait'
@@ -117,23 +116,30 @@ async function describeOne({
           : 'would delete';
     lines.push(`  ${next.step === 'paused' ? 'paused; held: ' : ''}${due}`);
   }
-  // Whole tables: a deletion can take fewer, and resets and Notifications too.
+  const share = buildRetentionDeletionShares({
+    schedulingRetentionRepository: new DrizzleSchedulingRetentionRepository({
+      db,
+    }),
+    outboxRepository: new DrizzleOutboxRepository({ db }),
+  }).find((built) => built.module === module);
+  if (!share) return lines;
+  const rows = await new DrizzleUnitOfWork({ db }).runWith({
+    work: (tx) => share.count({ churchId, at, tx }),
+    isolationLevel: 'repeatable read',
+    accessMode: 'read only',
+  });
   lines.push(
-    "  rows now in the tables it deletes from (it can take fewer; Notifications and reset rows aren't counted):",
+    '  rows a deletion running now would take (more Events end before the real day):',
+    ...Object.entries(rows).map(([step, taken]) => `    ${step}: ${taken}`),
   );
-  const tables = PERSON_DATA_DECLARATIONS.filter(
-    (declaration) => declaration.module === module,
-  ).flatMap(({ tables: owned }) =>
-    owned.filter(({ retention }) => retention === 'delete'),
-  );
-  if (tables.length === 0) lines.push('    none: no table is marked delete');
-  for (const { table } of tables) {
-    const result = await db.execute<TableRowCount>(
-      sql`select count(*)::int as rows from ${sql.identifier(table)} where church_id = ${churchId}`,
-    );
-    lines.push(`    ${table}: ${result.rows[0]?.rows ?? 0}`);
-  }
   return lines;
+}
+
+async function warningLines(input: WarningLinesInput): Promise<string[]> {
+  return [
+    await warningLine({ ...input, warning: 'first' }),
+    await warningLine({ ...input, warning: 'last' }),
+  ];
 }
 
 async function warningLine({

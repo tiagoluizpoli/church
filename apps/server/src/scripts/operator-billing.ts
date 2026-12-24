@@ -160,6 +160,7 @@ export function buildOperatorBillingStatus({
     platformSettingsRepository: new DrizzleRuntimeConfigurationRepository({
       db,
     }),
+    unitOfWork: new DrizzleUnitOfWork({ db }),
     switchableModules: SWITCHABLE_MODULES,
     policy: appConfig.billing,
   });

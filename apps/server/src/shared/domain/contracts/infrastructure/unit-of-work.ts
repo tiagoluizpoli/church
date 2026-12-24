@@ -8,6 +8,7 @@ export type TransactionIsolationLevel =
 
 export interface RunTransactionOptions {
   isolationLevel?: TransactionIsolationLevel;
+  accessMode?: 'read only' | 'read write';
 }
 
 export type TransactionWork<T> = (tx: TransactionContext) => Promise<T>;

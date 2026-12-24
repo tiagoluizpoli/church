@@ -8,7 +8,6 @@ import type {
   RetentionShareChurchInput,
 } from '@/modules/core/domain/contracts/application/module-retention-share';
 import type { ModuleDataDeletionRows } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
-import type { OutboxRepository } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
 
 /** Every inbox kind Scheduling owns: its old Notifications go with its data (R2). */
 const SCHEDULING_KINDS = Object.keys(schedulingNotificationKindDataSchemas);
@@ -22,10 +21,7 @@ const SCHEDULING_KINDS = Object.keys(schedulingNotificationKindDataSchemas);
 export class SchedulingRetentionShare implements IModuleRetentionDeletionShare {
   readonly module = SCHEDULING_MODULE;
   private readonly repository: SchedulingRetentionRepository;
-  private readonly outboxRepository: Pick<
-    OutboxRepository,
-    'deleteNotificationsOfKinds'
-  >;
+  private readonly outboxRepository: SchedulingRetentionShareDependencies['outboxRepository'];
 
   constructor({
     repository,
@@ -55,6 +51,24 @@ export class SchedulingRetentionShare implements IModuleRetentionDeletionShare {
       ...Object.entries(rows),
       ['outbox_message', deleted.outboxMessages],
       ['notification', deleted.notifications],
+    ]);
+  }
+
+  async count({
+    churchId,
+    at,
+    tx,
+  }: DeleteModuleDataInput): Promise<ModuleDataDeletionRows> {
+    const rows = await this.repository.countChurchData({ churchId, at, tx });
+    const counted = await this.outboxRepository.countNotificationsOfKinds({
+      scopeId: churchId,
+      kinds: SCHEDULING_KINDS,
+      tx,
+    });
+    return Object.fromEntries([
+      ...Object.entries(rows),
+      ['outbox_message', counted.outboxMessages],
+      ['notification', counted.notifications],
     ]);
   }
 }

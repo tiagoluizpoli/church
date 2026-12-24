@@ -66,6 +66,27 @@ const heldBy = (claimToken: string) =>
     eq(outboxMessage.claimToken, claimToken),
   );
 
+/** The scope's `notification` outbox rows of these kinds: what goes, and what is counted. */
+const outboxOfKinds = ({
+  scopeId,
+  kinds,
+}: DeleteNotificationsOfKindsInput<TransactionContext>) =>
+  and(
+    eq(outboxMessage.churchId, scopeId),
+    eq(outboxMessage.kind, 'notification'),
+    inArray(sql<string>`${outboxMessage.payload} ->> 'kind'`, [...kinds]),
+  );
+
+/** The scope's inbox Notifications of these kinds: what goes, and what is counted. */
+const inboxOfKinds = ({
+  scopeId,
+  kinds,
+}: DeleteNotificationsOfKindsInput<TransactionContext>) =>
+  and(
+    eq(notification.churchId, scopeId),
+    inArray(notification.kind, [...kinds]),
+  );
+
 export class DrizzleOutboxRepository implements OutboxRepository {
   constructor({ db }: DrizzleOutboxRepositoryInput) {
     this.db = db;
@@ -298,32 +319,29 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       );
   }
 
-  async deleteNotificationsOfKinds({
-    scopeId,
-    kinds,
-    tx,
-  }: DeleteNotificationsOfKindsInput<TransactionContext>): Promise<DeletedNotificationsOfKinds> {
-    const db = getClient({ db: this.db, tx });
+  async countNotificationsOfKinds(
+    input: DeleteNotificationsOfKindsInput<TransactionContext>,
+  ): Promise<DeletedNotificationsOfKinds> {
+    const db = getClient({ db: this.db, tx: input.tx });
+    return {
+      outboxMessages: await db.$count(outboxMessage, outboxOfKinds(input)),
+      notifications: await db.$count(notification, inboxOfKinds(input)),
+    };
+  }
+
+  async deleteNotificationsOfKinds(
+    input: DeleteNotificationsOfKindsInput<TransactionContext>,
+  ): Promise<DeletedNotificationsOfKinds> {
+    const db = getClient({ db: this.db, tx: input.tx });
     // First: an inbox insert in flight holds its source row FOR SHARE, so this
     // waits for it to commit, and the delete below then sees its Notification.
     const outboxMessages = await db
       .delete(outboxMessage)
-      .where(
-        and(
-          eq(outboxMessage.churchId, scopeId),
-          eq(outboxMessage.kind, 'notification'),
-          inArray(sql<string>`${outboxMessage.payload} ->> 'kind'`, [...kinds]),
-        ),
-      )
+      .where(outboxOfKinds(input))
       .returning({ id: outboxMessage.id });
     const notifications = await db
       .delete(notification)
-      .where(
-        and(
-          eq(notification.churchId, scopeId),
-          inArray(notification.kind, [...kinds]),
-        ),
-      )
+      .where(inboxOfKinds(input))
       .returning({ id: notification.id });
     return {
       outboxMessages: outboxMessages.length,

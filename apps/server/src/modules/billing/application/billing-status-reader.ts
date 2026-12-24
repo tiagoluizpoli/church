@@ -19,6 +19,7 @@ import type {
   IsNearBoundaryInput,
   LockOfInput,
   OverdueOfInput,
+  ReadReportInput,
   ReviewOfInput,
   StandingOfInput,
   StatusOfInput,
@@ -49,39 +50,54 @@ import type {
 export class BillingStatusReader implements IBillingStatusReader {
   private readonly repository: BillingStatusRepository;
   private readonly platformSettingsRepository: BillingStatusReaderDependencies['platformSettingsRepository'];
+  private readonly unitOfWork: BillingStatusReaderDependencies['unitOfWork'];
   private readonly switchableModules: readonly string[];
   private readonly approachingRatio: number;
 
   constructor({
     billingStatusRepository,
     platformSettingsRepository,
+    unitOfWork,
     switchableModules,
     policy,
   }: BillingStatusReaderDependencies) {
     this.repository = billingStatusRepository;
     this.platformSettingsRepository = platformSettingsRepository;
+    this.unitOfWork = unitOfWork;
     this.switchableModules = switchableModules;
     this.approachingRatio = policy.rangeApproachingRatio;
   }
 
   async read(): Promise<BillingStatusReport> {
+    // One snapshot: a Waiver committed between two statements shows whole or not at all.
+    return this.unitOfWork.runWith({
+      work: (tx) => this.readReport({ tx }),
+      isolationLevel: 'repeatable read',
+      accessMode: 'read only',
+    });
+  }
+
+  private async readReport({
+    tx,
+  }: ReadReportInput): Promise<BillingStatusReport> {
     const at = now();
     const repository = this.repository;
     const modules = this.switchableModules;
     const { backOnAt } = parseBillingSwitch({
-      stored: await this.platformSettingsRepository.findBillingSwitch({}),
+      stored: await this.platformSettingsRepository.findBillingSwitch({ tx }),
     });
-    const churches = await repository.listChurches();
-    const moduleRows = await repository.listModules({ modules });
-    const trials = await repository.listTrials({ modules });
-    const bills = await repository.listUnpaidBills();
+    const churches = await repository.listChurches({ tx });
+    const moduleRows = await repository.listModules({ modules, tx });
+    const trials = await repository.listTrials({ modules, tx });
+    const bills = await repository.listUnpaidBills({ tx });
     const months = churches.map(({ timeZone }) =>
       memberCountMonthOf({ at, timeZone }),
     );
     const counts = await repository.listMemberCounts({
       months: [...new Set(months)],
+      tx,
     });
-    const payments = await repository.listReviewPayments();
+    const payments = await repository.listReviewPayments({ tx });
 
     const modulesOf = Map.groupBy(moduleRows, ({ churchId }) => churchId);
     const trialsOf = Map.groupBy(trials, ({ churchId }) => churchId);

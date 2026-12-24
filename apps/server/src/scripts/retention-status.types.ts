@@ -20,14 +20,13 @@ export interface DescribeOneInput {
   at: Instant;
 }
 
-export interface WarningLineInput {
+export interface WarningLinesInput {
   db: TenancyWriter;
   candidate: OffModuleRecord;
-  warning: RetentionWarning;
   /** The marks that count for this time off, as the rule reads them. */
   marks: ModuleRetentionMarks;
 }
 
-export interface TableRowCount extends Record<string, unknown> {
-  rows: number;
+export interface WarningLineInput extends WarningLinesInput {
+  warning: RetentionWarning;
 }

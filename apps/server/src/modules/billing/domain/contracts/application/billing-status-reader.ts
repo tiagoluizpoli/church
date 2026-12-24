@@ -14,6 +14,8 @@ import type {
   ReportedUnpaidBill,
 } from '@/modules/billing/domain/contracts/infrastructure/billing-status.repository';
 import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** The first that applies, in this order. */
 export const BILLING_STATES = [
@@ -82,6 +84,7 @@ export interface BillingStatusReaderDependencies {
     PlatformSettingsRepository,
     'findBillingSwitch'
   >;
+  unitOfWork: UnitOfWork;
   switchableModules: readonly string[];
   policy: Pick<AppConfig['billing'], 'rangeApproachingRatio'>;
 }
@@ -89,6 +92,10 @@ export interface BillingStatusReaderDependencies {
 export interface IBillingStatusReader {
   /** Every Church, by name, in the same statements for any number of them. */
   read(): Promise<BillingStatusReport>;
+}
+
+export interface ReadReportInput {
+  tx: TransactionContext;
 }
 
 export interface StatusOfInput {

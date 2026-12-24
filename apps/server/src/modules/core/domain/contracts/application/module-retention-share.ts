@@ -27,7 +27,7 @@ export interface DeleteModuleDataInput extends RetentionShareChurchInput {
 
 /**
  * The share's deletion (spec #1555, decision 4). Only the retention job calls
- * it, in one Church's transaction, after the Church and calendar locks, and
+ * `lock` and `delete`, in one Church's transaction, after the Church and calendar locks, and
  * `delete` only once the rule, read again after `lock`, says "delete".
  */
 export interface IModuleRetentionDeletionShare extends ModuleRetentionShare {
@@ -35,4 +35,6 @@ export interface IModuleRetentionDeletionShare extends ModuleRetentionShare {
   lock(input: RetentionShareChurchInput): Promise<void>;
   /** Deletes the Module's data for the Church, every statement scoped to it; no cascade counted. */
   delete(input: DeleteModuleDataInput): Promise<ModuleDataDeletionRows>;
+  /** The rows `delete` would remove and reset, by its names, for `retention-status`: needs no lock, writes nothing. */
+  count(input: DeleteModuleDataInput): Promise<ModuleDataDeletionRows>;
 }

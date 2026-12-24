@@ -170,3 +170,29 @@ export const asaasInstructionWebhookEventSchema = z.object({
     paymentId: z.string().min(1),
   }),
 });
+
+/**
+ * A Service Invoice, as the create, the cancel and the list answer it
+ * (https://docs.asaas.com/reference/agendar-nota-fiscal). Asaas also sends
+ * `statusDescription`, which may repeat the payer, and the PDF link: neither
+ * is read here, so neither can reach a log.
+ */
+export const asaasInvoiceSchema = z.object({
+  id: z.string().min(1),
+  status: z.string().min(1),
+  customer: z.string().min(1),
+  value: z.number(),
+  effectiveDate: z.string(),
+  externalReference: z.string().nullish(),
+});
+
+/** https://docs.asaas.com/reference/recuperar-uma-nota-fiscal: the one reply whose PDF link is read. */
+export const asaasInvoiceWithPdfSchema = asaasInvoiceSchema.extend({
+  pdfUrl: z.string().nullish(),
+});
+
+/** https://docs.asaas.com/reference/listar-notas-fiscais */
+export const asaasInvoiceListSchema = z.object({
+  hasMore: z.boolean(),
+  data: z.array(asaasInvoiceSchema),
+});

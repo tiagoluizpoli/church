@@ -3,12 +3,17 @@ import { customerDeletedReply } from './customer-deleted.reply';
 import type { DocReply } from './doc-reply';
 import {
   badRequestReply,
+  forbiddenReply,
   invalidActionReply,
+  invalidDataReply,
   notFoundReply,
+  rateLimitReply,
   removedCustomerReply,
+  serverErrorReply,
   unauthorizedReply,
 } from './errors.reply';
 import { identificationFieldReply } from './identification-field.reply';
+import { invoiceReply } from './invoice.reply';
 import { listReply } from './list.reply';
 import { notificationReply } from './notification.reply';
 import { paymentReply } from './payment.reply';
@@ -35,9 +40,14 @@ export const DOC_REPLIES: DocReply[] = [
   pixAutomaticAuthorizationReply,
   pixAutomaticInstructionReply,
   pixAutomaticWebhookEventReply,
+  invoiceReply,
   badRequestReply,
   invalidActionReply,
+  invalidDataReply,
   removedCustomerReply,
   unauthorizedReply,
   notFoundReply,
+  forbiddenReply,
+  rateLimitReply,
+  serverErrorReply,
 ];

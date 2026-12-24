@@ -1,10 +1,11 @@
 import { db } from '@church/db';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   buildInvoiceProvider,
   buildPaymentProvider,
   selectBillingProvider,
 } from '@/main/di/billing-provider';
+import { AsaasInvoiceProvider } from '@/modules/billing/infrastructure/services/asaas-invoice-provider';
 import {
   ASAAS_MINIMUM_CHARGE_CENTS,
   AsaasPaymentProvider,
@@ -158,12 +159,21 @@ describe('buildInvoiceProvider', () => {
     ).toBeInstanceOf(DbFakeInvoiceProvider);
   });
 
-  it('builds nothing for asaas, which has no invoice adapter yet (#1959)', () => {
-    expect(
-      buildInvoiceProvider({
-        choice: { provider: 'asaas', ...KEYS },
-        database: db,
-      }),
-    ).toBeNull();
+  it('builds the Asaas adapter, each request limited to 10 seconds', async () => {
+    const limit = vi.spyOn(AbortSignal, 'timeout');
+    const sent = vi.fn(async () => Response.json({ hasMore: false, data: [] }));
+    vi.stubGlobal('fetch', sent);
+    const provider = buildInvoiceProvider({
+      choice: { provider: 'asaas', ...KEYS },
+      database: db,
+    });
+
+    expect(provider).toBeInstanceOf(AsaasInvoiceProvider);
+    await provider?.list({ by: 'reference', reference: 'church-nfse-none' });
+
+    expect(sent).toHaveBeenCalledTimes(1);
+    expect(limit.mock.calls).toEqual([[10_000]]);
+    vi.unstubAllGlobals();
+    limit.mockRestore();
   });
 });

@@ -1,5 +1,6 @@
 import { type CalendarDay, now, today } from '@lunalabs/time';
 import { ASAAS_SANDBOX_URL } from '@/modules/billing/infrastructure/services/asaas-client';
+import { AsaasDocsInvoices } from '@/tests/modules/billing/infrastructure/services/asaas-docs-invoices';
 import { customerReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/customer.reply';
 import { customerDeletedReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/customer-deleted.reply';
 import type { DocReply } from '@/tests/modules/billing/infrastructure/services/asaas-replies/doc-reply';
@@ -34,6 +35,14 @@ export const DOCS_API_KEY = 'docs-replies-api-key';
 export const DOCS_WEBHOOK_TOKEN = 'docs-replies-webhook-token';
 
 const PROVIDER_TIME_ZONE = 'America/Sao_Paulo';
+/** A customer's address fields (https://docs.asaas.com/reference/criar-novo-cliente). */
+const ADDRESS_FIELDS = [
+  'address',
+  'addressNumber',
+  'complement',
+  'province',
+  'postalCode',
+];
 const PAYABLE = ['PENDING', 'OVERDUE'];
 const LIVE_AUTHORIZATION = ['CREATED', 'ACTIVE'];
 /** Banco Central's limit as Asaas states it: three retries. */
@@ -64,6 +73,8 @@ interface StoredCustomer {
   notificationDisabled: boolean;
   externalReference: string | null;
   deleted: boolean;
+  /** As sent; Asaas keeps a field an update leaves out. */
+  address: Record<string, string>;
 }
 
 interface StoredNotification {
@@ -134,7 +145,14 @@ export interface AsaasDocsServerOptions {
   noticeStaysOn?: boolean;
 }
 
-interface Served {
+/** The next request of this method and path answers this instead. */
+export interface AsaasDocsFailure {
+  method: string;
+  path: RegExp;
+  answer: DocReply | 'timeout';
+}
+
+export interface Served {
   reply: DocReply;
   body?: unknown;
 }
@@ -154,6 +172,13 @@ export class AsaasDocsServer {
   private readonly authorizations = new Map<string, StoredAuthorization>();
   private readonly instructions = new Map<string, StoredInstruction>();
   private readonly authorizationEvents: StoredAuthorizationEvent[] = [];
+  private readonly failures: AsaasDocsFailure[] = [];
+  /** The Service Invoices Asaas holds, and what the city answers. */
+  readonly invoices = new AsaasDocsInvoices({
+    nextId: () => this.nextId('inv_'),
+    hasCustomer: (id) => this.customers.get(id)?.deleted === false,
+    page: (url, items) => this.page(url, items),
+  });
   private readonly options: AsaasDocsServerOptions;
   private sequence = 0;
   /** The next create of a charge is stored, then its reply never arrives. */
@@ -191,7 +216,16 @@ export class AsaasDocsServer {
     if (headers.access_token !== DOCS_API_KEY || !headers['user-agent']) {
       return respond({ reply: unauthorizedReply });
     }
-    const served = this.serve({ method: request.method, path, url, body });
+    const failing = this.failures.findIndex(
+      (failure) => failure.method === request.method && failure.path.test(path),
+    );
+    const [failure] = failing < 0 ? [] : this.failures.splice(failing, 1);
+    if (failure && failure.answer !== 'timeout') {
+      return respond({ reply: failure.answer });
+    }
+    const served = failure
+      ? 'timeout'
+      : this.serve({ method: request.method, path, url, body });
     if (served === 'timeout') {
       throw new DOMException('The operation timed out.', 'TimeoutError');
     }
@@ -206,6 +240,16 @@ export class AsaasDocsServer {
   /** The next customer create is stored by Asaas, but the client times out. */
   timeOutTheNextCustomerCreate(): void {
     this.timeOutNextCustomerCreate = true;
+  }
+
+  /** One request fails before Asaas does anything with it. */
+  failNext(failure: AsaasDocsFailure): void {
+    this.failures.push(failure);
+  }
+
+  /** The address Asaas holds for a customer. */
+  addressOf(customer: string): Record<string, string> | undefined {
+    return this.customers.get(customer)?.address;
   }
 
   /** The customers Asaas holds for a Church, removed ones included. */
@@ -417,6 +461,9 @@ export class AsaasDocsServer {
         return { reply: identificationFieldReply };
       }
     }
+    if (collection === 'invoices') {
+      return this.invoices.serve({ method, id, sub, url, body });
+    }
     if (collection === 'webhooks' && method === 'POST' && !id) {
       return {
         reply: webhookReply,
@@ -554,6 +601,7 @@ export class AsaasDocsServer {
           ? body.externalReference
           : null,
       deleted: false,
+      address: addressIn(body),
     };
     this.customers.set(customer.id, customer);
     for (const { event, scheduleOffset } of NOTIFICATIONS) {
@@ -603,6 +651,7 @@ export class AsaasDocsServer {
     if (typeof body.externalReference === 'string') {
       customer.externalReference = body.externalReference;
     }
+    customer.address = { ...customer.address, ...addressIn(body) };
     return this.customerReply(customer);
   }
 
@@ -742,6 +791,7 @@ export class AsaasDocsServer {
       reply: customerReply,
       body: {
         ...customerReply.body,
+        ...customer.address,
         id: customer.id,
         name: customer.name,
         cpfCnpj: customer.cpfCnpj,
@@ -887,6 +937,14 @@ interface ServeInput {
   path: string;
   url: URL;
   body: Record<string, unknown> | undefined;
+}
+
+function addressIn(body: Record<string, unknown>): Record<string, string> {
+  const sent = ADDRESS_FIELDS.flatMap((field) => {
+    const value = body[field];
+    return typeof value === 'string' ? [[field, value]] : [];
+  });
+  return Object.fromEntries(sent);
 }
 
 function respond({ reply, body }: Served): Response {

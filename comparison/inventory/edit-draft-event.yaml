@@ -35,14 +35,14 @@ tree:
                 blocks keep their link to the template they came from.
               coverage:
                 spec: tests/scheduling/cycles-table-view.spec.ts
-                test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls"
+                test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls"
           - when: You add a time block ("Adicionar horário") and save
             leaf:
               id: edit-draft-event.block-added
               outcome: The Event is saved with the new time block, which shows on its card.
               coverage:
                 spec: tests/scheduling/cycles-table-view.spec.ts
-                test: "Cycles mobile add/edit/delete (US1, 021) › draft cycle supports mobile add, nested edit and delete for Events and time blocks; sent cycle shows no controls"
+                test: "Cycles mobile add/edit/delete (US1, 021) › draft cycle supports mobile add, nested edit and delete for Events and time blocks; open cycle shows no controls"
           - when: You remove a time block ("Remover horário N", only with two or more) and save
             leaf:
               id: edit-draft-event.block-removed
@@ -63,7 +63,7 @@ tree:
                 location, Público and place only). Nothing you typed is applied.
               coverage:
                 spec: tests/scheduling/cycles-table-view.spec.ts
-                test: "Cycles mobile add/edit/delete (US1, 021) › a send that races a mobile edit refuses the save, reloads the Sent Cycle and applies no change (FR-010)"
+                test: "Cycles mobile add/edit/delete (US1, 021) › an open that races a mobile edit refuses the save, reloads the Open Cycle and applies no change (FR-010)"
           - when: The save fails for another reason
             leaf:
               id: edit-draft-event.failed
@@ -85,7 +85,7 @@ tree:
                     staffing are gone and the header counts drop. Nobody is told.
                   coverage:
                     spec: tests/scheduling/cycles-table-view.spec.ts
-                    test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls"
+                    test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls"
               - when: You choose "Manter evento"
                 leaf:
                   id: edit-draft-event.delete.kept
@@ -108,14 +108,14 @@ tree:
               outcome: '"Horário excluído." The block disappears; the Event and its other blocks stay.'
               coverage:
                 spec: tests/scheduling/cycles-table-view.spec.ts
-                test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls"
+                test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls"
           - when: It is the Event's only time block
             leaf:
               id: edit-draft-event.block-delete.last
               outcome: '"Excluir horário" is disabled.'
               coverage:
                 spec: tests/scheduling/cycles-table-view.spec.ts
-                test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls"
+                test: "Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls"
           - when: The Cycle was sent meanwhile, or the delete fails
             leaf:
               id: edit-draft-event.block-delete.refused

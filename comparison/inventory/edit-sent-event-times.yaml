@@ -43,7 +43,7 @@ tree:
                 updates.
               coverage:
                 spec: tests/scheduling/j11-admin-edit-event.spec.ts
-                test: "J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates"
+                test: "J11 admin edit: extend an open Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates"
           - when: Some Volunteers would clash, and you confirm
             leaf:
               id: edit-sent-event-times.confirmed.clash

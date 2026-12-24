@@ -48,7 +48,7 @@ tree:
                         and opened. It stays a Draft Event and nobody is told.
                       coverage:
                         spec: tests/scheduling/us1-admin-plan.spec.ts
-                        test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+                        test: church admin can plan, review, and open a cycle while volunteers stay hidden from it
                   - when: Your device is set to another time zone
                     leaf:
                       id: add-event.saved.draft.other-timezone

@@ -203,7 +203,7 @@ tree:
               outcome: The request stays open and the Shift keeps its place at the new time.
               coverage:
                 spec: tests/scheduling/j11-admin-edit-event.spec.ts
-                test: "J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates"
+                test: "J11 admin edit: extend an open Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates"
       - when: The leader decided
         branches:
           - when: The leader kept you on the Shift

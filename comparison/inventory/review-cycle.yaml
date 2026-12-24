@@ -76,7 +76,7 @@ tree:
                 menu offers "Prever alteração de horário", "Editar horários" and "Cancelar evento".
               coverage:
                 spec: tests/scheduling/cycles-table-view.spec.ts
-                test: "Cycles table view — desktop (US1/US2) › sent cycle calendar review table stays read-only"
+                test: "Cycles table view — desktop (US1/US2) › open cycle calendar review table stays read-only"
           - when: You open the ⋯ menu of a time block that has not started
             branches:
               - when: You are on a computer (the Event's row expanded)

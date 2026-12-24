@@ -2303,7 +2303,7 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/new`
     - If the form is valid and you choose "Salvar evento":
       - If the Cycle is a Draft:
         - If your device is in the Church Timezone → "Evento adicionado ao ciclo." You are back on the Cycle with the new Event shown and opened. It stays a Draft Event and nobody is told.
-          <br>`add-event.saved.draft` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and send a cycle while volunteers stay hidden from it”
+          <br>`add-event.saved.draft` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and open a cycle while volunteers stay hidden from it”
         - If your device is set to another time zone → The Event lands on the day and times you picked in the Church Timezone.
           <br>`add-event.saved.draft.other-timezone` · checked by E2E: `tests/scheduling/single-create-event-ui.spec.ts` › “the New Event page stores church-local Instants (#149) › the saved Event appears on the picked CalendarDay in the Church Timezone”
       - If the Cycle is Sent (also when it was sent while you were filling the form) → "Evento adicionado ao ciclo." The Event is scheduled at once. Leaders of the Ministries taking part get an "Event added" notice (the Church admins, when a Ministry has no leader), and Ministries can prepare it.
@@ -2345,7 +2345,7 @@ Screens: `/app/cycles/$cycleId`
 
 - If you are a Church admin _(Church Owner, Church admin)_:
   - If the Cycle is Sent or closed → "Aplicar modelo" is not offered. New Events reach a Sent Cycle only through "Adicionar evento".
-    <br>`apply-event-templates.not-draft` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and send a cycle while volunteers stay hidden from it”
+    <br>`apply-event-templates.not-draft` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and open a cycle while volunteers stay hidden from it”
   - If the Cycle is a Draft and you choose "Aplicar modelo":
     - If the templates fail to load with a server error → "Não foi possível carregar os modelos de evento. Tente novamente." with "Tentar novamente", plus the generic toast "Algo deu errado. Tente novamente." With no answer at all the dialog keeps loading instead.
       <br>`apply-event-templates.load-failed` · not compared: transient failure: the templates fail to load
@@ -2355,7 +2355,7 @@ Screens: `/app/cycles/$cycleId`
       - If you untick every template → "Aplicar modelos selecionados" is disabled.
         <br>`apply-event-templates.none-ticked` · needs a harness journey
       - If you apply and something is new → "Adicionado: N eventos, M horários"; the dialog closes and the review shows the new Events. Events and blocks already in the Cycle stay as they are.
-        <br>`apply-event-templates.added` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and send a cycle while volunteers stay hidden from it”
+        <br>`apply-event-templates.added` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and open a cycle while volunteers stay hidden from it”
       - If you apply and everything is already there → "Nada novo para adicionar"; the dialog closes.
         <br>`apply-event-templates.nothing-new` · needs a harness journey
       - If two ticked templates share days and one wins by Template Precedence → On the shared days the loser's blocks that overlap a winner's block are skipped; its other blocks are still added (no Event if none is left); the winner adds its own as usual. The losing template fills its remaining days as usual.
@@ -2492,7 +2492,7 @@ Screens: `/app/cycles`, `/app/cycles/$cycleId`
       - If the days overlap no other Cycle → "Ciclo criado"; the new Draft Cycle opens on its own address, and back returns to the list.
         <br>`create-cycle.own.created` · checked by E2E: `tests/scheduling/planning-nav-restructure.spec.ts` › “New cycle is a plain dialog over /cycles, and the new Cycle gets its own URL with working back/forward (FR-015, FR-016, SC-007)”
       - If the days overlap an existing Cycle → The dialog stays open with "Este ciclo se sobrepõe a um ciclo existente. Conflita com {nome} (dd/mm/aaaa – dd/mm/aaaa)." Nothing is created.
-        <br>`create-cycle.own.overlap` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and send a cycle while volunteers stay hidden from it”
+        <br>`create-cycle.own.overlap` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and open a cycle while volunteers stay hidden from it”
       - If the days have all passed (the last day is before today) → Nothing refuses it: "Ciclo criado" and the new Cycle opens already "Encerrado", read-only, with no "Adicionar evento", "Editar ciclo" or "Excluir rascunho". It can never be edited, sent or deleted.
         <br>`create-cycle.own.past` · needs a harness journey
       - If the end day is before the start day → "A data de término não pode ser anterior à data de início." and "Criar ciclo" stays disabled.
@@ -2525,7 +2525,7 @@ Screens: `/app/event-templates`, `/app/event-templates/new`
 - If you are a Church admin and choose "Novo modelo" (a dialog on a computer, a bottom drawer on a phone; the form starts weekly on Sunday with one block) _(Church Owner, Church admin)_:
   - If the form is complete and it collides with no other template:
     - If it repeats weekly on chosen weekdays with ordinary blocks → "Modelo criado"; you are back on the list and the template shows there.
-      <br>`create-event-template.weekly` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and send a cycle while volunteers stay hidden from it”
+      <br>`create-event-template.weekly` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and open a cycle while volunteers stay hidden from it”
     - If A block ends before it starts (it crosses midnight) → The block reads e.g. "Dura 4 h · termina no dia seguinte" and saves as an overnight block.
       <br>`create-event-template.overnight` · checked by E2E: `tests/scheduling/event-templates.spec.ts` › “church admin lists Event templates, creates an overnight one, edits it in route-driven dialogs and deletes it from the list after confirmation”
     - If it repeats monthly ("Todo mês") on chosen days (Nth weekday, day of month, last day of the month) → "Modelo criado"; the list shows it, e.g. "1º domingo do mês".
@@ -2638,31 +2638,31 @@ Screens: `/app/cycles/$cycleId`, `/app/cycles/$cycleId/events/$eventId`
     <br>`edit-draft-event.cycle-read-failed` · not compared: transient failure: the Event page's Cycle read fails
   - If the Cycle is a Draft and you choose "Ver" on an Event:
     - If you change the title, times or a time block and choose "Salvar evento" → "Evento atualizado." You are back on the Cycle with the Event shown and opened. Saved time blocks keep their link to the template they came from.
-      <br>`edit-draft-event.saved` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls”
+      <br>`edit-draft-event.saved` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls”
     - If you add a time block ("Adicionar horário") and save → The Event is saved with the new time block, which shows on its card.
-      <br>`edit-draft-event.block-added` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles mobile add/edit/delete (US1, 021) › draft cycle supports mobile add, nested edit and delete for Events and time blocks; sent cycle shows no controls”
+      <br>`edit-draft-event.block-added` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles mobile add/edit/delete (US1, 021) › draft cycle supports mobile add, nested edit and delete for Events and time blocks; open cycle shows no controls”
     - If you remove a time block ("Remover horário N", only with two or more) and save → The Event is saved without that time block.
       <br>`edit-draft-event.block-removed` · needs a harness journey
     - If the form has a problem → The same messages as on "Novo evento" (end before start, start outside the Cycle, block outside the Event, repeated labels); blank text just keeps Save disabled.
       <br>`edit-draft-event.invalid` · needs a harness journey
     - If the Cycle was sent while the page was open → The save is refused and the page reloads as the Sent Event's details page (title, location, Público and place only). Nothing you typed is applied.
-      <br>`edit-draft-event.sent-meanwhile` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles mobile add/edit/delete (US1, 021) › a send that races a mobile edit refuses the save, reloads the Sent Cycle and applies no change (FR-010)”
+      <br>`edit-draft-event.sent-meanwhile` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles mobile add/edit/delete (US1, 021) › an open that races a mobile edit refuses the save, reloads the Open Cycle and applies no change (FR-010)”
     - If the save fails for another reason → The message shows beside the field or for the form; your entries are kept.
       <br>`edit-draft-event.failed` · not compared: transient failure: the save fails for another reason
     - If you choose "Cancelar" → Back on the Cycle; nothing changes.
       <br>`edit-draft-event.cancelled` · needs a harness journey
     - If you choose "Excluir":
       - If you confirm "Excluir evento" → "Evento excluído." You are back on the Cycle without it; its time blocks and draft staffing are gone and the header counts drop. Nobody is told.
-        <br>`edit-draft-event.delete.confirmed` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls”
+        <br>`edit-draft-event.delete.confirmed` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls”
       - If you choose "Manter evento" → Nothing is deleted.
         <br>`edit-draft-event.delete.kept` · needs a harness journey
       - If the Cycle was sent meanwhile, or the delete fails → When the delete just fails, the dialog stays open with the reason. When the Cycle was sent, the page reloads as the Sent Event's details page and the dialog vanishes with no message: "Esta mudança não é permitida no estado atual." never shows.
         <br>`edit-draft-event.delete.refused` · not compared: race or transient failure: the Cycle is sent meanwhile, or the delete fails
   - If the Cycle is a Draft and you open a time block's ⋯ menu in the review:
     - If the Event has another time block and you confirm "Excluir horário" → "Horário excluído." The block disappears; the Event and its other blocks stay.
-      <br>`edit-draft-event.block-delete.confirmed` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls”
+      <br>`edit-draft-event.block-delete.confirmed` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls”
     - If it is the Event's only time block → "Excluir horário" is disabled.
-      <br>`edit-draft-event.block-delete.last` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and a sent cycle shows no controls”
+      <br>`edit-draft-event.block-delete.last` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles day/time block edit and delete (US3) › draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls”
     - If the Cycle was sent meanwhile, or the delete fails → A toast with the reason (e.g. "Esta mudança não é permitida no estado atual."); nothing is deleted. The review is not refreshed: after a send elsewhere it still reads "Rascunho" with "Enviar aos ministérios", the Draft buttons and "Excluir horário".
       <br>`edit-draft-event.block-delete.refused` · not compared: race or transient failure: the Cycle is sent meanwhile, or the delete fails
 
@@ -2785,7 +2785,7 @@ Screens: `/app/cycles/$cycleId`
     - If the Event ended meanwhile → "Só é possível editar o evento até o seu término." Nothing changes.
       <br>`edit-sent-event-times.ended` · not compared: race: the Event ends while the form is open
     - If the preview shows each before → after and no Volunteer would clash, and you confirm → "Editado para {range}." and "Nenhuma escala foi retirada." Assignments stay on their Shifts at the new times, with their open Swap requests. Leaders of the affected Ministries get an "Event changed" notice; Volunteers learn the new times when their leader sends updates.
-      <br>`edit-sent-event-times.confirmed.no-clash` · checked by E2E: `tests/scheduling/j11-admin-edit-event.spec.ts` › “J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates”
+      <br>`edit-sent-event-times.confirmed.no-clash` · checked by E2E: `tests/scheduling/j11-admin-edit-event.spec.ts` › “J11 admin edit: extend an open Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates”
     - If some Volunteers would clash, and you confirm → The edit is saved and the clashing Assignments (rechecked at that moment) are withdrawn, listed under "N escalas em conflito foram retiradas"; their open Swap requests close.
       <br>`edit-sent-event-times.confirmed.clash` · needs a harness journey
     - If you set the Event and its blocks to times that are already over, and you confirm:
@@ -2961,7 +2961,7 @@ Screens: `/app/cycles/$cycleId`
         <br>`review-cycle.draft.filled.resize` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles table view — breakpoint crossing (US3) › crossing the desktop breakpoint switches layout without losing the selected cycle”
   - If the Cycle has been sent ("Enviado"):
     - If its Events have not started yet → The review is read-only: no "Enviar aos ministérios", "Aplicar modelo", "Editar ciclo", "Excluir rascunho", "Ver" or "Excluir horário". "Adicionar evento" stays. Each Event's ⋯ menu offers "Prever alteração de horário", "Editar horários" and "Cancelar evento".
-      <br>`review-cycle.sent.upcoming` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles table view — desktop (US1/US2) › sent cycle calendar review table stays read-only”
+      <br>`review-cycle.sent.upcoming` · checked by E2E: `tests/scheduling/cycles-table-view.spec.ts` › “Cycles table view — desktop (US1/US2) › open cycle calendar review table stays read-only”
     - If you open the ⋯ menu of a time block that has not started:
       - If you are on a computer (the Event's row expanded) → The block's ⋯ menu offers only "Cancelar bloco".
         <br>`review-cycle.sent.block-menu.computer` · needs a harness journey
@@ -3009,15 +3009,15 @@ Screens: `/app/cycles/$cycleId`
       - If you choose "Cancelar" → The dialog closes and the Cycle stays a Draft.
         <br>`send-cycle.cancelled` · needs a harness journey
       - If you confirm and the Church has Ministry leaders → "Ciclo enviado aos ministérios". The Cycle reads "Enviado" and becomes read-only; its Events are scheduled; staffing is pre-filled from each Ministry's Usual setup; each leader of an active Ministry gets a "Cycle ready" notice that opens that Ministry's Schedule for the Cycle.
-        <br>`send-cycle.sent` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and send a cycle while volunteers stay hidden from it”
+        <br>`send-cycle.sent` · checked by E2E: `tests/scheduling/us1-admin-plan.spec.ts` › “church admin can plan, review, and open a cycle while volunteers stay hidden from it”
       - If you confirm and no Ministry has a leader → The Cycle is sent all the same; nobody is notified (no fallback to admins).
         <br>`send-cycle.sent.no-leaders` · needs a harness journey
       - If the Draft already holds staffing from an earlier preparation → "Este ciclo já tem turnos e pessoas necessárias de uma preparação anterior… nada foi alterado." The Cycle stays a Draft.
         <br>`send-cycle.has-staffing` · not compared: unreachable: no screen or API puts staffing on a Draft; only legacy data could
       - If the connection fails → "Não foi possível enviar o ciclo. Tente novamente." The dialog stays open to retry and the Cycle is still a Draft.
-        <br>`send-cycle.network-failure` · checked by E2E: `tests/scheduling/cross-cutting.spec.ts` › “DL4-X2 network failure on send › a network failure on send shows an error and leaves the cycle in draft”
+        <br>`send-cycle.network-failure` · checked by E2E: `tests/scheduling/cross-cutting.spec.ts` › “DL4-X2 network failure on open › a network failure on open shows an error and leaves the cycle in draft”
       - If another send of the same Cycle went through first (second tab, second admin) → Only one send happens. The later one is refused; its dialog closes on its own with no message and no toast, and the page refreshes to "Enviado".
-        <br>`send-cycle.double` · checked by E2E: `tests/scheduling/cross-cutting.spec.ts` › “DL4-X3 double-submit has no duplicate side effect › two concurrent send requests for the same cycle produce exactly one success”
+        <br>`send-cycle.double` · checked by E2E: `tests/scheduling/cross-cutting.spec.ts` › “DL4-X3 double-submit has no duplicate side effect › two concurrent open requests for the same cycle produce exactly one success”
 
 **To confirm:**
 
@@ -4085,7 +4085,7 @@ Screens: `/app/my-schedule`, `/app/my-schedule/$assignmentId`, `/app/my-schedule
       - If an Event you serve in was cancelled and an admin hid it → The Shift is gone from the list entirely.
         <br>`my-schedule.list.cancelled-hidden` · needs a harness journey
       - If an admin changed the time of an Event you serve in → The Shift stays in your list at its new time.
-        <br>`my-schedule.list.event-moved` · checked by E2E: `tests/scheduling/j11-admin-edit-event.spec.ts` › “J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates”
+        <br>`my-schedule.list.event-moved` · checked by E2E: `tests/scheduling/j11-admin-edit-event.spec.ts` › “J11 admin edit: extend an open Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates”
       - If you search by Event, pick a month or (with more than one Ministry) a Ministry:
         - If something matches → The list narrows; the counters and the "Próxima escala" panel still cover everything.
           <br>`my-schedule.list.filtered` · needs a harness journey
@@ -4297,7 +4297,7 @@ Screens: `/app/my-schedule/$assignmentId`
     - If the Event is cancelled while the request is open → The request closes without an answer and the Shift shows as "Cancelado" in your list with nothing to open.
       <br>`request-swap.event-cancelled` · checked by E2E: `tests/scheduling/j10-admin-cancel.spec.ts` › “J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest, nothing left for Send updates”
     - If an admin moves the Event while the request is open → The request stays open and the Shift keeps its place at the new time.
-      <br>`request-swap.event-moved` · checked by E2E: `tests/scheduling/j11-admin-edit-event.spec.ts` › “J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates”
+      <br>`request-swap.event-moved` · checked by E2E: `tests/scheduling/j11-admin-edit-event.spec.ts` › “J11 admin edit: extend an open Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates”
   - If the leader decided:
     - If the leader kept you on the Shift:
       - If you leave it at that → "<leader> manteve você na escala" with "Mantido" and the leader's message if any; below, "Ainda não vai dar? Você pode pedir de novo." with "Pedir troca".

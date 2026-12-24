@@ -10,7 +10,8 @@ import {
   raiseSwap,
   sendJourneyCycle,
 } from '../_schedules';
-import { act, defineJourney, signInAs } from '@/journey';
+import { awayFromMinuteTurn } from '../_shared/people';
+import { act, defineJourney, signInAs, wait } from '@/journey';
 
 /** Leaf `resolve-swap-request.alert.no-leader-admins`: Recepção has no leader, so a ChurchAdmin is alerted. */
 export default defineJourney({
@@ -38,6 +39,8 @@ export default defineJourney({
       await publish(ctx, { ministry: 'Recepção', cycle: 'journey' });
     }),
     signInAs('church-admin'),
+    // The alert shows the minute it arrived.
+    wait('the clock is clear of the minute turn', () => awayFromMinuteTurn()),
     act('Sílvia Tavares asks for a swap', (ctx) =>
       raiseSwap(ctx, { name: 'Sílvia Tavares', ministry: 'Recepção' }),
     ),

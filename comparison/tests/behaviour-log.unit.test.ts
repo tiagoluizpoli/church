@@ -46,6 +46,21 @@ describe('parseBehaviourLog', () => {
     ]);
   });
 
+  test('reads a route, new or removed path without its closing slash; `/` stays', () => {
+    const [entry] = parseBehaviourLog(
+      logWith([
+        '| c | #1 | r | `route:/app/people/ · persona:* · viewport:*` `new:/app/people/` `removed:/app/schedules/` `route:/ · persona:* · viewport:*` |',
+      ]),
+    );
+
+    expect(entry?.keys).toMatchObject([
+      { route: '/app/people' },
+      { route: '/app/people' },
+      { route: '/app/schedules' },
+      { route: '/' },
+    ]);
+  });
+
   test('reads new, removed and journey keys', () => {
     const [entry] = parseBehaviourLog(
       logWith([

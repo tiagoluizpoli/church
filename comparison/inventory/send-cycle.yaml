@@ -72,7 +72,7 @@ tree:
                     Schedule for the Cycle.
                   coverage:
                     spec: tests/scheduling/us1-admin-plan.spec.ts
-                    test: church admin can plan, review, and send a cycle while volunteers stay hidden from it
+                    test: church admin can plan, review, and open a cycle while volunteers stay hidden from it
               - when: You confirm and no Ministry has a leader
                 leaf:
                   id: send-cycle.sent.no-leaders
@@ -94,7 +94,7 @@ tree:
                     the Cycle is still a Draft.
                   coverage:
                     spec: tests/scheduling/cross-cutting.spec.ts
-                    test: "DL4-X2 network failure on send › a network failure on send shows an error and leaves the cycle in draft"
+                    test: "DL4-X2 network failure on open › a network failure on open shows an error and leaves the cycle in draft"
               - when: Another send of the same Cycle went through first (second tab, second admin)
                 leaf:
                   id: send-cycle.double
@@ -103,7 +103,7 @@ tree:
                     message and no toast, and the page refreshes to "Enviado".
                   coverage:
                     spec: tests/scheduling/cross-cutting.spec.ts
-                    test: "DL4-X3 double-submit has no duplicate side effect › two concurrent send requests for the same cycle produce exactly one success"
+                    test: "DL4-X3 double-submit has no duplicate side effect › two concurrent open requests for the same cycle produce exactly one success"
 notes:
   - Refused personas are listed in planning-access. Sent and closed Cycles show no send button.
   - >-

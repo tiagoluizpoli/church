@@ -54,12 +54,17 @@ const PRESENCE_KEY = /^(new|removed):(\/\S*)$/;
 const JOURNEY_KEY = /^journey:(\S+)$/;
 const API_KEY = /^api:((?:[A-Z]+ )?\S+)$/;
 
+/** The route tree names `/app/people/` as `/app/people`; `/` stays. */
+function routePath(path: string): string {
+  return path.replace(/(?<=.)\/$/, '');
+}
+
 function parseKey(text: string): LogKey {
   const route = ROUTE_KEY.exec(text);
   if (route) {
     return {
       kind: 'route',
-      route: route[1] as string,
+      route: routePath(route[1] as string),
       persona: route[2] as string,
       viewport: route[3] as string,
       text,
@@ -78,7 +83,7 @@ function parseKey(text: string): LogKey {
   if (presence) {
     return {
       kind: presence[1] as PresenceKey['kind'],
-      route: presence[2] as string,
+      route: routePath(presence[2] as string),
       text,
     };
   }

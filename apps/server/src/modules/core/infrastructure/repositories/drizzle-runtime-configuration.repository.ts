@@ -62,7 +62,8 @@ export class DrizzleRuntimeConfigurationRepository
   async findModuleRetentionSettings({
     tx,
   }: FindPlatformSettingInput): Promise<StoredRetentionSettings> {
-    // Raw, as in findRaw. list-order: at most two rows, each picked by its code
+    // Raw, as in findRaw.
+    // list-order: at most two rows, each found by its code
     const rows = await getClient({ db: this.db, tx })
       .select({
         code: runtimeConfiguration.code,

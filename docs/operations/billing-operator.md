@@ -143,9 +143,9 @@ operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> |
   | | `… live invoice: sent.` | The city hasn't answered yet |
   | | `… live invoice: authorised.` | Valid |
   | | `Invoice: refused.` and `A new invoice will be asked for.` | Refused |
-  | `cancel-invoice` | `Its cancellation was already asked for on <day>.` | Not cancelled yet: the job asks within 10 minutes, then the city decides |
+  | `cancel-invoice` | `Its cancellation was already asked for on <day>.` | Not cancelled yet: the job asks within 10 minutes, then the city or Asaas decides |
   | | `The Bill's invoice is cancelled; only an authorised one can be cancelled.` | Done |
-  | | `The city hall denied its cancellation, …` | Denied: it stays valid |
+  | | `The city hall or Asaas denied its cancellation, …` | Denied: it stays valid |
   | | `Invoice: authorised.` and `Its cancellation will be asked for.` | A valid invoice is still there: ask again, unless it is a new one you asked for since |
 
 - `--bill` is the only way to a deleted Church's Bill. `billing-status` prints
@@ -178,6 +178,21 @@ operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> |
   Bill's own again.
 - **Late:** look for it in Asaas. While the city is slow, wait: the app keeps
   asking.
+- **Late, not in Asaas, and the start date was removed or moved past that Bill:**
+  the app tried it once, so it keeps the request, but never sends it.
+  `issue-invoice` refuses with `live invoice: waiting`. The way out is a start
+  date that covers the Bill, for a while:
+  1. Know what else that date switches on. While it is stored, **every** Bill paid
+     on or after it gets an invoice too, unless it has one: also Bills paid long
+     ago, those of other Churches, and one paid again after its invoice was
+     cancelled. Those invoices are real and stay when the date changes back. If any
+     of those Bills must not have one, stop and ask the accountant first.
+  2. Store the day the Bill was paid, the latest date that covers it, as in
+     [The two settings rows](#the-two-settings-rows). The tax values must be
+     complete.
+  3. Wait for the job, about 10 minutes. Run `issue-invoice` without `--confirm`
+     until it no longer says `waiting`.
+  4. Set the date as it should be, or remove it again.
 - **A wrong invoice:** `cancel-invoice`, fix the cause, run `cancel-invoice` without
   `--confirm` until it says the invoice `is cancelled`, then `issue-invoice`.
   While the Bill stays paid, no new invoice comes by itself.
@@ -196,9 +211,12 @@ operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> |
   | Lost chargeback | Ask the accountant |
   | Partial refund, or a chargeback only requested | Leave the invoice |
 
-- **Cancellation denied:** the invoice stays valid and the case is the
-  accountant's. A second `cancel-invoice` is refused. The line stays in Review
-  for good, so an old one isn't new work.
+- **Cancellation denied, by the city or by Asaas:** the invoice stays valid and
+  the case is the accountant's. The reason stands in Asaas; the app doesn't store
+  it. A second `cancel-invoice` is refused, so if it can still be cancelled, do it
+  by hand in Asaas's panel: the daily check learns of it, for an invoice issued in
+  the last 180 days. While the app has it as valid the line stays in Review, so an
+  old one isn't new work.
 - **Changing the issuer in Asaas** wipes the account's login and service code
   ([Asaas's page](https://docs.asaas.com/reference/configurar-portal-emissor-de-notas-fiscais)).
   Set both again, the service code with the accountant's answer and the login as

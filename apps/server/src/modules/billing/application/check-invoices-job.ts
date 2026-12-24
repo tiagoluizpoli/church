@@ -1,8 +1,11 @@
-import { addMinutes } from '@lunalabs/time';
+import { addMinutes, calendarDayBounds, today } from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
-import type { CheckInvoicesJobDependencies } from '../domain/contracts/application/check-invoices-job';
-import type { InvoiceRunInput } from '../domain/contracts/application/invoice-sender';
+import type {
+  CheckInvoicesJobDependencies,
+  ReportLateInvoicesInput,
+} from '../domain/contracts/application/check-invoices-job';
 import { invoiceReport } from '../domain/errors/invoice-report-error';
+import { INVOICE_TIME_ZONE } from '../domain/services/invoice/invoice-content';
 import { INVOICE_LATE_MINUTES } from '../domain/services/invoice/invoice-late';
 import { reportInvoiceRun, startInvoiceRun } from './invoice-run';
 
@@ -45,24 +48,40 @@ export class CheckInvoicesJob implements TimedJob {
       limitMs: this.runLimitMs,
       logError: this.logError,
     });
+    const timeZone = INVOICE_TIME_ZONE;
+    const day = today({ instant: run.startedAt, timeZone });
+    // One time for the whole day: a failed run is tried again within the hour,
+    // and its reports must land in the same issues, without a new alert.
+    const { start: repeatedAt } = calendarDayBounds({ day, timeZone });
     try {
       await this.invoiceFollower.followOpen({ run, side: 'before' });
       await this.invoiceFollower.checkListed({ run });
-      await this.reportLate({ run });
+      await this.reportLate({ run, repeatedAt });
     } finally {
       // A refusal is written once and found by no later run.
-      reportInvoiceRun({ run, errorReporter: this.errorReporter });
+      reportInvoiceRun({
+        run,
+        repeatedAt,
+        errorReporter: this.errorReporter,
+      });
     }
     if (run.failures.length > 0) throw run.failures[0];
   }
 
-  private async reportLate({ run }: InvoiceRunInput): Promise<void> {
-    const at = run.startedAt;
+  private async reportLate({
+    run,
+    repeatedAt,
+  }: ReportLateInvoicesInput): Promise<void> {
     const late = await this.serviceInvoiceRepository.listLate({
-      createdBy: addMinutes({ instant: at, minutes: -INVOICE_LATE_MINUTES }),
+      createdBy: addMinutes({
+        instant: run.startedAt,
+        minutes: -INVOICE_LATE_MINUTES,
+      }),
     });
     if (late.length === 0) return;
     const billIds = late.map(({ billId }) => billId);
-    this.errorReporter.report(invoiceReport({ kind: 'late', billIds, at }));
+    this.errorReporter.report(
+      invoiceReport({ kind: 'late', billIds, at: repeatedAt }),
+    );
   }
 }

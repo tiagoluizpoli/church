@@ -45,6 +45,11 @@ export type AsaasIdentificationField = z.infer<
 export type AsaasInvoice = z.infer<typeof asaasInvoiceSchema>;
 export type AsaasInvoiceWithPdf = z.infer<typeof asaasInvoiceWithPdfSchema>;
 export type AsaasInvoiceList = z.infer<typeof asaasInvoiceListSchema>;
+
+export interface AsaasPrefixedInvoiceListInput {
+  referencePrefix: string;
+}
+
 export type AsaasWebhook = z.infer<typeof asaasWebhookSchema>;
 export type AsaasPixAutomaticAuthorization = z.infer<
   typeof asaasPixAutomaticAuthorizationSchema
@@ -294,6 +299,8 @@ export interface AsaasListInvoicesInput extends AsaasPageInput {
   externalReference?: string;
   /** `yyyy-MM-dd`, that day included. */
   effectiveSince?: string;
+  /** Not sent: an entry whose reference starts otherwise is dropped unchecked. */
+  referencePrefix?: string;
 }
 
 export type AsaasMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';

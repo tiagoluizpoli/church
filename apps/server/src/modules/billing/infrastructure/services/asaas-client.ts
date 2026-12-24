@@ -17,6 +17,7 @@ import {
   asaasPixAutomaticInstructionListSchema,
   asaasPixAutomaticInstructionSchema,
   asaasPixQrCodeSchema,
+  asaasPrefixedInvoiceListSchema,
   asaasWebhookSchema,
 } from './asaas-client.schemas';
 import type {
@@ -405,6 +406,7 @@ export class AsaasClient implements AsaasApi {
   async listInvoices({
     externalReference,
     effectiveSince,
+    referencePrefix,
     offset,
     limit,
   }: AsaasListInvoicesInput): Promise<AsaasInvoiceList> {
@@ -417,7 +419,10 @@ export class AsaasClient implements AsaasApi {
         offset,
         limit,
       },
-      schema: asaasInvoiceListSchema,
+      schema:
+        referencePrefix === undefined
+          ? asaasInvoiceListSchema
+          : asaasPrefixedInvoiceListSchema({ referencePrefix }),
     });
   }
 

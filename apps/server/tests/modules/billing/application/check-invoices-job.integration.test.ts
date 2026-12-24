@@ -26,6 +26,8 @@ const {
 } = invoicesHarness();
 
 const date = (wallClock: string) => new Date(saoPaulo(wallClock));
+/** What the tracker groups by: one that repeats makes no new issue or alert. */
+const fingerprints = () => reporter.reports.map((sent) => sent.fingerprint);
 const NOBODYS = 'b1955000-0000-4000-8000-00000000dead';
 
 /** One made at the provider with no job of ours; amounts are made up. */
@@ -126,6 +128,27 @@ describe('billing.check-invoices, on invoices we sent', () => {
     await checkAt('2027-09-01 23:50');
     expect(steerable.inputsOf('list')).toEqual([
       { by: 'day', issuedSince: '2027-03-05' },
+    ]);
+  });
+
+  it('writes a later cancelled one with no time left, past an older one with nothing new', async () => {
+    const { invoiceId: older } = await authorisedBill();
+    const laterBill = await paidBill({ month: '2027-02-01' });
+    await issueAt('2027-03-05 12:30');
+    const later = (await atProvider())[1]?.id ?? '';
+    await fake.authorise({ invoiceId: later });
+    await issueAt('2027-03-05 12:40');
+    await fake.finishCancellation({ invoiceId: later });
+    steerable.steer('list', async (input) => {
+      const listed = await fake.list(input);
+      // The list alone took longer than a run may.
+      at('2027-03-06 03:30');
+      return listed;
+    });
+    await checkAt('2027-03-06 03:00');
+    expect(await rows()).toMatchObject([
+      { state: 'authorised', providerInvoiceId: older },
+      { billId: laterBill, state: 'cancelled', providerInvoiceId: later },
     ]);
   });
 
@@ -394,6 +417,47 @@ describe('what billing.check-invoices reports', () => {
     );
     await expect(checkAt('2027-03-07 03:00')).rejects.toThrow('fetch failed');
     expect(reports()).toEqual([{ kind: 'late', named: [billId] }]);
+  });
+
+  it('gives a retry on the same São Paulo day the same issues, and the next day new ones', async () => {
+    const { rowId } = await sentBill();
+    await madeAtProvider(`church-nfse-${rowId}`);
+    await madeAtProvider(`church-nfse-${NOBODYS}`);
+    steerable.steer('read', () =>
+      Promise.reject(new TypeError('fetch failed')),
+    );
+    const issuesOf = (dayStart: string) => [
+      ['billing-invoices', 'late', dayStart],
+      ['billing-invoices', 'two-live', dayStart],
+      ['billing-invoices', 'unknown', dayStart],
+    ];
+    const failsAt = async (wallClock: string) => {
+      reporter.reports.length = 0;
+      await expect(checkAt(wallClock)).rejects.toThrow('fetch failed');
+      return fingerprints();
+    };
+    const seventh = issuesOf('2027-03-07T03:00:00.000Z');
+    expect(await failsAt('2027-03-07 00:00')).toEqual(seventh);
+    // Already the 8th in UTC.
+    expect(await failsAt('2027-03-07 23:50')).toEqual(seventh);
+    expect(await failsAt('2027-03-08 00:10')).toEqual(
+      issuesOf('2027-03-08T03:00:00.000Z'),
+    );
+  });
+
+  it('gives two refusals found on one day an issue each', async () => {
+    const first = await sentBill();
+    await paidBill({ month: '2027-02-01' });
+    await issueAt('2027-03-05 12:20');
+    const second = (await atProvider())[1]?.id ?? '';
+    await fake.refuse({ invoiceId: first.invoiceId });
+    await checkAt('2027-03-05 20:00');
+    await fake.refuse({ invoiceId: second });
+    await checkAt('2027-03-05 20:02');
+    expect(fingerprints()).toEqual([
+      ['billing-invoices', 'refused', '2027-03-05T23:00:00.000Z'],
+      ['billing-invoices', 'refused', '2027-03-05T23:02:00.000Z'],
+    ]);
   });
 });
 

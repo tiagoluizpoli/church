@@ -38,5 +38,10 @@ export interface InvoiceRun {
 
 export interface ReportInvoiceRunInput {
   run: InvoiceRun;
+  /**
+   * The time on the reports that every run repeats until solved; the run's own
+   * by default. A refusal always has the run's: no later run finds it.
+   */
+  repeatedAt?: Instant;
   errorReporter: ErrorReporter;
 }

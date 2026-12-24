@@ -216,6 +216,6 @@ function refusalText(refusal: OperatorInvoiceRefusal): string {
     case 'cancellation-asked':
       return `Its cancellation was already asked for on ${today({ instant: refusal.at, timeZone: INVOICE_TIME_ZONE })}.`;
     case 'cancellation-denied':
-      return 'The city hall denied its cancellation, so the invoice stays valid: take it to the accountant.';
+      return 'The city hall or Asaas denied its cancellation, so the invoice stays valid: take it to the accountant.';
   }
 }

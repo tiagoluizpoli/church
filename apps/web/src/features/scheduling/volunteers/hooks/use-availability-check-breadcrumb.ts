@@ -1,6 +1,7 @@
-import { skipToken, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import type { GetAvailabilityCheck200 } from '@/infrastructure/api/churchAPI.schemas';
+import { volunteerApi } from '@/utils/api-instances';
 
 interface AvailabilityCheckBreadcrumb {
   segment: string;
@@ -12,7 +13,11 @@ export function useAvailabilityCheckBreadcrumb(): AvailabilityCheckBreadcrumb | 
   const { checkId } = useParams({ strict: false });
   const query = useQuery<GetAvailabilityCheck200>({
     queryKey: ['availability-check', checkId],
-    queryFn: skipToken,
+    // Same fn as the page, disabled: a skipToken here would replace the page's
+    // fn on the shared query and make its refetch fail.
+    queryFn: () => volunteerApi.getAvailabilityCheck(checkId as string),
+    meta: { showsOwnError: true },
+    enabled: false,
   });
   if (!checkId) return null;
   const check = query.isError ? undefined : query.data;

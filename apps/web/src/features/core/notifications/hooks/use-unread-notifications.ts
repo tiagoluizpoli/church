@@ -60,14 +60,10 @@ export function useUnreadNotifications(scope: NotificationScope | undefined) {
             }
           : current,
       );
-      await Promise.all([
-        scope
-          ? queryClient.invalidateQueries({
-              queryKey: notificationQueryKey(scope),
-            })
-          : undefined,
-        queryClient.invalidateQueries({ queryKey: ['volunteer-dashboard'] }),
-      ]);
+      if (!scope) return;
+      await queryClient.invalidateQueries({
+        queryKey: notificationQueryKey(scope),
+      });
     },
     onError: (error) => toastRequestError({ error }),
   });
@@ -99,9 +95,11 @@ export function useShownNotifications({
     const arrived = items.filter(({ id }) => !shownIds.has(id));
     // Past the 50-row cap an arrival can be older than shown rows: merge, don't prepend.
     if (arrived.length > 0)
-      next = [...arrived, ...shown].sort((left, right) =>
-        newestFirst({ left, right }),
-      );
+      next =
+        // list-order: puts back rows the server no longer lists, in its own order
+        [...arrived, ...shown].sort((left, right) =>
+          newestFirst({ left, right }),
+        );
   }
   if (next !== shown) setShown(next);
   const unreadIds = new Set(items.map(({ id }) => id));

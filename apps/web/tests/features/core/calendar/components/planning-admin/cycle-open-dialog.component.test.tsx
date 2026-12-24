@@ -247,7 +247,6 @@ describe('Open Cycle confirmation', () => {
       ['prepare-schedules', 'one', 'm-1', 'cycle-1'],
       ['prepare-cycle-participation', 'm-1', 'cycle-1'],
       ['prepare-ask-preview', 'm-1', 'cycle-1'],
-      ['prepare-role-catalog', 'm-1'],
     ];
     const untouched = [['cycle-builder', 'cycle-1', 'm-1'], ['usual-setup']];
     for (const queryKey of [...refreshed, ...untouched]) {

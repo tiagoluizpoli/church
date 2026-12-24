@@ -12,16 +12,13 @@ const CACHED_READS = [
   'my-schedule',
   'prepare-ask-preview',
   'prepare-cycle-participation',
-  'prepare-role-catalog',
   'prepare-schedules',
   'usual-setup',
-  'volunteer-dashboard',
 ];
 
 const PREPARE_READS = [
   'prepare-ask-preview',
   'prepare-cycle-participation',
-  'prepare-role-catalog',
   'prepare-schedules',
 ];
 

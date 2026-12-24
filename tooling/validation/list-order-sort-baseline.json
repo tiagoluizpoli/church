@@ -6,8 +6,6 @@
     "apps/server/src/modules/scheduling/application/db-usual-setup-manager.ts": 1,
     "apps/server/src/modules/scheduling/application/participation-view-filter.ts": 3,
     "apps/web/src/components/auth-scenes/gathering-scene.tsx": 3,
-    "apps/web/src/features/core/notifications/hooks/use-notification-inbox.ts": 1,
-    "apps/web/src/features/core/notifications/hooks/use-unread-notifications.ts": 1,
     "apps/web/src/features/scheduling/components/builder/assignment-proposal-preview.tsx": 5,
     "apps/web/src/features/scheduling/components/builder/assignment/assignment-picker.tsx": 1,
     "apps/web/src/features/scheduling/hooks/use-answers-remind.ts": 1,

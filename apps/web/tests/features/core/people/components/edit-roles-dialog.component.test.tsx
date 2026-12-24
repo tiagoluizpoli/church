@@ -1,6 +1,5 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import type { QueryClient } from '@tanstack/react-query';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
@@ -16,6 +15,10 @@ import {
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
+import {
+  SCHEDULING_ACCESS_READS,
+  seedSchedulingAccessReads,
+} from '@/tests/setup/scheduling-access-reads';
 
 const getCallerCapabilities = vi.fn();
 const getPerson = vi.fn();
@@ -127,23 +130,6 @@ const open = () =>
     initialPath: '/app/people/mem-1',
     churchTimezone: 'America/Sao_Paulo',
   });
-
-/** Scheduling and availability reads that follow a member's Roles and level. */
-const SCHEDULING_READS = [
-  ['cycle-builder', 'c-1'],
-  ['assign-cycle', 'c-1'],
-  ['ministry-schedule', 'm-worship'],
-  ['availability-checks'],
-  ['availability-status', 'c-1', 'm-worship'],
-  ['my-availability'],
-  ['volunteer-dashboard'],
-];
-
-const seedSchedulingReads = (queryClient: QueryClient) => {
-  for (const queryKey of SCHEDULING_READS) {
-    queryClient.setQueryData(queryKey, { cached: true });
-  }
-};
 
 async function openDialog() {
   const user = userEvent.setup();
@@ -271,7 +257,7 @@ describe('Edit Roles', () => {
   it('refreshes the Assign board, Ministry schedule and availability reads after a save', async () => {
     setMinistryRoles.mockResolvedValue({ changed: true });
     const { user, dialog, queryClient } = await openDialog();
-    seedSchedulingReads(queryClient);
+    seedSchedulingAccessReads(queryClient);
 
     await user.click(box(dialog, 'Guitar'));
     await user.click(
@@ -279,7 +265,7 @@ describe('Edit Roles', () => {
     );
 
     await waitFor(() => {
-      for (const queryKey of SCHEDULING_READS) {
+      for (const queryKey of SCHEDULING_ACCESS_READS) {
         expect(
           queryClient.getQueryState(queryKey)?.isInvalidated,
           String(queryKey),

@@ -28,15 +28,17 @@ const ACTIVE_CHURCH_ROUTE_POLICIES: ActiveChurchRoutePolicy[] = [
   },
   { pattern: /^\/app\/availability$/, policy: 'fallback' },
   { pattern: /^\/app\/notifications$/, policy: 'fallback' },
+  // The calendar is Core's: every Church has it. Their route asks the new
+  // Church and sends who may not open them to Home.
   {
     pattern: /^\/app\/cycles\/?$/,
     policy: 'preserve',
-    requiredArea: 'scheduling',
+    requiredArea: 'dashboard',
   },
   {
     pattern: /^\/app\/event-templates$/,
     policy: 'preserve',
-    requiredArea: 'scheduling',
+    requiredArea: 'dashboard',
   },
   { pattern: /^\/app\/event-templates\/[^/]+$/, policy: 'fallback' },
   { pattern: /^\/app\/cycles\/[^/]+$/, policy: 'fallback' },

@@ -5,7 +5,11 @@ import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ChevronDown, ChevronLeft, ChevronRight } from 'lucide-react';
 import { assignmentDayLabel } from '../lib/assignment-day-label';
-import { cachedReadOptions, fetchAndCache } from '../lib/my-schedule-cache';
+import {
+  fetchMinistrySchedule,
+  ministryScheduleCacheKey,
+} from '../lib/ministry-schedule-read';
+import { cachedReadOptions } from '../lib/my-schedule-cache';
 import { cachedMinistryScheduleSchema } from '../lib/my-schedule-schemas';
 import { MinistryScheduleFilterBar } from './ministry-schedule-filter-bar';
 import type {
@@ -39,7 +43,6 @@ import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilit
 import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatTimeOf } from '@/shared/utils/church-time';
-import { volunteerApi } from '@/utils/api-instances';
 
 /** The page's read; the breadcrumb hook observes the same key. */
 export const myMinistryScheduleKey = ({
@@ -355,7 +358,6 @@ export function MyMinistrySchedulePage({
 }: MyMinistrySchedulePageProps) {
   const { churchTimezone } = useTimezone();
   const isOnline = useOnlineState();
-  const cacheKey = `ministry-schedule:${ministryId}:${cycleId}`;
   const callerScope = useCallerCapabilitiesScope();
   const { churchId = null, userId = null } = callerScope ?? {};
   // Offline only the stored, unfiltered copy exists, so the filters wait for the connection.
@@ -365,7 +367,7 @@ export function MyMinistrySchedulePage({
     churchId && userId && !filtered ? { userId, churchId } : null;
   const cached = cachedReadOptions({
     scope: cacheScope,
-    key: cacheKey,
+    key: ministryScheduleCacheKey({ ministryId, cycleId }),
     isOnline,
     schema: cachedMinistryScheduleSchema,
   });
@@ -375,15 +377,11 @@ export function MyMinistrySchedulePage({
       ? [...myMinistryScheduleKey({ ministryId, cycleId }), params]
       : myMinistryScheduleKey({ ministryId, cycleId }),
     queryFn: () =>
-      fetchAndCache({
+      fetchMinistrySchedule({
+        ministryId,
+        cycleId,
         scope: cacheScope,
-        key: cacheKey,
-        fetch: () =>
-          volunteerApi.getMinistrySchedule(ministryId, {
-            cycleId,
-            ...params,
-            mine: params.mine ? 'true' : undefined,
-          }),
+        filters: params,
       }),
     meta: { showsOwnError: true },
     ...cached,

@@ -119,7 +119,6 @@ export function useSectorList({ ministryId }: UseMinistryInput) {
 /** Surfaces that offer Sectors as new-use choices. */
 const SECTOR_CHOICE_READERS = [
   MINISTRIES_QUERY_KEY,
-  ['prepare-role-catalog'],
   ['cycle-builder'],
 ] as const;
 

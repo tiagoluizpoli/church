@@ -1083,7 +1083,8 @@ describe('the deletion once, and the dry run', () => {
       .delete(runtimeConfiguration)
       .where(eq(runtimeConfiguration.code, 'module_retention_paused'));
     expect(await everyRow({})).toEqual(before);
-    expect(due).toContain('would delete');
+    // The whole line: the operator reads it before a real deletion (#1820).
+    expect(due.split('\n')).toContain('  would delete');
     expect(due).toContain(
       'first warning failed, not stored (queued 2028-02-02T03:00:00.000Z)',
     );
@@ -1101,7 +1102,7 @@ describe('the deletion once, and the dry run', () => {
       }
     }
     expect(paused).toContain('Paused: yes');
-    expect(paused).toContain('paused; held: would delete');
+    expect(paused.split('\n')).toContain('  paused; held: would delete');
     // Names no person: no user's name or email.
     expect(`${due}\n${paused}`).not.toMatch(
       /\b(b-)?(olga|fin|ada|abe|pat|bea|vera|caio|bento|nina)\b|@/,

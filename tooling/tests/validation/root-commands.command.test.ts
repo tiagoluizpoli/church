@@ -10,12 +10,12 @@ const { scripts } = JSON.parse(
 ) as { scripts: Record<string, string> };
 
 /** Runs the guard where `test:integration:all` only says it ran. */
-function guard(args: string[]) {
+function guard(args: string[], suite = 'echo suite-ran') {
   const cwd = mkdtempSync(join(tmpdir(), 'church-integration-'));
   try {
     writeFileSync(
       join(cwd, 'package.json'),
-      '{"scripts":{"test:integration:all":"echo suite-ran"}}',
+      JSON.stringify({ scripts: { 'test:integration:all': suite } }),
     );
     const result = Bun.spawnSync([process.execPath, GUARD, ...args], { cwd });
     return {
@@ -39,6 +39,10 @@ describe('bun run test:integration', () => {
 
     expect(output).toContain('suite-ran');
     expect(status).toBe(0);
+  });
+
+  it('fails when a signal kills the suite', () => {
+    expect(guard([], 'kill -9 $$').status).not.toBe(0);
   });
 
   it('refuses a file before anything runs and names the command for one', () => {

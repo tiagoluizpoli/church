@@ -19,4 +19,5 @@ const { exitCode } = Bun.spawnSync(
   [process.execPath, 'run', 'test:integration:all'],
   { stdio: ['inherit', 'inherit', 'inherit'] },
 );
-process.exit(exitCode);
+// null when a signal killed the suite, and exit(null) is 0.
+process.exit(exitCode ?? 1);

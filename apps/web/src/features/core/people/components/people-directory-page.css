@@ -1,0 +1,44 @@
+/* The People table (DESIGN.md, Lists & Tables). Loaded with the route chunk, out of the entry stylesheet's budget. */
+
+/* One line that may break anywhere: the column can shrink to its floor, and cuts only when the table has no room. */
+.people-table [data-cut] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-all;
+}
+
+/* The floors keep one long row from spoiling the others: two access badges and a first name, */
+.people-table .people-name {
+  min-width: 19rem;
+}
+/* an ordinary address, */
+.people-table .people-email {
+  min-width: 15rem;
+}
+/* and two short Ministries. */
+.people-table .people-ministries {
+  min-width: 14rem;
+}
+
+/* The actions column takes its buttons and no more. */
+.people-table tr > :last-child {
+  width: 52px;
+}
+
+/* A finger has no hover to read a cut text with, so it wraps instead. */
+@media (pointer: coarse) {
+  .people-table [data-cut] {
+    display: block;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+  .people-table .people-ministries {
+    flex-wrap: wrap;
+  }
+  .people-table .people-ministries > * {
+    height: auto;
+  }
+}

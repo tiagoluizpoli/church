@@ -5,6 +5,7 @@ import type {
   BroadMinistryOptionsInput,
   FilterBarProps,
   PeopleDirectoryPageProps,
+  PersonMinistry,
   PersonProps,
 } from './people-directory-page.types';
 import {
@@ -39,10 +40,12 @@ import {
   accessRoleName,
   CHURCH_WIDE_ROLE_ORDER,
 } from '@/features/core/people/components/access-roles';
+import { CutTooltip } from '@/features/core/people/components/cut-tooltip';
 import {
   PEOPLE_SEARCH_MAX_LENGTH,
   usePeopleList,
 } from '@/features/core/people/people-queries';
+import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import type { MinistrySelectOption } from '@/shared/components/ministry-select.types';
@@ -51,6 +54,7 @@ import { NO_MINISTRY } from '@/shared/people/people-query-keys';
 import type { PeopleFilters } from '@/shared/people/people-query-keys.types';
 import { PeopleTabs } from '@/shared/people/people-tabs';
 import { useDropUnknownMinistry } from '@/shared/people/use-drop-unknown-ministry';
+import './people-directory-page.css';
 
 const ANY = 'any';
 const SEARCH_DEBOUNCE_MS = 300;
@@ -79,6 +83,12 @@ function accessLabel(value: string): string {
   return accessRoleName(value);
 }
 
+function ministryLabel({ name, ministryAccessLevel }: PersonMinistry): string {
+  return ministryAccessLevel === 'leader'
+    ? `${name} · ${accessLabel('leader')}`
+    : name;
+}
+
 function PersonMinistries({ person }: PersonProps) {
   return (
     <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -89,10 +99,7 @@ function PersonMinistries({ person }: PersonProps) {
       ) : (
         person.ministries.map((ministry) => (
           <Badge key={ministry.id} variant="outline">
-            {ministry.name}
-            {ministry.ministryAccessLevel === 'leader'
-              ? ` · ${accessLabel('leader')}`
-              : ''}
+            {ministryLabel(ministry)}
           </Badge>
         ))
       )}
@@ -122,10 +129,9 @@ function PersonAction({ person }: PersonProps) {
   );
 }
 
-function PersonName({ person }: PersonProps) {
+function AccessBadges({ person }: PersonProps) {
   return (
-    <div data-slot="people-name" className="flex flex-wrap items-center gap-2">
-      <span className="break-words font-medium">{person.name}</span>
+    <>
       {person.isOwner ? (
         <Badge variant="secondary">{accessRoleName('owner')}</Badge>
       ) : null}
@@ -135,7 +141,61 @@ function PersonName({ person }: PersonProps) {
       {person.isFinance ? (
         <Badge variant="secondary">{accessRoleName('finance')}</Badge>
       ) : null}
+    </>
+  );
+}
+
+function PersonName({ person }: PersonProps) {
+  return (
+    <div data-slot="people-name" className="flex flex-wrap items-center gap-2">
+      <span className="break-words font-medium">{person.name}</span>
+      <AccessBadges person={person} />
     </div>
+  );
+}
+
+// The desktop row's cells: one line each, cut only when the table has no room (people-directory-page.css).
+
+function PersonRowName({ person }: PersonProps) {
+  return (
+    <div
+      data-slot="people-name"
+      className="people-name flex items-center gap-2"
+    >
+      <CutTooltip content={person.name} className="min-w-0 font-medium">
+        <span data-cut>{person.name}</span>
+      </CutTooltip>
+      <AccessBadges person={person} />
+    </div>
+  );
+}
+
+function PersonRowEmail({ person }: PersonProps) {
+  return (
+    <CutTooltip content={person.email} className="people-email">
+      <span data-cut>{person.email}</span>
+    </CutTooltip>
+  );
+}
+
+function PersonRowMinistries({ person }: PersonProps) {
+  if (person.ministries.length === 0)
+    return <PersonMinistries person={person} />;
+  const labels = person.ministries.map((ministry) => ({
+    id: ministry.id,
+    text: ministryLabel(ministry),
+  }));
+  return (
+    <CutTooltip
+      content={labels.map((label) => <span key={label.id}>{label.text}</span>)}
+      className="people-ministries flex items-center gap-2"
+    >
+      {labels.map((label) => (
+        <Badge key={label.id} variant="outline" className="min-w-0 shrink">
+          <span data-cut>{label.text}</span>
+        </Badge>
+      ))}
+    </CutTooltip>
   );
 }
 
@@ -263,6 +323,11 @@ export function PeopleDirectoryPage({
   invite,
 }: PeopleDirectoryPageProps) {
   const query = usePeopleList({ filters });
+  // Below 1280px the desktop table has no room for the e-mail; the person's own page has it.
+  const showEmail = useMediaQuery(XL_MEDIA_QUERY);
+  const columns = personColumns().filter(
+    (column) => showEmail || column.id !== 'email',
+  );
   useDropUnknownMinistry({ error: query.error, filters, onFiltersChange });
   // A refused refetch keeps React Query's previous pages; drop them so refused rows and options are not shown.
   const data =
@@ -372,15 +437,17 @@ export function PeopleDirectoryPage({
           <CardContent className="space-y-3">
             <DataTable
               aria-label={m.people_list_label()}
-              columns={personColumns()}
+              className="people-table"
+              columns={columns}
               items={items}
               rowId={({ item }) => item.id}
               renderCell={({ item, column }) => {
-                if (column.id === 'name') return <PersonName person={item} />;
+                if (column.id === 'name')
+                  return <PersonRowName person={item} />;
                 if (column.id === 'email')
-                  return <span className="break-all">{item.email}</span>;
+                  return <PersonRowEmail person={item} />;
                 if (column.id === 'ministries')
-                  return <PersonMinistries person={item} />;
+                  return <PersonRowMinistries person={item} />;
                 if (column.id === 'actions')
                   return <PersonAction person={item} />;
                 return null;

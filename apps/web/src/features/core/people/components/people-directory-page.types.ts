@@ -9,6 +9,8 @@ export interface PersonProps {
   person: ListPeople200ItemsItem;
 }
 
+export type PersonMinistry = ListPeople200ItemsItem['ministries'][number];
+
 export interface FilterBarProps {
   filters: PeopleFilters;
   options?: ListPeople200Options;

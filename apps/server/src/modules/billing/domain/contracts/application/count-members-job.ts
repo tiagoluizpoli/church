@@ -2,6 +2,7 @@ import type { AppConfig } from '@church/app-config';
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
+import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type {
   ChurchCountState,
   MemberCountRepository,
@@ -15,6 +16,7 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 
 export interface CountMembersJobDependencies {
   memberCountRepository: MemberCountRepository;
+  courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   /** Which paid Modules are on: a Range notice goes only with one. */
   churchModuleRepository: Pick<ChurchModuleRepository, 'listOn'>;
   billingAudienceRepository: BillingAudienceRepository;
@@ -32,8 +34,6 @@ export interface SendRangeNoticesInput {
   /** The month counted: its 1st, in the Church's time zone. */
   month: CalendarDay;
   saved: SavedCount;
-  /** The run's instant: a Courtesy in force then may hold the notices. */
-  at: Instant;
   tx: TransactionContext;
 }
 

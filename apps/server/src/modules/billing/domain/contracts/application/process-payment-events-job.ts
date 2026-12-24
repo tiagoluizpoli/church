@@ -16,7 +16,10 @@ export interface ProcessPaymentEventsJobDependencies {
   paymentApplier: IPaymentApplier;
   /** An authorization's hint reads it again through here. */
   pixAutomaticManager: Pick<IPixAutomaticManager, 'refreshAuthorization'>;
-  policy: Pick<AppConfig['billing'], 'processPaymentEventsIntervalMs'>;
+  policy: Pick<
+    AppConfig['billing'],
+    'processPaymentEventsIntervalMs' | 'providerRunLimitMs'
+  >;
 }
 
 export interface ApplyHintInput {

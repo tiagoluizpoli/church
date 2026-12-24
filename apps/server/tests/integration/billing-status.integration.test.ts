@@ -20,6 +20,7 @@ import { CountMembersJob } from '@/modules/billing/application/count-members-job
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { ProviderChargeState } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
+import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
@@ -549,6 +550,7 @@ describe('the near flag', () => {
     }
     const job = new CountMembersJob({
       memberCountRepository: new DrizzleMemberCountRepository({ db }),
+      courtesyRepository: new DrizzleCourtesyRepository({ db }),
       churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
       priceTableRepository: new DrizzlePriceTableRepository({ db }),

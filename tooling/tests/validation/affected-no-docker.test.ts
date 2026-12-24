@@ -188,7 +188,7 @@ describe('no-docker unit tests picked by import graph', () => {
     });
 
     expect(unitStepsOf(steps)).toContainEqual(
-      wholeSuiteStep(['@church/auth', '@church/db']),
+      wholeSuiteStep(['@church/auth', '@church/db', '@church/domain-rules']),
     );
   });
 

@@ -104,7 +104,6 @@ describe('DrizzleModuleTrialRepository, the Trial-ending notices', () => {
         lastDay,
         chargeableFrom: SEEDED_TRIAL.chargeableFrom,
         noticeDaysSent: [],
-        courtesyPeriods: [],
       },
     ]);
   });
@@ -132,7 +131,6 @@ describe('DrizzleModuleTrialRepository, the Trial-ending notices', () => {
         lastDay,
         chargeableFrom: SEEDED_TRIAL.chargeableFrom,
         noticeDaysSent: [],
-        courtesyPeriods: [],
       },
     ]);
   });

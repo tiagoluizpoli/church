@@ -8,6 +8,7 @@ import type {
   SendRangeNoticesInput,
 } from '../domain/contracts/application/count-members-job';
 import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
+import type { CourtesyRepository } from '../domain/contracts/infrastructure/courtesy.repository';
 import type {
   ChurchCountState,
   MemberCountRepository,
@@ -43,6 +44,7 @@ export class CountMembersJob implements TimedJob {
   readonly name = 'billing.count-members';
   readonly intervalMs: number;
   private readonly memberCountRepository: MemberCountRepository;
+  private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly churchModuleRepository: Pick<
     ChurchModuleRepository,
     'listOn'
@@ -55,6 +57,7 @@ export class CountMembersJob implements TimedJob {
 
   constructor({
     memberCountRepository,
+    courtesyRepository,
     churchModuleRepository,
     billingAudienceRepository,
     priceTableRepository,
@@ -63,6 +66,7 @@ export class CountMembersJob implements TimedJob {
     policy,
   }: CountMembersJobDependencies) {
     this.memberCountRepository = memberCountRepository;
+    this.courtesyRepository = courtesyRepository;
     this.churchModuleRepository = churchModuleRepository;
     this.billingAudienceRepository = billingAudienceRepository;
     this.priceTableRepository = priceTableRepository;
@@ -97,7 +101,7 @@ export class CountMembersJob implements TimedJob {
               countedAt: at,
               tx,
             });
-            await this.sendRangeNotices({ state, month, saved, at, tx });
+            await this.sendRangeNotices({ state, month, saved, tx });
           });
         } catch (error) {
           failures.push(error);
@@ -113,15 +117,18 @@ export class CountMembersJob implements TimedJob {
    * a Church paying nothing has no Range to be told of.
    */
   private async sendRangeNotices({
-    state: { churchId, timeZone, courtesyPeriods },
+    state: { churchId, timeZone },
     month,
     saved,
-    at,
     tx,
   }: SendRangeNoticesInput): Promise<void> {
     // Until a Courtesy's ending notice went out, nothing is sent or marked (spec #1554, section 6).
-    const periods = courtesyPeriods;
-    if (waitsForEndingNotice({ periods, at, timeZone })) return;
+    const { periods } = await this.courtesyRepository.findFacts({
+      churchId,
+      tx,
+    });
+    // Now, not the run's start: a Courtesy granted since is in force.
+    if (waitsForEndingNotice({ periods, at: now(), timeZone })) return;
     const modules = await this.churchModuleRepository.listOn({ churchId, tx });
     if (modules.length === 0) return;
     const repository = this.memberCountRepository;

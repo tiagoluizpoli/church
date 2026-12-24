@@ -193,6 +193,7 @@ function buildTrialJob() {
   const priceTableRepository = new DrizzlePriceTableRepository({ db });
   return new NotifyTrialEndingJob({
     moduleTrialRepository,
+    courtesyRepository,
     billingAudienceRepository,
     termsRepository,
     listPrices: new BillingModuleSwitch({

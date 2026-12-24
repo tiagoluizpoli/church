@@ -188,6 +188,7 @@ describe('classifyChanges', () => {
     expect(plan.workspaceNames).toEqual([
       '@church/auth',
       '@church/db',
+      '@church/domain-rules',
       '@church/server',
       '@church/web',
       '@lunalabs/notifications',

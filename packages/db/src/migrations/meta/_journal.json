@@ -953,6 +953,20 @@
       "when": 1798071768123,
       "tag": "0135_module_retention",
       "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798093129486,
+      "tag": "0136_one_member_per_person_merge",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798093131601,
+      "tag": "0137_one_member_per_person_index",
+      "breakpoints": true
     }
   ]
 }

@@ -1,6 +1,6 @@
 import { BaseChurchSlugSchema } from '@church/domain-rules/church-slug';
 import type { ExtractTablesWithRelations, SQL } from 'drizzle-orm';
-import { and, eq } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type {
   NodePgDatabase,
   NodePgQueryResultHKT,
@@ -220,37 +220,26 @@ export async function ensureChurch(
 }
 
 /**
- * Better Auth's `member` table carries no unique index on
- * `(organization_id, user_id)`, so a re-run of an idempotent seed would
- * otherwise give one person two Church Memberships in the same Church. The
- * repeated runs converge the person's Admin grant on the caller's requested
- * level; the Church's first admin becomes its Owner, and an Owner stays one.
- *
- * This is check-then-insert, not a constraint: two seeds racing each other can
- * still both insert. Nothing runs them concurrently today, and the index that
- * would close it belongs to Better Auth's table.
+ * Adds the person to the Church, or keeps the Church Membership they have. The
+ * repeated runs of an idempotent seed converge the person's Admin grant on the
+ * caller's requested level; the Church's first admin becomes its Owner, and an
+ * Owner stays one.
  */
 export async function addChurchMember(
   input: AddChurchMemberInput,
 ): Promise<void> {
   const churchId = ChurchIdSchema.parse(input.churchId);
   const userId = ChurchMembershipUserIdSchema.parse(input.userId);
-  const [existing] = await input.db
-    .select({ id: schema.member.id })
-    .from(schema.member)
-    .where(
-      and(
-        eq(schema.member.organizationId, churchId),
-        eq(schema.member.userId, userId),
-      ),
-    );
-  if (!existing) {
-    await input.db.insert(schema.member).values({
+  await input.db
+    .insert(schema.member)
+    .values({
       id: input.id ?? crypto.randomUUID(),
       organizationId: churchId,
       userId,
+    })
+    .onConflictDoNothing({
+      target: [schema.member.organizationId, schema.member.userId],
     });
-  }
 
   const person = { db: input.db, churchId, userId };
   if (input.accessLevel === 'admin') {

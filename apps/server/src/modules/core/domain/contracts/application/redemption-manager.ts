@@ -392,6 +392,15 @@ export interface DbRedemptionManagerDependencies {
 
 export type LockInvitedSchedulesInput = LockInvitedMinistriesInput;
 
+export interface AcceptChurchHalfInput {
+  churchId: ChurchId;
+  churchInvitationId: ChurchInvitationId;
+  userId: UserId;
+  sessionCookie: string;
+  acceptedAt: Date;
+  tx: TransactionContext;
+}
+
 export interface EnsureChurchMemberInput {
   churchId: ChurchId;
   userId: UserId;

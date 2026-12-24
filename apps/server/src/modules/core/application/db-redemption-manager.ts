@@ -4,6 +4,7 @@ import type { VolunteerId } from '../domain/branded-ids/volunteer-id';
 import type { IInvitationVerificationCodeManager } from '../domain/contracts/application/invitation-verification-code-manager';
 import type { IMinistryMembershipChange } from '../domain/contracts/application/ministry-membership-change';
 import type {
+  AcceptChurchHalfInput,
   AcceptChurchInvitationInput,
   AcceptChurchInvitationOutcome,
   AcceptExistingMemberInput,
@@ -400,6 +401,7 @@ export class DbRedemptionManager implements IRedemptionManager {
       tx,
     });
     await this.redemptionRepository.recordChurchInvitationAcceptance({
+      churchId: preview.churchId,
       churchInvitationId: preview.churchInvitationId,
       userId,
       acceptedAt: now,
@@ -784,27 +786,12 @@ export class DbRedemptionManager implements IRedemptionManager {
     if (reviewTokenFor({ bundle }) !== reviewToken)
       throw new ReviewedOfferChanged();
     if (churchInvitationId && bundle.churchAccessLevel) {
-      const reviewedChurchInvitationId =
-        ChurchInvitationId.from(churchInvitationId);
-      try {
-        await this.identityGateway.acceptChurchInvitation({
-          churchInvitationId: reviewedChurchInvitationId,
-          sessionCookie,
-          tx,
-        });
-      } catch (cause) {
-        throw new IdentityAcceptFailure({ cause });
-      }
-      await this.redemptionRepository.recordChurchInvitationAcceptance({
-        churchInvitationId: reviewedChurchInvitationId,
-        userId,
-        acceptedAt,
-        tx,
-      });
-      // Church half granted: join the Church, same as the Church-only path.
-      await this.identityGateway.setActiveChurch({
+      await this.acceptChurchHalf({
         churchId,
+        churchInvitationId: ChurchInvitationId.from(churchInvitationId),
+        userId,
         sessionCookie,
+        acceptedAt,
         tx,
       });
     }
@@ -843,6 +830,49 @@ export class DbRedemptionManager implements IRedemptionManager {
       kind: 'full-success',
       volunteerId: grants.at(-1)?.volunteerId as VolunteerId,
     };
+  }
+
+  /**
+   * Joins a signed-in person to the Church, under the Church lock. Better Auth
+   * always inserts a `member` row, and a refused insert ends the transaction,
+   * so it is not asked for somebody who already is a member (#1906).
+   */
+  private async acceptChurchHalf({
+    churchId,
+    churchInvitationId,
+    userId,
+    sessionCookie,
+    acceptedAt,
+    tx,
+  }: AcceptChurchHalfInput): Promise<void> {
+    const isMember = await this.redemptionRepository.isChurchMember({
+      churchId,
+      userId,
+      tx,
+    });
+    if (!isMember) {
+      try {
+        await this.identityGateway.acceptChurchInvitation({
+          churchInvitationId,
+          sessionCookie,
+          tx,
+        });
+      } catch (cause) {
+        throw new IdentityAcceptFailure({ cause });
+      }
+    }
+    await this.redemptionRepository.recordChurchInvitationAcceptance({
+      churchId,
+      churchInvitationId,
+      userId,
+      acceptedAt,
+      tx,
+    });
+    await this.identityGateway.setActiveChurch({
+      churchId,
+      sessionCookie,
+      tx,
+    });
   }
 
   /**
@@ -1052,24 +1082,12 @@ export class DbRedemptionManager implements IRedemptionManager {
         )
           return 'unavailable';
         if (reviewTokenFor({ bundle }) !== reviewToken) return 'offer-changed';
-        try {
-          await this.identityGateway.acceptChurchInvitation({
-            churchInvitationId,
-            sessionCookie,
-            tx,
-          });
-        } catch (cause) {
-          throw new IdentityAcceptFailure({ cause });
-        }
-        await this.redemptionRepository.recordChurchInvitationAcceptance({
+        await this.acceptChurchHalf({
+          churchId,
           churchInvitationId,
           userId,
-          acceptedAt: now,
-          tx,
-        });
-        await this.identityGateway.setActiveChurch({
-          churchId,
           sessionCookie,
+          acceptedAt: now,
           tx,
         });
         return 'accepted';

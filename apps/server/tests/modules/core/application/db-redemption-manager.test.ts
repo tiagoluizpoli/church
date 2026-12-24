@@ -69,6 +69,8 @@ interface RedemptionManagerHarness {
 
 interface CreateHarnessInput {
   accept?: () => Promise<void>;
+  /** Whether the person already is a Church Member; true by default. */
+  isMember?: boolean;
   persist?: () => Promise<void>;
   previews?: (PublicRedemptionPreview | null)[];
   setActive?: () => Promise<void>;
@@ -77,6 +79,7 @@ interface CreateHarnessInput {
 
 function createHarness({
   accept = async () => {},
+  isMember = true,
   persist = async () => {},
   previews,
   setActive = async () => {},
@@ -151,7 +154,7 @@ function createHarness({
   };
   const redemptionRepository: RedemptionRepository = {
     lockInvitedMinistries: locks.lockInvitedMinistries,
-    isChurchMember: async () => true,
+    isChurchMember: async () => isMember,
     async acceptPendingMinistryInvitation(input) {
       await persist();
       acceptedInputs.push(input);
@@ -530,6 +533,7 @@ describe('DbRedemptionManager signed-in Church-only acceptance', () => {
   it('answers IDENTITY_FAILED when the identity gateway refuses the Church Invitation', async () => {
     const { manager, identityGateway } = createHarness({
       accept: () => Promise.reject(new Error('Better Auth refused')),
+      isMember: false,
     });
 
     expect(await acceptReviewed(manager)).toEqual({

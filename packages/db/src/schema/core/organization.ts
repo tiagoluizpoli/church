@@ -65,6 +65,11 @@ export const member = pgTable(
   (table) => [
     index('member_organizationId_idx').on(table.organizationId),
     index('member_userId_idx').on(table.userId),
+    // Better Auth inserts without looking: acceptance checks first (#1906).
+    uniqueIndex('member_organization_user_idx').on(
+      table.organizationId,
+      table.userId,
+    ),
     check('member_plain_role_check', sql`${table.betterAuthRole} = 'member'`),
   ],
 );

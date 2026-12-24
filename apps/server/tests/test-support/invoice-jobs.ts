@@ -220,6 +220,7 @@ export function invoicesHarness() {
       .set({
         status: 'unpaid',
         backToUnpaidAt: new Date(saoPaulo(wallClock)),
+        paymentConfirmedWaitsSince: null,
       })
       .where(eq(bill.id, billId));
 

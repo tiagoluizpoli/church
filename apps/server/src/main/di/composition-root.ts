@@ -93,6 +93,8 @@ export function createCompositionRoot(
     buildBillingPayments({
       config,
       paymentProvider,
+      invoiceProvider,
+      invoiceSettings,
       repositories,
       services,
       notifications: managers.billingNotifications,

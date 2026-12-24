@@ -243,7 +243,10 @@ export interface ChargeRepository {
   addHistory(input: AddHistoryInput): Promise<void>;
   /** The payer paid: the day they paid, apart from when we learnt it. */
   markBillPaid(input: MarkBillPaidInput): Promise<void>;
-  /** A paid Bill goes back to unpaid, keeping when. */
+  /**
+   * A paid Bill goes back to unpaid, keeping when. A "Payment confirmed" that
+   * still waited for its Service Invoice is dropped.
+   */
   reopenBill(input: ReopenBillInput): Promise<void>;
   /**
    * Forgives the Bill as waived only while it is unpaid, no charge of it is

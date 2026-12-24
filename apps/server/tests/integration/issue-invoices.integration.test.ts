@@ -1,9 +1,12 @@
 import { bill, fakeProviderInvoice, serviceInvoice } from '@church/db';
 import { parseCalendarDay } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildFakeInvoiceProvider } from '@/main/di/billing-provider';
+import { DrizzleServiceInvoiceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-service-invoice.repository';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { testDb as db } from '@/tests/integration/repositories/setup';
+import { setUpOperator } from '@/tests/test-support/bill-waiver';
 import {
   CHURCH,
   chargesHarness,
@@ -12,6 +15,15 @@ import {
 import { SteerableInvoiceProvider } from '@/tests/test-support/invoice-jobs';
 import { storeInvoiceSettings } from '@/tests/test-support/invoice-settings';
 import { MADE_UP_TAX_VALUES } from '@/tests/test-support/invoice-tax-values';
+import {
+  INVOICE_REASON,
+  invoiceOperator,
+} from '@/tests/test-support/operator-invoices';
+import {
+  pauseCall,
+  releasePausedCalls,
+  waitForLockWaiter,
+} from '@/tests/test-support/paused-calls';
 import {
   billStateOf,
   buildPayments,
@@ -192,6 +204,85 @@ describe('one invoice for a Bill, however it was paid', () => {
         ({ fingerprint }) => fingerprint?.[1] === 'valid-on-unpaid-bill',
       ),
     ).toHaveLength(1);
+  });
+});
+
+describe('paid again while its invoice is being cancelled', () => {
+  afterEach(() => {
+    releasePausedCalls();
+  });
+
+  it('gets one new invoice when the payment waited for the request to be written', async () => {
+    const invoiceFake = buildFakeInvoiceProvider({ database: db });
+    const { billId, chargeId } = await chargedMarch();
+    await pay(chargeId, '2027-03-05 09:00');
+    await tick('2027-03-05 09:02');
+    const [first] = await db.select().from(fakeProviderInvoice);
+    const invoiceId = first?.id ?? '';
+    await invoiceFake.authorise({ invoiceId });
+    await tick('2027-03-05 09:13');
+    at('2027-03-08 09:00');
+    await deliver((await fake.refund({ chargeId })).eventId);
+    await tick('2027-03-08 09:02');
+    await tick('2027-03-08 09:04');
+    const again = (await chargesOf(billId)).find(
+      ({ reference }) => reference !== chargeId,
+    );
+    await pay(again?.reference ?? '', '2027-03-09 10:00');
+
+    const payments = buildPayments({
+      provider: steerable.provider,
+      errorReporter: reporter,
+    }).jobs.find(({ name }) => name === 'billing.process-payment-events');
+    await setUpOperator();
+    // cancel-invoice holds the Bill's lock, its request not written yet.
+    const locked = pauseCall(
+      DrizzleServiceInvoiceRepository.prototype,
+      'findBillInvoice',
+    );
+    const written = pauseCall(
+      DrizzleOperatorActionRepository.prototype,
+      'record',
+    );
+    const cancelling = invoiceOperator({
+      argv: [
+        'cancel-invoice',
+        '--bill',
+        billId,
+        '--reason',
+        INVOICE_REASON,
+        '--confirm',
+      ],
+    });
+    await locked.paused;
+    // The payment starts at 10:00 and waits for the lock.
+    const paying = payments?.run();
+    await waitForLockWaiter();
+    at('2027-03-09 10:01');
+    locked.release();
+    await written.paused;
+    at('2027-03-09 10:02');
+    written.release();
+    expect((await cancelling).error).toBeNull();
+    await paying;
+    const requestedAt = (await db.select().from(serviceInvoice)).map(
+      ({ cancelRequestedAt }) => cancelRequestedAt?.toISOString(),
+    );
+    expect(requestedAt).toEqual(['2027-03-09T13:01:00.000Z']);
+    expect(await billStateOf(billId)).toMatchObject({ status: 'paid' });
+
+    await invoiceFake.finishCancellation({ invoiceId });
+    // The daily check sees the cancellation; the issuing runs make the new one.
+    await tick('2027-03-10 10:10');
+    await tick('2027-03-10 10:21');
+    await tick('2027-03-10 10:32');
+    const states = await db
+      .select({ state: serviceInvoice.state })
+      .from(serviceInvoice)
+      .where(eq(serviceInvoice.billId, billId))
+      .orderBy(asc(serviceInvoice.createdAt), asc(serviceInvoice.id));
+    expect(states).toEqual([{ state: 'cancelled' }, { state: 'sent' }]);
+    expect(await issued()).toHaveLength(2);
   });
 });
 

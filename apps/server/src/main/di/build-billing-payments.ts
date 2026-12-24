@@ -10,6 +10,7 @@ import { CheckPixAutomaticJob } from '@/modules/billing/application/check-pix-au
 import { CleanProviderJob } from '@/modules/billing/application/clean-provider-job';
 import { CreateChargesJob } from '@/modules/billing/application/create-charges-job';
 import { NotifyBillsIssuedJob } from '@/modules/billing/application/notify-bills-issued-job';
+import { NotifyPaymentsConfirmedJob } from '@/modules/billing/application/notify-payments-confirmed-job';
 import { PaymentApplier } from '@/modules/billing/application/payment-applier';
 import { PaymentHintRecorder } from '@/modules/billing/application/payment-hint-recorder';
 import { PixAutomaticManager } from '@/modules/billing/application/pix-automatic-manager';
@@ -25,6 +26,8 @@ import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-churc
 export function buildBillingPayments({
   config,
   paymentProvider,
+  invoiceProvider,
+  invoiceSettings,
   repositories,
   services,
   notifications,
@@ -55,6 +58,7 @@ export function buildBillingPayments({
       churchRepository,
       objectStorage,
     }),
+    invoiceSettings,
     policy,
   });
   const paymentApplier = new PaymentApplier({
@@ -151,6 +155,16 @@ export function buildBillingPayments({
       new NotifyBillsIssuedJob({
         paymentProvider,
         billNoticeRepository,
+        moneyNotices,
+        unitOfWork,
+        policy,
+        logError,
+      }),
+      new NotifyPaymentsConfirmedJob({
+        invoiceProvider,
+        invoiceSettings,
+        billNoticeRepository,
+        churchAccessRepository,
         moneyNotices,
         unitOfWork,
         policy,

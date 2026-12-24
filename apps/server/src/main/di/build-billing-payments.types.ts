@@ -8,9 +8,11 @@ import type { IBillMoneyNotices } from '@/modules/billing/domain/contracts/appli
 import type { IBillPaymentReader } from '@/modules/billing/domain/contracts/application/bill-payment-reader';
 import type { IBillSettler } from '@/modules/billing/domain/contracts/application/bill-settler';
 import type { LogError } from '@/modules/billing/domain/contracts/application/charge-failure-line';
+import type { IInvoiceSettingsReader } from '@/modules/billing/domain/contracts/application/invoice-settings-reader';
 import type { IPaymentApplier } from '@/modules/billing/domain/contracts/application/payment-applier';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
 import type { IPixAutomaticManager } from '@/modules/billing/domain/contracts/application/pix-automatic-manager';
+import type { InvoiceProvider } from '@/modules/billing/domain/contracts/infrastructure/invoice-provider';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { ModuleLockCommands } from '@/modules/core/domain/contracts/application/church-module-manager';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
@@ -19,6 +21,10 @@ export interface BuildBillingPaymentsInput {
   config: Pick<CompositionRootDependencies['config'], 'billing'>;
   /** The payment seam BILLING_PROVIDER selected; `off` builds none of this. */
   paymentProvider: PaymentProvider;
+  /** Asked only for a PDF's link; null with none. */
+  invoiceProvider: InvoiceProvider | null;
+  /** Whether "Payment confirmed" waits for a Service Invoice. */
+  invoiceSettings: IInvoiceSettingsReader;
   repositories: Pick<
     Repositories,
     | 'chargeRepository'
@@ -59,7 +65,7 @@ export interface BillingPayments {
   /**
    * `billing.create-charges`, `.process-payment-events`,
    * `.reconcile-payments`, `.check-pix-automatic`, `.clean-provider`,
-   * `.notify-bills-issued`, `.apply-grace`.
+   * `.notify-bills-issued`, `.notify-payments-confirmed`, `.apply-grace`.
    */
   jobs: TimedJob[];
 }

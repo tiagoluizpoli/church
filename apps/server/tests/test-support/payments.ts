@@ -5,7 +5,9 @@ import { buildFakePaymentProvider } from '@/main/di/billing-provider';
 import { buildBillingPayments } from '@/main/di/build-billing-payments';
 import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { BillSettler } from '@/modules/billing/application/bill-settler';
+import { InvoiceSettingsReader } from '@/modules/billing/application/invoice-settings-reader';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import type { InvoiceProvider } from '@/modules/billing/domain/contracts/infrastructure/invoice-provider';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
@@ -187,6 +189,8 @@ export async function hintsStored() {
 
 export interface BuildPaymentsInput {
   provider: PaymentProvider;
+  /** Asked for an invoice's PDF link; none by default, so invoices are off. */
+  invoiceProvider?: InvoiceProvider;
   errorReporter: ErrorReporter;
   /** Where the charging jobs' lines go; the composition root's stderr by default. */
   logError?: (message: string) => void;
@@ -208,6 +212,7 @@ const NOTHING_LOCKS: Pick<ModuleLockCommands, 'requestLock' | 'unlock'> = {
 /** Billing's payment side alone, on the test database, as the composition root builds it. */
 export function buildPayments({
   provider,
+  invoiceProvider,
   errorReporter,
   logError = (message) => console.error(message),
   billing = {},
@@ -222,6 +227,13 @@ export function buildPayments({
   return buildBillingPayments({
     config: { billing: { ...appConfig.billing, ...billing } },
     paymentProvider: provider,
+    invoiceProvider: invoiceProvider ?? null,
+    invoiceSettings: new InvoiceSettingsReader({
+      provider: invoiceProvider?.provider ?? null,
+      platformSettingsRepository: new DrizzleRuntimeConfigurationRepository({
+        db,
+      }),
+    }),
     repositories: {
       chargeRepository: new DrizzleChargeRepository({ db }),
       paymentHintRepository: new DrizzlePaymentHintRepository({ db }),

@@ -140,6 +140,9 @@ export const billIssuedNotificationDataSchema = z.object({
   link: z.enum(BILL_ISSUED_LINK_OPTIONS),
 });
 
+/** What a "Payment confirmed" says of the Bill's Service Invoice. */
+export const PAYMENT_CONFIRMED_INVOICE_OPTIONS = ['ready', 'later'] as const;
+
 /** A Bill became paid. */
 export const paymentConfirmedNotificationDataSchema = z.object({
   billId: z.uuid(),
@@ -147,6 +150,11 @@ export const paymentConfirmedNotificationDataSchema = z.object({
   amountCentavos: z.number().int().positive(),
   /** The day the payer paid. */
   paidOn: calendarDaySchema,
+  /**
+   * Its Service Invoice (spec #1553, section 8): ready, or to appear on
+   * Faturamento later. Missing when none is coming, and on older rows.
+   */
+  invoice: z.enum(PAYMENT_CONFIRMED_INVOICE_OPTIONS).optional(),
 });
 
 /**

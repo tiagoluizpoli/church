@@ -1249,6 +1249,29 @@ describe('Notifications page', () => {
       );
     });
 
+    it.each([
+      ['ready', 'A nota fiscal está pronta.'],
+      ['later', 'A nota fiscal vai aparecer em Faturamento.'],
+    ])('says of a payment’s nota fiscal that it is %s', async (invoice, words) => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([
+          moneyEvent('payment_confirmed', {
+            month: '2027-03-01',
+            paidOn: '2027-03-05',
+            invoice,
+          }),
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('Pagamento da fatura de Março 2027 confirmado'),
+      ).toHaveTextContent(`Recebemos R$ 99,00, pagos em 05/03/2027. ${words}`);
+    });
+
     it('words the Grace Period notices: overdue, last notice, reopened and the debt reminder', async () => {
       callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
         callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),

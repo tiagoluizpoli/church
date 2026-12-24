@@ -1338,10 +1338,17 @@ describe('an Event edit that adds a block', () => {
     return { ...added, kidsParticipationId };
   }
 
-  it('gives a Stopping Ministry a Shift only in an Event it serves', async () => {
+  it('gives no Ministry a Shift, also one that serves another block of the Event (#1894)', async () => {
     const fixture = await seed();
     const { underWay, unserved } = await underWayAndUnserved(fixture);
-    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
+    await buildShift({
+      db,
+      churchId: CHURCH_ID,
+      participationId: underWay.participationId,
+      eventTimeBlockId: underWay.eventTimeBlockId,
+      start: at(60),
+      end: at(120),
+    });
 
     const inUnserved = await addBlockByEdit({
       fixture,
@@ -1354,56 +1361,31 @@ describe('an Event edit that adds a block', () => {
       keptBlockId: underWay.eventTimeBlockId,
     });
 
-    expect(await shiftsIn(inUnserved)).toEqual(['Worship']);
-    expect(await shiftsIn(inServed)).toEqual(['Kids']);
+    expect(await shiftsIn(inUnserved)).toEqual([]);
+    expect(await shiftsIn(inServed)).toEqual([]);
+    expect(await shiftsIn(underWay.eventTimeBlockId)).toEqual(['Kids']);
   });
 
-  it('gives a stopped Ministry no Shift', async () => {
-    const fixture = await seed();
-    const unserved = await unservedEvent(fixture);
-    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopped' });
-
-    const added = await addBlockByEdit({
-      fixture,
-      eventId: unserved.eventId,
-      keptBlockId: unserved.eventTimeBlockId,
-    });
-
-    expect(await shiftsIn(added)).toEqual(['Worship']);
-  });
-
-  it('gives a Ministry without its settings row a Shift in an Event it does not serve yet', async () => {
-    const fixture = await seed();
-    const unserved = await unservedEvent(fixture);
-    await dropSettingsRow(fixture.kidsId);
-
-    const added = await addBlockByEdit({
-      fixture,
-      eventId: unserved.eventId,
-      keptBlockId: unserved.eventTimeBlockId,
-    });
-
-    expect(await shiftsIn(added)).toEqual(['Kids', 'Worship']);
-  });
-
-  it('gives a Stopping Ministry no Shift when the same edit drops the only block it served', async () => {
+  it('gives the Ministry its Shift once the leader turns the block on', async () => {
     const fixture = await seed();
     const { underWay } = await underWayAndUnserved(fixture);
-    await serve({
-      ministryId: fixture.kidsId,
-      cycleId: fixture.juneCycleId,
-      title: 'Elsewhere',
-      start: at(240),
-      end: at(300),
+    const added = await addBlockByEdit({
+      fixture,
+      eventId: underWay.eventId,
+      keptBlockId: underWay.eventTimeBlockId,
     });
-    expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
 
-    const added = await addBlockByEdit({ fixture, eventId: underWay.eventId });
+    const turnedOn = await saveBlock({
+      participationId: underWay.participationId,
+      eventTimeBlockId: added,
+      serves: true,
+    });
 
-    expect(await shiftsIn(added)).toEqual([]);
+    expect(turnedOn.statusCode, turnedOn.body).toBe(200);
+    expect(await shiftsIn(added)).toEqual(['Kids']);
   });
 
-  it('lets the leader clear a Shift written before the stop, and then ask for availability', async () => {
+  it('lets the leader clear a Shift a block got before #1894, and then ask for availability', async () => {
     const fixture = await seed();
     const { underWay, unserved } = await underWayAndUnserved(fixture);
     await staffWithEligibleVolunteer({ fixture, ...underWay });
@@ -1412,7 +1394,15 @@ describe('an Event edit that adds a block', () => {
       eventId: unserved.eventId,
       keptBlockId: unserved.eventTimeBlockId,
     });
-    expect(await shiftsIn(added)).toEqual(['Kids', 'Worship']);
+    // The empty Shift an added block used to get, kept by #1894.
+    await buildShift({
+      db,
+      churchId: CHURCH_ID,
+      participationId: unserved.kidsParticipationId,
+      eventTimeBlockId: added,
+      start: at(120),
+      end: at(180),
+    });
     expect(await stop(fixture.kidsId)).toMatchObject({ state: 'stopping' });
     const blocked = await askAvailability(fixture);
     expect(blocked.statusCode).toBe(409);
@@ -1427,7 +1417,7 @@ describe('an Event edit that adds a block', () => {
     });
 
     expect(cleared.statusCode, cleared.body).toBe(200);
-    expect(await shiftsIn(added)).toEqual(['Worship']);
+    expect(await shiftsIn(added)).toEqual([]);
     const asked = await askAvailability(fixture);
     expect(asked.statusCode, asked.body).toBe(200);
   });

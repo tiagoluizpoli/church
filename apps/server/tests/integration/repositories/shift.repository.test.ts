@@ -1,14 +1,10 @@
-import { shift as shiftTable } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate, parseInstant, toDate } from '@lunalabs/time';
-import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
-import { EventId } from '@/modules/core/domain/branded-ids/event-id';
 import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
 import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 import { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
-import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
 import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
 import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
 import { Shift } from '@/modules/scheduling/domain/entities/shift';
@@ -18,10 +14,7 @@ import {
   buildRole,
   buildSector,
 } from '@/seeds/builders/ministry';
-import {
-  buildEvent,
-  buildMinistryParticipation,
-} from '@/seeds/builders/scheduling';
+import { buildMinistryParticipation } from '@/seeds/builders/scheduling';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -474,79 +467,5 @@ describe('DrizzleShiftRepository', () => {
       { sectorId: kidsRoom.id, sectorName: 'Kids Room', peopleNeeded: 2 },
       { sectorId: babiesRoom.id, sectorName: 'Babies Room', peopleNeeded: 3 },
     ]);
-  });
-
-  it('createForEventTimeBlock attaches shifts for every existing participation on the event', async () => {
-    const seed = await seedSchedulingPhase3Base();
-    const graph = await seedParticipationGraph(
-      seed.churchAId,
-      seed.ministryAId,
-    );
-    const churchId = ChurchId.from(seed.churchAId);
-    const eventId = EventId.from(graph.event.id);
-
-    const created = await new DrizzleEventTimeBlockRepository({
-      db: schedulingTestDb,
-    }).create({
-      churchId,
-      input: {
-        eventId,
-        startTime: new Date('2026-08-02T11:00:00.000Z'),
-        endTime: new Date('2026-08-02T12:00:00.000Z'),
-        label: 'Extra event time block',
-      },
-    });
-    await new DrizzleShiftRepository({
-      db: schedulingTestDb,
-    }).createForEventTimeBlock({ churchId, eventTimeBlock: created });
-
-    const shifts = await schedulingTestDb
-      .select()
-      .from(shiftTable)
-      .where(eq(shiftTable.eventTimeBlockId, created.id));
-    expect(shifts).toHaveLength(1);
-    expect(shifts[0]?.participationId).toBe(graph.participation.id);
-    expect(shifts[0]?.label).toBe('Extra event time block');
-  });
-
-  it('createForEventTimeBlock skips shift creation when the event has no participations', async () => {
-    const seed = await seedSchedulingPhase3Base();
-    const churchId = ChurchId.from(seed.churchAId);
-    const cycle = await createSchedulingPhase3Cycle({
-      churchId: seed.churchAId,
-      name: `Cycle-${Math.random().toString(36).slice(2, 8)}`,
-      startDate: new Date('2026-08-01T00:00:00.000Z'),
-      endDate: new Date('2026-09-01T00:00:00.000Z'),
-    });
-    const bareEvent = await buildEvent({
-      db: schedulingTestDb,
-      churchId: seed.churchAId,
-      cycleId: cycle.id,
-      title: 'No participations yet',
-      start: fromDate({ date: new Date('2026-08-03T09:00:00.000Z') }),
-      end: fromDate({ date: new Date('2026-08-03T11:00:00.000Z') }),
-      status: 'draft',
-    });
-    const created = await new DrizzleEventTimeBlockRepository({
-      db: schedulingTestDb,
-    }).create({
-      churchId,
-      input: {
-        eventId: EventId.from(bareEvent.id),
-        startTime: new Date('2026-08-03T09:00:00.000Z'),
-        endTime: new Date('2026-08-03T10:00:00.000Z'),
-      },
-    });
-
-    await new DrizzleShiftRepository({
-      db: schedulingTestDb,
-    }).createForEventTimeBlock({ churchId, eventTimeBlock: created });
-
-    expect(
-      await schedulingTestDb
-        .select()
-        .from(shiftTable)
-        .where(eq(shiftTable.eventTimeBlockId, created.id)),
-    ).toHaveLength(0);
   });
 });

@@ -1,5 +1,4 @@
 import {
-  actuallyServes,
   assignment,
   event,
   eventTimeBlock,
@@ -26,14 +25,12 @@ import {
   max,
   min,
   ne,
-  notExists,
   or,
   sql,
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { ShiftId } from '../../domain/branded-ids/shift-id';
 import type {
-  CreateEventTimeBlockShiftsInput,
   CreateShiftsInput,
   CycleCancellations,
   DeleteShiftInput,
@@ -69,11 +66,6 @@ import type { ArrivalShift } from '../../domain/services/scheduling/arrival-time
 import { mapShift } from '../mappers/shift.mapper';
 import { mapShiftRequirement } from '../mappers/shift-requirement.mapper';
 import type { DrizzleShiftRepositoryInput } from './drizzle-shift.repository.types';
-import {
-  actuallyServesOfParticipation,
-  eventTimeBlockServedByParticipation,
-} from './participation-actually-serves';
-import { stopAskedFor } from './serving-ministries';
 import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import {
@@ -240,51 +232,6 @@ export class DrizzleShiftRepository implements ShiftRepository {
       .returning();
 
     return rows.map(mapShift);
-  }
-
-  async createForEventTimeBlock({
-    churchId,
-    eventTimeBlock: block,
-    tx,
-  }: CreateEventTimeBlockShiftsInput): Promise<void> {
-    const db = getClient({ db: this.db, tx });
-    const servesScheduling = notExists(
-      db
-        .select({ ministryId: ministrySchedulingSettings.ministryId })
-        .from(ministrySchedulingSettings)
-        .where(stopAskedFor({ ministryId: ministryParticipation.ministryId })),
-    );
-    const servesEvent = exists(
-      db
-        .select({ ministryId: actuallyServes.ministryId })
-        .from(actuallyServes)
-        .innerJoin(eventTimeBlock, eventTimeBlockServedByParticipation())
-        .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
-        .where(and(actuallyServesOfParticipation(), liveEventTimeBlock())),
-    );
-    // list-order: one shift inserted per participation; order unused
-    const participations = await db
-      .select()
-      .from(ministryParticipation)
-      .where(
-        and(
-          eq(ministryParticipation.eventId, block.eventId),
-          withChurchIsolation({ table: ministryParticipation, churchId }),
-          or(servesScheduling, servesEvent),
-        ),
-      );
-    if (participations.length) {
-      await db.insert(shift).values(
-        participations.map((participation) => ({
-          churchId,
-          participationId: participation.id,
-          eventTimeBlockId: block.id,
-          startTime: toDate({ instant: block.startTime }),
-          endTime: toDate({ instant: block.endTime }),
-          label: block.label ?? null,
-        })),
-      );
-    }
   }
 
   async moveEventShifts({

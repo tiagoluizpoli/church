@@ -396,9 +396,6 @@ describe('test 5: deleting once is enough (decision 6)', () => {
         'ministry.removed',
       ],
     });
-    // Left out on purpose: a block added to a Draft Event, by the API's block
-    // creation or an edit adding one, writes a Shift with no participation
-    // check; it is item "block added to a Draft Event" of bug bucket #1655.
   });
 });
 

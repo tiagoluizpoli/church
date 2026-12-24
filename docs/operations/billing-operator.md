@@ -107,7 +107,8 @@ ON CONFLICT (code) DO UPDATE SET value = EXCLUDED.value, updated_at = now();
 The start date. Set it **only after** [the first real
 invoice](#the-first-real-invoice) is checked. It is the day of the first real
 payment: every Bill paid on or after it gets an invoice, also those paid before
-you store it.
+you store it. That day is our pick until the accountant answers whether Bills
+paid before invoices were on must get one, and how late (A8 in spec #1553).
 
 ```sql
 INSERT INTO runtime_configuration (code, value)
@@ -131,7 +132,22 @@ operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> |
 
 - Without `--confirm` they only print what they found and would do.
 - They only record the request. The server's job asks the provider within about
-  10 minutes; read `billing-status` afterwards.
+  10 minutes.
+- **To see how it went, run the same command again without `--confirm`.** It
+  changes nothing. `billing-status` doesn't show it: on a paid Bill it lists only
+  an invoice that is refused, late or whose cancellation was denied.
+
+  | Command | It prints | Meaning |
+  | --- | --- | --- |
+  | `issue-invoice` | `The Bill already has a live invoice: waiting.` | Not sent yet |
+  | | `… live invoice: sent.` | The city hasn't answered yet |
+  | | `… live invoice: authorised.` | Valid |
+  | | `Invoice: refused.` and `A new invoice will be asked for.` | Refused |
+  | `cancel-invoice` | `Its cancellation was already asked for on <day>.` | Not cancelled yet: the job asks within 10 minutes, then the city decides |
+  | | `The Bill's invoice is cancelled; only an authorised one can be cancelled.` | Done |
+  | | `The city hall denied its cancellation, …` | Denied: it stays valid |
+  | | `Invoice: authorised.` and `Its cancellation will be asked for.` | A valid invoice is still there: ask again, unless it is a new one you asked for since |
+
 - `--bill` is the only way to a deleted Church's Bill. `billing-status` prints
   the ID.
 - `issue-invoice` needs a paid Bill above R$ 0 with no live invoice, and works
@@ -146,8 +162,8 @@ operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> |
    `off, no start date` and names no missing value.
 2. Take one real paid Bill: `issue-invoice --church <slug> --month <yyyy-MM>`,
    first without `--confirm`.
-3. Once the city authorises it, go through the invoice with the accountant,
-   field by field.
+3. Run `issue-invoice` without `--confirm` until it refuses with `live invoice:
+   authorised`. Then go through the invoice with the accountant, field by field.
 4. Wrong: follow "A wrong invoice" below, and check the new one too.
 5. Right: only now store the start date.
 
@@ -162,13 +178,17 @@ operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> |
   Bill's own again.
 - **Late:** look for it in Asaas. While the city is slow, wait: the app keeps
   asking.
-- **A wrong invoice:** `cancel-invoice`, fix the cause, wait until it is
-  cancelled, then `issue-invoice`. While the Bill stays paid, no new invoice
-  comes by itself.
-- **After a cancellation, look at `billing-status` the next day:** if the app
-  finds another valid invoice of the same Bill, it follows that one, and the
-  request to cancel doesn't pass to it.
-- **Money went back.** The app never cancels by itself:
+- **A wrong invoice:** `cancel-invoice`, fix the cause, run `cancel-invoice` without
+  `--confirm` until it says the invoice `is cancelled`, then `issue-invoice`.
+  While the Bill stays paid, no new invoice comes by itself.
+- **After a cancellation, run `cancel-invoice` without `--confirm` again the next
+  day:** if the app finds another valid invoice of the same Bill, it follows that
+  one, and the request to cancel doesn't pass to it. A normal preview means that
+  happened: ask again. If you have used `issue-invoice` since, the preview is
+  about the new invoice: don't cancel that one.
+- **Money went back.** The app never cancels by itself. Cancelling after a whole
+  refund is our pick until the accountant answers what to do after a refund or a
+  lost chargeback (A7 in spec #1553):
 
   | What happened | What to do |
   | --- | --- |
@@ -181,8 +201,9 @@ operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> |
   for good, so an old one isn't new work.
 - **Changing the issuer in Asaas** wipes the account's login and service code
   ([Asaas's page](https://docs.asaas.com/reference/configurar-portal-emissor-de-notas-fiscais)).
-  Set both up again as in [Set up the Asaas account](#set-up-the-asaas-account),
-  and check the next invoice with the accountant.
+  Set both again, the service code with the accountant's answer and the login as
+  in [Set up the Asaas account](#set-up-the-asaas-account), and check the next
+  invoice with the accountant.
 
 ### Before 1 January 2027
 

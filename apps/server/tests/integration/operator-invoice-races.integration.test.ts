@@ -162,6 +162,7 @@ describe('issue-invoice at the same time as', () => {
     if (isCommandFirst) expect(error).toBeNull();
     else expect(error).toMatch(/^The Bill already has a live invoice: /);
     expect(await invoiceActions()).toHaveLength(isCommandFirst ? 1 : 0);
+    expect(await states()).toEqual(['cancelled', 'sent']);
     await issueAt('2027-03-08 10:10');
     expect(await states()).toEqual(['cancelled', 'sent']);
     await onlyAtProvider();
@@ -191,6 +192,7 @@ describe('issue-invoice at the same time as', () => {
     paused.release();
     expect((await issuing).error).toBeNull();
     await refunding;
+    expect(await states()).toEqual(['waiting']);
     await issueAt('2027-03-08 10:10');
     expect(await atProvider()).toEqual([]);
   });

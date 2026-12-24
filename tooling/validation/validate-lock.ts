@@ -1,11 +1,6 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join } from 'node:path';
-import {
-  type HarnessProbe,
-  HarnessWaitTimeoutError,
-  waitForHarnessLock,
-} from './harness-lock';
 
 /** One validation gate per machine: a per-user record shared by every worktree. */
 export const DEFAULT_LOCK_DIR = join(homedir(), '.local', 'state', 'church');
@@ -40,12 +35,6 @@ export interface AcquireValidateLockInput extends DirInput {
   tier: string;
   timeoutMs?: number;
   worktree: string;
-}
-
-/** The harness wait and the slot wait share one deadline of `timeoutMs`. */
-export interface AcquireGateSlotInput extends AcquireValidateLockInput {
-  harness?: HarnessProbe;
-  timeoutMs: number;
 }
 
 export function validateLockPath({ dir = DEFAULT_LOCK_DIR }: DirInput): string {
@@ -147,31 +136,6 @@ export async function acquireValidateLock({
   return { release, waitedMs: performance.now() - started };
 }
 
-/**
- * Modules effort (#1562): a comparison harness run goes first, then the
- * validate slot, both within one `timeoutMs`; drop the harness wait at the
- * landing (#1534).
- */
-export async function acquireGateSlot({
-  harness,
-  onWait,
-  timeoutMs,
-  ...slot
-}: AcquireGateSlotInput): Promise<ValidateLock> {
-  const harnessWait = await waitForHarnessLock({
-    ...harness,
-    onWait,
-    timeoutMs,
-  });
-  const remainingMs = timeoutMs - harnessWait.waitedMs;
-  const lock = await acquireValidateLock({
-    ...slot,
-    onWait,
-    timeoutMs: remainingMs,
-  });
-  return { ...lock, waitedMs: lock.waitedMs + harnessWait.waitedMs };
-}
-
 export interface HoldValidateLockInput {
   tier: string;
 }
@@ -192,13 +156,13 @@ export async function holdValidateLock({
   const fromEnv = Number(process.env.CHURCH_VALIDATE_LOCK_TIMEOUT_MS);
   const timeoutMs = fromEnv > 0 ? fromEnv : DEFAULT_TIMEOUT_MS;
   try {
-    return await acquireGateSlot({ tier, timeoutMs, worktree: process.cwd() });
+    return await acquireValidateLock({
+      timeoutMs,
+      tier,
+      worktree: process.cwd(),
+    });
   } catch (error) {
-    if (
-      !(error instanceof ValidateSlotTimeoutError) &&
-      !(error instanceof HarnessWaitTimeoutError)
-    )
-      throw error;
+    if (!(error instanceof ValidateSlotTimeoutError)) throw error;
     console.error(
       `${error.message}\nNothing was validated: this is a busy slot, not a check failure. Run the gate again to keep waiting (exit ${VALIDATE_SLOT_TIMEOUT_EXIT_CODE}).`,
     );

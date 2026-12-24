@@ -67,15 +67,8 @@ export function requireMergeBase({ cwd, ref }: RefInput): string {
 /** Per-branch git config naming the branch a ticket merges into. */
 export const VALIDATE_BASE_CONFIG = 'validateBase';
 
-/**
- * The integration branch every PR merges into, the fallbacks after the CI base:
- * `origin/develop-modules` first, since CI compares
- * with it. Changed back to develop at the modules landing (#1534).
- */
-const INTEGRATION_BASES = [
-  'origin/develop-modules',
-  'develop-modules',
-] as const;
+/** Fallbacks after the CI base: `origin/develop` first, since CI compares with it. */
+const DEVELOP_BASES = ['origin/develop', 'develop'] as const;
 
 interface ResolveBaseInput {
   cwd?: string;
@@ -98,11 +91,11 @@ function readGit({ args, cwd }: { args: string[]; cwd?: string }) {
  * 2. the branch's configured validate base
  *    (`git config branch.<branch>.validateBase <ref>`);
  * 3. the CI pull request's base, `origin/$GITHUB_BASE_REF`;
- * 4. `origin/develop-modules`;
- * 5. local `develop-modules`.
+ * 4. `origin/develop`;
+ * 5. local `develop`.
  *
  * Steps 1-3 name a base on purpose, so one that is not a commit in this
- * clone fails closed, naming the fix, instead of falling through to develop-modules
+ * clone fails closed, naming the fix, instead of falling through to develop
  * (#1233). So does a clone with none of them.
  */
 export function resolveBase({ cwd, explicit }: ResolveBaseInput = {}): string {
@@ -133,7 +126,7 @@ export function resolveBase({ cwd, explicit }: ResolveBaseInput = {}): string {
     return ciBase;
   }
 
-  const fallback = INTEGRATION_BASES.find((ref) => isCommit({ cwd, ref }));
+  const fallback = DEVELOP_BASES.find((ref) => isCommit({ cwd, ref }));
   if (fallback === undefined) {
     throw new Error(
       `No base ref found: set git config branch.<branch>.${VALIDATE_BASE_CONFIG} or pass --base, or ${MISSING_BASE_FIX}.`,

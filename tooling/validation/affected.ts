@@ -209,7 +209,7 @@ function collectChangedPaths({
 }: CollectChangedPathsInput): CollectChangedPathsResult {
   // The shared base order (#1273): with no explicit `--base`, the branch's
   // configured integration branch, so a ticket that merged its spec branch
-  // diffs only its own commits, then CI's base, then develop-modules. The diff uses
+  // diffs only its own commits, then CI's base, then develop. The diff uses
   // the merge base (not the tip), so changes landing on the target after the
   // branch forked don't inflate the local plan. Fails closed, naming the
   // fix, when the clone lacks the base or its shared history with HEAD (a
@@ -544,15 +544,6 @@ export function buildValidationSteps({
       command: 'bun',
       label: 'module-writes',
     });
-    // Always run: generating the document at both ends costs seconds, and no
-    // changed-path rule can prove a change leaves it alone. The Develop Gate
-    // runs it here too; it skips itself for PRs into branches other than
-    // develop-modules or a spec branch.
-    checkLane.push({
-      args: ['run', 'validate:openapi-unchanged'],
-      command: 'bun',
-      label: 'openapi-unchanged',
-    });
 
     if (plan.workspaceNames.length > 0) {
       const filters = plan.workspaceNames.flatMap((workspaceName) => [
@@ -610,7 +601,6 @@ export function buildValidationSteps({
       'boundaries',
       'access-reads',
       'module-writes',
-      'openapi-unchanged',
       'typecheck',
       'bundle-budget',
       ...ALL_TEST_LAYERS,

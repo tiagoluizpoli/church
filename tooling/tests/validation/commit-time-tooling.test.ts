@@ -256,7 +256,7 @@ describe('pre-push hook on ticket branches', () => {
   it.each([
     SPEC_BASE,
     'spec/9-review-fixes',
-    'develop-modules',
+    'develop',
     'develop',
     'master',
     'chore/tidy-hooks',
@@ -276,7 +276,7 @@ describe('pre-push hook on ticket branches', () => {
   });
 
   it.each([
-    'develop-modules',
+    'develop',
     'origin/spec/9-billing',
     'spec/',
     'spec/9-gone',
@@ -287,7 +287,7 @@ describe('pre-push hook on ticket branches', () => {
   });
 
   it('validates when CI does not run on PRs into the spec branch', () => {
-    addSpecBranch({ ciBranches: 'develop-modules' });
+    addSpecBranch({ ciBranches: 'develop' });
     markTicket();
 
     expect(runPrePush([pushOf(TICKET)]).output).toBe(FULL_CHECK);

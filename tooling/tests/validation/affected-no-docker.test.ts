@@ -69,7 +69,6 @@ describe('the no-docker tier', () => {
       'boundaries',
       'access-reads',
       'module-writes',
-      'openapi-unchanged',
       'typecheck',
     ]);
     expect(steps.unitLane).toEqual([

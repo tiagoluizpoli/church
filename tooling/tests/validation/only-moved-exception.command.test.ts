@@ -147,7 +147,7 @@ beforeEach(() => {
   write('packages/i18n/messages/pt-BR.json', '{"home_now":"Agora"}');
   write('packages/i18n/messages/en.json', '{"home_now":"Now"}');
   write(`${VALIDATION}/english-identifiers-allowlist.json`, '{}');
-  git('init', '-q', '-b', 'develop-modules');
+  git('init', '-q', '-b', 'develop');
   git('config', 'user.email', 'test@example.com');
   git('config', 'user.name', 'Test');
 });

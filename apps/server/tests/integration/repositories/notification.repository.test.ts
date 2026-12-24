@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { ministry, notification } from '@church/db';
+import { ministry, notification, outboxMessage } from '@church/db';
 import { NotificationId } from '@lunalabs/notifications';
 import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
@@ -204,7 +204,18 @@ describe('DrizzleNotificationRepository', () => {
   it('creates idempotently on the source outbox id and never resets read state', async () => {
     const { seed, inbox } = await seedInboxes();
     const sourceOutboxId = randomUUID();
+    const claimToken = randomUUID();
     const payload = invitation({ ministryId: seed.ministryAId, name: 'Once' });
+    await db.insert(outboxMessage).values({
+      id: sourceOutboxId,
+      churchId: seed.churchAId,
+      kind: 'notification',
+      status: 'processing',
+      claimToken,
+      payload: {},
+      scheduledFor: new Date('2026-07-01T10:00:00.000Z'),
+      correlationId: randomUUID(),
+    });
 
     const ministryIds = [seed.ministryAId];
 
@@ -213,7 +224,7 @@ describe('DrizzleNotificationRepository', () => {
       payload,
       tags: ministryIds,
       sourceOutboxId,
-      claimToken: randomUUID(),
+      claimToken,
     });
     await repo.markRead({ ...inbox, notificationId: created.id });
     const replay = await repo.create({
@@ -221,7 +232,7 @@ describe('DrizzleNotificationRepository', () => {
       payload: invitation({ ministryId: seed.ministryAId, name: 'Renamed' }),
       tags: ministryIds,
       sourceOutboxId,
-      claimToken: randomUUID(),
+      claimToken,
     });
 
     expect(replay.id).toBe(created.id);

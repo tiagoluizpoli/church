@@ -80,7 +80,7 @@ export class DrizzleNotificationRepository implements NotificationRepository {
           .where(eq(user.id, recipientId))
           .for('key share');
         // Held until the insert commits: an account deletion cleaning the
-        // message waits, or has already handed it back (spec #1545).
+        // message waits, or has already handed it back or deleted it (spec #1545).
         // list-order: one outbox message by primary key
         const [source] = await client
           .select({
@@ -92,8 +92,8 @@ export class DrizzleNotificationRepository implements NotificationRepository {
           .where(eq(outboxMessage.id, sourceOutboxId))
           .for('share');
         if (
-          source &&
-          (source.status !== 'processing' || source.claimToken !== claimToken)
+          source?.status !== 'processing' ||
+          source.claimToken !== claimToken
         ) {
           throw new Error(`Outbox message ${sourceOutboxId} is not being sent`);
         }
@@ -106,7 +106,7 @@ export class DrizzleNotificationRepository implements NotificationRepository {
             data: payload.data,
             // The package's tags are the Ministries the notice names.
             ministryIds: tags,
-            namedPeople: source?.namedPeople ?? [],
+            namedPeople: source.namedPeople,
             sourceOutboxId,
             createdAt,
           })

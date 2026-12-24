@@ -64,6 +64,7 @@ import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-
 
 const otherMember = alias(member, 'other_member');
 const otherVolunteer = alias(volunteer, 'other_volunteer');
+const successor = alias(volunteer, 'successor');
 const otherMembership = alias(ministryMembership, 'other_membership');
 
 /** A union's column, as text and named `id`, so the union can be ordered by it. */
@@ -504,22 +505,23 @@ export class DrizzleAccountDeletionRepository
       .set({ activeOrganizationId: null })
       .where(eq(session.activeOrganizationId, churchId));
     // A Volunteer Transfer into this Church left a profile elsewhere pointing at
-    // one that goes with it (NO ACTION): that profile and its service stay, unlinked.
-    await db
-      .update(volunteer)
-      .set({ successorVolunteerId: null })
-      .where(
-        and(
-          ne(volunteer.churchId, churchId),
-          inArray(
-            volunteer.successorVolunteerId,
-            db
-              .select({ id: volunteer.id })
-              .from(volunteer)
-              .where(eq(volunteer.churchId, churchId)),
+    // one that goes with it (NO ACTION): that profile and its service stay, linked
+    // to the next profile outside this Church, if any. Each pass moves every such
+    // link one profile along its chain, which ends: a successor is always newer.
+    let moved: number | null;
+    do {
+      ({ rowCount: moved } = await db
+        .update(volunteer)
+        .set({ successorVolunteerId: successor.successorVolunteerId })
+        .from(successor)
+        .where(
+          and(
+            eq(successor.id, volunteer.successorVolunteerId),
+            ne(volunteer.churchId, churchId),
+            eq(successor.churchId, churchId),
           ),
-        ),
-      );
+        ));
+    } while (moved);
     // The organization, not the Church row: the Church row, the members and
     // the invitations all cascade from it.
     await db.delete(organization).where(eq(organization.id, churchId));

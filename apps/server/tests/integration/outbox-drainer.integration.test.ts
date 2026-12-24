@@ -75,6 +75,7 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
 import { OtelTracing } from '@/shared/infrastructure/services/otel-tracing';
 import {
   seedTwoChurchIdentityFixture,
@@ -1341,12 +1342,14 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
     emailSender: CaptureEmailSender;
     config?: AppConfig;
     inboxRepository?: NotificationRepository;
+    report?: ErrorReporter['report'];
   }
 
   function drainerFor({
     emailSender,
     config = appConfig,
     inboxRepository,
+    report = () => undefined,
   }: DrainerForInput): OutboxDrainer {
     return new OutboxDrainer({
       outboxRepository,
@@ -1355,7 +1358,7 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
       notifier: buildNotifier({ emailSender, config, inboxRepository }),
       unitOfWork,
       policy: config.outbox,
-      errorReporter: { report: () => undefined },
+      errorReporter: { report },
       tracing: new OtelTracing(),
     });
   }
@@ -1396,6 +1399,65 @@ describe('Ministry Invitation Notification through email and inbox (ticket #621,
       return super.create(input);
     }
   }
+
+  /** Inbox repository whose message for `recipientId` is deleted just before the write. */
+  class DeletedMessageInboxRepository extends DrizzleNotificationRepository {
+    recipientId?: string;
+
+    override async create(input: CreateNotificationInput) {
+      if (input.recipientId === this.recipientId) {
+        await testDb
+          .delete(outboxMessage)
+          .where(eq(outboxMessage.id, input.sourceOutboxId));
+      }
+      return super.create(input);
+    }
+  }
+
+  it('stores no inbox row for a message deleted while it was being sent, reports nothing and sends the next one', async () => {
+    const ministryInvitationId = await inviteMember();
+    await testDb.delete(outboxMessage);
+    const admin = UserId.from(fixture.adminA);
+    await unitOfWork.run((tx) =>
+      notifications.enqueue({
+        tx,
+        kind: 'ministry_invitation',
+        to: [member(), admin].map((userId) => ({
+          userId,
+          churchId: churchId(),
+        })),
+        data: { ministryInvitationId },
+      }),
+    );
+    // The last allowed attempt: a failure here is final, and reported.
+    await testDb.update(outboxMessage).set({ attempts: maxAttempts - 1 });
+    const inboxRepository = new DeletedMessageInboxRepository({
+      db: testDb,
+      inboxKinds,
+    });
+    inboxRepository.recipientId = member();
+    const report = vi.fn();
+    const drainer = drainerFor({
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
+      inboxRepository,
+      report,
+    });
+
+    const result = await drainer.drainOnce({ limit: 10 });
+
+    expect(result).toEqual({ claimed: 2, sent: 1, failed: 1 });
+    expect(await inboxRows()).toEqual([]);
+    expect(await testDb.select().from(notification)).toMatchObject([
+      { userId: admin },
+    ]);
+    expect(await outboxRows()).toMatchObject([
+      { status: 'sent', payload: { to: { userId: admin } } },
+    ]);
+    expect(report).not.toHaveBeenCalled();
+  });
 
   it('delivers one email and one inbox row from the committed mint, in the recipient locale', async () => {
     const ministryInvitationId = await inviteMember();

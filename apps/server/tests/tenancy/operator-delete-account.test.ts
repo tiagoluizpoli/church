@@ -123,6 +123,13 @@ function serverDeletion(objectStorage: InMemoryObjectStorage) {
   }).operatorAccountDeletion;
 }
 
+interface ProfileInput {
+  userId: string;
+  churchId: string;
+  /** The month of 2026 the profile was left in. */
+  month: string;
+}
+
 interface RunInput {
   argv: string[];
   storage?: InMemoryObjectStorage;
@@ -664,7 +671,11 @@ describe('operator delete-account', () => {
         .where(eq(volunteer.userId, PEDRO))
         .orderBy(asc(volunteer.leftAt)),
     ).toEqual([
-      { id: pedroFirst.id, churchId: CHURCH_B, successorVolunteerId: null },
+      {
+        id: pedroFirst.id,
+        churchId: CHURCH_B,
+        successorVolunteerId: pedroBack.id,
+      },
       { id: pedroBack.id, churchId: CHURCH_B, successorVolunteerId: null },
     ]);
     // Past service at Beta stays: João's and Pedro's with them, Marta's without her.
@@ -684,6 +695,60 @@ describe('operator delete-account', () => {
       { volunteerId: kept[1] },
       { volunteerId: null },
     ]);
+  });
+
+  it('follows a chain through several profiles of the deleted Church, to the next one outside it', async () => {
+    const profileOf = async ({ userId, churchId, month }: ProfileInput) => {
+      const { id } = await buildVolunteer({
+        db,
+        churchId,
+        userId,
+        leftAt: parseInstant({ value: `2026-${month}-01T12:00:00Z` }),
+      });
+      return id;
+    };
+    const [joaoFirst, joaoAtAlfa, joaoAtAlfaAgain, joaoBack] = [
+      await profileOf({ userId: JOAO, churchId: CHURCH_B, month: '01' }),
+      await profileOf({ userId: JOAO, churchId: CHURCH_A, month: '02' }),
+      await profileOf({ userId: JOAO, churchId: CHURCH_A, month: '03' }),
+      await profileOf({ userId: JOAO, churchId: CHURCH_B, month: '04' }),
+    ];
+    // Otília went to Alfa and left it without another profile.
+    const otiliaFirst = await profileOf({
+      userId: OTILIA,
+      churchId: CHURCH_B,
+      month: '01',
+    });
+    const otiliaAtAlfa = await profileOf({
+      userId: OTILIA,
+      churchId: CHURCH_A,
+      month: '02',
+    });
+    const chain: [string, string][] = [
+      [joaoFirst, joaoAtAlfa],
+      [joaoAtAlfa, joaoAtAlfaAgain],
+      [joaoAtAlfaAgain, joaoBack],
+      [otiliaFirst, otiliaAtAlfa],
+    ];
+    for (const [from, to] of chain) {
+      await db
+        .update(volunteer)
+        .set({ successorVolunteerId: to })
+        .where(eq(volunteer.id, from));
+    }
+
+    await run({ argv: ['--user-id', MARTA, ...CONFIRM_MARTA] });
+
+    await expectAlfaGoneOnceProviderCleaned();
+    const successorOf = async (id: string) => {
+      const [row] = await db
+        .select({ successorVolunteerId: volunteer.successorVolunteerId })
+        .from(volunteer)
+        .where(eq(volunteer.id, id));
+      return row?.successorVolunteerId;
+    };
+    expect(await successorOf(joaoFirst)).toBe(joaoBack);
+    expect(await successorOf(otiliaFirst)).toBeNull();
   });
 
   it('reports logo files a failed removal left, and the deletion stands', async () => {

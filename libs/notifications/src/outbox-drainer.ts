@@ -342,8 +342,7 @@ export class OutboxDrainer<
     for (const sink of retryable) channelOutcomes[sink] = 'failed';
 
     if (Object.values(channelOutcomes).includes('failed')) {
-      this.reportFailure({ message });
-      await this.unitOfWork.run((tx) =>
+      const isSettled = await this.unitOfWork.run((tx) =>
         this.outboxRepository.markFailed({
           id: message.id,
           claimToken: message.claimToken,
@@ -357,6 +356,7 @@ export class OutboxDrainer<
           tx,
         }),
       );
+      if (isSettled) this.reportFailure({ message });
       return 'failed';
     }
     await this.unitOfWork.run((tx) =>
@@ -559,6 +559,7 @@ export class OutboxDrainer<
   /**
    * A message that will never be delivered: the maintainer must notice.
    * Terminal failures only; a retry is expected noise, a dead letter is not.
+   * Nor is a row this claim lost: deleted on purpose, or handed back to be sent.
    */
   private reportFailure({
     message,
@@ -582,8 +583,7 @@ export class OutboxDrainer<
     reason,
     attempts = message.attempts,
   }: FailTerminallyInput<Message<TRecipient, TEmail>>): Promise<void> {
-    this.reportFailure({ message });
-    await this.unitOfWork.run((tx) =>
+    const isSettled = await this.unitOfWork.run((tx) =>
       this.outboxRepository.markFailed({
         id: message.id,
         claimToken: message.claimToken,
@@ -593,6 +593,7 @@ export class OutboxDrainer<
         tx,
       }),
     );
+    if (isSettled) this.reportFailure({ message });
   }
 }
 

@@ -59,6 +59,7 @@ import {
 import { loadDevelopmentInbox } from './development-inbox';
 import { loadDevelopmentInvitations } from './development-invitations';
 import { loadDevelopmentSwapBoard } from './development-swap-board';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 
 export interface CreateDevelopmentRecipeInput {
   /** The day date-sensitive data is derived from; fixed for reproduction. */
@@ -532,6 +533,23 @@ function firstLeader({ ministry }: MinistryLeaderInput): Person {
   return leader;
 }
 
+interface FirstLeaderUserIdInput extends MinistryLeaderInput {
+  userIdByEmail: Map<string, string>;
+}
+
+function firstLeaderUserId({
+  ministry,
+  userIdByEmail,
+}: FirstLeaderUserIdInput): UserId {
+  const { email } = firstLeader({ ministry });
+  const id = requireId({
+    ids: userIdByEmail,
+    key: email,
+    description: `User ${email}`,
+  });
+  return UserId.from(id);
+}
+
 interface NoonBeforeAnchorInput {
   anchor: CalendarDay;
   timeZone: string;
@@ -631,6 +649,12 @@ async function loadMemberInbox({
           ministryAccessLevel: 'volunteer',
           roleNames: [...roleNames],
         },
+      },
+      named: {
+        actor: firstLeaderUserId({
+          ministry: ministryBlueprint,
+          userIdByEmail,
+        }),
       },
       createdAt: addedAt,
       readAt:
@@ -774,6 +798,9 @@ async function loadMinistryStates({
         actorName: firstLeader({ ministry: removal.ministry }).name,
         message: removal.message,
       },
+    },
+    named: {
+      actor: firstLeaderUserId({ ministry: removal.ministry, userIdByEmail }),
     },
     createdAt: removedAt,
   });

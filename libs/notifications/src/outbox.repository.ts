@@ -230,7 +230,8 @@ export interface OutboxRepository<
   /** False, and nothing written, once this claim no longer holds the row. */
   markSent(input: MarkOutboxMessageSentInput<TTx>): Promise<boolean>;
 
-  markFailed(input: MarkOutboxMessageFailedInput<TTx>): Promise<void>;
+  /** False, and nothing written, once this claim no longer holds the row. */
+  markFailed(input: MarkOutboxMessageFailedInput<TTx>): Promise<boolean>;
 
   /** Persists the prepared email, key and first-attempt Instant — committed
    * before the provider is called, so a retry resends exactly this. Returns

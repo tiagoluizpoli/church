@@ -1,13 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { notification } from '@church/db';
 import { type Instant, toDate } from '@lunalabs/time';
-import { notificationMinistryIds } from '../../src/main/di/notification-kinds';
+import {
+  notificationMinistryIds,
+  notificationNamedFields,
+} from '../../src/main/di/notification-kinds';
 import type { SeedWriter } from '../recipe';
 import {
   requireInsertedRow,
   requireInsertedRows,
 } from './require-inserted-row';
 import type { NotificationPayload } from '@/modules/core/domain/notification-kinds';
+import { resolveNamedPeople } from '@/modules/core/domain/services/notifications/named-people';
+import type { NamedRoles } from '@/modules/core/domain/services/notifications/named-people.types';
 
 export type SeededNotification = typeof notification.$inferSelect;
 
@@ -18,6 +23,8 @@ export interface BuildNotificationInput {
   /** Explicit, so a graph never depends on the wall clock at load time. */
   createdAt: Instant;
   payload: NotificationPayload;
+  /** Who plays each part its kind declares, as the product's `enqueue` takes it. */
+  named?: NamedRoles;
   id?: string;
   /** Defaults to a fresh id; pass one to model a replay of the same outbox row. */
   sourceOutboxId?: string;
@@ -27,8 +34,8 @@ export interface BuildNotificationInput {
 
 /**
  * Direct state by purpose (ADR 0006): a member's inbox Notification as the
- * inbox sink leaves it, naming the Ministries its data names; unread unless
- * `readAt` is given.
+ * inbox sink leaves it, naming the Ministries its data names and the people in
+ * `named`; unread unless `readAt` is given.
  */
 export async function buildNotification({
   db,
@@ -66,6 +73,11 @@ export async function buildNotifications({
           kind: seed.payload.kind,
           data: seed.payload.data,
           ministryIds: notificationMinistryIds({ payload: seed.payload }),
+          namedPeople: resolveNamedPeople({
+            declared: notificationNamedFields,
+            kind: seed.payload.kind,
+            named: seed.named,
+          }),
           sourceOutboxId: seed.sourceOutboxId ?? randomUUID(),
           createdAt: toDate({ instant: seed.createdAt }),
           readAt:

@@ -85,6 +85,7 @@ describe('volunteer-dashboard E2E journey recipe', () => {
       kind: 'ministry_invitation',
       readAt: null,
       data: { ministryName: journey.notification.ministryName },
+      namedPeople: [{ names: ['inviterName'] }],
     });
   });
 

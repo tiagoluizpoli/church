@@ -22,7 +22,9 @@ import {
   buildOperatorBilling,
   buildOperatorBillingStatus,
   buildOperatorCourtesy,
+  buildOperatorInvoices,
 } from './operator-billing';
+import { operatorInvoices } from './operator-invoices';
 import { operatorWaive } from './operator-waive';
 import {
   type ProvisionChurchResult,
@@ -37,6 +39,7 @@ import {
   buildAsaasClient,
   buildFakeInvoiceProvider,
   buildFakePaymentProvider,
+  buildInvoiceProvider,
   selectBillingProvider,
 } from '@/main/di/billing-provider';
 import type { BillingProviderSetting } from '@/main/di/billing-provider.types';
@@ -48,6 +51,7 @@ import type { IBillingStatusReader } from '@/modules/billing/domain/contracts/ap
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
 import type { FakeInvoiceProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-invoice-provider';
 import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
+import type { PaymentProviderName } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
 import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
@@ -77,6 +81,8 @@ const USAGE = [
   '  operator grant-courtesy --environment <env> --church <slug> [--until <YYYY-MM-DD>] --reason <why> [--confirm]',
   '  operator end-courtesy --environment <env> --church <slug> [--on <YYYY-MM-DD>] --reason <why> [--confirm]',
   '  operator waive --environment <env> --church <slug> --month <yyyy-MM> --reason <why> [--confirm]',
+  '  operator issue-invoice --environment <env> (--church <slug> --month <yyyy-MM> | --bill <Bill ID> | --all-refused) --reason <why> [--confirm]',
+  '  operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> | --bill <Bill ID>) --reason <why> [--confirm]',
   '  operator billing-status --environment <env>',
   '  operator delete-account --environment <env> (--email <email> | --user-id <id>) [--confirm <User ID>] [--delete-churches <id>[,<id>]]',
   '',
@@ -100,6 +106,8 @@ export interface RunOperatorCommandInput {
   paymentProvider?: OperatorPaymentProvider;
   /** Set only when BILLING_PROVIDER=asaas; unset refuses register-payment-webhook. */
   asaas?: OperatorAsaas;
+  /** The configured invoice provider's name; null or unset: this environment has none. */
+  invoiceProvider?: PaymentProviderName | null;
   /** Built only for `waive`, with the configured provider. */
   waiver?: IBillWaiver;
   /** delete-account: the server's own Account deletion. Absent, that command refuses. */
@@ -218,9 +226,10 @@ export async function runOperatorCommand({
   connected,
   billing,
   courtesy = buildOperatorCourtesy({ db }),
-  billingStatus = buildOperatorBillingStatus({ db }),
   paymentProvider,
   asaas,
+  invoiceProvider = null,
+  billingStatus = buildOperatorBillingStatus({ db, invoiceProvider }),
   waiver,
   accountDeletion,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
@@ -450,6 +459,42 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'issue-invoice' || command === 'cancel-invoice') {
+    const issues = command === 'issue-invoice';
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'church', 'month', 'bill', 'reason'],
+      switches: issues ? ['confirm', 'all-refused'] : ['confirm'],
+    });
+    const [requested] = requireFlags({ flags, names: ['environment'] }) as [
+      string,
+    ];
+    const allRefused = rest.includes('--all-refused');
+    const byChurch = flags.has('church') || flags.has('month');
+    const named = [byChurch, flags.has('bill'), allRefused];
+    if (named.filter(Boolean).length !== 1) {
+      const ways = issues
+        ? '--church with --month, --bill, or --all-refused'
+        : '--church with --month, or --bill';
+      throw new Error(`Name one: ${ways}.\n${USAGE}`);
+    }
+    if (byChurch) requireFlags({ flags, names: ['church', 'month'] });
+    const reason = reasonOf({ flags });
+    assertTarget({ requested, connected });
+    const operator = await ensurePlatformOperatorExisting({ db });
+    await operatorInvoices({
+      invoices: buildOperatorInvoices({ db, invoiceProvider }),
+      command,
+      church: flags.get('church'),
+      month: flags.get('month'),
+      bill: flags.get('bill'),
+      operatorId: operator.id,
+      reason,
+      confirm: rest.includes('--confirm'),
+    });
+    return undefined;
+  }
+
   if (command === 'delete-account') {
     const [requested] = requireFlags({ flags, names: ['environment'] });
     assertTarget({ requested: requested as string, connected });
@@ -554,10 +599,9 @@ if (import.meta.main) {
       objectStorage,
     }),
   });
-  // Only the simulate commands need it: the other commands run whatever it is set to.
-  let paymentProvider: OperatorPaymentProvider | undefined;
-  if (argv[0] === 'simulate-payment' || argv[0] === 'simulate-invoice') {
-    const { provider } = selectBillingProvider({
+  // Called only by the commands that need it, since a bad setting throws.
+  const billingChoice = () =>
+    selectBillingProvider({
       setting: env.BILLING_PROVIDER,
       environment: env.CHURCH_ENVIRONMENT,
       asaas: {
@@ -565,6 +609,10 @@ if (import.meta.main) {
         webhookToken: env.ASAAS_WEBHOOK_TOKEN,
       },
     });
+  // Only the simulate commands need it: the other commands run whatever it is set to.
+  let paymentProvider: OperatorPaymentProvider | undefined;
+  if (argv[0] === 'simulate-payment' || argv[0] === 'simulate-invoice') {
+    const { provider } = billingChoice();
     if (provider === 'fake') {
       const fake = buildFakePaymentProvider({ database: db });
       const recorder = new PaymentHintRecorder({
@@ -579,14 +627,7 @@ if (import.meta.main) {
   }
   let asaas: OperatorAsaas | undefined;
   if (argv[0] === 'register-payment-webhook') {
-    const choice = selectBillingProvider({
-      setting: env.BILLING_PROVIDER,
-      environment: env.CHURCH_ENVIRONMENT,
-      asaas: {
-        apiKey: env.ASAAS_API_KEY,
-        webhookToken: env.ASAAS_WEBHOOK_TOKEN,
-      },
-    });
+    const choice = billingChoice();
     asaas =
       choice.provider === 'asaas'
         ? {
@@ -595,6 +636,15 @@ if (import.meta.main) {
           }
         : undefined;
   }
+  const readsInvoices = [
+    'issue-invoice',
+    'cancel-invoice',
+    'billing-status',
+  ].includes(argv[0] ?? '');
+  const invoiceProvider = readsInvoices
+    ? (buildInvoiceProvider({ choice: billingChoice(), database: db })
+        ?.provider ?? null)
+    : null;
   // Only waive and delete-account need the server's wiring, built as the
   // server builds it; no other command depends on it. A payment the Waiver
   // applies may report an anomaly, so its reports are sent.
@@ -633,6 +683,7 @@ if (import.meta.main) {
         },
         paymentProvider,
         asaas,
+        invoiceProvider,
         waiver: root?.billWaiver,
       }),
     )

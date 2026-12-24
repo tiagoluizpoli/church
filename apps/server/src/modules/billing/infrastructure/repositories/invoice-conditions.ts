@@ -10,6 +10,14 @@ import type { BillQualifiesForInvoiceInput } from './invoice-conditions.types';
  */
 export const BILL_INVOICE_FIRST: SQL = sql`${inArray(serviceInvoice.state, ['waiting', 'sent', 'authorised'])} desc, ${serviceInvoice.createdAt} desc, ${serviceInvoice.id} desc`;
 
+/** The row that is the Bill's invoice, for a query that reads `bill`. */
+export const BILL_INVOICE_ID: SQL = sql`(
+  select ${serviceInvoice.id} from ${serviceInvoice}
+  where ${serviceInvoice.billId} = ${bill.id}
+  order by ${BILL_INVOICE_FIRST}
+  limit 1
+)`;
+
 /**
  * `qualifiesForInvoice` in SQL, for a query over `bill`: one table of cases
  * tests both. Always true or false, never NULL.

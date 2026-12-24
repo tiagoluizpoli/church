@@ -1,9 +1,10 @@
-import { bill, billLine, serviceInvoice } from '@church/db';
+import { bill, billLine, organization, serviceInvoice } from '@church/db';
 import { fromDate, fromDateColumn, type Instant, toDate } from '@lunalabs/time';
 import {
   and,
   asc,
   eq,
+  gt,
   gte,
   inArray,
   isNotNull,
@@ -18,6 +19,7 @@ import {
 import type { InvoicePayer } from '../../domain/contracts/infrastructure/invoice-provider';
 import type {
   AddJobInvoiceInput,
+  AddOperatorInvoiceInput,
   ClaimInvoiceInput,
   FindInvoicesInput,
   InvoiceBill,
@@ -29,6 +31,8 @@ import type {
   ListLiveInvoicesInput,
   ListOpenInvoicesInput,
   MarkUnpaidReportedInput,
+  OperatorInvoiceBill,
+  RequestCancellationInput,
   SaveInvoiceStateInput,
   ServiceInvoiceRepository,
   StoredServiceInvoice,
@@ -42,6 +46,7 @@ import type {
 } from './drizzle-service-invoice.repository.types';
 import {
   BILL_INVOICE_FIRST,
+  BILL_INVOICE_ID,
   billQualifiesForInvoice,
 } from './invoice-conditions';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -52,14 +57,6 @@ import {
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const NAMED = { id: serviceInvoice.id, billId: serviceInvoice.billId };
-
-/** The row that is the Bill's invoice, for a query that reads `bill`. */
-const BILL_INVOICE_ID = sql`(
-  select ${serviceInvoice.id} from ${serviceInvoice}
-  where ${serviceInvoice.billId} = ${bill.id}
-  order by ${BILL_INVOICE_FIRST}
-  limit 1
-)`;
 
 function instantOf({ date }: OptionalDateInput): Instant | null {
   return date && fromDate({ date });
@@ -199,6 +196,105 @@ export class DrizzleServiceInvoiceRepository
       createdAt: toDate({ instant: createdAt }),
     });
     return true;
+  }
+
+  async addForOperator({
+    billId,
+    provider,
+    createdAt,
+    tx,
+  }: AddOperatorInvoiceInput): Promise<string> {
+    const [added] = await getClient({ db: this.db, tx })
+      .insert(serviceInvoice)
+      .values({
+        billId,
+        provider,
+        state: 'waiting',
+        origin: 'operator',
+        createdAt: toDate({ instant: createdAt }),
+      })
+      .returning({ id: serviceInvoice.id });
+    if (!added) throw new Error(`No invoice row was added for Bill ${billId}.`);
+    return added.id;
+  }
+
+  async requestCancellation({
+    id,
+    at,
+    tx,
+  }: RequestCancellationInput): Promise<void> {
+    const requested = await getClient({ db: this.db, tx })
+      .update(serviceInvoice)
+      .set({ cancelRequestedAt: toDate({ instant: at }) })
+      .where(
+        and(
+          eq(serviceInvoice.id, id),
+          eq(serviceInvoice.state, 'authorised'),
+          isNull(serviceInvoice.cancelRequestedAt),
+          isNull(serviceInvoice.cancelDeniedAt),
+        ),
+      )
+      .returning({ id: serviceInvoice.id });
+    // Throws, so no Operator Action says what didn't happen.
+    if (requested.length === 0) {
+      throw new Error(`Invoice ${id} changed meanwhile. Run it again.`);
+    }
+  }
+
+  async findBillInvoice({
+    billId,
+    tx,
+  }: InvoiceBillInput): Promise<StoredServiceInvoice | null> {
+    // list-order: the Bill's invoice alone; the order ends in the row's id
+    const [row] = await getClient({ db: this.db, tx })
+      .select()
+      .from(serviceInvoice)
+      .where(eq(serviceInvoice.billId, billId))
+      .orderBy(BILL_INVOICE_FIRST)
+      .limit(1);
+    return row ? storedInvoiceOf({ row }) : null;
+  }
+
+  async findBillForOperator({
+    billId,
+    tx,
+  }: InvoiceBillInput): Promise<OperatorInvoiceBill | null> {
+    // list-order: a lookup by primary key
+    const [row] = await getClient({ db: this.db, tx })
+      .select({
+        billId: bill.id,
+        month: bill.month,
+        status: bill.status,
+        forgivenReason: bill.forgivenReason,
+        totalCentavos: bill.totalCentavos,
+        // All of the snapshot is there, or none of it (its check).
+        hasPayer: sql<boolean>`${bill.payerLegalName} is not null`,
+        church: {
+          id: organization.id,
+          name: organization.name,
+          slug: organization.slug,
+        },
+      })
+      .from(bill)
+      .leftJoin(organization, eq(organization.id, bill.churchId))
+      .where(eq(bill.id, billId));
+    return row ? { ...row, month: fromDateColumn({ date: row.month }) } : null;
+  }
+
+  async listRefusedBills(): Promise<string[]> {
+    const rows = await this.db
+      .select({ billId: bill.id })
+      .from(bill)
+      .innerJoin(serviceInvoice, eq(serviceInvoice.id, BILL_INVOICE_ID))
+      .where(
+        and(
+          eq(serviceInvoice.state, 'refused'),
+          eq(bill.status, 'paid'),
+          gt(bill.totalCentavos, 0),
+        ),
+      )
+      .orderBy(asc(bill.month), asc(bill.id));
+    return rows.map(({ billId }) => billId);
   }
 
   async listWaiting({

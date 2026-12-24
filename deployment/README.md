@@ -208,15 +208,18 @@ docker compose exec server bun run operator provision-church --environment stagi
   environment, is refused before a write.
 - `setup-identity` is idempotent. It creates the Platform Operator User with
   no credentials, password or Church Membership. `provision-church`,
-  `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy` and `waive`
-  refuse until it has run.
+  `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy`, `waive`,
+  `issue-invoice` and `cancel-invoice` refuse until it has run.
 - `--reason` is required on every changing command (`provision-church`,
-  `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy`, `waive`):
-  at most 500 characters, kept for good in the
+  `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy`, `waive`,
+  `issue-invoice`, `cancel-invoice`): at most 500 characters, kept for good in the
   Operator Action log with who, when and what. Never write a name, CPF, CNPJ
   or contact in it ([runbook](../docs/operations/billing-operator.md)).
 - `operator billing-status --environment <env>` prints one row per Church and
   writes nothing ([runbook](../docs/operations/billing-operator.md#billing-status)).
+- `operator issue-invoice` and `operator cancel-invoice` ask for a Bill's
+  Service Invoice or its cancellation; their flags are in the
+  [runbook](../docs/operations/billing-operator.md#the-two-commands).
 - `provision-church` reuses Church provisioning: one Church and one pending
   ChurchAdmin invitation. Nobody is created with a password; the invited admin
   redeems the printed `/invitations/church/<id>` link through normal

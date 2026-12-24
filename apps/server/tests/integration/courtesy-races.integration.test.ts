@@ -1,4 +1,6 @@
+import { memberCount, moduleTrial } from '@church/db';
 import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
+import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -7,9 +9,12 @@ import {
   describe,
   expect,
   it,
+  vi,
 } from 'vitest';
 import type { ListCourtesyEndingsDueInput } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
+import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
+import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import {
   testDb as db,
   truncateAll,
@@ -48,7 +53,7 @@ import {
 const day = (value: string) => parseCalendarDay({ value });
 const CHURCH = 'c0033333-3333-4333-8333-333333333333';
 const SLUG = 'cortesia-corrida';
-const { grant } = courtesyCommands(SLUG);
+const { grant, end } = courtesyCommands(SLUG);
 const at = (wallClock: string) =>
   setTestClock({ instant: saoPaulo(wallClock) });
 const LOCK_QUERY = 'from "church"%for no key update';
@@ -67,10 +72,16 @@ class EndMovesAfterTheList extends DrizzleCourtesyRepository {
 }
 
 const movingRepository = new EndMovesAfterTheList({ db });
+const moduleTrialRepository = new DrizzleModuleTrialRepository({ db });
+const memberCountRepository = new DrizzleMemberCountRepository({ db });
 let server: UserHeaderApp;
 
 beforeAll(async () => {
-  server = await startUserHeaderApp({ courtesyRepository: movingRepository });
+  server = await startUserHeaderApp({
+    courtesyRepository: movingRepository,
+    moduleTrialRepository,
+    memberCountRepository,
+  });
 });
 
 afterAll(async () => {
@@ -106,6 +117,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  vi.restoreAllMocks();
   resetClock();
 });
 
@@ -215,5 +227,97 @@ describe('an end that moves while the ending notice is sent', () => {
         data: expect.objectContaining({ until: '2027-08-31' }),
       }),
     ]);
+  });
+});
+
+describe('a Courtesy granted while a notice job runs', () => {
+  it('sends no Trial notice and marks none, so the next one due still goes', async () => {
+    // Trial to 02/06: costs money from 03/06, first charged on July's Bill.
+    await db
+      .update(moduleTrial)
+      .set({
+        lastDay: new Date('2027-06-02'),
+        chargeableFrom: new Date('2027-06-03'),
+      })
+      .where(eq(moduleTrial.churchId, CHURCH));
+    const noticesSent = async () => {
+      const [row] = await db
+        .select({ sent: moduleTrial.noticeDaysSent })
+        .from(moduleTrial)
+        .where(eq(moduleTrial.churchId, CHURCH));
+      return row?.sent;
+    };
+    // Granted a minute into the run, once it read the Trials.
+    const list = moduleTrialRepository.listNoticeStates.bind(
+      moduleTrialRepository,
+    );
+    vi.spyOn(moduleTrialRepository, 'listNoticeStates').mockImplementationOnce(
+      async (input) => {
+        const states = await list(input);
+        at('2027-05-26 09:01');
+        await grant('2027-08-31');
+        return states;
+      },
+    );
+
+    await runTimedWorkAt(server, saoPaulo('2027-05-26 09:00'));
+    expect(await courtesyPeriods()).toHaveLength(1);
+    expect(await queued('trial_ending')).toEqual([]);
+    expect(await noticesSent()).toEqual([]);
+
+    at('2027-05-26 10:00');
+    await end('2027-06-25');
+    await runTimedWorkAt(server, saoPaulo('2027-06-01 09:00'));
+    expect(await queued('trial_ending')).toHaveLength(1);
+    expect(await noticesSent()).toEqual([1]);
+  });
+
+  it('sends no Member Range notice and marks none, so it goes once the ending notice went out', async () => {
+    const noticesSent = async (month: string) => {
+      const [row] = await db
+        .select({ sent: memberCount.rangeNoticesSent })
+        .from(memberCount)
+        .where(
+          and(
+            eq(memberCount.churchId, CHURCH),
+            eq(memberCount.month, new Date(month)),
+          ),
+        );
+      return row?.sent;
+    };
+    // 451 of the 151–500 Range: past 90% of its end.
+    const nearTheEnd = (month: string) =>
+      setHighestCount({ churchId: CHURCH, month: day(month), count: 451 });
+    await nearTheEnd('2027-04-01');
+    // Granted a minute into the run, once it read the Churches.
+    const list = memberCountRepository.listCountStates.bind(
+      memberCountRepository,
+    );
+    vi.spyOn(memberCountRepository, 'listCountStates').mockImplementationOnce(
+      async (input) => {
+        const states = await list(input);
+        at('2027-04-20 09:01');
+        await grant('2027-06-30');
+        return states;
+      },
+    );
+
+    await runTimedWorkAt(server, saoPaulo('2027-04-20 09:00'));
+    expect(await courtesyPeriods()).toHaveLength(1);
+    expect(await queued('member_range_approaching')).toEqual([]);
+    expect(await noticesSent('2027-04-01')).toEqual([]);
+
+    // May in the same Range, far from its end: June crosses nothing.
+    await setHighestCount({
+      churchId: CHURCH,
+      month: day('2027-05-01'),
+      count: 212,
+    });
+    await runTimedWorkAt(server, saoPaulo('2027-05-31 08:00'));
+    expect(await queued('courtesy_ending')).toHaveLength(1);
+    await nearTheEnd('2027-06-01');
+    await runTimedWorkAt(server, saoPaulo('2027-06-01 08:00'));
+    expect(await queued('member_range_approaching')).toHaveLength(1);
+    expect(await noticesSent('2027-06-01')).toEqual(['approaching:2']);
   });
 });

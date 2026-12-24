@@ -16,6 +16,7 @@ import type {
   AnnouncedChurch,
   BillingAudienceRepository,
 } from '../domain/contracts/infrastructure/billing-audience.repository';
+import type { CourtesyRepository } from '../domain/contracts/infrastructure/courtesy.repository';
 import type {
   ModuleTrialRepository,
   TrialNoticeState,
@@ -54,6 +55,7 @@ export class NotifyTrialEndingJob implements TimedJob {
   readonly name = 'billing.notify-trial-ending';
   readonly intervalMs: number;
   private readonly moduleTrialRepository: ModuleTrialRepository;
+  private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly billingAudienceRepository: BillingAudienceRepository;
   private readonly listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
   private readonly priceTableRepository: PriceTableRepository;
@@ -64,6 +66,7 @@ export class NotifyTrialEndingJob implements TimedJob {
 
   constructor({
     moduleTrialRepository,
+    courtesyRepository,
     billingAudienceRepository,
     termsRepository,
     listPrices,
@@ -73,6 +76,7 @@ export class NotifyTrialEndingJob implements TimedJob {
     policy,
   }: NotifyTrialEndingJobDependencies) {
     this.moduleTrialRepository = moduleTrialRepository;
+    this.courtesyRepository = courtesyRepository;
     this.billingAudienceRepository = billingAudienceRepository;
     this.termsRepository = termsRepository;
     this.listPrices = listPrices;
@@ -109,13 +113,6 @@ export class NotifyTrialEndingJob implements TimedJob {
           sent: trial.noticeDaysSent,
         });
         if (daysBefore === null) continue;
-        // No notice, and no mark, while its first Bill's month gets no Bill (spec #1554, section 6).
-        const freeMonth = !getsBill({
-          periods: trial.courtesyPeriods,
-          month: firstBillOnOf({ chargeableFrom: trial.chargeableFrom }),
-          timeZone: trial.timeZone,
-        });
-        if (freeMonth) continue;
         try {
           await this.sendNotice({ trial, daysBefore });
         } catch (error) {
@@ -204,7 +201,15 @@ export class NotifyTrialEndingJob implements TimedJob {
    */
   private sendNotice({ trial, daysBefore }: SendTrialNoticeInput) {
     const { churchId, module, lastDay, chargeableFrom, timeZone } = trial;
+    const firstBillOn = firstBillOnOf({ chargeableFrom });
     return this.unitOfWork.run(async (tx) => {
+      // No notice, and no mark, while its first Bill's month gets no Bill
+      // (spec #1554, section 6). Read here: the batch may predate a Courtesy.
+      const { periods } = await this.courtesyRepository.findFacts({
+        churchId,
+        tx,
+      });
+      if (!getsBill({ periods, month: firstBillOn, timeZone })) return;
       const isRecorded = await this.moduleTrialRepository.markNoticeSent({
         churchId,
         module,
@@ -218,7 +223,6 @@ export class NotifyTrialEndingJob implements TimedJob {
         at: now(),
         tx,
       });
-      const firstBillOn = firstBillOnOf({ chargeableFrom });
       const priceReais = await this.priceTableRepository.findPriceInEffect({
         module,
         memberRange: memberRangeOf({ count: memberCount }).position,

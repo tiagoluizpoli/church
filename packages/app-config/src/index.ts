@@ -161,6 +161,13 @@ export const appConfigSchema = z.object({
     cleanProviderIntervalMs: positiveInt,
     /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
     notifyBillsIssuedIntervalMs: positiveInt,
+    /**
+     * How long a run of `billing.create-charges`, `billing.process-payment-events`
+     * or `billing.notify-bills-issued` starts new provider work; the rest is the
+     * next run's. Well below `timedWork.runLimitMs`: the last row may still take
+     * several calls.
+     */
+    providerRunLimitMs: positiveInt,
     /** How often the `billing.apply-grace` timed job sends the Grace Period notices. */
     applyGraceIntervalMs: positiveInt,
     /** Hours after issue with no charge before "Bill issued" goes without the link. */
@@ -344,6 +351,7 @@ export const appConfig = appConfigSchema.parse({
     reconcileReversalDays: 180,
     cleanProviderIntervalMs: MINUTE_MS,
     notifyBillsIssuedIntervalMs: MINUTE_MS,
+    providerRunLimitMs: 2 * MINUTE_MS,
     applyGraceIntervalMs: MINUTE_MS,
     billIssuedFallbackHours: 6,
     pixAutomaticEnabled: false,

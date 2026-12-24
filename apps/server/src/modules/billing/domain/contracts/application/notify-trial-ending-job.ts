@@ -5,6 +5,7 @@ import type {
   AnnouncedChurch,
   BillingAudienceRepository,
 } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
+import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type {
   ModuleTrialRepository,
   TrialNoticeState,
@@ -20,6 +21,7 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 
 export interface NotifyTrialEndingJobDependencies {
   moduleTrialRepository: ModuleTrialRepository;
+  courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   billingAudienceRepository: BillingAudienceRepository;
   /** The Terms versions, for the effective-day notice to the Owner. */
   termsRepository: TermsRepository;

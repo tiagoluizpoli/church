@@ -13,7 +13,10 @@ export interface NotifyBillsIssuedJobDependencies {
   billNoticeRepository: Pick<BillNoticeRepository, 'listBillsToTell'>;
   moneyNotices: Pick<IBillMoneyNotices, 'tellBillIssued' | 'emailBillIssued'>;
   unitOfWork: UnitOfWork;
-  policy: Pick<AppConfig['billing'], 'notifyBillsIssuedIntervalMs'>;
+  policy: Pick<
+    AppConfig['billing'],
+    'notifyBillsIssuedIntervalMs' | 'providerRunLimitMs'
+  >;
   /** The line for each Bill that fails. */
   logError: LogError;
 }

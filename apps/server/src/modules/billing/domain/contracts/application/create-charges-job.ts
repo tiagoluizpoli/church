@@ -8,7 +8,10 @@ export interface CreateChargesJobDependencies {
   paymentProvider: Pick<PaymentProvider, 'minimumChargeCents'>;
   chargeRepository: Pick<ChargeRepository, 'listChargeableBills'>;
   billCharger: IBillCharger;
-  policy: Pick<AppConfig['billing'], 'createChargesIntervalMs'>;
+  policy: Pick<
+    AppConfig['billing'],
+    'createChargesIntervalMs' | 'providerRunLimitMs'
+  >;
   /** One line for each Bill that fails, never the payer or the provider's message. */
   logError: LogError;
 }

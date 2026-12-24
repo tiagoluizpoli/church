@@ -10,7 +10,7 @@ import type {
   BillingOverview,
   BillingReaderDependencies,
   BillsPage,
-  ChurchBillView,
+  ChurchBillViews,
   ChurchToday,
   IBillingReader,
   IsLateInput,
@@ -78,6 +78,7 @@ export class BillingReader implements IBillingReader {
     'findLatestAuthorization'
   >;
   private readonly platformSettingsRepository: BillingReaderDependencies['platformSettingsRepository'];
+  private readonly billInvoiceReader: BillingReaderDependencies['billInvoiceReader'];
   private readonly provider: PaymentProviderName | null;
   private readonly approachingRatio: number;
   private readonly pixAutomaticEnabled: boolean;
@@ -89,6 +90,7 @@ export class BillingReader implements IBillingReader {
     churchModuleRepository,
     pixAutomaticRepository,
     platformSettingsRepository,
+    billInvoiceReader,
     provider,
     policy,
   }: BillingReaderDependencies) {
@@ -98,6 +100,7 @@ export class BillingReader implements IBillingReader {
     this.churchModuleRepository = churchModuleRepository;
     this.pixAutomaticRepository = pixAutomaticRepository;
     this.platformSettingsRepository = platformSettingsRepository;
+    this.billInvoiceReader = billInvoiceReader;
     this.provider = provider;
     this.approachingRatio = policy.rangeApproachingRatio;
     this.pixAutomaticEnabled = policy.pixAutomaticEnabled;
@@ -110,11 +113,13 @@ export class BillingReader implements IBillingReader {
       churchId,
       month,
     });
-    const [currentBill = null] = await this.viewsOf({
+    const { bills, showsServiceInvoices } = await this.viewsOf({
+      churchId,
       summaries: summary ? [summary] : [],
       today: day,
       timeZone,
     });
+    const [currentBill = null] = bills;
     const pixAutomatic = await this.pixAutomaticOf({ churchId });
     const at = now();
     const courtesy = courtesyInForceAt({ periods, at, timeZone });
@@ -131,6 +136,7 @@ export class BillingReader implements IBillingReader {
         until: courtesy.until,
         endingNoticeSent: courtesy.endingNoticeSentAt !== null,
       },
+      showsServiceInvoices,
     };
   }
 
@@ -153,26 +159,28 @@ export class BillingReader implements IBillingReader {
       limit: limit + 1,
     });
     const page = found.slice(0, limit);
-    const bills = await this.viewsOf({
+    const views = await this.viewsOf({
+      churchId,
       summaries: page,
       today: day,
       timeZone,
     });
     const last = page.at(-1);
     return found.length > limit && last
-      ? { bills, nextCursor: last.month }
-      : { bills };
+      ? { ...views, nextCursor: last.month }
+      : views;
   }
 
   /**
-   * Each Bill with its standing and Pagar agora, as both reads show it. With
-   * billing off none is late and none can be paid (#1912).
+   * Each Bill with its standing, Pagar agora and Service Invoice, as both
+   * reads show it. With billing off none is late and none can be paid (#1912).
    */
   private async viewsOf({
+    churchId,
     summaries,
     today: day,
     timeZone,
-  }: ViewsOfInput): Promise<ChurchBillView[]> {
+  }: ViewsOfInput): Promise<ChurchBillViews> {
     const isOff = this.provider === null;
     const facts = { today: day, timeZone };
     const late = isOff
@@ -187,7 +195,12 @@ export class BillingReader implements IBillingReader {
           ? await this.platformSettingsRepository.findBillingSwitch({})
           : undefined,
     });
-    return summaries.map((summary) => {
+    const { showsServiceInvoices, byBillId } =
+      await this.billInvoiceReader.read({
+        churchId,
+        billIds: summaries.map(({ id }) => id),
+      });
+    const bills = summaries.map((summary) => {
       const { id, month, issuedAt, dueOn, totalCentavos } = summary;
       const { forgivenReason, lines } = summary;
       const { status, hasPayer, hasPayableCharge } = summary;
@@ -204,8 +217,10 @@ export class BillingReader implements IBillingReader {
         standing: billStandingOf({ status, hasPayer, isOverdue: overdue }),
         canPay:
           !isOff && canPayBill({ status, totalCentavos, hasPayableCharge }),
+        serviceInvoice: byBillId.get(id) ?? null,
       };
     });
+    return { bills, showsServiceInvoices };
   }
 
   /** Null while the setting is off or the deployment has no payment provider. */

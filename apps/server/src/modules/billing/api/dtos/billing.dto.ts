@@ -12,6 +12,9 @@ const memberRangeSchema = z.object({
   upTo: z.number().int().nullable(),
 });
 
+/** False: the page shows nothing about Service Invoices, no column and no text. */
+const showsServiceInvoicesSchema = z.boolean();
+
 export const billSchema = z.object({
   id: z.uuid(),
   /** The month's 1st, in the Church's time zone. */
@@ -29,6 +32,18 @@ export const billSchema = z.object({
   forgivenReason: z.enum(['below_minimum', 'waived']).nullable(),
   /** Pagar agora: unpaid, with a payable charge; never R$ 0 or forgiven. */
   canPay: z.boolean(),
+  /**
+   * Its Service Invoice (nota fiscal): `issuing`, `ready`, `late` (refused, or
+   * not authorised after 24 h) or `cancelled`. Null: it has none and none is
+   * coming.
+   */
+  serviceInvoice: z
+    .object({
+      state: z.enum(['issuing', 'ready', 'late', 'cancelled']),
+      /** Ready, and `getServiceInvoiceDownload` can ask for its PDF. */
+      canDownload: z.boolean(),
+    })
+    .nullable(),
   lines: z.array(
     z.object({
       module: z.string(),
@@ -84,6 +99,7 @@ export const billingResponseSchema = z.object({
       endingNoticeSent: z.boolean(),
     })
     .nullable(),
+  showsServiceInvoices: showsServiceInvoicesSchema,
 });
 
 export const listBillsQuerystringSchema = withDefaultPageLimit({
@@ -98,4 +114,5 @@ export const listBillsQuerystringSchema = withDefaultPageLimit({
 export const billsPageResponseSchema = z.object({
   bills: z.array(billSchema),
   nextCursor: calendarDaySchema.optional(),
+  showsServiceInvoices: showsServiceInvoicesSchema,
 });

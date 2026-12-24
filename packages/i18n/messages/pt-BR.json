@@ -3152,6 +3152,7 @@
   "billing_finance_role_title": "Seu perfil Financeiro",
   "error_bill_price_missing": "Falta um preço para calcular a fatura. Avisamos a equipe; tente de novo mais tarde.",
   "error_bill_not_payable": "Esta fatura não pode ser paga agora: ela já está quitada ou o pagamento ainda está sendo preparado. Tente de novo em alguns minutos.",
+  "error_service_invoice_not_available": "A nota fiscal desta fatura não pode ser baixada agora.",
   "error_bill_overdue": "Há uma fatura atrasada. Quando ela for paga, você pode ligar módulos de novo.",
   "error_module_turn_on_blocked": "Não dá para ligar módulos agora. Fale com o Responsável pela igreja.",
   "billing_profile_dialog_description_unsaved": "Identificam quem paga as faturas.",

@@ -1,4 +1,4 @@
-import { bill } from '@church/db';
+import { bill, fakeProviderInvoice, serviceInvoice } from '@church/db';
 import {
   allowed,
   defineRowGroup,
@@ -29,6 +29,57 @@ async function issueUnchargedBill({ churchId }: BillingTargets): Promise<void> {
       totalCentavos: 9900,
       churchName: 'Igreja Semente',
       status: 'unpaid',
+    })
+    .onConflictDoNothing();
+}
+
+/** A paid Bill of Igreja Semente with an authorised Service Invoice. */
+const INVOICED_BILL_ID = '6f1b6a52-6a3e-4f4e-9b8c-3d2a1e0f1957';
+const INVOICE_ID = '6f1b6a52-6a3e-4f4e-9b8c-3d2a1e0f1958';
+
+async function issueInvoicedBill({ churchId }: BillingTargets): Promise<void> {
+  const issuedAt = new Date('2020-02-01T03:00:00Z');
+  await testDb
+    .insert(bill)
+    .values({
+      id: INVOICED_BILL_ID,
+      churchId,
+      month: new Date('2020-02-01T00:00:00Z'),
+      issuedAt,
+      dueOn: new Date('2020-02-10T00:00:00Z'),
+      memberCount: 40,
+      memberRange: 1,
+      memberRangeFrom: 0,
+      memberRangeUpTo: 100,
+      totalCentavos: 9900,
+      churchName: 'Igreja Semente',
+      status: 'paid',
+      paidOn: new Date('2020-02-05T00:00:00Z'),
+    })
+    .onConflictDoNothing();
+  await testDb
+    .insert(fakeProviderInvoice)
+    .values({
+      id: INVOICE_ID,
+      reference: `church-nfse-${INVOICE_ID}`,
+      customerReference: `church-nfse-payer-${INVOICED_BILL_ID}`,
+      amountCents: 9900,
+      issuedOn: new Date('2020-02-05T00:00:00Z'),
+      state: 'authorised',
+      createdAt: issuedAt,
+    })
+    .onConflictDoNothing();
+  await testDb
+    .insert(serviceInvoice)
+    .values({
+      id: INVOICE_ID,
+      billId: INVOICED_BILL_ID,
+      provider: 'fake',
+      state: 'authorised',
+      origin: 'job',
+      createdAt: issuedAt,
+      sentAt: issuedAt,
+      providerInvoiceId: INVOICE_ID,
     })
     .onConflictDoNothing();
 }
@@ -106,6 +157,19 @@ export const billingRows = defineRowGroup<BillingTargets>({
         // Past the permission: a Bill with no payable charge can't be paid yet.
         churchOwner: denied(409, 'BILL_NOT_PAYABLE'),
         financeOnly: denied(409, 'BILL_NOT_PAYABLE'),
+        // Igreja Colheita's Owner: another Church's Bill isn't found.
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+      },
+    },
+    {
+      method: 'GET',
+      route: '/api/v1/billing/bills/{billId}/service-invoice',
+      operationId: 'getServiceInvoiceDownload',
+      target: 'an authorised Service Invoice of Igreja Semente',
+      arrange: issueInvoicedBill,
+      request: () => ({ params: { billId: INVOICED_BILL_ID } }),
+      expected: {
+        ...BILLS_EXPECTED,
         // Igreja Colheita's Owner: another Church's Bill isn't found.
         secondChurchAdmin: denied(404, 'NOT_FOUND'),
       },

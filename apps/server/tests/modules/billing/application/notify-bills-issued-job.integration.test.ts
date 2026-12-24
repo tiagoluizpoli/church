@@ -1,10 +1,13 @@
 import { appConfig } from '@church/app-config';
 import { bill, billingProfile, charge, outboxMessage } from '@church/db';
 import { m } from '@church/i18n/messages';
+import { EmailSendError } from '@lunalabs/email';
 import { parseCalendarDay } from '@lunalabs/time';
-import { eq } from 'drizzle-orm';
-import { describe, expect, it } from 'vitest';
+import { eq, sql } from 'drizzle-orm';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PaymentInstructions } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
+import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-bill-notice.repository';
+import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
 import { billingCentavos } from '@/modules/billing/infrastructure/services/billing-email-templates';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb as db } from '@/tests/integration/repositories/setup';
@@ -180,7 +183,11 @@ describe('billing.notify-bills-issued', () => {
         })),
         {
           to: TRANSACTIONAL_BILL_ISSUED,
-          data: { ...notice, paymentUrl: fakePageOf(stored?.reference ?? '') },
+          data: {
+            ...notice,
+            paymentUrl: fakePageOf(stored?.reference ?? ''),
+            chargeReference: stored?.reference,
+          },
         },
       ].toSorted((a, b) => a.to.localeCompare(b.to)),
     );
@@ -483,7 +490,7 @@ describe('payment confirmed', () => {
 
 describe('payment attempt failed', () => {
   it('queues a bell and email to the Owner and Finance and the Transactional email, never for a forgiven Bill', async () => {
-    const { billId } = await chargedAprilWithFinance();
+    const { billId, chargeId } = await chargedAprilWithFinance();
     await tick('2027-04-01 00:09');
     const payments = buildPayments({
       provider: steerable.provider,
@@ -520,7 +527,7 @@ describe('payment attempt failed', () => {
         })),
         {
           to: `billing.transactional payment-attempt-failed → ${PAYER_PROFILE.email}`,
-          data: { ...facts, paymentUrl: null },
+          data: { ...facts, paymentUrl: null, chargeReference: chargeId },
         },
       ].toSorted((a, b) => a.to.localeCompare(b.to)),
     );
@@ -644,5 +651,255 @@ describe('the Transactional email', () => {
     } finally {
       await english?.app.close();
     }
+  });
+});
+
+describe('a billing email whose Bill or charge changed before it was delivered (#1913)', () => {
+  const ATTEMPT_FAILED = `billing.transactional payment-attempt-failed → ${PAYER_PROFILE.email}`;
+
+  beforeEach(() => {
+    app().emailSender.delivered.length = 0;
+  });
+
+  /** April's Bill charged and its billing email queued, nothing delivered. */
+  async function queuedApril() {
+    steerPages();
+    const charged = await chargedAprilWithFinance();
+    await tick('2027-04-01 00:09');
+    expect(await billIssuedPages()).toEqual([pageOf(charged.chargeId)]);
+    return charged;
+  }
+
+  /** Another charge took the payable one's place, as after "Pagar agora". */
+  async function replaceCharge(reference: string) {
+    const next = `${reference}-replaced`;
+    await db
+      .update(charge)
+      .set({ reference: next })
+      .where(eq(charge.reference, reference));
+    return next;
+  }
+
+  async function drainAt(wallClock: string) {
+    at(wallClock);
+    return app().root.outboxDrainer.drainOnce({ limit: 50 });
+  }
+
+  /** What the billing address got: each email's kind and text. */
+  const received = () =>
+    app()
+      .emailSender.delivered.filter(
+        ({ payload }) => payload.to === PAYER_PROFILE.email,
+      )
+      .map(({ payload, request }) => ({
+        kind: payload.kind,
+        text: request.text,
+      }));
+
+  async function issuedEmailedAt(billId: string) {
+    // list-order: one Bill by primary key
+    const [row] = await db
+      .select({ emailedAt: bill.issuedEmailedAt })
+      .from(bill)
+      .where(eq(bill.id, billId));
+    return row?.emailedAt ?? null;
+  }
+
+  const failAttempt = (billId: string, paymentUrl: string | null) =>
+    new DrizzleUnitOfWork({ db }).run((tx) =>
+      buildPayments({
+        provider: steerable.provider,
+        errorReporter: reporter,
+      }).moneyNotices.tellPaymentAttemptFailed({
+        billId,
+        attemptedOn: parseCalendarDay({ value: '2027-04-10' }),
+        nextAttemptOn: null,
+        paymentUrl,
+        tx,
+      }),
+    );
+
+  it('Bill issued with a replaced charge’s link never goes: the next run sends the working one, once', async () => {
+    const { billId, chargeId } = await queuedApril();
+    const next = await replaceCharge(chargeId);
+
+    expect((await drainAt('2027-04-01 00:10')).failed).toBe(0);
+    expect(received()).toEqual([]);
+    expect(await issuedEmailedAt(billId)).toBeNull();
+
+    for (const wallClock of ['00:11', '00:13', '00:15']) {
+      await tick(`2027-04-01 ${wallClock}`);
+      expect((await drainAt(`2027-04-01 ${wallClock}`)).failed).toBe(0);
+    }
+    expect(received()).toHaveLength(1);
+    expect(received()[0]?.text).toContain(`${pageOf(next)}`);
+    expect(await billIssuedPages()).toHaveLength(2);
+  });
+
+  it('a prepared email retried after the charge was replaced is not sent with the old link', async () => {
+    const { chargeId } = await queuedApril();
+    const busy = vi
+      .spyOn(app().emailSender, 'deliver')
+      .mockRejectedValue(
+        new EmailSendError({ message: 'busy', retryable: true }),
+      );
+    expect((await drainAt('2027-04-01 00:10')).failed).toBeGreaterThan(0);
+    busy.mockRestore();
+    const next = await replaceCharge(chargeId);
+
+    await drainAt('2027-04-01 00:20');
+    expect(received()).toEqual([]);
+    await tick('2027-04-01 00:21');
+    await drainAt('2027-04-01 00:22');
+
+    expect(received()).toHaveLength(1);
+    expect(received()[0]?.text).toContain(pageOf(next));
+  });
+
+  it('a Bill with no payable charge at delivery waits for its next one', async () => {
+    const { billId, chargeId } = await queuedApril();
+    await db
+      .update(charge)
+      .set({ state: 'cancelled' })
+      .where(eq(charge.reference, chargeId));
+
+    expect((await drainAt('2027-04-01 00:10')).failed).toBe(0);
+
+    expect(received()).toEqual([]);
+    expect(await issuedEmailedAt(billId)).toBeNull();
+  });
+
+  it('a row queued before the charge was stored on it is replaced once', async () => {
+    const { chargeId } = await queuedApril();
+    await db
+      .update(outboxMessage)
+      .set({ payload: sql`${outboxMessage.payload} - 'chargeReference'` })
+      .where(eq(outboxMessage.kind, 'billing.transactional'));
+
+    for (const wallClock of ['00:10', '00:12', '00:14']) {
+      expect((await drainAt(`2027-04-01 ${wallClock}`)).failed).toBe(0);
+      await tick(`2027-04-01 ${wallClock}`);
+    }
+
+    expect(received()).toHaveLength(1);
+    expect(received()[0]?.text).toContain(pageOf(chargeId));
+  });
+
+  it('a crash between clearing the mark and settling the row keeps both as they were: one email in the end', async () => {
+    const { billId, chargeId } = await queuedApril();
+    const next = await replaceCharge(chargeId);
+    const { prototype } = DrizzleBillNoticeRepository;
+    const { clearIssuedEmailed } = prototype;
+    vi.spyOn(prototype, 'clearIssuedEmailed').mockImplementationOnce(
+      async function (this: DrizzleBillNoticeRepository, input) {
+        await clearIssuedEmailed.call(this, input);
+        throw new Error('planted: the server died');
+      },
+    );
+
+    expect((await drainAt('2027-04-01 00:10')).failed).toBe(1);
+    expect(await issuedEmailedAt(billId)).not.toBeNull();
+    // Still marked, so the job queues nothing beside the row still waiting.
+    await tick('2027-04-01 00:11');
+    expect(await billIssuedPages()).toHaveLength(1);
+
+    for (const wallClock of ['00:20', '00:22', '00:24']) {
+      expect((await drainAt(`2027-04-01 ${wallClock}`)).failed).toBe(0);
+      await tick(`2027-04-01 ${wallClock}`);
+    }
+    expect(received()).toHaveLength(1);
+    expect(received()[0]?.text).toContain(pageOf(next));
+    expect(await billIssuedPages()).toHaveLength(2);
+  });
+
+  it('a failed attempt’s email with a replaced link goes without a button, asking the provider nothing', async () => {
+    const { billId, chargeId } = await queuedApril();
+    await drainAt('2027-04-01 00:10');
+    app().emailSender.delivered.length = 0;
+    at('2027-04-10 09:00');
+    await failAttempt(billId, pageOf(chargeId));
+    await replaceCharge(chargeId);
+    let providerCalls = 0;
+    steerable.steer('getPaymentInstructions', async () => {
+      providerCalls += 1;
+      throw new Error('The provider is slow.');
+    });
+
+    expect((await drainAt('2027-04-10 09:01')).failed).toBe(0);
+    expect(received()).toEqual([]);
+    expect((await drainAt('2027-04-10 09:02')).failed).toBe(0);
+    await drainAt('2027-04-10 09:03');
+
+    expect(received()).toHaveLength(1);
+    expect(received()[0]?.kind).toBe('billing.payment-attempt-failed');
+    expect(received()[0]?.text).not.toContain('https://pay.example.test');
+    const rows = (await queued()).filter(({ to }) => to === ATTEMPT_FAILED);
+    expect(rows).toHaveLength(2);
+    expect(providerCalls).toBe(0);
+  });
+
+  it.each([
+    'paid',
+    'waived',
+  ])('a Bill %s before delivery: only Payment confirmed goes', async (settled) => {
+    const { billId, chargeId } = await queuedApril();
+    const emailedAt = await issuedEmailedAt(billId);
+    at('2027-04-05 10:00');
+    await failAttempt(billId, pageOf(chargeId));
+    await failAttempt(billId, null);
+    const payments = buildPayments({
+      provider: steerable.provider,
+      errorReporter: reporter,
+    });
+    await new DrizzleUnitOfWork({ db }).run((tx) =>
+      payments.moneyNotices.tellGraceNotice({
+        billId,
+        notice: { kind: 'overdue', stage: 'first', lockOn: null },
+        nothingToLock: false,
+        hasPayer: true,
+        tx,
+      }),
+    );
+    if (settled === 'paid') {
+      const { eventId } = await fake.confirm({ chargeId });
+      await deliver(eventId);
+      await tick('2027-04-05 10:02');
+    } else {
+      await db
+        .update(bill)
+        .set({ status: 'forgiven', forgivenReason: 'waived' })
+        .where(eq(bill.id, billId));
+    }
+
+    expect((await drainAt('2027-04-05 10:03')).failed).toBe(0);
+    await tick('2027-04-05 10:04');
+    await drainAt('2027-04-05 10:05');
+
+    expect(received().map(({ kind }) => kind)).toEqual(
+      settled === 'paid' ? ['billing.payment-confirmed'] : [],
+    );
+    expect(await issuedEmailedAt(billId)).toEqual(emailedAt);
+  });
+
+  it('a Bill waived between the read and its lock keeps its mark, and nothing goes', async () => {
+    const { billId, chargeId } = await queuedApril();
+    await replaceCharge(chargeId);
+    const { prototype } = DrizzleChargeRepository;
+    const { findPayableCharge } = prototype;
+    vi.spyOn(prototype, 'findPayableCharge').mockImplementationOnce(
+      async function (this: DrizzleChargeRepository, input) {
+        const found = await findPayableCharge.call(this, input);
+        await db
+          .update(bill)
+          .set({ status: 'forgiven', forgivenReason: 'waived' })
+          .where(eq(bill.id, billId));
+        return found;
+      },
+    );
+
+    expect((await drainAt('2027-04-01 00:10')).failed).toBe(0);
+
+    expect(received()).toEqual([]);
+    expect(await issuedEmailedAt(billId)).not.toBeNull();
   });
 });

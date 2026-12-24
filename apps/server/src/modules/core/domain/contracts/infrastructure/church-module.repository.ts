@@ -128,6 +128,8 @@ export interface SaveRetentionWarningCountedInput
   warning: RetentionWarning;
   /** The queue attempt the bell is of: it counts only while that is the mark. */
   queuedAt: Instant;
+  /** The day the bell names: a first warning makes it the deletion day. */
+  deletionOn: CalendarDay;
   /** When the Owner's bell was stored. */
   at: Instant;
 }

@@ -7,8 +7,12 @@ import type {
 import {
   decideRetention,
   retentionViewOf,
+  retentionWarningDay,
 } from '@/modules/core/domain/services/retention/retention-rule';
-import type { DecideRetentionInput } from '@/modules/core/domain/services/retention/retention-rule.types';
+import type {
+  DecideRetentionInput,
+  RetentionWarningDayInput,
+} from '@/modules/core/domain/services/retention/retention-rule.types';
 import {
   parseRetentionMonths,
   parseRetentionPaused,
@@ -407,6 +411,80 @@ describe('retentionViewOf: what the Modules screen reads', () => {
     };
 
     expect(view(record).deletedOn).toBeNull();
+  });
+});
+
+describe('retentionWarningDay: what a warning delivered now names (#1913)', () => {
+  const QUEUED = local('2028-01-31T00:00:00');
+  const FIRST_QUEUED = { deletionOn: day('2028-03-02'), firstQueuedAt: QUEUED };
+
+  const namedAt = (at: string, input: Partial<RetentionWarningDayInput> = {}) =>
+    retentionWarningDay({
+      record: offRecord(OFF, FIRST_QUEUED),
+      warning: 'first',
+      offSince: OFF,
+      queuedAt: QUEUED,
+      months: 12,
+      timeZone: TIME_ZONE,
+      at: local(at),
+      ...input,
+    });
+
+  it('the first warning: 30 days from delivery, never sooner than the day it was queued with', () => {
+    expect(namedAt('2028-01-31T00:01:00')).toBe('2028-03-02');
+    expect(namedAt('2028-02-03T10:00:00')).toBe('2028-03-04');
+  });
+
+  it('a period changed before delivery: longer names its day, shorter keeps the day', () => {
+    expect(namedAt('2028-02-03T10:00:00', { months: 24 })).toBe('2029-03-02');
+    const record = offRecord(OFF, {
+      ...FIRST_QUEUED,
+      deletionOn: day('2028-09-02'),
+    });
+    expect(namedAt('2028-02-03T10:00:00', { record })).toBe('2028-09-02');
+  });
+
+  it('the last warning: 7 days from delivery', () => {
+    const lastQueued = {
+      ...BOTH_COUNTED,
+      lastWarnedAt: null,
+    };
+    const input: Partial<RetentionWarningDayInput> = {
+      record: offRecord(OFF, lastQueued),
+      warning: 'last',
+      queuedAt: BOTH_COUNTED.lastQueuedAt,
+    };
+    expect(namedAt('2028-02-24T00:01:00', input)).toBe('2028-03-02');
+    expect(namedAt('2028-02-27T10:00:00', input)).toBe('2028-03-05');
+  });
+
+  it('a warning that already counted: the day it made, however late this copy is', () => {
+    const record = offRecord(OFF, {
+      ...FIRST_QUEUED,
+      firstWarnedAt: QUEUED,
+    });
+    expect(namedAt('2028-02-10T10:00:00', { record })).toBe('2028-03-02');
+  });
+
+  it('nothing once the Module is on, off since later, deleted, or its marks are another attempt’s', () => {
+    const at = '2028-02-03T10:00:00';
+    const off = offRecord(OFF, FIRST_QUEUED);
+    expect(namedAt(at, { record: null })).toBeNull();
+    expect(namedAt(at, { record: { ...off, isOn: true } })).toBeNull();
+    const offAgain = local('2028-02-02T10:00:00');
+    expect(namedAt(at, { record: { ...off, changedAt: offAgain } })).toBeNull();
+    const dataDeletedAt = local('2028-02-02T10:00:00');
+    expect(namedAt(at, { record: { ...off, dataDeletedAt } })).toBeNull();
+    const queuedAt = local('2028-01-30T00:00:00');
+    expect(namedAt(at, { queuedAt })).toBeNull();
+  });
+
+  it('nothing for warnings a longer period drops: they start again', () => {
+    const record = offRecord(OFF, {
+      ...FIRST_QUEUED,
+      firstWarnedAt: QUEUED,
+    });
+    expect(namedAt('2028-02-10T10:00:00', { record, months: 24 })).toBeNull();
   });
 });
 

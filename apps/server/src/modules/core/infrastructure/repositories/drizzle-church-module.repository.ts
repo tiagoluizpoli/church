@@ -355,6 +355,7 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
   async saveRetentionWarningCounted({
     warning,
     queuedAt,
+    deletionOn,
     at,
     ...mark
   }: SaveRetentionWarningCountedInput): Promise<void> {
@@ -372,7 +373,11 @@ export class DrizzleChurchModuleRepository implements ChurchModuleRepository {
     await this.writeRetention({
       mark,
       values: isFirst
-        ? { retentionFirstWarnedAt: warnedAt }
+        ? {
+            retentionFirstWarnedAt: warnedAt,
+            // The day just told holds, whatever the period becomes before the job's next run.
+            retentionDeletionOn: deletionOn,
+          }
         : { retentionLastWarnedAt: warnedAt },
       when: and(
         eq(retentionFrom, offSince),

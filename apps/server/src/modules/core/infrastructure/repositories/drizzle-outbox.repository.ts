@@ -123,14 +123,16 @@ export class DrizzleOutboxRepository implements OutboxRepository {
 
   async markSent(
     input: MarkOutboxMessageSentInput<TransactionContext>,
-  ): Promise<void> {
+  ): Promise<boolean> {
     const { id, claimToken, providerMessageId, sentAt, channelOutcomes, tx } =
       input;
-    await getClient({ db: this.db, tx })
+    const settled = await getClient({ db: this.db, tx })
       .update(outboxMessage)
       .set({ status: 'sent', providerMessageId, sentAt, channelOutcomes })
       // A handed-back row stays pending, so its cleaned copy is still sent.
-      .where(and(eq(outboxMessage.id, id), heldBy(claimToken)));
+      .where(and(eq(outboxMessage.id, id), heldBy(claimToken)))
+      .returning({ id: outboxMessage.id });
+    return settled.length > 0;
   }
 
   async markFailed(

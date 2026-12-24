@@ -58,6 +58,8 @@ export interface BillNoticeRepository {
   lockBillNotice(input: BillNoticeInput): Promise<BillNotice | null>;
   markIssuedTold(input: MarkBillNoticeInput): Promise<void>;
   markIssuedEmailed(input: MarkBillNoticeInput): Promise<void>;
+  /** The Bill issued email is owed again: the one queued never went. */
+  clearIssuedEmailed(input: BillNoticeInput): Promise<void>;
   /** Queues one Transactional email outbox row, due now, in the change's transaction. */
   enqueueTransactionalEmail(
     input: EnqueueTransactionalEmailInput,

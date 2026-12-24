@@ -1,3 +1,4 @@
+import { now } from '@lunalabs/time';
 import {
   type BillIssuedDeliveryFacts,
   type BillingLockAppliedDeliveryFacts,
@@ -51,33 +52,36 @@ import {
   billingTransactionalPayloadSchema,
 } from '../domain/billing-transactional-email';
 import type {
+  AudienceBellData,
+  AudienceOfInput,
   BillingNotificationKindsDependencies,
   ChurchNameOfInput,
   IBillingNotificationKinds,
+  ReplaceTransactionalInput,
   RetentionWarningKindInput,
+  RetentionWarningNow,
+  RetentionWarningNowInput,
   ToWhoSeesBillsInput,
   TransactionalEmail,
   TransactionalEmailOfInput,
+  TransactionalFate,
+  TransactionalFateInput,
 } from '../domain/contracts/application/billing-notification-kinds';
-import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
-import type { BillingPermissionQuestion } from '../domain/permissions/billing-access';
 import { withQueuedIdentity } from '@/modules/core/application/queued-church-identity';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
-import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
   EmailMessageHandler,
   NotificationKindHandler,
 } from '@/modules/core/domain/contracts/application/notification-kind-registry';
-import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
-import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
-import type { EmailPreparer } from '@/modules/core/domain/contracts/infrastructure/email-sender';
 import type {
   BillingTransactionalOutboxMessage,
   OutboxMessage,
 } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
 import { recipientLocale } from '@/modules/core/domain/services/notifications/recipient-locale';
 import { webLink } from '@/modules/core/domain/services/notifications/web-link';
+import { retentionWarningDay } from '@/modules/core/domain/services/retention/retention-rule';
+import { parseRetentionMonths } from '@/modules/core/domain/services/retention/retention-settings';
 
 /** Faturamento in the web app. */
 const BILLING_PATH = '/app/billing';
@@ -87,33 +91,34 @@ const BILLING_PATH = '/app/billing';
  * and its Transactional emails to the Billing Profile's email. Every billing kind
  * is sent whatever a Module's state; those queued for the Owner and Finance
  * answer "is this still wanted?" with whether the person may still see the
- * bills (section 9), so a former Finance holder is told nothing. The
+ * bills (section 9), so a former Finance holder is told nothing. The Lock and
+ * turn-off bells, which also reach managers, and the retention warnings read
+ * their facts again on every attempt (#1913). The
  * Module and Terms kinds link nowhere: Finance can't open Módulos. The money
  * kinds open Faturamento, which the Owner and Finance can.
  */
 export class BillingNotificationKinds implements IBillingNotificationKinds {
-  private readonly churchRepository: ChurchRepository;
-  private readonly billingAudienceRepository: Pick<
-    BillingAudienceRepository,
-    'listOwners'
-  >;
-  private readonly retentionMarks: Pick<
-    ChurchModuleRepository,
-    'saveRetentionWarningCounted'
-  >;
-  private readonly emailPreparer: EmailPreparer;
+  private readonly churchRepository: BillingNotificationKindsDependencies['churchRepository'];
+  private readonly billingAudienceRepository: BillingNotificationKindsDependencies['billingAudienceRepository'];
+  private readonly churchModuleRepository: BillingNotificationKindsDependencies['churchModuleRepository'];
+  private readonly platformSettingsRepository: BillingNotificationKindsDependencies['platformSettingsRepository'];
+  private readonly billingStanding: BillingNotificationKindsDependencies['billingStanding'];
+  private readonly chargeRepository: BillingNotificationKindsDependencies['chargeRepository'];
+  private readonly billNoticeRepository: BillingNotificationKindsDependencies['billNoticeRepository'];
+  private readonly emailPreparer: BillingNotificationKindsDependencies['emailPreparer'];
   /** Faturamento, where the Owner and Finance pay: their money emails' button. */
   private readonly billingUrl: string;
   private readonly defaultLocale: BillingNotificationKindsDependencies['defaultLocale'];
-  private readonly authorityManager: Pick<
-    IAuthorityManager<BillingPermissionQuestion>,
-    'decidePermission'
-  >;
+  private readonly authorityManager: BillingNotificationKindsDependencies['authorityManager'];
 
   constructor({
     churchRepository,
     billingAudienceRepository,
-    retentionMarks,
+    churchModuleRepository,
+    platformSettingsRepository,
+    billingStanding,
+    chargeRepository,
+    billNoticeRepository,
     emailPreparer,
     defaultLocale,
     webBaseUrl,
@@ -121,7 +126,11 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
   }: BillingNotificationKindsDependencies) {
     this.churchRepository = churchRepository;
     this.billingAudienceRepository = billingAudienceRepository;
-    this.retentionMarks = retentionMarks;
+    this.churchModuleRepository = churchModuleRepository;
+    this.platformSettingsRepository = platformSettingsRepository;
+    this.billingStanding = billingStanding;
+    this.chargeRepository = chargeRepository;
+    this.billNoticeRepository = billNoticeRepository;
     this.emailPreparer = emailPreparer;
     this.defaultLocale = defaultLocale;
     this.authorityManager = authorityManager;
@@ -179,7 +188,19 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       kind: 'module_turned_off',
       dataSchema: billingNotificationRequestDataSchemas.module_turned_off,
       factsSchema: billingNotificationDeliveryFactsSchemas.module_turned_off,
-      loadFacts: async ({ data }) => ({ status: 'loaded', facts: data }),
+      rereadsFacts: true,
+      loadFacts: async ({ to, data }) => {
+        const audience = await this.audienceNow({
+          to,
+          audience: data.audience,
+        });
+        if (!audience) return { status: 'gone' };
+        const { priceReais, ...withoutPrice } = data;
+        return {
+          status: 'loaded',
+          facts: audience === 'billing' ? data : { ...withoutPrice, audience },
+        };
+      },
       inbox: ({ data }) => ({
         kind: 'module_turned_off',
         data: moduleTurnedOffNotificationDataSchema.parse(data),
@@ -628,7 +649,16 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       kind: 'billing_lock_applied',
       dataSchema: billingNotificationRequestDataSchemas.billing_lock_applied,
       factsSchema: billingNotificationDeliveryFactsSchemas.billing_lock_applied,
-      loadFacts: async ({ data }) => ({ status: 'loaded', facts: data }),
+      rereadsFacts: true,
+      loadFacts: async ({ to, data }) => {
+        const audience = await this.audienceNow({
+          to,
+          audience: data.audience,
+        });
+        return audience
+          ? { status: 'loaded', facts: { ...data, audience } }
+          : { status: 'gone' };
+      },
       inbox: ({ data }) => ({
         kind: 'billing_lock_applied',
         data: billingLockAppliedNotificationDataSchema.parse(data),
@@ -727,8 +757,9 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
-    // Not asked: the Module and Lock bells also reach managers, the Terms and
-    // method-on-file kinds go to the Owner alone.
+    // Not asked: the Module and Lock bells also reach managers, so their facts
+    // answer who gets which copy; the Terms and method-on-file kinds go to the
+    // Owner alone.
     const toWhoSeesBills = [
       trialEnding,
       courtesyEnding,
@@ -748,6 +779,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       lockAppliedEmail,
       waived,
       turnedOffAutomaticallyEmail,
+      unlocked,
     ].map((handler) => this.toWhoSeesBills({ handler }));
     return [
       ...toWhoSeesBills,
@@ -755,8 +787,29 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       termsVersion,
       paymentMethodOnFile,
       lockApplied,
-      unlocked,
     ];
+  }
+
+  /** The copy the recipient may still read; null for none (#1913). */
+  private async audienceNow({
+    to,
+    audience,
+  }: AudienceOfInput): Promise<AudienceBellData['audience'] | null> {
+    const { churchId, userId } = to;
+    if (audience === 'billing') {
+      const seesBills = await this.authorityManager.decidePermission({
+        churchId,
+        userId,
+        question: { permission: 'billing:bills.view', record: { churchId } },
+      });
+      if (seesBills.allowed) return 'billing';
+    }
+    const managesModules = await this.authorityManager.decidePermission({
+      churchId,
+      userId,
+      question: { permission: 'core:modules.change', record: { churchId } },
+    });
+    return managesModules.allowed ? 'manager' : null;
   }
 
   /** Delivered only while the recipient may see the Church's bills. */
@@ -790,6 +843,15 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
             return { status: 'refused', reason: 'Unreadable billing email' };
           }
           const payload = parsed.data;
+          const fate = await this.transactionalFate({ message, payload });
+          if (fate === 'settled') return { status: 'gone' };
+          if (fate === 'old-link') {
+            return {
+              status: 'gone',
+              settle: ({ tx }) =>
+                this.replaceTransactional({ message, payload, tx }),
+            };
+          }
           return {
             status: 'ready',
             prepare: async () => {
@@ -811,6 +873,57 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         },
       };
     return [transactional] as EmailMessageHandler<OutboxMessage>[];
+  }
+
+  /**
+   * Whether the email still says what is true: a Bill no longer unpaid is owed
+   * nothing but its Payment confirmed, and a link must be of the charge payable
+   * now. A row that doesn't say whose its link is counts as an old one.
+   */
+  private async transactionalFate({
+    message,
+    payload,
+  }: TransactionalFateInput): Promise<TransactionalFate> {
+    if (payload.notice === 'payment-confirmed') return 'send';
+    const { billId } = payload;
+    const bill = await this.chargeRepository.findChurchBill({
+      churchId: message.scopeId,
+      billId,
+    });
+    if (bill?.status !== 'unpaid') return 'settled';
+    if (payload.notice === 'bill-overdue' || payload.paymentUrl === null) {
+      return 'send';
+    }
+    const payable = await this.chargeRepository.findPayableCharge({ billId });
+    return payable !== null && payable.reference === payload.chargeReference
+      ? 'send'
+      : 'old-link';
+  }
+
+  /**
+   * An email with an old link never goes; a Bill still owed keeps its email.
+   * Bill issued is owed again, so its job sends one with the working link.
+   * A failed attempt's goes again without a button: no provider call here.
+   * Decided again under the Bill's lock.
+   */
+  private async replaceTransactional({
+    message,
+    payload,
+    tx,
+  }: ReplaceTransactionalInput): Promise<void> {
+    const { billId } = payload;
+    const bill = await this.billNoticeRepository.lockBillNotice({ billId, tx });
+    if (bill?.status !== 'unpaid') return;
+    if (payload.notice === 'bill-issued') {
+      await this.billNoticeRepository.clearIssuedEmailed({ billId, tx });
+    }
+    if (payload.notice === 'payment-attempt-failed') {
+      await this.billNoticeRepository.enqueueTransactionalEmail({
+        churchId: message.scopeId,
+        payload: { ...payload, paymentUrl: null, chargeReference: null },
+        tx,
+      });
+    }
   }
 
   /** The Transactional email's payload: no first name, the billing email's footer. */
@@ -871,7 +984,8 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
   /**
    * A retention warning (spec #1555): bell and email to the Owner and Finance.
    * The Owner's bell, once stored, asks Core to mark it counted, in the same
-   * transaction; no other copy counts.
+   * transaction; no other copy counts. Its day and overdue line are read as it
+   * is delivered, and nothing goes for a time off that ended (#1913).
    */
   private retentionWarningKind({
     warning,
@@ -885,11 +999,12 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       kind,
       dataSchema: billingNotificationRequestDataSchemas[kind],
       factsSchema: billingNotificationDeliveryFactsSchemas[kind],
-      loadFacts: async ({ to, data }) =>
-        withQueuedIdentity({
-          resolved: { ...data, churchName: await this.churchNameOf(to) },
-          data,
-        }),
+      rereadsFacts: true,
+      loadFacts: async ({ to, data }) => {
+        const warned = await this.retentionWarningNow({ to, data, warning });
+        if (!warned) return { status: 'gone' };
+        return withQueuedIdentity({ resolved: { ...data, ...warned }, data });
+      },
       email: ({ data, address }) => ({
         kind: 'billing.module-data-deletion',
         to: address.email,
@@ -915,21 +1030,53 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         if (!owners.some((owner) => owner === notification.recipientId)) {
           return;
         }
-        const { module, offSince, queuedAt } =
+        const { module, offSince, queuedAt, deletionOn } =
           moduleDataDeletionNotificationDataSchema.parse(
             notification.payload.data,
           );
-        await this.retentionMarks.saveRetentionWarningCounted({
+        await this.churchModuleRepository.saveRetentionWarningCounted({
           churchId,
           module,
           offSince,
           queuedAt,
+          deletionOn,
           warning,
           at,
           tx,
         });
       },
     };
+  }
+
+  /** The warning as it is true now; null once it must not be delivered. */
+  private async retentionWarningNow({
+    to: { churchId },
+    data: { module, offSince, queuedAt },
+    warning,
+  }: RetentionWarningNowInput): Promise<RetentionWarningNow | null> {
+    const at = now();
+    const [church, records, settings] = await Promise.all([
+      this.churchRepository.getById({ id: churchId }),
+      this.churchModuleRepository.list({ churchId }),
+      this.platformSettingsRepository.findModuleRetentionSettings({}),
+    ]);
+    // An invalid period is reported by the retention job, not here.
+    const { months } = parseRetentionMonths({ stored: settings.months });
+    const deletionOn = retentionWarningDay({
+      record: records.find((record) => record.module === module) ?? null,
+      warning,
+      offSince,
+      queuedAt,
+      months,
+      timeZone: church.timezone,
+      at,
+    });
+    if (!deletionOn) return null;
+    const hasOverdueBill = await this.billingStanding.hasOverdueBill({
+      churchId,
+      at,
+    });
+    return { churchName: church.name, deletionOn, hasOverdueBill };
   }
 
   /** The Church's name, read at delivery. */

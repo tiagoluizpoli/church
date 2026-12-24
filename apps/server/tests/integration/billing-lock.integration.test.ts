@@ -1,13 +1,15 @@
 import {
+  accessGrant,
   bill,
   churchModule,
   debtReminder,
   graceTimeline,
+  notification,
   outboxMessage,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
 import { parseCalendarDay } from '@lunalabs/time';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { describe, expect, it, vi } from 'vitest';
 import {
   BILL_MONTH_TAG,
@@ -44,7 +46,7 @@ import {
   setHighestCount,
 } from '@/tests/test-support/bills';
 import { CHURCH, OWNER } from '@/tests/test-support/charges-harness';
-import { moduleCalls } from '@/tests/test-support/church-modules';
+import { buildPerson, moduleCalls } from '@/tests/test-support/church-modules';
 import { operatorBilling } from '@/tests/test-support/operator-billing';
 import {
   chargesOf,
@@ -217,6 +219,58 @@ describe('the Billing Lock (spec #1552, 2027, America/Sao_Paulo)', () => {
     await ticks('2027-01-26 09:00', '2027-01-27 09:00');
     expect(await lockAskedOf(billId)).toEqual([dateAt('2027-01-25 00:00')]);
     expect(await lockLines()).toEqual(LOCK_BELLS);
+  });
+
+  it('the Lock and unlock bells go only to who may still get them at delivery (#1913)', async () => {
+    const { chargeId } = await chargedJanuary();
+    const both = `${FINANCE}-and-admin`;
+    await buildPerson({
+      key: both,
+      church: CHURCH,
+      roles: ['finance', 'admin'],
+    });
+    await ticks(...NOTICE_DAYS, '2027-01-25 00:00');
+    const loseFinance = (userId: string) =>
+      db
+        .delete(accessGrant)
+        .where(
+          and(eq(accessGrant.userId, userId), eq(accessGrant.role, 'finance')),
+        );
+    const paid = await fake.confirm({ chargeId, paidOn: day('2027-01-22') });
+    await learn('2027-01-26 10:00', paid.eventId);
+    await loseFinance(FINANCE);
+    await loseFinance(both);
+
+    const drained = await app().root.outboxDrainer.drainOnce({ limit: 100 });
+
+    expect(drained.failed).toBe(0);
+    const bells = await db
+      .select({
+        kind: notification.kind,
+        userId: notification.userId,
+        data: notification.data,
+      })
+      .from(notification)
+      .where(
+        inArray(notification.kind, [
+          'billing_lock_applied',
+          'billing_unlocked',
+        ]),
+      )
+      // list-order: sorted below by what each bell says
+      .orderBy(notification.id);
+    const lines = bells.map(
+      ({ kind, userId, data }) =>
+        `${[kind, data.audience].filter(Boolean).join(' ')} → ${userId}`,
+    );
+    expect(lines.toSorted()).toEqual(
+      [
+        `billing_lock_applied billing → ${OWNER}`,
+        `billing_lock_applied manager → ${ADMIN}`,
+        `billing_lock_applied manager → ${both}`,
+        `billing_unlocked → ${OWNER}`,
+      ].toSorted(),
+    );
   });
 
   it('a last notice sent late, Sat 23/01, moves the Lock to Tue 26/01: nothing is asked on 25/01', async () => {

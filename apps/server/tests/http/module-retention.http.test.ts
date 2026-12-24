@@ -1307,31 +1307,56 @@ describe('a warning whose facts changed before it was delivered (#1913)', () => 
     ]);
   });
 
-  it.each([
-    [24, '2029-03-02'],
-    // 13 months end on 01/04/2028, so on the 2nd.
-    [13, '2028-04-02'],
-  ])('a period made %i months before delivery: the bell, Módulos and the job agree on %s', async (months, deletionOn) => {
+  /** First warning queued 31/01/2028 and stuck, then the period made 24 months. */
+  async function madeLongerWhileStuck() {
     await offSince(midnight('2027-03-01'));
     await runAt(midnight('2028-01-31'), { deliver: false });
-    await setMonths(months);
-    const late = saoPaulo('2028-02-03 10:00');
-    await deliverAt(late);
+    await setMonths(24);
+    const drained = await deliverAt(saoPaulo('2028-02-03 10:00'));
+    expect(drained).toMatchObject({ claimed: 2, failed: 0 });
+  }
 
-    expect(await warningBellsOf('olga')).toMatchObject([{ deletionOn }]);
-    expect(await modulesView(late)).toMatchObject({
-      toldDeletionOn: deletionOn,
+  it('is not delivered and does not count once a longer period moved the day: both warnings start again', async () => {
+    await madeLongerWhileStuck();
+
+    expect(await bellsAndEmails()).toEqual(NOTHING_TOLD);
+    expect((await marks())?.retentionFirstWarnedAt).toBeNull();
+    // The next run forgets the attempt, though nothing had counted.
+    await runAt(saoPaulo('2028-02-03 11:00'));
+    expect(await marks()).toMatchObject({
+      retentionFrom: null,
+      retentionDeletionOn: null,
+      retentionFirstQueuedAt: null,
     });
-    // Back to the short period before the job ran: the day told still holds.
+    await runAt(midnight('2028-02-24'));
+    expect(await warnings()).toEqual([soon('2028-03-02')]);
+    expect(await isDueAt(midnight('2028-03-02'))).toBe(false);
+
+    await walk({ first: '2029-01-31', last: '2029-02-23', due: '2029-03-02' });
+    expect(await modulesView(midnight('2029-01-31'))).toMatchObject({
+      toldDeletionOn: '2029-03-02',
+    });
+  });
+
+  it('a longer period taken back after the marks dropped: warned again, 30 days before the deletion', async () => {
+    await madeLongerWhileStuck();
+    await runAt(saoPaulo('2028-02-03 11:00'));
     await setMonths(12);
-    expect(await modulesView(late)).toMatchObject({
-      toldDeletionOn: deletionOn,
+    await runAt(midnight('2028-02-10'));
+
+    // 30 days from Thursday 10/02/2028 is Saturday 11/03/2028.
+    expect(await warningBellsOf('olga')).toMatchObject([
+      { kind: 'module_data_deletion_soon', deletionOn: '2028-03-11' },
+    ]);
+    expect((await marks())?.retentionFirstWarnedAt).toEqual(
+      toDate({ instant: midnight('2028-02-10') }),
+    );
+    expect(await modulesView(midnight('2028-02-10'))).toMatchObject({
+      toldDeletionOn: '2028-03-11',
     });
-    for (const day of ['2028-02-24', '2028-03-02', dayBefore(deletionOn)]) {
-      await runAt(midnight(day));
-      expect(await isDueAt(lastMinute(day)), day).toBe(false);
-    }
-    expect((await marks())?.dataDeletedAt).toBeNull();
+    await runAt(midnight('2028-03-04'));
+    expect(await isDueAt(lastMinute('2028-03-10'))).toBe(false);
+    expect(await isDueAt(midnight('2028-03-11'))).toBe(true);
   });
 });
 

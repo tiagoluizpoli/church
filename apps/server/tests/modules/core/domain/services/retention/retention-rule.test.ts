@@ -268,6 +268,45 @@ describe('decideRetention: the dates (spec #1555, decision 1)', () => {
     expect(next).toEqual({ step: 'wait', reason: 'first-warning-not-due' });
   });
 
+  it('a longer period drops a first warning queued and not counted', () => {
+    const marks = {
+      deletionOn: day('2028-03-02'),
+      firstQueuedAt: local('2028-01-31T00:00:00'),
+    } satisfies Partial<RetentionMarks>;
+    const { clock, next } = counting({
+      record: offRecord(OFF, marks),
+      months: 24,
+      at: local('2028-02-03T00:00:00'),
+    });
+
+    expect(clock).toMatchObject({
+      deletionOn: '2029-03-02',
+      dropsMarks: true,
+      marks: NO_MARKS,
+    });
+    expect(next).toEqual({ step: 'wait', reason: 'first-warning-not-due' });
+  });
+
+  it('a first warning queued late, not counted: the same period drops nothing', () => {
+    // Queued Friday 04/02/2028, so it names 05/03/2028: later than the period's day.
+    for (const stored of ['2028-03-02', '2028-03-05']) {
+      const marks = {
+        deletionOn: day(stored),
+        firstQueuedAt: local('2028-02-04T00:00:00'),
+      } satisfies Partial<RetentionMarks>;
+      const { clock, next } = counting({
+        record: offRecord(OFF, marks),
+        at: local('2028-02-05T00:00:00'),
+      });
+
+      expect(clock.dropsMarks, stored).toBe(false);
+      expect(next).toEqual({
+        step: 'wait',
+        reason: 'first-warning-not-counted',
+      });
+    }
+  });
+
   it('marks stored for an earlier time off count for nothing', () => {
     const record = {
       ...offRecord(local('2028-04-01T00:00:00')),
@@ -435,8 +474,7 @@ describe('retentionWarningDay: what a warning delivered now names (#1913)', () =
     expect(namedAt('2028-02-03T10:00:00')).toBe('2028-03-04');
   });
 
-  it('a period changed before delivery: longer names its day, shorter keeps the day', () => {
-    expect(namedAt('2028-02-03T10:00:00', { months: 24 })).toBe('2029-03-02');
+  it('a shorter period before delivery keeps the day it was queued with', () => {
     const record = offRecord(OFF, {
       ...FIRST_QUEUED,
       deletionOn: day('2028-09-02'),
@@ -485,6 +523,8 @@ describe('retentionWarningDay: what a warning delivered now names (#1913)', () =
       firstWarnedAt: QUEUED,
     });
     expect(namedAt('2028-02-10T10:00:00', { record, months: 24 })).toBeNull();
+    // Queued and not counted yet: the same.
+    expect(namedAt('2028-02-10T10:00:00', { months: 24 })).toBeNull();
   });
 });
 

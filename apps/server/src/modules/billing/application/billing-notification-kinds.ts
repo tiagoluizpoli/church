@@ -1030,7 +1030,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         if (!owners.some((owner) => owner === notification.recipientId)) {
           return;
         }
-        const { module, offSince, queuedAt, deletionOn } =
+        const { module, offSince, queuedAt } =
           moduleDataDeletionNotificationDataSchema.parse(
             notification.payload.data,
           );
@@ -1039,7 +1039,6 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
           module,
           offSince,
           queuedAt,
-          deletionOn,
           warning,
           at,
           tx,

@@ -99,10 +99,13 @@ function clockOf({ record, months, timeZone }: ClockOfInput): RetentionClock {
   const frozen = forThisTimeOff.firstWarnedAt
     ? forThisTimeOff.deletionOn
     : null;
-  // A longer period moves the day: the warnings start again for the new one.
+  // A longer period moves the day: the warnings start again for the new one, a
+  // queued one that hasn't counted too. The stored day is the period's when
+  // the first was queued, never the later one a late warning names.
+  const storedDay = forThisTimeOff.deletionOn;
   const dropsMarks =
-    frozen !== null &&
-    compareCalendarDays({ left: byPeriod, right: frozen }) > 0;
+    storedDay !== null &&
+    compareCalendarDays({ left: byPeriod, right: storedDay }) > 0;
   const marks = dropsMarks ? NO_MARKS : forThisTimeOff;
   const deletionOn = (!dropsMarks && frozen) || byPeriod;
   const firstDay = dayOf({ instant: marks.firstWarnedAt, timeZone });

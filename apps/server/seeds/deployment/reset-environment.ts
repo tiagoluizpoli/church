@@ -116,9 +116,7 @@ function assertResettableTarget({
       `Refusing target "${requested}": only ${RESETTABLE_ENVIRONMENTS.join(' or ')} can be reset.`,
     );
   }
-  // modules runs the development app on its own database (#1567).
-  const runtime = requested === 'modules' ? 'development' : requested;
-  assertConnectedTo({ requested, connected, runtime });
+  assertConnectedTo({ requested, connected });
   return requested as ResettableEnvironment;
 }
 

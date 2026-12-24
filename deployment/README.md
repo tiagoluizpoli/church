@@ -197,10 +197,12 @@ docker compose exec server bun run operator provision-church --environment stagi
   --base-url 'https://<environment origin>' --reason '<why>'
 ```
 
-- `--environment` is required and must be `development`, `staging` or
-  `production` **and** equal the container's `CHURCH_ENVIRONMENT`, and the
-  live connection must be database and role `church_<environment>`. Any other
-  value, including `local`, or a `DATABASE_URL` reaching another
+- `--environment` is required and must be `development`, `modules`,
+  `staging` or `production` **and** equal the container's
+  `CHURCH_ENVIRONMENT`, and the live connection must be database and role
+  `church_<environment>`. `modules` runs as `development` on `church_modules`
+  ([the modules target](../docs/operations/environment-reset.md#the-modules-target)).
+  Any other value, including `local`, or a `DATABASE_URL` reaching another
   environment, is refused before a write.
 - `setup-identity` is idempotent. It creates the Platform Operator User with
   no credentials, password or Church Membership. `provision-church`,

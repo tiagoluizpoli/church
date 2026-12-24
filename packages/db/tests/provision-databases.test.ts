@@ -36,6 +36,8 @@ const POLL_INTERVAL_MS = 50;
 const POLL_TIMEOUT_MS = 30_000;
 const POOL_CLOSE_RACE_DATABASE_COUNT = 10;
 const POOL_CLOSE_RACE_ITERATIONS = 10;
+// 100 databases created and 200 drops: about 7s alone, over 30s beside the other suites.
+const POOL_CLOSE_RACE_TIMEOUT_MS = 120_000;
 const POOL_CLOSE_RACE_DATABASES = Array.from(
   { length: POOL_CLOSE_RACE_DATABASE_COUNT },
   (_, index) =>
@@ -573,27 +575,31 @@ describe('provisionDatabases', () => {
     }
   });
 
-  it('survives force-drops that race a closing query pool', async () => {
-    for (
-      let iteration = 0;
-      iteration < POOL_CLOSE_RACE_ITERATIONS;
-      iteration++
-    ) {
-      await Promise.all(
-        POOL_CLOSE_RACE_DATABASES.map(async (database) => {
-          await dropDatabase({ admin: adminPool, database });
-          await adminPool.query(`create database "${database}"`);
-          await queryDatabase({
-            database,
-            sql: 'select 1',
-            racePoolClose: async () => {
-              await dropDatabase({ admin: adminPool, database });
-            },
-          });
-        }),
-      );
-    }
-  });
+  it(
+    'survives force-drops that race a closing query pool',
+    async () => {
+      for (
+        let iteration = 0;
+        iteration < POOL_CLOSE_RACE_ITERATIONS;
+        iteration++
+      ) {
+        await Promise.all(
+          POOL_CLOSE_RACE_DATABASES.map(async (database) => {
+            await dropDatabase({ admin: adminPool, database });
+            await adminPool.query(`create database "${database}"`);
+            await queryDatabase({
+              database,
+              sql: 'select 1',
+              racePoolClose: async () => {
+                await dropDatabase({ admin: adminPool, database });
+              },
+            });
+          }),
+        );
+      }
+    },
+    POOL_CLOSE_RACE_TIMEOUT_MS,
+  );
 
   describeCreatingRoles(
     'as a non-superuser role that owns only what it creates',

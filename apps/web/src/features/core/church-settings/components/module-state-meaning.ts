@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
+import type { ListPriceInput } from '@church/domain-rules/billing-wording';
 import { m } from '@church/i18n/messages';
-import { getLocale } from '@church/i18n/runtime';
 import {
   addCalendarDays,
   addCalendarMonths,
@@ -18,15 +18,14 @@ import type {
   TrialMeaningInput,
 } from '@/features/core/church-settings/components/module-state-meaning.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
+import { formatListPrice } from '@/shared/billing/format-list-price';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
 
-/** A list price: whole reais, tax included. */
-export function pricePerMonth(priceReais: number): string {
-  const price = new Intl.NumberFormat(getLocale(), {
-    style: 'currency',
-    currency: 'BRL',
-    maximumFractionDigits: 0,
-  }).format(priceReais);
+/** A list price a month: whole reais, tax included. */
+export function pricePerMonth({
+  priceReais,
+}: Pick<ListPriceInput, 'priceReais'>): string {
+  const price = formatListPrice({ priceReais });
   return m.church_modules_price_per_month({ price });
 }
 
@@ -43,7 +42,7 @@ export function courtesyMeaning({
     date: formatCalendarDay({
       day: parseCalendarDay({ value: free.lastDay }),
     }),
-    price: pricePerMonth(listPriceReais),
+    price: pricePerMonth({ priceReais: listPriceReais }),
   });
 }
 
@@ -99,7 +98,7 @@ export function trialMeaning({
       : m.church_modules_month_end_off({ date });
   }
   if (listPriceReais === null) return null;
-  const price = pricePerMonth(listPriceReais);
+  const price = pricePerMonth({ priceReais: listPriceReais });
   if (!trial) {
     const days = appConfig.billing.trialDays;
     const lastDay = addCalendarDays({ day: churchToday, days: days - 1 });
@@ -116,6 +115,6 @@ export function trialMeaning({
       ? m.church_modules_trial_used({ price })
       : m.church_modules_trial_used_amount({
           price,
-          amount: formatCentavos(proRatedCentavos),
+          amount: formatCentavos({ centavos: proRatedCentavos }),
         });
 }

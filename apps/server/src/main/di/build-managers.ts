@@ -18,6 +18,7 @@ import { BillingOwnershipTransfer } from '@/modules/billing/application/billing-
 import { BillingProfileManager } from '@/modules/billing/application/billing-profile-manager';
 import { BillingReader } from '@/modules/billing/application/billing-reader';
 import { BillingStanding } from '@/modules/billing/application/billing-standing';
+import { ListPriceReader } from '@/modules/billing/application/list-price-reader';
 import { NextBillPreviewer } from '@/modules/billing/application/next-bill-previewer';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { billingGrantedChurchRoles } from '@/modules/billing/domain/permissions/billing-permissions';
@@ -243,15 +244,21 @@ export function buildManagers({
       platformSettingsRepository,
       churchModuleRepository,
     });
+  const listPriceReader =
+    overrides.listPriceReader ??
+    new ListPriceReader({
+      churchRepository,
+      memberCountRepository,
+      priceTableRepository,
+    });
   const moduleSwitchBilling =
     overrides.moduleSwitchBilling ??
     new BillingModuleSwitch({
       authorityManager,
       churchRepository,
-      memberCountRepository,
+      listPriceReader,
       moduleTrialRepository,
       courtesyRepository,
-      priceTableRepository,
       termsRepository,
       billingAudienceRepository,
       notifications: billingNotifications,
@@ -1016,6 +1023,7 @@ export function buildManagers({
     churchModuleManager,
     nextBillPreviewer,
     billingReader,
+    listPriceReader,
     moduleSwitchBilling,
     billingNotifications,
     billingProfileManager,

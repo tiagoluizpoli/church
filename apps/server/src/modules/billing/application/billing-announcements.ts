@@ -7,6 +7,7 @@ import type {
   IBillingAnnouncements,
   TellPriceInput,
 } from '../domain/contracts/application/billing-announcements';
+import type { IListPriceReader } from '../domain/contracts/application/list-price-reader';
 import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
@@ -15,7 +16,6 @@ import type { BillPrice } from '../domain/services/bill/next-bill.types';
 import { getsBill } from '../domain/services/courtesy/courtesy';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
-import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type {
   OperatorActionFacts,
   OperatorActionRepository,
@@ -42,7 +42,7 @@ export class BillingAnnouncements implements IBillingAnnouncements {
   private readonly priceTableRepository: PriceTableRepository;
   private readonly termsRepository: TermsRepository;
   private readonly billingAudienceRepository: BillingAudienceRepository;
-  private readonly listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
+  private readonly listPriceReader: IListPriceReader;
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   private readonly operatorActions: OperatorActionRepository;
   private readonly unitOfWork: UnitOfWork;
@@ -51,7 +51,7 @@ export class BillingAnnouncements implements IBillingAnnouncements {
     priceTableRepository,
     termsRepository,
     billingAudienceRepository,
-    listPrices,
+    listPriceReader,
     notifications,
     operatorActions,
     unitOfWork,
@@ -59,7 +59,7 @@ export class BillingAnnouncements implements IBillingAnnouncements {
     this.priceTableRepository = priceTableRepository;
     this.termsRepository = termsRepository;
     this.billingAudienceRepository = billingAudienceRepository;
-    this.listPrices = listPrices;
+    this.listPriceReader = listPriceReader;
     this.notifications = notifications;
     this.operatorActions = operatorActions;
     this.unitOfWork = unitOfWork;
@@ -113,7 +113,7 @@ export class BillingAnnouncements implements IBillingAnnouncements {
     const {
       memberCount,
       modules: [current],
-    } = await this.listPrices.findListPrices({
+    } = await this.listPriceReader.findListPrices({
       churchId,
       modules: [module],
       at: announcedAt,

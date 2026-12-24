@@ -28,26 +28,20 @@ import {
   it,
 } from 'vitest';
 import { notificationNamedFields } from '@/main/di/notification-kinds';
-import { BillingModuleSwitch } from '@/modules/billing/application/billing-module-switch';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
-import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
-import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
-import { buildBillIssuer } from '@/tests/test-support/bill-issuer';
-import { buildBillingStanding } from '@/tests/test-support/billing-standing';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   buildBlock,
@@ -63,6 +57,7 @@ import {
   neverTurnedOn,
   OTHER_CHURCH,
 } from '@/tests/test-support/church-modules';
+import { buildListPriceReader } from '@/tests/test-support/list-price-reader';
 import { buildPrice } from '@/tests/test-support/price-table';
 import {
   startUserHeaderApp,
@@ -196,23 +191,7 @@ function buildTrialJob() {
     courtesyRepository,
     billingAudienceRepository,
     termsRepository,
-    listPrices: new BillingModuleSwitch({
-      authorityManager: {
-        decidePermission: async () => ({ allowed: true }),
-      } as never,
-      churchRepository: new DrizzleChurchRepository({ db }),
-      memberCountRepository: new DrizzleMemberCountRepository({ db }),
-      moduleTrialRepository,
-      courtesyRepository,
-      priceTableRepository,
-      termsRepository,
-      billingAudienceRepository,
-      notifications,
-      billIssuer: buildBillIssuer({ switchableModules: ['scheduling'] }),
-      billingStanding: buildBillingStanding(),
-      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
-      config: appConfig,
-    }),
+    listPriceReader: buildListPriceReader(),
     priceTableRepository,
     notifications,
     unitOfWork: new DrizzleUnitOfWork({ db }),

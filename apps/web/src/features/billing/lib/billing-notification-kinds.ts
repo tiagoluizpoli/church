@@ -1,3 +1,4 @@
+import { sumPrices } from '@church/domain-rules/billing-wording';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
@@ -16,6 +17,7 @@ import type {
   WhatGoesInput,
 } from '@/features/billing/lib/billing-notification-kinds.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
+import { formatListPrice } from '@/shared/billing/format-list-price';
 import { formatCount, rangeText } from '@/shared/billing/member-range-text';
 import type {
   NotificationCategoryDisplay,
@@ -46,15 +48,6 @@ function moduleName(module: string): string {
   return module === 'scheduling' ? m.church_modules_scheduling_name() : module;
 }
 
-/** Whole reais, tax included, as Módulos shows a list price. */
-function price(priceReais: number): string {
-  return new Intl.NumberFormat(getLocale(), {
-    style: 'currency',
-    currency: 'BRL',
-    maximumFractionDigits: 0,
-  }).format(priceReais);
-}
-
 /** Each paid Module with its price per month, in one sentence's list. */
 function modulePrices(modules: readonly BillingNoticeModulePrice[]): string {
   return modules
@@ -65,7 +58,7 @@ function modulePrices(modules: readonly BillingNoticeModulePrice[]): string {
           })
         : m.notification_member_range_module_price({
             moduleName: moduleName(module),
-            price: price(priceReais),
+            price: formatListPrice({ priceReais }),
           }),
     )
     .join('; ');
@@ -107,10 +100,6 @@ const OVERDUE_TITLES = {
   reminder: m.notification_bill_overdue_reminder_title,
   last: m.notification_bill_overdue_last_title,
 };
-
-/** The sum of the prices in effect, in whole reais. */
-const sumOf = (prices: readonly (number | null)[]) =>
-  prices.reduce<number>((sum, value) => sum + (value ?? 0), 0);
 
 /** A retention warning's words: what goes on which day, and how to keep it. */
 function deletionWords({ data, title }: DeletionWordsInput): NotificationWords {
@@ -161,7 +150,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           data.priceReais === null
             ? m.notification_trial_ending_body_no_price()
             : m.notification_trial_ending_body({
-                price: price(data.priceReais),
+                price: formatListPrice({ priceReais: data.priceReais }),
               }),
         details: [],
       }),
@@ -183,7 +172,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
         const amount =
           toBilling && data.priceReais !== null
             ? m.notification_module_turned_off_price({
-                price: price(data.priceReais),
+                price: formatListPrice({ priceReais: data.priceReais }),
               })
             : null;
         const pay =
@@ -222,12 +211,18 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
         }),
         summary: m.notification_member_range_crossed_body({
           count: formatCount(data.memberCount),
-          price: price(sumOf(data.modules.map(({ priceReais }) => priceReais))),
-          previousPrice: price(
-            sumOf(
-              data.modules.map(({ previousPriceReais }) => previousPriceReais),
-            ),
-          ),
+          price: formatListPrice({
+            priceReais: sumPrices({
+              pricesReais: data.modules.map(({ priceReais }) => priceReais),
+            }),
+          }),
+          previousPrice: formatListPrice({
+            priceReais: sumPrices({
+              pricesReais: data.modules.map(
+                ({ previousPriceReais }) => previousPriceReais,
+              ),
+            }),
+          }),
         }),
         details: [],
       }),
@@ -248,12 +243,14 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
             data.previousPriceReais === null
               ? m.notification_price_change_body_no_previous({
                   range,
-                  price: price(data.priceReais),
+                  price: formatListPrice({ priceReais: data.priceReais }),
                 })
               : m.notification_price_change_body({
                   range,
-                  price: price(data.priceReais),
-                  previousPrice: price(data.previousPriceReais),
+                  price: formatListPrice({ priceReais: data.priceReais }),
+                  previousPrice: formatListPrice({
+                    priceReais: data.previousPriceReais,
+                  }),
                 }),
           details: [],
         };
@@ -309,7 +306,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
     bill_issued: {
       words: ({ data }) => {
         const amount = m.notification_bill_issued_body({
-          amount: formatCentavos(data.amountCentavos),
+          amount: formatCentavos({ centavos: data.amountCentavos }),
           date: formatCalendarDay({
             day: parseCalendarDay({ value: data.dueOn }),
           }),
@@ -335,7 +332,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           month: monthOf(data.month),
         }),
         summary: m.notification_payment_confirmed_body({
-          amount: formatCentavos(data.amountCentavos),
+          amount: formatCentavos({ centavos: data.amountCentavos }),
           date: formatCalendarDay({
             day: parseCalendarDay({ value: data.paidOn }),
           }),
@@ -347,7 +344,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     payment_attempt_failed: {
       words: ({ data }) => {
-        const amount = formatCentavos(data.amountCentavos);
+        const amount = formatCentavos({ centavos: data.amountCentavos });
         const date = formatCalendarDay({
           day: parseCalendarDay({ value: data.attemptedOn }),
         });
@@ -413,7 +410,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
         title: OVERDUE_TITLES[data.stage]({ month: monthOf(data.month) }),
         summary: [
           m.notification_bill_overdue_body({
-            amount: formatCentavos(data.amountCentavos),
+            amount: formatCentavos({ centavos: data.amountCentavos }),
             date: formatCalendarDay({
               day: parseCalendarDay({ value: data.dueOn }),
             }),
@@ -437,7 +434,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
         }),
         summary: [
           m.notification_bill_reopened_body({
-            amount: formatCentavos(data.amountCentavos),
+            amount: formatCentavos({ centavos: data.amountCentavos }),
           }),
           ...graceLines({
             firstNotice: false,
@@ -456,7 +453,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
         title: m.notification_debt_still_owed_title(),
         summary: [
           m.notification_debt_still_owed_body({
-            amount: formatCentavos(data.amountCentavos),
+            amount: formatCentavos({ centavos: data.amountCentavos }),
           }),
           m.notification_grace_nothing_to_lock(),
           ...(data.hasPayer ? [] : [m.notification_bill_issued_no_profile()]),
@@ -508,7 +505,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
                 })
               : m.notification_courtesy_ending_module_price({
                   moduleName: moduleName(module),
-                  price: price(priceReais),
+                  price: formatListPrice({ priceReais }),
                 }),
           )
           .join('; ');
@@ -538,7 +535,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
       words: ({ data }) => ({
         title: m.notification_bill_waived_title({
           month: monthOf(data.month),
-          amount: formatCentavos(data.amountCentavos),
+          amount: formatCentavos({ centavos: data.amountCentavos }),
         }),
         summary: m.notification_bill_waived_body(),
         details: [],

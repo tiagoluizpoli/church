@@ -163,7 +163,7 @@ export function createCompositionRoot(
       courtesyRepository,
       billingAudienceRepository,
       termsRepository,
-      listPrices: managers.moduleSwitchBilling,
+      listPriceReader: managers.listPriceReader,
       priceTableRepository,
       notifications: managers.billingNotifications,
       unitOfWork,
@@ -175,7 +175,7 @@ export function createCompositionRoot(
           new NotifyCourtesyEndingJob({
             courtesyRepository,
             churchModuleRepository,
-            listPrices: managers.moduleSwitchBilling,
+            listPriceReader: managers.listPriceReader,
             priceTableRepository,
             billingProfileRepository,
             billingAudienceRepository,

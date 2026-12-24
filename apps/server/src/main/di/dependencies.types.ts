@@ -11,6 +11,7 @@ import type { IBillSettler } from '@/modules/billing/domain/contracts/applicatio
 import type { IBillingProfileManager } from '@/modules/billing/domain/contracts/application/billing-profile-manager';
 import type { IBillingReader } from '@/modules/billing/domain/contracts/application/billing-reader';
 import type { IBillingStanding } from '@/modules/billing/domain/contracts/application/billing-standing';
+import type { IListPriceReader } from '@/modules/billing/domain/contracts/application/list-price-reader';
 import type { INextBillPreviewer } from '@/modules/billing/domain/contracts/application/next-bill-previewer';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { BillNoticeRepository } from '@/modules/billing/domain/contracts/infrastructure/bill-notice.repository';
@@ -288,7 +289,9 @@ export interface CompositionRootDependencies {
   churchModuleManager: IChurchModuleManager;
   nextBillPreviewer: INextBillPreviewer;
   billingReader: IBillingReader;
-  /** Billing's answers to the Module switch, and its list prices. */
+  /** A Church's list prices and the member count behind them. */
+  listPriceReader: IListPriceReader;
+  /** Billing's answers to the Module switch. */
   moduleSwitchBilling: IModuleSwitchBilling;
   billingNotifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   billingProfileManager: IBillingProfileManager;

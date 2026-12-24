@@ -61,7 +61,7 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
               if (column.id === 'amount')
                 return (
                   <span className="tabular-nums">
-                    {formatCentavos(item.totalCentavos)}
+                    {formatCentavos({ centavos: item.totalCentavos })}
                   </span>
                 );
               if (column.id === 'status')
@@ -87,7 +87,7 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
                     {modulesOf(item)}
                   </span>
                   <span className="font-medium tabular-nums">
-                    {formatCentavos(item.totalCentavos)}
+                    {formatCentavos({ centavos: item.totalCentavos })}
                   </span>
                 </div>
               </div>

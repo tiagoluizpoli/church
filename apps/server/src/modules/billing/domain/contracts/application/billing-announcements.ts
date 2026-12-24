@@ -1,5 +1,6 @@
 import type { Instant } from '@lunalabs/time';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import type { IListPriceReader } from '@/modules/billing/domain/contracts/application/list-price-reader';
 import type {
   AnnouncedChurch,
   BillingAudienceRepository,
@@ -7,7 +8,6 @@ import type {
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
-import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { OperatorActionRepository } from '@/modules/core/domain/contracts/infrastructure/operator-action.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -62,7 +62,7 @@ export interface BillingAnnouncementsDependencies {
   termsRepository: TermsRepository;
   billingAudienceRepository: BillingAudienceRepository;
   /** Billing's own list prices: each Church's Member Range and what it pays now. */
-  listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
+  listPriceReader: IListPriceReader;
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   /** Core's log, written in Billing's unit of work. */
   operatorActions: OperatorActionRepository;

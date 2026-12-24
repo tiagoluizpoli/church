@@ -1,5 +1,6 @@
 import { calendarDayBounds, now } from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
+import type { IListPriceReader } from '../domain/contracts/application/list-price-reader';
 import type {
   NotifyCourtesyEndingJobDependencies,
   SendCourtesyNoticeInput,
@@ -18,7 +19,6 @@ import {
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
-import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -42,7 +42,7 @@ export class NotifyCourtesyEndingJob implements TimedJob {
     'listEndingsDue' | 'markNoticeSent'
   >;
   private readonly churchModuleRepository: Pick<ChurchModuleRepository, 'list'>;
-  private readonly listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
+  private readonly listPriceReader: IListPriceReader;
   private readonly priceTableRepository: Pick<
     PriceTableRepository,
     'findPriceInEffect'
@@ -61,7 +61,7 @@ export class NotifyCourtesyEndingJob implements TimedJob {
   constructor({
     courtesyRepository,
     churchModuleRepository,
-    listPrices,
+    listPriceReader,
     priceTableRepository,
     billingProfileRepository,
     billingAudienceRepository,
@@ -71,7 +71,7 @@ export class NotifyCourtesyEndingJob implements TimedJob {
   }: NotifyCourtesyEndingJobDependencies) {
     this.courtesyRepository = courtesyRepository;
     this.churchModuleRepository = churchModuleRepository;
-    this.listPrices = listPrices;
+    this.listPriceReader = listPriceReader;
     this.priceTableRepository = priceTableRepository;
     this.billingProfileRepository = billingProfileRepository;
     this.billingAudienceRepository = billingAudienceRepository;
@@ -124,7 +124,7 @@ export class NotifyCourtesyEndingJob implements TimedJob {
         .map(({ module }) => module);
       const modules = [];
       if (on.length > 0) {
-        const { memberCount } = await this.listPrices.findListPrices({
+        const { memberCount } = await this.listPriceReader.findListPrices({
           churchId,
           modules: [],
           at,

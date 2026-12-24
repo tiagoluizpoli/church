@@ -60,7 +60,7 @@ function PixAutomaticStartDialog({
       description={
         data
           ? m.billing_pix_automatic_start_summary({
-              amount: formatCentavos(data.totalCentavos),
+              amount: formatCentavos({ centavos: data.totalCentavos }),
             })
           : m.billing_pix_automatic_start_description()
       }

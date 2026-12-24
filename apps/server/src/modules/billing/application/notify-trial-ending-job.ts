@@ -6,6 +6,7 @@ import {
   today,
 } from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
+import type { IListPriceReader } from '../domain/contracts/application/list-price-reader';
 import type {
   NotifyTrialEndingJobDependencies,
   SendTermsNoticeInput,
@@ -29,7 +30,6 @@ import { memberRangeOf } from '../domain/services/pricing/member-range';
 import { dueTrialNotice } from '../domain/services/trial/trial-notice';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
-import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** How many Trials, or Churches, the job reads at a time; a run reads every batch. */
@@ -57,7 +57,7 @@ export class NotifyTrialEndingJob implements TimedJob {
   private readonly moduleTrialRepository: ModuleTrialRepository;
   private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly billingAudienceRepository: BillingAudienceRepository;
-  private readonly listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
+  private readonly listPriceReader: IListPriceReader;
   private readonly priceTableRepository: PriceTableRepository;
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   private readonly termsRepository: TermsRepository;
@@ -69,7 +69,7 @@ export class NotifyTrialEndingJob implements TimedJob {
     courtesyRepository,
     billingAudienceRepository,
     termsRepository,
-    listPrices,
+    listPriceReader,
     priceTableRepository,
     notifications,
     unitOfWork,
@@ -79,7 +79,7 @@ export class NotifyTrialEndingJob implements TimedJob {
     this.courtesyRepository = courtesyRepository;
     this.billingAudienceRepository = billingAudienceRepository;
     this.termsRepository = termsRepository;
-    this.listPrices = listPrices;
+    this.listPriceReader = listPriceReader;
     this.priceTableRepository = priceTableRepository;
     this.notifications = notifications;
     this.unitOfWork = unitOfWork;
@@ -217,7 +217,7 @@ export class NotifyTrialEndingJob implements TimedJob {
         tx,
       });
       if (!isRecorded) return;
-      const { memberCount } = await this.listPrices.findListPrices({
+      const { memberCount } = await this.listPriceReader.findListPrices({
         churchId,
         modules: [],
         at: now(),

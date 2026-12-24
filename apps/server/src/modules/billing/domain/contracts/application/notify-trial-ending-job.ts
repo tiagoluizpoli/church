@@ -1,6 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import type { Instant } from '@lunalabs/time';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
+import type { IListPriceReader } from '@/modules/billing/domain/contracts/application/list-price-reader';
 import type {
   AnnouncedChurch,
   BillingAudienceRepository,
@@ -16,7 +17,6 @@ import type {
   TermsRepository,
 } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
-import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface NotifyTrialEndingJobDependencies {
@@ -26,7 +26,7 @@ export interface NotifyTrialEndingJobDependencies {
   /** The Terms versions, for the effective-day notice to the Owner. */
   termsRepository: TermsRepository;
   /** Billing's own list prices, for this month's Member Range count. */
-  listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
+  listPriceReader: IListPriceReader;
   /** The price a Module becomes after its Trial, on its first Bill's issue date. */
   priceTableRepository: PriceTableRepository;
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;

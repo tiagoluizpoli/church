@@ -7,6 +7,10 @@
       "types": "./src/email-accent.ts",
       "default": "./src/email-accent.ts"
     },
+    "./billing-wording": {
+      "types": "./src/billing-wording.ts",
+      "default": "./src/billing-wording.ts"
+    },
     "./church-slug": {
       "types": "./src/church-slug.ts",
       "default": "./src/church-slug.ts"

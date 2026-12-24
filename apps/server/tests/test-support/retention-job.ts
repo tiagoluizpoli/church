@@ -5,9 +5,7 @@ import { BillingModuleSwitch } from '@/modules/billing/application/billing-modul
 import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
-import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
-import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
@@ -24,6 +22,7 @@ import { testDb as db } from '@/tests/integration/repositories/setup';
 import { buildBillIssuer } from '@/tests/test-support/bill-issuer';
 import { buildBillingStanding } from '@/tests/test-support/billing-standing';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import { buildListPriceReader } from '@/tests/test-support/list-price-reader';
 
 export interface BuildRetentionJobInput {
   /** Every line the job writes, info and error alike, in order. */
@@ -61,9 +60,8 @@ export function buildRetentionJob({
         decidePermission: async () => ({ allowed: true }),
       } as never,
       churchRepository: new DrizzleChurchRepository({ db }),
-      memberCountRepository: new DrizzleMemberCountRepository({ db }),
+      listPriceReader: buildListPriceReader(),
       moduleTrialRepository,
-      priceTableRepository: new DrizzlePriceTableRepository({ db }),
       termsRepository: new DrizzleTermsRepository({ db }),
       billingAudienceRepository,
       notifications,

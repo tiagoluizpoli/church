@@ -1,10 +1,12 @@
 import type { AppConfig } from '@church/app-config';
-import type { CalendarDay } from '@lunalabs/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type {
   BillingNotificationRequestSchemas,
   OVERDUE_NOTICE_STAGES,
 } from '../../billing-notification-kinds';
 import type { BillingTransactionalPayload } from '../../billing-transactional-email';
+import type { PaymentConfirmedStep } from '../../services/invoice/payment-confirmed-step.types';
+import type { IInvoiceSettingsReader } from './invoice-settings-reader';
 import type {
   BillNotice,
   BillNoticeRepository,
@@ -33,7 +35,31 @@ export interface TellPaymentConfirmedInput {
   billId: string;
   /** The day the payer paid. */
   paidOn: CalendarDay;
+  /** When we learnt of it: its 24 hours of waiting for the invoice start here. */
+  learntAt: Instant;
   /** The applier's transaction, which holds the Bill's lock. */
+  tx: TransactionContext;
+}
+
+export interface NeedsInvoiceLinkInput {
+  churchId: ChurchId;
+  /** The Billing Profile's email; null with none saved. */
+  billingEmail: string | null;
+  tx: TransactionContext;
+}
+
+/** The provider's PDF of an invoice, read just now. Never logged. */
+export interface InvoiceLink {
+  /** The provider's id of the invoice it opens. */
+  invoiceId: string;
+  url: string;
+}
+
+export interface SendWaitingPaymentConfirmedInput {
+  billId: string;
+  /** Null when it wasn't needed or couldn't be read. */
+  link: InvoiceLink | null;
+  /** The job's transaction, which holds the Church's lock. */
   tx: TransactionContext;
 }
 
@@ -102,8 +128,24 @@ export interface IBillMoneyNotices {
    * per Bill, and only while that charge is still the payable one.
    */
   emailBillIssued(input: EmailBillIssuedInput): Promise<void>;
-  /** Payment confirmed: once per Bill becoming paid. */
+  /**
+   * Payment confirmed, once per Bill becoming paid: at once, or, while invoices
+   * are on and the Bill qualifies for one, noted as waiting for it (spec #1553,
+   * section 8). Decided here only: turning invoices on later changes nothing.
+   */
   tellPaymentConfirmed(input: TellPaymentConfirmedInput): Promise<void>;
+  /**
+   * Whether a Payment confirmed also goes to the billing email, the only one
+   * with the invoice's link. Takes no lock: it only saves a provider call.
+   */
+  needsInvoiceLink(input: NeedsInvoiceLinkInput): Promise<boolean>;
+  /**
+   * A waiting Payment confirmed, decided again under the Bill's lock: nothing
+   * once it was sent, refunded or its Church deleted, or while it must wait.
+   */
+  sendWaitingPaymentConfirmed(
+    input: SendWaitingPaymentConfirmedInput,
+  ): Promise<void>;
   /** Payment attempt failed, for a still unpaid Bill (#1792's Pix Automático). */
   tellPaymentAttemptFailed(input: TellPaymentAttemptFailedInput): Promise<void>;
   /**
@@ -125,6 +167,7 @@ export interface BillMoneyNoticesDependencies {
   >;
   notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
   churchIdentity: ChurchIdentitySnapshotter;
+  invoiceSettings: IInvoiceSettingsReader;
   policy: Pick<AppConfig['billing'], 'billIssuedFallbackHours'>;
 }
 
@@ -147,6 +190,17 @@ export interface BillIssuedFactsInput {
 export interface OwedNoticeOfInput {
   bill: BillNotice | null;
 }
+
+export interface SendPaymentConfirmedNoticeInput {
+  bill: OwnedBillNotice;
+  paidOn: CalendarDay;
+  /** What it says of the invoice. */
+  step: Exclude<PaymentConfirmedStep, 'wait'>;
+  link: InvoiceLink | null;
+  tx: TransactionContext;
+}
+
+export type BillingAddressOfInput = NeedsInvoiceLinkInput;
 
 export interface EmailBillingAddressInput {
   bill: OwnedBillNotice;

@@ -405,7 +405,11 @@ export class DrizzleChargeRepository implements ChargeRepository {
   async reopenBill({ billId, at, tx }: ReopenBillInput): Promise<void> {
     await getClient({ db: this.db, tx })
       .update(bill)
-      .set({ status: 'unpaid', backToUnpaidAt: toDate({ instant: at }) })
+      .set({
+        status: 'unpaid',
+        backToUnpaidAt: toDate({ instant: at }),
+        paymentConfirmedWaitsSince: null,
+      })
       .where(eq(bill.id, billId));
   }
 

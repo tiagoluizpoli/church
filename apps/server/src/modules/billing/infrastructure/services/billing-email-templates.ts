@@ -445,6 +445,7 @@ function paymentConfirmedContent({
   locale,
 }: PaymentConfirmedContentInput): EmailContent {
   const options = { locale };
+  const { invoice, actionUrl } = payload;
   const subject = m.notification_payment_confirmed_title(
     { month: formatMonthYear({ day: payload.month, locale }) },
     options,
@@ -461,7 +462,19 @@ function paymentConfirmedContent({
         },
         options,
       ),
+      ...(invoice === 'ready'
+        ? [m.notification_payment_confirmed_invoice_ready({}, options)]
+        : []),
+      ...(invoice === 'later'
+        ? [m.notification_payment_confirmed_invoice_later({}, options)]
+        : []),
     ],
+    ...(actionUrl !== null && {
+      action: {
+        label: m.email_action_open_service_invoice({}, options),
+        url: actionUrl,
+      },
+    }),
   };
 }
 

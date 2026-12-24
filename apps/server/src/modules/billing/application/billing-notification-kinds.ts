@@ -999,6 +999,8 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
           kind: 'billing.payment-confirmed',
           month: payload.month,
           paidOn: payload.paidOn,
+          invoice: payload.invoice ?? null,
+          actionUrl: payload.invoiceUrl ?? null,
         };
       case 'payment-attempt-failed':
         return {

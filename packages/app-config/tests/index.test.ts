@@ -214,6 +214,7 @@ describe('billing config', () => {
       applyGraceIntervalMs: 60 * 1000,
       issueInvoicesIntervalMs: 10 * 60 * 1000,
       checkInvoicesIntervalMs: 24 * 60 * 60 * 1000,
+      notifyPaymentsConfirmedIntervalMs: 60 * 1000,
       paymentWebhook: {
         path: '/webhooks/payments/asaas',
         windowMs: 60 * 1000,

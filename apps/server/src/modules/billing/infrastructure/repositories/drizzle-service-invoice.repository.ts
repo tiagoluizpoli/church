@@ -40,7 +40,10 @@ import type {
   OptionalDateInput,
   ServiceInvoiceRowInput,
 } from './drizzle-service-invoice.repository.types';
-import { billQualifiesForInvoice } from './invoice-conditions';
+import {
+  BILL_INVOICE_FIRST,
+  billQualifiesForInvoice,
+} from './invoice-conditions';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import {
   getClient,
@@ -50,11 +53,12 @@ import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-
 
 const NAMED = { id: serviceInvoice.id, billId: serviceInvoice.billId };
 
-/** Another row of the same Bill, newer than the one the query reads. */
-const HAS_NEWER_ROW = sql`exists (
-  select 1 from ${serviceInvoice} newer
-  where newer.bill_id = ${serviceInvoice.billId}
-    and (newer.created_at, newer.id) > (${serviceInvoice.createdAt}, ${serviceInvoice.id})
+/** The row that is the Bill's invoice, for a query that reads `bill`. */
+const BILL_INVOICE_ID = sql`(
+  select ${serviceInvoice.id} from ${serviceInvoice}
+  where ${serviceInvoice.billId} = ${bill.id}
+  order by ${BILL_INVOICE_FIRST}
+  limit 1
 )`;
 
 function instantOf({ date }: OptionalDateInput): Instant | null {
@@ -118,8 +122,9 @@ function invoicePayerSnapshotOf({ row }: BillPayerInput): InvoicePayer | null {
 }
 
 /**
- * A qualifying Bill the job invoices: never tried, or its newest try cancelled
- * and the payment learnt after that was requested (spec #1553, section 5).
+ * A qualifying Bill the job invoices: never tried, or its invoice cancelled and
+ * the payment learnt after the last cancellation requested on any of its rows
+ * (spec #1553, section 5).
  */
 function isBillToInvoice({
   opensOn,
@@ -127,11 +132,16 @@ function isBillToInvoice({
   return and(
     billQualifiesForInvoice({ opensOn }),
     sql`coalesce((
-      select newest.state = 'cancelled'
-        and ${bill.paidLearntAt} > newest.cancel_requested_at
-      from ${serviceInvoice} newest
-      where newest.bill_id = ${bill.id}
-      order by newest.created_at desc, newest.id desc
+      select ${serviceInvoice.state} = 'cancelled'
+        and ${bill.paidLearntAt} > (
+          select max(cancelled.cancel_requested_at)
+          from ${serviceInvoice} cancelled
+          where cancelled.bill_id = ${bill.id}
+            and cancelled.state = 'cancelled'
+        )
+      from ${serviceInvoice}
+      where ${serviceInvoice.billId} = ${bill.id}
+      order by ${BILL_INVOICE_FIRST}
       limit 1
     ), not exists (
       select 1 from ${serviceInvoice} tried where tried.bill_id = ${bill.id}
@@ -402,7 +412,7 @@ export class DrizzleServiceInvoiceRepository
             and(
               eq(serviceInvoice.state, 'refused'),
               eq(bill.status, 'paid'),
-              sql`not ${HAS_NEWER_ROW}`,
+              eq(serviceInvoice.id, BILL_INVOICE_ID),
             ),
           ),
         ),

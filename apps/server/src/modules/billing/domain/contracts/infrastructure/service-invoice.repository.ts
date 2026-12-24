@@ -101,8 +101,9 @@ export type InvoiceOfBill = Pick<StoredServiceInvoice, 'id' | 'billId'>;
 
 export interface ServiceInvoiceRepository {
   /**
-   * Bills the job invoices: qualifying ones with no row, or whose newest row
-   * is cancelled and whose payment was learnt after that was requested.
+   * Bills the job invoices: qualifying ones with no row, or with no live row,
+   * the newest cancelled and the payment learnt after the last cancellation
+   * requested on any of its rows.
    */
   listBillsToInvoice(input: ListBillsToInvoiceInput): Promise<string[]>;
   /** Holds the Bill's row to the end of the transaction; false once it is gone. */
@@ -130,7 +131,7 @@ export interface ServiceInvoiceRepository {
   /** Authorised on a Bill not paid, and not reported since it stopped being paid. */
   listValidOnUnpaidBills(): Promise<InvoiceOfBill[]>;
   markUnpaidReported(input: MarkUnpaidReportedInput): Promise<void>;
-  /** Not authorised yet; a refused one while it is its paid Bill's newest. */
+  /** Not authorised yet; a refused one while its paid Bill has no live or newer one. */
   listLate(input: ListLateInvoicesInput): Promise<InvoiceOfBill[]>;
   hasAny(input: InvoicesOfProviderInput): Promise<boolean>;
   findMany(input: FindInvoicesInput): Promise<StoredServiceInvoice[]>;

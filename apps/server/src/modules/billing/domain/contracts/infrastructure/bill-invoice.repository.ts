@@ -3,8 +3,8 @@ import type { PaymentProviderName } from './payment-provider';
 import type { ServiceInvoiceTry } from '@/modules/billing/domain/services/invoice/service-invoice-standing.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 
-/** A Bill's newest try at a Service Invoice. */
-export interface NewestServiceInvoice extends ServiceInvoiceTry {
+/** A Bill's Service Invoice: its live try, else its newest. */
+export interface BillServiceInvoice extends ServiceInvoiceTry {
   /** The one it was made for: no other provider can be asked about it. */
   provider: PaymentProviderName;
   /** The provider's id for it; null before it was sent. */
@@ -17,7 +17,7 @@ export interface BillInvoiceFacts {
   /** Its status is `paid` now. */
   isBillPaid: boolean;
   /** Null when the Bill never had one. */
-  newest: NewestServiceInvoice | null;
+  invoice: BillServiceInvoice | null;
   /** The Bill qualifies for one from `opensOn`; false with no such day. */
   qualifies: boolean;
 }

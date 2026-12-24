@@ -24,6 +24,7 @@ const {
   logged,
   at,
   issueAt,
+  checkAt,
   paidBill,
   refund,
   payAgain,
@@ -781,6 +782,52 @@ describe('when an invoice is replaced', () => {
     await issueAt('2027-03-08 12:00');
     await issueAt('2027-03-08 12:10');
     expect(await states()).toEqual(['cancelled']);
+  });
+
+  /**
+   * The first refused, its replacement authorised and then cancelled on a
+   * refund, the Bill paid again, and the first found valid after all.
+   */
+  async function olderKeptBesideCancelled() {
+    const { billId } = await refusedThenAsked();
+    await issueAt('2027-03-05 14:10');
+    const replacement = (await atProvider())[1]?.id ?? '';
+    await fake.authorise({ invoiceId: replacement });
+    await issueAt('2027-03-05 14:20');
+    const [older, newer] = await rows();
+    await refund(billId, '2027-03-08 09:00');
+    await requestCancel(newer?.id ?? '', '2027-03-08 10:00');
+    await issueAt('2027-03-08 10:10');
+    await fake.finishCancellation({ invoiceId: replacement });
+    await issueAt('2027-03-08 10:20');
+    await payAgain(billId, '2027-03-08 11:00');
+    const second = await secondOf(older?.id ?? '', '2027-03-08 11:05');
+    await issueAt('2027-03-08 11:10');
+    expect(await rows()).toMatchObject([
+      { state: 'authorised', providerInvoiceId: second },
+      { state: 'cancelled', providerInvoiceId: replacement },
+    ]);
+    steerable.reset();
+    return second;
+  }
+
+  it('fails no run while an older one is live beside a newer cancelled one', async () => {
+    await olderKeptBesideCancelled();
+    await issueAt('2027-03-08 11:20');
+    await issueAt('2027-03-08 11:30');
+    expect(steerable.inputsOf('issue')).toEqual([]);
+    expect(await states()).toEqual(['authorised', 'cancelled']);
+  });
+
+  it('makes none when that older one is cancelled too and the Bill stays paid', async () => {
+    const second = await olderKeptBesideCancelled();
+    await fake.finishCancellation({ invoiceId: second });
+    await checkAt('2027-03-09 03:00');
+    expect(await states()).toEqual(['cancelled', 'cancelled']);
+    await issueAt('2027-03-09 03:10');
+    await issueAt('2027-03-09 03:20');
+    expect(steerable.inputsOf('issue')).toEqual([]);
+    expect(await states()).toEqual(['cancelled', 'cancelled']);
   });
 
   it('keeps the first when refunded, paid again and never cancelled', async () => {

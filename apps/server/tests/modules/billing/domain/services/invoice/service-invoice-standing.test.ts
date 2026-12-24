@@ -11,7 +11,7 @@ const AT_24_H = instant('2027-03-06T12:00:00.000Z');
 
 const standingAt = (state: StoredServiceInvoiceState, at = AT_24_H) =>
   serviceInvoiceStandingOf({
-    newest: { state, createdAt: CREATED_AT },
+    invoice: { state, createdAt: CREATED_AT },
     isBillPaid: true,
     willBeIssued: true,
     at,
@@ -20,7 +20,7 @@ const standingAt = (state: StoredServiceInvoiceState, at = AT_24_H) =>
 /** The same try on a Bill refunded since, or refunded and then waived. */
 const unpaidStandingAt = (state: StoredServiceInvoiceState, at = AT_24_H) =>
   serviceInvoiceStandingOf({
-    newest: { state, createdAt: CREATED_AT },
+    invoice: { state, createdAt: CREATED_AT },
     isBillPaid: false,
     willBeIssued: false,
     at,
@@ -41,7 +41,7 @@ describe('serviceInvoiceStandingOf', () => {
   });
 
   it('is issuing with no try yet for a Bill that will get one, else nothing', () => {
-    const none = { newest: null, isBillPaid: true, at: AT_24_H };
+    const none = { invoice: null, isBillPaid: true, at: AT_24_H };
     expect(serviceInvoiceStandingOf({ ...none, willBeIssued: true })).toBe(
       'issuing',
     );

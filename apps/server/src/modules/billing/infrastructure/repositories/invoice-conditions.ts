@@ -1,7 +1,14 @@
-import { bill } from '@church/db';
+import { bill, serviceInvoice } from '@church/db';
 import { toDateColumn } from '@lunalabs/time';
-import { type SQL, sql } from 'drizzle-orm';
+import { inArray, type SQL, sql } from 'drizzle-orm';
 import type { BillQualifiesForInvoiceInput } from './invoice-conditions.types';
+
+/**
+ * A Bill's invoice comes first among its rows: the live one (waiting, sent or
+ * authorised; the index allows one), else the newest. An older row can turn
+ * live again beside a newer dead one.
+ */
+export const BILL_INVOICE_FIRST: SQL = sql`${inArray(serviceInvoice.state, ['waiting', 'sent', 'authorised'])} desc, ${serviceInvoice.createdAt} desc, ${serviceInvoice.id} desc`;
 
 /**
  * `qualifiesForInvoice` in SQL, for a query over `bill`: one table of cases

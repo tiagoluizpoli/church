@@ -370,6 +370,23 @@ describe('what billing.check-invoices reports', () => {
     expect(reports()).toEqual([]);
   });
 
+  it('never calls late a newer refusal beside an older one that is valid', async () => {
+    const billId = await paidBill();
+    const refused = { billId, state: 'refused' } as const;
+    const older = await insertRow({
+      ...refused,
+      createdAt: '2027-03-05 10:00',
+    });
+    await insertRow({ ...refused, createdAt: '2027-03-05 11:00' });
+    await insertRow({ billId, createdAt: '2027-03-05 12:00' });
+    await madeAtProvider(`church-nfse-${older}`, 'authorised');
+    await issueAt('2027-03-05 12:10');
+    expect(await states()).toEqual(['authorised', 'refused']);
+    await checkAt('2027-03-07 03:00');
+    await checkAt('2027-03-08 03:00');
+    expect(reports()).toEqual([]);
+  });
+
   it('still reports the late ones, and fails, when the list cannot be read', async () => {
     const { billId } = await sentBill();
     steerable.steer('list', () =>

@@ -1,6 +1,6 @@
 import { bill, serviceInvoice } from '@church/db';
 import { fromDate } from '@lunalabs/time';
-import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, sql } from 'drizzle-orm';
 import type {
   BillInvoiceFacts,
   BillInvoiceRepository,
@@ -8,7 +8,10 @@ import type {
   ListBillInvoiceFactsInput,
 } from '../../domain/contracts/infrastructure/bill-invoice.repository';
 import type { DrizzleBillInvoiceRepositoryInput } from './drizzle-bill-invoice.repository.types';
-import { billQualifiesForInvoice } from './invoice-conditions';
+import {
+  BILL_INVOICE_FIRST,
+  billQualifiesForInvoice,
+} from './invoice-conditions';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export class DrizzleBillInvoiceRepository implements BillInvoiceRepository {
@@ -27,7 +30,8 @@ export class DrizzleBillInvoiceRepository implements BillInvoiceRepository {
     const qualifies = opensOn
       ? billQualifiesForInvoice({ opensOn })
       : sql<boolean>`false`;
-    // The newest try of each Bill: the first row of its id.
+    // Each Bill's invoice: the first row of its id.
+    // list-order: BILL_INVOICE_FIRST ends in the row's id
     const rows = await this.db
       .selectDistinctOn([bill.id], {
         billId: bill.id,
@@ -43,17 +47,13 @@ export class DrizzleBillInvoiceRepository implements BillInvoiceRepository {
       .from(bill)
       .leftJoin(serviceInvoice, eq(serviceInvoice.billId, bill.id))
       .where(and(eq(bill.churchId, churchId), inArray(bill.id, billIds)))
-      .orderBy(
-        asc(bill.id),
-        desc(serviceInvoice.createdAt),
-        desc(serviceInvoice.id),
-      );
+      .orderBy(asc(bill.id), BILL_INVOICE_FIRST);
     return rows.map(
       ({ billId, billStatus, qualifies: isQualifying, invoice }) => ({
         billId,
         isBillPaid: billStatus === 'paid',
         qualifies: isQualifying,
-        newest: invoice && {
+        invoice: invoice && {
           ...invoice,
           createdAt: fromDate({ date: invoice.createdAt }),
         },

@@ -109,16 +109,19 @@ export class InvoiceFollower implements IInvoiceFollower {
       if (!row) continue;
       invoicesOf.set(row, [...(invoicesOf.get(row) ?? []), invoice]);
     }
+    const answers = [...invoicesOf].flatMap(([row, invoices]) => {
+      const ownId = row.providerInvoiceId;
+      const invoice = adoptedInvoiceOf({ invoices, ownId });
+      if (!invoice) return [];
+      const own = invoices.find(({ invoiceId }) => invoiceId === ownId);
+      const answer = { row, own, invoice, readAt };
+      return isNewAnswer(answer) ? [answer] : [];
+    });
+    // Only new ones: a run short of time would stop at one with nothing to write.
     await run.each({
-      rows: [...invoicesOf],
-      nameOf: ([{ id, billId }]) => `bill=${billId} invoice=${id}`,
-      handle: async ([row, invoices]) => {
-        const ownId = row.providerInvoiceId;
-        const invoice = adoptedInvoiceOf({ invoices, ownId });
-        if (!invoice) return;
-        const own = invoices.find(({ invoiceId }) => invoiceId === ownId);
-        const answer = { row, own, invoice, readAt };
-        if (!isNewAnswer(answer)) return;
+      rows: answers,
+      nameOf: ({ row }) => `bill=${row.billId} invoice=${row.id}`,
+      handle: async (answer) => {
         await this.answerWriter.write({ ...answer, run });
       },
     });

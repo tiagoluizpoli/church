@@ -131,6 +131,27 @@ describe('billing.check-invoices, on invoices we sent', () => {
     ]);
   });
 
+  it('writes a later cancelled one with no time left, past an older one with nothing new', async () => {
+    const { invoiceId: older } = await authorisedBill();
+    const laterBill = await paidBill({ month: '2027-02-01' });
+    await issueAt('2027-03-05 12:30');
+    const later = (await atProvider())[1]?.id ?? '';
+    await fake.authorise({ invoiceId: later });
+    await issueAt('2027-03-05 12:40');
+    await fake.finishCancellation({ invoiceId: later });
+    steerable.steer('list', async (input) => {
+      const listed = await fake.list(input);
+      // The list alone took longer than a run may.
+      at('2027-03-06 03:30');
+      return listed;
+    });
+    await checkAt('2027-03-06 03:00');
+    expect(await rows()).toMatchObject([
+      { state: 'authorised', providerInvoiceId: older },
+      { billId: laterBill, state: 'cancelled', providerInvoiceId: later },
+    ]);
+  });
+
   it('writes a listed answer on a row whose own was lost', async () => {
     const billId = await paidBill();
     const rowId = await insertRow({

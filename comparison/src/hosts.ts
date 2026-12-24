@@ -82,3 +82,19 @@ export const HOSTS: HostConfig[] = [
     blockers: [VALIDATE_GATE, MODULES_DEPLOY],
   },
 ];
+
+/**
+ * The machines `--hosts` names (all without it). The one `run.ts` runs on has
+ * no `ssh` and must be among them: the report reads both sides from its disk.
+ */
+export function selectHosts(names?: string[]) {
+  const hosts = names
+    ? HOSTS.filter((host) => names.includes(host.name))
+    : HOSTS;
+  if (!hosts.some((host) => !host.ssh)) {
+    throw new Error(
+      `--hosts ${names?.join(',')} leaves out the machine run.ts runs on; to run on one machine, start it on that machine with --hosts pc`,
+    );
+  }
+  return hosts;
+}

@@ -43,7 +43,8 @@ export interface StepContext {
   /**
    * Reads this side's journey database (`$1` placeholders): only what the
    * app never shows, such as a password reset link's token. Build state
-   * through the UI or `api`, never by writing here.
+   * through the UI or `api`, never by writing here. The one exception is
+   * `setUserName` (`app-calls.ts`): no route on the branch writes a User name.
    */
   query(text: string, values?: unknown[]): Promise<Record<string, unknown>[]>;
 }

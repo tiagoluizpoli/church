@@ -1,5 +1,6 @@
 import { signInAsColheitaAdmin } from '../_lib/invitations';
 import { openList, pickListFilter } from './_list';
+import { postOpenCycle } from '@/app-calls';
 import { act, defineJourney } from '@/journey';
 
 /**
@@ -36,10 +37,7 @@ export default defineJourney({
           ],
         },
       });
-      await context.api({
-        method: 'POST',
-        path: `/api/v1/admin/cycles/${created.id}/send`,
-      });
+      await postOpenCycle(context, created.id as string);
     }),
     openList(),
     act('switch Período to Passados', ({ page }) =>

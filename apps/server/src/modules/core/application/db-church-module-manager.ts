@@ -518,6 +518,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
           listPriceReais: prices[index]?.priceReais ?? null,
           trial: trials[index]?.trial ?? null,
           chargeableFrom: trials[index]?.chargeableFrom ?? null,
+          free: trials[index]?.free ?? null,
         };
       }),
       openCycles: openCycles.map(({ name, endDate }) => ({ name, endDate })),

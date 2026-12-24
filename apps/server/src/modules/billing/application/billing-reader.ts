@@ -20,6 +20,7 @@ import type {
   ViewOfInput,
 } from '../domain/contracts/application/billing-reader';
 import type { BillRepository } from '../domain/contracts/infrastructure/bill.repository';
+import type { CourtesyRepository } from '../domain/contracts/infrastructure/courtesy.repository';
 import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
 import type { PaymentProviderName } from '../domain/contracts/infrastructure/payment-provider';
 import type { PixAutomaticRepository } from '../domain/contracts/infrastructure/pix-automatic.repository';
@@ -27,12 +28,15 @@ import {
   billStandingOf,
   canPayBill,
 } from '../domain/services/bill/bill-standing';
+import {
+  courtesyInForceAt,
+  waitsForEndingNotice,
+} from '../domain/services/courtesy/courtesy';
 import { isOverdue, unpaidBillFactsOf } from '../domain/services/grace/overdue';
 import { pixAutomaticStateOf } from '../domain/services/payment/pix-automatic-state';
 import type { PixAutomaticState } from '../domain/services/payment/pix-automatic-state.types';
 import { dueRangeNotices } from '../domain/services/pricing/range-notice';
 import type { RangeNotice } from '../domain/services/pricing/range-notice.types';
-import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 
 /** A Bill with its standing and Pagar agora, as both reads show it. */
@@ -68,7 +72,7 @@ function viewOf({
  * 2026-12-22).
  */
 export class BillingReader implements IBillingReader {
-  private readonly churchRepository: Pick<ChurchRepository, 'getById'>;
+  private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly billRepository: Pick<
     BillRepository,
     'findChurchBillOfMonth' | 'listChurchBills'
@@ -90,7 +94,7 @@ export class BillingReader implements IBillingReader {
   private readonly pixAutomaticEnabled: boolean;
 
   constructor({
-    churchRepository,
+    courtesyRepository,
     billRepository,
     memberCountRepository,
     churchModuleRepository,
@@ -98,7 +102,7 @@ export class BillingReader implements IBillingReader {
     provider,
     policy,
   }: BillingReaderDependencies) {
-    this.churchRepository = churchRepository;
+    this.courtesyRepository = courtesyRepository;
     this.billRepository = billRepository;
     this.memberCountRepository = memberCountRepository;
     this.churchModuleRepository = churchModuleRepository;
@@ -109,19 +113,27 @@ export class BillingReader implements IBillingReader {
   }
 
   async read({ churchId }: ReadBillingInput): Promise<BillingOverview> {
-    const { day, timeZone } = await this.todayOf({ churchId });
+    const { day, timeZone, periods } = await this.todayOf({ churchId });
     const month = firstOfMonth({ day });
     const summary = await this.billRepository.findChurchBillOfMonth({
       churchId,
       month,
     });
     const pixAutomatic = await this.pixAutomaticOf({ churchId });
+    const at = now();
+    const courtesy = courtesyInForceAt({ periods, at, timeZone });
+    // The alerts follow the count job's rule (spec #1554, section 6).
+    const holdsAlerts = waitsForEndingNotice({ periods, at, timeZone });
     return {
       currentBill: summary ? viewOf({ summary, today: day, timeZone }) : null,
       paymentMethod:
         pixAutomatic === 'active' ? 'pix-automatic' : 'pix-or-boleto-monthly',
       pixAutomatic,
-      alerts: await this.alertsOf({ churchId, month }),
+      alerts: holdsAlerts ? [] : await this.alertsOf({ churchId, month }),
+      courtesy: courtesy && {
+        until: courtesy.until,
+        endingNoticeSent: courtesy.endingNoticeSentAt !== null,
+      },
     };
   }
 
@@ -166,10 +178,10 @@ export class BillingReader implements IBillingReader {
   }
 
   private async todayOf({ churchId }: TodayOfInput): Promise<ChurchToday> {
-    const { timezone: timeZone } = await this.churchRepository.getById({
-      id: churchId,
+    const { timeZone, periods } = await this.courtesyRepository.findFacts({
+      churchId,
     });
-    return { day: today({ instant: now(), timeZone }), timeZone };
+    return { day: today({ instant: now(), timeZone }), timeZone, periods };
   }
 
   /** As the count job decides them, shown all month while they hold. */

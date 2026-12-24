@@ -220,8 +220,10 @@ export class DrizzleBillRepository implements BillRepository {
     churchId,
     before,
     limit,
+    tx,
   }: ListChurchBillsInput): Promise<ChurchBillSummary[]> {
     return this.readChurchBills({
+      tx,
       where: and(
         eq(bill.churchId, churchId),
         lt(bill.month, toDateColumn({ day: before })),
@@ -234,13 +236,15 @@ export class DrizzleBillRepository implements BillRepository {
   private async readChurchBills({
     where,
     limit,
+    tx,
   }: ReadChurchBillsInput): Promise<ChurchBillSummary[]> {
+    const client = getClient({ db: this.db, tx });
     // The overdue rule's start reads the Bill's first charge (#1552).
-    const firstCharge = this.db
+    const firstCharge = client
       .select({ createdAt: sql`min(${charge.createdAt})` })
       .from(charge)
       .where(eq(charge.billId, bill.id));
-    const rows = await this.db
+    const rows = await client
       .select({
         id: bill.id,
         month: bill.month,
@@ -265,7 +269,7 @@ export class DrizzleBillRepository implements BillRepository {
       .orderBy(desc(bill.month), asc(bill.id))
       .limit(limit);
     if (rows.length === 0) return [];
-    const lines = await this.db
+    const lines = await client
       .select({
         billId: billLine.billId,
         module: billLine.module,

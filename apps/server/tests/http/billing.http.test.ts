@@ -196,6 +196,7 @@ describe('getBilling', () => {
       // The app's own settings: Pix Automático is off, so it has no state.
       pixAutomatic: null,
       alerts: [],
+      courtesy: null,
     });
   });
 

@@ -84,6 +84,7 @@ describe("a paid Module's Trial", () => {
       listPriceReais: 50,
       trial: null,
       chargeableFrom: null,
+      free: null,
     });
   });
 
@@ -99,6 +100,7 @@ describe("a paid Module's Trial", () => {
       lockWaiting: false,
       listPriceReais: 50,
       ...FIRST_TRIAL,
+      free: null,
     });
     expect(await scheduling(read({ as: 'ada' }))).toMatchObject(FIRST_TRIAL);
     expect(await trialsOf()).toEqual([

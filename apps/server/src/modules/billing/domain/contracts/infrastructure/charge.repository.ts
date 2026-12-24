@@ -146,6 +146,13 @@ export interface MarkBillPaidInput {
   tx: TransactionContext;
 }
 
+export interface WaiveBillInput {
+  billId: string;
+  /** Our id of the charge the Waiver cancelled at the provider; null with none. */
+  chargeId: string | null;
+  tx: TransactionContext;
+}
+
 export interface ReopenBillInput {
   billId: string;
   at: Instant;
@@ -238,6 +245,11 @@ export interface ChargeRepository {
   markBillPaid(input: MarkBillPaidInput): Promise<void>;
   /** A paid Bill goes back to unpaid, keeping when. */
   reopenBill(input: ReopenBillInput): Promise<void>;
+  /**
+   * Forgives the Bill as waived only while it is unpaid, no charge of it is
+   * payable, and `chargeId` (when given) is cancelled: true when it did.
+   */
+  waiveBill(input: WaiveBillInput): Promise<boolean>;
   /**
    * Every payable charge, whatever its Bill's status, by charge id, for
    * reconciliation: a payable charge on a Bill nobody owes is cancelled.

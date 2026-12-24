@@ -153,6 +153,7 @@ export function buildManagers({
     priceTableRepository,
     memberCountRepository,
     moduleTrialRepository,
+    courtesyRepository,
     billingAudienceRepository,
     termsRepository,
     billingProfileRepository,
@@ -222,7 +223,7 @@ export function buildManagers({
     new BillIssuer({
       churchRepository,
       churchModuleRepository,
-      moduleTrialRepository,
+      courtesyRepository,
       memberCountRepository,
       priceTableRepository,
       billingProfileRepository,
@@ -242,6 +243,7 @@ export function buildManagers({
       churchRepository,
       memberCountRepository,
       moduleTrialRepository,
+      courtesyRepository,
       priceTableRepository,
       termsRepository,
       billingAudienceRepository,
@@ -847,7 +849,7 @@ export function buildManagers({
     new NextBillPreviewer({
       churchRepository,
       churchModuleRepository,
-      moduleTrialRepository,
+      courtesyRepository,
       priceTableRepository,
       billRepository,
       moduleSwitchBilling,
@@ -858,7 +860,7 @@ export function buildManagers({
   const billingReader =
     overrides.billingReader ??
     new BillingReader({
-      churchRepository,
+      courtesyRepository,
       billRepository,
       memberCountRepository,
       churchModuleRepository,

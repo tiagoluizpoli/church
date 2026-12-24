@@ -16,13 +16,16 @@ import { buildServices } from './build-services';
 import type { CompositionRoot } from './composition-root.types';
 import type { CompositionRootDependencies } from './dependencies.types';
 import { buildServerConfig } from './server-config';
+import { BillWaiver } from '@/modules/billing/application/bill-waiver';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
+import { NotifyCourtesyEndingJob } from '@/modules/billing/application/notify-courtesy-ending-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { ClearExpiredLogNamesJob } from '@/modules/core/application/clear-expired-log-names-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
 import { DrizzleExpiredLogNameRepository } from '@/modules/core/infrastructure/repositories/drizzle-expired-log-name.repository';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { DrizzleSchedulingExpiredLogNameRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-expired-log-name.repository';
 
 export type { CompositionRootDependencies } from './dependencies.types';
@@ -94,6 +97,8 @@ export function createCompositionRoot(
     churchModuleRepository,
     memberCountRepository,
     moduleTrialRepository,
+    courtesyRepository,
+    billingProfileRepository,
     billingAudienceRepository,
     priceTableRepository,
     termsRepository,
@@ -128,6 +133,17 @@ export function createCompositionRoot(
       termsRepository,
       listPrices: managers.moduleSwitchBilling,
       priceTableRepository,
+      notifications: managers.billingNotifications,
+      unitOfWork,
+      policy: config.billing,
+    }),
+    new NotifyCourtesyEndingJob({
+      courtesyRepository,
+      churchModuleRepository,
+      listPrices: managers.moduleSwitchBilling,
+      priceTableRepository,
+      billingProfileRepository,
+      billingAudienceRepository,
       notifications: managers.billingNotifications,
       unitOfWork,
       policy: config.billing,
@@ -178,6 +194,22 @@ export function createCompositionRoot(
     churchDeletionBilling: managers.churchDeletionBilling,
     sessionGateway: services.sessionGateway,
     operatorAccountDeletion: managers.accountDeletionManager,
+    billWaiver: new BillWaiver({
+      churchRepository: repositories.churchRepository,
+      billRepository,
+      chargeRepository: repositories.chargeRepository,
+      churchAccessRepository,
+      churchModuleRepository,
+      paymentApplier: billingPayments?.paymentApplier ?? null,
+      provider: paymentProvider?.provider ?? 'off',
+      operatorActions: new DrizzleOperatorActionRepository(),
+      billingAudienceRepository,
+      notifications: managers.billingNotifications,
+      billSettler: managers.billSettler,
+      billingStanding: managers.billingStanding,
+      unitOfWork,
+      logError: (message) => console.error(message),
+    }),
     locale: {
       localeCookieName: config.localeCookieName,
       defaultLocale: config.defaultLocale,

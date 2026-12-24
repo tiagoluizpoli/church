@@ -22,7 +22,7 @@ function hasKind({ payments, kind }: HasKindInput): boolean {
 }
 
 /** A charge's payment stands while it was paid and its money hasn't gone back. */
-function stands({ payments }: StandsInput): boolean {
+export function stands({ payments }: StandsInput): boolean {
   const wasPaid =
     hasKind({ payments, kind: 'paid' }) ||
     hasKind({ payments, kind: 'paid-twice' });

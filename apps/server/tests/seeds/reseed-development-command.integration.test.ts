@@ -70,6 +70,8 @@ const TIME_DERIVED_OR_AUDIT_COLUMNS = new Set([
   'expires_at',
   'joined_at',
   'changed_at',
+  // operator_action: when provisioning ran.
+  'at',
 ]);
 
 /**

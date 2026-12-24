@@ -261,6 +261,8 @@ describe('environment reset', () => {
         'first-church',
         '--admin-email',
         'admin@first-church.test',
+        '--reason',
+        'Test: provision after the reset',
       ],
       connected: STAGING,
     });

@@ -39,7 +39,7 @@ export interface ChurchModuleTurnOffView
 /** One Module as its Church's Admins read it. */
 export interface ChurchModuleView
   extends Pick<ChurchModule, 'module' | 'isOn'>,
-    Pick<ModuleTrialView, 'trial' | 'chargeableFrom'> {
+    Pick<ModuleTrialView, 'trial' | 'chargeableFrom' | 'free'> {
   turningOff: ChurchModuleTurnOffView | null;
   /** Read-only now (spec #1552). */
   locked: boolean;

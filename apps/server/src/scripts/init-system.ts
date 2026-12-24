@@ -58,6 +58,7 @@ export async function runInitSystem({
         churchSlug: seedData.churchSlug,
         adminEmail: seedData.adminEmail,
         operatorUserId: operator.id,
+        reason: 'Local init-system',
       });
       church = provisioned.church;
     } else {

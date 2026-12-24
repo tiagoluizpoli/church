@@ -80,9 +80,9 @@ export class BillingProfileController implements FastifyController {
           record: { churchId },
         } as const;
         await assertPermission({ authorityGuard, request, question });
-        const read = await this.billingProfileManager.get({ churchId });
+        const answer = await this.billingProfileManager.get({ churchId });
         const paidModuleOn = requestModulesOn({ request }).length > 0;
-        return reply.send(responseOf({ read, paidModuleOn }));
+        return reply.send(responseOf({ answer, paidModuleOn }));
       },
     );
 
@@ -122,16 +122,30 @@ export class BillingProfileController implements FastifyController {
           throw new RefusalError({ code: 'FORBIDDEN' });
         }
         const paidModuleOn = requestModulesOn({ request }).length > 0;
-        return reply.send(responseOf({ read: outcome.read, paidModuleOn }));
+        return reply.send(responseOf({ answer: outcome, paidModuleOn }));
       },
     );
   }
 }
 
-function responseOf({ read, paidModuleOn }: ResponseOfInput) {
+function responseOf({ answer, paidModuleOn }: ResponseOfInput) {
+  const { read, courtesyHidesAlert } = answer;
   if (read.saved) {
     const { savedAt, profile } = read;
-    return { saved: true, paidModuleOn, savedAt, ...profile };
+    return {
+      saved: true,
+      paidModuleOn,
+      courtesyHidesAlert,
+      savedAt,
+      ...profile,
+    };
   }
-  return { saved: false, paidModuleOn, savedAt: null, ...read.prefill };
+  const { prefill } = read;
+  return {
+    saved: false,
+    paidModuleOn,
+    courtesyHidesAlert,
+    savedAt: null,
+    ...prefill,
+  };
 }

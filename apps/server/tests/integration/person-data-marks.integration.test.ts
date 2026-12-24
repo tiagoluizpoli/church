@@ -200,5 +200,41 @@ describe('test 1: nothing is left without an answer (spec #1545)', () => {
         }),
       ).toEqual(['made_up.user_id: links to user, marked stays']);
     });
+
+    it('another link to a Person marked stays, even one that refuses deletion', async () => {
+      const catalog = await withPlantedTable({
+        ddl: 'create table made_up (id uuid primary key, user_id text references "user"(id) on delete restrict)',
+      });
+
+      expect(
+        findUnanswered({
+          catalog,
+          declarations: withMadeUp({
+            tables: [
+              {
+                table: 'made_up',
+                mark: 'stays',
+                columns: { stays: ['user_id'] },
+              },
+            ],
+          }),
+        }),
+      ).toEqual(['made_up.user_id: links to user, marked stays']);
+    });
+
+    it.each([
+      'no action',
+      'cascade',
+    ])("the Operator Action's operator marked stays once its link is on delete %s", async (onDelete) => {
+      const catalog = await withPlantedTable({
+        ddl: `alter table operator_action drop constraint operator_action_operator_id_user_id_fk;
+          alter table operator_action add constraint operator_action_operator_id_user_id_fk
+            foreign key (operator_id) references "user"(id) on delete ${onDelete}`,
+      });
+
+      expect(
+        findUnanswered({ catalog, declarations: PERSON_DATA_DECLARATIONS }),
+      ).toEqual(['operator_action.operator_id: links to user, marked stays']);
+    });
   });
 });

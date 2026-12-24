@@ -57,6 +57,8 @@ export function NextBillPanel({ changes, nameOf }: NextBillPanelProps) {
   const drafted = useNextBill({ changes, enabled: changes.length > 0 });
   const query = changes.length > 0 ? drafted : current;
   const bill = query.data;
+  // A Courtesy month gets no Bill: no dates, lines, notes or total to show.
+  const isCourtesy = bill?.noBillReason === 'courtesy';
   const before = changes.length > 0 ? current.data?.totalCentavos : undefined;
   const isChanged = before !== undefined && before !== bill?.totalCentavos;
 
@@ -75,7 +77,7 @@ export function NextBillPanel({ changes, nameOf }: NextBillPanelProps) {
             <Badge variant="secondary">{m.next_bill_with_changes()}</Badge>
           ) : null}
         </div>
-        {bill ? (
+        {bill && !isCourtesy ? (
           <p className="text-muted-foreground text-sm">
             {m.next_bill_dates({
               issued: dayAndMonth(bill.issuedOn),
@@ -84,7 +86,11 @@ export function NextBillPanel({ changes, nameOf }: NextBillPanelProps) {
           </p>
         ) : null}
       </div>
-      {bill ? (
+      {isCourtesy ? (
+        <p className="text-pretty text-muted-foreground text-sm">
+          {m.next_bill_courtesy()}
+        </p>
+      ) : bill ? (
         <>
           {bill.lines.length > 0 ? (
             <ul className="divide-y divide-border">

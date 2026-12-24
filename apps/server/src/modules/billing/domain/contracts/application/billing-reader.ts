@@ -4,14 +4,15 @@ import type {
   BillRepository,
   ChurchBillSummary,
 } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
+import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { PaymentProviderName } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
 import type { BillStanding } from '@/modules/billing/domain/services/bill/bill-standing.types';
+import type { CourtesyPeriod } from '@/modules/billing/domain/services/courtesy/courtesy.types';
 import type { PixAutomaticState } from '@/modules/billing/domain/services/payment/pix-automatic-state.types';
 import type { RangeNotice } from '@/modules/billing/domain/services/pricing/range-notice.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
-import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 
 /** A Church's Bill as Faturamento shows it. */
@@ -47,8 +48,19 @@ export interface BillingOverview {
    * has no payment provider.
    */
   pixAutomatic: PixAutomaticState | null;
-  /** Member Range alerts, only while a paid Module is on. */
+  /**
+   * Member Range alerts, only while a paid Module is on, and not while a
+   * Courtesy waits for its ending notice (spec #1554, section 6).
+   */
   alerts: RangeNotice[];
+  /** The Courtesy in force now; null with none. */
+  courtesy: BillingCourtesyView | null;
+}
+
+export interface BillingCourtesyView {
+  /** Its last day, in the Church's time zone; null is open-ended. */
+  until: CalendarDay | null;
+  endingNoticeSent: boolean;
 }
 
 export interface ListBillsInput {
@@ -76,6 +88,7 @@ export interface ViewOfInput {
 export interface ChurchToday {
   day: CalendarDay;
   timeZone: string;
+  periods: CourtesyPeriod[];
 }
 
 export interface PixAutomaticOfInput {
@@ -99,7 +112,8 @@ export interface IBillingReader {
 }
 
 export interface BillingReaderDependencies {
-  churchRepository: Pick<ChurchRepository, 'getById'>;
+  /** The Church's time zone and Courtesy periods, in the statement that reads its time zone. */
+  courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   billRepository: Pick<
     BillRepository,
     'findChurchBillOfMonth' | 'listChurchBills'

@@ -1,9 +1,12 @@
 import { bill, billingProfile, churchModule, user } from '@church/db';
-import { setTestClock } from '@lunalabs/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { PERSON_DATA_DECLARATIONS } from '@/main/di/person-data';
 import type { PersonDataMark } from '@/modules/core/domain/person-data/person-data-declaration';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
+import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { readCatalog } from '@/tests/integration/person-data-check';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import {
@@ -66,6 +69,8 @@ const RETAINED_TEXT: Record<string, 'name' | 'email'> = {
   'church_contact.description': 'name',
   'church_contact.value': 'email',
   'identity_audit.reason': 'name',
+  'operator_action.church_name': 'name',
+  'operator_action.reason': 'name',
   'swap_request.placed_message': 'name',
   'swap_request.reply': 'name',
 };
@@ -88,6 +93,7 @@ const NOT_TYPED = new Set([
   'invitation.role',
   'invitation.status',
   'ministry_invitation.church_invitation_id',
+  'operator_action.operator_id',
   'security_log.correlation_id',
   'swap_request.status',
   'terms_acceptance.version',
@@ -264,6 +270,30 @@ async function seedHerAsPayer(person: DeletablePerson): Promise<void> {
   });
 }
 
+/**
+ * An Operator Action by the Platform Operator on her Church that names her in
+ * its Church name and its reason: the log keeps both after her deletion, as the
+ * owner decided (spec #1554).
+ */
+async function seedOperatorActionNamingHer(
+  person: DeletablePerson,
+): Promise<void> {
+  const operator = await ensurePlatformOperator({ db: testDb });
+  // As the operator commands write it: the repository's insert, in a transaction.
+  await new DrizzleUnitOfWork({ db: testDb }).run((tx) =>
+    new DrizzleOperatorActionRepository().record({
+      at: parseInstant({ value: '2026-11-05T13:00:00.000Z' }),
+      operatorId: operator.id,
+      church: { id: person.churchId, name: `Comunidade de ${person.name}` },
+      kind: 'courtesy_granted',
+      reason: `Test: asked by ${person.name}`,
+      before: {},
+      after: {},
+      tx,
+    }),
+  );
+}
+
 let server: AccountDeletionApp;
 
 beforeAll(async () => {
@@ -286,6 +316,7 @@ describe.each([
   it('leaves only the log names and the "stays" columns', async () => {
     const person = await seedDeletablePerson();
     await seedHerAsPayer(person);
+    await seedOperatorActionNamingHer(person);
     await testDb
       .update(churchModule)
       .set({ isOn })

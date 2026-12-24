@@ -174,6 +174,7 @@ describe('billing config', () => {
       trialDays: 30,
       trialNoticeDays: [7, 1],
       trialNoticeIntervalMs: 60 * 60 * 1000,
+      courtesyNoticeIntervalMs: 60 * 60 * 1000,
       memberCountIntervalMs: 6 * 60 * 60 * 1000,
       rangeApproachingRatio: 0.9,
       issueBillsIntervalMs: 15 * 60 * 1000,
@@ -205,6 +206,7 @@ describe('billing config', () => {
       { trialNoticeDays: [0] },
       { trialNoticeDays: [1.5] },
       { trialNoticeIntervalMs: 0 },
+      { courtesyNoticeIntervalMs: 0 },
     ]) {
       const billing = { ...appConfig.billing, ...change };
       expect(appConfigSchema.safeParse({ ...appConfig, billing }).success).toBe(

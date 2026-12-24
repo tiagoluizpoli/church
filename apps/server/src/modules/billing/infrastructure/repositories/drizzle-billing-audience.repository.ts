@@ -7,6 +7,10 @@ import type {
   ListBillingContactsInput,
   ListChurchesInput,
 } from '../../domain/contracts/infrastructure/billing-audience.repository';
+import {
+  courtesyPeriodsColumn,
+  courtesyPeriodsFrom,
+} from './courtesy-periods.sql';
 import type {
   DrizzleBillingAudienceRepositoryInput,
   ListHoldersInput,
@@ -86,7 +90,11 @@ export class DrizzleBillingAudienceRepository
           )
       : undefined;
     const query = client
-      .select({ id: church.id, timeZone: church.timezone })
+      .select({
+        id: church.id,
+        timeZone: church.timezone,
+        periods: courtesyPeriodsColumn(church.id),
+      })
       .from(church)
       .where(
         and(
@@ -96,9 +104,10 @@ export class DrizzleBillingAudienceRepository
       )
       .orderBy(asc(church.id));
     const rows = await (limit === undefined ? query : query.limit(limit));
-    return rows.map(({ id, timeZone }) => ({
+    return rows.map(({ id, timeZone, periods }) => ({
       churchId: ChurchId.from(id),
       timeZone,
+      courtesyPeriods: courtesyPeriodsFrom(periods),
     }));
   }
 

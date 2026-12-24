@@ -59,6 +59,11 @@ export const churchModulesResponseSchema = z.object({
         .nullable(),
       /** The day it costs money from, in the Church's time zone; null with no Trial. */
       chargeableFrom: calendarDaySchema.nullable(),
+      /**
+       * It costs nothing for now: to its last day, in the Church's time zone,
+       * or with no end set (null). Null when it is charged as usual. No amount.
+       */
+      free: z.object({ lastDay: calendarDaySchema.nullable() }).nullable(),
     }),
   ),
   /** Open Cycles that haven't ended, newest first. */

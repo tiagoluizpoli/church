@@ -8,6 +8,7 @@ import { DrizzleBillNoticeRepository } from '@/modules/billing/infrastructure/re
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleBillingProfileRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-profile.repository';
 import { DrizzleChargeRepository } from '@/modules/billing/infrastructure/repositories/drizzle-charge.repository';
+import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
 import { DrizzleGraceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-grace.repository';
 import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
@@ -212,6 +213,9 @@ export function buildRepositories({
   const moduleTrialRepository =
     overrides.moduleTrialRepository ??
     new DrizzleModuleTrialRepository({ db: database });
+  const courtesyRepository =
+    overrides.courtesyRepository ??
+    new DrizzleCourtesyRepository({ db: database });
   const termsRepository =
     overrides.termsRepository ?? new DrizzleTermsRepository({ db: database });
   const billingAudienceRepository =
@@ -330,6 +334,7 @@ export function buildRepositories({
     schedulingMinistryRepository,
     priceTableRepository,
     moduleTrialRepository,
+    courtesyRepository,
     billingAudienceRepository,
     termsRepository,
     memberCountRepository,

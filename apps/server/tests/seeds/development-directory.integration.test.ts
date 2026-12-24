@@ -27,6 +27,7 @@ import {
   ministryMembershipRole,
   ministryMembershipTeam,
   ministryParticipation,
+  operatorAction,
   organization,
   outboxMessage,
   role,
@@ -63,6 +64,7 @@ import {
   SEED_PERSONA_PASSWORD,
   SEED_PLATFORM_OPERATOR_ID,
 } from '@/seeds/blueprints/credentials';
+import { deriveSeedId } from '@/seeds/builders/derived-id';
 import { verifyDevelopmentGraph } from '@/seeds/development/verify';
 import { runSeedRecipe, type SeedWriter } from '@/seeds/recipe';
 import {
@@ -357,6 +359,29 @@ describe('development seed recipe', () => {
       ]),
     );
     expect(seeded.anchor).toBe(ANCHOR);
+  });
+
+  it("records one Operator Action per seeded Church, its id derived from the Church's", async () => {
+    const rows = await testDb
+      .select({
+        id: operatorAction.id,
+        churchId: operatorAction.churchId,
+        kind: operatorAction.kind,
+        reason: operatorAction.reason,
+      })
+      .from(operatorAction);
+
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining(
+        [seeded.church.id, seeded.secondChurch.id].map((churchId) => ({
+          id: deriveSeedId({ kind: 'operator-action', parentIds: [churchId] }),
+          churchId,
+          kind: 'church_provisioned',
+          reason: 'Seed: development recipe',
+        })),
+      ),
+    );
   });
 
   it('gives the primary Church a website and an accent colour, the second Church neither', async () => {

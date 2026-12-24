@@ -79,7 +79,7 @@ afterEach(async () => {
 });
 
 /** At the launch price for Olga, Ada, Abe and Pat's Member Range. */
-const PRICED = { listPriceReais: 50, ...SEEDED_TRIAL };
+const PRICED = { listPriceReais: 50, ...SEEDED_TRIAL, free: null };
 const UNLOCKED = { locked: false, lockWaiting: false };
 const ON = {
   module: 'scheduling',

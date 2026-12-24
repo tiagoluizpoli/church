@@ -14,6 +14,10 @@ import type {
 } from '../domain/contracts/infrastructure/member-count.repository';
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import {
+  firstBilledMonthFrom,
+  waitsForEndingNotice,
+} from '../domain/services/courtesy/courtesy';
+import {
   isMemberCountDue,
   memberCountMonthOf,
 } from '../domain/services/pricing/member-count-month';
@@ -93,7 +97,7 @@ export class CountMembersJob implements TimedJob {
               countedAt: at,
               tx,
             });
-            await this.sendRangeNotices({ state, month, saved, tx });
+            await this.sendRangeNotices({ state, month, saved, at, tx });
           });
         } catch (error) {
           failures.push(error);
@@ -109,11 +113,15 @@ export class CountMembersJob implements TimedJob {
    * a Church paying nothing has no Range to be told of.
    */
   private async sendRangeNotices({
-    state: { churchId, timeZone },
+    state: { churchId, timeZone, courtesyPeriods },
     month,
     saved,
+    at,
     tx,
   }: SendRangeNoticesInput): Promise<void> {
+    // Until a Courtesy's ending notice went out, nothing is sent or marked (spec #1554, section 6).
+    const periods = courtesyPeriods;
+    if (waitsForEndingNotice({ periods, at, timeZone })) return;
     const modules = await this.churchModuleRepository.listOn({ churchId, tx });
     if (modules.length === 0) return;
     const repository = this.memberCountRepository;
@@ -131,13 +139,20 @@ export class CountMembersJob implements TimedJob {
       approachingRatio: this.approachingRatio,
     });
     if (notices.length === 0) return;
+    // The next Bill keeps the prices in effect on its issue date: the first
+    // month after this one that gets a Bill, past any free one.
+    const issuedOn = firstBilledMonthFrom({
+      periods,
+      month: addCalendarMonths({ day: month, months: 1 }),
+      timeZone,
+    });
+    // An open-ended Courtesy in force waits for its ending notice above.
+    if (issuedOn === null) return;
     const contacts = await this.billingAudienceRepository.listBillingContacts({
       churchId,
       tx,
     });
     const to = contacts.map((userId) => ({ userId, churchId }));
-    // The next Bill keeps the prices in effect on its issue date.
-    const issuedOn = addCalendarMonths({ day: month, months: 1 });
     const billAt = calendarDayBounds({ day: issuedOn, timeZone }).start;
     for (const notice of notices) {
       const { key } = notice;

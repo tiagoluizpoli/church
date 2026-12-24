@@ -4,6 +4,7 @@ import {
   billedMonth,
   billingProfile,
   churchModule,
+  courtesyPeriod,
   cycle,
   event,
   eventTimeBlock,
@@ -12,6 +13,7 @@ import {
   member,
   memberCount,
   moduleTrial,
+  operatorAction,
   organization,
   termsAcceptance,
   user,
@@ -33,6 +35,7 @@ import {
   expect,
   it,
 } from 'vitest';
+import { deriveSeedId } from '@/seeds/builders/derived-id';
 import { runSeedRecipe } from '@/seeds/recipe';
 import {
   type BillingStatesRecipeResult,
@@ -116,6 +119,7 @@ const ROW_TABLES = {
   cycle,
   event,
   eventTimeBlock,
+  courtesyPeriod,
 };
 
 async function rowCounts() {
@@ -251,7 +255,7 @@ describe('billing-states seed recipe', () => {
     });
 
     // The Churches with a Bill use Scheduling as Igreja Já Paga does, but the
-    // one with nothing to lock, which turned it off.
+    // one with nothing to lock and the one under a Courtesy, which are off.
     const { costingMoney } = expected;
     expect(await statesOf(seeded)).toEqual({
       ...expected,
@@ -262,6 +266,8 @@ describe('billing-states seed recipe', () => {
       graceWaiting: costingMoney,
       graceLocked: costingMoney,
       graceNothingToLock: { ...costingMoney, isOn: false },
+      courtesy: { ...costingMoney, isOn: false },
+      billWaived: costingMoney,
     });
   });
 
@@ -374,6 +380,53 @@ describe('billing-states seed recipe', () => {
     });
   });
 
+  it('leaves one Church under a Courtesy past its ending notice and one with a waived Bill', async () => {
+    // 12:00 on 20/01/2027 in São Paulo.
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-20T15:00:00.000Z' }),
+    });
+    const seeded = await runSeedRecipe({
+      db: testDb,
+      recipe: createBillingStatesRecipe({}),
+    });
+    const read = async (key: SeededChurchKey, path: string) => {
+      const { church, owner } = seeded.churches[key];
+      const res = await server.call({
+        as: owner.userId,
+        church: church.id,
+        method: 'GET',
+        path,
+      });
+      expect(res.statusCode).toBe(200);
+      return res.json();
+    };
+
+    expect((await read('courtesy', '/billing')).courtesy).toEqual({
+      until: '2027-02-18',
+      endingNoticeSent: true,
+    });
+    expect((await modulesOf(seeded, 'courtesy')).modules[0].free).toEqual({
+      lastDay: '2027-02-18',
+    });
+    const { bills } = await read('billWaived', '/billing/bills?limit=10');
+    expect(
+      bills.map((past: Record<string, unknown>) => ({
+        month: past.month,
+        totalCentavos: past.totalCentavos,
+        forgivenReason: past.forgivenReason,
+        canPay: past.canPay,
+      })),
+    ).toEqual([
+      {
+        month: '2026-12-01',
+        totalCentavos: 5000,
+        forgivenReason: 'waived',
+        canPay: false,
+      },
+    ]);
+    expect((await read('billWaived', '/billing')).currentBill).toBeNull();
+  });
+
   it('gives each Church an Owner who can sign in', async () => {
     const seeded = await runSeedRecipe({
       db: testDb,
@@ -426,5 +479,30 @@ describe('billing-states seed recipe', () => {
     expect(second).toEqual(first);
     expect(await rowCounts()).toEqual(counts);
     expect(await statesOf(second)).toEqual(states);
+  });
+
+  it('keeps one Operator Action per Church across a reload, under its derived id', async () => {
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-20T15:00:00.000Z' }),
+    });
+    const recipe = createBillingStatesRecipe({});
+    await runSeedRecipe({ db: testDb, recipe });
+    const seeded = await runSeedRecipe({ db: testDb, recipe });
+
+    const churchIds = Object.values(seeded.churches).map(
+      ({ church }) => church.id,
+    );
+    const rows = await testDb
+      .select({ id: operatorAction.id, churchId: operatorAction.churchId })
+      .from(operatorAction);
+    expect(rows).toHaveLength(churchIds.length);
+    expect(rows).toEqual(
+      expect.arrayContaining(
+        churchIds.map((churchId) => ({
+          id: deriveSeedId({ kind: 'operator-action', parentIds: [churchId] }),
+          churchId,
+        })),
+      ),
+    );
   });
 });

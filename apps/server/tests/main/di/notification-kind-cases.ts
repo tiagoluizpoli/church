@@ -559,5 +559,31 @@ export const notificationKindCases: Record<
     },
     category: 'billing',
     ministryIds: [],
+  }, // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  courtesy_ending: {
+    payload: {
+      kind: 'courtesy_ending',
+      data: {
+        until: parseCalendarDay({ value: '2027-06-30' }),
+        firstBillOn: parseCalendarDay({ value: '2027-07-01' }),
+        modules: [{ module: 'scheduling', priceReais: 99 }],
+        hasBillingProfile: true,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
+  },
+  // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
+  bill_waived: {
+    payload: {
+      kind: 'bill_waived',
+      data: {
+        billId: 'b111c0de-0000-4000-8000-0000000000a1',
+        month: parseCalendarDay({ value: '2027-03-01' }),
+        amountCentavos: 9900,
+      },
+    },
+    category: 'billing',
+    ministryIds: [],
   },
 };

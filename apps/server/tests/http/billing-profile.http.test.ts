@@ -74,6 +74,7 @@ const profileWith = (documentType: string, document: string) => ({
 const savedAs = (documentType: string, document: string) => ({
   saved: true,
   paidModuleOn: true,
+  courtesyHidesAlert: false,
   savedAt: '2026-11-01T10:00:00.000Z',
   legalName: 'Igreja Semente',
   documentType,
@@ -124,6 +125,7 @@ describe('reading the Billing Profile', () => {
   const PREFILL = {
     saved: false,
     paidModuleOn: true,
+    courtesyHidesAlert: false,
     savedAt: null,
     legalName: 'Igreja Semente do Brasil',
     documentType: 'cnpj',
@@ -156,6 +158,7 @@ describe('reading the Billing Profile', () => {
     expect(res.json()).toEqual({
       saved: false,
       paidModuleOn: true,
+      courtesyHidesAlert: false,
       savedAt: null,
       legalName: null,
       documentType: null,

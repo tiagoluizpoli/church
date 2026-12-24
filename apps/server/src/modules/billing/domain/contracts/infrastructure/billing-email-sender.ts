@@ -195,8 +195,19 @@ export interface ModuleTurnedOffAutomaticallyEmail extends BillingEmailBase {
   actionUrl: string;
 }
 
+/** A Courtesy ends in 30 days, and what the Bills cost from then. */
+export interface CourtesyEndingEmail extends BillingEmailBase {
+  kind: 'billing.courtesy-ending';
+  until: CalendarDay;
+  firstBillOn: CalendarDay;
+  /** Each paid Module on, priced on the first Bill's day; empty with none on. */
+  modules: BillingEmailModulePrice[];
+  hasBillingProfile: boolean;
+}
+
 export type BillingEmailPayload =
   | TrialEndingEmail
+  | CourtesyEndingEmail
   | MemberRangeApproachingEmail
   | MemberRangeCrossedEmail
   | PriceChangeEmail

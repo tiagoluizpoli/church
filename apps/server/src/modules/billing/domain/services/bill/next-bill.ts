@@ -21,6 +21,7 @@ import type {
   NextBillLine,
   NextBillNote,
   NextBillOfInput,
+  NoBillOfInput,
   PriceOnInput,
   UncoveredFromInput,
 } from './next-bill.types';
@@ -115,6 +116,7 @@ export function nextBillOf({
   modules,
   prices,
   billedThisMonth,
+  thisMonthFree = false,
 }: NextBillOfInput): NextBill {
   const thisMonth = firstOfMonth({ day: today({ instant: at, timeZone }) });
   const issuedOn = addCalendarMonths({ day: thisMonth, months: 1 });
@@ -147,12 +149,10 @@ export function nextBillOf({
     }
     const offDay =
       offAppliesNotBefore && today({ instant: offAppliesNotBefore, timeZone });
-    const from = uncoveredFrom({
-      module,
-      thisMonth,
-      chargeableFrom,
-      billedThisMonth,
-    });
+    // A month a Courtesy left without a Bill counts as covered (spec #1554, section 4).
+    const from = thisMonthFree
+      ? null
+      : uncoveredFrom({ module, thisMonth, chargeableFrom, billedThisMonth });
     // O3: days no Bill covers yet are charged up to the day before the Lock.
     const throughDay =
       lockDay === null ? null : addCalendarDays({ day: lockDay, days: -1 });
@@ -212,5 +212,18 @@ export function nextBillOf({
     lines,
     notes,
     totalCentavos: lines.reduce((sum, line) => sum + line.amountCentavos, 0),
+  };
+}
+
+/** The answer for a month a Courtesy leaves without a Bill: no line, nothing to pay. */
+export function noBillOf({ issuedOn, memberCount }: NoBillOfInput): NextBill {
+  return {
+    issuedOn,
+    dueOn: billDueDayOf({ month: issuedOn, issuedOn }),
+    memberCount,
+    memberRange: memberRangeOf({ count: memberCount }),
+    lines: [],
+    notes: [],
+    totalCentavos: 0,
   };
 }

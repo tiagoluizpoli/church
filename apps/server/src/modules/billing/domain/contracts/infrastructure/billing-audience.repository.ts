@@ -1,3 +1,4 @@
+import type { CourtesyPeriod } from '../../services/courtesy/courtesy.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -25,6 +26,8 @@ export interface IsBillingContactEmailInput extends ListBillingContactsInput {
 export interface AnnouncedChurch {
   churchId: ChurchId;
   timeZone: string;
+  /** Its Courtesy periods, by start (spec #1554). */
+  courtesyPeriods: CourtesyPeriod[];
 }
 
 /** Who is told about a Church's billing (#1495): its Owner and everyone holding Finance. */

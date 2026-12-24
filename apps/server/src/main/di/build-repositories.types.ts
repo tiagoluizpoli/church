@@ -56,6 +56,7 @@ export type Repositories = Pick<
   | 'schedulingMinistryRepository'
   | 'priceTableRepository'
   | 'moduleTrialRepository'
+  | 'courtesyRepository'
   | 'billingAudienceRepository'
   | 'termsRepository'
   | 'memberCountRepository'

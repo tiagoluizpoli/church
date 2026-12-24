@@ -443,4 +443,54 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
       }),
       destination: () => null,
     },
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    courtesy_ending: {
+      words: ({ data }) => {
+        const day = (value: string) =>
+          formatCalendarDay({ day: parseCalendarDay({ value }) });
+        const prices = data.modules
+          .map(({ module, priceReais }) =>
+            priceReais === null
+              ? m.notification_member_range_module_no_price({
+                  moduleName: moduleName(module),
+                })
+              : m.notification_courtesy_ending_module_price({
+                  moduleName: moduleName(module),
+                  price: price(priceReais),
+                }),
+          )
+          .join('; ');
+        const bills =
+          data.modules.length === 0
+            ? m.notification_courtesy_ending_body_no_module()
+            : m.notification_courtesy_ending_body({
+                date: day(data.firstBillOn),
+                prices,
+              });
+        const profile = data.hasBillingProfile
+          ? null
+          : m.notification_courtesy_ending_add_profile();
+        return {
+          title: m.notification_courtesy_ending_title({
+            date: day(data.until),
+          }),
+          summary: [bills, profile].filter(Boolean).join(' '),
+          details: [],
+        };
+      },
+      destination: () => BILLING,
+    },
+    // The Platform Operator's Waiver (#1554): never its reason.
+    // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
+    bill_waived: {
+      words: ({ data }) => ({
+        title: m.notification_bill_waived_title({
+          month: monthOf(data.month),
+          amount: formatCentavos(data.amountCentavos),
+        }),
+        summary: m.notification_bill_waived_body(),
+        details: [],
+      }),
+      destination: () => BILLING,
+    },
   };

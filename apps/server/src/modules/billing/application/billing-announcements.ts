@@ -11,15 +11,32 @@ import type { BillingAudienceRepository } from '../domain/contracts/infrastructu
 import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
 import { firstBillFrom } from '../domain/services/bill/first-bill';
+import type { BillPrice } from '../domain/services/bill/next-bill.types';
+import { getsBill } from '../domain/services/courtesy/courtesy';
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
+import type {
+  OperatorActionFacts,
+  OperatorActionRepository,
+} from '@/modules/core/domain/contracts/infrastructure/operator-action.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
+
+/** A Price Table row as its Operator Action holds it. */
+function priceFacts({
+  module,
+  memberRange,
+  priceReais,
+  effectiveFrom,
+}: BillPrice): OperatorActionFacts {
+  return { module, memberRange, priceReais, effectiveFrom };
+}
 
 /**
  * The Platform Operator's price and Terms commands (spec #1550, sections 7
- * and 8): each writes its platform row and queues its Notifications in one
- * transaction, so neither happens without the other.
+ * and 8): each writes its platform row, its Operator Action (spec #1554) and
+ * queues its Notifications in one transaction, so none happens without the
+ * others.
  */
 export class BillingAnnouncements implements IBillingAnnouncements {
   private readonly priceTableRepository: PriceTableRepository;
@@ -27,6 +44,7 @@ export class BillingAnnouncements implements IBillingAnnouncements {
   private readonly billingAudienceRepository: BillingAudienceRepository;
   private readonly listPrices: Pick<IModuleSwitchBilling, 'findListPrices'>;
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
+  private readonly operatorActions: OperatorActionRepository;
   private readonly unitOfWork: UnitOfWork;
 
   constructor({
@@ -35,6 +53,7 @@ export class BillingAnnouncements implements IBillingAnnouncements {
     billingAudienceRepository,
     listPrices,
     notifications,
+    operatorActions,
     unitOfWork,
   }: BillingAnnouncementsDependencies) {
     this.priceTableRepository = priceTableRepository;
@@ -42,11 +61,28 @@ export class BillingAnnouncements implements IBillingAnnouncements {
     this.billingAudienceRepository = billingAudienceRepository;
     this.listPrices = listPrices;
     this.notifications = notifications;
+    this.operatorActions = operatorActions;
     this.unitOfWork = unitOfWork;
   }
 
   announcePrice(price: AnnouncePriceInput): Promise<number> {
     return this.unitOfWork.run(async (tx) => {
+      const superseded = await this.priceTableRepository.findRowInEffect({
+        module: price.module,
+        memberRange: price.memberRange,
+        at: price.effectiveFrom,
+        tx,
+      });
+      await this.operatorActions.record({
+        at: price.announcedAt,
+        operatorId: price.operatorId,
+        church: null,
+        kind: 'price_set',
+        reason: price.reason,
+        before: superseded ? priceFacts(superseded) : {},
+        after: priceFacts(price),
+        tx,
+      });
       const churches = await this.billingAudienceRepository.listChurches({
         modules: [price.module],
         tx,
@@ -62,7 +98,7 @@ export class BillingAnnouncements implements IBillingAnnouncements {
 
   /** Only a Church whose Member Range the price is for: true when it was told. */
   private async tellPrice({
-    church: { churchId, timeZone },
+    church: { churchId, timeZone, courtesyPeriods },
     module,
     memberRange,
     priceReais,
@@ -70,6 +106,10 @@ export class BillingAnnouncements implements IBillingAnnouncements {
     announcedAt,
     tx,
   }: TellPriceInput): Promise<boolean> {
+    const firstBillOn = firstBillFrom({ effectiveFrom, timeZone });
+    // Its first Bill gets none: the Courtesy's ending notice tells the price (spec #1554, section 6).
+    const periods = courtesyPeriods;
+    if (!getsBill({ periods, month: firstBillOn, timeZone })) return false;
     const {
       memberCount,
       modules: [current],
@@ -94,7 +134,7 @@ export class BillingAnnouncements implements IBillingAnnouncements {
         memberRange: { from: range.from, upTo: range.upTo },
         priceReais,
         previousPriceReais: current?.priceReais ?? null,
-        firstBillOn: firstBillFrom({ effectiveFrom, timeZone }),
+        firstBillOn,
       },
     });
     return true;
@@ -104,6 +144,8 @@ export class BillingAnnouncements implements IBillingAnnouncements {
     version,
     effectiveFrom,
     announcedAt,
+    operatorId,
+    reason,
   }: AnnounceTermsInput): Promise<AnnounceTermsOutcome> {
     return this.unitOfWork.run(async (tx) => {
       const isSaved = await this.termsRepository.saveVersion({
@@ -113,6 +155,20 @@ export class BillingAnnouncements implements IBillingAnnouncements {
         tx,
       });
       if (!isSaved) return { kind: 'version-taken' };
+      const inEffect = await this.termsRepository.findVersionInEffect({
+        at: announcedAt,
+        tx,
+      });
+      await this.operatorActions.record({
+        at: announcedAt,
+        operatorId,
+        church: null,
+        kind: 'terms_announced',
+        reason,
+        before: inEffect ? { version: inEffect } : {},
+        after: { version, effectiveFrom },
+        tx,
+      });
       const audience = this.billingAudienceRepository;
       const churches = await audience.listChurches({ tx });
       for (const { churchId, timeZone } of churches) {

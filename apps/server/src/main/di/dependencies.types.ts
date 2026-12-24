@@ -17,6 +17,7 @@ import type { BillNoticeRepository } from '@/modules/billing/domain/contracts/in
 import type { BillingAudienceRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-audience.repository';
 import type { BillingProfileRepository } from '@/modules/billing/domain/contracts/infrastructure/billing-profile.repository';
 import type { ChargeRepository } from '@/modules/billing/domain/contracts/infrastructure/charge.repository';
+import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { GraceRepository } from '@/modules/billing/domain/contracts/infrastructure/grace.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
@@ -201,6 +202,7 @@ export interface CompositionRootDependencies {
   schedulingMinistryRepository: SchedulingMinistryRepository;
   priceTableRepository: PriceTableRepository;
   moduleTrialRepository: ModuleTrialRepository;
+  courtesyRepository: CourtesyRepository;
   billingAudienceRepository: BillingAudienceRepository;
   termsRepository: TermsRepository;
   memberCountRepository: MemberCountRepository;

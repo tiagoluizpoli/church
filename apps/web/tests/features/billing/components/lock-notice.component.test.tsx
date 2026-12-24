@@ -69,6 +69,7 @@ const overdueBill = (overrides: Partial<Overdue> = {}): Overdue => ({
 const PROFILE: GetBillingProfile200 = {
   saved: true,
   paidModuleOn: true,
+  courtesyHidesAlert: false,
   savedAt: '2026-11-01T13:00:00.000Z',
   legalName: 'Igreja Semente',
   documentType: 'cnpj',

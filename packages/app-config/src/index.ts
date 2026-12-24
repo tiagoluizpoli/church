@@ -128,6 +128,8 @@ export const appConfigSchema = z.object({
     trialNoticeDays: z.array(positiveInt),
     /** How often the `billing.notify-trial-ending` timed job looks for a notice due. */
     trialNoticeIntervalMs: positiveInt,
+    /** How often the `billing.notify-courtesy-ending` timed job looks for a Courtesy's ending notice due. */
+    courtesyNoticeIntervalMs: positiveInt,
     /** How often the `billing.count-members` timed job counts the Churches' members. */
     memberCountIntervalMs: positiveInt,
     /** The share of a Member Range's upper boundary whose reach sends the approaching notice. */
@@ -318,6 +320,7 @@ export const appConfig = appConfigSchema.parse({
     trialDays: 30,
     trialNoticeDays: [7, 1],
     trialNoticeIntervalMs: HOUR_MS,
+    courtesyNoticeIntervalMs: HOUR_MS,
     memberCountIntervalMs: 6 * HOUR_MS,
     rangeApproachingRatio: 0.9,
     issueBillsIntervalMs: 15 * MINUTE_MS,

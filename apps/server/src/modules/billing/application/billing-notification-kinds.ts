@@ -6,6 +6,7 @@ import {
   type BillingUnlockedDeliveryFacts,
   type BillOverdueDeliveryFacts,
   type BillReopenedDeliveryFacts,
+  type BillWaivedDeliveryFacts,
   billIssuedNotificationDataSchema,
   billingLockAppliedNotificationDataSchema,
   billingNotificationDeliveryFactsSchemas,
@@ -13,6 +14,9 @@ import {
   billingUnlockedNotificationDataSchema,
   billOverdueNotificationDataSchema,
   billReopenedNotificationDataSchema,
+  billWaivedNotificationDataSchema,
+  type CourtesyEndingDeliveryFacts,
+  courtesyEndingNotificationDataSchema,
   type DebtStillOwedDeliveryFacts,
   debtStillOwedNotificationDataSchema,
   type MemberRangeApproachingDeliveryFacts,
@@ -160,6 +164,37 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       inbox: ({ data }) => ({
         kind: 'module_turned_off',
         data: moduleTurnedOffNotificationDataSchema.parse(data),
+      }),
+    };
+
+    const courtesyEnding: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'courtesy_ending'>,
+      CourtesyEndingDeliveryFacts
+    > = {
+      kind: 'courtesy_ending',
+      dataSchema: billingNotificationRequestDataSchemas.courtesy_ending,
+      factsSchema: billingNotificationDeliveryFactsSchemas.courtesy_ending,
+      loadFacts: async ({ to, data }) =>
+        withQueuedIdentity({
+          resolved: { ...data, churchName: await this.churchNameOf(to) },
+          data,
+        }),
+      email: ({ data, address }) => ({
+        kind: 'billing.courtesy-ending',
+        to: address.email,
+        churchName: data.churchName,
+        churchLogoUrl: data.churchLogoUrl,
+        churchAccent: data.churchAccent,
+        recipientFirstName: address.firstName,
+        until: data.until,
+        firstBillOn: data.firstBillOn,
+        modules: data.modules,
+        hasBillingProfile: data.hasBillingProfile,
+      }),
+      inbox: ({ data }) => ({
+        kind: 'courtesy_ending',
+        data: courtesyEndingNotificationDataSchema.parse(data),
       }),
     };
 
@@ -626,6 +661,22 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       }),
     };
 
+    // Bell only, no email: the Waiver is no money event (#1554 section 5).
+    const waived: NotificationKindHandler<
+      ChurchRecipient,
+      BillingNotificationRequestDataOf<'bill_waived'>,
+      BillWaivedDeliveryFacts
+    > = {
+      kind: 'bill_waived',
+      dataSchema: billingNotificationRequestDataSchemas.bill_waived,
+      factsSchema: billingNotificationDeliveryFactsSchemas.bill_waived,
+      loadFacts: async ({ data }) => ({ status: 'loaded', facts: data }),
+      inbox: ({ data }) => ({
+        kind: 'bill_waived',
+        data: billWaivedNotificationDataSchema.parse(data),
+      }),
+    };
+
     // The Owner and Finance's email beside the automatic turn-off's bell.
     const turnedOffAutomaticallyEmail: NotificationKindHandler<
       ChurchRecipient,
@@ -661,6 +712,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
     // method-on-file kinds go to the Owner alone.
     const toWhoSeesBills = [
       trialEnding,
+      courtesyEnding,
       rangeApproaching,
       rangeCrossed,
       priceChange,
@@ -673,6 +725,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       billReopened,
       debtStillOwed,
       lockAppliedEmail,
+      waived,
       turnedOffAutomaticallyEmail,
     ].map((handler) => this.toWhoSeesBills({ handler }));
     return [

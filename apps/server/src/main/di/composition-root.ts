@@ -4,6 +4,7 @@ import { env } from '@church/env/server';
 import { PruneSentOutboxJob } from '@lunalabs/notifications';
 import { type TimedJob, TimedWorkRunner } from '@lunalabs/timed-work';
 import {
+  buildInvoiceProvider,
   buildPaymentProvider,
   selectBillingProvider,
 } from './billing-provider';
@@ -20,6 +21,7 @@ import { buildServerConfig } from './server-config';
 import { BillWaiver } from '@/modules/billing/application/bill-waiver';
 import { BillingSwitchRecorder } from '@/modules/billing/application/billing-switch-recorder';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
+import { InvoiceSettingsReader } from '@/modules/billing/application/invoice-settings-reader';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
 import { NotifyCourtesyEndingJob } from '@/modules/billing/application/notify-courtesy-ending-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
@@ -57,6 +59,14 @@ export function createCompositionRoot(
     overrides.paymentProvider !== undefined
       ? overrides.paymentProvider
       : buildPaymentProvider({ choice: billingProvider, database });
+  // No payments, no invoices: billing is switched off whole.
+  const selectedInvoiceProvider = paymentProvider
+    ? buildInvoiceProvider({ choice: billingProvider, database })
+    : null;
+  const invoiceProvider =
+    overrides.invoiceProvider !== undefined
+      ? overrides.invoiceProvider
+      : selectedInvoiceProvider;
 
   const repositories = buildRepositories({ config, database, overrides });
   const services = buildServices({ overrides });
@@ -113,6 +123,10 @@ export function createCompositionRoot(
     schedulingRetentionRepository,
     unitOfWork,
   } = repositories;
+  const invoiceSettings = new InvoiceSettingsReader({
+    provider: invoiceProvider?.provider ?? null,
+    platformSettingsRepository,
+  });
   const openLocksWhileOff = issuesBills
     ? null
     : new OpenLocksWhileOffJob({
@@ -225,6 +239,8 @@ export function createCompositionRoot(
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
     paymentProvider,
+    invoiceProvider,
+    invoiceSettings,
     billingSwitch: new BillingSwitchRecorder({
       platformSettingsRepository,
       openLocks: openLocksWhileOff,

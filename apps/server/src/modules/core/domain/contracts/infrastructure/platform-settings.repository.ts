@@ -16,6 +16,14 @@ export interface StoredRetentionSettings {
   paused: unknown;
 }
 
+/** Both raw Service Invoice values, each undefined when unset (#1553). */
+export interface StoredInvoiceSettings {
+  /** `billing_invoices_from`. */
+  opensOn: unknown;
+  /** `billing_invoice_tax_values`. */
+  taxValues: unknown;
+}
+
 /**
  * Settings in `runtime_configuration`, never cached. The Platform Operator edits
  * them, but `billing_switch`: the server writes it as it starts (#1912).
@@ -45,4 +53,11 @@ export interface PlatformSettingsRepository {
   findModuleRetentionSettings(
     input: FindPlatformSettingInput,
   ): Promise<StoredRetentionSettings>;
+  /**
+   * `billing_invoices_from` and `billing_invoice_tax_values` in one statement,
+   * in the same way (#1553).
+   */
+  findInvoiceSettings(
+    input: FindPlatformSettingInput,
+  ): Promise<StoredInvoiceSettings>;
 }

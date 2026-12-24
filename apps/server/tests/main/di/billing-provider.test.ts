@@ -1,6 +1,7 @@
 import { db } from '@church/db';
 import { describe, expect, it } from 'vitest';
 import {
+  buildInvoiceProvider,
   buildPaymentProvider,
   selectBillingProvider,
 } from '@/main/di/billing-provider';
@@ -8,6 +9,7 @@ import {
   ASAAS_MINIMUM_CHARGE_CENTS,
   AsaasPaymentProvider,
 } from '@/modules/billing/infrastructure/services/asaas-payment-provider';
+import { DbFakeInvoiceProvider } from '@/modules/billing/infrastructure/services/fake-invoice-provider';
 import { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
 
 // Not real secrets: the selection only checks that they are present.
@@ -140,5 +142,28 @@ describe('buildPaymentProvider', () => {
     });
     expect(provider).toBeInstanceOf(AsaasPaymentProvider);
     expect(provider?.minimumChargeCents()).toBe(ASAAS_MINIMUM_CHARGE_CENTS);
+  });
+});
+
+describe('buildInvoiceProvider', () => {
+  it('builds nothing when billing is off', () => {
+    expect(
+      buildInvoiceProvider({ choice: { provider: 'off' }, database: db }),
+    ).toBeNull();
+  });
+
+  it('builds the fake beside the fake payments', () => {
+    expect(
+      buildInvoiceProvider({ choice: { provider: 'fake' }, database: db }),
+    ).toBeInstanceOf(DbFakeInvoiceProvider);
+  });
+
+  it('builds nothing for asaas, which has no invoice adapter yet (#1959)', () => {
+    expect(
+      buildInvoiceProvider({
+        choice: { provider: 'asaas', ...KEYS },
+        database: db,
+      }),
+    ).toBeNull();
   });
 });

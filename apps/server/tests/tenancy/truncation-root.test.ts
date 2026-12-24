@@ -33,6 +33,7 @@ import {
   fakeProviderCharge,
   fakeProviderCustomer,
   fakeProviderEvent,
+  fakeProviderInvoice,
   graceTimeline,
   identityAudit,
   invitation,
@@ -61,6 +62,7 @@ import {
   scheduleLastTold,
   sector,
   securityLog,
+  serviceInvoice,
   session,
   shift,
   shiftRequirement,
@@ -803,6 +805,21 @@ async function seedEveryTenantedTable(): Promise<void> {
     kind: 'delete-church-customers',
     reference: 'truncation-root-deleted-church',
     requestedAt: new Date('2026-06-06T12:00:00Z'),
+  });
+  await testDb.insert(serviceInvoice).values({
+    billId: IDS.bill,
+    provider: 'fake',
+    state: 'waiting',
+    origin: 'job',
+    createdAt: new Date('2026-06-05T12:00:00Z'),
+  });
+  await testDb.insert(fakeProviderInvoice).values({
+    reference: 'truncation-root-invoice',
+    customerReference: 'truncation-root-payer',
+    amountCents: 9900,
+    issuedOn: new Date('2026-06-05T00:00:00Z'),
+    state: 'issuing',
+    createdAt: new Date('2026-06-05T12:00:00Z'),
   });
   await testDb.insert(graceTimeline).values({
     billId: IDS.bill,

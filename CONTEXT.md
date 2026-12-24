@@ -110,6 +110,10 @@ _Avoid_: Billing admin, treasurer
 What a Church owes for one calendar month of its paid Modules, issued at the start of that month and paid in advance: one line per paid Module at its price for the Church's Member Range, plus the pro-rated part of any Module that became chargeable during the previous month. It is due on the 10th, or nine days after it is issued if that is later.
 _Avoid_: Invoice, charge, subscription
 
+**Service Invoice** (pt-BR: Nota fiscal):
+The electronic tax document (NFS-e) the company issues to a Bill's payer for one paid Bill, authorised by the city. A Bill above R$ 0 that was paid, on or after the day invoices opened, gets one; a waived Bill gets none. A Bill never has two live ones: a new one is issued only after the city refused or cancelled the last.
+_Avoid_: Bill, receipt, invoice alone
+
 **Trial** (pt-BR: Período de teste):
 The first 30 days of a paid Module in a Church, at no charge, once per Module per Church. It starts when the Module is first turned on, keeps running if the Module is turned off, and then the Module becomes paid unless it is turned off: it is charged from the next day, pro-rated.
 _Avoid_: Free period, demo

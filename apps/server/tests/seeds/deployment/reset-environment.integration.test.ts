@@ -27,6 +27,7 @@ import {
   testDb,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { MADE_UP_TAX_VALUES } from '@/tests/test-support/invoice-tax-values';
 import { operatorBilling } from '@/tests/test-support/operator-billing';
 import {
   buildLaunchPrices,
@@ -40,6 +41,11 @@ const OLD_EMAIL = randomUUID();
 const CHURCH_ID = '11111111-1111-1111-1111-111111111111';
 const USER_ID = '22222222-2222-2222-2222-222222222221';
 const DELIVERY_MODE = { code: 'email_delivery_mode', value: 'both' };
+const INVOICES_FROM = { code: 'billing_invoices_from', value: '2027-03-01' };
+const INVOICE_TAX_VALUES = {
+  code: 'billing_invoice_tax_values',
+  value: MADE_UP_TAX_VALUES,
+};
 const STAGING = {
   environment: 'staging',
   database: 'church_staging',
@@ -138,6 +144,12 @@ async function termsVersions() {
   return rows.map(({ version }) => version);
 }
 
+/** The operator's configuration, by code: in JS, as a collation may skip `_`. */
+const configuration = async () => {
+  const rows = await testDb.select().from(runtimeConfiguration);
+  return rows.sort((a, b) => (a.code < b.code ? -1 : 1));
+};
+
 async function countOf(table: typeof user | typeof session) {
   const [row] = await testDb.select({ value: count() }).from(table);
   return row?.value;
@@ -153,7 +165,9 @@ describe('environment reset', () => {
     await truncateAll();
     await seed();
     seededUsers = await countOf(user);
-    await testDb.insert(runtimeConfiguration).values(DELIVERY_MODE);
+    await testDb
+      .insert(runtimeConfiguration)
+      .values([DELIVERY_MODE, INVOICES_FROM, INVOICE_TAX_VALUES]);
     await buildLaunchPrices();
     await testDb.insert(session).values({
       id: 'session-1',
@@ -195,7 +209,9 @@ describe('environment reset', () => {
       'mailpit-delete',
     ]);
     expect(await applicationRows()).toBe(0);
-    expect(await testDb.select().from(runtimeConfiguration)).toMatchObject([
+    expect(await configuration()).toMatchObject([
+      INVOICE_TAX_VALUES,
+      INVOICES_FROM,
       DELIVERY_MODE,
     ]);
     expect(await prices()).toEqual(LAUNCH_PRICES);
@@ -294,7 +310,9 @@ describe('environment reset', () => {
       .from(outboxMessage)
       .where(eq(outboxMessage.correlationId, OLD_EMAIL));
     expect(outbox?.value).toBe(0);
-    expect(await testDb.select().from(runtimeConfiguration)).toMatchObject([
+    expect(await configuration()).toMatchObject([
+      INVOICE_TAX_VALUES,
+      INVOICES_FROM,
       DELIVERY_MODE,
     ]);
     expect(await prices()).toEqual(LAUNCH_PRICES);

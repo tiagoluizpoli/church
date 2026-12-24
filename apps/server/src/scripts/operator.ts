@@ -31,9 +31,11 @@ import {
 import { registerPaymentWebhook } from './register-payment-webhook';
 import { retentionStatus } from './retention-status';
 import { setPrice } from './set-price';
+import { SIMULATED_INVOICE_EVENTS, simulateInvoice } from './simulate-invoice';
 import { SIMULATED_PAYMENT_EVENTS, simulatePayment } from './simulate-payment';
 import {
   buildAsaasClient,
+  buildFakeInvoiceProvider,
   buildFakePaymentProvider,
   selectBillingProvider,
 } from '@/main/di/billing-provider';
@@ -44,6 +46,7 @@ import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/a
 import type { IBillingCourtesy } from '@/modules/billing/domain/contracts/application/billing-courtesy';
 import type { IBillingStatusReader } from '@/modules/billing/domain/contracts/application/billing-status-reader';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
+import type { FakeInvoiceProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-invoice-provider';
 import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
 import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
@@ -68,6 +71,7 @@ const USAGE = [
   '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant> --reason <why>',
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant> --reason <why>',
   `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}> [--paid-on <yyyy-MM-dd> with confirm] [--on <yyyy-MM-dd> with refund]`,
+  `  operator simulate-invoice --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_INVOICE_EVENTS.join('|')}>`,
   '  operator register-payment-webhook --environment <env> --base-url <https server address> --alert-email <email>',
   '  operator retention-status --environment <env>',
   '  operator grant-courtesy --environment <env> --church <slug> [--until <YYYY-MM-DD>] --reason <why> [--confirm]',
@@ -92,7 +96,7 @@ export interface RunOperatorCommandInput {
   courtesy?: IBillingCourtesy;
   /** `billing-status`'s read; built on `db` when left out. */
   billingStatus?: IBillingStatusReader;
-  /** The BILLING_PROVIDER this process runs with; simulate-payment needs the fake. Unset is not the fake. */
+  /** The BILLING_PROVIDER this process runs with; the simulate commands need the fake. Unset is not the fake. */
   paymentProvider?: OperatorPaymentProvider;
   /** Set only when BILLING_PROVIDER=asaas; unset refuses register-payment-webhook. */
   asaas?: OperatorAsaas;
@@ -113,6 +117,7 @@ export interface OperatorPaymentProviderWithoutFake {
 export interface OperatorPaymentProviderFake {
   provider: 'fake';
   fake: FakePaymentProvider;
+  fakeInvoices: FakeInvoiceProvider;
   /** Stores the fake event's hint, as the webhook route would. */
   recorder: IPaymentHintRecorder;
 }
@@ -322,6 +327,30 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'simulate-invoice') {
+    const [requested, church, month, event] = requireFlags({
+      flags,
+      names: ['environment', 'church', 'month', 'event'],
+    }) as [string, string, string, string];
+    assertTarget({ requested, connected });
+    if (paymentProvider?.provider !== 'fake') {
+      throw new Error(
+        `simulate-invoice runs only with BILLING_PROVIDER=fake, not ${paymentProvider?.provider ?? 'unset'}.`,
+      );
+    }
+    const { invoiceId, state } = await simulateInvoice({
+      db,
+      fakeInvoices: paymentProvider.fakeInvoices,
+      church,
+      month,
+      event,
+    });
+    console.log(
+      `Simulated ${event} on invoice ${invoiceId}: ${state} at the fake provider.`,
+    );
+    return undefined;
+  }
+
   if (command === 'register-payment-webhook') {
     const [requested, baseUrl, alertEmail] = requireFlags({
       flags,
@@ -525,9 +554,9 @@ if (import.meta.main) {
       objectStorage,
     }),
   });
-  // Only simulate-payment needs it: the other commands run whatever it is set to.
+  // Only the simulate commands need it: the other commands run whatever it is set to.
   let paymentProvider: OperatorPaymentProvider | undefined;
-  if (argv[0] === 'simulate-payment') {
+  if (argv[0] === 'simulate-payment' || argv[0] === 'simulate-invoice') {
     const { provider } = selectBillingProvider({
       setting: env.BILLING_PROVIDER,
       environment: env.CHURCH_ENVIRONMENT,
@@ -542,7 +571,8 @@ if (import.meta.main) {
         paymentProvider: fake,
         paymentHintRepository: new DrizzlePaymentHintRepository({ db }),
       });
-      paymentProvider = { provider, fake, recorder };
+      const fakeInvoices = buildFakeInvoiceProvider({ database: db });
+      paymentProvider = { provider, fake, fakeInvoices, recorder };
     } else {
       paymentProvider = { provider };
     }

@@ -1,11 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import type { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  GetMinistrySchedule200,
   GetPerson200,
   GetPerson200MinistriesItem,
 } from '@/infrastructure/api/churchAPI.schemas';
@@ -16,11 +16,16 @@ import {
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
+import {
+  SCHEDULING_ACCESS_READS,
+  seedSchedulingAccessReads,
+} from '@/tests/setup/scheduling-access-reads';
 
 const getCallerCapabilities = vi.fn();
 const getPerson = vi.fn();
 const listMinistryRoles = vi.fn();
 const changeMinistryAccess = vi.fn();
+const getMinistrySchedule = vi.fn();
 const toastSuccess = vi.fn();
 const toastError = vi.fn();
 
@@ -33,6 +38,9 @@ vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
     listMinistries: vi.fn().mockResolvedValue({ ministries: [] }),
     listMinistryRoles: (...args: unknown[]) => listMinistryRoles(...args),
+  },
+  volunteerApi: {
+    getMinistrySchedule: (...args: unknown[]) => getMinistrySchedule(...args),
   },
   callerCapabilitiesApi: {
     getCallerCapabilities: (...args: unknown[]) =>
@@ -135,33 +143,30 @@ const open = () =>
     churchTimezone: 'America/Sao_Paulo',
   });
 
-/** Scheduling and availability reads that follow a member's Roles and level. */
-const SCHEDULING_READS = [
-  ['cycle-builder', 'c-1'],
-  ['assign-cycle', 'c-1'],
-  ['ministry-schedule', 'm-worship'],
-  ['availability-checks'],
-  ['availability-status', 'c-1', 'm-worship'],
-  ['my-availability'],
-  ['volunteer-dashboard'],
-];
-
-const seedSchedulingReads = (queryClient: QueryClient) => {
-  for (const queryKey of SCHEDULING_READS) {
-    queryClient.setQueryData(queryKey, { cached: true });
-  }
-};
-
 async function openDialog(kind: 'leader' | 'volunteer') {
   const user = userEvent.setup();
-  const { queryClient } = open();
+  const { queryClient, router } = open();
   await pickPersonMinistryAction({
     user,
     ministry: 'Worship',
     action:
       kind === 'leader' ? m.people_make_leader() : m.people_make_volunteer(),
   });
-  return { user, dialog: await screen.findByRole('dialog'), queryClient };
+  const dialog = await screen.findByRole('dialog');
+  return { user, dialog, queryClient, router };
+}
+
+function ministrySchedule(ministryName: string): GetMinistrySchedule200 {
+  return {
+    ministryId: 'm-worship',
+    ministryName,
+    cycleId: 'c-1',
+    cycleName: 'Outubro 2026',
+    published: true,
+    counts: { yourShifts: 0, events: 0, openPlaces: 0, people: 0 },
+    options: { dates: [], sectors: [] },
+    events: [],
+  };
 }
 
 const demoted = (roles: GetPerson200MinistriesItem['roles']) =>
@@ -251,14 +256,14 @@ describe('Make leader / Make volunteer', () => {
   it('refreshes the Assign board, Ministry schedule and availability reads after a change', async () => {
     changeMinistryAccess.mockResolvedValue({ changed: true });
     const { user, dialog, queryClient } = await openDialog('leader');
-    seedSchedulingReads(queryClient);
+    seedSchedulingAccessReads(queryClient);
 
     await user.click(
       within(dialog).getByRole('button', { name: m.people_make_leader() }),
     );
 
     await waitFor(() => {
-      for (const queryKey of SCHEDULING_READS) {
+      for (const queryKey of SCHEDULING_ACCESS_READS) {
         expect(
           queryClient.getQueryState(queryKey)?.isInvalidated,
           String(queryKey),
@@ -451,7 +456,7 @@ describe('Make leader / Make volunteer', () => {
       within(dialog).getByText(m.people_make_volunteer_own_title(names)),
     ).toBeVisible();
     const capsBefore = getCallerCapabilities.mock.calls.length;
-    seedSchedulingReads(queryClient);
+    seedSchedulingAccessReads(queryClient);
 
     await user.click(
       within(dialog).getByRole('button', { name: m.people_make_volunteer() }),
@@ -468,11 +473,54 @@ describe('Make leader / Make volunteer', () => {
       ),
     );
     // Privileged scheduling and availability projections are dropped, not merely marked stale.
-    for (const queryKey of SCHEDULING_READS) {
+    for (const queryKey of SCHEDULING_ACCESS_READS) {
       expect(queryClient.getQueryData(queryKey), String(queryKey)).toBe(
         undefined,
       );
     }
+  });
+
+  it('opens a page the person may still see with its new content only, after they give up their own leadership', async () => {
+    const names = { ministry: 'Worship' };
+    getPerson.mockResolvedValue(
+      detail([card({ ministryAccessLevel: 'leader' })], true),
+    );
+    changeMinistryAccess.mockResolvedValue({ changed: true });
+    const { user, dialog, queryClient, router } = await openDialog('volunteer');
+    // What an earlier visit left: the cached read, and the copy on the device.
+    const before = ministrySchedule('Before');
+    queryClient.setQueryData(
+      ['my-ministry-schedule', 'm-worship', 'c-1'],
+      before,
+    );
+    const stored = 'my-schedule:u1:church-1:ministry-schedule:m-worship:c-1';
+    window.localStorage.setItem(stored, JSON.stringify(before));
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ hasVolunteerMembership: true }),
+    );
+    let answer: (schedule: GetMinistrySchedule200) => void = () => {};
+    getMinistrySchedule.mockReturnValue(
+      new Promise<GetMinistrySchedule200>((resolve) => {
+        answer = resolve;
+      }),
+    );
+
+    await user.click(
+      within(dialog).getByRole('button', { name: m.people_make_volunteer() }),
+    );
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        m.people_made_own_volunteer_toast(names),
+      ),
+    );
+    await waitFor(() => expect(router.state.status).toBe('idle'));
+    await act(() => router.history.push('/app/my-schedule/m-worship/c-1'));
+
+    await waitFor(() => expect(getMinistrySchedule).toHaveBeenCalled());
+    expect(screen.queryByText(/Before/)).toBeNull();
+    await act(async () => answer(ministrySchedule('After')));
+    expect((await screen.findAllByText(/After/))[0]).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('names the current and the new level when promoting', async () => {

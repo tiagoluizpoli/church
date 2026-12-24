@@ -22,7 +22,6 @@ export const schedulingCalendarChangeReads: CalendarChangeReads = {
     ...OPEN_EVENT_READS,
     { queryKey: ['my-schedule'] },
     { queryKey: ['my-ministry-schedule'] },
-    { queryKey: ['volunteer-dashboard'] },
     { queryKey: ['assignment-detail'] },
     { queryKey: ['availability-checks'] },
     { queryKey: ['availability-check'] },

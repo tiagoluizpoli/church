@@ -9,12 +9,13 @@ import {
   peopleQueryKey,
 } from '@/shared/people/people-query-keys';
 import { MINISTRIES_QUERY_KEY } from '@/shared/queries/ministry-queries';
+import { clearMyScheduleCache } from '@/shared/utils/my-schedule-storage';
 
 /**
  * The caller's own reach shrank: drop every authority-dependent projection,
- * the Modules' included, before refetching, and report whether the member
- * detail is still readable. Capabilities go first so nothing privileged
- * renders on stale authority.
+ * the Modules' and the copies on this device included, before refetching, and
+ * report whether the member detail is still readable. Capabilities go first so
+ * nothing privileged renders on stale authority.
  */
 export async function resetAfterSelfDemotion({
   queryClient,
@@ -23,6 +24,8 @@ export async function resetAfterSelfDemotion({
   accessReads,
 }: ResetAfterSelfDemotionInput): Promise<SelfDemotionReset> {
   await queryClient.resetQueries({ queryKey: CALLER_CAPABILITIES_QUERY_KEY });
+  // A stored copy would show the old content until its page's read lands.
+  clearMyScheduleCache();
   const privileged = [
     MINISTRIES_QUERY_KEY,
     INVITATIONS_QUERY_KEY,

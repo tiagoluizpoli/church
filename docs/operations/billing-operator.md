@@ -178,6 +178,21 @@ operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> |
   Bill's own again.
 - **Late:** look for it in Asaas. While the city is slow, wait: the app keeps
   asking.
+- **Late, not in Asaas, and the start date was removed or moved past that Bill:**
+  the app tried it once, so it keeps the request, but never sends it.
+  `issue-invoice` refuses with `live invoice: waiting`. The way out is a start
+  date that covers the Bill, for a while:
+  1. Know what else that date switches on. While it is stored, **every** Bill paid
+     on or after it gets an invoice too, unless it has one: also Bills paid long
+     ago, those of other Churches, and one paid again after its invoice was
+     cancelled. Those invoices are real and stay when the date changes back. If any
+     of those Bills must not have one, stop and ask the accountant first.
+  2. Store the day the Bill was paid, the latest date that covers it, as in
+     [The two settings rows](#the-two-settings-rows). The tax values must be
+     complete.
+  3. Wait for the job, about 10 minutes. Run `issue-invoice` without `--confirm`
+     until it no longer says `waiting`.
+  4. Set the date as it should be, or remove it again.
 - **A wrong invoice:** `cancel-invoice`, fix the cause, run `cancel-invoice` without
   `--confirm` until it says the invoice `is cancelled`, then `issue-invoice`.
   While the Bill stays paid, no new invoice comes by itself.

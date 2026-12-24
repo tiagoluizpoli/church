@@ -48,7 +48,9 @@ is reported as missing.
 - Nothing goes out or is deleted on a 1st, also when a day was missed (the
   server was down): a warning or deletion due then waits for the 2nd, and a
   warning sent on the 2nd names the day counted from the 2nd.
-- A warning counts once the Owner's bell is stored. It counts for 30 (or 7)
+- A warning counts once the Owner's bell is stored, and only for the attempt
+  still marked queued: a bell of an attempt the job dropped, or that was queued
+  again, counts for nothing. It counts for 30 (or 7)
   days, so a warning sent late moves the deletion day later. The second
   warning waits for the first to count, and the deletion waits for the second.
 - The first counted warning fixes the day: a shorter period later never moves
@@ -73,16 +75,19 @@ whether the job is paused, then each Church with a paid Module off:
   a deletion may run, later if a warning counted late);
 - each warning: `not queued`; `queued <time>, not counted yet`;
   `counted <time> (queued <time>)`; or `failed, not stored (queued <time>)`
-  when the outbox gave up on the Owner's bell (a Finance copy failing doesn't
-  count, and isn't shown);
+  when the outbox gave up on the Owner's bell of the attempt still marked
+  queued (an older attempt's failure, or a Finance copy failing, isn't shown);
 - what the job would do now: `waits: <reason>` (`first-of-the-month` on a
   1st), `would queue the first/last warning, naming <day>`, or `would delete`;
   prefixed `paused; held:` while paused;
 - or `skipped: <rule>` instead: `no-retention-share` (the Module has no share
   in retention yet), `turn-off-waiting`, `on`, `never-turned-on`,
   `already-deleted` (with `data deleted at`);
-- `rows a deletion would take`: the Church's row count in each table the
-  Module marks `delete`.
+- `rows now in the tables it deletes from (it can take fewer; Notifications
+  and reset rows aren't counted)`: the Church's row count in each table the
+  Module marks `delete`, whole. It is not the number a deletion would take:
+  that can be fewer, and the deletion also resets rows and deletes the
+  Church's Notifications and outbox rows of the Module, which aren't counted.
 
 ## A warning that failed for good
 
@@ -114,26 +119,87 @@ Each changes nothing once its warning counted. Both are run as written in the
 retention integration tests.
 
 A warning shown as `queued <time>, not counted yet` for more than a day, with
-no failure, can mean the ownership changed before the bell was delivered: only
-the Owner's bell counts, and the bell went to the Owner of that time. The same
-statement queues it again, this time for the new Owner.
+no failure, can mean the ownership changed before the bell was delivered:
+only the bell of whoever is the Owner when it is stored counts. A new Owner who
+got the warning as Finance has it, so it counts; it stays uncounted only when
+the new Owner got no copy. The same statement queues it again, this time for
+the new Owner.
 
 ## After a database restore
 
-A restore can bring back a Module that was turned on after the backup as off,
-with its warnings counted, so the job might delete data the Church kept. The
-[restore steps](backups.md#database-restoration) therefore pause the job
-before the app starts:
+A restore brings back the backup's retention state: the period, the warnings
+counted and since when each Module is off. After the backup a Church may have
+turned a Module on, or on and off again, and the period may have changed, so
+the job could delete data the Church kept, or delete without two new warnings.
+The [restore steps](backups.md#database-restoration) therefore pause the job
+before the app starts, and keep it paused until all of this is done:
 
 1. Before starting the compose, set `module_retention_paused` to `true` with
    the SQL above.
-2. Start the app and run the dry run.
-3. For each Church it lists, compare with what the Church had before the
-   restore: the incident's notes, the Church's own word, and, while the logs
-   keep them (30 days), the `[ModuleRetention]` lines the job logged before
-   the restore (each warning queued, with its day). Turn a Module that
-   was on again on by hand, as the Owner would, in Módulos.
-4. Set `module_retention_paused` back to `false`.
+2. Restore the backup of the damaged state (restore step 4) into the isolated
+   check database (`church_restore_check`), as in restore step 2. It is the
+   last known state: read `module_retention_months` and each Church's
+   `church_module` rows (`is_on`, `changed_at`) there. Drop it when done.
+3. Put `module_retention_months` back to what it was before the restore, with
+   the SQL above (no row there: delete the restored row, or store `12`).
+4. Clear every retention mark of every Module that is off, so that two new
+   warnings and at least 30 days always come before a deletion:
+
+   ```sql
+   UPDATE church_module
+   SET retention_from = NULL, retention_deletion_on = NULL,
+     retention_first_queued_at = NULL, retention_last_queued_at = NULL,
+     retention_first_warned_at = NULL, retention_last_warned_at = NULL
+   WHERE is_on = false;
+   ```
+
+5. Start the app and run the dry run.
+6. For each Church it lists, compare on or off, and off since when, with the
+   last known state: the check database of step 2 first, then the incident's
+   notes, the Church's own word and, while the logs keep them (30 days), the
+   `[ModuleRetention]` lines the job logged before the restore.
+   - On before the restore: turn it on by hand in Módulos, as the Owner would.
+   - Off in both, but off since a later moment (turned on and off again after
+     the backup): set `changed_at` to that moment, with its offset (for
+     example `2028-04-01T10:00:00-03:00`). Never turn it on and off for this:
+     turning on starts paid service.
+
+     ```sql
+     UPDATE church_module
+     SET changed_at = '<off since, from the last known state>'
+     WHERE church_id = '<church id>' AND module = '<module>'
+       AND is_on = false AND changed_at < '<off since, from the last known state>';
+     ```
+
+     Of an off Module, only the retention job and the dry run read
+     `changed_at`, and no constraint involves it. The statement changes
+     nothing on a Module that is on, or already off since then.
+7. Run the dry run again: each Church as it was, with no warning counted.
+8. Set `module_retention_paused` back to `false`.
+
+The statements of steps 4 and 6 are run as written in the retention
+integration tests.
+
+## Rolling back past `0135_module_retention`
+
+The version before 0135 doesn't know the two warnings' kinds: an inbox that
+holds one of them fails to list ("Unknown Notification kind"), and its outbox
+worker fails on a pending one. Before rolling back past 0135, delete those
+Notifications and their pending outbox rows:
+
+```sql
+DELETE FROM notification
+WHERE kind IN ('module_data_deletion_soon', 'module_data_deletion_week');
+DELETE FROM outbox_message
+WHERE status IN ('pending', 'processing')
+  AND payload->>'kind' IN ('module_data_deletion_soon', 'module_data_deletion_week');
+```
+
+The migration carries no marker for this: no warning can exist before a
+Module has been off for about 11 months. Deployed forward again, a warning
+whose rows were deleted stays queued and never counts, so nothing is deleted;
+send it again as in [a warning that failed for good](#a-warning-that-failed-for-good).
+Both statements are run as written in the retention integration tests.
 
 ## The deletion
 

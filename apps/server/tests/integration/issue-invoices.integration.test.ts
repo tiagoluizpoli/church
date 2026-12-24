@@ -1,21 +1,29 @@
 import { bill, fakeProviderInvoice, serviceInvoice } from '@church/db';
-import { now, parseCalendarDay, toDate } from '@lunalabs/time';
+import { parseCalendarDay } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { buildFakeInvoiceProvider } from '@/main/di/billing-provider';
 import { DrizzleServiceInvoiceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-service-invoice.repository';
-import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
-import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { testDb as db } from '@/tests/integration/repositories/setup';
+import { setUpOperator } from '@/tests/test-support/bill-waiver';
 import {
   CHURCH,
   chargesHarness,
   OWNER,
 } from '@/tests/test-support/charges-harness';
-import { raceOnLock } from '@/tests/test-support/church-lock-holder';
 import { SteerableInvoiceProvider } from '@/tests/test-support/invoice-jobs';
 import { storeInvoiceSettings } from '@/tests/test-support/invoice-settings';
 import { MADE_UP_TAX_VALUES } from '@/tests/test-support/invoice-tax-values';
+import {
+  INVOICE_REASON,
+  invoiceOperator,
+} from '@/tests/test-support/operator-invoices';
+import {
+  pauseCall,
+  releasePausedCalls,
+  waitForLockWaiter,
+} from '@/tests/test-support/paused-calls';
 import {
   billStateOf,
   buildPayments,
@@ -200,20 +208,9 @@ describe('one invoice for a Bill, however it was paid', () => {
 });
 
 describe('paid again while its invoice is being cancelled', () => {
-  /** The operator's request, under the Bill's lock; a minute passes on each side. */
-  const requestCancellation = (billId: string) =>
-    new DrizzleUnitOfWork({ db }).run(async (tx) => {
-      await new DrizzleServiceInvoiceRepository({ db }).lockBill({
-        billId,
-        tx,
-      });
-      at('2027-03-09 10:01');
-      await getClient({ db, tx })
-        .update(serviceInvoice)
-        .set({ cancelRequestedAt: toDate({ instant: now() }) })
-        .where(eq(serviceInvoice.billId, billId));
-      at('2027-03-09 10:02');
-    });
+  afterEach(() => {
+    releasePausedCalls();
+  });
 
   it('gets one new invoice when the payment waited for the request to be written', async () => {
     const invoiceFake = buildFakeInvoiceProvider({ database: db });
@@ -237,17 +234,41 @@ describe('paid again while its invoice is being cancelled', () => {
       provider: steerable.provider,
       errorReporter: reporter,
     }).jobs.find(({ name }) => name === 'billing.process-payment-events');
-    await raceOnLock({
-      lock: {
-        text: 'SELECT id FROM bill WHERE id = $1 FOR UPDATE',
-        values: [billId],
-      },
-      waitingFor: 'from "bill"%for update',
-      racers: [
-        () => requestCancellation(billId),
-        async () => await payments?.run(),
+    await setUpOperator();
+    // cancel-invoice holds the Bill's lock, its request not written yet.
+    const locked = pauseCall(
+      DrizzleServiceInvoiceRepository.prototype,
+      'findBillInvoice',
+    );
+    const written = pauseCall(
+      DrizzleOperatorActionRepository.prototype,
+      'record',
+    );
+    const cancelling = invoiceOperator({
+      argv: [
+        'cancel-invoice',
+        '--bill',
+        billId,
+        '--reason',
+        INVOICE_REASON,
+        '--confirm',
       ],
     });
+    await locked.paused;
+    // The payment starts at 10:00 and waits for the lock.
+    const paying = payments?.run();
+    await waitForLockWaiter();
+    at('2027-03-09 10:01');
+    locked.release();
+    await written.paused;
+    at('2027-03-09 10:02');
+    written.release();
+    expect((await cancelling).error).toBeNull();
+    await paying;
+    const requestedAt = (await db.select().from(serviceInvoice)).map(
+      ({ cancelRequestedAt }) => cancelRequestedAt?.toISOString(),
+    );
+    expect(requestedAt).toEqual(['2027-03-09T13:01:00.000Z']);
     expect(await billStateOf(billId)).toMatchObject({ status: 'paid' });
 
     await invoiceFake.finishCancellation({ invoiceId });

@@ -1,0 +1,29 @@
+import { m } from '@church/i18n/messages';
+import type { SwitchableModule } from '@/shared/utils/module-state.types';
+
+/** Each Module's own words; one the app doesn't know yet has no row. */
+export const MODULE_TEXTS = {
+  scheduling: {
+    name: m.church_modules_scheduling_name,
+    description: m.church_modules_scheduling_description,
+    turnOffRetention: m.church_modules_scheduling_turn_off_retention,
+    turnOnEveryone: m.church_modules_scheduling_turn_on_everyone,
+    turnOnKept: m.church_modules_scheduling_turn_on_kept,
+    turnOnDeleted: m.church_modules_scheduling_turn_on_deleted,
+    waiting: m.church_modules_scheduling_waiting,
+    automaticWaiting: m.church_modules_scheduling_automatic_waiting,
+    offKept: m.church_modules_scheduling_off_kept,
+    offTold: m.church_modules_scheduling_off_told,
+    offToldRefused: m.church_modules_scheduling_off_told_refused,
+    offDeleted: m.church_modules_scheduling_off_deleted,
+    cancelled: m.church_modules_scheduling_turn_off_cancelled,
+    cancelTooLate: m.church_modules_scheduling_cancel_too_late,
+  },
+} satisfies Record<SwitchableModule, object>;
+
+export const isKnown = (module: string): module is SwitchableModule =>
+  module in MODULE_TEXTS;
+
+/** A Module's name on screen; one the app doesn't know yet keeps its key. */
+export const moduleName = (module: string) =>
+  isKnown(module) ? MODULE_TEXTS[module].name() : module;

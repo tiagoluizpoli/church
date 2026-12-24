@@ -45,9 +45,10 @@ export class BillInvoiceReader implements IBillInvoiceReader {
     });
     const at = now();
     const byBillId = new Map<string, BillInvoiceView>();
-    for (const { billId, newest, qualifies } of facts) {
+    for (const { billId, isBillPaid, newest, qualifies } of facts) {
       const state = serviceInvoiceStandingOf({
         newest,
+        isBillPaid,
         willBeIssued: qualifies,
         at,
       });

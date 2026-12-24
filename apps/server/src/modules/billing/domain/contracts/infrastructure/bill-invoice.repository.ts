@@ -14,6 +14,8 @@ export interface NewestServiceInvoice extends ServiceInvoiceTry {
 /** What Faturamento needs to know of one Bill's Service Invoice. */
 export interface BillInvoiceFacts {
   billId: string;
+  /** Its status is `paid` now. */
+  isBillPaid: boolean;
   /** Null when the Bill never had one. */
   newest: NewestServiceInvoice | null;
   /** The Bill qualifies for one from `opensOn`; false with no such day. */

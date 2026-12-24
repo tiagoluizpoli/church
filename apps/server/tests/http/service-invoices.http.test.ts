@@ -262,6 +262,40 @@ describe('the state of a Bill’s Service Invoice', () => {
     });
   });
 
+  it.each([
+    { name: 'refunded', bill: { status: 'unpaid', paidOn: null } },
+    {
+      name: 'refunded and waived',
+      bill: { status: 'forgiven', forgivenReason: 'waived', paidOn: null },
+    },
+  ] as const)('reads by its try alone on a Bill $name', async ({ bill }) => {
+    await turnInvoicesOn();
+    const tries = [
+      { month: OCTOBER, state: 'waiting', age: 1 },
+      { month: SEPTEMBER, state: 'refused', age: 60 },
+      { month: AUGUST, state: 'sent', age: 1 },
+      { month: day('2026-07-01'), state: 'authorised', age: 60 },
+      { month: day('2026-06-01'), state: 'cancelled', age: 60 },
+    ] as const;
+    for (const { month, state, age } of tries) {
+      const billId = await insertBill({ ...PAID, ...bill, month });
+      await insertServiceInvoice({
+        billId,
+        state,
+        provider: 'fake',
+        createdAt: hoursAgo(age),
+      });
+    }
+
+    expect((await pastOf()).byMonth).toEqual({
+      [OCTOBER]: null,
+      [SEPTEMBER]: null,
+      [AUGUST]: ISSUING,
+      '2026-07-01': READY,
+      '2026-06-01': CANCELLED,
+    });
+  });
+
   it('reads issuing for a qualifying Bill with no row yet, and nothing for any other', async () => {
     await turnInvoicesOn();
     await insertBill({ ...PAID, month: NOVEMBER, paidOn: day('2026-11-01') });

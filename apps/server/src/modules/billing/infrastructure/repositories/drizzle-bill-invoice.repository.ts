@@ -31,6 +31,7 @@ export class DrizzleBillInvoiceRepository implements BillInvoiceRepository {
     const rows = await this.db
       .selectDistinctOn([bill.id], {
         billId: bill.id,
+        billStatus: bill.status,
         qualifies,
         invoice: {
           state: serviceInvoice.state,
@@ -47,14 +48,17 @@ export class DrizzleBillInvoiceRepository implements BillInvoiceRepository {
         desc(serviceInvoice.createdAt),
         desc(serviceInvoice.id),
       );
-    return rows.map(({ billId, qualifies: isQualifying, invoice }) => ({
-      billId,
-      qualifies: isQualifying,
-      newest: invoice && {
-        ...invoice,
-        createdAt: fromDate({ date: invoice.createdAt }),
-      },
-    }));
+    return rows.map(
+      ({ billId, billStatus, qualifies: isQualifying, invoice }) => ({
+        billId,
+        isBillPaid: billStatus === 'paid',
+        qualifies: isQualifying,
+        newest: invoice && {
+          ...invoice,
+          createdAt: fromDate({ date: invoice.createdAt }),
+        },
+      }),
+    );
   }
 
   async hasAny({ churchId }: HasServiceInvoiceInput): Promise<boolean> {

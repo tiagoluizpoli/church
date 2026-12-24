@@ -23,6 +23,8 @@ export interface ServiceInvoiceTry {
 export interface ServiceInvoiceStandingInput {
   /** The Bill's newest try; null with none. */
   newest: ServiceInvoiceTry | null;
+  /** The Bill is `paid` now: not refunded, nor refunded and then waived. */
+  isBillPaid: boolean;
   /** Invoices are on and the Bill qualifies: the job will make its row. */
   willBeIssued: boolean;
   at: Instant;

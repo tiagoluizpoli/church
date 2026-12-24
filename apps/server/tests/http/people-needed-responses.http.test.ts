@@ -248,6 +248,21 @@ describe('people needed on EventTimeBlock responses (#1689)', () => {
         requirements.map(({ peopleNeeded }) => peopleNeeded + 1),
       ),
     );
-    expect(saved.eventTimeBlock).toEqual(eventTimeBlock);
+    // The block's own list is the saved one too, every Ministry's still in it.
+    const { requirements } = saved.eventTimeBlock;
+    expect(requirements).toHaveLength(eventTimeBlock.requirements.length);
+    expect(requirements).toEqual(
+      expect.arrayContaining(
+        saved.shifts
+          .flatMap((shift) => shift.requirements)
+          .map(({ sectorId, roleId, peopleNeeded }) =>
+            expect.objectContaining({ sectorId, roleId, peopleNeeded }),
+          ),
+      ),
+    );
+    expect({
+      ...saved.eventTimeBlock,
+      requirements: eventTimeBlock.requirements,
+    }).toEqual(eventTimeBlock);
   });
 });

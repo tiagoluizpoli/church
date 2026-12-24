@@ -541,13 +541,6 @@ export class DbPrepareManager implements IPrepareManager {
         eventTimeBlockId,
         tx,
       });
-      // Read before the save: the answer's block carries them as they were.
-      const blockRequirements =
-        await this.shiftRepository.listRequirementsByEventTimeBlocks({
-          churchId,
-          eventTimeBlockIds: [eventTimeBlock.id],
-          tx,
-        });
       const event = await this.eventRepository.getEvent({
         churchId,
         eventId: participation.eventId,
@@ -594,6 +587,14 @@ export class DbPrepareManager implements IPrepareManager {
         participationId,
         tx,
       });
+
+      // Read after the save: the answer's block carries the saved ones.
+      const blockRequirements =
+        await this.shiftRepository.listRequirementsByEventTimeBlocks({
+          churchId,
+          eventTimeBlockIds: [eventTimeBlock.id],
+          tx,
+        });
 
       return this.loadPreparationView({ ...target, event, blockRequirements });
     });

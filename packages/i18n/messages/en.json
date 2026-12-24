@@ -579,7 +579,6 @@
   "ministry_invitation_accepted_from": "Invitation from {inviterName} to {ministryName}.",
   "ministry_invitation_accepted_joins_as": "Joins as",
   "ministry_invitation_accepted_leader": "Ministry leader",
-  "ministry_invitation_accepted_roles_label": "Roles on the schedule",
   "ministry_invitation_accepted_continue": "Continue",
   "ministry_invitation_joined_toast": "You joined {ministryName}",
   "breadcrumb_church_invitation": "Church invitation",

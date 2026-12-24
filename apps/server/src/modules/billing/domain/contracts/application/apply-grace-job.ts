@@ -79,3 +79,9 @@ export type SentGraceInstants = Pick<
   StoredGraceTimeline,
   'firstNoticeSentAt' | 'reminderSentAt' | 'lastNoticeSentAt'
 >;
+
+export interface SentDaysOfInput {
+  sent: SentGraceInstants;
+  /** The Church's. */
+  timeZone: string;
+}

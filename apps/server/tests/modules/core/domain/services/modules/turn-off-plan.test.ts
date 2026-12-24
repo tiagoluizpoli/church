@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import type { ChurchModule } from '@/modules/core/domain/entities/church-module';
 import {
   isDue,
+  isHeldByLock,
   isIdle,
   planRun,
 } from '@/modules/core/domain/services/modules/turn-off-plan';
@@ -54,6 +55,38 @@ describe('isDue', () => {
   it('is due from its instant on, not before', () => {
     expect(isDue({ from: AT, at: AT })).toBe(true);
     expect(isDue({ from: hoursFrom(1), at: AT })).toBe(false);
+  });
+});
+
+describe('isHeldByLock (#1918)', () => {
+  const due = turningOff(null);
+  const atOnce = { ...due, appliesNotBefore: due.requestedAt };
+  const locked = { lockedSince: hoursFrom(-3) };
+  const waiting = { lockWaiting: lockWaiting(20) };
+
+  it.each([
+    ['due, locked', { turningOff: due, ...locked }, true],
+    ['due, its Lock waiting', { turningOff: due, ...waiting }, true],
+    ['due, not locked', { turningOff: due }, false],
+    [
+      'not due yet, locked',
+      { turningOff: turningOff(null, 'requested', 1), ...locked },
+      false,
+    ],
+    [
+      'asked inside a Trial, applying from its request, locked',
+      { turningOff: atOnce, ...locked },
+      false,
+    ],
+    ['no turn-off, locked', locked, false],
+  ] satisfies [
+    string,
+    Partial<ChurchModule>,
+    boolean,
+  ][])('%s', (_, state, expected) => {
+    expect(isHeldByLock({ state: on('scheduling', state), at: AT })).toBe(
+      expected,
+    );
   });
 });
 

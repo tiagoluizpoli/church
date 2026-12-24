@@ -17,6 +17,11 @@ export interface StoredGraceTimeline {
   reminderSentAt: Instant | null;
   lastNoticeSentAt: Instant | null;
   namedLockOn: CalendarDay | null;
+  /**
+   * The latest Lock day the last notice's stored bells name (#1918): null
+   * while none arrived, or with none that names a day.
+   */
+  arrivedLockOn: CalendarDay | null;
   /** When `billing.apply-grace` asked Core for the Lock; once per timeline. */
   lockAskedAt: Instant | null;
 }

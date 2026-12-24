@@ -1,4 +1,4 @@
-import { now } from '@lunalabs/time';
+import { type CalendarDay, now } from '@lunalabs/time';
 import {
   type BillIssuedDeliveryFacts,
   type BillingLockAppliedDeliveryFacts,
@@ -57,6 +57,7 @@ import type {
   BillingNotificationKindsDependencies,
   ChurchNameOfInput,
   IBillingNotificationKinds,
+  LockOnNowInput,
   ReplaceTransactionalInput,
   RetentionWarningKindInput,
   RetentionWarningNow,
@@ -92,8 +93,8 @@ const BILLING_PATH = '/app/billing';
  * is sent whatever a Module's state; those queued for the Owner and Finance
  * answer "is this still wanted?" with whether the person may still see the
  * bills (section 9), so a former Finance holder is told nothing. The Lock and
- * turn-off bells, which also reach managers, and the retention warnings read
- * their facts again on every attempt (#1913). The
+ * turn-off bells, which also reach managers, the retention warnings (#1913)
+ * and the overdue notices (#1918) read their facts again on every attempt. The
  * Module and Terms kinds link nowhere: Finance can't open Módulos. The money
  * kinds open Faturamento, which the Owner and Finance can.
  */
@@ -548,11 +549,18 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       kind: 'bill_overdue',
       dataSchema: billingNotificationRequestDataSchemas.bill_overdue,
       factsSchema: billingNotificationDeliveryFactsSchemas.bill_overdue,
-      loadFacts: async ({ to, data }) =>
-        withQueuedIdentity({
-          resolved: { ...data, churchName: await this.churchNameOf(to) },
+      rereadsFacts: true,
+      loadFacts: async ({ to, data }) => {
+        const { billId, lockOn } = data;
+        const [churchName, lockOnNow] = await Promise.all([
+          this.churchNameOf(to),
+          this.lockOnNow({ churchId: to.churchId, billId, lockOn }),
+        ]);
+        return withQueuedIdentity({
+          resolved: { ...data, churchName, lockOn: lockOnNow },
           data,
-        }),
+        });
+      },
       email: ({ data, address }) => ({
         kind: 'billing.bill-overdue',
         to: address.email,
@@ -855,13 +863,22 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
           return {
             status: 'ready',
             prepare: async () => {
-              const churchName = await this.churchNameOf({
-                churchId: message.scopeId,
-              });
+              const churchId = message.scopeId;
+              const churchName = await this.churchNameOf({ churchId });
+              const toSend =
+                payload.notice === 'bill-overdue'
+                  ? {
+                      ...payload,
+                      lockOn: await this.lockOnNow({ churchId, ...payload }),
+                    }
+                  : payload;
               return {
                 status: 'prepared',
                 email: this.emailPreparer.prepare({
-                  payload: this.transactionalEmailOf({ payload, churchName }),
+                  payload: this.transactionalEmailOf({
+                    payload: toSend,
+                    churchName,
+                  }),
                   locale: recipientLocale({
                     recipient: { email: payload.to },
                     defaultLocale: this.defaultLocale,
@@ -1076,6 +1093,25 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       at,
     });
     return { churchName: church.name, deletionOn, hasOverdueBill };
+  }
+
+  /**
+   * The Lock day an overdue notice names, as it is delivered (#1918): the one
+   * the banner and the ruler show, so a late copy names no day that passed.
+   */
+  private async lockOnNow({
+    churchId,
+    billId,
+    lockOn,
+  }: LockOnNowInput): Promise<CalendarDay | null> {
+    if (lockOn === null) return null;
+    const { overdueBills } = await this.billingStanding.getStanding({
+      churchId,
+      // An invalid Grace Period is reported by the Grace Period's job, not here.
+      logError: () => undefined,
+    });
+    const overdue = overdueBills.find((bill) => bill.billId === billId);
+    return overdue?.lockOn ?? lockOn;
   }
 
   /** The Church's name, read at delivery. */

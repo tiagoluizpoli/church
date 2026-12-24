@@ -52,8 +52,8 @@ export interface BillingNotificationKindsDependencies {
     PlatformSettingsRepository,
     'findModuleRetentionSettings'
   >;
-  /** Whether a Bill is overdue as a retention warning is delivered. */
-  billingStanding: Pick<IBillingStanding, 'hasOverdueBill'>;
+  /** Whether a Bill is overdue, and its Lock day, as a notice is delivered. */
+  billingStanding: Pick<IBillingStanding, 'hasOverdueBill' | 'getStanding'>;
   /** A Transactional email's Bill and payable charge, read before each attempt. */
   chargeRepository: Pick<
     ChargeRepository,
@@ -126,6 +126,13 @@ export interface TransactionalEmailOfInput {
 
 export interface RetentionWarningKindInput {
   warning: RetentionWarning;
+}
+
+export interface LockOnNowInput {
+  churchId: ChurchId;
+  billId: string;
+  /** The day the notice was queued with; null when it names none. */
+  lockOn: CalendarDay | null;
 }
 
 export interface ChurchNameOfInput {

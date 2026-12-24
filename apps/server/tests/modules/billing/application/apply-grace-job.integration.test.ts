@@ -527,6 +527,35 @@ describe('billing.apply-grace', () => {
     ]);
   });
 
+  it.each([
+    {
+      what: 'still unpaid, gets its Bill reopened notice on Mon 18/01',
+      paidAgain: false,
+    },
+    { what: 'paid again the same day, gets nothing more', paidAgain: true },
+  ])('reminded Sun 17/01, then paid and refunded that day: no second notice that day; $what (#1918)', async ({
+    paidAgain,
+  }) => {
+    const { billId, chargeId } = await chargedJanuary();
+    expect(await noticesDaily('2027-01-11', '2027-01-17', ['09:00'])).toEqual({
+      '2027-01-14': overdueToAll('first'),
+      '2027-01-17': overdueToAll('reminder'),
+    });
+    await learn('2027-01-17 10:00', (await fake.confirm({ chargeId })).eventId);
+    await learn('2027-01-17 11:00', (await fake.refund({ chargeId })).eventId);
+
+    expect(await noticesDaily('2027-01-17', '2027-01-17', ['12:00'])).toEqual(
+      {},
+    );
+    if (paidAgain) {
+      await db.update(bill).set({ status: 'paid' }).where(eq(bill.id, billId));
+    }
+
+    expect(await noticesDaily('2027-01-18', '2027-01-19')).toEqual(
+      paidAgain ? {} : { '2027-01-18': toContacts('bill_reopened') },
+    );
+  });
+
   it('with a Grace Period of 20: last notice Wed 27/01 naming Sat 30/01, which stays when it is set back to 15', async () => {
     await setGracePeriod(20);
     await chargedJanuary();
@@ -542,6 +571,7 @@ describe('billing.apply-grace', () => {
         ({ line }) => line === `bill_overdue last → ${OWNER}`,
       )?.data,
     ).toMatchObject({ lockOn: '2027-01-30' });
+    await app().root.outboxDrainer.drainOnce({ limit: 50 });
 
     await setGracePeriod(15);
     expect(await noticesDaily('2027-01-28', '2027-01-29')).toEqual({});

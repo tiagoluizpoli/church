@@ -3,10 +3,20 @@ import type { GraceTimelineStart } from './overdue.types';
 
 /** What already went out on the timeline, in the Church's days. */
 export interface SentGraceNotices {
-  /** The day the last notice went out; null before it did. */
+  /** The day the last notice arrived; null before it did. */
   lastNoticeOn: CalendarDay | null;
-  /** The Lock date that last notice named; null before it went out. */
+  /** The Lock date that last notice named; null before it was queued. */
   namedLockOn: CalendarDay | null;
+}
+
+/** The last notice as it was queued, and as its bells arrived. */
+export interface ArrivedLastNoticeInput {
+  /** The day it was queued; null before it was. */
+  queuedOn: CalendarDay | null;
+  /** The Lock date it was queued with. */
+  namedLockOn: CalendarDay | null;
+  /** The Lock date its arrived bells name; null while none arrived. */
+  arrivedLockOn: CalendarDay | null;
 }
 
 export interface GraceDatesInput {

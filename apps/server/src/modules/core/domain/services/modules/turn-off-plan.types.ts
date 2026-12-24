@@ -7,6 +7,11 @@ export interface IsDueInput {
   at: Instant;
 }
 
+export interface IsHeldByLockInput {
+  state: Pick<ChurchModule, 'turningOff' | 'lockedSince' | 'lockWaiting'>;
+  at: Instant;
+}
+
 export interface MayApplyInput {
   latestAt: Instant | null;
   at: Instant;

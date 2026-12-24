@@ -1,4 +1,4 @@
-import { bill, charge, graceTimeline } from '@church/db';
+import { bill, charge, graceTimeline, notification } from '@church/db';
 import { type Instant, toDate } from '@lunalabs/time';
 import { testDb as db } from '@/tests/integration/repositories/setup';
 
@@ -84,7 +84,31 @@ export interface InsertGraceTimelineInput {
   namedLockOn: string;
 }
 
-/** A Grace timeline whose last notice was sent, naming its Lock day. */
+export interface InsertLastNoticeBellInput {
+  billId: string;
+  churchId: string;
+  /** One of the Church's members. */
+  userId: string;
+  lockOn: string;
+}
+
+/** The last notice's bell as it arrived, naming that Lock day. */
+export async function insertLastNoticeBell({
+  billId,
+  churchId,
+  userId,
+  lockOn,
+}: InsertLastNoticeBellInput) {
+  await db.insert(notification).values({
+    userId,
+    churchId,
+    kind: 'bill_overdue',
+    data: { billId, stage: 'last', lockOn },
+    sourceOutboxId: crypto.randomUUID(),
+  });
+}
+
+/** A Grace timeline whose last notice was queued, naming its Lock day. */
 export async function insertGraceTimeline({
   billId,
   startsOn,

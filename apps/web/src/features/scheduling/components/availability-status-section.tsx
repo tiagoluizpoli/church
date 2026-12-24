@@ -1,5 +1,4 @@
 import { Radio } from '@base-ui/react/radio';
-import { RadioGroup } from '@base-ui/react/radio-group';
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { now, today } from '@lunalabs/time';
@@ -29,6 +28,7 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Progress } from '@/components/ui/progress';
+import { RadioGroup } from '@/components/ui/radio-group';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   availabilityStatusQuery,

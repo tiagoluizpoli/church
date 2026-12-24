@@ -33,6 +33,7 @@ import {
   getClient,
   withChurchIsolation,
 } from '@/modules/core/infrastructure/repositories/helpers';
+import { liveEventTimeBlock } from '@/modules/core/infrastructure/repositories/live-event-time-block';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** Scheduling's answer: upcoming ShiftRequirements, then UsualSetup headcounts. */
@@ -66,6 +67,7 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
       })
       .from(shiftRequirement)
       .innerJoin(shift, eq(shift.id, shiftRequirement.shiftId))
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
       .innerJoin(
         ministryParticipation,
         eq(ministryParticipation.id, shiftRequirement.participationId),
@@ -78,6 +80,7 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
           withChurchIsolation({ table: shiftRequirement, churchId }),
           eq(shiftRequirement.roleId, roleId),
           gt(event.end, toDate({ instant: now })),
+          liveEventTimeBlock(),
         ),
       )
       .orderBy(
@@ -143,6 +146,7 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
           withChurchIsolation({ table: shiftRequirement, churchId }),
           // An ongoing Event still blocks: only its end makes it past.
           gt(event.end, toDate({ instant: now })),
+          liveEventTimeBlock(),
         ),
       )
       .orderBy(

@@ -8,6 +8,7 @@ import {
   notification,
   outboxMessage,
   runtimeConfiguration,
+  transferChurchOwner,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
 import { type Instant, resetClock, setTestClock, toDate } from '@lunalabs/time';
@@ -838,6 +839,41 @@ describe('the warnings (Testing 9)', () => {
     expect(dryRun).not.toContain('failed');
   });
 
+  it("a former Finance's copy is dropped; the Owner's arrives and counts", async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    await db
+      .delete(accessGrant)
+      .where(
+        and(eq(accessGrant.userId, 'fin'), eq(accessGrant.role, 'finance')),
+      );
+    await deliverAt(midnight('2028-01-31'));
+
+    expect(await bellsAndEmails()).toEqual({
+      bells: ['module_data_deletion_soon → olga'],
+      emails: ['olga@modules.test'],
+    });
+    expect((await marks())?.retentionFirstWarnedAt).not.toBeNull();
+  });
+
+  it("a former Owner's copy is dropped and doesn't count", async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    await transferChurchOwner({
+      db,
+      churchId: CHURCH,
+      fromUserId: 'olga',
+      toUserId: 'ada',
+    });
+    await deliverAt(midnight('2028-01-31'));
+
+    expect(await bellsAndEmails()).toEqual({
+      bells: ['module_data_deletion_soon → fin'],
+      emails: ['fin@modules.test'],
+    });
+    expect((await marks())?.retentionFirstWarnedAt).toBeNull();
+  });
+
   it("only the Owner's stored bell counts: Finance's alone doesn't", async () => {
     await offSince(midnight('2027-03-01'));
     await runAt(midnight('2028-01-31'), { deliver: false });
@@ -850,6 +886,26 @@ describe('the warnings (Testing 9)', () => {
     expect((await marks())?.retentionFirstWarnedAt).toBeNull();
   });
 });
+
+/** The retention warnings stored as bells and sent as emails, by recipient. */
+async function bellsAndEmails() {
+  const rows = await db
+    .select({ kind: notification.kind, userId: notification.userId })
+    .from(notification)
+    .where(
+      inArray(notification.kind, [
+        'module_data_deletion_soon',
+        'module_data_deletion_week',
+      ]),
+    );
+  return {
+    bells: rows.map(({ kind, userId }) => `${kind} → ${userId}`).sort(),
+    emails: server.emailSender.sent
+      .filter((payload) => payload.kind === 'billing.module-data-deletion')
+      .map(({ to }) => to)
+      .sort(),
+  };
+}
 
 /** Scheduling's 15 tables, each marked retention delete. */
 const SCHEDULING_TABLES = [

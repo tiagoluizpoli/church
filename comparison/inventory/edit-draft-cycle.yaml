@@ -49,7 +49,7 @@ tree:
               id: edit-draft-cycle.edit.no-longer-draft
               outcome: >-
                 The dialog closes on its own with no message: the page refreshes to the Cycle's real
-                state ("Enviado" or "Encerrado") and the Draft buttons disappear. Nothing changes.
+                state ("Aberto" or "Encerrado") and the Draft buttons disappear. Nothing changes.
               coverage: not-compared
               reason: 'race: the Cycle is sent or closed in another tab while the dialog is open'
           - when: The Cycle was deleted meanwhile (another tab or admin)
@@ -100,7 +100,7 @@ tree:
               id: edit-draft-cycle.delete.no-longer-draft
               outcome: >-
                 The dialog closes on its own with no message; the page refreshes to the real state
-                ("Enviado" or "Encerrado"). Nothing is deleted.
+                ("Aberto" or "Encerrado"). Nothing is deleted.
               coverage: not-compared
               reason: 'race: the Cycle is sent or closed while the dialog is open'
           - when: The Cycle was already deleted meanwhile

@@ -52,7 +52,7 @@ tree:
                   id: browse-cycles.default.filled.computer
                   outcome: >-
                     A table lists each Cycle newest first with Nome, Datas, Eventos (e.g. "Nenhum
-                    evento", "3 eventos") and Situação ("Rascunho" or "Enviado", plus "Em andamento"
+                    evento", "3 eventos") and Situação ("Rascunho" or "Aberto", plus "Em andamento"
                     on the Cycle running today). Clicking the row text does nothing; its "Ver" opens it.
                   coverage:
                     spec: tests/scheduling/cycles-table-view.spec.ts
@@ -75,7 +75,7 @@ tree:
                     encerrados". A Draft or Sent Cycle whose last day has passed counts as closed
                     ("Encerrado") from then on.
                   coverage: harness
-      - when: You narrow the list by name, Situação (Todos, Rascunhos, Enviados, Encerrados) or dates
+      - when: You narrow the list by name, Situação (Todos, Rascunhos, Abertos, Encerrados) or dates
         branches:
           - when: Some Cycles match
             leaf:

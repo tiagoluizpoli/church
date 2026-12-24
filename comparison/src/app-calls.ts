@@ -26,6 +26,23 @@ async function newRouteOrOld(
   }
 }
 
+/**
+ * The screen names #1547 changed, old or new (#1729): each side shows only its
+ * own, so one pattern does for both.
+ */
+export const OPEN_CYCLE = {
+  button: /^(Enviar aos ministérios|Abrir ciclo)$/,
+  buttonTestId: /^(send|open)-cycle-button$/,
+  summaryTestId: /^cycle-(send|open)-summary$/,
+  confirmTestId: /^confirm-cycle-(send|open)-button$/,
+  dialog: /^(Enviar .* aos ministérios|Abrir .* para os ministérios)\?$/,
+  confirm: /^(Enviar|Abrir)/,
+  toast: /Ciclo (enviado aos|aberto para os) ministérios/,
+  badge: /^(Enviado|Aberto)$/,
+  noSchedules:
+    /Nenhum (Ciclo enviado|ciclo aberto) (aos|para os) seus [Mm]inistérios ainda\./,
+};
+
 export function postOpenCycle(
   context: Pick<StepContext, 'api'>,
   cycleId: string,

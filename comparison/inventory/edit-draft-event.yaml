@@ -122,7 +122,7 @@ tree:
               outcome: >-
                 A toast with the reason (e.g. "Esta mudança não é permitida no estado atual."); nothing
                 is deleted. The review is not refreshed: after a send elsewhere it still reads
-                "Rascunho" with "Enviar aos ministérios", the Draft buttons and "Excluir horário".
+                "Rascunho" with "Abrir ciclo", the Draft buttons and "Excluir horário".
               coverage: not-compared
               reason: 'race or transient failure: the Cycle is sent meanwhile, or the delete fails'
 notes:

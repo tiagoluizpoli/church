@@ -512,11 +512,17 @@ export async function seededCycle(
   context: StepContext,
   state: 'sent' | 'past',
 ): Promise<string> {
-  const { cycles } = await api<{ cycles: { id: string }[] }>(
-    context,
-    'GET',
-    `/api/v1/admin/cycles?state=${state}`,
-  );
+  const list = (value: string) =>
+    api<{ cycles: { id: string }[] }>(
+      context,
+      'GET',
+      `/api/v1/admin/cycles?state=${value}`,
+    );
+  // The branch calls a `sent` Cycle `open` and refuses the old value (#1729).
+  const { cycles } =
+    state === 'sent'
+      ? await list('open').catch(() => list('sent'))
+      : await list(state);
   const id = cycles[0]?.id;
   if (!id) throw new Error(`no ${state} Cycle in the seed`);
   return id;

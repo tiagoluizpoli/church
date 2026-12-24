@@ -3,7 +3,7 @@ title: Send a Cycle to the Ministries
 area: planning
 approved: 2026-12-11
 summary: >-
-  When a Draft Cycle is ready, a Church admin sends it with "Enviar aos ministérios": its Events
+  When a Draft Cycle is ready, a Church admin sends it with "Abrir ciclo": its Events
   become scheduled and every Ministry leader is told to start preparing.
 routes: [/app/cycles/$cycleId]
 tree:
@@ -14,10 +14,10 @@ tree:
         leaf:
           id: send-cycle.empty
           outcome: >-
-            "Enviar aos ministérios" is disabled with "Adicione pelo menos um evento antes de enviar
+            "Abrir ciclo" is disabled with "Adicione pelo menos um evento antes de abrir
             este ciclo."
           coverage: harness
-      - when: You choose "Enviar aos ministérios"
+      - when: You choose "Abrir ciclo"
         branches:
           - when: The counts fail with a server error, or the request is throttled or times out
             leaf:
@@ -40,7 +40,7 @@ tree:
             leaf:
               id: send-cycle.invalid-events
               outcome: >-
-                "Alguns eventos precisam ser corrigidos antes de enviar este ciclo…" listing their titles,
+                "Alguns eventos precisam ser corrigidos antes de abrir este ciclo…" listing their titles,
                 as soon as the dialog opens (the counts read checks the Events), not on confirm. Nothing
                 is sent.
               coverage: not-compared
@@ -50,7 +50,7 @@ tree:
               id: send-cycle.no-longer-draft
               outcome: >-
                 The dialog closes on its own with no message and the page refreshes to the real state
-                ("Enviado" or "Encerrado", read-only).
+                ("Aberto" or "Encerrado", read-only).
               coverage: not-compared
               reason: 'race: the Cycle is sent or closed elsewhere while the dialog is open'
           - when: >-
@@ -66,7 +66,7 @@ tree:
                 leaf:
                   id: send-cycle.sent
                   outcome: >-
-                    "Ciclo enviado aos ministérios". The Cycle reads "Enviado" and becomes read-only; its
+                    "Ciclo aberto para os ministérios". The Cycle reads "Aberto" and becomes read-only; its
                     Events are scheduled; staffing is pre-filled from each Ministry's Usual setup; each
                     leader of an active Ministry gets a "Cycle ready" notice that opens that Ministry's
                     Schedule for the Cycle.
@@ -90,7 +90,7 @@ tree:
                 leaf:
                   id: send-cycle.network-failure
                   outcome: >-
-                    "Não foi possível enviar o ciclo. Tente novamente." The dialog stays open to retry and
+                    "Não foi possível abrir o ciclo. Tente novamente." The dialog stays open to retry and
                     the Cycle is still a Draft.
                   coverage:
                     spec: tests/scheduling/cross-cutting.spec.ts
@@ -100,7 +100,7 @@ tree:
                   id: send-cycle.double
                   outcome: >-
                     Only one send happens. The later one is refused; its dialog closes on its own with no
-                    message and no toast, and the page refreshes to "Enviado".
+                    message and no toast, and the page refreshes to "Aberto".
                   coverage:
                     spec: tests/scheduling/cross-cutting.spec.ts
                     test: "DL4-X3 double-submit has no duplicate side effect › two concurrent open requests for the same cycle produce exactly one success"
@@ -113,7 +113,7 @@ notes:
   - >-
     Verification pass: changed send-cycle.no-longer-draft and send-cycle.double (seen on a render:
     the Cycle was sent over the API while the dialog was open; confirming closed the dialog with no
-    message or toast and the page showed "Enviado"). Nothing added or removed.
+    message or toast and the page showed "Aberto"). Nothing added or removed.
   - >-
     Bug (confirmed 2026-12-11): when the Cycle was already sent, the Send dialog unmounts before
     "Esta mudança não é permitida no estado atual." can show (send-cycle.no-longer-draft).

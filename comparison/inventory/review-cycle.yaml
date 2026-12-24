@@ -26,8 +26,8 @@ tree:
               id: review-cycle.draft.empty
               outcome: >-
                 You see "Ainda não há eventos neste ciclo. Aplique modelos de evento ou adicione um
-                evento." "Enviar aos ministérios" is disabled with "Adicione pelo menos um evento antes
-                de enviar este ciclo." "Aplicar modelo", "Adicionar evento", "Editar ciclo" and "Excluir
+                evento." "Abrir ciclo" is disabled with "Adicione pelo menos um evento antes
+                de abrir este ciclo." "Aplicar modelo", "Adicionar evento", "Editar ciclo" and "Excluir
                 rascunho" are offered.
               coverage: harness
           - when: It has Events
@@ -65,13 +65,13 @@ tree:
                   coverage:
                     spec: tests/scheduling/cycles-table-view.spec.ts
                     test: "Cycles table view — breakpoint crossing (US3) › crossing the desktop breakpoint switches layout without losing the selected cycle"
-      - when: The Cycle has been sent ("Enviado")
+      - when: The Cycle has been sent ("Aberto")
         branches:
           - when: Its Events have not started yet
             leaf:
               id: review-cycle.sent.upcoming
               outcome: >-
-                The review is read-only: no "Enviar aos ministérios", "Aplicar modelo", "Editar ciclo",
+                The review is read-only: no "Abrir ciclo", "Aplicar modelo", "Editar ciclo",
                 "Excluir rascunho", "Ver" or "Excluir horário". "Adicionar evento" stays. Each Event's ⋯
                 menu offers "Prever alteração de horário", "Editar horários" and "Cancelar evento".
               coverage:

@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
+import { useRouterState } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
@@ -164,6 +165,13 @@ export function InviteDialog({
   const { churchTimezone } = useTimezone();
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
+  // A dialog opened on a page being left would vanish with it (#1914). On a
+  // first load there is no resolved location yet, and nothing to leave.
+  const leaving = useRouterState({
+    select: ({ location, resolvedLocation }) =>
+      resolvedLocation !== undefined &&
+      resolvedLocation.pathname !== location.pathname,
+  });
   const ministriesQuery = useMinistryList({ enabled: open });
   const ministries = ministriesQuery.data?.ministries ?? [];
 
@@ -316,6 +324,7 @@ export function InviteDialog({
         type="button"
         variant={secondary ? 'outline' : 'default'}
         size={isMobile ? 'touch' : 'default'}
+        disabled={leaving}
         onClick={() => {
           if (
             initialMinistryId !== undefined &&

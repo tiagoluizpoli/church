@@ -428,6 +428,15 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     sourcePathPrefix,
     specPaths: PREPARE_PANEL_SPEC_PATHS,
   })),
+  // #1914: a phone drawer's long title and its close button. The surface is in
+  // many journeys, so it keeps the critical smoke set too.
+  {
+    sourcePathPrefix: 'apps/web/src/components/responsive-form-surface.tsx',
+    specPaths: [
+      'tests/components/responsive-form-surface.spec.ts',
+      ...CRITICAL_SMOKE_SPEC_PATHS,
+    ],
+  },
   // #900: the server-side list filtering, counts and paging of #899.
   ...[
     'apps/web/src/features/core/ministries/components/ministry-list-page.tsx',

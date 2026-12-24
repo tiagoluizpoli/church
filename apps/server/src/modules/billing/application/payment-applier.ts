@@ -92,8 +92,6 @@ export class PaymentApplier implements IPaymentApplier {
     if (!stored) return 'not-ours';
     const { provider } = this.paymentProvider;
     const repository = this.chargeRepository;
-    const learntAt = now();
-    const learntOn = today({ instant: learntAt, timeZone: PROVIDER_TIME_ZONE });
     const applied = await this.unitOfWork.run(async (tx) => {
       const { billId } = stored;
       // The Church's lock before the Bill's, as every other path takes them:
@@ -104,6 +102,13 @@ export class PaymentApplier implements IPaymentApplier {
       }
       const bill = await repository.lockBill({ billId, tx });
       if (!bill) return null;
+      // Read under the lock: a cancellation of the Bill's invoice asked for
+      // while this waited came first, and only a later payment gets a new one.
+      const learntAt = now();
+      const learntOn = today({
+        instant: learntAt,
+        timeZone: PROVIDER_TIME_ZONE,
+      });
       const { state } = charge;
       const isNewest = await repository.setChargeState({
         chargeId: stored.id,

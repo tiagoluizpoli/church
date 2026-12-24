@@ -129,14 +129,18 @@ function asChurches(...churches: ReturnType<typeof church>[]) {
   activeChurchApiMock.listActiveChurchOptions.mockResolvedValue({ churches });
 }
 
-function renderShell() {
-  return renderWithProviders(
+function shellTree() {
+  return (
     <CallerCapabilitiesScopeProvider churchId="church-1" userId="user-1">
       <AppShell notificationBell={<span data-testid="bell-slot" />}>
         content
       </AppShell>
-    </CallerCapabilitiesScopeProvider>,
+    </CallerCapabilitiesScopeProvider>
   );
+}
+
+function renderShell() {
+  return renderWithProviders(shellTree());
 }
 
 beforeEach(() => {
@@ -733,6 +737,50 @@ describe('AppShell Module nav per persona (#1431)', () => {
         name: m.nav_schedules(),
       }),
     ).toBeInTheDocument();
+  });
+
+  it('folds the groups that arrive after the menu was opened, and keeps what was tapped (#1898)', async () => {
+    const user = userEvent.setup();
+    mockPathname = '/app/cycles';
+    asPersona({ isResolving: true });
+    const view = renderShell();
+    const trigger = screen.getByTestId('mobile-drawer-trigger');
+    await user.click(trigger);
+    const drawer = await findDrawerNav();
+    const headings = () =>
+      within(drawer)
+        .queryAllByRole('button')
+        .map((button) => button.getAttribute('aria-expanded'));
+    expect(headings()).toEqual([]);
+
+    // Church folded; Scheduling and its Manage hold the current page.
+    asPersona({ isChurchAdmin: true, hasVolunteerMembership: false });
+    view.rerender(shellTree());
+    expect(headings()).toEqual(['false', 'true']);
+
+    const [church, scheduling] = within(drawer).getAllByRole('button');
+    await user.click(church as HTMLElement);
+    await user.click(scheduling as HTMLElement);
+    // Serving loads later and brings a Manage sub-group under the folded Module.
+    asPersona({ isChurchAdmin: true, hasVolunteerMembership: true });
+    view.rerender(shellTree());
+    expect(headings()).toEqual(['true', 'false']);
+    await user.click(
+      within(drawer).getByRole('button', {
+        name: new RegExp(m.nav_group_volunteer_scheduling()),
+      }),
+    );
+    expect(headings()).toEqual(['true', 'true', 'true']);
+
+    // The next opening starts from the rule again.
+    await user.click(screen.getByRole('button', { name: m.shell_close() }));
+    // jsdom never ends vaul's close, so the body still ignores the pointer.
+    fireEvent.click(trigger);
+    expect(
+      within(await findDrawerNav())
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-expanded')),
+    ).toEqual(['false', 'true', 'true']);
   });
 
   it('sizes drawer links and headings at or above the 44px touch-target minimum', async () => {

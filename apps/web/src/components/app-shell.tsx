@@ -40,6 +40,7 @@ import type {
   BreadcrumbItemModel,
   BuildNavTreeInput,
   ChurchNameProps,
+  DrawerMenuState,
   FoldedOffPathInput,
   GetSelectChurchDestinationInput,
   HoldsCurrentPageInput,
@@ -636,7 +637,11 @@ export function AppShell({
   const [navMemory, setNavMemory] = React.useState(readNavMemory);
   const isCollapsed = navMemory.collapsed;
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
-  const [drawerFolded, setDrawerFolded] = React.useState<string[]>([]);
+  // The page the drawer was opened on, and what was folded (true) or unfolded by hand in it.
+  const [drawerMenu, setDrawerMenu] = React.useState<DrawerMenuState>({
+    pathname: '',
+    choices: {},
+  });
   // Typed wide: the shipped value is a literal `false`.
   const { commandPalette: paletteEnabled } = appConfig.parked;
   const [isPaletteOpen, setIsPaletteOpen] = React.useState(false);
@@ -644,6 +649,13 @@ export function AppShell({
   const navigate = useNavigate();
   const { access, modulesOn } = useCallerCapabilities();
   const navTree = buildNavTree({ access, modulesOn });
+  // Worked out on each render: groups that arrive late follow the same rule.
+  const drawerFolded = [
+    ...foldedOffPath({ nodes: navTree, pathname: drawerMenu.pathname }).filter(
+      (id) => !(id in drawerMenu.choices),
+    ),
+    ...Object.keys(drawerMenu.choices).filter((id) => drawerMenu.choices[id]),
+  ];
   const mobileSubtitle =
     flattenEntries(navTree)
       .find((entry) => isEntryActive({ pathname: location.pathname, entry }))
@@ -804,9 +816,7 @@ export function AppShell({
   const handleToggleGroup = (id: string) =>
     remember({ ...navMemory, folded: toggleId({ ids: navMemory.folded, id }) });
   const handleOpenDrawer = () => {
-    setDrawerFolded(
-      foldedOffPath({ nodes: navTree, pathname: location.pathname }),
-    );
+    setDrawerMenu({ pathname: location.pathname, choices: {} });
     setIsDrawerOpen(true);
   };
 
@@ -1160,7 +1170,13 @@ export function AppShell({
             variant="drawer"
             folded={drawerFolded}
             onToggleGroup={(id) =>
-              setDrawerFolded((ids) => toggleId({ ids, id }))
+              setDrawerMenu((menu) => ({
+                ...menu,
+                choices: {
+                  ...menu.choices,
+                  [id]: !drawerFolded.includes(id),
+                },
+              }))
             }
             onNavigate={() => setIsDrawerOpen(false)}
           />

@@ -75,6 +75,12 @@ export interface FoldedOffPathInput {
   pathname: string;
 }
 
+/** The open phone menu: its page, and the groups folded or unfolded by hand. */
+export interface DrawerMenuState {
+  pathname: string;
+  choices: Record<string, boolean>;
+}
+
 /** Adds the group id when absent, removes it when present. */
 export interface ToggleIdInput {
   ids: string[];

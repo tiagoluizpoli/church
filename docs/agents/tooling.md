@@ -162,7 +162,10 @@ because `list` ends a row only when the next output arrives.
 `bun run test:validation` runs `bun test` through `tooling/ci/bun-test.ts`,
 which turns its JUnit report into annotations and holds back the `::error`
 lines `bun test` prints itself, keeping them only for a file that did not load,
-so each failure has one annotation. Annotations reach GitHub only
+so each failure has one annotation. It also gives every tooling test and hook
+30 seconds instead of bun's 5, so run one file through it too:
+`bun tooling/ci/bun-test.ts ./tooling/tests/<path>.test.ts`; a bare `bun test`
+keeps 5 seconds. Annotations reach GitHub only
 at the start of a line: Turbo prefixes nothing under GitHub Actions, and
 `run-managed.ts` and Varlock pass lines through. Each CI step that runs tests
 uses `shell: bash tooling/ci/record-test-output.sh {0}`, which copies its

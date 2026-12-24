@@ -8,6 +8,7 @@ import {
   organization,
   outboxMessage,
   priceTable,
+  serviceInvoice,
   termsVersion,
   user,
 } from '@church/db';
@@ -23,6 +24,7 @@ import { buildFakePaymentProvider } from '@/main/di/billing-provider';
 import { PaymentHintRecorder } from '@/modules/billing/application/payment-hint-recorder';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
 import { AsaasClient } from '@/modules/billing/infrastructure/services/asaas-client';
+import { DbFakeInvoiceProvider } from '@/modules/billing/infrastructure/services/fake-invoice-provider';
 import type { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { PLATFORM_OPERATOR_EMAIL } from '@/scripts/ensure-platform-operator';
@@ -52,11 +54,14 @@ import {
   neverTurnedOn,
   OTHER_CHURCH,
 } from '@/tests/test-support/church-modules';
+import { insertBill } from '@/tests/test-support/invoice-bills';
+import { MADE_UP_TAX_VALUES } from '@/tests/test-support/invoice-tax-values';
 import { operatorBilling } from '@/tests/test-support/operator-billing';
 import {
   billStateOf,
   buildPayments,
   hintsStored,
+  PAYER_PROFILE,
 } from '@/tests/test-support/payments';
 
 const PROVISION = [
@@ -891,6 +896,7 @@ describe('operator commands', () => {
       paymentProvider = {
         provider: 'fake',
         fake,
+        fakeInvoices: new DbFakeInvoiceProvider({ db: testDb }),
         recorder: new PaymentHintRecorder({
           paymentProvider: fake,
           paymentHintRepository: new DrizzlePaymentHintRepository({
@@ -1112,6 +1118,170 @@ describe('operator commands', () => {
         'simulate-payment runs only with BILLING_PROVIDER=fake, not asaas.',
       );
       expect(await fake.listEvents({ chargeId })).toEqual([]);
+    });
+  });
+
+  describe('simulate-invoice', () => {
+    const CHURCH_ID = 'aaaaaaa2-0000-4000-8000-000000000002';
+    const SLUG = 'invoiced-church';
+    /** 12:00 in São Paulo on Friday 5 March 2027. */
+    const NOW = parseInstant({ value: '2027-03-05T15:00:00.000Z' });
+    const MARCH_5 = parseCalendarDay({ value: '2027-03-05' });
+    let fakeInvoices: DbFakeInvoiceProvider;
+    let paymentProvider: OperatorPaymentProvider;
+    let billId: string;
+
+    const simulate = (event: string, month = '2027-03', church = SLUG) => [
+      'simulate-invoice',
+      '--environment',
+      'staging',
+      '--church',
+      church,
+      '--month',
+      month,
+      '--event',
+      event,
+    ];
+
+    /** One try for March's Bill, sent to the fake as the issuing job will send it. */
+    const sendInvoice = async (createdAt: string) => {
+      const { invoiceId } = await fakeInvoices.issue({
+        reference: `church-nfse-${createdAt}`,
+        customer: {
+          reference: `church-nfse-payer-${billId}`,
+          customerId: null,
+          payer: PAYER_PROFILE,
+        },
+        amountCentavos: 9900,
+        issueOn: MARCH_5,
+        description: 'Descrição inventada',
+        observations: 'Observação inventada',
+        taxValues: MADE_UP_TAX_VALUES,
+      });
+      await testDb.insert(serviceInvoice).values({
+        billId,
+        provider: 'fake',
+        state: 'refused',
+        origin: 'job',
+        createdAt: new Date(createdAt),
+        sentAt: new Date(createdAt),
+        providerInvoiceId: invoiceId,
+      });
+      return invoiceId;
+    };
+
+    const stateOf = async (invoiceId: string) =>
+      (await fakeInvoices.read({ invoiceId }))?.state;
+
+    beforeEach(async () => {
+      setTestClock({ instant: NOW });
+      await createChurch({
+        db: testDb,
+        id: CHURCH_ID,
+        name: 'Invoiced Church',
+        slug: SLUG,
+      });
+      billId = await insertBill({
+        churchId: CHURCH_ID,
+        month: parseCalendarDay({ value: '2027-03-01' }),
+        status: 'paid',
+        totalCentavos: 9900,
+        paidOn: MARCH_5,
+      });
+      fakeInvoices = new DbFakeInvoiceProvider({ db: testDb });
+      const fake = buildFakePaymentProvider({ database: testDb });
+      paymentProvider = {
+        provider: 'fake',
+        fake,
+        fakeInvoices,
+        recorder: new PaymentHintRecorder({
+          paymentProvider: fake,
+          paymentHintRepository: new DrizzlePaymentHintRepository({
+            db: testDb,
+          }),
+        }),
+      };
+    });
+
+    it.each([
+      [undefined, 'unset'],
+      [{ provider: 'off' }, 'off'],
+      [{ provider: 'asaas' }, 'asaas'],
+    ] as const)('is refused unless BILLING_PROVIDER=fake (%o), changing nothing', async (other, named) => {
+      const invoiceId = await sendInvoice('2027-03-05T14:00:00Z');
+      await expect(
+        run({ argv: simulate('authorise'), paymentProvider: other }),
+      ).rejects.toThrow(
+        `simulate-invoice runs only with BILLING_PROVIDER=fake, not ${named}.`,
+      );
+      expect(await stateOf(invoiceId)).toBe('issuing');
+    });
+
+    it.each([
+      [['authorise'], 'authorised'],
+      [['refuse'], 'refused'],
+      [['authorise', 'cancel'], 'cancelled'],
+      [['authorise', 'deny-cancel'], 'cancel-denied'],
+    ])('%o leaves the invoice %s at the fake, and our row and Bill as they were', async (events, state) => {
+      await setupIdentity();
+      const invoiceId = await sendInvoice('2027-03-05T14:00:00Z');
+      const ours = async () => [
+        await testDb.select().from(serviceInvoice),
+        await testDb.select().from(bill),
+        await operatorActions(),
+        await hintsStored(),
+      ];
+      const before = await ours();
+      for (const event of events) {
+        await run({ argv: simulate(event), paymentProvider });
+      }
+      expect(await stateOf(invoiceId)).toBe(state);
+      expect(await ours()).toEqual(before);
+    });
+
+    it('carries out or denies a cancellation the app asked for', async () => {
+      const invoiceId = await sendInvoice('2027-03-05T14:00:00Z');
+      await run({ argv: simulate('authorise'), paymentProvider });
+      await fakeInvoices.cancel({ invoiceId });
+      await run({ argv: simulate('deny-cancel'), paymentProvider });
+      expect(await stateOf(invoiceId)).toBe('cancel-denied');
+    });
+
+    it("answers for the Bill's newest try", async () => {
+      const older = await sendInvoice('2027-03-05T13:00:00Z');
+      const newer = await sendInvoice('2027-03-05T14:00:00Z');
+      await run({ argv: simulate('authorise'), paymentProvider });
+      expect(await stateOf(newer)).toBe('authorised');
+      expect(await stateOf(older)).toBe('issuing');
+    });
+
+    it('refuses an event the invoice cannot take', async () => {
+      const invoiceId = await sendInvoice('2027-03-05T14:00:00Z');
+      await expect(
+        run({ argv: simulate('cancel'), paymentProvider }),
+      ).rejects.toThrow(`Invoice ${invoiceId} is issuing`);
+      expect(await stateOf(invoiceId)).toBe('issuing');
+    });
+
+    it.each([
+      [
+        simulate('confirm'),
+        'The event must be one of authorise, refuse, cancel, deny-cancel, not "confirm".',
+      ],
+      [
+        simulate('authorise', '03/2027'),
+        '--month must be yyyy-MM, not "03/2027".',
+      ],
+      [
+        simulate('authorise', '2027-03', 'no-such-church'),
+        'No Church "no-such-church".',
+      ],
+      [
+        simulate('authorise'),
+        `Church "${SLUG}" has no invoice sent for its Bill of 2027-03.`,
+      ],
+    ])('refuses %o', async (argv, message) => {
+      await expect(run({ argv, paymentProvider })).rejects.toThrow(message);
     });
   });
 

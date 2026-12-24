@@ -45,6 +45,13 @@ meanwhile shows whole or not at all.
   name; find the payment in Asaas by its external reference, the Bill ID, and
   refund it the same way. It is in no Church's totals.
 
+## Simulating a Service Invoice
+
+`operator simulate-invoice --environment <env> --church <slug or id> --month
+<yyyy-MM> --event <authorise|refuse|cancel|deny-cancel>` plays the city's
+answer to the Bill's newest invoice. It runs only with `BILLING_PROVIDER=fake`,
+and changes only the fake: our own row follows when the server next reads it.
+
 ## Waiver
 
 `operator waive --environment <env> --church <slug> --month <yyyy-MM> --reason <why> [--confirm]`

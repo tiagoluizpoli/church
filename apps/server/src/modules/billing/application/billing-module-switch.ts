@@ -6,16 +6,14 @@ import {
 import type { IBillIssuer } from '../domain/contracts/application/bill-issuer';
 import type {
   BillingModuleSwitchDependencies,
-  FindMemberRangeCountInput,
   SwitchAudience,
   SwitchAudienceOfInput,
 } from '../domain/contracts/application/billing-module-switch';
 import type { IBillingStanding } from '../domain/contracts/application/billing-standing';
+import type { IListPriceReader } from '../domain/contracts/application/list-price-reader';
 import type { BillingAudienceRepository } from '../domain/contracts/infrastructure/billing-audience.repository';
 import type { CourtesyRepository } from '../domain/contracts/infrastructure/courtesy.repository';
-import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
 import type { ModuleTrialRepository } from '../domain/contracts/infrastructure/module-trial.repository';
-import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import type { TermsRepository } from '../domain/contracts/infrastructure/terms.repository';
 import type { BillingPermissionQuestion } from '../domain/permissions/billing-access';
 import {
@@ -23,8 +21,6 @@ import {
   freeUntil,
   trialUsedByCourtesy,
 } from '../domain/services/courtesy/courtesy';
-import { memberCountMonthOf } from '../domain/services/pricing/member-count-month';
-import { memberRangeOf } from '../domain/services/pricing/member-range';
 import { earliestTurnOffOf } from '../domain/services/trial/earliest-turn-off';
 import {
   chargeableFromOnTurnOn,
@@ -61,10 +57,9 @@ import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastru
 export class BillingModuleSwitch implements IModuleSwitchBilling {
   private readonly authorityManager: IAuthorityManager<BillingPermissionQuestion>;
   private readonly churchRepository: ChurchRepository;
-  private readonly memberCountRepository: MemberCountRepository;
+  private readonly listPriceReader: IListPriceReader;
   private readonly moduleTrialRepository: ModuleTrialRepository;
   private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
-  private readonly priceTableRepository: PriceTableRepository;
   private readonly termsRepository: TermsRepository;
   private readonly billingAudienceRepository: BillingAudienceRepository;
   private readonly notifications: IChurchNotifications<BillingNotificationRequestSchemas>;
@@ -76,10 +71,9 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   constructor({
     authorityManager,
     churchRepository,
-    memberCountRepository,
+    listPriceReader,
     moduleTrialRepository,
     courtesyRepository,
-    priceTableRepository,
     termsRepository,
     billingAudienceRepository,
     notifications,
@@ -90,10 +84,9 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
   }: BillingModuleSwitchDependencies) {
     this.authorityManager = authorityManager;
     this.churchRepository = churchRepository;
-    this.memberCountRepository = memberCountRepository;
+    this.listPriceReader = listPriceReader;
     this.moduleTrialRepository = moduleTrialRepository;
     this.courtesyRepository = courtesyRepository;
-    this.priceTableRepository = priceTableRepository;
     this.termsRepository = termsRepository;
     this.billingAudienceRepository = billingAudienceRepository;
     this.notifications = notifications;
@@ -124,44 +117,8 @@ export class BillingModuleSwitch implements IModuleSwitchBilling {
     return { ready: true };
   }
 
-  async findListPrices({
-    churchId,
-    modules,
-    at,
-    tx,
-  }: FindListPricesInput): Promise<ListPrices> {
-    const memberCount = await this.findMemberRangeCount({ churchId, at, tx });
-    const { position, from, upTo } = memberRangeOf({ count: memberCount });
-    const prices = [];
-    for (const module of modules) {
-      const priceReais = await this.priceTableRepository.findPriceInEffect({
-        module,
-        memberRange: position,
-        at,
-        tx,
-      });
-      prices.push({ module, priceReais });
-    }
-    return { memberCount, memberRange: { from, upTo }, modules: prices };
-  }
-
-  /**
-   * This month's highest count in the Church's time zone, or a live count
-   * before its first count: no month starts from last month's figure.
-   */
-  private async findMemberRangeCount({
-    churchId,
-    at,
-    tx,
-  }: FindMemberRangeCountInput): Promise<number> {
-    const { timezone: timeZone } = await this.churchRepository.getById({
-      id: churchId,
-      tx,
-    });
-    const month = memberCountMonthOf({ at, timeZone });
-    const repository = this.memberCountRepository;
-    const highest = await repository.findHighest({ churchId, month, tx });
-    return highest ?? (await repository.countLive({ churchId, tx }));
+  findListPrices(input: FindListPricesInput): Promise<ListPrices> {
+    return this.listPriceReader.findListPrices(input);
   }
 
   async findTerms({

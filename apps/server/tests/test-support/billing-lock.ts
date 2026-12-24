@@ -11,9 +11,7 @@ import { billingNotificationRequestDataSchemas } from '@/modules/billing/domain/
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { DrizzleBillingAudienceRepository } from '@/modules/billing/infrastructure/repositories/drizzle-billing-audience.repository';
 import { DrizzleCourtesyRepository } from '@/modules/billing/infrastructure/repositories/drizzle-courtesy.repository';
-import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/repositories/drizzle-member-count.repository';
 import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/repositories/drizzle-module-trial.repository';
-import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { DbChurchModuleManager } from '@/modules/core/application/db-church-module-manager';
@@ -45,6 +43,7 @@ import {
   NOW,
   stateOf,
 } from '@/tests/test-support/church-modules';
+import { buildListPriceReader } from '@/tests/test-support/list-price-reader';
 import {
   buildPayments,
   chargesOf,
@@ -78,10 +77,9 @@ export function buildLockingSide({
       decidePermission: async () => ({ allowed: true }),
     } as never,
     churchRepository,
-    memberCountRepository: new DrizzleMemberCountRepository({ db }),
+    listPriceReader: buildListPriceReader(),
     moduleTrialRepository: new DrizzleModuleTrialRepository({ db }),
     courtesyRepository: new DrizzleCourtesyRepository({ db }),
-    priceTableRepository: new DrizzlePriceTableRepository({ db }),
     termsRepository: new DrizzleTermsRepository({ db }),
     billingAudienceRepository: new DrizzleBillingAudienceRepository({ db }),
     notifications: new ChurchNotifications({

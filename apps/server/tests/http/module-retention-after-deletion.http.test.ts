@@ -214,7 +214,7 @@ async function buildMover() {
   return { ...mover, invitationId: invitation.id };
 }
 
-/** The outbox drained: the Scheduling bells the Church holds and the emails sent. */
+/** The outbox drained: the Church's Scheduling bells and the emails sent, both sorted: no order is promised. */
 async function drained() {
   await server.root.outboxDrainer.drainOnce({ limit: 100 });
   const bells = await db
@@ -227,8 +227,8 @@ async function drained() {
       ),
     );
   return {
-    bells: bells.map(({ kind }) => kind),
-    emails: server.emailSender.sent.map(({ kind }) => kind),
+    bells: bells.map(({ kind }) => kind).sort(),
+    emails: server.emailSender.sent.map(({ kind }) => kind).sort(),
   };
 }
 

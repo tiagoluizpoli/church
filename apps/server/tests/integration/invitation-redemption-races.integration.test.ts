@@ -5,6 +5,7 @@ import {
   member,
   ministryInvitation,
   ministryMembership,
+  outboxMessage,
   session,
   user,
   volunteer,
@@ -36,6 +37,7 @@ import { MinistryInvitationId } from '@/modules/core/domain/branded-ids/ministry
 import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
 import { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { AddChurchMemberInsteadError } from '@/modules/core/domain/errors/add-church-member-instead';
 import { InvitationNotPendingError } from '@/modules/core/domain/errors/invitation-not-pending';
 import { InviteeAlreadyChurchMemberError } from '@/modules/core/domain/errors/invitee-already-church-member';
 import { MinistryGrantWithoutChurchMembershipError } from '@/modules/core/domain/errors/ministry-grant-without-church-membership';
@@ -641,7 +643,7 @@ describe('Church-only acceptance races', () => {
     });
   });
 
-  it('lets an acceptance win over a pair that waits: a member, with the new half still pending', async () => {
+  it('lets an acceptance win over a pair that waits: a member, whom ADR-0019 has added rather than invited', async () => {
     const { churchInvitationId, invitee, reviewToken } = await setup();
     const accepted = parkAcceptanceAfterRecording();
 
@@ -663,9 +665,18 @@ describe('Church-only acceptance races', () => {
     accepted.open();
 
     await expect(accepting).resolves.toMatchObject({ kind: 'full-success' });
-    const half = await pairing;
+    await expect(pairing).rejects.toBeInstanceOf(AddChurchMemberInsteadError);
     expect(await rolesOf(invitee.userId)).toEqual(['member']);
-    expect(await ministryRow(half.id)).toMatchObject({ status: 'pending' });
+    expect(
+      await testDb
+        .select({ id: ministryInvitation.id })
+        .from(ministryInvitation)
+        .where(eq(ministryInvitation.churchId, churchId)),
+    ).toEqual([]);
+    const messages = await testDb.select().from(outboxMessage);
+    expect(
+      messages.filter((row) => JSON.stringify(row).includes(INVITEE_EMAIL)),
+    ).toEqual([]);
     expect(await membershipMinistries(invitee.userId)).toEqual([]);
   });
 

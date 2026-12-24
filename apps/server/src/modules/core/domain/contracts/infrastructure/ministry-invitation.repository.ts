@@ -377,13 +377,15 @@ export interface MinistryInvitationRepository {
    * admin invite share it.
    *
    * Lock order for every invitation lifecycle transition (mint, admin
-   * upgrade, resend, and later revoke/archive), each step optional:
-   * 1. this lock, then `acquireMintLock` (address serialization);
-   * 2. the Ministry row (`MinistryRepository.lockActive`: share for use,
+   * upgrade, resend, and later revoke/archive), each step but the first optional:
+   * 1. the Church row (`ChurchAccessRepository.lockChurch`), as Account
+   *    deletion takes it first;
+   * 2. this lock, then `acquireMintLock` (address serialization);
+   * 3. the Ministry row (`MinistryRepository.lockActive`: share for use,
    *    update for archive);
-   * 3. the Church Invitation row (`lockChurchInvitation` or the row-locking
+   * 4. the Church Invitation row (`lockChurchInvitation` or the row-locking
    *    `findPendingChurchInvitationByEmail`);
-   * 4. Ministry Invitation rows (`lockMinistryInvitation`, or conditional
+   * 5. Ministry Invitation rows (`lockMinistryInvitation`, or conditional
    *    `status = 'pending'` writes such as `alignPairedExpiry`).
    * All take the caller's transaction and hold until it ends; lifecycle and
    * throttle facts are re-read after the locks, never before.

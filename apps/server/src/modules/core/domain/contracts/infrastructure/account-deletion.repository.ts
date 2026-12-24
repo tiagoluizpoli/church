@@ -76,6 +76,12 @@ export interface AccountDeletionRepository {
    * retired one too) or has a pending invitation, in ID order.
    */
   listChurches(input: AccountDeletionUserInput): Promise<ChurchId[]>;
+  /**
+   * `listChurches` and the Churches where a pending invitation they sent
+   * waits, in ID order. The extra ones are only locked, so that a resend there
+   * can't name them after the clean-up; the person has no other tie to them.
+   */
+  listChurchesToLock(input: AccountDeletionUserTxInput): Promise<ChurchId[]>;
   /** The names of these Churches, in ID order. */
   listChurchNames(
     input: AccountDeletionChurchNamesInput,

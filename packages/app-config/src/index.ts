@@ -162,14 +162,19 @@ export const appConfigSchema = z.object({
     /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
     notifyBillsIssuedIntervalMs: positiveInt,
     /**
-     * How long a run of `billing.create-charges`, `billing.process-payment-events`
-     * or `billing.notify-bills-issued` starts new provider work; the rest is the
-     * next run's. Well below `timedWork.runLimitMs`: the last row may still take
+     * How long a run of `billing.create-charges`, `billing.process-payment-events`,
+     * `billing.notify-bills-issued`, `billing.issue-invoices` or
+     * `billing.check-invoices` starts new provider work; the rest is the next
+     * run's. Well below `timedWork.runLimitMs`: the last row may still take
      * several calls.
      */
     providerRunLimitMs: positiveInt,
     /** How often the `billing.apply-grace` timed job sends the Grace Period notices. */
     applyGraceIntervalMs: positiveInt,
+    /** How often the `billing.issue-invoices` timed job sends invoices and follows the last day's. */
+    issueInvoicesIntervalMs: positiveInt,
+    /** How often the `billing.check-invoices` timed job checks older invoices and the provider's list. */
+    checkInvoicesIntervalMs: positiveInt,
     /** Hours after issue with no charge before "Bill issued" goes without the link. */
     billIssuedFallbackHours: positiveInt,
     /**
@@ -353,6 +358,8 @@ export const appConfig = appConfigSchema.parse({
     notifyBillsIssuedIntervalMs: MINUTE_MS,
     providerRunLimitMs: 2 * MINUTE_MS,
     applyGraceIntervalMs: MINUTE_MS,
+    issueInvoicesIntervalMs: 10 * MINUTE_MS,
+    checkInvoicesIntervalMs: DAY_MS,
     billIssuedFallbackHours: 6,
     pixAutomaticEnabled: false,
     pixAutomaticRetryDays: [1, 3, 6],

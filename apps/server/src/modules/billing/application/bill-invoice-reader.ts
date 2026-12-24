@@ -14,8 +14,8 @@ const NOT_AVAILABLE: BillInvoiceDownload = { kind: 'not-available' };
 
 /**
  * The Service Invoices of a Church's Bills, for Faturamento (spec #1553,
- * section 9): the newest try of each names its state. With billing off the
- * last saved state is still shown.
+ * section 9): the live try of each, else its newest, names its state. With
+ * billing off the last saved state is still shown.
  */
 export class BillInvoiceReader implements IBillInvoiceReader {
   private readonly billInvoiceRepository: BillInvoiceReaderDependencies['billInvoiceRepository'];
@@ -45,9 +45,9 @@ export class BillInvoiceReader implements IBillInvoiceReader {
     });
     const at = now();
     const byBillId = new Map<string, BillInvoiceView>();
-    for (const { billId, isBillPaid, newest, qualifies } of facts) {
+    for (const { billId, isBillPaid, invoice, qualifies } of facts) {
       const state = serviceInvoiceStandingOf({
-        newest,
+        invoice,
         isBillPaid,
         willBeIssued: qualifies,
         at,
@@ -55,7 +55,7 @@ export class BillInvoiceReader implements IBillInvoiceReader {
       if (!state) continue;
       const canDownload =
         state === 'ready' &&
-        newest?.provider === this.invoiceProvider?.provider;
+        invoice?.provider === this.invoiceProvider?.provider;
       byBillId.set(billId, { state, canDownload });
     }
     const showsServiceInvoices =
@@ -77,10 +77,10 @@ export class BillInvoiceReader implements IBillInvoiceReader {
       opensOn: null,
     });
     if (!facts) return { kind: 'not-found' };
-    const { newest } = facts;
+    const { invoice } = facts;
     const provider = this.invoiceProvider;
-    if (newest?.state !== 'authorised') return NOT_AVAILABLE;
-    const { provider: issuedBy, providerInvoiceId: invoiceId } = newest;
+    if (invoice?.state !== 'authorised') return NOT_AVAILABLE;
+    const { provider: issuedBy, providerInvoiceId: invoiceId } = invoice;
     if (provider?.provider !== issuedBy || !invoiceId) return NOT_AVAILABLE;
     const read = await provider.read({ invoiceId });
     if (!read?.pdfUrl) return NOT_AVAILABLE;

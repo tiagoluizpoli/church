@@ -9,6 +9,7 @@ import {
   selectBillingProvider,
 } from './billing-provider';
 import { buildAuth } from './build-auth';
+import { buildBillingInvoices } from './build-billing-invoices';
 import { buildBillingPayments } from './build-billing-payments';
 import { buildControllers } from './build-controllers';
 import { buildManagers } from './build-managers';
@@ -129,6 +130,16 @@ export function createCompositionRoot(
     schedulingRetentionRepository,
     unitOfWork,
   } = repositories;
+  const billingInvoices =
+    invoiceProvider &&
+    buildBillingInvoices({
+      config,
+      invoiceProvider,
+      invoiceSettings,
+      repositories,
+      services,
+      logError: (message) => console.error(message),
+    });
   const openLocksWhileOff = issuesBills
     ? null
     : new OpenLocksWhileOffJob({
@@ -211,6 +222,7 @@ export function createCompositionRoot(
       policy: config.billing,
     }),
     ...(billingPayments?.jobs ?? []),
+    ...(billingInvoices?.jobs ?? []),
     ...(openLocksWhileOff ? [openLocksWhileOff] : []),
     new ClearExpiredLogNamesJob({
       logs: [

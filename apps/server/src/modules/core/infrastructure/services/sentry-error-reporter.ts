@@ -29,7 +29,8 @@ export function initErrorReporting({
     defaultIntegrations: false,
     initialScope: { tags: { environment, revision } },
     // The scrubbed event is a field subset of the SDK's own event.
-    beforeSend: (event) => scrubEvent({ event }) as Sentry.ErrorEvent | null,
+    beforeSend: (event) =>
+      scrubEvent({ event, isFromServer: true }) as Sentry.ErrorEvent | null,
   });
   return dsn;
 }
@@ -47,6 +48,8 @@ export class SentryErrorReporter implements ErrorReporter {
     churchId,
     request,
     tags,
+    contexts,
+    fingerprint,
   }: ErrorReport): void {
     Sentry.withScope((scope) => {
       if (traceId) {
@@ -57,6 +60,10 @@ export class SentryErrorReporter implements ErrorReporter {
       if (churchId) scope.setTag('church_id', churchId);
       if (userId) scope.setUser({ id: userId });
       if (tags) scope.setTags(tags);
+      for (const [name, context] of Object.entries(contexts ?? {})) {
+        scope.setContext(name, context);
+      }
+      if (fingerprint) scope.setFingerprint(fingerprint);
       // Raw request facts; beforeSend's scrubber trims them before sending.
       const requestData = request as Sentry.RequestEventData | undefined;
       if (requestData) {

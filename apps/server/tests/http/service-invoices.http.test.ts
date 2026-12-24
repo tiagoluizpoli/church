@@ -238,6 +238,31 @@ describe('the state of a Bill’s Service Invoice', () => {
     expect((await pastOf()).byMonth).toEqual({ [OCTOBER]: READY });
   });
 
+  it.each([
+    { newer: 'refused' },
+    { newer: 'cancelled' },
+  ] as const)('counts an older valid one before a newer $newer one', async ({
+    newer,
+  }) => {
+    for (const month of [NOVEMBER, OCTOBER]) {
+      const billId = await insertBill({ ...PAID, month });
+      const row = { billId, provider: 'fake' } as const;
+      await insertServiceInvoice({
+        ...row,
+        state: 'authorised',
+        createdAt: hoursAgo(60),
+      });
+      await insertServiceInvoice({
+        ...row,
+        state: newer,
+        createdAt: hoursAgo(30),
+      });
+    }
+
+    expect((await currentOf()).serviceInvoice).toEqual(READY);
+    expect((await pastOf()).byMonth).toEqual({ [OCTOBER]: READY });
+  });
+
   it('keeps the invoice of a refunded, waived Bill, whose standing is nothing to pay', async () => {
     const billId = await insertBill({
       ...PAID,
@@ -455,6 +480,26 @@ describe('downloading a Service Invoice', () => {
       expect(res.json()).toEqual({ billId, pdfUrl: linkOf(invoiceId) });
       expect(res.headers['cache-control']).toBe('private, no-store');
     }
+  });
+
+  it.each([
+    { newer: 'refused' },
+    { newer: 'cancelled' },
+  ] as const)('gives the older valid one beside a newer $newer one', async ({
+    newer,
+  }) => {
+    const { billId, invoiceId } = await authorisedBill();
+    await insertServiceInvoice({
+      billId,
+      state: newer,
+      provider: 'fake',
+      createdAt: hoursAgo(30),
+    });
+
+    const res = await get(downloadPath(billId));
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ billId, pdfUrl: linkOf(invoiceId) });
   });
 
   it('asks the provider again each time', async () => {

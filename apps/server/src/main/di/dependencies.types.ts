@@ -30,6 +30,7 @@ import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrast
 import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { ProviderCleanUpRepository } from '@/modules/billing/domain/contracts/infrastructure/provider-clean-up.repository';
+import type { ServiceInvoiceRepository } from '@/modules/billing/domain/contracts/infrastructure/service-invoice.repository';
 import type { TermsRepository } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IAccountDeletionManager } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import type { IAccountDeletionShare } from '@/modules/core/domain/contracts/application/account-deletion-share';
@@ -219,6 +220,7 @@ export interface CompositionRootDependencies {
   chargeRepository: ChargeRepository;
   paymentHintRepository: PaymentHintRepository;
   pixAutomaticRepository: PixAutomaticRepository;
+  serviceInvoiceRepository: ServiceInvoiceRepository;
   providerCleanUpRepository: ProviderCleanUpRepository;
   graceRepository: GraceRepository;
   billNoticeRepository: BillNoticeRepository;

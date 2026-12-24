@@ -165,6 +165,11 @@ and alert there. A Timed work job's 5th failure in a row reaches it once as
 `timed_job_error` (the error's name). GlitchTip alerts once per issue, ever,
 so the Grafana rule above is what tells the owner again months later.
 
+Service Invoice reports (`InvoiceReportError`, from `billing.issue-invoices` and
+`billing.check-invoices`) are the exception: each run's report is an issue of
+its own, so each one alerts. Late and unknown invoices are reported every day
+until solved. The issue's `billing_invoices` context names the Bills.
+
 Alerts are grouped by rule name and repeat at most every 4 hours while they
 fire, so an outage sends one alert and one *resolved* message per rule.
 

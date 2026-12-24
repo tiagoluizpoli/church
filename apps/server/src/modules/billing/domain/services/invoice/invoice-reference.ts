@@ -1,5 +1,6 @@
 import type {
   InvoiceCustomerReferenceInput,
+  InvoiceReferenceInput,
   ServiceInvoiceReferenceInput,
 } from './invoice-reference.types';
 
@@ -11,6 +12,14 @@ export function serviceInvoiceReference({
   serviceInvoiceId,
 }: ServiceInvoiceReferenceInput): string {
   return `${INVOICE_REFERENCE_PREFIX}${serviceInvoiceId}`;
+}
+
+/** The row a reference names; undefined for one not of ours. */
+export function serviceInvoiceIdOf({
+  reference,
+}: InvoiceReferenceInput): string | undefined {
+  if (!reference.startsWith(INVOICE_REFERENCE_PREFIX)) return undefined;
+  return reference.slice(INVOICE_REFERENCE_PREFIX.length);
 }
 
 /**

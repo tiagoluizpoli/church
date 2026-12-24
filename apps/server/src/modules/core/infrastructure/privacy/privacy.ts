@@ -134,6 +134,59 @@ function isAllowedTag({ name, value }: IsAllowedTagInput): boolean {
   return CHECKED_TAGS.get(name)?.safeParse(value).success ?? false;
 }
 
+const INVOICE_REPORT_KIND = z.enum([
+  'refused',
+  'late',
+  'valid-on-unpaid-bill',
+  'two-live',
+  'unknown',
+]);
+
+/** Our reference at the invoice provider: a fixed prefix and a UUID of ours. */
+const INVOICE_REFERENCE = z
+  .string()
+  .regex(/^church-nfse-[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
+
+const MOST_NAMED = 100;
+
+/** The ids in their form, at most `MOST_NAMED`; any other value is dropped. */
+const namedIds = (id: z.ZodType<string>) =>
+  z
+    .array(z.unknown())
+    .transform((values) =>
+      values.filter((value) => id.safeParse(value).success),
+    )
+    .transform((values) => values.slice(0, MOST_NAMED))
+    .optional();
+
+// What only our own reports may add: Billing's invoice report names Bills by
+// id for the Platform Operator, and its fingerprint makes each run's report an
+// issue of its own. In any other form, each is dropped (ADR 0014).
+export const serverReportSchema = z.object({
+  contexts: z
+    .object({
+      billing_invoices: z
+        .object({
+          kind: INVOICE_REPORT_KIND,
+          total: z.int().nonnegative(),
+          bills: namedIds(z.uuid()),
+          references: namedIds(INVOICE_REFERENCE),
+        })
+        .optional()
+        .catch(undefined),
+    })
+    .optional()
+    .catch(undefined),
+  fingerprint: z
+    .tuple([
+      z.literal('billing-invoices'),
+      INVOICE_REPORT_KIND,
+      z.iso.datetime(),
+    ])
+    .optional()
+    .catch(undefined),
+});
+
 // Zod drops unknown keys, so each schema is the allowlist: the exception
 // value, message, breadcrumbs, extra, frame vars, user email/IP/name, request
 // body, cookies and query string never pass.
@@ -194,14 +247,24 @@ export const reportEventSchema = z.object({
 /**
  * An error-tracker event reduced to ids, error type and stack (ADR 0014), or
  * null when it isn't a well-formed event. Server reports and forwarded
- * browser reports both pass through here.
+ * browser reports both pass through here; a browser's keeps nothing of
+ * `serverReportSchema`.
  */
-export function scrubEvent({ event }: ScrubEventInput): ScrubbedEvent | null {
+export function scrubEvent({
+  event,
+  isFromServer = false,
+}: ScrubEventInput): ScrubbedEvent | null {
   const parsed = reportEventSchema.safeParse(event);
   if (!parsed.success) return null;
   const { tags, request, ...rest } = parsed.data;
+  const ours = isFromServer ? serverReportSchema.parse(event) : {};
+  const invoices = ours.contexts?.billing_invoices;
   return {
     ...rest,
+    ...(invoices && {
+      contexts: { ...rest.contexts, billing_invoices: invoices },
+    }),
+    ...(ours.fingerprint && { fingerprint: ours.fingerprint }),
     ...(tags && {
       tags: Object.fromEntries(
         Object.entries(tags).filter(([name, value]) =>

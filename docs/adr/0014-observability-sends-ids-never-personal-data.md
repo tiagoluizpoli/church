@@ -33,6 +33,16 @@ The app holds Church Members' personal data: names, emails, availability and Min
   `forgiven-bill-payment`, `church-gone`, `other-customer` or `other-amount`). None names the
   payer. A value in another form is dropped.
 
+- **Billing's invoice reports** (2026-12-24, Kit, [#1955](https://github.com/tiagoluizpoli/church/issues/1955)).
+  A run of the invoice jobs sends one report for everything it found of a kind, so the Bills can't be
+  tags. The report's `billing_invoices` context names them: `kind` (`refused`, `late`,
+  `valid-on-unpaid-bill`, `two-live` or `unknown`), `total`, and at most 100 `bills`, each a UUID. An
+  `unknown` report has `references` instead: our own reference at the provider, `church-nfse-` and a
+  UUID. Anything else in the context is dropped, so no payer, refusal text or PDF link passes. These
+  reports also set their fingerprint, in one form only: `billing-invoices`, the kind and the run's
+  time, so each is an issue of its own and alerts. Both pass only from the server: a browser report
+  through the tunnel keeps neither.
+
 ## Consequences
 
 - An error report says who was affected only as an id. Finding the person means looking that id up in the app's own database.

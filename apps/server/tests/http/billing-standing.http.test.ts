@@ -132,6 +132,7 @@ describe('GET /billing/standing', () => {
           },
         ],
         nothingToLock: false,
+        lockedModulesOffOn: '2027-02-01',
       });
     }
   });
@@ -143,6 +144,7 @@ describe('GET /billing/standing', () => {
     expect((await standingAs(OWNER)).json()).toEqual({
       overdueBills: [],
       nothingToLock: false,
+      lockedModulesOffOn: null,
     });
   });
 

@@ -797,7 +797,11 @@ describe('a Church that pays on time sees nothing new', () => {
 
   const untouched = (badge: string) => ({
     badge,
-    standing: { overdueBills: [], nothingToLock: false },
+    standing: {
+      overdueBills: [],
+      nothingToLock: false,
+      lockedModulesOffOn: null,
+    },
     moduleLocks: [{ module: 'scheduling', locked: false, lockWaiting: false }],
     turnOnBlocked: false,
   });

@@ -1,8 +1,13 @@
+import type { Instant } from '@lunalabs/time';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 
 export interface FindPlatformSettingInput {
   /** Omitted for a read outside any change. */
   tx?: TransactionContext;
+}
+
+export interface SaveBillingBackOnInput {
+  at: Instant;
 }
 
 /** Both raw retention values, each undefined when unset (#1555). */
@@ -11,7 +16,10 @@ export interface StoredRetentionSettings {
   paused: unknown;
 }
 
-/** Settings the Platform Operator edits in `runtime_configuration`; never cached. */
+/**
+ * Settings in `runtime_configuration`, never cached. The Platform Operator edits
+ * them, but `billing_switch`: the server writes it as it starts (#1912).
+ */
 export interface PlatformSettingsRepository {
   /**
    * The raw `ownership_transfer_wait` value, or undefined when unset.
@@ -22,6 +30,12 @@ export interface PlatformSettingsRepository {
   findModuleTurnOffMaxWait(input: FindPlatformSettingInput): Promise<unknown>;
   /** The raw `billing_grace_period_days` value, in the same way (#1552). */
   findBillingGracePeriodDays(input: FindPlatformSettingInput): Promise<unknown>;
+  /** The raw `billing_switch` value, in the same way (#1912). */
+  findBillingSwitch(input: FindPlatformSettingInput): Promise<unknown>;
+  /** Billing is off. */
+  saveBillingOff(): Promise<void>;
+  /** Billing is on since `at`, only when it was recorded off: else nothing changes. */
+  saveBillingBackOn(input: SaveBillingBackOnInput): Promise<void>;
   /** The raw `module_retention_months` value, in the same way (#1555). */
   findModuleRetentionMonths(input: FindPlatformSettingInput): Promise<unknown>;
   /**

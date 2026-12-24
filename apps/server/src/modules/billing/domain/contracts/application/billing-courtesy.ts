@@ -1,4 +1,4 @@
-import type { CalendarDay } from '@lunalabs/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { CourtesyPeriod } from '@/modules/billing/domain/services/courtesy/courtesy.types';
@@ -7,6 +7,7 @@ import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastru
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { OperatorActionRepository } from '@/modules/core/domain/contracts/infrastructure/operator-action.repository';
+import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -41,15 +42,17 @@ export interface CourtesyUnpaidBill {
 /** What a grant or an end does, worked out under the Church's lock. */
 export interface CourtesyPlan {
   churchName: string;
+  /** No Church gets a Bill, with a Courtesy or not. */
+  isBillingOff: boolean;
   /** Whether a Courtesy was in force: the change moves its end. */
   running: boolean;
   /** The new last day; null is open-ended. */
   until: CalendarDay | null;
   /** The first month that gets no Bill from now; null with none. */
   firstFreeMonth: CalendarDay | null;
-  /** The first Bill's day after it; null while open-ended. */
+  /** The first Bill's day after it; null while open-ended or billing is off. */
   firstBillOn: CalendarDay | null;
-  /** This month, when it has no Billed-month row yet and still gets a Bill. */
+  /** This month, when it has no Billed-month row yet and still gets a Bill: null while billing is off. */
   stillBilledMonth: CalendarDay | null;
   unpaidBills: CourtesyUnpaidBill[];
   /** Locked Modules on: the Lock stays, and they go off on the 1st. */
@@ -84,6 +87,10 @@ export interface BillingCourtesyDependencies {
   >;
   billRepository: Pick<BillRepository, 'findBilledMonth' | 'listChurchBills'>;
   churchModuleRepository: Pick<ChurchModuleRepository, 'list'>;
+  platformSettingsRepository: Pick<
+    PlatformSettingsRepository,
+    'findBillingSwitch'
+  >;
   operatorActions: OperatorActionRepository;
   unitOfWork: UnitOfWork;
 }
@@ -118,6 +125,8 @@ export type CourtesyDecision =
 export interface PlanOfInput {
   change: CourtesyChange;
   churchName: string;
+  /** A month that had started by then never gets a Bill. */
+  churchCreatedAt: Instant;
   periods: CourtesyPeriod[];
   timeZone: string;
   today: CalendarDay;

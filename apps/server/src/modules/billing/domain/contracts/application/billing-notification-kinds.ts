@@ -115,7 +115,7 @@ export interface ReplaceTransactionalInput extends TransactionalFateInput {
   tx: TransactionContext;
 }
 
-export interface ToWhoSeesBillsInput {
+export interface WrapHandlerInput {
   handler: NotificationKindHandler<ChurchRecipient>;
 }
 

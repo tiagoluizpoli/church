@@ -113,6 +113,7 @@ export function buildOperatorBilling({
         platformSettingsRepository: new DrizzleRuntimeConfigurationRepository({
           db,
         }),
+        churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       }),
       // Never read: this switch only lists prices.
       churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
@@ -138,6 +139,9 @@ export function buildOperatorCourtesy({
     courtesyRepository: new DrizzleCourtesyRepository({ db }),
     billRepository: new DrizzleBillRepository({ db }),
     churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+    platformSettingsRepository: new DrizzleRuntimeConfigurationRepository({
+      db,
+    }),
     operatorActions: new DrizzleOperatorActionRepository(),
     unitOfWork: new DrizzleUnitOfWork({ db }),
   });
@@ -153,6 +157,9 @@ export function buildOperatorBillingStatus({
 }: BuildOperatorBillingStatusInput): IBillingStatusReader {
   return new BillingStatusReader({
     billingStatusRepository: new DrizzleBillingStatusRepository({ db }),
+    platformSettingsRepository: new DrizzleRuntimeConfigurationRepository({
+      db,
+    }),
     switchableModules: SWITCHABLE_MODULES,
     policy: appConfig.billing,
   });

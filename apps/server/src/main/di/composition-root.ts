@@ -18,10 +18,12 @@ import type { CompositionRootDependencies } from './dependencies.types';
 import { buildRetentionDeletionShares } from './retention-deletion-shares';
 import { buildServerConfig } from './server-config';
 import { BillWaiver } from '@/modules/billing/application/bill-waiver';
+import { BillingSwitchRecorder } from '@/modules/billing/application/billing-switch-recorder';
 import { CountMembersJob } from '@/modules/billing/application/count-members-job';
 import { IssueBillsJob } from '@/modules/billing/application/issue-bills-job';
 import { NotifyCourtesyEndingJob } from '@/modules/billing/application/notify-courtesy-ending-job';
 import { NotifyTrialEndingJob } from '@/modules/billing/application/notify-trial-ending-job';
+import { OpenLocksWhileOffJob } from '@/modules/billing/application/open-locks-while-off-job';
 import { ApplyModuleTurnOffsJob } from '@/modules/core/application/apply-module-turn-offs-job';
 import { ClearExpiredLogNamesJob } from '@/modules/core/application/clear-expired-log-names-job';
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
@@ -111,6 +113,14 @@ export function createCompositionRoot(
     schedulingRetentionRepository,
     unitOfWork,
   } = repositories;
+  const openLocksWhileOff = issuesBills
+    ? null
+    : new OpenLocksWhileOffJob({
+        churchModuleRepository,
+        billSettler: managers.billSettler,
+        unitOfWork,
+        policy: config.moduleTurnOff,
+      });
   const timedJobs: TimedJob[] = [
     new PruneSentOutboxJob({ outboxRepository, policy: config.outbox }),
     new CompleteOwnershipTransfersJob({
@@ -157,17 +167,22 @@ export function createCompositionRoot(
       unitOfWork,
       policy: config.billing,
     }),
-    new NotifyCourtesyEndingJob({
-      courtesyRepository,
-      churchModuleRepository,
-      listPrices: managers.moduleSwitchBilling,
-      priceTableRepository,
-      billingProfileRepository,
-      billingAudienceRepository,
-      notifications: managers.billingNotifications,
-      unitOfWork,
-      policy: config.billing,
-    }),
+    // Its notice names the first Bill after the Courtesy: untrue while billing is off (#1912).
+    ...(issuesBills
+      ? [
+          new NotifyCourtesyEndingJob({
+            courtesyRepository,
+            churchModuleRepository,
+            listPrices: managers.moduleSwitchBilling,
+            priceTableRepository,
+            billingProfileRepository,
+            billingAudienceRepository,
+            notifications: managers.billingNotifications,
+            unitOfWork,
+            policy: config.billing,
+          }),
+        ]
+      : []),
     new IssueBillsJob({
       billRepository,
       churchAccessRepository,
@@ -178,6 +193,7 @@ export function createCompositionRoot(
       policy: config.billing,
     }),
     ...(billingPayments?.jobs ?? []),
+    ...(openLocksWhileOff ? [openLocksWhileOff] : []),
     new ClearExpiredLogNamesJob({
       logs: [
         new DrizzleExpiredLogNameRepository({ db: database }),
@@ -207,6 +223,11 @@ export function createCompositionRoot(
     errorReportTunnel: config.errorReportTunnel,
     errorReporter: services.errorReporter,
     paymentProvider,
+    billingSwitch: new BillingSwitchRecorder({
+      platformSettingsRepository,
+      openLocks: openLocksWhileOff,
+      errorReporter: services.errorReporter,
+    }),
     paymentWebhook: billingPayments && {
       recorder: billingPayments.paymentHintRecorder,
       settings: config.billing.paymentWebhook,

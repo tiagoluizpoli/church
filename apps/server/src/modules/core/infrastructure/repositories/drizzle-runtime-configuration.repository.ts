@@ -1,9 +1,10 @@
 import { runtimeConfiguration } from '@church/db';
 import type { RuntimeConfigurationRepository } from '@lunalabs/email';
-import { eq, inArray, sql } from 'drizzle-orm';
+import { and, eq, inArray, sql } from 'drizzle-orm';
 import type {
   FindPlatformSettingInput,
   PlatformSettingsRepository,
+  SaveBillingBackOnInput,
   StoredRetentionSettings,
 } from '../../domain/contracts/infrastructure/platform-settings.repository';
 import type {
@@ -17,6 +18,8 @@ const EMAIL_DELIVERY_MODE_CODE = 'email_delivery_mode';
 const OWNERSHIP_TRANSFER_WAIT_CODE = 'ownership_transfer_wait';
 const MODULE_TURN_OFF_MAX_WAIT_CODE = 'module_turn_off_max_wait';
 const BILLING_GRACE_PERIOD_DAYS_CODE = 'billing_grace_period_days';
+const BILLING_SWITCH_CODE = 'billing_switch';
+const BILLING_OFF = 'off';
 const MODULE_RETENTION_MONTHS_CODE = 'module_retention_months';
 const MODULE_RETENTION_PAUSED_CODE = 'module_retention_paused';
 
@@ -53,6 +56,33 @@ export class DrizzleRuntimeConfigurationRepository
     input: FindPlatformSettingInput,
   ): Promise<unknown> {
     return this.findRaw({ ...input, code: BILLING_GRACE_PERIOD_DAYS_CODE });
+  }
+
+  findBillingSwitch(input: FindPlatformSettingInput): Promise<unknown> {
+    return this.findRaw({ ...input, code: BILLING_SWITCH_CODE });
+  }
+
+  async saveBillingOff(): Promise<void> {
+    await this.db
+      .insert(runtimeConfiguration)
+      .values({ code: BILLING_SWITCH_CODE, value: BILLING_OFF })
+      .onConflictDoUpdate({
+        target: runtimeConfiguration.code,
+        set: { value: BILLING_OFF },
+      });
+  }
+
+  async saveBillingBackOn({ at }: SaveBillingBackOnInput): Promise<void> {
+    // One statement: of two servers starting at once, one moment is kept.
+    await this.db
+      .update(runtimeConfiguration)
+      .set({ value: { onSince: at } })
+      .where(
+        and(
+          eq(runtimeConfiguration.code, BILLING_SWITCH_CODE),
+          sql`${runtimeConfiguration.value} = ${JSON.stringify(BILLING_OFF)}::jsonb`,
+        ),
+      );
   }
 
   findModuleRetentionMonths(input: FindPlatformSettingInput): Promise<unknown> {

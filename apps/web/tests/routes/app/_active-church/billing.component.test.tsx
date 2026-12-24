@@ -157,6 +157,7 @@ beforeEach(() => {
   pastReads = 0;
   paymentRefusal = null;
   billing = {
+    isBillingOff: false,
     currentBill: bill(),
     paymentMethod: 'pix-or-boleto-monthly',
     // The deployment's setting is off: the server sends no state.
@@ -653,6 +654,22 @@ describe('Fatura atual', () => {
         'O pagamento está sendo preparado. Tente de novo em alguns minutos.',
       ),
     ).toBe(says);
+    expect(
+      within(region).queryByRole('button', { name: 'Pagar agora' }),
+    ).toBeNull();
+  });
+
+  it('with billing off, says no payment is being prepared (#1912)', async () => {
+    billing = {
+      ...billing,
+      isBillingOff: true,
+      currentBill: bill({ standing: 'open', canPay: false }),
+    };
+    open();
+
+    const region = await current();
+    expect(region).toHaveTextContent('Em aberto');
+    expect(within(region).queryByTestId('current-bill-preparing')).toBeNull();
     expect(
       within(region).queryByRole('button', { name: 'Pagar agora' }),
     ).toBeNull();
@@ -1382,6 +1399,15 @@ describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it('with billing off, never says the Bills come back (#1912)', async () => {
+    underCourtesy({ until: '2027-06-30', endingNoticeSent: true });
+    billing = { ...billing, isBillingOff: true };
+    open();
+
+    expect(await screen.findByTestId('billing-courtesy-chip')).toBeVisible();
+    expect(screen.queryByRole('status', { name: /cortesia/ })).toBeNull();
   });
 
   it('has a chip with no day and no alert while open-ended', async () => {

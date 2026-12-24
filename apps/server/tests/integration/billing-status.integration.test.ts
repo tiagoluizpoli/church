@@ -9,6 +9,7 @@ import {
   operatorAction,
   organization,
   outboxMessage,
+  runtimeConfiguration,
   user,
 } from '@church/db';
 import { parseCalendarDay, resetClock, setTestClock } from '@lunalabs/time';
@@ -320,6 +321,32 @@ describe('operator billing-status', () => {
     expect(await rowOf('two')).toEqual(
       row('two', { state: 'Overdue', overdue: '2, R$ 198.00, 40 days' }),
     );
+  });
+
+  it('still lists every debt while billing is off, and counts from the day it came back (#1912)', async () => {
+    await marchOf(await churchOf({ slug: 'owes' }));
+    const overdue = row('owes', {
+      state: 'Overdue',
+      overdue: '1, R$ 99.00, 40 days',
+    });
+    const setSwitch = (value: unknown) =>
+      db
+        .insert(runtimeConfiguration)
+        .values({ code: 'billing_switch', value })
+        .onConflictDoUpdate({
+          target: runtimeConfiguration.code,
+          set: { value },
+        });
+
+    await setSwitch('off');
+    expect(await rowOf('owes')).toEqual(overdue);
+
+    // Back on Mon 05/04: late from Thu 08/04, 14 days on 19/04.
+    await setSwitch({ onSince: saoPaulo('2027-04-05 10:00') });
+    expect(await rowOf('owes')).toEqual({
+      ...overdue,
+      overdue: '1, R$ 99.00, 14 days',
+    });
   });
 
   it('prints a Church name without its control characters', async () => {

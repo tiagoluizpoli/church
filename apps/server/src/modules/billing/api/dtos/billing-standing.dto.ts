@@ -25,4 +25,10 @@ export const billingStandingResponseSchema = z.object({
   ),
   /** Overdue with no paid Module on: nothing would lock; false with nothing overdue. */
   nothingToLock: z.boolean(),
+  /**
+   * The 1st on which the locked Modules are turned off unless the Church pays:
+   * this month's while its turn-off waits for a running time block; null with
+   * nothing overdue.
+   */
+  lockedModulesOffOn: calendarDaySchema.nullable(),
 });

@@ -16,6 +16,7 @@ import {
   BILL_MONTH_TAG,
   BillPriceMissingError,
 } from '@/modules/billing/domain/errors/bill-price-missing-error';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { runOperatorCommand } from '@/scripts/operator';
 import { testDb as db } from '@/tests/integration/repositories/setup';
 import {
@@ -39,6 +40,7 @@ import {
   UNLOCK_BELLS,
   UNLOCKED_ON,
 } from '@/tests/test-support/billing-lock';
+import { buildBillingStanding } from '@/tests/test-support/billing-standing';
 import {
   billedMonthsOf,
   billFor,
@@ -395,6 +397,12 @@ describe('the Billing Lock (spec #1552, 2027, America/Sao_Paulo)', () => {
 
     await tick('2027-02-01 01:29');
     expect((await schedulingState()).isOn).toBe(true);
+    // Still waiting for the vigil: they are turned off today, not on 01/03 (#1912).
+    const { lockedModulesOffOn } = await buildBillingStanding().getStanding({
+      churchId: ChurchId.from(CHURCH),
+      logError: () => {},
+    });
+    expect(lockedModulesOffOn).toBe('2027-02-01');
     await tick('2027-02-01 01:30');
     expect(await schedulingState()).toEqual(OFF);
     expect(await lockLines()).toEqual(

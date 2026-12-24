@@ -44,6 +44,8 @@ export const billSchema = z.object({
 });
 
 export const billingResponseSchema = z.object({
+  /** The deployment has no payment provider: no Bill can be paid or is overdue. */
+  isBillingOff: z.boolean(),
   /** This month's Bill, in the Church's time zone; null without one. */
   currentBill: billSchema.nullable(),
   /** Pix or boleto each month, or Pix Automático while it is active. */

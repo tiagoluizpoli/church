@@ -27,7 +27,7 @@ export interface ApplyGraceJobDependencies {
   >;
   platformSettingsRepository: Pick<
     PlatformSettingsRepository,
-    'findBillingGracePeriodDays'
+    'findBillingGracePeriodDays' | 'findBillingSwitch'
   >;
   churchAccessRepository: Pick<ChurchAccessRepository, 'lockChurch'>;
   /** Core asks the Lock of every paid Module that is on (spec #1552, section 6). */
@@ -45,6 +45,8 @@ export interface ApplyToChurchInput {
   churchId: ChurchId;
   at: Instant;
   graceDays: number;
+  /** When billing last came back on; null if it never was off. */
+  backOnAt: Instant | null;
 }
 
 /** One Church's run, inside its transaction and under its lock. */
@@ -55,6 +57,7 @@ export interface ChurchRunInput {
   today: CalendarDay;
   nothingToLock: boolean;
   graceDays: number;
+  backOnAt: Instant | null;
   tx: TransactionContext;
 }
 

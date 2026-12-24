@@ -10,9 +10,13 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 
 /**
  * Fatura atual: this month's Bill with its status and lines, and Pagar agora
- * while it can be paid, or that it is being prepared. With no Bill, one line says so.
+ * while it can be paid, or that it is being prepared, unless billing is off. With no Bill, one line says so.
  */
-export function CurrentBillPanel({ bill, nameOf }: CurrentBillPanelProps) {
+export function CurrentBillPanel({
+  bill,
+  isBillingOff,
+  nameOf,
+}: CurrentBillPanelProps) {
   const titleId = useId();
   const { churchTimezone: timeZone } = useTimezone();
 
@@ -90,7 +94,8 @@ export function CurrentBillPanel({ bill, nameOf }: CurrentBillPanelProps) {
             </p>
           ) : null}
           {(bill.standing === 'open' || bill.standing === 'overdue') &&
-          !bill.canPay ? (
+          !bill.canPay &&
+          !isBillingOff ? (
             <p
               className="text-pretty text-muted-foreground text-sm"
               data-testid="current-bill-preparing"

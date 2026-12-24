@@ -6335,6 +6335,7 @@ export type GetBilling200Courtesy = {
 } | null;
 
 export type GetBilling200 = {
+  isBillingOff: boolean;
   /** @nullable */
   currentBill: GetBilling200CurrentBill;
   paymentMethod: GetBilling200PaymentMethod;
@@ -6939,6 +6940,11 @@ export type GetBillingStanding200OverdueBillsItem = {
 export type GetBillingStanding200 = {
   overdueBills: GetBillingStanding200OverdueBillsItem[];
   nothingToLock: boolean;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  lockedModulesOffOn: string | null;
 };
 
 export type GetBillingStanding401 = {

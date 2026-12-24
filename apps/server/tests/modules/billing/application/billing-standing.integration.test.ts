@@ -205,7 +205,11 @@ describe('getBillingStanding', () => {
       work: standingNow,
     });
 
-    expect(result).toEqual({ overdueBills: [], nothingToLock: false });
+    expect(result).toEqual({
+      overdueBills: [],
+      nothingToLock: false,
+      lockedModulesOffOn: null,
+    });
     expect(statements).toBe(1);
     expect(logged).toEqual([]);
   });
@@ -229,6 +233,7 @@ describe('getBillingStanding', () => {
         },
       ],
       nothingToLock: false,
+      lockedModulesOffOn: '2027-02-01',
     });
     expect(logged).toEqual([]);
   });

@@ -26,8 +26,9 @@ export const ON_TIME_CLEARING_BUSINESS_DAYS = 2;
 
 /**
  * The latest of its due day, the day its first charge was created (nobody
- * could pay it before; only for a payer it had by its due day) and the day we
- * learnt it was reopened (O2). The due day wins a tie. Null for a Bill that is
+ * could pay it before; only for a payer it had by its due day) the day we
+ * learnt it was reopened (O2) and the day billing came back on (#1912). The
+ * due day wins a tie. Null for a Bill that is
  * never overdue: not unpaid, its Church deleted, or a payer it had by its due
  * day still without a charge.
  */
@@ -41,11 +42,17 @@ export function graceTimelineStartOf({
     hadPayerOnDueDay,
     firstChargeOn,
     reopenedOn,
+    billingBackOn,
   } = bill;
   if (status !== 'unpaid' || !hasChurch) return null;
   if (hadPayerOnDueDay && firstChargeOn === null) return null;
   let startsOn = dueOn;
-  for (const day of [hadPayerOnDueDay ? firstChargeOn : null, reopenedOn]) {
+  const laterStarts = [
+    hadPayerOnDueDay ? firstChargeOn : null,
+    reopenedOn,
+    billingBackOn,
+  ];
+  for (const day of laterStarts) {
     if (day && compareCalendarDays({ left: day, right: startsOn }) > 0) {
       startsOn = day;
     }
@@ -86,6 +93,7 @@ export function isOverdue({ bill, today }: IsOverdueInput): boolean {
 export function unpaidBillFactsOf({
   bill,
   timeZone,
+  backOnAt,
 }: UnpaidBillFactsOfInput): OverdueBillFacts {
   const { firstChargeAt, backToUnpaidAt, payerAttachedAt } = bill;
   const attachedOn =
@@ -100,5 +108,6 @@ export function unpaidBillFactsOf({
         compareCalendarDays({ left: attachedOn, right: bill.dueOn }) <= 0),
     firstChargeOn: firstChargeAt && dayOf({ instant: firstChargeAt, timeZone }),
     reopenedOn: backToUnpaidAt && dayOf({ instant: backToUnpaidAt, timeZone }),
+    billingBackOn: backOnAt && dayOf({ instant: backOnAt, timeZone }),
   };
 }

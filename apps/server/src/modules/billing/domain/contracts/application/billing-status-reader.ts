@@ -13,6 +13,7 @@ import type {
   ReportedTrial,
   ReportedUnpaidBill,
 } from '@/modules/billing/domain/contracts/infrastructure/billing-status.repository';
+import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
 
 /** The first that applies, in this order. */
 export const BILLING_STATES = [
@@ -77,6 +78,10 @@ export interface BillingStatusReport {
 
 export interface BillingStatusReaderDependencies {
   billingStatusRepository: BillingStatusRepository;
+  platformSettingsRepository: Pick<
+    PlatformSettingsRepository,
+    'findBillingSwitch'
+  >;
   switchableModules: readonly string[];
   policy: Pick<AppConfig['billing'], 'rangeApproachingRatio'>;
 }
@@ -94,6 +99,8 @@ export interface StatusOfInput {
   bills: ReportedUnpaidBill[];
   members: number | null;
   payments: ReportedPayment[];
+  /** When billing last came back on; null if it never was off. */
+  backOnAt: Instant | null;
 }
 
 export interface IsNearBoundaryInput {
@@ -116,6 +123,7 @@ export interface OverdueOfInput {
   bills: ReportedUnpaidBill[];
   today: CalendarDay;
   timeZone: string;
+  backOnAt: Instant | null;
 }
 
 export interface ReviewOfInput {

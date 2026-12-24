@@ -21,6 +21,8 @@ export interface OverdueBillFacts {
   firstChargeOn: CalendarDay | null;
   /** The day we learnt the whole refund or lost chargeback; null if never reopened. */
   reopenedOn: CalendarDay | null;
+  /** The day billing last came back on (#1912); null if it never was off. */
+  billingBackOn: CalendarDay | null;
 }
 
 export interface GraceTimelineStartInput {
@@ -59,4 +61,6 @@ export interface UnpaidBillFactsOfInput {
   bill: StoredUnpaidBill;
   /** The Church's: every instant is read as its day there. */
   timeZone: string;
+  /** When billing last came back on, from `parseBillingSwitch`; null if never off. */
+  backOnAt: Instant | null;
 }

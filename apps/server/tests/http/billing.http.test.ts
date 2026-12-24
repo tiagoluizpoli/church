@@ -191,6 +191,7 @@ describe('getBilling', () => {
 
     expect(res.statusCode).toBe(200);
     expect(res.json()).toEqual({
+      isBillingOff: false,
       currentBill: null,
       paymentMethod: 'pix-or-boleto-monthly',
       // The app's own settings: Pix Automático is off, so it has no state.

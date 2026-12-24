@@ -14,11 +14,9 @@ import { ModulesOverdueAlert } from '@/features/billing/components/modules-overd
 import { NextBillPanel } from '@/features/billing/components/next-bill-panel';
 import { RangeChips } from '@/features/billing/components/range-chips';
 import { useChurchModules } from '@/features/core/church-settings/church-modules-queries';
-import {
-  ChurchModulesPage,
-  moduleName,
-} from '@/features/core/church-settings/components/church-modules-page';
-import type { ModuleChange } from '@/features/core/church-settings/components/church-modules-page.types';
+import type { ModuleChange } from '@/features/core/church-settings/components/church-modules-list.types';
+import { ChurchModulesPage } from '@/features/core/church-settings/components/church-modules-page';
+import { moduleName } from '@/features/core/church-settings/components/module-texts';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';

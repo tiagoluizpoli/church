@@ -22,9 +22,11 @@ import { readSide, renderDay } from '@/side';
  *   bun comparison/src/run.ts --ref <commit> [--anchor YYYY-MM-DD]
  *     [--hosts pc,laptop,homelab] [--lanes screens,journeys]
  *     [--base <ref> | --journey <leaf id>...] [--strict-coverage | --no-strict-coverage]
+ *     [--baseline <commit>]
  *
  * This machine runs the harness from this checkout, the others from a copy at
- * its HEAD (so it must be pushed). Each prepares `modules-baseline` and the
+ * its HEAD (so it must be pushed). Each prepares the baseline (`--baseline`,
+ * default the tag `modules-baseline`; its worktree is rebuilt on change) and the
  * commit (only the baseline when they are one commit: a proof run) and takes
  * units from the queue (`src/distribute.ts`): persona × viewport units on the screens
  * lane first, then one unit per journey. Journeys: every registered one (full
@@ -53,6 +55,7 @@ async function main() {
       hosts: { type: 'string' },
       lanes: { type: 'string' },
       base: { type: 'string' },
+      baseline: { type: 'string' },
       journey: { type: 'string', multiple: true },
       'strict-coverage': { type: 'boolean' },
       'no-strict-coverage': { type: 'boolean' },
@@ -61,7 +64,7 @@ async function main() {
   const lanes = (values.lanes?.split(',') ?? LANES) as Lane[];
   if (!values.ref || lanes.some((lane) => !LANES.includes(lane))) {
     console.error(
-      'usage: run.ts --ref <commit> [--anchor YYYY-MM-DD] [--hosts pc,laptop,homelab] [--lanes screens,journeys] [--base <ref> | --journey <leaf id>...] [--strict-coverage | --no-strict-coverage]',
+      'usage: run.ts --ref <commit> [--anchor YYYY-MM-DD] [--hosts pc,laptop,homelab] [--lanes screens,journeys] [--base <ref> | --journey <leaf id>...] [--strict-coverage | --no-strict-coverage] [--baseline <commit>]',
     );
     process.exit(2);
   }
@@ -78,6 +81,8 @@ async function main() {
       `push the harness first: ${harnessRef} is on no remote branch`,
     );
   }
+  const baseline = values.baseline ?? BASELINE_TAG;
+  const baselineRef = git('rev-parse', `${baseline}^{commit}`);
   const run = newRunId();
   await acquireRunLock({
     run,
@@ -87,7 +92,7 @@ async function main() {
   const out = path.join(homedir(), runPath({ run }));
   const started = performance.now();
   console.log(
-    `run ${run}: ${BASELINE_TAG} vs ${values.ref}, anchor ${anchor}, on ${hosts.map((h) => h.name).join(', ')}`,
+    `run ${run}: ${baseline} vs ${values.ref}, anchor ${anchor}, on ${hosts.map((h) => h.name).join(', ')}`,
   );
   const screensUnits: Unit[] = lanes.includes('screens')
     ? screensPersonas()
@@ -144,7 +149,7 @@ async function main() {
       run,
       harnessRef,
       localHarness: git('rev-parse', '--show-toplevel'),
-      baselineRef: git('rev-parse', `${BASELINE_TAG}^{commit}`),
+      baselineRef,
       branchRef,
       anchor,
       clones: {},

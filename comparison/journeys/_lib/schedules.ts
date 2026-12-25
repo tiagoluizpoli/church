@@ -1,7 +1,7 @@
 import { PASSWORD } from './access';
 import { ministryId } from './invitations';
 import { addToMinistry, cycleId, waitForOutbox } from './scheduling';
-import { postOpenCycle } from '@/app-calls';
+import { leadsMinistry, postOpenCycle } from '@/app-calls';
 import { act, type Step, type StepContext } from '@/journey';
 import { renderDay } from '@/side';
 
@@ -232,7 +232,7 @@ export async function memberEmails(
     `select u.email from ministry_membership mm
      join volunteer v on v.id = mm.volunteer_id join "user" u on u.id = v.user_id
      join ministry mi on mi.id = mm.ministry_id
-     where mi.name = $1 and mm.status = 'active' and ($2::text is null or mm.ministry_access_level::text = $2)
+     where mi.name = $1 and mm.status = 'active' and ($2::text is null or ${await leadsMinistry({ query })} = ($2 = 'leader'))
        and mi.church_id = (select id from organization where slug = 'igreja-semente')
      order by u.name, u.email`,
     [input.ministry, input.level ?? null],

@@ -148,6 +148,17 @@ describe('the "Minha conta" route', () => {
     expect(accountApiMock.getAccountPhoto).toHaveBeenCalledTimes(1);
   });
 
+  it('says that issued invoices stay as they are (#1977)', async () => {
+    renderAccount();
+
+    const line = await screen.findByText(m.account_delete_stays_invoices());
+    expect(line).toBeVisible();
+    const portuguese = m.account_delete_stays_invoices({}, { locale: 'pt-BR' });
+    const english = m.account_delete_stays_invoices({}, { locale: 'en' });
+    expect(portuguese).toBe('Notas fiscais já emitidas não mudam.');
+    expect(english).toBe("Notas fiscais already issued aren't changed.");
+  });
+
   it('shows the name and email, what is deleted in each Church and what stays', async () => {
     renderAccount();
 

@@ -8,7 +8,7 @@ export default defineJourney({
       '/app/people?ministryId=not-an-id',
       'open a link with a bad Ministry',
     ),
-    navigate('/app/people?access=owner', 'open a link with an unknown access'),
+    navigate('/app/people?access=nobody', 'open a link with an unknown access'),
     navigate(
       `/app/people?search=${'a'.repeat(300)}`,
       'open a link with a too-long search',

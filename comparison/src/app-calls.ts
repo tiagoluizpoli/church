@@ -43,6 +43,38 @@ export const OPEN_CYCLE = {
     /Nenhum (Ciclo enviado|ciclo aberto) (aos|para os) seus [Mm]inistérios ainda\./,
 };
 
+/**
+ * SQL that says whether membership `mm` of volunteer `v` leads its Ministry.
+ * The branch keeps leaders as grants and dropped the column.
+ */
+export async function leadsMinistry({ query }: Pick<StepContext, 'query'>) {
+  const [column] = await query(
+    `select 1 from information_schema.columns
+     where table_name = 'ministry_membership' and column_name = 'ministry_access_level'`,
+  );
+  return column
+    ? `(mm.ministry_access_level = 'leader')`
+    : `exists (select 1 from access_grant g where g.user_id = v.user_id
+         and g.ministry_id = mm.ministry_id and g.role = 'ministry-leader')`;
+}
+
+/** The Acesso tab's names, old or new: each side shows only its own. */
+export const ACCESS = {
+  section: /^(Acesso à Igreja|Perfis de acesso)$/,
+  giveAdmin: /^(Tornar Administrador|Dar perfil)$/,
+  takeAdmin:
+    /^(Remover Administrador|Tirar Administrador de .+|Largar Administrador)$/,
+  takeConfirm: /^(Remover Administrador|Tirar perfil|Largar)$/,
+  dropDialog:
+    /^(Remover seu próprio acesso de Administrador|Largar Administrador)\?$/,
+  given: (name: string) =>
+    new RegExp(`^${name} agora (é|tem o perfil) Administrador\\.`),
+  taken: (name: string) =>
+    new RegExp(`^${name} não (é mais|tem mais o perfil) Administrador\\.`),
+  dropped:
+    /^Você não (é mais Administrador desta Igreja|tem mais o perfil Administrador)\./,
+};
+
 export function postOpenCycle(
   context: Pick<StepContext, 'api'>,
   cycleId: string,

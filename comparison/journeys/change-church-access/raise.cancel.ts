@@ -1,4 +1,4 @@
-import { openAccessOf, openPeople } from '../_shared/people';
+import { openAccessOf, openPeople, startGiveAdmin } from '../_shared/people';
 import { act, defineJourney } from '@/journey';
 
 /** Leaf `change-church-access.raise.cancel`: “Tornar Administrador”, then cancel. */
@@ -10,15 +10,12 @@ export default defineJourney({
       openAccessOf(page, 'Rafael Moura'),
     ),
     act('press Tornar Administrador', async ({ page }) => {
-      await page.getByRole('button', { name: 'Tornar Administrador' }).click();
-      await page.getByRole('alertdialog').waitFor();
+      await startGiveAdmin(page);
     }),
     act('press Cancelar', async ({ page }) => {
-      await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: 'Cancelar' })
-        .click();
-      await page.getByRole('alertdialog').waitFor({ state: 'detached' });
+      const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+      await dialog.getByRole('button', { name: 'Cancelar' }).click();
+      await dialog.waitFor({ state: 'detached' });
     }),
   ],
 });

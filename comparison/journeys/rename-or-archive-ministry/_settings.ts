@@ -8,7 +8,7 @@ export function typeMinistryName(
   stepName = `type "${name}"`,
 ): Step {
   return act(stepName, ({ page }) =>
-    page.getByRole('main').getByRole('textbox').fill(name),
+    page.getByRole('main').getByRole('textbox', { name: 'Nome' }).fill(name),
   );
 }
 
@@ -17,6 +17,7 @@ export function saveName(outcome: { toast: string } | { error: string }): Step {
     await page
       .getByRole('main')
       .getByRole('button', { name: 'Salvar' })
+      .first()
       .click();
     if ('toast' in outcome) await toastCloses(page, outcome.toast);
     else await page.getByText(outcome.error).waitFor();

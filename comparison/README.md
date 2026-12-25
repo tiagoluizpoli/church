@@ -164,6 +164,7 @@ run on both sides and compared screen by screen after every step.
 bun comparison/src/run.ts --ref <commit> --lanes journeys --journey <leaf id>  # just these
 bun comparison/src/run.ts --ref <commit> --lanes journeys                     # full: every journey
 bun comparison/src/run.ts --ref <commit> --base origin/develop-modules        # both lanes, affected journeys
+bun comparison/src/run.ts --ref <commit> --baseline <commit>                  # compare two commits (default baseline: modules-baseline)
 bun comparison/src/coverage.ts [--strict]                                     # the coverage check alone
 ```
 

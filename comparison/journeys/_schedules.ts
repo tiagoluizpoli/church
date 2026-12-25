@@ -1,7 +1,7 @@
 import type { Page } from '@playwright/test';
 import { signInThroughForm } from './_lib/access';
 import { ministryId } from './_lib/invitations';
-import { postOpenCycle } from '@/app-calls';
+import { leadsMinistry, postOpenCycle } from '@/app-calls';
 import type { ApiInit, StepContext } from '@/journey';
 
 /**
@@ -294,7 +294,7 @@ export async function unavailableForFirstShift(ctx: Ctx) {
      join volunteer v on v.id = mm.volunteer_id join "user" u on u.id = v.user_id
      join ministry_membership_role mr on mr.ministry_membership_id = mm.id
      join role r on r.id = mr.role_id
-     where us.shift_id = $1 and r.name = 'Auxiliar' and mm.ministry_access_level = 'volunteer'
+     where us.shift_id = $1 and r.name = 'Auxiliar' and not ${await leadsMinistry(ctx)}
      order by u.name limit 1`,
     [shiftId],
   );

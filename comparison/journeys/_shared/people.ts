@@ -1,6 +1,7 @@
 import { now } from '@church/time';
 import type { Page } from '@playwright/test';
 import { toastGone } from './toasts';
+import { ACCESS } from '@/app-calls';
 import { act, navigate, type Step } from '@/journey';
 
 /** Shared steps for Pessoas, Convites and the invite dialog. */
@@ -119,15 +120,15 @@ export async function openAccessOf(page: Page, name: string) {
   await page.getByRole('searchbox', { name: 'Nome ou e-mail' }).fill(name);
   await page.getByRole('link', { name: `Ver ${name}` }).click();
   await page.getByRole('link', { name: 'Acesso e configurações' }).click();
-  await page.getByRole('region', { name: 'Acesso à Igreja' }).waitFor();
+  await page.getByRole('region', { name: ACCESS.section }).waitFor();
 }
 
 /** Lowers an Administrador from their Acesso tab and waits for the toast to go. */
 export async function removeAdmin(page: Page, toast: string | RegExp) {
-  await page.getByRole('button', { name: 'Remover Administrador' }).click();
+  await page.getByRole('button', { name: ACCESS.takeAdmin }).click();
   await page
     .getByRole('alertdialog')
-    .getByRole('button', { name: 'Remover Administrador' })
+    .getByRole('button', { name: ACCESS.takeConfirm })
     .click();
   const shown = page.getByText(toast).first();
   await shown.waitFor();
@@ -147,4 +148,20 @@ export async function invitationsOfMinistry(
   await page.getByRole('combobox', { name: 'Ministério' }).click();
   await page.getByRole('option', { name: ministry, exact: true }).click();
   await page.waitForURL((url) => url.search.includes('ministry'));
+}
+
+/** Presses the button that starts making someone Administrador. */
+export async function startGiveAdmin(page: Page) {
+  await page.getByRole('button', { name: ACCESS.giveAdmin }).click();
+  const dialog = page.getByRole('alertdialog').or(page.getByRole('dialog'));
+  await dialog.waitFor();
+  return dialog;
+}
+
+/** Makes the person of the open Acesso tab Administrador, on either side. */
+export async function giveAdmin(page: Page) {
+  const dialog = await startGiveAdmin(page);
+  const role = dialog.getByRole('radio', { name: /^Administrador/ });
+  if (await role.count()) await role.click();
+  await dialog.getByRole('button', { name: ACCESS.giveAdmin }).click();
 }

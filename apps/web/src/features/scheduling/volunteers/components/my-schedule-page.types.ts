@@ -1,4 +1,7 @@
-import type { GroupLevel, MyScheduleFilters } from '../lib/my-schedule-filters';
+import type {
+  GroupLevel,
+  MyScheduleFilters,
+} from '../lib/my-schedule-filters.types';
 import type { CachedMySchedule } from '../lib/my-schedule-schemas';
 import type {
   GroupedGroupRow,

@@ -1,25 +1,17 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import {
-  type CalendarDay,
   calendarDaysBetween,
   formatDayLabel,
   parseCalendarDay,
 } from '@lunalabs/time';
-import type { ListAvailabilityChecks200ChecksItem } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  CheckDeadlineProps,
+  DeadlineCopyInput,
+} from './check-deadline.types';
 
 /** Days left at which a pending Deadline turns amber. */
 const DUE_SOON_DAYS = 3;
-
-interface CheckDeadlineProps {
-  check: ListAvailabilityChecks200ChecksItem;
-  churchDay: CalendarDay;
-}
-
-interface DeadlineCopyInput {
-  date: string;
-  days: number;
-}
 
 function deadlineCopy({ date, days }: DeadlineCopyInput): string {
   if (days < 0) return m.availability_list_overdue({ date });

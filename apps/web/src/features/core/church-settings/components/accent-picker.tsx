@@ -1,15 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { Check, Hash } from 'lucide-react';
+import type { AccentPickerProps, Swatch } from './accent-picker.types';
 import { IconInput } from '@/components/icon-input-field';
 import { Button } from '@/components/ui/button';
 import { accentTextColor } from '@/features/core/church-settings/accent-text-color';
 import { paintableAccent } from '@/features/core/church-settings/church-settings-form';
 import { cn } from '@/lib/utils';
-
-interface Swatch {
-  hex: string;
-  name: () => string;
-}
 
 const SWATCHES: Swatch[] = [
   { hex: '#1d4ed8', name: () => m.church_settings_swatch_blue() },
@@ -25,14 +21,6 @@ const SWATCHES: Swatch[] = [
 ];
 
 const COLOR_INPUT_FALLBACK = '#1d4ed8';
-
-interface AccentPickerProps {
-  value: string | null;
-  error?: string;
-  /** 44 px swatches on touch screens. */
-  touch: boolean;
-  onChange: (value: string | null) => void;
-}
 
 /** "Padrão do app", ten named swatches, or any custom `#rrggbb`. */
 export function AccentPicker({

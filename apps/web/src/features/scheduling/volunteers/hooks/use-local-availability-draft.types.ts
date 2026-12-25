@@ -1,4 +1,4 @@
-import type { UnavailableShiftDraft } from '../lib/unavailable-shifts';
+import type { UnavailableShiftDraft } from '../lib/unavailable-shifts.types';
 import type { GetAvailabilityCheck200 } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface LocalAvailabilityDraftInput {

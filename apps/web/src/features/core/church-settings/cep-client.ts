@@ -1,16 +1,11 @@
 import { z } from 'zod';
-
-/** The fields a CEP fills in the address dialog; the same ones manual entry edits. */
-export interface CepAddress {
-  cep: string;
-  street: string;
-  bairro: string;
-  city: string;
-  uf: string;
-  /** Only when the provider knows where the CEP is (BrasilAPI v2 does for many). */
-  latitude?: number;
-  longitude?: number;
-}
+import type {
+  CepAddress,
+  FromBrasilApiInput,
+  FromViaCepInput,
+  GetJsonInput,
+  ProviderInput,
+} from './cep-client.types';
 
 /** Both providers failed (network or server error); the CEP may still exist. */
 export class CepLookupFailed extends Error {
@@ -28,7 +23,7 @@ export function normalizeCep(value: string): string | null {
 }
 
 // Third-party bodies are validated before use; an unexpected shape is a provider failure.
-const viaCepResponseSchema = z.object({
+export const viaCepResponseSchema = z.object({
   erro: z.union([z.boolean(), z.string()]).optional(),
   cep: z.string().optional(),
   logradouro: z.string().optional(),
@@ -36,9 +31,8 @@ const viaCepResponseSchema = z.object({
   localidade: z.string().optional(),
   uf: z.string().optional(),
 });
-type ViaCepResponse = z.infer<typeof viaCepResponseSchema>;
 
-const brasilApiResponseSchema = z.object({
+export const brasilApiResponseSchema = z.object({
   cep: z.string().optional(),
   street: z.string().optional(),
   neighborhood: z.string().optional(),
@@ -56,17 +50,6 @@ const brasilApiResponseSchema = z.object({
     })
     .optional(),
 });
-type BrasilApiResponse = z.infer<typeof brasilApiResponseSchema>;
-
-interface ProviderInput {
-  cep: string;
-  signal?: AbortSignal;
-}
-
-interface GetJsonInput {
-  url: string;
-  signal?: AbortSignal;
-}
 
 async function getJson({ url, signal }: GetJsonInput): Promise<unknown> {
   const response = await fetch(url, { signal });
@@ -75,10 +58,6 @@ async function getJson({ url, signal }: GetJsonInput): Promise<unknown> {
 }
 
 /** ViaCEP answers 200 with `{ "erro": true }` for a CEP it does not know. */
-interface FromViaCepInput {
-  data: ViaCepResponse;
-}
-
 export function fromViaCep({ data }: FromViaCepInput) {
   if (data.erro) return null;
   return {
@@ -88,10 +67,6 @@ export function fromViaCep({ data }: FromViaCepInput) {
     city: data.localidade ?? '',
     uf: data.uf ?? '',
   } satisfies CepAddress;
-}
-
-interface FromBrasilApiInput {
-  data: BrasilApiResponse;
 }
 
 export function fromBrasilApi({ data }: FromBrasilApiInput) {

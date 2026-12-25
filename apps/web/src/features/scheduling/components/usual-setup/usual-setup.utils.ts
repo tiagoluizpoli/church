@@ -2,25 +2,16 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { formatWeekdayOfIndex } from '@lunalabs/time';
 import type {
-  HeadcountGridEntry,
-  HeadcountGridShift,
-  HeadcountGridValues,
-} from '@/features/scheduling/components/headcount-grid/headcount-grid';
+  DescribeEntryInput,
+  GridEntriesInput,
+  HeadcountsInput,
+  ShiftSplitInput,
+  WeekdayInput,
+} from './usual-setup.utils.types';
+import type { HeadcountGridValues } from '@/features/scheduling/components/headcount-grid/headcount-grid';
 import { headcountGridKey } from '@/features/scheduling/components/headcount-grid/headcount-grid';
-import type {
-  ListUsualSetup200BlocksItem,
-  ListUsualSetup200BlocksItemEntry,
-  SaveUsualSetupBlockBodyHeadcountsItem,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { SaveUsualSetupBlockBodyHeadcountsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { pluralMessage } from '@/shared/utils/plural';
-
-export type UsualSetupBlock = ListUsualSetup200BlocksItem;
-export type UsualSetupEntry = ListUsualSetup200BlocksItemEntry;
-type UsualSetupShiftSplit = UsualSetupEntry['shiftSplit'];
-
-interface ShiftSplitInput {
-  shiftSplit: UsualSetupShiftSplit;
-}
 
 export function shiftCountOf({ shiftSplit }: ShiftSplitInput): number {
   return shiftSplit.kind === 'equal'
@@ -29,10 +20,6 @@ export function shiftCountOf({ shiftSplit }: ShiftSplitInput): number {
 }
 
 export { formatTimeRange } from '@/features/scheduling/components/shift-split-editor/shift-split.utils';
-
-interface WeekdayInput {
-  weekday: number;
-}
 
 const WEEKDAY_INDICES = [0, 1, 2, 3, 4, 5, 6] as const;
 
@@ -43,10 +30,6 @@ export function formatWeekday({ weekday }: WeekdayInput): string {
     index,
     locale: getLocale(),
   });
-}
-
-interface DescribeEntryInput {
-  entry?: UsualSetupEntry;
 }
 
 /** Not served, or the Shift count and the people needed across every Shift. */
@@ -70,12 +53,6 @@ export function describeUsualSetupEntry({ entry }: DescribeEntryInput): string {
   return `${shiftText} · ${peopleText}`;
 }
 
-interface HeadcountsInput {
-  headcounts: UsualSetupEntry['headcounts'];
-  /** The split's Shifts in chronological order; position is the saved index. */
-  shifts: HeadcountGridShift[];
-}
-
 export function toGridValues({
   headcounts,
   shifts,
@@ -93,11 +70,6 @@ export function toGridValues({
         : [];
     }),
   );
-}
-
-interface GridEntriesInput {
-  entries: HeadcountGridEntry[];
-  shifts: HeadcountGridShift[];
 }
 
 /** Editor Shift keys back to the indexed persistence. */

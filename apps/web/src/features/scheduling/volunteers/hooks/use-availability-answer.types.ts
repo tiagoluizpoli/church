@@ -1,4 +1,4 @@
-import type { CheckShift } from '../lib/unavailable-shifts';
+import type { CheckShift } from '../lib/unavailable-shifts.types';
 import type { useAvailabilityAnswer } from './use-availability-answer';
 import type {
   GetAvailabilityCheck200,

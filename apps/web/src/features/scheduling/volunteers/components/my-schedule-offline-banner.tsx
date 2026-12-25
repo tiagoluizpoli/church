@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { CloudOff, RefreshCw } from 'lucide-react';
-import type { MyScheduleRefreshState } from '../hooks/use-my-schedule-refresh';
+import type { MyScheduleRefreshState } from '../hooks/use-my-schedule-refresh.types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';

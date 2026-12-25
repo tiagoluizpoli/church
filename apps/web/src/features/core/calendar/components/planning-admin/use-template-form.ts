@@ -7,7 +7,7 @@ import {
   createEmptyTemplateTimeBlock,
 } from './planning-admin.utils';
 import type { RecurrenceChangeInput } from './recurrence-editor';
-import type { NameChangeInput } from './template-editor-form';
+import type { NameChangeInput } from './template-editor-form.types';
 import type { TemplateTimeBlockRowProps } from './template-time-block-row';
 import type {
   RemoveBlockInput,

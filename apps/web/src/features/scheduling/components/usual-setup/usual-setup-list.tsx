@@ -5,8 +5,8 @@ import {
   describeUsualSetupEntry,
   formatTimeRange,
   formatWeekday,
-  type UsualSetupBlock,
 } from './usual-setup.utils';
+import type { UsualSetupBlock } from './usual-setup.utils.types';
 import type {
   TemplateLabelProps,
   UsualSetupListProps,

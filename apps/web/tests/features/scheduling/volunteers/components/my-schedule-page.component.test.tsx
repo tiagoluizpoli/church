@@ -5,7 +5,7 @@ import { act, cleanup, screen, waitFor, within } from '@testing-library/react';
 import { AxiosError, AxiosHeaders } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { MySchedulePage } from '@/features/scheduling/volunteers/components/my-schedule-page';
-import type { MyScheduleFilters } from '@/features/scheduling/volunteers/lib/my-schedule-filters';
+import type { MyScheduleFilters } from '@/features/scheduling/volunteers/lib/my-schedule-filters.types';
 import type { GetPublishedVolunteerSchedule200 } from '@/infrastructure/api/churchAPI.schemas';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import { renderWithProviders } from '@/tests/setup/render';

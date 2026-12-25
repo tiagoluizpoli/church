@@ -1,5 +1,5 @@
 import type { CycleBuilderQueryData } from '@/features/scheduling/hooks/use-cycle-builder.optimistic';
-import type { CountedEventTimeBlock } from '@/features/scheduling/utils/shift-verdict';
+import type { CountedEventTimeBlock } from '@/features/scheduling/utils/shift-verdict.types';
 import type {
   CreateParticipationAssignmentBody,
   GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemAssignmentsItem,

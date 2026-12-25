@@ -10,8 +10,8 @@ import {
   formatWeekday,
   toGridValues,
   toIndexedHeadcounts,
-  type UsualSetupEntry,
 } from './usual-setup.utils';
+import type { UsualSetupEntry } from './usual-setup.utils.types';
 import type {
   MissingCatalogsProps,
   SaveErrorBody,

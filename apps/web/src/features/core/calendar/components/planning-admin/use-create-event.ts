@@ -4,7 +4,7 @@ import {
   type EventEditorCycleRange,
   toCreateEventBody,
 } from './event-editor.utils';
-import type { EventEditorState } from './event-editor-form';
+import type { EventEditorState } from './event-editor-form.types';
 import { useEventForm } from './use-event-form';
 import { adminApi } from '@/utils/api-instances';
 

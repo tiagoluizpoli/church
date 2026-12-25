@@ -19,7 +19,7 @@ import {
   SHIFT,
   SHIFT_ID,
 } from './preparation-block.fixtures';
-import type { PreparationBlock } from '@/features/scheduling/components/prepare/preparation-block.utils';
+import type { PreparationBlock } from '@/features/scheduling/components/prepare/preparation-block.utils.types';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { startHangingRefetch } from '@/tests/setup/refetch';

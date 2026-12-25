@@ -86,6 +86,7 @@ export class DbUsualSetupManager implements IUsualSetupManager {
     const entriesByBlock = new Map(
       entries.map((entry) => [entry.sourceTemplateTimeBlockId, entry]),
     );
+    // list-order: the query already orders by name; this keeps today's order for accented names
     const byName = [...templates].sort((left, right) =>
       left.name.localeCompare(right.name),
     );

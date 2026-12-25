@@ -80,7 +80,9 @@ function EventBuilderRoute() {
   // Opened from the work bar's button or its "Mais ações" row.
   const [exportOpen, setExportOpen] = useState(exportRequested);
   const selectedDates = useMemo(
-    () => [...new Set(days?.split(','))].sort(),
+    () =>
+      // list-order: the days picked in the URL, in calendar order
+      [...new Set(days?.split(','))].sort(),
     [days],
   );
   const swapRequestList = useQuery({

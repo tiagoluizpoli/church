@@ -43,7 +43,7 @@ const getChurchSettings = (
       );
     }
   /**
- * Saves the whole set of Church Settings in one transaction, last write wins; the slug changes only when one is sent (its old value moves to the slug history). A refused save changes nothing and answers 422 with one entry per refused field (list rows addressed by index). ChurchAdmin only.
+ * Saves the whole set of Church Settings in one transaction, last write wins; the slug changes only when one is sent (its old value moves to the slug history). A refused save changes nothing and answers 422 with one entry per refused field (list rows addressed by index); it answers 404, with the same entries, when an address it names is not the Church’s. ChurchAdmin only.
  * @summary Save the Active Church settings
  */
 const updateChurchSettings = (

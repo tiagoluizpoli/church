@@ -674,7 +674,7 @@ describe('Invitations filters and history', () => {
   it('drops a Ministry the server does not know and loads unfiltered', async () => {
     listInvitations.mockImplementation(
       async (params: { ministryId?: string }) => {
-        if (params.ministryId) throw refusal(404, 'MINISTRY_NOT_FOUND');
+        if (params.ministryId) throw refusal(404, 'NOT_FOUND');
         return page([]);
       },
     );

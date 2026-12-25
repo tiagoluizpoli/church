@@ -974,11 +974,8 @@ describe('another session of theirs declines an invitation', () => {
     })) as [Reply, Reply];
 
     expect(deleted.json()).toEqual({ kind: 'deleted' });
-    expect(declined.statusCode, declined.body).toBe(200);
-    expect(declined.json()).toEqual({
-      kind: 'terminal-failure',
-      reason: 'INVITATION_UNAVAILABLE',
-    });
+    expect(declined.statusCode, declined.body).toBe(404);
+    expect(declined.json().error).toBe('INVITATION_UNAVAILABLE');
     expect(await addressedTo(marta.id)).toEqual([]);
   });
 });

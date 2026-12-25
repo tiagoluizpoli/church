@@ -428,7 +428,7 @@ describe('POST /ministries/:ministryId/invitations/:invitationId/revoke — auth
       Array(responses.length).fill(404),
     );
     expect(new Set(responses.map((res) => res.body)).size).toBe(1);
-    expect(unmanaged.json().error).toBe('MINISTRY_NOT_FOUND');
+    expect(unmanaged.json().error).toBe('NOT_FOUND');
     // A malformed id fails validation (#1221).
     expect(malformed.statusCode).toBe(422);
     expect(malformed.json().error).toBe('VALIDATION_ERROR');

@@ -819,14 +819,16 @@ describe('AssignmentDetailPage', () => {
   });
 
   it.each([
-    409, 404,
-  ])('refetches the current state when the request was already closed (%i)', async (status) => {
+    [409, 'SWAP_REQUEST_NOT_OPEN'],
+    [404, 'NOT_FOUND'],
+    [403, 'ASSIGNMENT_ACCESS_DENIED'],
+  ])('refetches the current state when the request was already closed (%i %s)', async (status, code) => {
     // A cover still inside its Undo window keeps reading as sent.
     api.getAssignmentDetail.mockResolvedValue({ ...DETAIL, swapRequest: OPEN });
     api.withdrawSwapRequest.mockRejectedValue(
       new AxiosError('refused', String(status), undefined, undefined, {
         status,
-        data: { error: 'SWAP_REQUEST_NOT_OPEN', message: 'closed' },
+        data: { error: code, message: 'closed' },
         statusText: '',
         headers: {},
         config: { headers: new AxiosHeaders() },
@@ -896,12 +898,15 @@ describe('AssignmentDetailPage', () => {
     expect(screen.getByRole('dialog')).toBeVisible();
   });
 
-  it('closes the sheet and refetches when the Assignment is gone (404)', async () => {
+  it.each([
+    [404, 'NOT_FOUND', 'We could not find what you asked for.'],
+    [403, 'ASSIGNMENT_ACCESS_DENIED', 'You have no access to this.'],
+  ])('closes the sheet, says it was not found and refetches when the Assignment is gone or no longer theirs (%i %s)', async (status, code, message) => {
     api.getAssignmentDetail.mockResolvedValue(DETAIL);
     api.raiseSwapRequest.mockRejectedValue(
-      new AxiosError('nf', '404', undefined, undefined, {
-        status: 404,
-        data: {},
+      new AxiosError('refused', String(status), undefined, undefined, {
+        status,
+        data: { error: code, message },
         statusText: '',
         headers: {},
         config: { headers: new AxiosHeaders() },
@@ -910,7 +915,11 @@ describe('AssignmentDetailPage', () => {
     const user = userEvent.setup();
     renderPage();
     await sendWithReason(user);
-    await waitFor(() => expect(toast.error).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(toast.error).toHaveBeenCalledExactlyOnceWith(
+        'We could not find what you asked for.',
+      ),
+    );
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     await waitFor(() =>
       expect(api.getAssignmentDetail).toHaveBeenCalledTimes(2),

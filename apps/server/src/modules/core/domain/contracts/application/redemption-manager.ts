@@ -105,7 +105,13 @@ export interface RetryableRedemptionFailure {
 
 export interface TerminalRedemptionFailure {
   kind: 'terminal-failure';
-  reason: 'INVITATION_UNAVAILABLE' | 'VERIFICATION_FAILED' | 'IDENTITY_FAILED';
+  reason: 'VERIFICATION_FAILED' | 'IDENTITY_FAILED';
+}
+
+/** The invitation is unknown, expired, revoked or already used. */
+export interface InvitationUnavailableFailure {
+  kind: 'terminal-failure';
+  reason: 'INVITATION_UNAVAILABLE';
 }
 
 /** A committed Church-only join: the new session is kept. */
@@ -231,6 +237,7 @@ export type AcceptExistingMemberOutcome =
   | AlreadyAcceptedInvitationStatus
   | IdentityMismatchStatus
   | RetryableRedemptionFailure
+  | InvitationUnavailableFailure
   | TerminalRedemptionFailure;
 
 /** The signed-in review of a plain Church Invitation (ADR 0011, Church-only bundle). */
@@ -321,12 +328,13 @@ export interface DeclinedOutcome {
 
 export interface DeclineIdentityFailedOutcome {
   kind: 'terminal-failure';
-  reason: 'INVITATION_UNAVAILABLE' | 'IDENTITY_FAILED';
+  reason: 'IDENTITY_FAILED';
 }
 
 export type DeclineInvitationOutcome =
   | DeclinedOutcome
   | IdentityMismatchStatus
+  | InvitationUnavailableFailure
   | DeclineIdentityFailedOutcome;
 
 /** Owns checkpoint three from spec §7.4; no HTTP transport is in #98. */

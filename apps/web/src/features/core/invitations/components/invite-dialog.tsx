@@ -44,7 +44,7 @@ const REFUSAL_MESSAGES: Record<string, () => string> = {
   PENDING_CHURCH_INVITATION_EXISTS: m.error_pending_church_invitation_exists,
   INVALID_INVITATION_ROLE: m.error_invalid_invitation_role,
   INSUFFICIENT_INVITATION_AUTHORITY: m.error_insufficient_invitation_authority,
-  MINISTRY_NOT_FOUND: m.error_ministry_not_found,
+  NOT_FOUND: m.error_ministry_not_found,
 };
 
 function refusalMessage({ error, timeZone }: RefusalMessageInput): string {

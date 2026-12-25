@@ -10,8 +10,7 @@ export function useDropUnknownMinistry<
   Filters extends { ministryId?: string },
 >({ error, filters, onFiltersChange }: UseDropUnknownMinistryInput<Filters>) {
   const unknownMinistry =
-    Boolean(filters.ministryId) &&
-    requestErrorCode({ error }) === 'MINISTRY_NOT_FOUND';
+    Boolean(filters.ministryId) && requestErrorCode({ error }) === 'NOT_FOUND';
   useEffect(() => {
     if (!unknownMinistry) return;
     const { ministryId: _unknown, ...rest } = filters;

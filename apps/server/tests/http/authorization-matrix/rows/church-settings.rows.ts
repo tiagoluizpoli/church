@@ -18,7 +18,7 @@ import { LAUNCH_PRICES, LAUNCHED_AT } from '@/tests/test-support/price-table';
 
 interface ChurchSettingsTargets {
   churchId: string;
-  /** Igreja Semente's settings as they stand, to save back unchanged. */
+  /** Igreja Semente's settings as they stand, without the CNPJ. */
   settings: unknown;
   addressId: string;
   logoKey: string;
@@ -125,11 +125,8 @@ export const churchSettingsRows = defineRowGroup<ChurchSettingsTargets>({
             description,
           }),
         ),
-        legalProfile: current.legalProfile ?? {
-          legalName: null,
-          cnpj: null,
-          isPublic: false,
-        },
+        // Left out: a CNPJ another Church holds is refused before the addresses.
+        legalProfile: { legalName: null, cnpj: null, isPublic: false },
       },
       addressId: address.id,
       logoKey,
@@ -171,7 +168,7 @@ export const churchSettingsRows = defineRowGroup<ChurchSettingsTargets>({
       route: '/api/v1/church-settings',
       operationId: 'updateChurchSettings',
       target:
-        "Igreja Semente's settings, saved back unchanged to the Active Church",
+        "Igreja Semente's settings without the CNPJ, saved to the Active Church",
       request: ({ settings }) => ({ body: settings }),
       expected: {
         signedOut: denied(401, 'UNAUTHORIZED'),
@@ -183,7 +180,7 @@ export const churchSettingsRows = defineRowGroup<ChurchSettingsTargets>({
         member: denied(403, 'FORBIDDEN'),
         financeOnly: denied(403, 'FORBIDDEN'),
         volunteer: denied(403, 'FORBIDDEN'),
-        secondChurchAdmin: denied(422, 'VALIDATION_ERROR'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
         staleMembership: denied(403, 'FORBIDDEN'),
       },
     },

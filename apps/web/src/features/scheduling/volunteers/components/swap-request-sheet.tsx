@@ -15,11 +15,16 @@ import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
-import { isStaleRequest } from '@/shared/utils/http-status';
+import {
+  isAssignmentAccessDenied,
+  isStaleOwnRequest,
+} from '@/shared/utils/http-status';
 import { volunteerApi } from '@/utils/api-instances';
 
 /** The server's localized message for a refusal, else the generic one. */
 function refusalMessage(error: unknown): string {
+  // Somebody else's Assignment reads the same as one that is gone.
+  if (isAssignmentAccessDenied(error)) return m.error_not_found();
   const message = isAxiosError(error)
     ? (error.response?.data as RefusalBody | undefined)?.message
     : undefined;
@@ -56,7 +61,7 @@ export function SwapRequestSheet({
     },
     onError: (error) => {
       // The page is stale: say why, then close; the refetch below shows the real state.
-      if (!isStaleRequest(error)) return;
+      if (!isStaleOwnRequest(error)) return;
       toast.error(refusalMessage(error));
       close(false);
     },
@@ -90,7 +95,7 @@ export function SwapRequestSheet({
   const notice = leaderName
     ? m.swap_confirm_notice_leader({ leader: leaderName })
     : m.swap_confirm_notice();
-  const refused = mutation.isError && !isStaleRequest(mutation.error);
+  const refused = mutation.isError && !isStaleOwnRequest(mutation.error);
 
   return (
     <ResponsiveFormSurface

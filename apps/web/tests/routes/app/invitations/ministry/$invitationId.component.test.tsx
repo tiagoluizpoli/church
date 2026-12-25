@@ -1,7 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
-import { AxiosError } from 'axios';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
@@ -13,6 +13,18 @@ import { renderRoute } from '@/tests/setup/render-route';
 
 interface SignOutOptions {
   fetchOptions: { onSuccess: () => void };
+}
+
+interface RefusalFixture {
+  status: number;
+  code: string;
+}
+
+function refused({ status, code }: RefusalFixture): AxiosError {
+  return new AxiosError('refused', String(status), undefined, undefined, {
+    status,
+    data: { error: code, message: 'server sentence' },
+  } as AxiosResponse);
 }
 
 const getSession = vi.fn();
@@ -911,13 +923,13 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeEnabled();
   });
 
-  it('on a terminal failure, says to ask for a new invitation, with no sign-in, and disables Accept', async () => {
+  it.each([
+    [404, 'INVITATION_UNAVAILABLE'],
+    [403, 'FORBIDDEN'],
+  ])('on a %i %s, says to ask for a new invitation, with no sign-in, and disables Accept', async (status, code) => {
     const { default: userEvent } = await import('@testing-library/user-event');
     getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
-    acceptMinistryInvitation.mockResolvedValue({
-      kind: 'terminal-failure',
-      reason: 'INVITATION_UNAVAILABLE',
-    });
+    acceptMinistryInvitation.mockRejectedValue(refused({ status, code }));
 
     renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
     const user = userEvent.setup();
@@ -936,6 +948,40 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     expect(
       screen.getByRole('button', { name: m.ministry_invitation_accept() }),
     ).toBeDisabled();
+  });
+
+  it.each([
+    [
+      404,
+      'INVITATION_UNAVAILABLE',
+      () => m.ministry_invitation_unavailable_title(),
+    ],
+    [403, 'FORBIDDEN', () => m.ministry_invitation_wrong_login_title()],
+  ])('on a decline refused with %i %s, says why and closes the confirmation', async (status, code, title) => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    declineMinistryInvitation.mockRejectedValue(refused({ status, code }));
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_decline(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(title());
+    expect(screen.queryByText('server sentence')).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    ).toBeNull();
   });
 
   it('requires explicit confirmation before declining, then continues Home with the declined result', async () => {

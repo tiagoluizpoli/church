@@ -490,7 +490,7 @@ describe('POST /ministries/:ministryId/invitations — authority and validation'
       bodies.push(res.json());
     }
     expect(new Set(bodies.map((body) => JSON.stringify(body))).size).toBe(1);
-    expect(bodies[0]).toMatchObject({ error: 'MINISTRY_NOT_FOUND' });
+    expect(bodies[0]).toMatchObject({ error: 'NOT_FOUND' });
   });
 
   it.each([

@@ -35,6 +35,7 @@ import {
 } from '@/shared/utils/entry-gate-cache';
 import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { isModuleOff } from '@/shared/utils/module-state';
+import { selectActiveChurch } from '@/shared/utils/select-active-church';
 import { activeChurchApi } from '@/utils/api-instances';
 
 /** Every Module's reads that follow a person's access, refreshed or dropped by Core. */
@@ -84,7 +85,7 @@ export const Route = createFileRoute('/app/_active-church')({
         // No existing context is being displaced, so the target Church
         // becomes Active silently and the originally requested destination
         // loads normally below — spec.md §1.5.
-        const selected = await activeChurchApi.selectActiveChurch({
+        const selected = await selectActiveChurch({
           churchId: decision.churchId,
         });
         invalidateActiveChurchStatus({ queryClient: context.queryClient });

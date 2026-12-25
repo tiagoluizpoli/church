@@ -11,10 +11,16 @@ import {
   rateLimitedResponseSchema,
   redemptionMapper,
   unauthorizedResponseSchema,
+  unavailableRedemptionResponseSchema,
 } from '../dtos/redemption.dto';
+import {
+  isRefusedInvitationOutcome,
+  refuseInvitationOutcome,
+} from '../utils/refuse-invitation-outcome';
 import type { MinistryInvitationRedemptionControllerDependencies } from './ministry-invitation-redemption-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { errorResponseSchema } from '@/shared/api/dtos/error-response.dto';
 import { serviceUnavailableResponseSchema } from '@/shared/api/dtos/service-unavailable.dto';
 import { assertNotRateLimited } from '@/shared/api/utils/rate-limit';
 
@@ -88,12 +94,14 @@ export class MinistryInvitationRedemptionController
           operationId: 'acceptMinistryInvitation',
           summary: 'Accept a Ministry Invitation as an existing Church Member',
           description:
-            'Accept a Ministry Invitation as an already-authenticated existing Church Member, granting the stated Ministry Access Level and Roles.',
+            'Accept a Ministry Invitation as an already-authenticated existing Church Member, granting the stated Ministry Access Level and Roles. Somebody the invitation is not for is refused with 403; one that is unknown, expired or revoked is 404.',
           params: ministryInvitationRedemptionParamsSchema,
           body: acceptExistingMemberBodySchema,
           response: {
             200: existingMemberOutcomeResponseSchema,
             401: unauthorizedResponseSchema,
+            403: errorResponseSchema,
+            404: unavailableRedemptionResponseSchema,
             429: rateLimitedResponseSchema,
             503: serviceUnavailableResponseSchema,
           },
@@ -119,6 +127,9 @@ export class MinistryInvitationRedemptionController
           idempotencyKey: body.idempotencyKey,
           reviewToken: body.reviewToken,
         });
+        if (isRefusedInvitationOutcome(outcome)) {
+          return refuseInvitationOutcome({ reply, request, outcome });
+        }
         return reply.send(outcome);
       },
     );
@@ -131,11 +142,13 @@ export class MinistryInvitationRedemptionController
           operationId: 'declineMinistryInvitation',
           summary: 'Decline a Ministry Invitation',
           description:
-            'Decline a Ministry Invitation as its authenticated recipient, also declining a chained Church Invitation if one is paired with it.',
+            'Decline a Ministry Invitation as its authenticated recipient, also declining a chained Church Invitation if one is paired with it. Somebody the invitation is not for is refused with 403; one that is unknown, expired, revoked or already used is 404.',
           params: ministryInvitationRedemptionParamsSchema,
           response: {
             200: declineOutcomeResponseSchema,
             401: unauthorizedResponseSchema,
+            403: errorResponseSchema,
+            404: unavailableRedemptionResponseSchema,
             429: rateLimitedResponseSchema,
             503: serviceUnavailableResponseSchema,
           },
@@ -159,7 +172,10 @@ export class MinistryInvitationRedemptionController
           userId: redeemer.userId,
           sessionCookie: redeemer.sessionCookie,
         });
-        reply.send(outcome);
+        if (isRefusedInvitationOutcome(outcome)) {
+          return refuseInvitationOutcome({ reply, request, outcome });
+        }
+        return reply.send(outcome);
       },
     );
   }

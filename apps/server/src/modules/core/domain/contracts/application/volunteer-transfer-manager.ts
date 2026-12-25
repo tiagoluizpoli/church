@@ -5,6 +5,7 @@ import type { VolunteerId } from '../../branded-ids/volunteer-id';
 import type { MinistryInvitation } from '../../entities/ministry-invitation';
 import type { ModulesOn } from '../../module-state.types';
 import type { CoreNotificationRequestSchemas } from '../../notification-kinds';
+import type { InvitationUnavailableFailure } from './redemption-manager';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { IMinistryMembershipChange } from '@/modules/core/domain/contracts/application/ministry-membership-change';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -73,10 +74,8 @@ export type ConfirmTransferOutcome =
   | { kind: 'password-mismatch' }
   | { kind: 'name-mismatch' }
   | { kind: 'identity-mismatch' }
-  | {
-      kind: 'terminal-failure';
-      reason: 'INVITATION_UNAVAILABLE' | 'NO_TRANSFER_NEEDED';
-    };
+  | InvitationUnavailableFailure
+  | { kind: 'terminal-failure'; reason: 'NO_TRANSFER_NEEDED' };
 
 /**
  * Volunteer Transfer (spec §8), reachable only from invitation redemption

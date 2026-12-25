@@ -2,6 +2,7 @@ import type {
   ConfirmVolunteerTransfer200,
   GetVolunteerTransferPreview200,
 } from '@/infrastructure/api/churchAPI.schemas';
+import type { InvitationRefusal } from '@/shared/utils/invitation-refusal.types';
 
 export type ReviewablePreview = Extract<
   GetVolunteerTransferPreview200,
@@ -54,5 +55,5 @@ export interface TransferConfirmProps {
 }
 
 export interface DescribeConfirmErrorInput {
-  outcome: ConfirmVolunteerTransfer200 | undefined;
+  outcome: ConfirmVolunteerTransfer200 | InvitationRefusal | undefined;
 }

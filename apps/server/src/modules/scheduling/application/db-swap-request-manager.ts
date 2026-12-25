@@ -144,11 +144,14 @@ export class DbSwapRequestManager implements ISwapRequestManager {
   private async assertOwnAssignment({
     churchId,
     userId,
-    ownerVolunteerId,
+    assignment,
     tx,
   }: AssertOwnAssignmentInput): Promise<VolunteerId> {
+    const { volunteerId: ownerVolunteerId } = assignment;
     // A place a deleted account holds is nobody's own.
-    if (ownerVolunteerId === null) throw new AssignmentAccessDeniedError();
+    if (ownerVolunteerId === null) {
+      return this.refuseOthersAssignment({ churchId, userId, assignment, tx });
+    }
     const decision = await this.authorityManager.decidePermission({
       churchId,
       userId,
@@ -164,7 +167,38 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     // Assignment.
     if (decision.reason === 'MODULE_OFF') throw new ModuleOffError();
     if (decision.reason === 'MODULE_LOCKED') throw new ModuleLockedError();
-    throw new AssignmentAccessDeniedError();
+    return this.refuseOthersAssignment({ churchId, userId, assignment, tx });
+  }
+
+  /**
+   * Who may see the Ministry's Swap requests is told the Assignment is not
+   * theirs; to anyone else it does not exist (ADR-0009).
+   */
+  private async refuseOthersAssignment({
+    churchId,
+    userId,
+    assignment,
+    tx,
+  }: AssertOwnAssignmentInput): Promise<never> {
+    const { id, participationId } = assignment;
+    const notFound = new NotFoundError(`Assignment not found: ${id}`);
+    if (!participationId) throw notFound;
+    const { ministryId } = await this.participationRepo.getById({
+      churchId,
+      participationId,
+      tx,
+    });
+    const decision = await this.authorityManager.decidePermission({
+      churchId,
+      userId,
+      question: {
+        permission: 'scheduling:swap-requests.view',
+        record: { churchId, ministryId },
+      },
+      scope: 'object',
+      tx,
+    });
+    throw decision.allowed ? new AssignmentAccessDeniedError() : notFound;
   }
 
   async raise({
@@ -207,7 +241,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
       const volunteerId = await this.assertOwnAssignment({
         churchId,
         userId,
-        ownerVolunteerId: assignment.volunteerId,
+        assignment,
         tx,
       });
       const published = assignment.status === 'pending';
@@ -917,7 +951,7 @@ export class DbSwapRequestManager implements ISwapRequestManager {
     await this.assertOwnAssignment({
       churchId,
       userId,
-      ownerVolunteerId: assignment.volunteerId,
+      assignment,
     });
     await this.unitOfWork.run(async (tx) => {
       // Its Schedule first, as `raise` takes it: closing writes their User ID,

@@ -107,6 +107,15 @@ export type SelectActiveChurch401 = {
 };
 
 export type SelectActiveChurch403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type SelectActiveChurch404 = {
   error: string;
   message: string;
 };
@@ -4780,6 +4789,58 @@ export type UpdateChurchSettings401 = {
 export type UpdateChurchSettings403 = {
   error: string;
   message: string;
+};
+
+export type UpdateChurchSettings404FieldErrorsItemCode = typeof UpdateChurchSettings404FieldErrorsItemCode[keyof typeof UpdateChurchSettings404FieldErrorsItemCode];
+
+
+export const UpdateChurchSettings404FieldErrorsItemCode = {
+  CHURCH_NAME_LENGTH: 'CHURCH_NAME_LENGTH',
+  CHURCH_WEBSITE_HTTPS_ONLY: 'CHURCH_WEBSITE_HTTPS_ONLY',
+  CHURCH_WEBSITE_INVALID: 'CHURCH_WEBSITE_INVALID',
+  CHURCH_WEBSITE_TOO_LONG: 'CHURCH_WEBSITE_TOO_LONG',
+  ACCENT_COLOR_INVALID: 'ACCENT_COLOR_INVALID',
+  ADDRESS_REQUIRED: 'ADDRESS_REQUIRED',
+  ADDRESS_TOO_LONG: 'ADDRESS_TOO_LONG',
+  ADDRESS_UF_INVALID: 'ADDRESS_UF_INVALID',
+  ADDRESS_CEP_INVALID: 'ADDRESS_CEP_INVALID',
+  ADDRESS_PIN_INVALID: 'ADDRESS_PIN_INVALID',
+  ADDRESS_MAIN_MULTIPLE: 'ADDRESS_MAIN_MULTIPLE',
+  ADDRESS_MAIN_REQUIRED: 'ADDRESS_MAIN_REQUIRED',
+  ADDRESS_REPLACEMENT_REQUIRED: 'ADDRESS_REPLACEMENT_REQUIRED',
+  SOCIAL_LINK_INVALID: 'SOCIAL_LINK_INVALID',
+  SOCIAL_LINK_UNSUPPORTED: 'SOCIAL_LINK_UNSUPPORTED',
+  SOCIAL_LINK_USE_CONTACT: 'SOCIAL_LINK_USE_CONTACT',
+  SOCIAL_LINK_TOO_LONG: 'SOCIAL_LINK_TOO_LONG',
+  LEGAL_NAME_REQUIRED: 'LEGAL_NAME_REQUIRED',
+  LEGAL_NAME_TOO_LONG: 'LEGAL_NAME_TOO_LONG',
+  CNPJ_REQUIRED: 'CNPJ_REQUIRED',
+  CNPJ_INVALID: 'CNPJ_INVALID',
+  CNPJ_TAKEN: 'CNPJ_TAKEN',
+  CHURCH_SLUG_LENGTH: 'CHURCH_SLUG_LENGTH',
+  CHURCH_SLUG_FORMAT: 'CHURCH_SLUG_FORMAT',
+  CHURCH_SLUG_RESERVED: 'CHURCH_SLUG_RESERVED',
+  CHURCH_SLUG_TAKEN: 'CHURCH_SLUG_TAKEN',
+  CONTACT_PHONE_INVALID: 'CONTACT_PHONE_INVALID',
+  CONTACT_EMAIL_INVALID: 'CONTACT_EMAIL_INVALID',
+  CONTACT_DESCRIPTION_TOO_LONG: 'CONTACT_DESCRIPTION_TOO_LONG',
+  CONTACT_GROUP_TOO_LONG: 'CONTACT_GROUP_TOO_LONG',
+  CONTACTS_TOO_MANY: 'CONTACTS_TOO_MANY',
+  ADDRESSES_TOO_MANY: 'ADDRESSES_TOO_MANY',
+  SOCIAL_LINKS_TOO_MANY: 'SOCIAL_LINKS_TOO_MANY',
+  INVALID: 'INVALID',
+} as const;
+
+export type UpdateChurchSettings404FieldErrorsItem = {
+  field: string;
+  code: UpdateChurchSettings404FieldErrorsItemCode;
+  message: string;
+};
+
+export type UpdateChurchSettings404 = {
+  error: string;
+  message: string;
+  fieldErrors?: UpdateChurchSettings404FieldErrorsItem[];
 };
 
 export type UpdateChurchSettings409 = {
@@ -15580,13 +15641,11 @@ export type AcceptMinistryInvitation200 = {
   kind: 'already-accepted';
   churchId: string;
 } | {
-  kind: 'identity-mismatch';
-} | {
   kind: 'retryable-failure';
   reason: 'MINISTRY_ACCEPTANCE_FAILED';
 } | {
   kind: 'terminal-failure';
-  reason: 'INVITATION_UNAVAILABLE' | 'VERIFICATION_FAILED' | 'IDENTITY_FAILED';
+  reason: 'VERIFICATION_FAILED' | 'IDENTITY_FAILED';
 };
 
 export type AcceptMinistryInvitation401Error = typeof AcceptMinistryInvitation401Error[keyof typeof AcceptMinistryInvitation401Error];
@@ -15602,12 +15661,20 @@ export type AcceptMinistryInvitation401 = {
 };
 
 export type AcceptMinistryInvitation403 = {
-  error: 'FORBIDDEN';
-  message: string;
-} | {
   error: string;
   message: string;
-  [key: string]: unknown;
+};
+
+export type AcceptMinistryInvitation404Error = typeof AcceptMinistryInvitation404Error[keyof typeof AcceptMinistryInvitation404Error];
+
+
+export const AcceptMinistryInvitation404Error = {
+  INVITATION_UNAVAILABLE: 'INVITATION_UNAVAILABLE',
+} as const;
+
+export type AcceptMinistryInvitation404 = {
+  error: AcceptMinistryInvitation404Error;
+  message: string;
 };
 
 export type AcceptMinistryInvitation422 = {
@@ -15647,10 +15714,8 @@ export type AcceptMinistryInvitation503 = {
 export type DeclineMinistryInvitation200 = {
   kind: 'declined';
 } | {
-  kind: 'identity-mismatch';
-} | {
   kind: 'terminal-failure';
-  reason: 'INVITATION_UNAVAILABLE' | 'VERIFICATION_FAILED' | 'IDENTITY_FAILED';
+  reason: 'VERIFICATION_FAILED' | 'IDENTITY_FAILED';
 };
 
 export type DeclineMinistryInvitation401Error = typeof DeclineMinistryInvitation401Error[keyof typeof DeclineMinistryInvitation401Error];
@@ -15666,12 +15731,20 @@ export type DeclineMinistryInvitation401 = {
 };
 
 export type DeclineMinistryInvitation403 = {
-  error: 'FORBIDDEN';
-  message: string;
-} | {
   error: string;
   message: string;
-  [key: string]: unknown;
+};
+
+export type DeclineMinistryInvitation404Error = typeof DeclineMinistryInvitation404Error[keyof typeof DeclineMinistryInvitation404Error];
+
+
+export const DeclineMinistryInvitation404Error = {
+  INVITATION_UNAVAILABLE: 'INVITATION_UNAVAILABLE',
+} as const;
+
+export type DeclineMinistryInvitation404 = {
+  error: DeclineMinistryInvitation404Error;
+  message: string;
 };
 
 export type DeclineMinistryInvitation422 = {
@@ -15785,10 +15858,8 @@ export type ConfirmVolunteerTransfer200 = {
 } | {
   kind: 'name-mismatch';
 } | {
-  kind: 'identity-mismatch';
-} | {
   kind: 'terminal-failure';
-  reason: 'INVITATION_UNAVAILABLE' | 'NO_TRANSFER_NEEDED';
+  reason: 'NO_TRANSFER_NEEDED';
 };
 
 export type ConfirmVolunteerTransfer401Error = typeof ConfirmVolunteerTransfer401Error[keyof typeof ConfirmVolunteerTransfer401Error];
@@ -15804,12 +15875,20 @@ export type ConfirmVolunteerTransfer401 = {
 };
 
 export type ConfirmVolunteerTransfer403 = {
-  error: 'FORBIDDEN';
-  message: string;
-} | {
   error: string;
   message: string;
-  [key: string]: unknown;
+};
+
+export type ConfirmVolunteerTransfer404Error = typeof ConfirmVolunteerTransfer404Error[keyof typeof ConfirmVolunteerTransfer404Error];
+
+
+export const ConfirmVolunteerTransfer404Error = {
+  INVITATION_UNAVAILABLE: 'INVITATION_UNAVAILABLE',
+} as const;
+
+export type ConfirmVolunteerTransfer404 = {
+  error: ConfirmVolunteerTransfer404Error;
+  message: string;
 };
 
 export type ConfirmVolunteerTransfer422 = {

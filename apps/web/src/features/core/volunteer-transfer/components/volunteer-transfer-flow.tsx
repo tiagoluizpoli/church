@@ -21,6 +21,7 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { randomId } from '@/shared/utils/id';
+import { invitationRefusalOf } from '@/shared/utils/invitation-refusal';
 import { isModuleOff } from '@/shared/utils/module-state';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { redemptionApi } from '@/utils/api-instances';
@@ -269,11 +270,13 @@ function TransferConfirm({
 
   const confirmMutation = useMutation({
     mutationFn: () =>
-      redemptionApi.confirmVolunteerTransfer(invitationId, {
-        destinationChurchName: typedName,
-        password,
-        idempotencyKey,
-      }),
+      redemptionApi
+        .confirmVolunteerTransfer(invitationId, {
+          destinationChurchName: typedName,
+          password,
+          idempotencyKey,
+        })
+        .catch((error: unknown) => invitationRefusalOf({ error })),
     onSuccess: async (outcome) => {
       if (
         outcome.kind === 'transferred' ||

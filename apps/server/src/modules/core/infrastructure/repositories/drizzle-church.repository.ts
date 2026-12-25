@@ -696,6 +696,7 @@ export class DrizzleChurchRepository implements ChurchRepository {
         refusals.push({
           field: `addressReplacements.${index}.replacementAddressId`,
           code: 'INVALID',
+          missing: !stored.some(({ id }) => id === replacementAddressId),
         });
       }
     });

@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authClient } from '@/lib/auth-client';
 import {
@@ -41,6 +42,25 @@ vi.mock('@/components/theme-provider', () => ({
 vi.mock('@/components/ui/sonner', () => ({
   Toaster: () => null,
 }));
+
+interface ChurchChoice {
+  churchId: string;
+}
+
+interface ChurchOptionInput extends ChurchChoice {
+  name: string;
+}
+
+function church({ churchId, name }: ChurchOptionInput) {
+  return {
+    churchId,
+    name,
+    timezone: 'UTC',
+    accessLevel: 'member',
+    availableAreas: ['dashboard'],
+    lastOpenedAt: null,
+  };
+}
 
 function renderSelectChurch(initialPath = '/app/select-church') {
   return renderRoute({ initialPath });
@@ -278,6 +298,60 @@ describe('select-church route (church lobby)', () => {
     ).toBeInTheDocument();
     // A first selection that fails leaves selection incomplete: still on the selector.
     expect(router.state.location.pathname).toBe('/app/select-church');
+  });
+
+  describe('when the Membership in the chosen Church has just ended (#1976)', () => {
+    const CHOSEN = church({ churchId: 'church-a', name: 'Igreja Central' });
+    const LEFT = church({ churchId: 'church-b', name: 'Comunidade' });
+    const ALSO_LEFT = church({ churchId: 'church-c', name: 'Igreja Viva' });
+
+    beforeEach(() => {
+      selectActiveChurch.mockImplementation(
+        async ({ churchId }: ChurchChoice) => {
+          if (churchId !== CHOSEN.churchId) {
+            return resolvedActiveChurchStatus({ churchId });
+          }
+          throw new AxiosError('refused', '404', undefined, undefined, {
+            status: 404,
+            data: { error: 'NOT_FOUND', message: 'Não encontramos.' },
+          } as AxiosResponse);
+        },
+      );
+    });
+
+    async function choose(left: ReturnType<typeof church>[]) {
+      listActiveChurchOptions
+        .mockResolvedValueOnce({ churches: [CHOSEN, ...left] })
+        .mockResolvedValue({ churches: left });
+      renderSelectChurch();
+      await userEvent.click(await findOpenButton(CHOSEN.name));
+    }
+
+    it('opens the one Church left', async () => {
+      await choose([LEFT]);
+
+      await waitFor(() =>
+        expect(reloadInto).toHaveBeenCalledWith({ destination: '/app' }),
+      );
+      expect(selectActiveChurch).toHaveBeenLastCalledWith({
+        churchId: LEFT.churchId,
+      });
+    });
+
+    it.each([
+      ['several Churches are', [LEFT, ALSO_LEFT]],
+      ['no Church is', []],
+    ])('says the switch failed when %s left', async (_, left) => {
+      await choose(left);
+
+      expect(
+        await screen.findByText(m.select_church_switch_error()),
+      ).toBeInTheDocument();
+      expect(selectActiveChurch).toHaveBeenCalledExactlyOnceWith({
+        churchId: CHOSEN.churchId,
+      });
+      expect(reloadInto).not.toHaveBeenCalled();
+    });
   });
 
   it('keeps the current Active Church and stays on the selector when saving a switch fails', async () => {

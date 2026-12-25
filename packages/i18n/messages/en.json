@@ -3321,6 +3321,7 @@
   "account_delete_stays_sent": "Emails already sent and files already downloaded are out of our reach.",
   "account_delete_stays_backups": "Backups keep a copy until they expire. If one is ever restored, your account is deleted again.",
   "account_delete_stays_billing_details": "If the church's bills are in your name, your details stay in its billing details. Ask the church to change them first.",
+  "account_delete_stays_invoices": "Notas fiscais already issued aren't changed.",
   "account_delete_stays_return": "You can come back later with a new invitation, as a new account.",
   "account_delete_confirm_description": "To confirm, type your password and the word {word}. We send you an email once it's done.",
   "account_delete_password_label": "Your password",

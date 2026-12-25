@@ -1,32 +1,17 @@
 import { m } from '@church/i18n/messages';
-import type { Instant } from '@lunalabs/time';
-import type { ReactNode } from 'react';
 import { EventBlockPublicFields } from './event-block-public-fields';
+import type { EventBlockErrors } from './event-editor.utils';
 import type {
-  EventBlockErrors,
-  EventEditorBlock,
-  EventSaveRefusal,
-} from './event-editor.utils';
-import type { EventEditorFields } from './use-event-form';
+  EventBlockRowProps,
+  EventEditorFormProps,
+  EventInstantFieldProps,
+  FieldErrorProps,
+  RowErrorsInput,
+} from './event-editor-form.types';
 import { InstantField } from '@/components/instant-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-
-export interface EventEditorFormProps extends EventEditorFields {
-  pending: boolean;
-  onSave: () => void;
-  /** Rendered beside Save (e.g. Cancel). */
-  actions?: ReactNode;
-}
-
-/** What a create or edit hook hands the editor. */
-export type EventEditorState = Omit<EventEditorFormProps, 'actions'>;
-
-interface FieldErrorProps {
-  id: string;
-  message: string | undefined;
-}
 
 function FieldError({ id, message }: FieldErrorProps) {
   return message ? (
@@ -34,15 +19,6 @@ function FieldError({ id, message }: FieldErrorProps) {
       {message}
     </p>
   ) : null;
-}
-
-interface EventInstantFieldProps {
-  id: string;
-  label: string;
-  value: Instant;
-  timeZone: string;
-  error: string | undefined;
-  onChange: (value: Instant) => void;
 }
 
 function EventInstantField({
@@ -73,12 +49,6 @@ function EventInstantField({
   );
 }
 
-interface RowErrorsInput {
-  index: number;
-  clientErrors: EventBlockErrors | undefined;
-  refusal: EventSaveRefusal | null;
-}
-
 /** The client rule wins; otherwise a server refusal naming this row. */
 function rowErrors({
   index,
@@ -95,16 +65,6 @@ function rowErrors({
       clientErrors?.time ??
       (refused && target.part === 'time' ? refusal?.message : undefined),
   };
-}
-
-interface EventBlockRowProps {
-  block: EventEditorBlock;
-  index: number;
-  totalBlocks: number;
-  errors: EventBlockErrors;
-  timeZone: string;
-  onBlockChange: EventEditorFields['onBlockChange'];
-  onRemoveBlock: EventEditorFields['onRemoveBlock'];
 }
 
 function EventBlockRow({

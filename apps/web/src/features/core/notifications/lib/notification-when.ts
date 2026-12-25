@@ -7,11 +7,8 @@ import {
   now,
   today,
 } from '@lunalabs/time';
-import {
-  type ChurchInstantInput,
-  dayOf,
-  formatTimeOf,
-} from '@/shared/utils/church-time';
+import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
+import type { ChurchInstantInput } from '@/shared/utils/church-time.types';
 
 interface NotificationDayHeadingInput {
   day: CalendarDay;

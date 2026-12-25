@@ -1,18 +1,14 @@
 import { m } from '@church/i18n/messages';
 import { ChevronRight, Lock } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { AvailabilityDay } from './availability-day';
+import type {
+  AvailabilityDayListProps,
+  CheckDay,
+  DayFoldProps,
+  DayGridProps,
+} from './availability-day-list.types';
 import { SECONDARY_TONE } from './style';
-import type { AvailabilityAnswer } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
-import type { GetAvailabilityCheck200DaysItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
-
-type CheckDay = GetAvailabilityCheck200DaysItem;
-
-export interface AvailabilityDayListProps {
-  answer: AvailabilityAnswer;
-  idPrefix: string;
-}
 
 /** Days still to answer first; past and already-published days fold away around them. */
 export function AvailabilityDayList({
@@ -68,12 +64,6 @@ export function AvailabilityDayList({
   );
 }
 
-interface DayGridProps {
-  entries: CheckDay[];
-  answer: AvailabilityAnswer;
-  idPrefix: string;
-}
-
 /** Desktop days fill row by row, so the month reads left to right, then down. */
 function DayGrid({ entries, answer, idPrefix }: DayGridProps) {
   return (
@@ -88,11 +78,6 @@ function DayGrid({ entries, answer, idPrefix }: DayGridProps) {
       ))}
     </div>
   );
-}
-
-interface DayFoldProps {
-  summary: string;
-  children: ReactNode;
 }
 
 function DayFold({ summary, children }: DayFoldProps) {

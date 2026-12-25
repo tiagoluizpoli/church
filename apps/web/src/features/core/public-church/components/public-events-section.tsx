@@ -2,19 +2,17 @@ import { m } from '@church/i18n/messages';
 import { formatInstant, parseInstant } from '@lunalabs/time';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
+import type {
+  BlockRowProps,
+  BlockTimeProps,
+  PublicEventsSectionProps,
+} from './public-events-section.types';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import type {
-  ListPublicChurchEvents200,
-  ListPublicChurchEvents200ItemsItemBlocksItem as PublicBlock,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { ListPublicChurchEvents200 } from '@/infrastructure/api/churchAPI.schemas';
 import { publicChurchProfileApi } from '@/utils/api-instances';
 
 const MOVED_ONCE_STEPS = 2;
-
-interface PublicEventsSectionProps {
-  slug: string;
-}
 
 /** Upcoming Public Events, paged by the server; hidden when there are none. */
 export function PublicEventsSection({ slug }: PublicEventsSectionProps) {
@@ -81,11 +79,6 @@ export function PublicEventsSection({ slug }: PublicEventsSectionProps) {
   );
 }
 
-interface BlockRowProps {
-  block: PublicBlock;
-  timeZone: string;
-}
-
 function BlockRow({ block, timeZone }: BlockRowProps) {
   const { label, start, place, cancelled, movePath } = block;
   return (
@@ -103,13 +96,6 @@ function BlockRow({ block, timeZone }: BlockRowProps) {
       ) : null}
     </div>
   );
-}
-
-interface BlockTimeProps {
-  start: string;
-  movePath: PublicBlock['movePath'];
-  timeZone: string;
-  cancelled: boolean;
 }
 
 function BlockTime({ start, movePath, timeZone, cancelled }: BlockTimeProps) {

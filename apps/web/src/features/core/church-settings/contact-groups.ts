@@ -1,13 +1,12 @@
+import type {
+  FormInput,
+  GroupedRow,
+  GroupNameInput,
+  MembersOfInput,
+  MoveInput,
+  RenameInput,
+} from './contact-groups.types';
 import type { ChurchSettingsForm } from '@/features/core/church-settings/church-settings-form.types';
-
-type GroupedForm = Pick<
-  ChurchSettingsForm,
-  'contacts' | 'socialLinks' | 'contactGroups'
->;
-
-interface GroupNameInput {
-  name: string;
-}
 
 /** A name as the server keeps it: trimmed, inner spaces collapsed. */
 function clean({ name }: GroupNameInput): string {
@@ -17,10 +16,6 @@ function clean({ name }: GroupNameInput): string {
 /** Two spellings differing only in case are one group, as on the server. */
 function keyOf({ name }: GroupNameInput): string {
   return clean({ name }).toLocaleLowerCase('pt-BR');
-}
-
-interface FormInput {
-  form: GroupedForm;
 }
 
 /** The groups in use, in display order: the saved order first, then new ones in first-use order. Ungrouped ("Da igreja") is not listed. */
@@ -39,11 +34,6 @@ export function groupOrder({ form }: FormInput): string[] {
     if (name && used.has(key) && !ordered.has(key)) ordered.set(key, name);
   }
   return [...ordered.values()];
-}
-
-interface RenameInput extends FormInput {
-  from: string;
-  to: string;
 }
 
 /** Renames a group on every member (an empty name is refused, a name already in use merges). */
@@ -72,11 +62,6 @@ export function renameGroup({
   };
 }
 
-interface MoveInput extends FormInput {
-  name: string;
-  by: -1 | 1;
-}
-
 /** The whole group order with one group moved a step. */
 export function moveGroup({ form, name, by }: MoveInput): string[] {
   const order = groupOrder({ form });
@@ -89,17 +74,6 @@ export function moveGroup({ form, name, by }: MoveInput): string[] {
   const [moved] = next.splice(index, 1);
   next.splice(target, 0, moved as string);
   return next;
-}
-
-/** A contact or Social Link row, by the group it names. */
-interface GroupedRow {
-  group: string;
-}
-
-interface MembersOfInput<T> {
-  rows: T[];
-  /** `null` is the ungrouped block. */
-  name: string | null;
 }
 
 /** One block of the preview: a group's rows, in the form's order. */

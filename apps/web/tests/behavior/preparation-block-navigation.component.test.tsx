@@ -14,7 +14,7 @@ import {
   ROLES,
   SCHEDULE,
   SECTORS,
-} from './preparation-block.fixtures';
+} from '@/tests/features/scheduling/components/prepare/preparation-block.fixtures';
 import { activeChurchApiMock } from '@/tests/setup/active-church';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import { renderRoute } from '@/tests/setup/render-route';

@@ -9,12 +9,11 @@ import {
   parseInstant,
   today,
 } from '@lunalabs/time';
+import type {
+  AssignmentDayLabelInput,
+  StartsInInput,
+} from './assignment-day-label.types';
 import { dayOf } from '@/shared/utils/church-time';
-
-interface AssignmentDayLabelInput {
-  startTime: string;
-  timeZone: string;
-}
 
 /** `Sun 12 Oct`, the day in the Church Timezone (ADR-0003), never the viewer's. */
 export function assignmentDayLabel({
@@ -37,11 +36,6 @@ export function relativeDayName({
   if (day === addCalendarDays({ day: churchToday, days: 1 }))
     return m.my_schedule_tomorrow();
   return null;
-}
-
-interface StartsInInput {
-  startTime: string;
-  timeZone: string;
 }
 
 /** `em 40 minutos` / `em 16 horas` under two days, then `em 3 dias` by Church day; null once started. */

@@ -1,8 +1,6 @@
 import { m } from '@church/i18n/messages';
-import {
-  type TimeBlockPlace,
-  TimeBlockPlacePicker,
-} from './time-block-place-picker';
+import { TimeBlockPlacePicker } from './time-block-place-picker';
+import type { TimeBlockPlace } from './time-block-place-picker.types';
 import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';

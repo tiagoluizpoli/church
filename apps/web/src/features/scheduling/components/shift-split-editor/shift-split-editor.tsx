@@ -5,14 +5,16 @@ import {
   changeShiftSplitMode,
   formatTimeRange,
   MAX_EQUAL_SHIFTS,
-  type ManualSpanDraft,
   newSpanDraft,
-  type ShiftSplitBlockBounds,
   type ShiftSplitDraft,
-  type ShiftSplitMode,
-  type ShiftSplitProblems,
   type SpanProblem,
 } from './shift-split.utils';
+import type {
+  ModeOption,
+  ShiftSplitEditorProps,
+  SpanProblemTextInput,
+  UpdateSpanInput,
+} from './shift-split-editor.types';
 import { TimeOfDayField } from '@/components/time-of-day-field';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -20,34 +22,11 @@ import { Label } from '@/components/ui/label';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { describeSpan } from '@/shared/utils/span-description';
 
-export interface ShiftSplitEditorProps {
-  draft: ShiftSplitDraft;
-  /** The Time block's recurring bounds; a caller with Instants adapts them. */
-  block: ShiftSplitBlockBounds;
-  problems: ShiftSplitProblems;
-  onChange: (draft: ShiftSplitDraft) => void;
-  disabled?: boolean;
-}
-
-interface UpdateSpanInput {
-  key: string;
-  patch: Partial<ManualSpanDraft>;
-}
-
-interface ModeOption {
-  mode: ShiftSplitMode;
-  label: () => string;
-}
-
 const MODES: ModeOption[] = [
   { mode: 'whole', label: () => m.shift_split_mode_whole() },
   { mode: 'equal', label: () => m.shift_split_mode_equal() },
   { mode: 'manual', label: () => m.shift_split_mode_manual() },
 ];
-
-interface SpanProblemTextInput {
-  range: string;
-}
 
 const SPAN_PROBLEMS: Record<
   SpanProblem,

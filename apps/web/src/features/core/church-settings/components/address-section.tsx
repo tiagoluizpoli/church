@@ -55,20 +55,22 @@ import {
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import {
-  type CepAddress,
   lookupCep,
   normalizeCep,
 } from '@/features/core/church-settings/cep-client';
+import type { CepAddress } from '@/features/core/church-settings/cep-client.types';
 import type { AddressDraft } from '@/features/core/church-settings/church-settings-form.types';
 import {
   createPlaceSearch,
   isMapsEnabled,
-  type LatLng,
   mountPinMap,
-  type PickedPlace,
-  type PinMap,
-  type PlaceSuggestion,
 } from '@/features/core/church-settings/google-maps';
+import type {
+  LatLng,
+  PickedPlace,
+  PinMap,
+  PlaceSuggestion,
+} from '@/features/core/church-settings/google-maps.types';
 import { addressSummary } from '@/shared/church-settings/church-settings-format';
 import { useControlSizes } from '@/shared/hooks/use-control-sizes';
 import { useTimezone } from '@/shared/hooks/use-timezone';

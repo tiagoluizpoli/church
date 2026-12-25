@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useState } from 'react';
+import type { TimeBlockPlacePickerProps } from './time-block-place-picker.types';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
@@ -11,22 +12,6 @@ import {
 } from '@/components/ui/select';
 import { addressSummary } from '@/shared/church-settings/church-settings-format';
 import { useChurchSettings } from '@/shared/church-settings/church-settings-read';
-
-/** A time block's place: a Church Address, free text, or nothing (both empty). */
-export interface TimeBlockPlace {
-  place: string;
-  placeAddressId: string | null;
-}
-
-export interface TimeBlockPlacePickerProps extends TimeBlockPlace {
-  id: string;
-  /** `template-time-block` or `event-block`: prefixes the test ids. */
-  testIdPrefix: string;
-  label: string;
-  placeholder: string;
-  disabled?: boolean;
-  onChange: (value: TimeBlockPlace) => void;
-}
 
 const NONE = 'none';
 const TYPED_PLACE = 'typed';

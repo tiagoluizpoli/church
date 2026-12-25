@@ -1,18 +1,12 @@
 import { m } from '@church/i18n/messages';
-import type { GetPublicChurchProfile200AddressesItem } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  MapSrcInput,
+  PublicAddressesSectionProps,
+} from './public-addresses-section.types';
 import { AddressActions } from '@/shared/components/address-actions';
 import { formatAddress } from '@/shared/utils/directions';
 
-type PublicAddress = GetPublicChurchProfile200AddressesItem;
-
 const MAPS_EMBED_URL = 'https://www.google.com/maps/embed/v1/place';
-
-interface PublicAddressesSectionProps {
-  /** The public addresses, Main first. */
-  addresses: PublicAddress[];
-  /** Without a key there is no map; the addresses and links still show. */
-  mapsEmbedKey: string | undefined;
-}
 
 /** The Main Address map and every public address with *Como chegar*; hidden when none is public. */
 export function PublicAddressesSection({
@@ -51,11 +45,6 @@ export function PublicAddressesSection({
       </ul>
     </section>
   );
-}
-
-interface MapSrcInput {
-  address: PublicAddress;
-  key: string;
 }
 
 function mapSrc({ address, key }: MapSrcInput): string {

@@ -1,5 +1,8 @@
 import { m } from '@church/i18n/messages';
-import type { EventEditorCycleRange } from './event-editor.utils';
+import type {
+  EventCreateFormProps,
+  EventCreatePageProps,
+} from './event-create-page.types';
 import { EventEditorForm } from './event-editor-form';
 import {
   BackToCycle,
@@ -8,10 +11,6 @@ import {
 } from './event-editor-page';
 import { useCreateEvent } from './use-create-event';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-
-export interface EventCreatePageProps {
-  cycleId: string;
-}
 
 /** Reads its own Cycle by route id, so a direct visit or refresh works. */
 export function EventCreatePage({ cycleId }: EventCreatePageProps) {
@@ -39,11 +38,6 @@ export function EventCreatePage({ cycleId }: EventCreatePageProps) {
       }
     </EventEditorPage>
   );
-}
-
-interface EventCreateFormProps {
-  cycleId: string;
-  cycle: EventEditorCycleRange;
 }
 
 function EventCreateForm({ cycleId, cycle }: EventCreateFormProps) {

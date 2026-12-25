@@ -10,8 +10,8 @@ import { z } from 'zod';
 import {
   answerableShifts,
   createInitialUnavailableShiftDraft,
-  type UnavailableShiftDraft,
 } from '../lib/unavailable-shifts';
+import type { UnavailableShiftDraft } from '../lib/unavailable-shifts.types';
 import type {
   DraftSnapshot,
   InitialDraft,

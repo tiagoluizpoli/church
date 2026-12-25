@@ -1,12 +1,12 @@
 import { parseCalendarDay, parseTimeOfDay, toInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import {
-  type CheckShift,
   createInitialUnavailableShiftDraft,
   getShiftDate,
   toggleShiftUnavailable,
   toggleWholeDayUnavailable,
 } from '@/features/scheduling/volunteers/lib/unavailable-shifts';
+import type { CheckShift } from '@/features/scheduling/volunteers/lib/unavailable-shifts.types';
 
 const SAO_PAULO = 'America/Sao_Paulo'; // west of UTC
 const KOLKATA = 'Asia/Kolkata'; // east of UTC

@@ -21,8 +21,6 @@ import {
 } from '../../../utils/builder/cycle-builder-assignment-index.utils';
 import {
   churchDayOf,
-  type DateMode,
-  type DateSpanMode,
   dateLabel,
   deriveEventDates,
   enumerateDates,
@@ -32,6 +30,10 @@ import {
   timeLabel,
   weekdayForDayKey,
 } from '../../../utils/builder/cycle-builder-date.utils';
+import type {
+  DateMode,
+  DateSpanMode,
+} from '../../../utils/builder/cycle-builder-date.utils.types';
 import {
   draggedAssignment,
   draggedVolunteerId,

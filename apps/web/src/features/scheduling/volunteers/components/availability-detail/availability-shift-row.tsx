@@ -4,7 +4,7 @@ import { SECONDARY_TONE } from './style';
 import { Badge } from '@/components/ui/badge';
 import { Switch } from '@/components/ui/switch';
 import { formatShiftTimes } from '@/features/scheduling/volunteers/lib/availability-format';
-import type { CheckShift } from '@/features/scheduling/volunteers/lib/unavailable-shifts';
+import type { CheckShift } from '@/features/scheduling/volunteers/lib/unavailable-shifts.types';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';

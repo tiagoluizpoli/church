@@ -3,9 +3,9 @@ import { describe, expect, it } from 'vitest';
 import {
   allowsAdding,
   allowsChanges,
-  type ShiftVerdict,
   shiftVerdict,
 } from '@/features/scheduling/utils/shift-verdict';
+import type { ShiftVerdict } from '@/features/scheduling/utils/shift-verdict.types';
 
 const currentInstant = parseInstant({ value: '2026-08-01T12:00:00.000Z' });
 const future = '2026-08-01T12:00:00.001Z';

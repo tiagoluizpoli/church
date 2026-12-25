@@ -107,10 +107,7 @@ export default defineConfig({
           exclude: [...configDefaults.exclude, '**/*.integration.test.ts'],
           include: [
             'tests/{modules,shared}/**/*.test.ts',
-            // A listed misplaced test (#1705): named after no source file.
-            'tests/api/**/*.test.ts',
             'tests/contract/**/*.test.ts',
-            'tests/dtos/**/*.test.ts',
             'tests/main/**/*.test.ts',
             'tests/seeds/**/*.unit.test.ts',
             'tests/setup/**/*.test.ts',

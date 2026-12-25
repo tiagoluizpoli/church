@@ -10,10 +10,16 @@ import {
   redemptionMapper,
   transferPreviewResponseSchema,
   unauthorizedResponseSchema,
+  unavailableRedemptionResponseSchema,
 } from '../dtos/redemption.dto';
+import {
+  isRefusedInvitationOutcome,
+  refuseInvitationOutcome,
+} from '../utils/refuse-invitation-outcome';
 import type { VolunteerTransferControllerDependencies } from './volunteer-transfer-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { errorResponseSchema } from '@/shared/api/dtos/error-response.dto';
 import { serviceUnavailableResponseSchema } from '@/shared/api/dtos/service-unavailable.dto';
 import { assertNotRateLimited } from '@/shared/api/utils/rate-limit';
 
@@ -82,12 +88,14 @@ export class VolunteerTransferController implements FastifyController {
           operationId: 'confirmVolunteerTransfer',
           summary: 'Confirm a Volunteer Transfer',
           description:
-            "Confirm the Volunteer Transfer, retiring the User's Volunteer profile in the source Church and creating a fresh one in the destination Church.",
+            "Confirm the Volunteer Transfer, retiring the User's Volunteer profile in the source Church and creating a fresh one in the destination Church. Somebody the invitation is not for is refused with 403; one that is unknown, expired, revoked or already used is 404.",
           params: ministryInvitationRedemptionParamsSchema,
           body: confirmTransferBodySchema,
           response: {
             200: confirmTransferOutcomeResponseSchema,
             401: unauthorizedResponseSchema,
+            403: errorResponseSchema,
+            404: unavailableRedemptionResponseSchema,
             429: rateLimitedResponseSchema,
             503: serviceUnavailableResponseSchema,
           },
@@ -113,6 +121,9 @@ export class VolunteerTransferController implements FastifyController {
           password: body.password,
           idempotencyKey: body.idempotencyKey,
         });
+        if (isRefusedInvitationOutcome(outcome)) {
+          return refuseInvitationOutcome({ reply, request, outcome });
+        }
         return reply.send(outcome);
       },
     );

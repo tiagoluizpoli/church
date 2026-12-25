@@ -22,7 +22,9 @@ import {
   buildOperatorBilling,
   buildOperatorBillingStatus,
   buildOperatorCourtesy,
+  buildOperatorInvoices,
 } from './operator-billing';
+import { operatorInvoices } from './operator-invoices';
 import { operatorWaive } from './operator-waive';
 import {
   type ProvisionChurchResult,
@@ -31,10 +33,13 @@ import {
 import { registerPaymentWebhook } from './register-payment-webhook';
 import { retentionStatus } from './retention-status';
 import { setPrice } from './set-price';
+import { SIMULATED_INVOICE_EVENTS, simulateInvoice } from './simulate-invoice';
 import { SIMULATED_PAYMENT_EVENTS, simulatePayment } from './simulate-payment';
 import {
   buildAsaasClient,
+  buildFakeInvoiceProvider,
   buildFakePaymentProvider,
+  buildInvoiceProvider,
   selectBillingProvider,
 } from '@/main/di/billing-provider';
 import type { BillingProviderSetting } from '@/main/di/billing-provider.types';
@@ -44,7 +49,9 @@ import type { IBillingAnnouncements } from '@/modules/billing/domain/contracts/a
 import type { IBillingCourtesy } from '@/modules/billing/domain/contracts/application/billing-courtesy';
 import type { IBillingStatusReader } from '@/modules/billing/domain/contracts/application/billing-status-reader';
 import type { IPaymentHintRecorder } from '@/modules/billing/domain/contracts/application/payment-hint-recorder';
+import type { FakeInvoiceProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-invoice-provider';
 import type { FakePaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
+import type { PaymentProviderName } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/repositories/drizzle-payment-hint.repository';
 import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
@@ -68,11 +75,14 @@ const USAGE = [
   '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant> --reason <why>',
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant> --reason <why>',
   `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}> [--paid-on <yyyy-MM-dd> with confirm] [--on <yyyy-MM-dd> with refund]`,
+  `  operator simulate-invoice --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_INVOICE_EVENTS.join('|')}>`,
   '  operator register-payment-webhook --environment <env> --base-url <https server address> --alert-email <email>',
   '  operator retention-status --environment <env>',
   '  operator grant-courtesy --environment <env> --church <slug> [--until <YYYY-MM-DD>] --reason <why> [--confirm]',
   '  operator end-courtesy --environment <env> --church <slug> [--on <YYYY-MM-DD>] --reason <why> [--confirm]',
   '  operator waive --environment <env> --church <slug> --month <yyyy-MM> --reason <why> [--confirm]',
+  '  operator issue-invoice --environment <env> (--church <slug> --month <yyyy-MM> | --bill <Bill ID> | --all-refused) --reason <why> [--confirm]',
+  '  operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> | --bill <Bill ID>) --reason <why> [--confirm]',
   '  operator billing-status --environment <env>',
   '  operator delete-account --environment <env> (--email <email> | --user-id <id>) [--confirm <User ID>] [--delete-churches <id>[,<id>]]',
   '',
@@ -92,10 +102,12 @@ export interface RunOperatorCommandInput {
   courtesy?: IBillingCourtesy;
   /** `billing-status`'s read; built on `db` when left out. */
   billingStatus?: IBillingStatusReader;
-  /** The BILLING_PROVIDER this process runs with; simulate-payment needs the fake. Unset is not the fake. */
+  /** The BILLING_PROVIDER this process runs with; the simulate commands need the fake. Unset is not the fake. */
   paymentProvider?: OperatorPaymentProvider;
   /** Set only when BILLING_PROVIDER=asaas; unset refuses register-payment-webhook. */
   asaas?: OperatorAsaas;
+  /** The configured invoice provider's name; null or unset: this environment has none. */
+  invoiceProvider?: PaymentProviderName | null;
   /** Built only for `waive`, with the configured provider. */
   waiver?: IBillWaiver;
   /** delete-account: the server's own Account deletion. Absent, that command refuses. */
@@ -113,6 +125,7 @@ export interface OperatorPaymentProviderWithoutFake {
 export interface OperatorPaymentProviderFake {
   provider: 'fake';
   fake: FakePaymentProvider;
+  fakeInvoices: FakeInvoiceProvider;
   /** Stores the fake event's hint, as the webhook route would. */
   recorder: IPaymentHintRecorder;
 }
@@ -213,9 +226,10 @@ export async function runOperatorCommand({
   connected,
   billing,
   courtesy = buildOperatorCourtesy({ db }),
-  billingStatus = buildOperatorBillingStatus({ db }),
   paymentProvider,
   asaas,
+  invoiceProvider = null,
+  billingStatus = buildOperatorBillingStatus({ db, invoiceProvider }),
   waiver,
   accountDeletion,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
@@ -322,6 +336,30 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'simulate-invoice') {
+    const [requested, church, month, event] = requireFlags({
+      flags,
+      names: ['environment', 'church', 'month', 'event'],
+    }) as [string, string, string, string];
+    assertTarget({ requested, connected });
+    if (paymentProvider?.provider !== 'fake') {
+      throw new Error(
+        `simulate-invoice runs only with BILLING_PROVIDER=fake, not ${paymentProvider?.provider ?? 'unset'}.`,
+      );
+    }
+    const { invoiceId, state } = await simulateInvoice({
+      db,
+      fakeInvoices: paymentProvider.fakeInvoices,
+      church,
+      month,
+      event,
+    });
+    console.log(
+      `Simulated ${event} on invoice ${invoiceId}: ${state} at the fake provider.`,
+    );
+    return undefined;
+  }
+
   if (command === 'register-payment-webhook') {
     const [requested, baseUrl, alertEmail] = requireFlags({
       flags,
@@ -414,6 +452,42 @@ export async function runOperatorCommand({
       waiver,
       churchSlug,
       month,
+      operatorId: operator.id,
+      reason,
+      confirm: rest.includes('--confirm'),
+    });
+    return undefined;
+  }
+
+  if (command === 'issue-invoice' || command === 'cancel-invoice') {
+    const issues = command === 'issue-invoice';
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'church', 'month', 'bill', 'reason'],
+      switches: issues ? ['confirm', 'all-refused'] : ['confirm'],
+    });
+    const [requested] = requireFlags({ flags, names: ['environment'] }) as [
+      string,
+    ];
+    const allRefused = rest.includes('--all-refused');
+    const byChurch = flags.has('church') || flags.has('month');
+    const named = [byChurch, flags.has('bill'), allRefused];
+    if (named.filter(Boolean).length !== 1) {
+      const ways = issues
+        ? '--church with --month, --bill, or --all-refused'
+        : '--church with --month, or --bill';
+      throw new Error(`Name one: ${ways}.\n${USAGE}`);
+    }
+    if (byChurch) requireFlags({ flags, names: ['church', 'month'] });
+    const reason = reasonOf({ flags });
+    assertTarget({ requested, connected });
+    const operator = await ensurePlatformOperatorExisting({ db });
+    await operatorInvoices({
+      invoices: buildOperatorInvoices({ db, invoiceProvider }),
+      command,
+      church: flags.get('church'),
+      month: flags.get('month'),
+      bill: flags.get('bill'),
       operatorId: operator.id,
       reason,
       confirm: rest.includes('--confirm'),
@@ -525,10 +599,9 @@ if (import.meta.main) {
       objectStorage,
     }),
   });
-  // Only simulate-payment needs it: the other commands run whatever it is set to.
-  let paymentProvider: OperatorPaymentProvider | undefined;
-  if (argv[0] === 'simulate-payment') {
-    const { provider } = selectBillingProvider({
+  // Called only by the commands that need it, since a bad setting throws.
+  const billingChoice = () =>
+    selectBillingProvider({
       setting: env.BILLING_PROVIDER,
       environment: env.CHURCH_ENVIRONMENT,
       asaas: {
@@ -536,27 +609,25 @@ if (import.meta.main) {
         webhookToken: env.ASAAS_WEBHOOK_TOKEN,
       },
     });
+  // Only the simulate commands need it: the other commands run whatever it is set to.
+  let paymentProvider: OperatorPaymentProvider | undefined;
+  if (argv[0] === 'simulate-payment' || argv[0] === 'simulate-invoice') {
+    const { provider } = billingChoice();
     if (provider === 'fake') {
       const fake = buildFakePaymentProvider({ database: db });
       const recorder = new PaymentHintRecorder({
         paymentProvider: fake,
         paymentHintRepository: new DrizzlePaymentHintRepository({ db }),
       });
-      paymentProvider = { provider, fake, recorder };
+      const fakeInvoices = buildFakeInvoiceProvider({ database: db });
+      paymentProvider = { provider, fake, fakeInvoices, recorder };
     } else {
       paymentProvider = { provider };
     }
   }
   let asaas: OperatorAsaas | undefined;
   if (argv[0] === 'register-payment-webhook') {
-    const choice = selectBillingProvider({
-      setting: env.BILLING_PROVIDER,
-      environment: env.CHURCH_ENVIRONMENT,
-      asaas: {
-        apiKey: env.ASAAS_API_KEY,
-        webhookToken: env.ASAAS_WEBHOOK_TOKEN,
-      },
-    });
+    const choice = billingChoice();
     asaas =
       choice.provider === 'asaas'
         ? {
@@ -565,6 +636,15 @@ if (import.meta.main) {
           }
         : undefined;
   }
+  const readsInvoices = [
+    'issue-invoice',
+    'cancel-invoice',
+    'billing-status',
+  ].includes(argv[0] ?? '');
+  const invoiceProvider = readsInvoices
+    ? (buildInvoiceProvider({ choice: billingChoice(), database: db })
+        ?.provider ?? null)
+    : null;
   // Only waive and delete-account need the server's wiring, built as the
   // server builds it; no other command depends on it. A payment the Waiver
   // applies may report an anomaly, so its reports are sent.
@@ -603,6 +683,7 @@ if (import.meta.main) {
         },
         paymentProvider,
         asaas,
+        invoiceProvider,
         waiver: root?.billWaiver,
       }),
     )

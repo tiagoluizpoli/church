@@ -19,12 +19,10 @@ import type {
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
-  authErrorResponses,
   errorResponseSchema,
   sessionErrorResponses,
 } from '@/shared/api/dtos/error-response.dto';
 import { headersFromRequest } from '@/shared/api/utils/headers';
-import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 // The request id doubles as the reference code a Person reads out to support.
 const internalErrorResponseSchema = errorResponseSchema.extend({
@@ -121,11 +119,12 @@ export class ActiveChurchController implements FastifyController {
           operationId: 'selectActiveChurch',
           summary: 'Select the Active Church',
           description:
-            "Set the session's Active Church to a Church the current User holds Church Membership in.",
+            "Set the session's Active Church to a Church the current User holds Church Membership in. Any other Church, or an unknown one, is 404 and leaves the Active Church as it was.",
           body: selectActiveChurchBodySchema,
           response: {
             200: activeChurchStatusResponseSchema,
-            ...authErrorResponses,
+            ...sessionErrorResponses,
+            404: errorResponseSchema,
             500: internalErrorResponseSchema,
           },
         },
@@ -141,10 +140,6 @@ export class ActiveChurchController implements FastifyController {
           userId: session.userId,
           churchId: ChurchId.from(body.churchId),
         });
-
-        if (resolution.status !== 'resolved') {
-          throw new RefusalError({ code: 'FORBIDDEN' });
-        }
 
         // A failed save must reach the standard 500: answering "resolved" would show a Church the session does not scope.
         await this.sessionGateway.setActiveChurch({

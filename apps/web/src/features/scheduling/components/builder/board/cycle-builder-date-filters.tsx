@@ -5,7 +5,7 @@ import { ChevronDownIcon, ChevronUpIcon, FilterIcon } from 'lucide-react';
 import type {
   DateMode,
   DateSpanMode,
-} from '../../../utils/builder/cycle-builder-date.utils';
+} from '../../../utils/builder/cycle-builder-date.utils.types';
 import { DatePickerField } from '@/components/date-picker-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

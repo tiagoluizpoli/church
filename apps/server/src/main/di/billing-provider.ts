@@ -6,10 +6,16 @@ import type {
   BuildPaymentProviderInput,
 } from './billing-provider.types';
 import type { FakePaymentPolicy } from '@/modules/billing/domain/contracts/infrastructure/fake-payment-provider';
+import type { InvoiceProvider } from '@/modules/billing/domain/contracts/infrastructure/invoice-provider';
 import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import { AsaasClient } from '@/modules/billing/infrastructure/services/asaas-client';
 import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
+import {
+  ASAAS_INVOICE_TIMEOUT_MS,
+  AsaasInvoiceProvider,
+} from '@/modules/billing/infrastructure/services/asaas-invoice-provider';
 import { AsaasPaymentProvider } from '@/modules/billing/infrastructure/services/asaas-payment-provider';
+import { DbFakeInvoiceProvider } from '@/modules/billing/infrastructure/services/fake-invoice-provider';
 import { DbFakePaymentProvider } from '@/modules/billing/infrastructure/services/fake-payment-provider';
 
 /** Asaas's minimum charge, R$ 5,00 (measured 2026-12-24), so the fake answers as Asaas does. */
@@ -85,5 +91,28 @@ export function buildPaymentProvider({
   return new AsaasPaymentProvider({
     client: buildAsaasClient(choice),
     webhookToken: choice.webhookToken,
+  });
+}
+
+/** The fake invoices, as the server and the operator commands run them. */
+export function buildFakeInvoiceProvider({
+  database,
+}: BuildFakePaymentProviderInput): DbFakeInvoiceProvider {
+  return new DbFakeInvoiceProvider({ db: database });
+}
+
+/**
+ * The invoice seam for the same choice; null when billing is off. Its Asaas
+ * client is its own: an invoice request may take less time than a payment's.
+ */
+export function buildInvoiceProvider({
+  choice,
+  database,
+}: BuildPaymentProviderInput): InvoiceProvider | null {
+  if (choice.provider === 'off') return null;
+  if (choice.provider === 'fake') return buildFakeInvoiceProvider({ database });
+  const { apiKey } = choice;
+  return new AsaasInvoiceProvider({
+    client: new AsaasClient({ apiKey, timeoutMs: ASAAS_INVOICE_TIMEOUT_MS }),
   });
 }

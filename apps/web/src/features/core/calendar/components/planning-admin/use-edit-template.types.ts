@@ -1,6 +1,6 @@
 import type { PlanningTemplateSummary } from './planning-admin.types';
 import type { TemplateCollisionDialogProps } from './template-collision-dialog';
-import type { TemplateEditorState } from './template-editor-form';
+import type { TemplateEditorState } from './template-editor-form.types';
 import type { useTemplateLeaveGuard } from './use-template-leave-guard';
 
 export interface RemovedBlockUsage {

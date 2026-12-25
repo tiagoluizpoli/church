@@ -1,25 +1,13 @@
 import { m } from '@church/i18n/messages';
-import { type FormEvent, type ReactNode, useId, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
+import type { MinistryNameFormProps } from './ministry-name-form.types';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import {
-  type NameRefusal,
   toNameRefusal,
   validateMinistryName,
 } from '@/features/core/ministries/ministry-name';
-
-interface SaveInput {
-  name: string;
-}
-
-export interface MinistryNameFormProps {
-  initialName: string;
-  /** Rejects to keep the form open with the typed name and the refusal shown. */
-  onSave: (input: SaveInput) => Promise<unknown>;
-  /** Submit and cancel controls, given whether a save is pending. */
-  renderActions: (pending: boolean) => ReactNode;
-  autoFocus?: boolean;
-}
+import type { NameRefusal } from '@/features/core/ministries/ministry-name.types';
 
 /** One labelled name field; a failed save never discards the typed name. */
 export function MinistryNameForm({

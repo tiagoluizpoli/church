@@ -7,7 +7,7 @@ import {
   toTemplateRequestBody,
 } from './planning-admin.utils';
 import type { TemplateCollisionDialogProps } from './template-collision-dialog';
-import type { TemplateEditorState } from './template-editor-form';
+import type { TemplateEditorState } from './template-editor-form.types';
 import { TEMPLATE_LIST_QUERY_KEY } from './template-query-keys';
 import { useTemplateCollisions } from './use-template-collisions';
 import { toSaveRefusal, useTemplateForm } from './use-template-form';

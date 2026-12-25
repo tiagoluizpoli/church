@@ -1,16 +1,33 @@
-import { bill, billingProfile, charge, outboxMessage } from '@church/db';
+import {
+  bill,
+  billingProfile,
+  charge,
+  outboxMessage,
+  serviceInvoice,
+} from '@church/db';
 import { fromDate, fromDateColumn, now, toDate } from '@lunalabs/time';
-import { and, asc, eq, gt, isNotNull, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, gt, isNotNull, isNull, or, sql } from 'drizzle-orm';
 import type {
   BillNotice,
   BillNoticeInput,
   BillNoticeRepository,
   BillToTell,
   EnqueueTransactionalEmailInput,
+  FindWaitingPaymentConfirmedInput,
   ListBillsToTellInput,
+  ListWaitingPaymentsConfirmedInput,
   MarkBillNoticeInput,
+  SetPaymentConfirmedWaitInput,
+  WaitingPaymentConfirmed,
 } from '../../domain/contracts/infrastructure/bill-notice.repository';
-import type { DrizzleBillNoticeRepositoryInput } from './drizzle-bill-notice.repository.types';
+import type {
+  DrizzleBillNoticeRepositoryInput,
+  ReadWaitingPaymentsConfirmedInput,
+} from './drizzle-bill-notice.repository.types';
+import {
+  BILL_INVOICE_FIRST,
+  billQualifiesForInvoice,
+} from './invoice-conditions';
 import { BILLING_TRANSACTIONAL_KIND } from '@/modules/billing/domain/billing-transactional-email';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { currentEmailDeliveryMode } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
@@ -145,6 +162,34 @@ export class DrizzleBillNoticeRepository implements BillNoticeRepository {
       .where(eq(bill.id, billId));
   }
 
+  listWaitingPaymentsConfirmed({
+    opensOn,
+  }: ListWaitingPaymentsConfirmedInput): Promise<WaitingPaymentConfirmed[]> {
+    return this.readWaiting({ opensOn });
+  }
+
+  async findWaitingPaymentConfirmed({
+    billId,
+    opensOn,
+    tx,
+  }: FindWaitingPaymentConfirmedInput): Promise<WaitingPaymentConfirmed | null> {
+    const [waiting] = await this.readWaiting({ billId, opensOn, tx });
+    return waiting ?? null;
+  }
+
+  async setPaymentConfirmedWait({
+    billId,
+    since,
+    tx,
+  }: SetPaymentConfirmedWaitInput): Promise<void> {
+    await getClient({ db: this.db, tx })
+      .update(bill)
+      .set({
+        paymentConfirmedWaitsSince: since && toDate({ instant: since }),
+      })
+      .where(eq(bill.id, billId));
+  }
+
   async enqueueTransactionalEmail({
     churchId,
     payload,
@@ -160,5 +205,83 @@ export class DrizzleBillNoticeRepository implements BillNoticeRepository {
         scheduledFor: toDate({ instant: now() }),
         emailDeliveryMode: currentEmailDeliveryMode,
       });
+  }
+
+  private async readWaiting({
+    billId,
+    opensOn,
+    tx,
+  }: ReadWaitingPaymentsConfirmedInput): Promise<WaitingPaymentConfirmed[]> {
+    const client = getClient({ db: this.db, tx });
+    // list-order: BILL_INVOICE_FIRST ends in the row's id
+    const billInvoice = client
+      .select({
+        state: serviceInvoice.state,
+        provider: serviceInvoice.provider,
+        providerInvoiceId: serviceInvoice.providerInvoiceId,
+        cancelRequestedAt: serviceInvoice.cancelRequestedAt,
+        cancelDeniedAt: serviceInvoice.cancelDeniedAt,
+      })
+      .from(serviceInvoice)
+      .where(eq(serviceInvoice.billId, bill.id))
+      .orderBy(BILL_INVOICE_FIRST)
+      .limit(1)
+      .as('bill_invoice');
+    const rows = await client
+      .select({
+        billId: bill.id,
+        churchId: bill.churchId,
+        paidOn: bill.paidOn,
+        waitsSince: bill.paymentConfirmedWaitsSince,
+        billingEmail: billingProfile.email,
+        willBeIssued: opensOn
+          ? billQualifiesForInvoice({ opensOn })
+          : sql<boolean>`false`,
+        state: billInvoice.state,
+        provider: billInvoice.provider,
+        providerInvoiceId: billInvoice.providerInvoiceId,
+        cancelRequestedAt: billInvoice.cancelRequestedAt,
+        cancelDeniedAt: billInvoice.cancelDeniedAt,
+      })
+      .from(bill)
+      .leftJoin(billingProfile, eq(billingProfile.churchId, bill.churchId))
+      .leftJoinLateral(billInvoice, sql`true`)
+      .where(
+        and(
+          eq(bill.status, 'paid'),
+          isNotNull(bill.churchId),
+          isNotNull(bill.paymentConfirmedWaitsSince),
+          billId ? eq(bill.id, billId) : undefined,
+        ),
+      )
+      .orderBy(asc(bill.paymentConfirmedWaitsSince), asc(bill.id));
+    return rows.flatMap((row) => {
+      const { churchId, paidOn, waitsSince, state, provider } = row;
+      // Never null here: the query asks for both, and a paid Bill has its day.
+      if (!churchId || !paidOn || !waitsSince) return [];
+      const { cancelRequestedAt, cancelDeniedAt } = row;
+      return [
+        {
+          billId: row.billId,
+          churchId: ChurchId.from(churchId),
+          paidOn: fromDateColumn({ date: paidOn }),
+          waitsSince: fromDate({ date: waitsSince }),
+          billingEmail: row.billingEmail,
+          willBeIssued: row.willBeIssued,
+          invoice:
+            state && provider
+              ? {
+                  state,
+                  provider,
+                  providerInvoiceId: row.providerInvoiceId,
+                  cancelRequestedAt:
+                    cancelRequestedAt && fromDate({ date: cancelRequestedAt }),
+                  cancelDeniedAt:
+                    cancelDeniedAt && fromDate({ date: cancelDeniedAt }),
+                }
+              : null,
+        },
+      ];
+    });
   }
 }

@@ -1,6 +1,6 @@
 import type { Dispatch, SetStateAction } from 'react';
 import type { TemplateFormState } from './planning-admin.types';
-import type { TemplateEditorFields } from './template-editor-form';
+import type { TemplateEditorFields } from './template-editor-form.types';
 import type {
   CreateEventTemplate422,
   UpdateEventTemplate422,

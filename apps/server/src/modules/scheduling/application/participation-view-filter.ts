@@ -59,6 +59,7 @@ export function filterCycleParticipation({
   timeZone,
 }: FilterCycleParticipationInput): FilteredCycleParticipation {
   const allBlocks = events.flatMap(({ eventTimeBlocks }) => eventTimeBlocks);
+  // list-order: the distinct days derived from the blocks' instants
   const dayMarkers = [
     ...new Set(
       allBlocks.map(({ eventTimeBlock }) =>
@@ -67,19 +68,22 @@ export function filterCycleParticipation({
     ),
   ].sort();
 
+  // list-order: by each event's first MATCHING block, known only after the app's filters run
   const matching = events
     .map((eventView) => ({
       ...eventView,
-      eventTimeBlocks: eventView.eventTimeBlocks
-        .filter((block) =>
-          blockMatches({
-            block,
-            eventTitle: eventView.event.title,
-            filters,
-            timeZone,
-          }),
-        )
-        .sort((left, right) => compareBlocks({ left, right })),
+      eventTimeBlocks: // list-order: the query orders start, end, id; events are ordered below by their
+        // first block, compared by start then id, so the blocks need that same comparison
+        eventView.eventTimeBlocks
+          .filter((block) =>
+            blockMatches({
+              block,
+              eventTitle: eventView.event.title,
+              filters,
+              timeZone,
+            }),
+          )
+          .sort((left, right) => compareBlocks({ left, right })),
     }))
     .filter(({ eventTimeBlocks }) => eventTimeBlocks.length > 0)
     .sort((left, right) => {

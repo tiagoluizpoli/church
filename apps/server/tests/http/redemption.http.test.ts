@@ -1159,7 +1159,7 @@ describe('Church invitation redemption HTTP boundary', () => {
       .where(eq(ministry.id, fixture.ministryOneA));
 
     await expect(mintInvitation()).rejects.toMatchObject({
-      code: 'MINISTRY_NOT_FOUND',
+      code: 'NOT_FOUND',
     });
     expect(await testDb.select().from(ministryInvitation)).toHaveLength(0);
   });

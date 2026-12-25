@@ -588,7 +588,7 @@ describe('People directory', () => {
       if (params.ministryId) {
         throw new AxiosError('refused', '404', undefined, undefined, {
           status: 404,
-          data: { error: 'MINISTRY_NOT_FOUND', message: 'Ministry not found' },
+          data: { error: 'NOT_FOUND', message: 'Ministry not found' },
         } as AxiosResponse);
       }
       return page([person({})]);

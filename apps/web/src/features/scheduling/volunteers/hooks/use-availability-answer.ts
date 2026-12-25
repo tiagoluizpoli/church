@@ -7,11 +7,13 @@ import { z } from 'zod';
 import {
   answerableShifts,
   buildUnavailableShiftsBody,
-  type CheckShift,
   createInitialUnavailableShiftDraft,
   toggleShiftUnavailable,
-  type UnavailableShiftDraft,
 } from '../lib/unavailable-shifts';
+import type {
+  CheckShift,
+  UnavailableShiftDraft,
+} from '../lib/unavailable-shifts.types';
 import type {
   MarkedDay,
   SetDayUnavailableInput,

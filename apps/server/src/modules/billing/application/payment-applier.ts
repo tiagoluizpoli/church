@@ -35,9 +35,10 @@ const UUID = z.uuid();
  * one the charge holds changes nothing. A charge our side lost is found by
  * its reference, the Bill's id, and kept only when it is the customer's we
  * hold for the Bill's Church, for the Bill's total; otherwise the operator is
- * told. A Bill left paid by the apply queues its "payment confirmed" in that
- * transaction, and a payable charge still beside it is cancelled. A Bill paid
- * twice, or money on a Bill that owes nothing, is reported after the commit.
+ * told. A Bill left paid by the apply queues its "payment confirmed", or has it
+ * wait for the Service Invoice, in that transaction, and a payable charge still
+ * beside it is cancelled. A Bill paid twice, or money on a Bill that owes
+ * nothing, is reported after the commit.
  * A Bill whose Church was deleted is still applied: its refund is recorded on
  * it.
  * Under the Church's lock taken first, a change to the Bill then settles the
@@ -91,8 +92,6 @@ export class PaymentApplier implements IPaymentApplier {
     if (!stored) return 'not-ours';
     const { provider } = this.paymentProvider;
     const repository = this.chargeRepository;
-    const learntAt = now();
-    const learntOn = today({ instant: learntAt, timeZone: PROVIDER_TIME_ZONE });
     const applied = await this.unitOfWork.run(async (tx) => {
       const { billId } = stored;
       // The Church's lock before the Bill's, as every other path takes them:
@@ -103,6 +102,13 @@ export class PaymentApplier implements IPaymentApplier {
       }
       const bill = await repository.lockBill({ billId, tx });
       if (!bill) return null;
+      // Read under the lock: a cancellation of the Bill's invoice asked for
+      // while this waited came first, and only a later payment gets a new one.
+      const learntAt = now();
+      const learntOn = today({
+        instant: learntAt,
+        timeZone: PROVIDER_TIME_ZONE,
+      });
       const { state } = charge;
       const isNewest = await repository.setChargeState({
         chargeId: stored.id,
@@ -140,7 +146,12 @@ export class PaymentApplier implements IPaymentApplier {
       let sibling: SiblingCharge | null = null;
       if (last?.kind === 'paid') {
         const { paidOn } = last;
-        await this.moneyNotices.tellPaymentConfirmed({ billId, paidOn, tx });
+        await this.moneyNotices.tellPaymentConfirmed({
+          billId,
+          paidOn,
+          learntAt,
+          tx,
+        });
         // Settled: a payable charge beside this one is cancelled, kept to do in this transaction.
         const payable = await repository.findPayableCharge({ billId, tx });
         if (payable && payable.id !== stored.id) {

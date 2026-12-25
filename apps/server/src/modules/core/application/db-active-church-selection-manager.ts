@@ -1,8 +1,9 @@
+import { NotFoundError } from '@lunalabs/building-blocks';
 import type { ObjectStorage } from '@lunalabs/file-storage';
 import { formatChurchLocality } from '../domain/church-locality';
 import type {
-  ActiveChurchResolution,
   IActiveChurchResolver,
+  ResolvedActiveChurch,
 } from '../domain/contracts/application/active-church-resolver';
 import type {
   ApplicationArea,
@@ -92,21 +93,27 @@ export class DbActiveChurchSelectionManager
     });
   }
 
-  async selectActiveChurch(
-    input: SelectActiveChurchInput,
-  ): Promise<ActiveChurchResolution> {
-    const resolution = await this.activeChurchResolver.resolve({
-      userId: input.userId,
-      activeOrganizationId: input.churchId,
+  async selectActiveChurch({
+    userId,
+    churchId,
+  }: SelectActiveChurchInput): Promise<ResolvedActiveChurch> {
+    // Asked before the resolver, which would fall back on (and mark as opened)
+    // another Church of a caller who is not in this one.
+    const memberships = await this.membershipRepository.listByUserId({
+      userId,
     });
-
-    if (resolution.status === 'resolved') {
-      await this.membershipRepository.touchOpened({
-        userId: input.userId,
-        churchId: input.churchId,
-      });
+    if (!memberships.some((membership) => membership.churchId === churchId)) {
+      throw new NotFoundError(`Church not found: ${churchId}`);
     }
-
+    const resolution = await this.activeChurchResolver.resolve({
+      userId,
+      activeOrganizationId: churchId,
+    });
+    // The Membership may have ended since the check above.
+    if (resolution.status !== 'resolved' || resolution.churchId !== churchId) {
+      throw new NotFoundError(`Church not found: ${churchId}`);
+    }
+    await this.membershipRepository.touchOpened({ userId, churchId });
     return resolution;
   }
 

@@ -107,6 +107,15 @@ export type SelectActiveChurch401 = {
 };
 
 export type SelectActiveChurch403 = {
+  error: 'FORBIDDEN';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type SelectActiveChurch404 = {
   error: string;
   message: string;
 };
@@ -4782,6 +4791,58 @@ export type UpdateChurchSettings403 = {
   message: string;
 };
 
+export type UpdateChurchSettings404FieldErrorsItemCode = typeof UpdateChurchSettings404FieldErrorsItemCode[keyof typeof UpdateChurchSettings404FieldErrorsItemCode];
+
+
+export const UpdateChurchSettings404FieldErrorsItemCode = {
+  CHURCH_NAME_LENGTH: 'CHURCH_NAME_LENGTH',
+  CHURCH_WEBSITE_HTTPS_ONLY: 'CHURCH_WEBSITE_HTTPS_ONLY',
+  CHURCH_WEBSITE_INVALID: 'CHURCH_WEBSITE_INVALID',
+  CHURCH_WEBSITE_TOO_LONG: 'CHURCH_WEBSITE_TOO_LONG',
+  ACCENT_COLOR_INVALID: 'ACCENT_COLOR_INVALID',
+  ADDRESS_REQUIRED: 'ADDRESS_REQUIRED',
+  ADDRESS_TOO_LONG: 'ADDRESS_TOO_LONG',
+  ADDRESS_UF_INVALID: 'ADDRESS_UF_INVALID',
+  ADDRESS_CEP_INVALID: 'ADDRESS_CEP_INVALID',
+  ADDRESS_PIN_INVALID: 'ADDRESS_PIN_INVALID',
+  ADDRESS_MAIN_MULTIPLE: 'ADDRESS_MAIN_MULTIPLE',
+  ADDRESS_MAIN_REQUIRED: 'ADDRESS_MAIN_REQUIRED',
+  ADDRESS_REPLACEMENT_REQUIRED: 'ADDRESS_REPLACEMENT_REQUIRED',
+  SOCIAL_LINK_INVALID: 'SOCIAL_LINK_INVALID',
+  SOCIAL_LINK_UNSUPPORTED: 'SOCIAL_LINK_UNSUPPORTED',
+  SOCIAL_LINK_USE_CONTACT: 'SOCIAL_LINK_USE_CONTACT',
+  SOCIAL_LINK_TOO_LONG: 'SOCIAL_LINK_TOO_LONG',
+  LEGAL_NAME_REQUIRED: 'LEGAL_NAME_REQUIRED',
+  LEGAL_NAME_TOO_LONG: 'LEGAL_NAME_TOO_LONG',
+  CNPJ_REQUIRED: 'CNPJ_REQUIRED',
+  CNPJ_INVALID: 'CNPJ_INVALID',
+  CNPJ_TAKEN: 'CNPJ_TAKEN',
+  CHURCH_SLUG_LENGTH: 'CHURCH_SLUG_LENGTH',
+  CHURCH_SLUG_FORMAT: 'CHURCH_SLUG_FORMAT',
+  CHURCH_SLUG_RESERVED: 'CHURCH_SLUG_RESERVED',
+  CHURCH_SLUG_TAKEN: 'CHURCH_SLUG_TAKEN',
+  CONTACT_PHONE_INVALID: 'CONTACT_PHONE_INVALID',
+  CONTACT_EMAIL_INVALID: 'CONTACT_EMAIL_INVALID',
+  CONTACT_DESCRIPTION_TOO_LONG: 'CONTACT_DESCRIPTION_TOO_LONG',
+  CONTACT_GROUP_TOO_LONG: 'CONTACT_GROUP_TOO_LONG',
+  CONTACTS_TOO_MANY: 'CONTACTS_TOO_MANY',
+  ADDRESSES_TOO_MANY: 'ADDRESSES_TOO_MANY',
+  SOCIAL_LINKS_TOO_MANY: 'SOCIAL_LINKS_TOO_MANY',
+  INVALID: 'INVALID',
+} as const;
+
+export type UpdateChurchSettings404FieldErrorsItem = {
+  field: string;
+  code: UpdateChurchSettings404FieldErrorsItemCode;
+  message: string;
+};
+
+export type UpdateChurchSettings404 = {
+  error: string;
+  message: string;
+  fieldErrors?: UpdateChurchSettings404FieldErrorsItem[];
+};
+
 export type UpdateChurchSettings409 = {
   error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
   message: string;
@@ -6200,6 +6261,24 @@ export const GetBilling200CurrentBillForgivenReason = {
   waived: 'waived',
 } as const;
 
+export type GetBilling200CurrentBillServiceInvoiceState = typeof GetBilling200CurrentBillServiceInvoiceState[keyof typeof GetBilling200CurrentBillServiceInvoiceState];
+
+
+export const GetBilling200CurrentBillServiceInvoiceState = {
+  issuing: 'issuing',
+  ready: 'ready',
+  late: 'late',
+  cancelled: 'cancelled',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GetBilling200CurrentBillServiceInvoice = {
+  state: GetBilling200CurrentBillServiceInvoiceState;
+  canDownload: boolean;
+} | null;
+
 export type GetBilling200CurrentBillLinesItemKind = typeof GetBilling200CurrentBillLinesItemKind[keyof typeof GetBilling200CurrentBillLinesItemKind];
 
 
@@ -6253,6 +6332,8 @@ export type GetBilling200CurrentBill = {
   /** @nullable */
   forgivenReason: GetBilling200CurrentBillForgivenReason;
   canPay: boolean;
+  /** @nullable */
+  serviceInvoice: GetBilling200CurrentBillServiceInvoice;
   lines: GetBilling200CurrentBillLinesItem[];
 } | null;
 
@@ -6344,6 +6425,7 @@ export type GetBilling200 = {
   alerts: GetBilling200AlertsItem[];
   /** @nullable */
   courtesy: GetBilling200Courtesy;
+  showsServiceInvoices: boolean;
 };
 
 export type GetBilling401 = {
@@ -6409,6 +6491,24 @@ export const ListBills200BillsItemForgivenReason = {
   waived: 'waived',
 } as const;
 
+export type ListBills200BillsItemServiceInvoiceState = typeof ListBills200BillsItemServiceInvoiceState[keyof typeof ListBills200BillsItemServiceInvoiceState];
+
+
+export const ListBills200BillsItemServiceInvoiceState = {
+  issuing: 'issuing',
+  ready: 'ready',
+  late: 'late',
+  cancelled: 'cancelled',
+} as const;
+
+/**
+ * @nullable
+ */
+export type ListBills200BillsItemServiceInvoice = {
+  state: ListBills200BillsItemServiceInvoiceState;
+  canDownload: boolean;
+} | null;
+
 export type ListBills200BillsItemLinesItemKind = typeof ListBills200BillsItemLinesItemKind[keyof typeof ListBills200BillsItemLinesItemKind];
 
 
@@ -6459,6 +6559,8 @@ export type ListBills200BillsItem = {
   /** @nullable */
   forgivenReason: ListBills200BillsItemForgivenReason;
   canPay: boolean;
+  /** @nullable */
+  serviceInvoice: ListBills200BillsItemServiceInvoice;
   lines: ListBills200BillsItemLinesItem[];
 };
 
@@ -6466,6 +6568,7 @@ export type ListBills200 = {
   bills: ListBills200BillsItem[];
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   nextCursor?: string;
+  showsServiceInvoices: boolean;
 };
 
 export type ListBills401 = {
@@ -6582,6 +6685,57 @@ export const GetBillPayment503Error = {
 
 export type GetBillPayment503 = {
   error: GetBillPayment503Error;
+  message: string;
+};
+
+export type GetServiceInvoiceDownload200 = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  billId: string;
+  pdfUrl: string;
+};
+
+export type GetServiceInvoiceDownload401 = {
+  error: string;
+  message: string;
+};
+
+export type GetServiceInvoiceDownload403 = {
+  error: string;
+  message: string;
+};
+
+export type GetServiceInvoiceDownload404 = {
+  error: string;
+  message: string;
+};
+
+export type GetServiceInvoiceDownload409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type GetServiceInvoiceDownload422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetServiceInvoiceDownload503Error = typeof GetServiceInvoiceDownload503Error[keyof typeof GetServiceInvoiceDownload503Error];
+
+
+export const GetServiceInvoiceDownload503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetServiceInvoiceDownload503 = {
+  error: GetServiceInvoiceDownload503Error;
   message: string;
 };
 
@@ -13153,6 +13307,7 @@ export type GetNotifications200ItemsItem = {
   amountCentavos: number;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   paidOn: string;
+  invoice?: 'ready' | 'later';
 };
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;
@@ -15486,13 +15641,11 @@ export type AcceptMinistryInvitation200 = {
   kind: 'already-accepted';
   churchId: string;
 } | {
-  kind: 'identity-mismatch';
-} | {
   kind: 'retryable-failure';
   reason: 'MINISTRY_ACCEPTANCE_FAILED';
 } | {
   kind: 'terminal-failure';
-  reason: 'INVITATION_UNAVAILABLE' | 'VERIFICATION_FAILED' | 'IDENTITY_FAILED';
+  reason: 'VERIFICATION_FAILED' | 'IDENTITY_FAILED';
 };
 
 export type AcceptMinistryInvitation401Error = typeof AcceptMinistryInvitation401Error[keyof typeof AcceptMinistryInvitation401Error];
@@ -15508,12 +15661,20 @@ export type AcceptMinistryInvitation401 = {
 };
 
 export type AcceptMinistryInvitation403 = {
-  error: 'FORBIDDEN';
-  message: string;
-} | {
   error: string;
   message: string;
-  [key: string]: unknown;
+};
+
+export type AcceptMinistryInvitation404Error = typeof AcceptMinistryInvitation404Error[keyof typeof AcceptMinistryInvitation404Error];
+
+
+export const AcceptMinistryInvitation404Error = {
+  INVITATION_UNAVAILABLE: 'INVITATION_UNAVAILABLE',
+} as const;
+
+export type AcceptMinistryInvitation404 = {
+  error: AcceptMinistryInvitation404Error;
+  message: string;
 };
 
 export type AcceptMinistryInvitation422 = {
@@ -15553,10 +15714,8 @@ export type AcceptMinistryInvitation503 = {
 export type DeclineMinistryInvitation200 = {
   kind: 'declined';
 } | {
-  kind: 'identity-mismatch';
-} | {
   kind: 'terminal-failure';
-  reason: 'INVITATION_UNAVAILABLE' | 'VERIFICATION_FAILED' | 'IDENTITY_FAILED';
+  reason: 'VERIFICATION_FAILED' | 'IDENTITY_FAILED';
 };
 
 export type DeclineMinistryInvitation401Error = typeof DeclineMinistryInvitation401Error[keyof typeof DeclineMinistryInvitation401Error];
@@ -15572,12 +15731,20 @@ export type DeclineMinistryInvitation401 = {
 };
 
 export type DeclineMinistryInvitation403 = {
-  error: 'FORBIDDEN';
-  message: string;
-} | {
   error: string;
   message: string;
-  [key: string]: unknown;
+};
+
+export type DeclineMinistryInvitation404Error = typeof DeclineMinistryInvitation404Error[keyof typeof DeclineMinistryInvitation404Error];
+
+
+export const DeclineMinistryInvitation404Error = {
+  INVITATION_UNAVAILABLE: 'INVITATION_UNAVAILABLE',
+} as const;
+
+export type DeclineMinistryInvitation404 = {
+  error: DeclineMinistryInvitation404Error;
+  message: string;
 };
 
 export type DeclineMinistryInvitation422 = {
@@ -15691,10 +15858,8 @@ export type ConfirmVolunteerTransfer200 = {
 } | {
   kind: 'name-mismatch';
 } | {
-  kind: 'identity-mismatch';
-} | {
   kind: 'terminal-failure';
-  reason: 'INVITATION_UNAVAILABLE' | 'NO_TRANSFER_NEEDED';
+  reason: 'NO_TRANSFER_NEEDED';
 };
 
 export type ConfirmVolunteerTransfer401Error = typeof ConfirmVolunteerTransfer401Error[keyof typeof ConfirmVolunteerTransfer401Error];
@@ -15710,12 +15875,20 @@ export type ConfirmVolunteerTransfer401 = {
 };
 
 export type ConfirmVolunteerTransfer403 = {
-  error: 'FORBIDDEN';
-  message: string;
-} | {
   error: string;
   message: string;
-  [key: string]: unknown;
+};
+
+export type ConfirmVolunteerTransfer404Error = typeof ConfirmVolunteerTransfer404Error[keyof typeof ConfirmVolunteerTransfer404Error];
+
+
+export const ConfirmVolunteerTransfer404Error = {
+  INVITATION_UNAVAILABLE: 'INVITATION_UNAVAILABLE',
+} as const;
+
+export type ConfirmVolunteerTransfer404 = {
+  error: ConfirmVolunteerTransfer404Error;
+  message: string;
 };
 
 export type ConfirmVolunteerTransfer422 = {
@@ -17233,6 +17406,7 @@ export type GetVolunteerDashboard200NotificationPreviewItem = {
   amountCentavos: number;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
   paidOn: string;
+  invoice?: 'ready' | 'later';
 };
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   createdAt: string;

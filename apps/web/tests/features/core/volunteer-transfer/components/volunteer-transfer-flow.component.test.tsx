@@ -171,7 +171,11 @@ describe('VolunteerTransferFlow review by Module state', () => {
 });
 
 describe('VolunteerTransferFlow confirm', () => {
-  it('reports a rate-limited confirm as "try again", not as a wrong password', async () => {
+  it.each([
+    [429, 'RATE_LIMITED', () => m.error_rate_limited()],
+    [403, 'FORBIDDEN', () => m.volunteer_transfer_identity_mismatch()],
+    [404, 'INVITATION_UNAVAILABLE', () => m.volunteer_transfer_unavailable()],
+  ])('reports a confirm refused with %i %s for what it is, not as a wrong password', async (status, error, text) => {
     const user = userEvent.setup();
     api.getVolunteerTransferPreview.mockResolvedValue({
       kind: 'reviewable',
@@ -181,9 +185,9 @@ describe('VolunteerTransferFlow confirm', () => {
       withdrawnAssignments: [],
     });
     api.confirmVolunteerTransfer.mockRejectedValue(
-      new AxiosError('refused', '429', undefined, undefined, {
-        status: 429,
-        data: { error: 'RATE_LIMITED', message: m.error_rate_limited() },
+      new AxiosError('refused', String(status), undefined, undefined, {
+        status,
+        data: { error, message: m.error_rate_limited() },
       } as AxiosResponse),
     );
     renderWithProviders(
@@ -222,14 +226,12 @@ describe('VolunteerTransferFlow confirm', () => {
       }),
     );
 
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      m.error_rate_limited(),
-    );
+    expect(await screen.findByRole('alert')).toHaveTextContent(text());
     const password = screen.getByLabelText(
       m.volunteer_transfer_password_label(),
     );
     expect(password).toHaveAttribute('autocomplete', 'current-password');
-    expect(password).toHaveAccessibleDescription(m.error_rate_limited());
+    expect(password).toHaveAccessibleDescription(text());
     expect(
       screen.queryByText(m.volunteer_transfer_password_mismatch()),
     ).toBeNull();

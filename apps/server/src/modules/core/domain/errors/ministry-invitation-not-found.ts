@@ -7,7 +7,7 @@ import { DomainError } from '@lunalabs/building-blocks';
  * nobody can map another congregation's structure by probing.
  */
 export class MinistryInvitationNotFoundError extends DomainError {
-  readonly code = 'MINISTRY_NOT_FOUND' as const;
+  readonly code = 'NOT_FOUND' as const;
 
   constructor() {
     super('Ministry not found');

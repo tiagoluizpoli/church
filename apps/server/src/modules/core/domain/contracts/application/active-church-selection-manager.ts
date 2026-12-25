@@ -2,7 +2,7 @@ import type { ObjectStorage } from '@lunalabs/file-storage';
 import type { ChurchAccessLevel } from '../../authority/types';
 import type { ChurchId } from '../../branded-ids/church-id';
 import type { UserId } from '../../branded-ids/user-id';
-import type { ActiveChurchResolution } from './active-church-resolver';
+import type { ResolvedActiveChurch } from './active-church-resolver';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -57,10 +57,10 @@ export interface IActiveChurchSelectionManager {
   listSelectableChurches(
     input: ListSelectableChurchesInput,
   ): Promise<ChurchSelectionOption[]>;
-  /** Revalidates membership against `churchId` and, once resolved, records the Church as just-opened. Does not persist onto the session — the API boundary owns that. */
+  /** Revalidates membership against `churchId` and records the Church as just-opened; throws NotFoundError for a Church the caller is not in, unknown ones included. Does not persist onto the session — the API boundary owns that. */
   selectActiveChurch(
     input: SelectActiveChurchInput,
-  ): Promise<ActiveChurchResolution>;
+  ): Promise<ResolvedActiveChurch>;
   /** The resolved Church's IANA Church Timezone, for the entry gate to hand the client once (ADR-0003). */
   getChurchTimezone(input: GetChurchTimezoneInput): Promise<string>;
 }

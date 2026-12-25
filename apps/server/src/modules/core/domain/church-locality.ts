@@ -13,6 +13,6 @@ export function formatChurchLocality(
   mainAddress: ChurchLocalityAddress | null | undefined,
 ): string | null {
   if (!mainAddress) return null;
-  const { bairro, city, uf } = mainAddress;
-  return `${bairro}, ${city}/${uf}`;
+  const { bairro: neighborhood, city, uf } = mainAddress;
+  return `${neighborhood}, ${city}/${uf}`;
 }

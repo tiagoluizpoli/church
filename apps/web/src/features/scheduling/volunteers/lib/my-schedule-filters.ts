@@ -1,4 +1,8 @@
 import { z } from 'zod';
+import type {
+  GroupLevel,
+  MyScheduleFilters,
+} from './my-schedule-filters.types';
 
 export const MY_SCHEDULE_SEARCH_MAX_LENGTH = 200;
 
@@ -23,10 +27,6 @@ export const myScheduleSearchSchema = z.object({
     .optional()
     .catch(undefined),
 });
-
-export type MyScheduleFilters = z.infer<typeof myScheduleSearchSchema>;
-
-export type GroupLevel = NonNullable<MyScheduleFilters['group']>[number];
 
 /** Outermost first: a month holds weeks, a week holds days. */
 export const GROUP_LEVELS: GroupLevel[] = ['month', 'week', 'day'];

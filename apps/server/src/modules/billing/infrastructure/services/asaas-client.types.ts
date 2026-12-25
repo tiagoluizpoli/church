@@ -3,6 +3,9 @@ import type {
   asaasCustomerListSchema,
   asaasCustomerSchema,
   asaasIdentificationFieldSchema,
+  asaasInvoiceListSchema,
+  asaasInvoiceSchema,
+  asaasInvoiceWithPdfSchema,
   asaasNotificationListSchema,
   asaasNotificationSchema,
   asaasPaymentListSchema,
@@ -39,6 +42,14 @@ export type AsaasPixQrCode = z.infer<typeof asaasPixQrCodeSchema>;
 export type AsaasIdentificationField = z.infer<
   typeof asaasIdentificationFieldSchema
 >;
+export type AsaasInvoice = z.infer<typeof asaasInvoiceSchema>;
+export type AsaasInvoiceWithPdf = z.infer<typeof asaasInvoiceWithPdfSchema>;
+export type AsaasInvoiceList = z.infer<typeof asaasInvoiceListSchema>;
+
+export interface AsaasPrefixedInvoiceListInput {
+  referencePrefix: string;
+}
+
 export type AsaasWebhook = z.infer<typeof asaasWebhookSchema>;
 export type AsaasPixAutomaticAuthorization = z.infer<
   typeof asaasPixAutomaticAuthorizationSchema
@@ -54,7 +65,7 @@ export type AsaasPixAutomaticInstructionList = z.infer<
 >;
 
 /**
- * The whole customer body (https://docs.asaas.com/reference/criar-novo-cliente):
+ * The payment customer's whole body (https://docs.asaas.com/reference/criar-novo-cliente):
  * the two required fields, notices off, and the Church's id. No email, phone
  * or address.
  */
@@ -66,13 +77,34 @@ export interface AsaasCustomerBody {
   externalReference: string;
 }
 
+/**
+ * The invoice customer's whole body (https://docs.asaas.com/reference/criar-novo-cliente):
+ * whom the city names on the invoice. No email or phone, so there is nobody
+ * to write to; Asaas finds the city by the CEP.
+ */
+export interface AsaasInvoiceCustomerBody {
+  name: string;
+  cpfCnpj: string;
+  address: string;
+  addressNumber: string;
+  /** An update that leaves it out keeps the old one, so an empty text clears it. */
+  complement?: string;
+  /** The bairro. */
+  province: string;
+  /** The CEP. */
+  postalCode: string;
+  notificationDisabled: true;
+  /** A prefix and the Bill's id, never the Church's id. */
+  externalReference: string;
+}
+
 export interface AsaasCreateCustomerInput {
-  body: AsaasCustomerBody;
+  body: AsaasCustomerBody | AsaasInvoiceCustomerBody;
 }
 
 export interface AsaasUpdateCustomerInput {
   id: string;
-  body: AsaasCustomerBody;
+  body: AsaasCustomerBody | AsaasInvoiceCustomerBody;
 }
 
 export interface AsaasIdInput {
@@ -218,6 +250,59 @@ export interface AsaasCreateWebhookInput {
   body: AsaasWebhookBody;
 }
 
+/**
+ * https://docs.asaas.com/reference/agendar-nota-fiscal: every field the
+ * adapter sends. Rates are percentages; one the accountant leaves out is absent.
+ */
+export interface AsaasInvoiceTaxes {
+  retainIss: false;
+  iss: number;
+  pis?: number;
+  cofins?: number;
+  csll?: number;
+  inss?: number;
+  ir?: number;
+  nbsCode?: string;
+  taxSituationCode?: string;
+  taxClassificationCode?: string;
+  operationIndicatorCode?: string;
+  federalServiceTaxCode?: string;
+}
+
+/**
+ * https://docs.asaas.com/reference/agendar-nota-fiscal. It names a customer,
+ * never the payment, and has no `updatePayment`, which changes the charge's
+ * amount. The service goes as its code, never as Asaas's list id.
+ */
+export interface AsaasInvoiceBody {
+  customer: string;
+  /** Our reference: what a lost create is found by. */
+  externalReference: string;
+  serviceDescription: string;
+  observations: string;
+  /** Reais, two decimals. */
+  value: number;
+  deductions: 0;
+  /** `yyyy-MM-dd`. */
+  effectiveDate: string;
+  municipalServiceCode: string;
+  municipalServiceName: string;
+  taxes: AsaasInvoiceTaxes;
+}
+
+export interface AsaasCreateInvoiceInput {
+  body: AsaasInvoiceBody;
+}
+
+/** https://docs.asaas.com/reference/listar-notas-fiscais: the filters the adapter uses. */
+export interface AsaasListInvoicesInput extends AsaasPageInput {
+  externalReference?: string;
+  /** `yyyy-MM-dd`, that day included. */
+  effectiveSince?: string;
+  /** Not sent: an entry whose reference starts otherwise is dropped unchecked. */
+  referencePrefix?: string;
+}
+
 export type AsaasMethod = 'GET' | 'POST' | 'PUT' | 'DELETE';
 
 export type AsaasQuery = Readonly<Record<string, string | number | undefined>>;
@@ -296,4 +381,9 @@ export interface AsaasApi {
   retryPixAutomaticInstruction(
     input: AsaasRetryPixAutomaticInstructionInput,
   ): Promise<AsaasPixAutomaticInstruction>;
+  createInvoice(input: AsaasCreateInvoiceInput): Promise<AsaasInvoice>;
+  /** Null for an invoice Asaas doesn't know. */
+  getInvoice(input: AsaasIdInput): Promise<AsaasInvoiceWithPdf | null>;
+  listInvoices(input: AsaasListInvoicesInput): Promise<AsaasInvoiceList>;
+  cancelInvoice(input: AsaasIdInput): Promise<AsaasInvoice>;
 }

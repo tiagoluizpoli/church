@@ -40,6 +40,7 @@ function normalizeBlocks({
   blocks,
 }: NormalizeBlocksInput): EventTemplateTimeBlockInput[] {
   EventTemplate.assertBlocks({ blocks });
+  // list-order: the request's blocks, not yet stored: their start time numbers them
   return blocks
     .map(
       ({ id, label, startTime, endTime, isPublic, place, placeAddressId }) => {

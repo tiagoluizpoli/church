@@ -1,4 +1,4 @@
-import { isCalendarDay, parseCalendarDay } from '@lunalabs/time';
+import { billMonthOf } from './bill-month';
 import { printable } from './printable';
 import type {
   IBillWaiver,
@@ -6,8 +6,6 @@ import type {
   WaiveOutcome,
   WaiverPreview,
 } from '@/modules/billing/domain/contracts/application/bill-waiver';
-
-const MONTH = /^\d{4}-\d{2}$/;
 
 export interface OperatorWaiveInput {
   waiver: IBillWaiver;
@@ -31,13 +29,9 @@ export async function operatorWaive({
   reason,
   confirm,
 }: OperatorWaiveInput): Promise<void> {
-  const firstDay = `${month}-01`;
-  if (!MONTH.test(month) || !isCalendarDay({ value: firstDay })) {
-    throw new Error(`--month must be yyyy-MM, not "${month}".`);
-  }
   const outcome = await waiver.waive({
     churchSlug,
-    month: parseCalendarDay({ value: firstDay }),
+    month: billMonthOf(month),
     operatorId,
     reason,
     confirm,

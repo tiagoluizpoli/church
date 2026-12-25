@@ -1,15 +1,13 @@
 import { m } from '@church/i18n/messages';
 import { CircleCheck } from 'lucide-react';
+import type {
+  AvailabilityAnswerActionsProps,
+  AvailabilityAnswerStatusProps,
+} from './availability-answer-actions.types';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { AvailabilityAnswer } from '@/features/scheduling/volunteers/hooks/use-availability-answer';
 import { cn } from '@/lib/utils';
-
-export interface AvailabilityAnswerActionsProps {
-  answer: AvailabilityAnswer;
-  /** `row` for the bottom bar, `stack` for the desktop side panel. */
-  layout: 'row' | 'stack';
-}
 
 export function sendLabel(answer: AvailabilityAnswer): string {
   return answer.confirmed
@@ -84,10 +82,6 @@ export function AvailabilityAnswerActions({
       {stack ? null : send}
     </div>
   );
-}
-
-export interface AvailabilityAnswerStatusProps {
-  answer: AvailabilityAnswer;
 }
 
 /** Screen-reader confirmation of the shortcut, and the send error. */

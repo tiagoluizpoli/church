@@ -9,6 +9,7 @@ import type {
 import type {
   GetChurchSettings200,
   RestoreChurchLogoBody,
+  UpdateChurchSettings404,
   UpdateChurchSettings422,
   UpdateChurchSettingsBody,
   UploadChurchLogoBody,
@@ -17,7 +18,6 @@ import { churchSettingsQueryKey } from '@/shared/church-settings/church-settings
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { churchSettingsApi } from '@/utils/api-instances';
 
-const HTTP_UNPROCESSABLE = 422;
 const HTTP_CLIENT_ERROR = 400;
 const HTTP_SERVER_ERROR = 500;
 
@@ -42,10 +42,10 @@ export function useSaveChurchSettings() {
 export function fieldErrorsOf({
   error,
 }: FieldErrorsOfInput): Record<string, string> | null {
-  if (!isAxiosError<UpdateChurchSettings422>(error)) return null;
-  const fieldErrors = error.response?.data?.fieldErrors;
-  if (error.response?.status !== HTTP_UNPROCESSABLE || !fieldErrors)
+  if (!isAxiosError<UpdateChurchSettings404 | UpdateChurchSettings422>(error))
     return null;
+  const fieldErrors = error.response?.data?.fieldErrors;
+  if (!fieldErrors) return null;
   return Object.fromEntries(
     fieldErrors.map(({ field, message }) => [field, message]),
   );

@@ -7,15 +7,17 @@ import {
   moduleTrial,
   organization,
   paymentHistory,
+  serviceInvoice,
 } from '@church/db';
 import { fromDate, fromDateColumn, toDateColumn } from '@lunalabs/time';
-import { and, asc, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, ne, or, sql } from 'drizzle-orm';
 import type {
   BillingStatusReadInput,
   BillingStatusRepository,
   ListReportedMemberCountsInput,
   ListReportedModulesInput,
   ReportedChurch,
+  ReportedInvoice,
   ReportedMemberCount,
   ReportedModule,
   ReportedPayment,
@@ -27,6 +29,7 @@ import {
   courtesyPeriodsFrom,
 } from './courtesy-periods.sql';
 import type { DrizzleBillingStatusRepositoryInput } from './drizzle-billing-status.repository.types';
+import { BILL_INVOICE_ID } from './invoice-conditions';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { churchModuleOf } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
@@ -203,6 +206,57 @@ export class DrizzleBillingStatusRepository implements BillingStatusRepository {
       kind: row.kind,
       amountCentavos: row.amountCentavos,
       happenedOn: fromDateColumn({ date: row.happenedOn }),
+    }));
+  }
+
+  async listReviewInvoices({
+    tx,
+  }: BillingStatusReadInput): Promise<ReportedInvoice[]> {
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        churchId: bill.churchId,
+        billId: bill.id,
+        month: bill.month,
+        status: bill.status,
+        forgivenReason: bill.forgivenReason,
+        state: serviceInvoice.state,
+        createdAt: serviceInvoice.createdAt,
+        cancelRequestedAt: serviceInvoice.cancelRequestedAt,
+        cancelDeniedAt: serviceInvoice.cancelDeniedAt,
+      })
+      .from(serviceInvoice)
+      .innerJoin(bill, eq(bill.id, serviceInvoice.billId))
+      .where(
+        and(
+          or(
+            inArray(serviceInvoice.state, ['waiting', 'sent', 'refused']),
+            and(
+              eq(serviceInvoice.state, 'authorised'),
+              or(
+                ne(bill.status, 'paid'),
+                isNotNull(serviceInvoice.cancelDeniedAt),
+              ),
+            ),
+          ),
+          eq(serviceInvoice.id, BILL_INVOICE_ID),
+        ),
+      )
+      // list-order: by month, then by id for a tie; one row per Bill
+      .orderBy(asc(bill.month), asc(bill.id));
+    return rows.map((row) => ({
+      churchId: row.churchId === null ? null : ChurchId.from(row.churchId),
+      billId: row.billId,
+      invoice: {
+        month: fromDateColumn({ date: row.month }),
+        status: row.status,
+        forgivenReason: row.forgivenReason,
+        state: row.state,
+        createdAt: fromDate({ date: row.createdAt }),
+        cancelRequestedAt:
+          row.cancelRequestedAt && fromDate({ date: row.cancelRequestedAt }),
+        cancelDeniedAt:
+          row.cancelDeniedAt && fromDate({ date: row.cancelDeniedAt }),
+      },
     }));
   }
 }

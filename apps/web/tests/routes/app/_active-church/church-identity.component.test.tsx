@@ -134,16 +134,24 @@ interface FieldErrorFixture {
   message: string;
 }
 
-function refusedSave(fieldErrors: FieldErrorFixture[]): AxiosError {
+interface RefusedSaveInput {
+  fieldErrors: FieldErrorFixture[];
+  status?: number;
+}
+
+function refusedSave({
+  fieldErrors,
+  status = 422,
+}: RefusedSaveInput): AxiosError {
   return new AxiosError(
     'Unprocessable',
     'ERR_BAD_REQUEST',
     undefined,
     undefined,
     {
-      status: 422,
+      status,
       data: {
-        error: 'VALIDATION_ERROR',
+        error: status === 404 ? 'NOT_FOUND' : 'VALIDATION_ERROR',
         message: 'Algumas informações enviadas são inválidas.',
         fieldErrors,
       },
@@ -431,20 +439,25 @@ describe('Church Identity screen', () => {
     expect(updateChurchSettings).not.toHaveBeenCalled();
   });
 
-  it('marks, counts and reopens every refused field after a failed save, and clears each error on edit', async () => {
+  it.each([
+    422, 404,
+  ])('marks, counts and reopens every refused field after a save refused with %i, and clears each error on edit', async (status) => {
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'name',
-          code: 'CHURCH_NAME_LENGTH',
-          message: 'O nome deve ter entre 2 e 80 caracteres.',
-        },
-        {
-          field: 'website',
-          code: 'CHURCH_WEBSITE_HTTPS_ONLY',
-          message: 'Use um endereço que comece com https://.',
-        },
-      ]),
+      refusedSave({
+        status,
+        fieldErrors: [
+          {
+            field: 'name',
+            code: 'CHURCH_NAME_LENGTH',
+            message: 'O nome deve ter entre 2 e 80 caracteres.',
+          },
+          {
+            field: 'website',
+            code: 'CHURCH_WEBSITE_HTTPS_ONLY',
+            message: 'Use um endereço que comece com https://.',
+          },
+        ],
+      }),
     );
     const user = userEvent.setup();
     renderSettings();
@@ -983,13 +996,15 @@ describe('Church Identity screen', () => {
 
     it("shows the server's refusal of a slug taken meanwhile", async () => {
       updateChurchSettings.mockRejectedValue(
-        refusedSave([
-          {
-            field: 'slug',
-            code: 'CHURCH_SLUG_TAKEN',
-            message: m.error_church_settings_slug_taken(),
-          },
-        ]),
+        refusedSave({
+          fieldErrors: [
+            {
+              field: 'slug',
+              code: 'CHURCH_SLUG_TAKEN',
+              message: m.error_church_settings_slug_taken(),
+            },
+          ],
+        }),
       );
       const user = userEvent.setup();
       renderSettings();
@@ -2012,13 +2027,15 @@ describe('Church Settings addresses', () => {
       events: [],
     });
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'addressReplacements.0.replacementAddressId',
-          code: 'INVALID',
-          message: 'Valor inválido.',
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'addressReplacements.0.replacementAddressId',
+            code: 'INVALID',
+            message: 'Valor inválido.',
+          },
+        ],
+      }),
     );
     renderSettings();
     await nameField();
@@ -2093,23 +2110,25 @@ describe('Church Settings addresses', () => {
     const user = userEvent.setup();
     withAddresses(SEDE, CASA);
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'contacts',
-          code: 'CONTACTS_TOO_MANY',
-          message: m.error_church_settings_contacts_too_many(),
-        },
-        {
-          field: 'addresses',
-          code: 'ADDRESSES_TOO_MANY',
-          message: m.error_church_settings_addresses_too_many(),
-        },
-        {
-          field: 'socialLinks',
-          code: 'SOCIAL_LINKS_TOO_MANY',
-          message: m.error_church_settings_social_links_too_many(),
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'contacts',
+            code: 'CONTACTS_TOO_MANY',
+            message: m.error_church_settings_contacts_too_many(),
+          },
+          {
+            field: 'addresses',
+            code: 'ADDRESSES_TOO_MANY',
+            message: m.error_church_settings_addresses_too_many(),
+          },
+          {
+            field: 'socialLinks',
+            code: 'SOCIAL_LINKS_TOO_MANY',
+            message: m.error_church_settings_social_links_too_many(),
+          },
+        ],
+      }),
     );
     renderSettings();
     await saveAfterToggle(user);
@@ -2130,13 +2149,15 @@ describe('Church Settings addresses', () => {
     const user = userEvent.setup();
     withAddresses(SEDE, CASA);
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'addresses.1.id',
-          code: 'INVALID',
-          message: m.error_church_settings_invalid(),
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'addresses.1.id',
+            code: 'INVALID',
+            message: m.error_church_settings_invalid(),
+          },
+        ],
+      }),
     );
     renderSettings();
     await saveAfterToggle(user);
@@ -2150,18 +2171,20 @@ describe('Church Settings addresses', () => {
     const user = userEvent.setup();
     withAddresses(SEDE, CASA);
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'addresses.1.street',
-          code: 'ADDRESS_REQUIRED',
-          message: 'Preencha este campo.',
-        },
-        {
-          field: 'addresses.1.cep',
-          code: 'ADDRESS_CEP_INVALID',
-          message: 'O CEP deve ter 8 dígitos.',
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'addresses.1.street',
+            code: 'ADDRESS_REQUIRED',
+            message: 'Preencha este campo.',
+          },
+          {
+            field: 'addresses.1.cep',
+            code: 'ADDRESS_CEP_INVALID',
+            message: 'O CEP deve ter 8 dígitos.',
+          },
+        ],
+      }),
     );
     renderSettings();
     await nameField();
@@ -2421,19 +2444,21 @@ describe('Church Settings social links', () => {
       socialLinks: SOCIAL_PRELOADED,
     });
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'socialLinks.0.url',
-          code: 'SOCIAL_LINK_UNSUPPORTED',
-          message: 'Rede não suportada, fale com o suporte.',
-        },
-        {
-          field: 'socialLinks.1.url',
-          code: 'SOCIAL_LINK_USE_CONTACT',
-          message:
-            'Links wa.me são números de telefone: adicione como Contato.',
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'socialLinks.0.url',
+            code: 'SOCIAL_LINK_UNSUPPORTED',
+            message: 'Rede não suportada, fale com o suporte.',
+          },
+          {
+            field: 'socialLinks.1.url',
+            code: 'SOCIAL_LINK_USE_CONTACT',
+            message:
+              'Links wa.me são números de telefone: adicione como Contato.',
+          },
+        ],
+      }),
     );
     renderSettings();
     await nameField();
@@ -2759,13 +2784,15 @@ describe('Church Contacts section', () => {
       contacts: [PHONE, { ...PHONE, value: '+5511912345678' }],
     });
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'contacts.1.value',
-          code: 'CONTACT_PHONE_INVALID',
-          message: 'Informe um telefone brasileiro válido, com DDD.',
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'contacts.1.value',
+            code: 'CONTACT_PHONE_INVALID',
+            message: 'Informe um telefone brasileiro válido, com DDD.',
+          },
+        ],
+      }),
     );
     renderSettings();
     await nameField();
@@ -2803,13 +2830,13 @@ describe('Church Contacts section', () => {
       contacts: [PHONE, { ...PHONE, value: '+5511912345678' }],
     });
     updateChurchSettings.mockRejectedValue(
-      refusedSave(
-        [0, 1].map((row) => ({
+      refusedSave({
+        fieldErrors: [0, 1].map((row) => ({
           field: `contacts.${row}.value`,
           code: 'CONTACT_PHONE_INVALID',
           message: `Telefone ${row} inválido.`,
         })),
-      ),
+      }),
     );
     renderSettings();
     await nameField();
@@ -2971,13 +2998,15 @@ describe('Church Settings legal profile', () => {
   it('marks the refused CNPJ, counts it on the section and clears it on edit', async () => {
     const user = userEvent.setup();
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'legalProfile.cnpj',
-          code: 'CNPJ_TAKEN',
-          message: 'Este CNPJ já está cadastrado; fale com o suporte.',
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'legalProfile.cnpj',
+            code: 'CNPJ_TAKEN',
+            message: 'Este CNPJ já está cadastrado; fale com o suporte.',
+          },
+        ],
+      }),
     );
     renderSettings();
     await user.type(

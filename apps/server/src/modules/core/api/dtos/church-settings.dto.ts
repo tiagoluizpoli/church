@@ -32,6 +32,7 @@ import { ChurchSettingsTakenError } from '../../domain/errors/church-settings-ta
 import { ChurchSlugTakenError } from '../../domain/errors/church-slug-taken';
 import { socialLinksSchema } from '../../domain/social-link';
 import { idSchema } from './id.dto';
+import { errorResponseSchema } from '@/shared/api/dtos/error-response.dto';
 import type { ErrorMessage } from '@/shared/api/utils/error-table.types';
 
 const churchContactResponseSchema = z.object({
@@ -196,6 +197,12 @@ export const churchSettingsValidationErrorResponseSchema = z.object({
   fieldErrors: z.array(churchSettingsFieldErrorSchema),
 });
 
+/** The 404 of a save naming an address this Church does not have, field by field like the 422. */
+export const churchSettingsNotFoundErrorResponseSchema =
+  errorResponseSchema.extend({
+    fieldErrors: z.array(churchSettingsFieldErrorSchema).optional(),
+  });
+
 const FIELD_CODE_MESSAGES: Record<ChurchSettingsFieldCode, ErrorMessage> = {
   CHURCH_NAME_LENGTH: m.error_church_settings_name_length,
   CHURCH_WEBSITE_HTTPS_ONLY: m.error_church_settings_website_https_only,
@@ -311,6 +318,18 @@ export function churchSettingsValidationError({
   return {
     error: 'VALIDATION_ERROR' as const,
     message: m.common_validation_error({}, { locale }),
+    fieldErrors,
+  };
+}
+
+/** The 404 body of a save naming an address this Church does not have. */
+export function churchSettingsNotFoundError({
+  fieldErrors,
+  locale,
+}: ChurchSettingsValidationErrorInput) {
+  return {
+    error: 'NOT_FOUND' as const,
+    message: m.error_not_found({}, { locale }),
     fieldErrors,
   };
 }

@@ -1,17 +1,9 @@
 {
   "mode": "clean-on-touch",
   "files": {
-    "apps/server/src/modules/scheduling/application/db-availability-check-manager.ts": 1,
-    "apps/server/src/modules/core/application/db-event-template-manager.ts": 1,
-    "apps/server/src/modules/scheduling/application/db-usual-setup-manager.ts": 1,
-    "apps/server/src/modules/scheduling/application/participation-view-filter.ts": 3,
     "apps/web/src/components/auth-scenes/gathering-scene.tsx": 3,
     "apps/web/src/features/scheduling/components/builder/assignment-proposal-preview.tsx": 5,
     "apps/web/src/features/scheduling/components/builder/assignment/assignment-picker.tsx": 1,
-    "apps/web/src/features/scheduling/hooks/use-answers-remind.ts": 1,
-    "apps/web/src/features/scheduling/utils/builder/cycle-builder-date.utils.ts": 1,
-    "apps/web/src/features/scheduling/utils/builder/volunteer-pool-groups.ts": 2,
-    "apps/web/src/routes/app/_active-church/schedules/$ministryId/$cycleId/assign.tsx": 1,
-    "apps/web/src/shared/utils/recurrence-phrase.ts": 1
+    "apps/web/src/features/scheduling/utils/builder/volunteer-pool-groups.ts": 2
   }
 }

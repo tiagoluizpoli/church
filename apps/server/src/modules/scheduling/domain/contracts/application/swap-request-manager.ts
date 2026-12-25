@@ -153,8 +153,7 @@ export interface ISwapRequestManager {
 export interface AssertOwnAssignmentInput {
   churchId: ChurchId;
   userId: UserId;
-  /** Null on a place a deleted account holds: nobody's own. */
-  ownerVolunteerId: VolunteerId | null;
+  assignment: Assignment;
   tx?: TransactionContext;
 }
 

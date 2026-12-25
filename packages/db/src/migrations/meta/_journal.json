@@ -974,6 +974,20 @@
       "when": 1798096489333,
       "tag": "0138_church_legal_profile_cnpj_letters",
       "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1798137693972,
+      "tag": "0139_service_invoice",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798146037672,
+      "tag": "0140_operator_action_invoice_kinds",
+      "breakpoints": true
     }
   ]
 }

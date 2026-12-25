@@ -31,11 +31,13 @@ import {
 import {
   DEFAULT_GROUPS,
   GROUP_LEVELS,
-  type GroupLevel,
   groupLevels,
   MY_SCHEDULE_SEARCH_MAX_LENGTH,
-  type MyScheduleFilters,
 } from '../lib/my-schedule-filters';
+import type {
+  GroupLevel,
+  MyScheduleFilters,
+} from '../lib/my-schedule-filters.types';
 import { cachedMyScheduleSchema } from '../lib/my-schedule-schemas';
 import {
   AssignmentBadges,

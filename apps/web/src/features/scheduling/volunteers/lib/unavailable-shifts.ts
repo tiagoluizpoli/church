@@ -1,64 +1,26 @@
 import type { CalendarDay } from '@lunalabs/time';
 import type {
+  BuildUnavailableShiftsBodyInput,
+  CheckShift,
+  CreateInitialUnavailableShiftDraftInput,
+  GetShiftDateInput,
+  IsWholeDateMarkedInput,
+  ShiftsOnDateInput,
+  ToggleShiftUnavailableInput,
+  ToggleWholeDayUnavailableInput,
+  UnavailableShiftDraft,
+} from './unavailable-shifts.types';
+import type {
   AnswerAvailabilityCheckBody,
   GetAvailabilityCheck200,
-  GetAvailabilityCheck200DaysItemShiftsItem,
 } from '@/infrastructure/api/churchAPI.schemas';
 import { dayOf } from '@/shared/utils/church-time';
-
-export type CheckShift = GetAvailabilityCheck200DaysItemShiftsItem;
 
 /** The Shifts the Volunteer can still answer, as the server flags them. */
 export function answerableShifts(check: GetAvailabilityCheck200): CheckShift[] {
   return check.days.flatMap((day) =>
     day.shifts.filter((shift) => shift.answerable),
   );
-}
-
-export interface UnavailableShiftDraft {
-  markedShiftIds: Set<string>;
-  wholeDayDates: Set<string>;
-}
-
-export interface CreateInitialUnavailableShiftDraftInput {
-  shifts: CheckShift[];
-  timeZone: string;
-}
-
-export interface ToggleShiftUnavailableInput {
-  draft: UnavailableShiftDraft;
-  shifts: CheckShift[];
-  shiftId: string;
-  timeZone: string;
-}
-
-export interface ToggleWholeDayUnavailableInput {
-  draft: UnavailableShiftDraft;
-  shifts: CheckShift[];
-  date: CalendarDay;
-  timeZone: string;
-}
-
-export interface BuildUnavailableShiftsBodyInput {
-  draft: UnavailableShiftDraft;
-}
-
-interface ShiftsOnDateInput {
-  shifts: CheckShift[];
-  date: CalendarDay;
-  timeZone: string;
-}
-
-interface IsWholeDateMarkedInput {
-  shifts: CheckShift[];
-  date: CalendarDay;
-  markedShiftIds: Set<string>;
-  timeZone: string;
-}
-
-export interface GetShiftDateInput {
-  shift: CheckShift;
-  timeZone: string;
 }
 
 /** A shift belongs to the Church-Timezone day it starts on (ADR-0003). */

@@ -73,6 +73,7 @@ export function useAnswersRemind({
   ]
     .filter((value) => value != null)
     .map((value) => parseInstant({ value }));
+  // list-order: cooldown instants from three places, to pick the latest
   const remindAvailableAt = cooldownInstants
     .sort((left, right) => compareInstants({ left, right }))
     .at(-1);

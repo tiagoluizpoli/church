@@ -137,6 +137,8 @@ function pageStatuses({
         volunteerId: position.id,
       } as CheckStatusRow)
     : undefined;
+  // list-order: the app computes the order: the keyset cursor uses this same comparison, over rows
+  // built from several reads and filtered by a computed status
   const matching = statuses
     .filter((row) => !status || answerStatusOf(row) === status)
     .filter(

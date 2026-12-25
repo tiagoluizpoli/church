@@ -3,6 +3,16 @@ import { parseTime } from '@internationalized/date';
 import { parseTimeOfDay, type TimeOfDay } from '@lunalabs/time';
 import { ChevronDown } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
+import type {
+  MinutesOfInput,
+  NearestQuarterValueInput,
+  OptionsForInput,
+  PadInput,
+  ReadSegmentsInput,
+  SegmentReading,
+  TimeOfDayFieldProps,
+  ToHHmmInput,
+} from './time-of-day-field.types';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import { TimeField, TimeInput } from '@/components/ui/time-field';
@@ -21,17 +31,8 @@ import { cn } from '@/lib/utils';
 
 const QUARTER_STEP = 15;
 
-interface PadInput {
-  value: number;
-}
-
 function pad({ value }: PadInput): string {
   return String(value).padStart(2, '0');
-}
-
-interface ToHHmmInput {
-  hour: number;
-  minute: number;
 }
 
 function toHHmm({ hour, minute }: ToHHmmInput): string {
@@ -46,18 +47,10 @@ const QUARTER_OPTIONS: TimeOfDay[] = Array.from({ length: 96 }, (_, index) => {
   });
 });
 
-interface MinutesOfInput {
-  value: TimeOfDay;
-}
-
 /** Minutes from midnight, for the "scroll to the current value" placement. */
 function minutesOf({ value }: MinutesOfInput): number {
   const [hour, minute] = value.split(':');
   return Number(hour) * 60 + Number(minute);
-}
-
-interface NearestQuarterValueInput {
-  value: TimeOfDay | null;
 }
 
 /** The row a freshly-opened list should already be scrolled to — the nearest
@@ -70,20 +63,6 @@ function nearestQuarterValue({ value }: NearestQuarterValueInput): TimeOfDay {
   const minutes = value ? minutesOf({ value }) : 9 * 60;
   const index = Math.round(minutes / QUARTER_STEP) % QUARTER_OPTIONS.length;
   return QUARTER_OPTIONS[index] as TimeOfDay;
-}
-
-/** What the two segments currently hold, and which one the caret is in. Read
- * from the DOM rather than tracked in parallel state: React Aria owns the
- * segments, only emits a value once *both* are filled, and is the authority on
- * where the caret went after a digit completed one. */
-interface SegmentReading {
-  hour: number | null;
-  minute: number | null;
-  focused: 'hour' | 'minute' | null;
-}
-
-interface ReadSegmentsInput {
-  root: HTMLElement | null;
 }
 
 function readSegments({ root }: ReadSegmentsInput): SegmentReading {
@@ -116,11 +95,6 @@ function readSegments({ root }: ReadSegmentsInput): SegmentReading {
  * single digit is ambiguous the way the segment itself treats it — `1` may
  * still become `01` or any of `10`-`19` — so all of those stay,
  * chronologically. A second digit settles it. */
-interface OptionsForInput {
-  reading: SegmentReading;
-  digits: string;
-}
-
 function optionsFor({ reading, digits }: OptionsForInput): TimeOfDay[] {
   const { hour, focused } = reading;
 
@@ -154,18 +128,6 @@ function optionsFor({ reading, digits }: OptionsForInput): TimeOfDay[] {
   }
 
   return QUARTER_OPTIONS.filter((option) => option.startsWith(`${digits}:`));
-}
-
-export interface TimeOfDayFieldProps {
-  id?: string;
-  value: TimeOfDay | null;
-  onChange: (value: TimeOfDay) => void;
-  disabled?: boolean;
-  'aria-label'?: string;
-  'aria-labelledby'?: string;
-  'aria-invalid'?: boolean;
-  'aria-describedby'?: string;
-  'data-testid'?: string;
 }
 
 /** The 24h time-of-day control: React Aria segments (typed or arrowed) plus a

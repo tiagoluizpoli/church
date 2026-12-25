@@ -1,4 +1,4 @@
-import type { UsualSetupBlock } from './usual-setup.utils';
+import type { UsualSetupBlock } from './usual-setup.utils.types';
 import type { HeadcountGridCatalogItem } from '@/features/scheduling/components/headcount-grid/headcount-grid';
 
 export interface UsualSetupBlockEditorProps {

@@ -212,13 +212,15 @@ export interface ChurchAddressUsage {
 export interface ChurchAddressRefusal {
   field: string;
   code: ChurchAddressFieldCode | 'INVALID';
+  /** The field names an address this Church does not have: the save is a 404. */
+  missing?: boolean;
 }
 
 interface ChurchAddressesRefusedInput {
   refusals: ChurchAddressRefusal[];
 }
 
-/** A save the stored addresses make invalid; the controller answers it as a 422 per field. */
+/** A save the stored addresses make invalid; the controller answers it per field, as a 422, or as a 404 when an address is missing. */
 export class ChurchAddressesRefused extends Error {
   readonly refusals: ChurchAddressRefusal[];
   constructor({ refusals }: ChurchAddressesRefusedInput) {
@@ -253,7 +255,11 @@ export function resolveChurchAddresses({
   const writes = incoming.map((address, position): ChurchAddressWrite => {
     const previous = address.id ? byId.get(address.id) : undefined;
     if (address.id && (!previous || seen.has(address.id))) {
-      refusals.push({ field: `addresses.${position}.id`, code: 'INVALID' });
+      refusals.push({
+        field: `addresses.${position}.id`,
+        code: 'INVALID',
+        missing: !previous,
+      });
     }
     if (address.id) seen.add(address.id);
     const stale =

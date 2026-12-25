@@ -493,7 +493,7 @@ describe('GET /people', () => {
     for (const id of [kidsId, missing]) {
       const { res, body } = await list(`?ministryId=${id}`);
       expect(res.statusCode).toBe(404);
-      expect(body.error).toBe('MINISTRY_NOT_FOUND');
+      expect(body.error).toBe('NOT_FOUND');
       bodies.push(body);
     }
     expect(bodies[0]).toEqual(bodies[1]);

@@ -1,6 +1,5 @@
 import { z } from 'zod';
 import type { ISwapRequestManager } from '../../domain/contracts/application/swap-request-manager';
-import { AssignmentAccessDeniedError } from '../../domain/errors/assignment-access-denied';
 import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import { createOwnPermissionHook } from '../auth/scheduling-authority-access';
 import { assignmentParamsSchema } from '../dtos/scheduling-id.dto';
@@ -19,10 +18,6 @@ import {
   authErrorResponses,
   errorResponseSchema,
 } from '@/shared/api/dtos/error-response.dto';
-import { hideAsNotFound } from '@/shared/api/utils/hide-as-not-found';
-
-/** Another Volunteer's Assignment answers 404, as for a missing one. */
-const OTHERS_ASSIGNMENT_ERRORS = [AssignmentAccessDeniedError];
 
 export class SwapRequestController implements FastifyController {
   readonly prefix = '/volunteer';
@@ -69,7 +64,7 @@ export class SwapRequestController implements FastifyController {
           params: assignmentParamsSchema,
           summary: 'Raise a swap request on one of the caller’s Assignments',
           description:
-            'Ask the leader to change one of the current Volunteer’s own published, not-started Assignments. The Assignment is not changed. Anyone else’s, or an unknown one, is 404.',
+            'Ask the leader to change one of the current Volunteer’s own published, not-started Assignments. The Assignment is not changed. Anyone else’s is 403 to who may see that Ministry’s swap requests, and 404, as an unknown one, to everyone else.',
           body: raiseSwapRequestBodySchema,
           response: {
             201: swapRequestResponseSchema,
@@ -83,15 +78,11 @@ export class SwapRequestController implements FastifyController {
       async (request, reply) => {
         const { assignmentId } = request.params;
         const body = request.body;
-        const raised = await hideAsNotFound({
-          errors: OTHERS_ASSIGNMENT_ERRORS,
-          operation: () =>
-            this.swapRequestManager.raise({
-              churchId: request.churchId,
-              userId: request.userId,
-              assignmentId,
-              note: body.note,
-            }),
+        const raised = await this.swapRequestManager.raise({
+          churchId: request.churchId,
+          userId: request.userId,
+          assignmentId,
+          note: body.note,
         });
         return reply.status(201).send(raised);
       },
@@ -108,7 +99,7 @@ export class SwapRequestController implements FastifyController {
           summary:
             'Withdraw the open swap request on one of the caller’s Assignments',
           description:
-            'Close the caller’s open swap request as withdrawn. The Assignment is not changed and nobody is notified. 409 when the request is already closed.',
+            'Close the caller’s open swap request as withdrawn. The Assignment is not changed and nobody is notified. 409 when the request is already closed. Anyone else’s Assignment is refused as when raising one.',
           response: {
             204: z.null(),
             ...authErrorResponses,
@@ -119,14 +110,10 @@ export class SwapRequestController implements FastifyController {
       },
       async (request, reply) => {
         const { assignmentId } = request.params;
-        await hideAsNotFound({
-          errors: OTHERS_ASSIGNMENT_ERRORS,
-          operation: () =>
-            this.swapRequestManager.withdraw({
-              churchId: request.churchId,
-              userId: request.userId,
-              assignmentId,
-            }),
+        await this.swapRequestManager.withdraw({
+          churchId: request.churchId,
+          userId: request.userId,
+          assignmentId,
         });
         return reply.status(204).send(null);
       },

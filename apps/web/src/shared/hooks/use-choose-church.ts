@@ -12,7 +12,7 @@ import type {
 import { switchActiveChurch } from '@/shared/utils/active-church-switch';
 import { rememberGiveUp, rememberOpening } from '@/shared/utils/church-opening';
 import { reloadInto } from '@/shared/utils/reload-into';
-import { activeChurchApi } from '@/utils/api-instances';
+import { selectActiveChurch } from '@/shared/utils/select-active-church';
 
 /** Past this, the opening screen offers a way out instead of spinning on. */
 const STALL_AFTER_MS = 8000;
@@ -58,7 +58,7 @@ export function useChooseChurch({
         },
         queryClient,
         selectActiveChurch: async ({ churchId }) => {
-          await activeChurchApi.selectActiveChurch({ churchId });
+          await selectActiveChurch({ churchId });
         },
       }),
     // The screen goes up a frame after `mutate` (inside the View Transition):

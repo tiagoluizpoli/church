@@ -41,6 +41,7 @@ import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { formatDayOf } from '@/shared/utils/church-time';
 import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
 import { randomId } from '@/shared/utils/id';
+import { invitationRefusalOf } from '@/shared/utils/invitation-refusal';
 import { redemptionApi } from '@/utils/api-instances';
 
 export const Route = createFileRoute('/app/invitations/ministry/$invitationId')(
@@ -116,10 +117,12 @@ function MinistryInvitationContent({
 
   const acceptMutation = useMutation({
     mutationFn: (reviewToken: string) =>
-      redemptionApi.acceptMinistryInvitation(invitationId, {
-        idempotencyKey,
-        reviewToken,
-      }),
+      redemptionApi
+        .acceptMinistryInvitation(invitationId, {
+          idempotencyKey,
+          reviewToken,
+        })
+        .catch((error: unknown) => invitationRefusalOf({ error })),
     onSuccess: async (outcome) => {
       // Nothing was granted: show the refreshed offer for a fresh acceptance.
       if (outcome.kind === 'offer-changed') {
@@ -147,7 +150,10 @@ function MinistryInvitationContent({
   });
 
   const declineMutation = useMutation({
-    mutationFn: () => redemptionApi.declineMinistryInvitation(invitationId),
+    mutationFn: () =>
+      redemptionApi
+        .declineMinistryInvitation(invitationId)
+        .catch((error: unknown) => invitationRefusalOf({ error })),
     onSuccess: async (outcome) => {
       setConfirmingDecline(false);
       // Inside a Church: its Home announces it. Otherwise it ends in place (#1575).

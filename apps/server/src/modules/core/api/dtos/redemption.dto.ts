@@ -16,7 +16,6 @@ import {
 
 const ministryAccessLevelValues = ['volunteer', 'leader'] as const;
 const terminalFailureReasons = [
-  'INVITATION_UNAVAILABLE',
   'VERIFICATION_FAILED',
   'IDENTITY_FAILED',
 ] as const;
@@ -197,7 +196,6 @@ export const existingMemberOutcomeResponseSchema = z.discriminatedUnion(
     z.object({ kind: z.literal('offer-changed') }),
     churchOnlyOutcomeSchema,
     z.object({ kind: z.literal('already-accepted'), churchId: z.string() }),
-    z.object({ kind: z.literal('identity-mismatch') }),
     z.object({
       kind: z.literal('retryable-failure'),
       reason: z.literal('MINISTRY_ACCEPTANCE_FAILED'),
@@ -260,10 +258,9 @@ export const churchInvitationAcceptOutcomeResponseSchema = z.discriminatedUnion(
 
 export const declineOutcomeResponseSchema = z.discriminatedUnion('kind', [
   z.object({ kind: z.literal('declined') }),
-  z.object({ kind: z.literal('identity-mismatch') }),
   z.object({
     kind: z.literal('terminal-failure'),
-    /** Superset of the two reasons decline can actually return — kept in sync with the other outcome schemas' list rather than a second hand-typed one. */
+    /** Superset of the one reason decline can actually return — kept in sync with the other outcome schemas' list rather than a second hand-typed one. */
     reason: z.enum(terminalFailureReasons),
   }),
 ]);
@@ -305,11 +302,6 @@ export const confirmTransferBodySchema = z.object({
   idempotencyKey: idSchema,
 });
 
-const transferTerminalReasons = [
-  'INVITATION_UNAVAILABLE',
-  'NO_TRANSFER_NEEDED',
-] as const;
-
 export const confirmTransferOutcomeResponseSchema = z.discriminatedUnion(
   'kind',
   [
@@ -323,10 +315,9 @@ export const confirmTransferOutcomeResponseSchema = z.discriminatedUnion(
     }),
     z.object({ kind: z.literal('password-mismatch') }),
     z.object({ kind: z.literal('name-mismatch') }),
-    z.object({ kind: z.literal('identity-mismatch') }),
     z.object({
       kind: z.literal('terminal-failure'),
-      reason: z.enum(transferTerminalReasons),
+      reason: z.enum(['NO_TRANSFER_NEEDED']),
     }),
   ],
 );

@@ -1,3 +1,4 @@
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DbActiveChurchSelectionManager } from '@/modules/core/application/db-active-church-selection-manager';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
@@ -109,6 +110,9 @@ describe('DbActiveChurchSelectionManager', () => {
 
   describe('selectActiveChurch', () => {
     it('touches "last opened" and returns the resolution when the target Church resolves', async () => {
+      membershipRepository.listByUserId.mockResolvedValueOnce([
+        { churchId: churchAId },
+      ]);
       activeChurchResolver.resolve.mockResolvedValueOnce({
         status: 'resolved',
         churchId: churchAId,
@@ -138,18 +142,35 @@ describe('DbActiveChurchSelectionManager', () => {
       });
     });
 
-    it('does not touch "last opened" when the caller has no Membership in the target Church', async () => {
+    it('refuses a Church the caller is not in as not found, without resolving or touching another one (#1976)', async () => {
+      membershipRepository.listByUserId.mockResolvedValueOnce([
+        { churchId: churchAId },
+      ]);
+      const manager = createManager();
+
+      await expect(
+        manager.selectActiveChurch({ userId, churchId: churchBId }),
+      ).rejects.toThrow(NotFoundError);
+      expect(activeChurchResolver.resolve).not.toHaveBeenCalled();
+      expect(membershipRepository.touchOpened).not.toHaveBeenCalled();
+    });
+
+    it('refuses as not found when the Membership ends before the Church resolves (#1976)', async () => {
+      membershipRepository.listByUserId.mockResolvedValueOnce([
+        { churchId: churchAId },
+        { churchId: churchBId },
+      ]);
       activeChurchResolver.resolve.mockResolvedValueOnce({
-        status: 'no_membership',
+        status: 'resolved',
+        churchId: churchAId,
+        volunteerId: null,
+        autoSelected: true,
       });
       const manager = createManager();
 
-      const result = await manager.selectActiveChurch({
-        userId,
-        churchId: churchBId,
-      });
-
-      expect(result).toEqual({ status: 'no_membership' });
+      await expect(
+        manager.selectActiveChurch({ userId, churchId: churchBId }),
+      ).rejects.toThrow(NotFoundError);
       expect(membershipRepository.touchOpened).not.toHaveBeenCalled();
     });
   });

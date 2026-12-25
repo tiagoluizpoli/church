@@ -64,7 +64,7 @@ export const churchRows = defineRowGroup<ChurchTargets>({
       }),
       expected: {
         signedOut: denied(401, 'UNAUTHORIZED'),
-        noChurch: denied(403, 'FORBIDDEN'),
+        noChurch: denied(404, 'NOT_FOUND'),
         churchOwner: allowed(200),
         churchAdmin: allowed(200),
         ministryAdmin: allowed(200),
@@ -72,8 +72,8 @@ export const churchRows = defineRowGroup<ChurchTargets>({
         member: allowed(200),
         financeOnly: allowed(200),
         volunteer: allowed(200),
-        secondChurchAdmin: allowed(200),
-        staleMembership: denied(403, 'FORBIDDEN'),
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+        staleMembership: denied(404, 'NOT_FOUND'),
       },
     },
     {

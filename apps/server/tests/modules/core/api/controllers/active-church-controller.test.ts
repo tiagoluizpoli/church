@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   afterAll,
   beforeAll,
@@ -305,14 +306,14 @@ describe('POST /api/v1/active-church/select', () => {
     expect(selectionManager.selectActiveChurch).not.toHaveBeenCalled();
   });
 
-  it('returns 403 when the caller has no Membership in the target Church', async () => {
+  it('returns 404 when the caller has no Membership in the target Church (#1976)', async () => {
     mockGetSession.mockResolvedValueOnce({
       user: { id: 'usr_1' },
       session: { activeOrganizationId: null },
     } as never);
-    selectionManager.selectActiveChurch.mockResolvedValueOnce({
-      status: 'no_membership',
-    });
+    selectionManager.selectActiveChurch.mockRejectedValueOnce(
+      new NotFoundError('Church not found'),
+    );
 
     const response = await app.inject({
       method: 'POST',
@@ -320,7 +321,8 @@ describe('POST /api/v1/active-church/select', () => {
       payload: { churchId: CHURCH_ID },
     });
 
-    expect(response.statusCode).toBe(403);
+    expect(response.statusCode).toBe(404);
+    expect(response.json().error).toBe('NOT_FOUND');
     expect(mockSetActiveOrganization).not.toHaveBeenCalled();
   });
 

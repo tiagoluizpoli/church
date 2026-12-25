@@ -138,7 +138,7 @@ export class AssignCycleController implements FastifyController {
             operationId: 'getCycleAuditLog',
             summary: "Get a Ministry's Assignment audit log for a cycle",
             description:
-              "List a Ministry's Assignment audit entries across an entire Cycle.",
+              "List a Ministry's Assignment audit entries across an entire Cycle. Parked: answers 404 until `appConfig.parked.auditPanel` is turned on.",
             querystring: cycleMinistryQuerySchema,
             response: {
               200: auditListResponseSchema,

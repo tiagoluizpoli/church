@@ -119,7 +119,7 @@ const getMinistryInvitationStatus = (
       );
     }
   /**
- * Accept a Ministry Invitation as an already-authenticated existing Church Member, granting the stated Ministry Access Level and Roles.
+ * Accept a Ministry Invitation as an already-authenticated existing Church Member, granting the stated Ministry Access Level and Roles. Somebody the invitation is not for is refused with 403; one that is unknown, expired or revoked is 404.
  * @summary Accept a Ministry Invitation as an existing Church Member
  */
 const acceptMinistryInvitation = (
@@ -134,7 +134,7 @@ const acceptMinistryInvitation = (
       );
     }
   /**
- * Decline a Ministry Invitation as its authenticated recipient, also declining a chained Church Invitation if one is paired with it.
+ * Decline a Ministry Invitation as its authenticated recipient, also declining a chained Church Invitation if one is paired with it. Somebody the invitation is not for is refused with 403; one that is unknown, expired, revoked or already used is 404.
  * @summary Decline a Ministry Invitation
  */
 const declineMinistryInvitation = (
@@ -158,7 +158,7 @@ const getVolunteerTransferPreview = (
       );
     }
   /**
- * Confirm the Volunteer Transfer, retiring the User's Volunteer profile in the source Church and creating a fresh one in the destination Church.
+ * Confirm the Volunteer Transfer, retiring the User's Volunteer profile in the source Church and creating a fresh one in the destination Church. Somebody the invitation is not for is refused with 403; one that is unknown, expired, revoked or already used is 404.
  * @summary Confirm a Volunteer Transfer
  */
 const confirmVolunteerTransfer = (

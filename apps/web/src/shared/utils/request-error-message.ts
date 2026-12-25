@@ -18,7 +18,7 @@ export function requestErrorMessage(error: unknown): string {
     : m.common_generic_error();
 }
 
-/** The server's envelope error code (`MINISTRY_NOT_FOUND`), if the request got one. */
+/** The server's envelope error code (`NOT_FOUND`), if the request got one. */
 export function requestErrorCode({
   error,
 }: RequestErrorInput): string | undefined {

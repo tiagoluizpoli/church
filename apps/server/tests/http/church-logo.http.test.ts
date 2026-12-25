@@ -335,6 +335,26 @@ describe('Church logo', () => {
     expect((await getSettings()).json().logoKey).toBeNull();
   });
 
+  it("answers another Church's stored logo key exactly as one that never existed (#1976)", async () => {
+    signIn();
+    const folder = 'public/churches/22222222-2222-4222-8222-222222222222/logo';
+    const storedKey = `${folder}/${'b'.repeat(64)}.png`;
+    await storage.put({
+      key: storedKey,
+      body: Buffer.from('logo'),
+      contentType: 'image/png',
+      cacheControl: 'no-store',
+    });
+
+    const stored = await restoreLogo(storedKey);
+    const never = await restoreLogo(`${folder}/${'c'.repeat(64)}.png`);
+
+    expect(stored.statusCode).toBe(422);
+    expect(stored.json().error).toBe('LOGO_KEY_INVALID');
+    expect(never.statusCode).toBe(422);
+    expect(never.json()).toEqual(stored.json());
+  });
+
   it("refuses to restore a key outside the Church's logo folder", async () => {
     signIn();
 

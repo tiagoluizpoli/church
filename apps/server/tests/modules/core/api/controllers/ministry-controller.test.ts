@@ -318,8 +318,8 @@ describe('Ministry Invitation minting routes', () => {
     expect(hidden.statusCode).toBe(404);
     expect(hidden.json()).toEqual(missing.json());
     expect(missing.json()).toEqual({
-      error: 'MINISTRY_NOT_FOUND',
-      message: m.error_ministry_not_found(),
+      error: 'NOT_FOUND',
+      message: m.error_not_found(),
     });
     expect(ministryInvitationManager.getDeliveryStatus).not.toHaveBeenCalled();
   });

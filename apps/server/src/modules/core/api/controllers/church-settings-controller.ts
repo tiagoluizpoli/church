@@ -1,4 +1,5 @@
 import multipart from '@fastify/multipart';
+import { ChurchAddressesRefused } from '../../domain/church-address';
 import { LOGO_MAX_BYTES } from '../../domain/church-logo';
 import type { IActiveChurchResolver } from '../../domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '../../domain/contracts/application/authority-guard';
@@ -14,6 +15,8 @@ import {
   type ChurchSettingsValidationIssue,
   churchAddressUsageBodySchema,
   churchAddressUsageResponseSchema,
+  churchSettingsNotFoundError,
+  churchSettingsNotFoundErrorResponseSchema,
   churchSettingsResponseSchema,
   churchSettingsValidationError,
   churchSettingsValidationErrorResponseSchema,
@@ -164,11 +167,12 @@ export class ChurchSettingsController implements FastifyController {
           operationId: 'updateChurchSettings',
           summary: 'Save the Active Church settings',
           description:
-            'Saves the whole set of Church Settings in one transaction, last write wins; the slug changes only when one is sent (its old value moves to the slug history). A refused save changes nothing and answers 422 with one entry per refused field (list rows addressed by index). ChurchAdmin only.',
+            'Saves the whole set of Church Settings in one transaction, last write wins; the slug changes only when one is sent (its old value moves to the slug history). A refused save changes nothing and answers 422 with one entry per refused field (list rows addressed by index); it answers 404, with the same entries, when an address it names is not the Church’s. ChurchAdmin only.',
           body: updateChurchSettingsBodySchema,
           response: {
             200: churchSettingsResponseSchema,
             ...authErrorResponses,
+            404: churchSettingsNotFoundErrorResponseSchema,
             409: errorResponseSchema,
             422: churchSettingsValidationErrorResponseSchema,
           },
@@ -196,6 +200,14 @@ export class ChurchSettingsController implements FastifyController {
         } catch (error) {
           const fieldErrors = saveRefusalFieldErrors({ error, locale });
           if (!fieldErrors) throw error;
+          if (
+            error instanceof ChurchAddressesRefused &&
+            error.refusals.some(({ missing }) => missing)
+          ) {
+            return reply
+              .code(404)
+              .send(churchSettingsNotFoundError({ fieldErrors, locale }));
+          }
           return reply
             .code(422)
             .send(churchSettingsValidationError({ fieldErrors, locale }));

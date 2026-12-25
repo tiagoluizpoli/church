@@ -1,4 +1,4 @@
-import { eventTimeBlock, templateTimeBlock } from '@church/db';
+import { churchAddress, eventTimeBlock, templateTimeBlock } from '@church/db';
 import { parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -52,6 +52,7 @@ const actorRepository = { resolveActor: vi.fn() };
 
 const CHURCH_A = '11111111-1111-4111-8111-111111111111';
 const CHURCH_B = '22222222-2222-4222-8222-222222222222';
+const UNKNOWN_ADDRESS = '99999999-9999-4999-8999-999999999999';
 const ADMIN = 'settings-admin';
 const PUBLIC_ORIGIN = 'https://app.church.test';
 
@@ -592,17 +593,49 @@ describe('Church Addresses', () => {
     expect(await readAddresses()).toHaveLength(1);
   });
 
-  it('refuses an address id that belongs to no address of this Church', async () => {
+  it('answers 404 to an address id of another Church as to an unknown one, naming the row (#1976)', async () => {
     signIn();
-    await saveAddresses([SEDE]);
+    const [sede] = (await saveAddresses([SEDE])).json().addresses;
+    const before = await readAddresses();
+    const [foreign] = await db
+      .insert(churchAddress)
+      .values({ ...SEDE, cep: '13010000', churchId: CHURCH_B, position: 0 })
+      .returning();
+
+    const other = await saveAddresses([
+      { ...SEDE, id: sede.id },
+      { ...SEDE, isMain: false, id: foreign?.id },
+    ]);
+    const unknown = await saveAddresses([
+      { ...SEDE, id: sede.id },
+      { ...SEDE, isMain: false, id: UNKNOWN_ADDRESS },
+    ]);
+
+    expect(other.statusCode).toBe(404);
+    expect(other.json()).toEqual({
+      error: 'NOT_FOUND',
+      message: expect.any(String),
+      fieldErrors: [
+        expect.objectContaining({ field: 'addresses.1.id', code: 'INVALID' }),
+      ],
+    });
+    expect(unknown.statusCode).toBe(404);
+    expect(unknown.json()).toEqual(other.json());
+    expect(await readAddresses()).toEqual(before);
+  });
+
+  it('refuses an address id sent twice as a 422', async () => {
+    signIn();
+    const [sede] = (await saveAddresses([SEDE])).json().addresses;
 
     const res = await saveAddresses([
-      { ...SEDE, id: '99999999-9999-4999-8999-999999999999' },
+      { ...SEDE, id: sede.id },
+      { ...SEDE, isMain: false, id: sede.id },
     ]);
 
     expect(res.statusCode).toBe(422);
     expect(res.json().fieldErrors).toEqual([
-      expect.objectContaining({ field: 'addresses.0.id', code: 'INVALID' }),
+      expect.objectContaining({ field: 'addresses.1.id', code: 'INVALID' }),
     ]);
   });
 
@@ -1556,28 +1589,27 @@ describe('Deleting a Church Address in use', () => {
     ]);
   });
 
-  it('refuses a replacement that is not a kept address of this Church', async () => {
+  it('refuses a replacement that is itself being deleted as a 422, and an unknown one as a 404 (#1976)', async () => {
     const { sede, anexo } = await seedUsage();
+    const refusedReplacement = expect.objectContaining({
+      field: 'addressReplacements.0.replacementAddressId',
+      code: 'INVALID',
+    });
 
     const own = await deleteAnexo(sede, [
       { addressId: anexo.id, replacementAddressId: anexo.id },
     ]);
-    const foreign = await deleteAnexo(sede, [
-      {
-        addressId: anexo.id,
-        replacementAddressId: '33333333-3333-4333-8333-333333333333',
-      },
+    const unknown = await deleteAnexo(sede, [
+      { addressId: anexo.id, replacementAddressId: UNKNOWN_ADDRESS },
     ]);
 
-    for (const res of [own, foreign]) {
-      expect(res.statusCode).toBe(422);
-      expect(res.json().fieldErrors).toEqual([
-        expect.objectContaining({
-          field: 'addressReplacements.0.replacementAddressId',
-          code: 'INVALID',
-        }),
-      ]);
-    }
+    expect(own.statusCode).toBe(422);
+    expect(own.json().fieldErrors).toEqual([refusedReplacement]);
+    expect(unknown.statusCode).toBe(404);
+    expect(unknown.json()).toMatchObject({
+      error: 'NOT_FOUND',
+      fieldErrors: [refusedReplacement],
+    });
     expect(await readAddresses()).toHaveLength(2);
   });
 

@@ -6,6 +6,7 @@ import {
   switchActiveChurch,
 } from '@/shared/utils/active-church-switch';
 import { type HomeNotice, leaveHomeNotice } from '@/shared/utils/home-notice';
+import { selectActiveChurch } from '@/shared/utils/select-active-church';
 import { activeChurchApi } from '@/utils/api-instances';
 
 export interface ContinueToChurchInput {
@@ -49,7 +50,7 @@ export function useContinueToChurch(): (
       navigate: ({ destination }) => navigate({ to: destination }),
       queryClient,
       selectActiveChurch: async ({ churchId }) => {
-        await activeChurchApi.selectActiveChurch({ churchId });
+        await selectActiveChurch({ churchId });
       },
     });
   };

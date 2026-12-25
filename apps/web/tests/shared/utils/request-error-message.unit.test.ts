@@ -34,8 +34,8 @@ describe('requestErrorMessage', () => {
 
 describe('requestErrorCode', () => {
   it("reads the server's envelope code", () => {
-    const error = axiosFailure({ error: 'MINISTRY_NOT_FOUND' });
-    expect(requestErrorCode({ error })).toBe('MINISTRY_NOT_FOUND');
+    const error = axiosFailure({ error: 'NOT_FOUND' });
+    expect(requestErrorCode({ error })).toBe('NOT_FOUND');
   });
 
   it('has none on a network failure, a non-string code or a non-request error', () => {

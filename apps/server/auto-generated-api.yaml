@@ -199,7 +199,8 @@ paths:
       tags:
         - active-church
       description: Set the session's Active Church to a Church the current User holds
-        Church Membership in.
+        Church Membership in. Any other Church, or an unknown one, is 404 and
+        leaves the Active Church as it was.
       requestBody:
         required: true
         content:
@@ -263,6 +264,34 @@ paths:
                   - message
                 additionalProperties: false
         "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - FORBIDDEN
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "404":
           description: Default Response
           content:
             application/json:
@@ -10215,8 +10244,9 @@ paths:
       description: Saves the whole set of Church Settings in one transaction, last
         write wins; the slug changes only when one is sent (its old value moves
         to the slug history). A refused save changes nothing and answers 422
-        with one entry per refused field (list rows addressed by index).
-        ChurchAdmin only.
+        with one entry per refused field (list rows addressed by index); it
+        answers 404, with the same entries, when an address it names is not the
+        Church’s. ChurchAdmin only.
       requestBody:
         required: true
         content:
@@ -10724,6 +10754,72 @@ paths:
                     type: string
                   message:
                     type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                  fieldErrors:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        field:
+                          type: string
+                        code:
+                          type: string
+                          enum:
+                            - CHURCH_NAME_LENGTH
+                            - CHURCH_WEBSITE_HTTPS_ONLY
+                            - CHURCH_WEBSITE_INVALID
+                            - CHURCH_WEBSITE_TOO_LONG
+                            - ACCENT_COLOR_INVALID
+                            - ADDRESS_REQUIRED
+                            - ADDRESS_TOO_LONG
+                            - ADDRESS_UF_INVALID
+                            - ADDRESS_CEP_INVALID
+                            - ADDRESS_PIN_INVALID
+                            - ADDRESS_MAIN_MULTIPLE
+                            - ADDRESS_MAIN_REQUIRED
+                            - ADDRESS_REPLACEMENT_REQUIRED
+                            - SOCIAL_LINK_INVALID
+                            - SOCIAL_LINK_UNSUPPORTED
+                            - SOCIAL_LINK_USE_CONTACT
+                            - SOCIAL_LINK_TOO_LONG
+                            - LEGAL_NAME_REQUIRED
+                            - LEGAL_NAME_TOO_LONG
+                            - CNPJ_REQUIRED
+                            - CNPJ_INVALID
+                            - CNPJ_TAKEN
+                            - CHURCH_SLUG_LENGTH
+                            - CHURCH_SLUG_FORMAT
+                            - CHURCH_SLUG_RESERVED
+                            - CHURCH_SLUG_TAKEN
+                            - CONTACT_PHONE_INVALID
+                            - CONTACT_EMAIL_INVALID
+                            - CONTACT_DESCRIPTION_TOO_LONG
+                            - CONTACT_GROUP_TOO_LONG
+                            - CONTACTS_TOO_MANY
+                            - ADDRESSES_TOO_MANY
+                            - SOCIAL_LINKS_TOO_MANY
+                            - INVALID
+                        message:
+                          type: string
+                      required:
+                        - field
+                        - code
+                        - message
+                      additionalProperties: false
                 required:
                   - error
                   - message
@@ -24012,7 +24108,8 @@ paths:
       summary: Get a Ministry's Assignment audit log for a cycle
       tags:
         - assign
-      description: List a Ministry's Assignment audit entries across an entire Cycle.
+      description: "List a Ministry's Assignment audit entries across an entire Cycle.
+        Parked: answers 404 until `appConfig.parked.auditPanel` is turned on."
       parameters:
         - schema:
             type: string
@@ -36131,6 +36228,8 @@ paths:
         - redemption
       description: Accept a Ministry Invitation as an already-authenticated existing
         Church Member, granting the stated Ministry Access Level and Roles.
+        Somebody the invitation is not for is refused with 403; one that is
+        unknown, expired or revoked is 404.
       requestBody:
         required: true
         content:
@@ -36230,15 +36329,6 @@ paths:
                       kind:
                         type: string
                         enum:
-                          - identity-mismatch
-                    required:
-                      - kind
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      kind:
-                        type: string
-                        enum:
                           - retryable-failure
                       reason:
                         type: string
@@ -36257,7 +36347,6 @@ paths:
                       reason:
                         type: string
                         enum:
-                          - INVITATION_UNAVAILABLE
                           - VERIFICATION_FAILED
                           - IDENTITY_FAILED
                     required:
@@ -36286,29 +36375,33 @@ paths:
           content:
             application/json:
               schema:
-                anyOf:
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                        enum:
-                          - FORBIDDEN
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: {}
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - INVITATION_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
         "422":
           description: Default Response
           content:
@@ -36382,7 +36475,9 @@ paths:
       tags:
         - redemption
       description: Decline a Ministry Invitation as its authenticated recipient, also
-        declining a chained Church Invitation if one is paired with it.
+        declining a chained Church Invitation if one is paired with it. Somebody
+        the invitation is not for is refused with 403; one that is unknown,
+        expired, revoked or already used is 404.
       parameters:
         - schema:
             type: string
@@ -36412,20 +36507,10 @@ paths:
                       kind:
                         type: string
                         enum:
-                          - identity-mismatch
-                    required:
-                      - kind
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      kind:
-                        type: string
-                        enum:
                           - terminal-failure
                       reason:
                         type: string
                         enum:
-                          - INVITATION_UNAVAILABLE
                           - VERIFICATION_FAILED
                           - IDENTITY_FAILED
                     required:
@@ -36454,29 +36539,33 @@ paths:
           content:
             application/json:
               schema:
-                anyOf:
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                        enum:
-                          - FORBIDDEN
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: {}
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - INVITATION_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
         "422":
           description: Default Response
           content:
@@ -36721,7 +36810,8 @@ paths:
         - redemption
       description: Confirm the Volunteer Transfer, retiring the User's Volunteer
         profile in the source Church and creating a fresh one in the destination
-        Church.
+        Church. Somebody the invitation is not for is refused with 403; one that
+        is unknown, expired, revoked or already used is 404.
       requestBody:
         required: true
         content:
@@ -36805,20 +36895,10 @@ paths:
                       kind:
                         type: string
                         enum:
-                          - identity-mismatch
-                    required:
-                      - kind
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      kind:
-                        type: string
-                        enum:
                           - terminal-failure
                       reason:
                         type: string
                         enum:
-                          - INVITATION_UNAVAILABLE
                           - NO_TRANSFER_NEEDED
                     required:
                       - kind
@@ -36846,29 +36926,33 @@ paths:
           content:
             application/json:
               schema:
-                anyOf:
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                        enum:
-                          - FORBIDDEN
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: {}
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - INVITATION_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
         "422":
           description: Default Response
           content:
@@ -43462,7 +43546,8 @@ paths:
         - volunteer
       description: Ask the leader to change one of the current Volunteer’s own
         published, not-started Assignments. The Assignment is not changed.
-        Anyone else’s, or an unknown one, is 404.
+        Anyone else’s is 403 to who may see that Ministry’s swap requests, and
+        404, as an unknown one, to everyone else.
       requestBody:
         required: true
         content:
@@ -43657,7 +43742,7 @@ paths:
         - volunteer
       description: Close the caller’s open swap request as withdrawn. The Assignment
         is not changed and nobody is notified. 409 when the request is already
-        closed.
+        closed. Anyone else’s Assignment is refused as when raising one.
       parameters:
         - schema:
             type: string

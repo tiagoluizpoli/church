@@ -1,4 +1,5 @@
 import type { SQL } from 'bun';
+import { leadsMinistry } from '@/app-calls';
 
 /**
  * Routes with parameters render one fixed seeded entity per persona (#1561).
@@ -49,6 +50,7 @@ export async function resolveEntities({
   email,
   church,
 }: ResolveEntitiesInput): Promise<Entities> {
+  const leads = await leadsMinistry({ query: (text) => sql.unsafe(text) });
   const rows: Record<string, string | null>[] = await sql`
     with church as (select id, slug from organization where slug = ${church ?? FALLBACK_CHURCH}),
     semente as (select id from organization where slug = ${FALLBACK_CHURCH}),
@@ -59,14 +61,14 @@ export async function resolveEntities({
       join ministry mi on mi.id = mm.ministry_id
       where v.user_id = (select id from persona)
         and mm.church_id = (select id from church) and mm.status = 'active'
-      order by mm.ministry_access_level = 'leader' desc, mi.name, mi.id limit 1),
+      order by ${sql.unsafe(leads)} desc, mi.name, mi.id limit 1),
     chosen_ministry as (select coalesce(
       (select ministry_id from own_ministry),
       (select id from ministry where church_id = (select id from church) order by name, id limit 1),
       (select id from ministry where church_id = (select id from semente) order by name, id limit 1)) as id),
     chosen_cycle as (select coalesce(
-      (select id from cycle where church_id = (select id from church) and has_been_sent order by start_date, id limit 1),
-      (select id from cycle where church_id = (select id from semente) and has_been_sent order by start_date, id limit 1)) as id),
+      (select id from cycle where church_id = (select id from church) and coalesce(to_jsonb(cycle)->>'has_been_opened', to_jsonb(cycle)->>'has_been_sent')::boolean order by start_date, id limit 1),
+      (select id from cycle where church_id = (select id from semente) and coalesce(to_jsonb(cycle)->>'has_been_opened', to_jsonb(cycle)->>'has_been_sent')::boolean order by start_date, id limit 1)) as id),
     first_event as (select id from event where cycle_id = (select id from chosen_cycle) order by start, id limit 1),
     ministry_block as (
       select etb.id from event_time_block etb
@@ -114,7 +116,7 @@ export async function resolveEntities({
         (select source_template_time_block_id from usual_setup where church_id = (select id from semente) order by ministry_id, source_template_time_block_id limit 1)) as "blockId",
       coalesce(
         (select id from member where user_id = (select id from persona) and organization_id = (select id from church)),
-        (select id from member where organization_id = (select id from church) and role = 'admin' order by created_at, id limit 1)) as "memberId",
+        (select id from member where organization_id = (select id from church) order by role = 'admin' desc, created_at, id limit 1)) as "memberId",
       coalesce(
         (select id from invitation where organization_id = (select id from church) and status = 'pending' order by email, id limit 1),
         (select id from invitation where organization_id = (select id from semente) and status = 'pending' order by email, id limit 1)) as "invitationId",
@@ -123,7 +125,13 @@ export async function resolveEntities({
         (select id from ministry_invitation where church_id = (select id from church) and status = 'pending' order by created_at, id limit 1),
         (select id from ministry_invitation where church_id = (select id from semente) and status = 'pending' order by created_at, id limit 1)) as "ministryInvitationId"
   `;
-  const row = rows[0] ?? {};
+  // Only sides with billing have Terms of Use.
+  const [terms] =
+    await sql`select to_regclass('terms_version') is not null as found`;
+  const [current] = terms?.found
+    ? await sql`select version from terms_version order by effective_from desc, version limit 1`
+    : [];
+  const row = { ...rows[0], version: current?.version };
   return Object.fromEntries(
     Object.entries(row).filter((entry): entry is [string, string] =>
       Boolean(entry[1]),

@@ -652,6 +652,15 @@ describe('the Pagar agora window', () => {
 });
 
 describe('Faturamento', () => {
+  it('has no banner: its own alert says it (#1984)', async () => {
+    openBilling();
+
+    expect(await screen.findAllByTestId('overdue-bill')).toHaveLength(1);
+    await settled();
+
+    expect(screen.queryByTestId('lock-banner')).toBeNull();
+  });
+
   const ruler = () =>
     screen.findByRole('region', { name: m.billing_grace_ruler_title() });
   const steps = async () =>

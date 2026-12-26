@@ -30,7 +30,7 @@ const DOCUMENT_TYPES = [
   { value: 'cpf', label: () => m.billing_profile_cpf() },
 ] as const;
 
-/** The Billing Profile's edit dialog: two columns on a desktop. */
+/** The Billing Profile's edit dialog: who pays beside the address on a desktop. */
 export function BillingProfileDialog({
   profile,
   onClose,
@@ -68,7 +68,7 @@ export function BillingProfileDialog({
   return (
     <ResponsiveFormSurface
       open
-      medium
+      wide
       onOpenChange={(open) => (open ? undefined : onClose())}
       closeDisabled={save.isPending}
       title={m.billing_profile_title()}
@@ -89,131 +89,137 @@ export function BillingProfileDialog({
         </>
       }
     >
-      <div className="grid gap-4 pt-2 sm:grid-cols-2 md:pt-0">
-        <div className="sm:col-span-2">
-          <IconInputField
-            label={m.billing_profile_legal_name()}
-            value={draft.legalName}
-            autoComplete="organization"
-            onChange={(event) => set({ legalName: event.target.value })}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label className="font-medium text-sm">
-            {m.billing_profile_document_type()}
-          </Label>
-          <Select
-            value={draft.documentType}
-            onValueChange={(value) =>
-              set({
-                documentType: value === 'cpf' || value === 'cnpj' ? value : '',
-              })
-            }
-          >
-            <SelectTrigger
-              aria-label={m.billing_profile_document_type()}
-              className="w-full"
+      {/* Who pays, then the address. */}
+      <div className="grid items-start gap-4 pt-2 md:grid-cols-2 md:gap-6 md:pt-0">
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <IconInputField
+              label={m.billing_profile_legal_name()}
+              value={draft.legalName}
+              autoComplete="organization"
+              onChange={(event) => set({ legalName: event.target.value })}
+            />
+          </div>
+          <div className="space-y-1.5">
+            <Label className="font-medium text-sm">
+              {m.billing_profile_document_type()}
+            </Label>
+            <Select
+              value={draft.documentType}
+              onValueChange={(value) =>
+                set({
+                  documentType:
+                    value === 'cpf' || value === 'cnpj' ? value : '',
+                })
+              }
             >
-              <SelectValue
-                placeholder={m.billing_profile_document_type_placeholder()}
+              <SelectTrigger
+                aria-label={m.billing_profile_document_type()}
+                className="w-full"
               >
-                {typeLabel?.()}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {DOCUMENT_TYPES.map(({ value, label }) => (
-                <SelectItem key={value} value={value}>
-                  {label()}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-        <IconInputField
-          label={typeLabel?.() ?? m.billing_profile_document()}
-          value={draft.document}
-          error={
-            documentRefused ? m.billing_profile_document_invalid() : undefined
-          }
-          autoCapitalize="characters"
-          onChange={(event) => set({ document: event.target.value })}
-        />
-        <div className="sm:col-span-2">
+                <SelectValue
+                  placeholder={m.billing_profile_document_type_placeholder()}
+                >
+                  {typeLabel?.()}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {DOCUMENT_TYPES.map(({ value, label }) => (
+                  <SelectItem key={value} value={value}>
+                    {label()}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
           <IconInputField
-            label={m.billing_profile_email()}
-            hint={m.billing_profile_email_hint()}
-            type="email"
-            value={draft.email}
-            autoComplete="email"
-            onChange={(event) => set({ email: event.target.value })}
-          />
-        </div>
-        <div className="sm:col-span-2">
-          <IconInputField
-            label={m.church_settings_address_street()}
-            value={draft.street}
-            autoComplete="address-line1"
-            onChange={(event) => set({ street: event.target.value })}
-          />
-        </div>
-        <IconInputField
-          label={m.church_settings_address_number()}
-          value={draft.number}
-          onChange={(event) => set({ number: event.target.value })}
-        />
-        <IconInputField
-          label={m.church_settings_address_complement()}
-          hint={m.church_settings_address_optional()}
-          value={draft.complement}
-          onChange={(event) => set({ complement: event.target.value })}
-        />
-        <IconInputField
-          label={m.church_settings_address_bairro()}
-          value={draft.bairro}
-          onChange={(event) => set({ bairro: event.target.value })}
-        />
-        <IconInputField
-          label={m.church_settings_address_city()}
-          value={draft.city}
-          autoComplete="address-level2"
-          onChange={(event) => set({ city: event.target.value })}
-        />
-        <div className="space-y-1.5">
-          <Label className="font-medium text-sm">
-            {m.church_settings_address_uf()}
-          </Label>
-          <Select
-            value={draft.uf}
-            onValueChange={(uf) =>
-              set({ uf: UFS.find((known) => known === uf) ?? '' })
+            label={typeLabel?.() ?? m.billing_profile_document()}
+            value={draft.document}
+            error={
+              documentRefused ? m.billing_profile_document_invalid() : undefined
             }
-          >
-            <SelectTrigger
-              aria-label={m.church_settings_address_uf()}
-              className="w-full"
-            >
-              <SelectValue
-                placeholder={m.church_settings_address_uf_placeholder()}
-              >
-                {draft.uf || undefined}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              {UFS.map((uf) => (
-                <SelectItem key={uf} value={uf}>
-                  {uf}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            autoCapitalize="characters"
+            onChange={(event) => set({ document: event.target.value })}
+          />
+          <div className="sm:col-span-2">
+            <IconInputField
+              label={m.billing_profile_email()}
+              hint={m.billing_profile_email_hint()}
+              type="email"
+              value={draft.email}
+              autoComplete="email"
+              onChange={(event) => set({ email: event.target.value })}
+            />
+          </div>
         </div>
-        <IconInputField
-          label={m.church_settings_address_cep()}
-          value={draft.cep}
-          inputMode="numeric"
-          autoComplete="postal-code"
-          onChange={(event) => set({ cep: event.target.value })}
-        />
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="sm:col-span-2">
+            <IconInputField
+              label={m.church_settings_address_street()}
+              value={draft.street}
+              autoComplete="address-line1"
+              onChange={(event) => set({ street: event.target.value })}
+            />
+          </div>
+          <IconInputField
+            label={m.church_settings_address_number()}
+            value={draft.number}
+            onChange={(event) => set({ number: event.target.value })}
+          />
+          <IconInputField
+            label={m.church_settings_address_complement()}
+            hint={m.church_settings_address_optional()}
+            value={draft.complement}
+            onChange={(event) => set({ complement: event.target.value })}
+          />
+          <IconInputField
+            label={m.church_settings_address_bairro()}
+            value={draft.bairro}
+            onChange={(event) => set({ bairro: event.target.value })}
+          />
+          <IconInputField
+            label={m.church_settings_address_city()}
+            value={draft.city}
+            autoComplete="address-level2"
+            onChange={(event) => set({ city: event.target.value })}
+          />
+          <div className="space-y-1.5">
+            <Label className="font-medium text-sm">
+              {m.church_settings_address_uf()}
+            </Label>
+            <Select
+              value={draft.uf}
+              onValueChange={(uf) =>
+                set({ uf: UFS.find((known) => known === uf) ?? '' })
+              }
+            >
+              <SelectTrigger
+                aria-label={m.church_settings_address_uf()}
+                className="w-full"
+              >
+                <SelectValue
+                  placeholder={m.church_settings_address_uf_placeholder()}
+                >
+                  {draft.uf || undefined}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                {UFS.map((uf) => (
+                  <SelectItem key={uf} value={uf}>
+                    {uf}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+          <IconInputField
+            label={m.church_settings_address_cep()}
+            value={draft.cep}
+            inputMode="numeric"
+            autoComplete="postal-code"
+            onChange={(event) => set({ cep: event.target.value })}
+          />
+        </div>
       </div>
     </ResponsiveFormSurface>
   );

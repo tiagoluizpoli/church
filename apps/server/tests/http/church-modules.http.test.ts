@@ -147,7 +147,7 @@ describe('reading the Modules', () => {
     auditTellsAll = false;
   });
 
-  it('names every Open Cycle that has not ended in the Church’s own day, newest first', async () => {
+  it('names every Open Cycle that has not ended in the Church’s own day, earliest first', async () => {
     // 01:30 UTC on the 2nd is still the 1st in São Paulo.
     setTestClock({ instant: after(15.5 * HOUR_MS) });
     const build = (name: string, dates: [string, string], state = 'open') =>
@@ -172,9 +172,9 @@ describe('reading the Modules', () => {
     });
 
     expect((await read()).json().openCycles).toEqual([
-      { name: 'Janeiro', endDate: '2027-01-31' },
-      { name: 'Novembro', endDate: '2026-11-30' },
       { name: 'Hoje', endDate: '2026-11-01' },
+      { name: 'Novembro', endDate: '2026-11-30' },
+      { name: 'Janeiro', endDate: '2027-01-31' },
     ]);
   });
 });

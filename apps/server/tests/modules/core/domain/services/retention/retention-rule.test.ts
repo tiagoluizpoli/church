@@ -417,7 +417,10 @@ describe('retentionViewOf: what the Modules screen reads', () => {
       toldDeletionOn: null,
       deletedOn: null,
     });
-    expect(view(null).toldDeletionOn).toBeNull();
+  });
+
+  it('answers nothing for a Module never turned on', () => {
+    expect(viewWith(null, 12, true)).toBeNull();
   });
 
   it('tells the day once the first warning counts', () => {

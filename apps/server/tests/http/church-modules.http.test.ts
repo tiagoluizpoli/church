@@ -139,7 +139,9 @@ describe('reading the Modules', () => {
   it('reads a Module with no record as off', async () => {
     await db.delete(churchModule).where(eq(churchModule.churchId, CHURCH));
 
-    expect((await read()).json().modules).toEqual([OFF]);
+    expect((await read()).json().modules).toEqual([
+      { ...OFF, dataRetention: null },
+    ]);
 
     expect((await turn({ isOn: true })).json().modules).toEqual([ON]);
     expect((await stateOf())?.isOn).toBe(true);

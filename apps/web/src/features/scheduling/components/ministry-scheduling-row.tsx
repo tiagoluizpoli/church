@@ -1,4 +1,6 @@
 import { m } from '@church/i18n/messages';
+import { getLocale } from '@church/i18n/runtime';
+import { formatCalendarDay, parseInstant, today } from '@lunalabs/time';
 import { useId, useRef, useState } from 'react';
 import {
   AlertDialog,
@@ -25,6 +27,7 @@ import {
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import type { MinistryModuleRowProps } from '@/shared/components/ministry-sections.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { useTimezone } from '@/shared/hooks/use-timezone';
 
 /** Scheduling's row of the Módulos card: whether the Ministry serves it, saved at once (only a stop that has to wait asks first), and its minutes, saved with Save. */
 export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
@@ -40,6 +43,7 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
   const switchRef = useRef<HTMLElement>(null);
   const switchId = useId();
   const descriptionId = useId();
+  const { churchTimezone } = useTimezone();
 
   if (scheduling.isPending) {
     return (
@@ -66,7 +70,8 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
     );
   }
 
-  const { state, stopWouldWait, prepMinutes, wrapUpMinutes } = scheduling.data;
+  const { state, stopWouldWait, stoppingAfter, prepMinutes, wrapUpMinutes } =
+    scheduling.data;
   const isStopping = state === 'stopping';
   // The switch answers at once; a failed save puts it back.
   const isOn = save.isPending ? save.variables.serving : state === 'serving';
@@ -102,6 +107,21 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
           <p id={descriptionId} className="text-muted-foreground text-sm">
             {m.ministry_module_volunteer_scheduling_description()}
           </p>
+          {isStopping && stoppingAfter ? (
+            <p className="font-medium text-sm">
+              {m.ministry_module_stopping_until({
+                date: formatCalendarDay({
+                  day: today({
+                    instant: parseInstant({ value: stoppingAfter.lastEnd }),
+                    timeZone: churchTimezone,
+                  }),
+                }),
+                cycles: new Intl.ListFormat(getLocale(), {
+                  type: 'conjunction',
+                }).format(stoppingAfter.cycleNames),
+              })}
+            </p>
+          ) : null}
         </div>
         <Switch
           ref={switchRef}

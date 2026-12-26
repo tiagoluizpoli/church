@@ -15,3 +15,7 @@ export interface RefreshWhenPaidInput {
   overdueBills?: OverdueBill[];
   lock: ModuleLockState;
 }
+
+export interface OverdueAlertBillInput {
+  billId: string;
+}

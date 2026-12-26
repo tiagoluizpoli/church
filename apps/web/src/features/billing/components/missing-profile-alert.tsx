@@ -31,7 +31,7 @@ export function MissingProfileAlert({
         {linksToBilling ? (
           <Link
             to="/app/billing"
-            className="font-medium text-primary underline underline-offset-4"
+            className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 md:min-h-0"
           >
             {m.billing_profile_alert_open()}
           </Link>

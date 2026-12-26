@@ -5,7 +5,7 @@ import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 
 const TAB_CLASS = cn(
-  '-mb-px inline-flex items-center gap-2 whitespace-nowrap border-transparent border-b-2 px-3 py-2 font-medium text-muted-foreground text-sm hover:text-foreground',
+  '-mb-px inline-flex min-h-11 items-center gap-2 whitespace-nowrap border-transparent border-b-2 px-3 py-2 font-medium text-muted-foreground text-sm hover:text-foreground md:min-h-0',
   // Inset: the scroll container would clip an outer ring.
   'outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
   'data-[status=active]:border-primary data-[status=active]:text-foreground',

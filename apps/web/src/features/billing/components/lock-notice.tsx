@@ -105,14 +105,18 @@ export function LockNotice() {
   const showsLine =
     !seesBills && !managesModules && lock.locked && onSchedulingScreen;
 
+  const readOnlyLine = m.billing_lock_read_only_line({
+    module: m.nav_group_volunteer_scheduling(),
+  });
+
   const [announcement, setAnnouncement] = useState('');
   useEffect(() => {
     if (!showsLine || announced.has(churchId)) return;
     announced.add(churchId);
-    setAnnouncement(m.error_module_locked());
+    setAnnouncement(readOnlyLine);
     const timer = setTimeout(() => setAnnouncement(''), ANNOUNCEMENT_MS);
     return () => clearTimeout(timer);
-  }, [showsLine, churchId]);
+  }, [showsLine, churchId, readOnlyLine]);
 
   return (
     <div ref={stripRef} className="shrink-0">
@@ -134,13 +138,18 @@ export function LockNotice() {
         ) : null}
       </div>
       {showsLine ? (
-        <p
-          className="flex items-center gap-2 px-(--workspace-pad-x) pt-2 text-muted-foreground text-sm"
+        <div
+          className="px-(--workspace-pad-x) pt-(--workspace-gap)"
           data-testid="read-only-line"
         >
-          <Lock aria-hidden className="size-4 shrink-0" />
-          {m.error_module_locked()}
-        </p>
+          {/* The hidden region below announces it once. */}
+          <Alert role="none">
+            <Lock aria-hidden />
+            <AlertDescription className="text-sm">
+              {readOnlyLine}
+            </AlertDescription>
+          </Alert>
+        </div>
       ) : null}
       <div role="status" className="sr-only">
         {announcement}

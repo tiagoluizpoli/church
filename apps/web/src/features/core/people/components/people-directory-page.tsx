@@ -8,7 +8,6 @@ import type {
   PersonMinistry,
   PersonProps,
 } from './people-directory-page.types';
-import { CutTooltip } from '@/components/cut-tooltip';
 import {
   FILTER_TOOLBAR_FILTERS,
   FILTER_TOOLBAR_SEARCH,
@@ -33,6 +32,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { CutTooltip } from '@/components/ui/tooltip';
 import {
   WorkspaceIntroPanel,
   WorkspacePage,
@@ -90,20 +90,31 @@ function ministryLabel({ name, ministryAccessLevel }: PersonMinistry): string {
 }
 
 function PersonMinistries({ person }: PersonProps) {
+  if (person.ministries.length === 0)
+    return (
+      <p className="text-muted-foreground text-sm">
+        {m.people_no_ministries()}
+      </p>
+    );
+  const labels = person.ministries.map((ministry) => ({
+    id: ministry.id,
+    text: ministryLabel(ministry),
+  }));
   return (
-    <div className="flex flex-wrap items-center gap-2 text-sm">
-      {person.ministries.length === 0 ? (
-        <span className="text-muted-foreground">
-          {m.people_no_ministries()}
-        </span>
-      ) : (
-        person.ministries.map((ministry) => (
-          <Badge key={ministry.id} variant="outline">
-            {ministryLabel(ministry)}
-          </Badge>
-        ))
-      )}
-    </div>
+    <CutTooltip
+      content={labels.map((label) => <span key={label.id}>{label.text}</span>)}
+      className="flex min-w-0 flex-wrap items-center gap-2 text-sm"
+    >
+      {labels.map((label) => (
+        <Badge
+          key={label.id}
+          variant="outline"
+          className="h-auto min-h-5 min-w-0 max-w-full shrink"
+        >
+          <span data-cut>{label.text}</span>
+        </Badge>
+      ))}
+    </CutTooltip>
   );
 }
 
@@ -488,6 +499,7 @@ export function PeopleDirectoryPage({
                 type="button"
                 variant="outline"
                 disabled={query.isFetchingNextPage}
+                className="min-h-11 md:min-h-0"
                 onClick={() => query.fetchNextPage()}
               >
                 {query.isFetchingNextPage ? <Spinner /> : null}

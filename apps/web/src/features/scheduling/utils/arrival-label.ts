@@ -21,5 +21,6 @@ export function arrivalLabel({
 /** ` · Chegada 08:30`, to follow a Shift's time, or null when it has no arrival. */
 export function withArrival(input: ArrivalLabelInput): string | null {
   const arrival = arrivalLabel(input);
-  return arrival ? ` · ${arrival}` : null;
+  // The dot keeps to the word before it, so no wrapped line starts with one.
+  return arrival ? `\u00a0· ${arrival}` : null;
 }

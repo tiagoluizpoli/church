@@ -24,7 +24,7 @@ export function assignmentRoleLine({
 }: AssignmentRoleLineInput): string {
   const ministry =
     showMinistry && a.ministryName !== a.sectorName ? [a.ministryName] : [];
-  return [a.roleName, a.sectorName, ...ministry].join(' · ');
+  return [a.roleName, a.sectorName, ...ministry].join('\u00a0· ');
 }
 
 /** Amber marks a swap state the Volunteer should know of: their open request, or stepping into one. */

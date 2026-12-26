@@ -169,6 +169,9 @@ describe('/app/ministries/$ministryId/operational (roles panel)', () => {
     renderRoles();
     await roleRows();
 
+    expect(
+      screen.getByRole('button', { name: m.ministry_roles_add() }),
+    ).toHaveClass('max-md:min-h-11');
     await user.click(
       screen.getByRole('button', { name: m.ministry_roles_add() }),
     );

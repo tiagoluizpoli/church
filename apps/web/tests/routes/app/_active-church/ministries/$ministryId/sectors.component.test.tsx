@@ -139,6 +139,9 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
       sectors: [BABIES, { id: 'sector-door', name: 'Main Door' }, STAGE],
     });
 
+    expect(screen.getByRole('button', { name: m.sectors_add() })).toHaveClass(
+      'max-md:min-h-11',
+    );
     await user.click(screen.getByRole('button', { name: m.sectors_add() }));
     const dialog = await screen.findByRole('dialog');
     await user.type(

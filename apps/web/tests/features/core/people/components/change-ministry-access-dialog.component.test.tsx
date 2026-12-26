@@ -214,6 +214,15 @@ describe('Make leader / Make volunteer', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('asks a caller making themself leader without naming them', async () => {
+    getPerson.mockResolvedValue(detail([card()], true));
+    const { dialog } = await openDialog('leader');
+
+    expect(
+      within(dialog).getByText(m.people_make_leader_own_title(names)),
+    ).toBeVisible();
+  });
+
   it('confirms naming the Person and Ministry, shows pending, then refreshes reads and capabilities', async () => {
     let resolve: (value: unknown) => void = () => undefined;
     changeMinistryAccess.mockReturnValue(

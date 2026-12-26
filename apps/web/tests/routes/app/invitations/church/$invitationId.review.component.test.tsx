@@ -152,6 +152,30 @@ describe('the signed-in Church Invitation review route', () => {
     );
   });
 
+  it('gives a phone the touch size on Aceitar and Recusar', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: false,
+          media: query,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    await setup();
+
+    for (const name of [
+      m.ministry_invitation_accept(),
+      m.ministry_invitation_decline(),
+    ]) {
+      expect(await screen.findByRole('button', { name })).toHaveClass('h-11');
+    }
+    vi.restoreAllMocks();
+  });
+
   it('with a resolved Active Church, shows that Church, the sections the caller can reach and the bell', async () => {
     getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
     listActiveChurchOptions.mockResolvedValue({

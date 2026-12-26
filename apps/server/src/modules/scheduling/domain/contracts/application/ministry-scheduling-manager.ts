@@ -1,6 +1,10 @@
+import type { Instant } from '@lunalabs/time';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
-import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type {
+  MinistryRepository,
+  ParticipationCycle,
+} from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type {
   MinistrySchedulingPart,
   MinistrySchedulingSettingsRepository,
@@ -11,11 +15,19 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
 /** Whether the Ministry serves Volunteer Scheduling, worked out when read. */
 export type MinistrySchedulingState = 'serving' | 'stopping' | 'stopped';
 
+/** The work under way a stop waits for. */
+export interface StoppingAfter {
+  lastEnd: Instant;
+  cycleNames: string[];
+}
+
 /** Scheduling's part of a Ministry as its settings show it. */
 export interface MinistrySchedulingView {
   state: MinistrySchedulingState;
   /** Whether switching off now would mean Stopping: work is under way. */
   stopWouldWait: boolean;
+  /** What a Stopping Ministry waits for; null in the other states. */
+  stoppingAfter: StoppingAfter | null;
   prepMinutes: number;
   wrapUpMinutes: number;
 }
@@ -36,7 +48,7 @@ export interface UpdateMinistrySchedulingInput {
 
 export interface ToMinistrySchedulingViewInput {
   part: MinistrySchedulingPart;
-  stopWouldWait: boolean;
+  underWay: ParticipationCycle[];
 }
 
 export interface MinistrySchedulingViewInput {

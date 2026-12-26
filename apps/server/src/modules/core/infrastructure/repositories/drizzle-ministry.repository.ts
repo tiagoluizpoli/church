@@ -8,7 +8,7 @@ import {
   sector,
 } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
-import { nowAsDate, toDate } from '@lunalabs/time';
+import { fromDate, nowAsDate, toDate } from '@lunalabs/time';
 import {
   and,
   asc,
@@ -18,6 +18,7 @@ import {
   ilike,
   inArray,
   isNull,
+  max,
   notExists,
   or,
   type SQL,
@@ -357,7 +358,11 @@ export class DrizzleMinistryRepository implements MinistryRepository {
     tx,
   }: ListUnendedParticipationCyclesInput): Promise<ParticipationCycle[]> {
     const rows = await getClient({ db: this.db, tx })
-      .selectDistinct({ cycleId: cycle.id, cycleName: cycle.name })
+      .select({
+        cycleId: cycle.id,
+        cycleName: cycle.name,
+        lastEnd: max(event.end),
+      })
       .from(actuallyServes)
       .innerJoin(
         eventTimeBlock,
@@ -366,10 +371,13 @@ export class DrizzleMinistryRepository implements MinistryRepository {
       .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
       .innerJoin(cycle, eq(cycle.id, event.cycleId))
       .where(workUnderWay({ churchId, ministryId, now }))
+      .groupBy(cycle.id, cycle.name)
       .orderBy(asc(cycle.name), asc(cycle.id));
     return rows.map((row) => ({
       cycleId: row.cycleId as CycleId,
       cycleName: row.cycleName,
+      // A group has at least one Event, so it has an end.
+      lastEnd: fromDate({ date: row.lastEnd as Date }),
     }));
   }
 

@@ -57,7 +57,7 @@ export function PublicContactsSection({
                   <li key={contact.value} className="flex flex-wrap gap-x-3">
                     <a
                       href={href}
-                      className="underline-offset-4 hover:underline"
+                      className="underline-offset-4 hover:underline max-md:inline-block max-md:py-2.5"
                     >
                       {label}
                       {contact.isWhatsApp ? (
@@ -77,7 +77,7 @@ export function PublicContactsSection({
                       <a
                         href={`tel:${contact.value}`}
                         aria-label={m.public_contacts_call({ number: label })}
-                        className="font-medium text-primary underline-offset-4 hover:underline"
+                        className="font-medium text-primary underline-offset-4 hover:underline max-md:inline-block max-md:min-w-11 max-md:py-2.5"
                       >
                         {m.public_contacts_call_short()}
                       </a>
@@ -95,7 +95,7 @@ export function PublicContactsSection({
                       href={url}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="inline-flex items-center gap-2 underline-offset-4 hover:underline"
+                      className="inline-flex items-center gap-2 underline-offset-4 hover:underline max-md:min-h-11"
                     >
                       <Icon aria-hidden className="size-4" />
                       {known?.label ?? network}

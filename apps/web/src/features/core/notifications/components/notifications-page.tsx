@@ -201,7 +201,7 @@ function Title({ item, title, wrap }: NotificationTitleProps) {
     <span
       className={cn(
         'text-foreground',
-        wrap ? 'line-clamp-2 text-base' : 'truncate text-sm',
+        wrap ? 'text-base' : 'truncate text-sm',
         item.isUnread ? 'font-semibold' : 'font-medium',
       )}
     >
@@ -603,7 +603,7 @@ export function NotificationsPage() {
                         >
                           <Title item={item} title={words.title} wrap />
                           <NotificationNamePause />
-                          <span className="line-clamp-2 text-pretty text-muted-foreground text-sm">
+                          <span className="text-pretty text-muted-foreground text-sm">
                             {words.summary}
                           </span>{' '}
                           <span className="flex items-center gap-2 text-muted-foreground text-sm tabular-nums">

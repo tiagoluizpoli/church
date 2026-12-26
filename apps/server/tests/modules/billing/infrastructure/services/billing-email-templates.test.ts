@@ -1,9 +1,11 @@
-import { parseCalendarDay } from '@lunalabs/time';
+import { parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
+import type { BillingEmailPayload } from '@/modules/billing/domain/contracts/infrastructure/billing-email-sender';
 import {
   billingEmailTemplates,
   billingRange,
 } from '@/modules/billing/infrastructure/services/billing-email-templates';
+import { prepareEmail } from '@/modules/core/infrastructure/services/email-templates';
 
 const RANGES = [
   { from: 0, upTo: 150 },
@@ -93,5 +95,169 @@ describe('the payment confirmed email', () => {
     const { facts, action } = contentOf('pt-BR', null);
     expect(facts).toHaveLength(1);
     expect(action).toBeUndefined();
+  });
+});
+
+const MODULES = 'https://app.church.test/app/modules';
+const BILLING = 'https://app.church.test/app/billing';
+const day = (value: string) => parseCalendarDay({ value });
+const instant = (value: string) => parseInstant({ value });
+
+const base = {
+  to: 'olga@semente.test',
+  churchName: 'Igreja Semente',
+  churchLogoUrl: null,
+  churchAccent: null,
+  recipientFirstName: 'Olga',
+};
+const range = { from: 151, upTo: 300 };
+const modules = [
+  { module: 'scheduling', priceReais: 50, previousPriceReais: 40 },
+];
+const trial: BillingEmailPayload = {
+  ...base,
+  kind: 'billing.trial-ending',
+  module: 'scheduling',
+  lastDay: day('2026-12-31'),
+  daysBefore: 7,
+  priceReais: 50,
+  actionUrl: MODULES,
+};
+const deletion: BillingEmailPayload = {
+  ...base,
+  kind: 'billing.module-data-deletion',
+  module: 'scheduling',
+  warning: 'first',
+  deletionOn: day('2027-01-02'),
+  hasOverdueBill: false,
+  actionUrl: MODULES,
+};
+const terms: BillingEmailPayload = {
+  ...base,
+  kind: 'billing.terms-version',
+  version: '2',
+  // 02:00 UTC on 25/01 is still 24/01 in São Paulo.
+  effectiveFrom: instant('2027-01-25T02:00:00.000Z'),
+  churchTimezone: 'America/Sao_Paulo',
+  moment: 'announced',
+  actionUrl: MODULES,
+};
+const asking: BillingEmailPayload[] = [
+  {
+    ...base,
+    kind: 'billing.courtesy-ending',
+    until: day('2027-01-31'),
+    firstBillOn: day('2027-02-01'),
+    modules,
+    hasBillingProfile: false,
+    actionUrl: BILLING,
+  },
+  {
+    ...base,
+    kind: 'billing.pix-automatic-unavailable',
+    dueOn: day('2027-01-10'),
+    actionUrl: BILLING,
+  },
+  {
+    ...base,
+    kind: 'billing.price-change',
+    module: 'scheduling',
+    memberRange: range,
+    priceReais: 50,
+    previousPriceReais: 40,
+    firstBillOn: day('2027-02-01'),
+    actionUrl: BILLING,
+  },
+  {
+    ...base,
+    kind: 'billing.member-range-approaching',
+    memberCount: 142,
+    nextRange: range,
+    modules,
+    actionUrl: BILLING,
+  },
+  {
+    ...base,
+    kind: 'billing.member-range-crossed',
+    memberCount: 162,
+    memberRange: range,
+    previousRange: { from: 0, upTo: 150 },
+    modules,
+    actionUrl: BILLING,
+  },
+];
+
+const render = (payload: BillingEmailPayload, locale: 'pt-BR' | 'en') =>
+  prepareEmail({
+    payload,
+    templates: [billingEmailTemplates],
+    from: 'Church <hi@church.test>',
+    locale,
+    appName: 'Church',
+  }).request;
+
+describe('the buttons of the emails that ask for something', () => {
+  const buttonLine = (payload: BillingEmailPayload, locale: 'pt-BR' | 'en') =>
+    render(payload, locale)
+      .text.split('\n')
+      .find((line) => line.includes('https://'));
+
+  it.each([
+    ['pt-BR', 'Abrir Módulos', 'Abrir Faturamento'],
+    ['en', 'Open Modules', 'Open Billing'],
+  ] as const)('go to the page the text names (%s)', (locale, modulesLabel, billingLabel) => {
+    for (const payload of [trial, deletion, terms]) {
+      expect(buttonLine(payload, locale)).toBe(`${modulesLabel}: ${MODULES}`);
+    }
+    for (const payload of asking) {
+      expect(buttonLine(payload, locale)).toBe(`${billingLabel}: ${BILLING}`);
+    }
+  });
+
+  it('are absent for who may not open Módulos', () => {
+    for (const payload of [trial, deletion]) {
+      const without = { ...payload, actionUrl: null };
+      expect(buttonLine(without, 'pt-BR')).toBeUndefined();
+    }
+  });
+});
+
+describe('the days an email names', () => {
+  it('names the Terms by their day in the Church time zone, not the version', () => {
+    expect(render(terms, 'pt-BR').subject).toBe(
+      'Novos Termos de uso, de 24/01/2027',
+    );
+    const effective = { ...terms, moment: 'effective' as const };
+    expect(render(effective, 'en').subject).toBe(
+      'The Terms of Use of 24/01/2027 apply from today',
+    );
+  });
+
+  it('says the day of the Lock and of the turn-off, with no hour', () => {
+    // 02:00 UTC on 22/12 is 23:00 on 21/12 in São Paulo.
+    const at = instant('2026-12-22T02:00:00.000Z');
+    const church = {
+      ...base,
+      churchTimezone: 'America/Sao_Paulo',
+      actionUrl: BILLING,
+    };
+    const locked: BillingEmailPayload = {
+      ...church,
+      kind: 'billing.lock-applied',
+      lockedAt: at,
+    };
+    const turnedOff: BillingEmailPayload = {
+      ...church,
+      kind: 'billing.module-turned-off-automatically',
+      module: 'scheduling',
+      appliedAt: at,
+      priceReais: null,
+    };
+
+    for (const payload of [locked, turnedOff]) {
+      const { text } = render(payload, 'pt-BR');
+      expect(text).toContain('21/12/2026');
+      expect(text).not.toMatch(/\d{2}:\d{2}/);
+    }
   });
 });

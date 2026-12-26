@@ -612,12 +612,16 @@ export type BillingNotificationRequestDataOf<
   K extends BillingNotificationRequestKind,
 > = z.infer<BillingNotificationRequestSchemas[K]>;
 
+/** Whether the recipient may open the page an email's button goes to; absent gives none. */
+const pageAccessShape = { opensModules: z.boolean().optional() };
+
 /** What a frozen row must hold to render a Billing kind's email or notice. */
 export const billingNotificationDeliveryFactsSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
-  trial_ending: trialEndingNotificationDataSchema.extend(
-    emailFactsSchema.shape,
-  ),
+  trial_ending: trialEndingNotificationDataSchema.extend({
+    ...emailFactsSchema.shape,
+    ...pageAccessShape,
+  }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   module_turned_off: moduleTurnedOffRequestSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
@@ -637,13 +641,15 @@ export const billingNotificationDeliveryFactsSchemas = {
     emailFactsSchema.shape,
   ),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
-  module_data_deletion_soon: moduleDataDeletionNotificationDataSchema.extend(
-    emailFactsSchema.shape,
-  ),
+  module_data_deletion_soon: moduleDataDeletionNotificationDataSchema.extend({
+    ...emailFactsSchema.shape,
+    ...pageAccessShape,
+  }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
-  module_data_deletion_week: moduleDataDeletionNotificationDataSchema.extend(
-    emailFactsSchema.shape,
-  ),
+  module_data_deletion_week: moduleDataDeletionNotificationDataSchema.extend({
+    ...emailFactsSchema.shape,
+    ...pageAccessShape,
+  }),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   bill_issued: billIssuedNotificationDataSchema.extend(emailFactsSchema.shape),
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case

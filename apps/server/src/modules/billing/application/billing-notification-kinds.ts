@@ -58,6 +58,7 @@ import type {
   ChurchNameOfInput,
   IBillingNotificationKinds,
   LockOnNowInput,
+  RecipientInput,
   ReplaceTransactionalInput,
   RetentionWarningKindInput,
   RetentionWarningNow,
@@ -84,8 +85,9 @@ import { webLink } from '@/modules/core/domain/services/notifications/web-link';
 import { retentionWarningDay } from '@/modules/core/domain/services/retention/retention-rule';
 import { parseRetentionMonths } from '@/modules/core/domain/services/retention/retention-settings';
 
-/** Faturamento in the web app. */
+/** Faturamento and Módulos in the web app. */
 const BILLING_PATH = '/app/billing';
+const MODULES_PATH = '/app/modules';
 
 /**
  * Billing's notification kinds (spec #1550, section 8, and #1551, section 9),
@@ -94,9 +96,10 @@ const BILLING_PATH = '/app/billing';
  * answer "is this still wanted?" with whether the person may still see the
  * bills (section 9), so a former Finance holder is told nothing. The Lock and
  * turn-off bells, which also reach managers, the retention warnings (#1913)
- * and the overdue notices (#1918) read their facts again on every attempt. The
- * Module and Terms kinds link nowhere: Finance can't open Módulos. The money
- * kinds open Faturamento, which the Owner and Finance can.
+ * and the overdue notices (#1918) read their facts again on every attempt. An
+ * email that asks for something has a button (#1990): Faturamento, which the
+ * Owner and Finance can open, or Módulos, only for who may open it, so not
+ * Finance. The Module and Terms bells link nowhere.
  */
 export class BillingNotificationKinds implements IBillingNotificationKinds {
   private readonly churchRepository: BillingNotificationKindsDependencies['churchRepository'];
@@ -109,6 +112,8 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
   private readonly emailPreparer: BillingNotificationKindsDependencies['emailPreparer'];
   /** Faturamento, where the Owner and Finance pay: their money emails' button. */
   private readonly billingUrl: string;
+  /** Módulos, where a Module is turned on or off and the Terms accepted. */
+  private readonly modulesUrl: string;
   private readonly defaultLocale: BillingNotificationKindsDependencies['defaultLocale'];
   private readonly authorityManager: BillingNotificationKindsDependencies['authorityManager'];
 
@@ -136,6 +141,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
     this.defaultLocale = defaultLocale;
     this.authorityManager = authorityManager;
     this.billingUrl = webLink({ baseUrl: webBaseUrl, path: BILLING_PATH });
+    this.modulesUrl = webLink({ baseUrl: webBaseUrl, path: MODULES_PATH });
   }
 
   notificationKinds(): NotificationKindHandler<ChurchRecipient>[] {
@@ -158,6 +164,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
             daysBefore: data.daysBefore,
             priceReais: data.priceReais,
             churchName: church.name,
+            opensModules: await this.opensModules({ to }),
           },
           data,
         });
@@ -173,6 +180,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         lastDay: data.lastDay,
         daysBefore: data.daysBefore,
         priceReais: data.priceReais,
+        actionUrl: data.opensModules ? this.modulesUrl : null,
       }),
       inbox: ({ data }) => ({
         kind: 'trial_ending',
@@ -232,6 +240,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         firstBillOn: data.firstBillOn,
         modules: data.modules,
         hasBillingProfile: data.hasBillingProfile,
+        actionUrl: this.billingUrl,
       }),
       inbox: ({ data }) => ({
         kind: 'courtesy_ending',
@@ -264,6 +273,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         memberCount: data.memberCount,
         nextRange: data.nextRange,
         modules: data.modules,
+        actionUrl: this.billingUrl,
       }),
       inbox: ({ data }) => ({
         kind: 'member_range_approaching',
@@ -295,6 +305,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         memberRange: data.memberRange,
         previousRange: data.previousRange,
         modules: data.modules,
+        actionUrl: this.billingUrl,
       }),
       inbox: ({ data }) => ({
         kind: 'member_range_crossed',
@@ -327,6 +338,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         priceReais: data.priceReais,
         previousPriceReais: data.previousPriceReais,
         firstBillOn: data.firstBillOn,
+        actionUrl: this.billingUrl,
       }),
       inbox: ({ data }) => ({
         kind: 'price_change',
@@ -359,6 +371,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         effectiveFrom: data.effectiveFrom,
         churchTimezone: data.churchTimezone,
         moment: data.moment,
+        actionUrl: this.modulesUrl,
       }),
       inbox: ({ data }) => ({
         kind: 'terms_version',
@@ -473,6 +486,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         churchAccent: data.churchAccent,
         recipientFirstName: address.firstName,
         dueOn: data.dueOn,
+        actionUrl: this.billingUrl,
       }),
       inbox: ({ data }) => ({
         kind: 'pix_automatic_unavailable',
@@ -800,6 +814,17 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
     ];
   }
 
+  /** Whether the recipient may open Módulos, so gets its button. */
+  private async opensModules({ to }: RecipientInput): Promise<boolean> {
+    const { churchId, userId } = to;
+    const { allowed } = await this.authorityManager.decidePermission({
+      churchId,
+      userId,
+      question: { permission: 'core:modules.view', record: { churchId } },
+    });
+    return allowed;
+  }
+
   /** The copy the recipient may still read; null for none (#1913). */
   private async audienceNow({
     to,
@@ -1048,7 +1073,9 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
       loadFacts: async ({ to, data }) => {
         const warned = await this.retentionWarningNow({ to, data, warning });
         if (!warned) return { status: 'gone' };
-        return withQueuedIdentity({ resolved: { ...data, ...warned }, data });
+        const opensModules = await this.opensModules({ to });
+        const resolved = { ...data, ...warned, opensModules };
+        return withQueuedIdentity({ resolved, data });
       },
       email: ({ data, address }) => ({
         kind: 'billing.module-data-deletion',
@@ -1061,6 +1088,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         warning,
         deletionOn: data.deletionOn,
         hasOverdueBill: data.hasOverdueBill,
+        actionUrl: data.opensModules ? this.modulesUrl : null,
       }),
       inbox: ({ data }) => ({
         kind,

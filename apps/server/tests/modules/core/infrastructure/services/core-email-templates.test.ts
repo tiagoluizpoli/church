@@ -563,13 +563,13 @@ describe('prepareEmail — Ownership Transfer, to the Owner who asked (#1544)', 
 
     expect(request.to).toEqual(['olga@example.com']);
     expect(request.subject).toBe(
-      'Você pediu para passar Igreja da Paz para Pedro Lima',
+      'Você pediu para passar a igreja para Pedro Lima',
     );
     expect(request.text).toBe(
       [
         'Igreja da Paz',
         'Olá, Olga!',
-        'Você pediu para passar Igreja da Paz para Pedro Lima',
+        'Você pediu para passar a igreja para Pedro Lima',
         'Pedro Lima passa a ser Responsável em 21/12/2026 09:00, no horário da igreja. Você continua como Administrador.',
         'Para cancelar antes disso, abra a aba Acesso e configurações de Pedro Lima e toque em Cancelar.',
         'Não foi você? Troque sua senha agora, em "Esqueceu a senha?" na tela de entrada, e depois cancele a passagem.',
@@ -583,9 +583,7 @@ describe('prepareEmail — Ownership Transfer, to the Owner who asked (#1544)', 
   it('reads in English', () => {
     const request = prepareIn(started, 'en');
 
-    expect(request.subject).toBe(
-      'You asked to hand Igreja da Paz to Pedro Lima',
-    );
+    expect(request.subject).toBe('You asked to hand the church to Pedro Lima');
     expect(request.text).toContain(
       'Pedro Lima becomes Owner on 21/12/2026 09:00, church time. You stay on as an Admin.',
     );
@@ -600,9 +598,7 @@ describe('prepareEmail — Ownership Transfer, to the Owner who asked (#1544)', 
       kind: 'ownership-transfer.completed',
     });
 
-    expect(request.subject).toBe(
-      'Pedro Lima agora é Responsável por Igreja da Paz',
-    );
+    expect(request.subject).toBe('Pedro Lima agora é Responsável pela igreja');
     expect(request.text).toContain(
       'Você continua na igreja como Administrador.',
     );
@@ -631,7 +627,7 @@ describe('prepareEmail — Ownership Transfer, to the Owner who asked (#1544)', 
     const request = prepareIn(cancelled);
 
     expect(request.subject).toBe(
-      'Passagem de Igreja da Paz para Pedro Lima cancelada',
+      'Passagem da igreja para Pedro Lima cancelada',
     );
     expect(request.text).toContain(line);
   });

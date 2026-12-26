@@ -1,0 +1,6 @@
+/* The Escalas table (DESIGN.md, Lists & Tables). Loaded with the route chunk, out of the entry stylesheet's budget. */
+
+/* The floor keeps one long Ministry name from pushing the row's buttons off screen. */
+.schedules-table .schedules-ministry {
+  min-width: 6rem;
+}

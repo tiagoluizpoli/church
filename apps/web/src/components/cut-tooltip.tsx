@@ -8,7 +8,12 @@ import {
 } from '@/components/ui/tooltip';
 
 /** When a `data-cut` text inside is cut, this takes focus (the grid's arrow keys reach it, not Tab) and hover or focus shows `content`. */
-export function CutTooltip({ content, className, children }: CutTooltipProps) {
+export function CutTooltip({
+  content,
+  className,
+  tabbable = true,
+  children,
+}: CutTooltipProps) {
   const box = useRef<HTMLDivElement>(null);
   const [cut, setCut] = useState(false);
   // No dependencies: new data can change what is cut without resizing the box.
@@ -29,7 +34,7 @@ export function CutTooltip({ content, className, children }: CutTooltipProps) {
   return (
     <Tooltip disabled={!cut}>
       <TooltipTrigger
-        render={<div ref={box} tabIndex={cut ? 0 : undefined} />}
+        render={<div ref={box} tabIndex={cut && tabbable ? 0 : undefined} />}
         className={className}
       >
         {children}

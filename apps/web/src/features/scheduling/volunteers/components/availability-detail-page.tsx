@@ -67,14 +67,16 @@ function AvailabilityAnswerView({
           panel && 'grid grid-cols-[minmax(0,1fr)_18rem] items-start gap-4',
         )}
       >
-        <div className="surface-panel">
-          <div className="workspace-panel-lg">
-            <AvailabilityDayList answer={answer} idPrefix={idPrefix} />
+        {answer.check.days.length > 0 ? (
+          <div className="surface-panel">
+            <div className="workspace-panel-lg">
+              <AvailabilityDayList answer={answer} idPrefix={idPrefix} />
+            </div>
+            {answer.canEdit && !wide ? (
+              <AvailabilityAnswerBar answer={answer} idPrefix={idPrefix} />
+            ) : null}
           </div>
-          {answer.canEdit && !wide ? (
-            <AvailabilityAnswerBar answer={answer} idPrefix={idPrefix} />
-          ) : null}
-        </div>
+        ) : null}
         {panel ? (
           <AvailabilityAnswerPanel answer={answer} idPrefix={idPrefix} />
         ) : null}

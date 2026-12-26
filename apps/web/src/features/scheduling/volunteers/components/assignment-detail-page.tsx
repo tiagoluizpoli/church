@@ -136,13 +136,13 @@ function WhenValue({ when, arrival, timing, countdown }: WhenValueProps) {
       <span className="tabular-nums">{when}</span>
       {arrival ? (
         <>
-          <span aria-hidden="true"> · </span>
+          <span aria-hidden="true">{'\u00a0· '}</span>
           <span className="tabular-nums">{arrival}</span>
         </>
       ) : null}
       {state ? (
         <>
-          <span aria-hidden="true"> · </span>
+          <span aria-hidden="true">{'\u00a0· '}</span>
           {state}
         </>
       ) : null}
@@ -369,8 +369,8 @@ function ReplacingStatus({ detail }: ReplacingStatusProps) {
 /** One Role's seats, as on the full schedule. */
 function RosterRow({ group }: RosterRowProps) {
   return (
-    <li className="grid gap-1.5 py-3 first:pt-0 last:pb-0 md:grid-cols-[minmax(10rem,16rem)_1fr] md:items-center md:gap-4 md:py-2.5">
-      <h3 className="font-medium text-muted-foreground text-sm md:text-foreground">
+    <li className="grid gap-1.5 py-3 first:pt-0 last:pb-0 lg:grid-cols-[minmax(10rem,16rem)_1fr] lg:items-center lg:gap-4 lg:py-2.5">
+      <h3 className="font-medium text-muted-foreground text-sm lg:text-foreground">
         {group.sectorName} · {group.roleName}
       </h3>
       <div className="text-sm">

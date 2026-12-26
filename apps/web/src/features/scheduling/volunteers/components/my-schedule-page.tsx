@@ -398,7 +398,9 @@ function UpcomingTable({
                   )}
                 >
                   {assignmentTimeRange({ assignment, timeZone })}
-                  {withArrival({ ...assignment, timeZone })}
+                  <span className="max-xl:hidden">
+                    {withArrival({ ...assignment, timeZone })}
+                  </span>
                 </span>
               );
             case 'event':
@@ -552,7 +554,7 @@ function FilterBar({ filters, options, disabled, onChange }: FilterBarProps) {
         commitNow();
       }}
     >
-      <div className="flex min-w-48 flex-1 flex-col gap-1">
+      <div className="flex min-w-48 flex-1 flex-col gap-1 md:w-64 md:flex-none">
         <Label htmlFor="my-schedule-filter-search">
           {m.my_schedule_filter_search()}
         </Label>

@@ -61,6 +61,7 @@ import type {
   UnlistedPage,
   UnlistedPageNameInput,
 } from '@/components/app-shell.types';
+import { CutTooltip } from '@/components/cut-tooltip';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -795,6 +796,7 @@ export function AppShell({
         to,
         isLast: index === pathSegments.length - 1,
         linked: !(isSchedulePath && index >= 2),
+        named: overridesBySegment.has(segment),
       };
       return isSchedulePath && index === 2
         ? [{ ...crumb, isLast: false }, ...scheduleScreenCrumb]
@@ -1068,33 +1070,47 @@ export function AppShell({
           className="relative hidden h-(--app-topbar-h) shrink-0 items-center justify-between border-border/70 border-b bg-background/92 px-(--workspace-pad-x) backdrop-blur md:flex"
         >
           {/* Breadcrumbs start at the left edge: the sidebar owns its toggle. */}
-          <Breadcrumb data-testid="breadcrumbs" className="min-w-0">
+          <Breadcrumb data-testid="breadcrumbs" className="min-w-0 flex-1">
             <BreadcrumbList className="flex-nowrap text-sm">
               {breadcrumbs.map((crumb, index) => {
                 const isLast = crumb.isLast;
+                const link = !isLast && crumb.linked;
+                const label = crumb.named ? (
+                  <span data-cut>{crumb.label}</span>
+                ) : (
+                  crumb.label
+                );
+                const item = isLast ? (
+                  <BreadcrumbPage className="font-semibold">
+                    {label}
+                  </BreadcrumbPage>
+                ) : link ? (
+                  <BreadcrumbLink
+                    render={
+                      <Link to={crumb.to} activeOptions={{ exact: true }} />
+                    }
+                  >
+                    {label}
+                  </BreadcrumbLink>
+                ) : (
+                  <span className="text-muted-foreground">{label}</span>
+                );
                 return (
                   <React.Fragment key={crumb.key}>
                     {index > 0 && <BreadcrumbSeparator />}
-                    <BreadcrumbItem>
-                      {isLast ? (
-                        <BreadcrumbPage className="font-semibold">
-                          {crumb.label}
-                        </BreadcrumbPage>
-                      ) : !crumb.linked ? (
-                        <span className="text-muted-foreground">
-                          {crumb.label}
-                        </span>
-                      ) : (
-                        <BreadcrumbLink
-                          render={
-                            <Link
-                              to={crumb.to}
-                              activeOptions={{ exact: true }}
-                            />
-                          }
+                    <BreadcrumbItem
+                      className={crumb.named ? 'min-w-0' : 'shrink-0'}
+                    >
+                      {crumb.named ? (
+                        <CutTooltip
+                          content={crumb.label}
+                          className="min-w-12"
+                          tabbable={!link}
                         >
-                          {crumb.label}
-                        </BreadcrumbLink>
+                          {item}
+                        </CutTooltip>
+                      ) : (
+                        item
                       )}
                     </BreadcrumbItem>
                   </React.Fragment>
@@ -1104,7 +1120,7 @@ export function AppShell({
           </Breadcrumb>
 
           {/* Right side controls */}
-          <div className="flex items-center gap-2">
+          <div className="ml-3 flex shrink-0 items-center gap-2">
             {paletteEnabled && (
               <button
                 type="button"

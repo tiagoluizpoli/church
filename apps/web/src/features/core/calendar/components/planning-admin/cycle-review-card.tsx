@@ -40,6 +40,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { DataTable } from '@/components/ui/data-table';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
+import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { RetryAlert } from '@/shared/components/retry-alert';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
@@ -113,6 +114,7 @@ export function CycleReviewCard({
     handleDeleteEventTimeBlock,
   } = useCycleReviewCard();
   const { churchTimezone } = useTimezone();
+  const compact = !useMediaQuery(LG_MEDIA_QUERY);
   const [calendarRowsState, setCalendarRowsState] =
     useState<ExpandedCalendarRowsState>({ expandedEventIds: new Set() });
   const [dialogState, dispatchDialog] = useReducer(dialogReducer, {
@@ -264,8 +266,9 @@ export function CycleReviewCard({
 
                 <DataTable<CalendarVisibleRow>
                   aria-label={m.cycle_review_title()}
-                  columns={calendarTableColumns()}
+                  columns={calendarTableColumns({ compact })}
                   items={visibleCalendarRows}
+                  dependencies={[compact]}
                   mobileItems={visibleCalendarRows.filter(
                     (row) => row.kind !== 'event-time-block',
                   )}
@@ -333,6 +336,7 @@ export function CycleReviewCard({
                         }),
                       deleteEventTimeBlockPending,
                       timeZone: churchTimezone,
+                      compact,
                       onToggleExpand: toggleEventExpanded,
                       onDeleteEventTimeBlockOpenChange: ({
                         eventTimeBlockId,

@@ -15,6 +15,7 @@ import {
 import { PlanningAdminProvider } from '@/features/core/calendar/components/planning-admin/planning-admin-context';
 import { routeTree } from '@/routeTree.gen';
 import { renderWithProviders } from '@/tests/setup/render';
+import { atViewportWidth } from '@/tests/setup/viewport';
 
 const listCycles = vi.fn();
 
@@ -78,6 +79,25 @@ function cycle({ id, startDate = '2026-08-01', state = 'draft' }: CycleInput) {
 }
 
 describe('CycleListCard', () => {
+  it('below xl keeps Situação and Open and leaves the event count out', async () => {
+    atViewportWidth(768);
+    listCycles.mockResolvedValue({ cycles: [cycle({ id: 'cycle-1' })] });
+
+    render();
+
+    const table = await screen.findByRole('grid', { name: m.cycles_title() });
+    expect(
+      within(table).getByRole('columnheader', {
+        name: m.cycles_column_status(),
+      }),
+    ).toBeVisible();
+    expect(
+      within(table).queryByRole('columnheader', {
+        name: m.cycles_column_events(),
+      }),
+    ).not.toBeInTheDocument();
+  });
+
   it('renders each Cycle as a row with its dates, state and an Open link', async () => {
     listCycles.mockResolvedValue({
       cycles: [{ ...cycle({ id: 'cycle-1', state: 'open' }), name: 'Agosto' }],

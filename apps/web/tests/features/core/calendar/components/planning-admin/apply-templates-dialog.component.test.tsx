@@ -93,6 +93,14 @@ describe('ApplyTemplatesDialog', () => {
     ).toBeVisible();
   });
 
+  it('puts Close above the main button, as every other dialog does', async () => {
+    renderDialog();
+    await checkboxes();
+
+    // The first button of the footer; the corner "×" has the same name.
+    expect(submit().previousElementSibling).toHaveTextContent(m.shell_close());
+  });
+
   it('applies only the selected templates and reports localized counts', async () => {
     const { user } = renderDialog();
     const [, midweek] = await checkboxes();

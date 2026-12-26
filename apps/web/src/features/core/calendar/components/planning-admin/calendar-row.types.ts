@@ -60,12 +60,18 @@ export interface ConfirmDeleteEventTimeBlockInput {
   eventTimeBlockId: string;
 }
 
+export interface CalendarTableColumnsInput {
+  /** Below `lg` date and time move under the name and two columns leave. */
+  compact: boolean;
+}
+
 export interface RenderCalendarCellInput {
   item: CalendarVisibleRow;
   column: DataTableColumn;
   /** The reviewed Cycle, for the nested Edit Event link. */
   cycleId: string;
   isExpanded: boolean;
+  compact: boolean;
   isReadOnly: boolean;
   canPreviewMove?: boolean;
   /** A scheduled Event of an Open Cycle can be edited until it ends. */
@@ -91,6 +97,7 @@ export interface ParentRowCellProps {
   row: CycleCalendarTableRow;
   cycleId: string;
   isExpanded: boolean;
+  compact: boolean;
   isReadOnly: boolean;
   canPreviewMove: boolean;
   canEdit: boolean;
@@ -105,6 +112,7 @@ export interface EventTimeBlockRowCellProps {
   cycleId: string;
   canPreviewMove: boolean;
   canCancelBlock: boolean;
+  compact: boolean;
   isReadOnly: boolean;
   isConfirmingDelete: boolean;
   deletePending: boolean;

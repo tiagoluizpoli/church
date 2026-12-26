@@ -92,6 +92,7 @@ function EventBlockRow({
             type="button"
             variant="ghost"
             size="sm"
+            className="max-md:h-11"
             onClick={() => onRemoveBlock({ blockKey: block.key })}
           >
             {m.event_editor_block_remove({ number })}
@@ -182,7 +183,7 @@ export function EventEditorForm({
 
   return (
     <form
-      className="space-y-4"
+      className="max-w-3xl space-y-4"
       data-testid="event-editor-form"
       onSubmit={(event) => {
         event.preventDefault();
@@ -256,7 +257,13 @@ export function EventEditorForm({
             onRemoveBlock={onRemoveBlock}
           />
         ))}
-        <Button type="button" variant="outline" size="sm" onClick={onAddBlock}>
+        <Button
+          type="button"
+          variant="outline"
+          size="sm"
+          className="max-md:h-11"
+          onClick={onAddBlock}
+        >
           {m.event_editor_block_add()}
         </Button>
       </section>

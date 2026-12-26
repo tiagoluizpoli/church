@@ -7,6 +7,7 @@ import { describe, expect, it, onTestFinished, vi } from 'vitest';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
+import { atViewportWidth } from '@/tests/setup/viewport';
 
 const listCycles = vi.fn();
 const listEventTemplates = vi.fn().mockResolvedValue({ templates: [] });
@@ -129,7 +130,7 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
 
   it.each([
     [false, / quando estiver pronto para a escala\.$/],
-    [true, / para os ministérios quando estiver pronto\.$/],
+    [true, / abra o ciclo quando estiver pronto\.$/],
   ])('speaks of the schedule on the review page only while Scheduling is on (off: %s)', async (schedulingOff, ending) => {
     church.schedulingOff = schedulingOff;
     onTestFinished(() => {
@@ -151,6 +152,71 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
     renderCycles('/app/cycles/cycle-1');
 
     expect(await screen.findByText(ending)).toBeVisible();
+  });
+
+  it.each([
+    ['open', m.cycle_review_description_open()],
+    ['past', m.cycle_review_description_past()],
+  ])('writes the intro for a Cycle that is %s', async (state, description) => {
+    const cycle = {
+      id: 'cycle-1',
+      name: 'August 2026',
+      startDate: '2026-08-01T00:00:00.000Z',
+      endDate: '2026-08-31T00:00:00.000Z',
+      state,
+    };
+    listCycles.mockResolvedValue({ cycles: [cycle] });
+    getCycle.mockResolvedValue({
+      cycle,
+      events: [],
+      counts: { eventCount: 0, eventTimeBlockCount: 0 },
+    });
+    renderCycles('/app/cycles/cycle-1');
+
+    expect(await screen.findByText(description)).toBeVisible();
+  });
+
+  it("titles the new-Event page, and keeps a Draft's other actions outlined with 44px controls on a phone", async () => {
+    atViewportWidth(390);
+    const cycle = {
+      id: 'cycle-1',
+      name: 'August 2026',
+      startDate: '2026-08-01T00:00:00.000Z',
+      endDate: '2026-08-31T00:00:00.000Z',
+      state: 'draft',
+    };
+    listCycles.mockResolvedValue({ cycles: [cycle] });
+    getCycle.mockResolvedValue({
+      cycle,
+      events: [],
+      counts: { eventCount: 0, eventTimeBlockCount: 0 },
+    });
+    const user = userEvent.setup();
+    renderCycles('/app/cycles/cycle-1');
+
+    const apply = await screen.findByTestId(
+      'open-apply-templates-dialog-button',
+    );
+    const addEvent = screen.getByRole('link', {
+      name: m.cycles_add_event_button(),
+    });
+    for (const action of [apply, addEvent]) {
+      expect(action).toHaveClass('border-border', 'h-11');
+      expect(action).not.toHaveClass('bg-primary');
+    }
+
+    await user.click(addEvent);
+
+    expect(
+      await screen.findByRole('heading', {
+        name: m.event_editor_create_title(),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getAllByText(m.event_editor_create_title(), {
+        selector: 'h1, h2, [data-slot="card-title"]',
+      }),
+    ).toHaveLength(1);
   });
 
   it('is read-only when the selected cycle is open: no apply/manual-event controls', async () => {

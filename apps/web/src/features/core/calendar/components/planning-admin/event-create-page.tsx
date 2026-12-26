@@ -15,12 +15,7 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 /** Reads its own Cycle by route id, so a direct visit or refresh works. */
 export function EventCreatePage({ cycleId }: EventCreatePageProps) {
   return (
-    <EventEditorPage
-      cycleId={cycleId}
-      testId="event-create"
-      title={m.event_editor_create_title()}
-      description={m.event_editor_create_description()}
-    >
+    <EventEditorPage cycleId={cycleId} testId="event-create">
       {({ cycle }) =>
         cycle.state !== 'past' ? (
           <EventCreateForm cycleId={cycleId} cycle={cycle} />

@@ -9081,9 +9081,20 @@ export const GetMinistryScheduling200State = {
   stopped: 'stopped',
 } as const;
 
+/**
+ * @nullable
+ */
+export type GetMinistryScheduling200StoppingAfter = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  lastEnd: string;
+  cycleNames: string[];
+} | null;
+
 export type GetMinistryScheduling200 = {
   state: GetMinistryScheduling200State;
   stopWouldWait: boolean;
+  /** @nullable */
+  stoppingAfter: GetMinistryScheduling200StoppingAfter;
   /**
      * @minimum 0
      * @maximum 240
@@ -9165,9 +9176,20 @@ export const UpdateMinistryScheduling200State = {
   stopped: 'stopped',
 } as const;
 
+/**
+ * @nullable
+ */
+export type UpdateMinistryScheduling200StoppingAfter = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  lastEnd: string;
+  cycleNames: string[];
+} | null;
+
 export type UpdateMinistryScheduling200 = {
   state: UpdateMinistryScheduling200State;
   stopWouldWait: boolean;
+  /** @nullable */
+  stoppingAfter: UpdateMinistryScheduling200StoppingAfter;
   /**
      * @minimum 0
      * @maximum 240

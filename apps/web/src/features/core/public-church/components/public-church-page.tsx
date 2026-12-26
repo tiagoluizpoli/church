@@ -51,7 +51,7 @@ export function PublicChurchPage({ profile }: PublicChurchPageProps) {
                 href={profile.website}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary text-sm underline-offset-4 hover:underline"
+                className="text-primary text-sm underline-offset-4 hover:underline max-md:block max-md:w-fit max-md:py-3"
               >
                 {profile.website.replace(/^https:\/\//i, '')}
               </a>

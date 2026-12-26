@@ -143,7 +143,9 @@ export function ChangeMinistryAccessDialog({
           <DialogHeader>
             <DialogTitle>
               {promoting
-                ? m.people_make_leader_title(names)
+                ? isSelf
+                  ? m.people_make_leader_own_title(names)
+                  : m.people_make_leader_title(names)
                 : dropping
                   ? m.person_access_drop_title({
                       role: m.person_access_role_in({
@@ -217,6 +219,7 @@ export function ChangeMinistryAccessDialog({
             <Button
               type="button"
               variant="outline"
+              className="max-md:min-h-11"
               disabled={pending}
               onClick={closeDialog}
             >
@@ -225,6 +228,7 @@ export function ChangeMinistryAccessDialog({
             <Button
               type="submit"
               variant={dropping ? 'destructive' : 'default'}
+              className="max-md:min-h-11"
               disabled={pending}
             >
               {pending ? <Spinner /> : null}

@@ -45,14 +45,10 @@ export function InstantField({
   const time = toTimeOfDay({ instant: value, timeZone });
 
   return (
-    // The date gives way (min-w-0) so a narrow column never pushes the time out.
-    <div
-      className={
-        dateHidden ? 'w-28' : 'grid grid-cols-[minmax(0,1fr)_7rem] gap-2'
-      }
-    >
+    // Where the two don't fit side by side, each takes a row.
+    <div className={dateHidden ? 'w-28' : 'flex flex-wrap gap-2'}>
       {dateHidden ? null : (
-        <div className="min-w-0">
+        <div className="min-w-0 grow-[999] basis-32">
           <DatePickerField
             id={`${idPrefix}-date`}
             value={day}
@@ -73,18 +69,20 @@ export function InstantField({
           />
         </div>
       )}
-      <TimeOfDayField
-        id={`${idPrefix}-time`}
-        value={time}
-        aria-invalid={ariaInvalid}
-        aria-describedby={ariaDescribedby}
-        disabled={disabled}
-        aria-labelledby={ariaLabelledby}
-        data-testid={dataTestId ? `${dataTestId}-time` : undefined}
-        onChange={(nextTime) =>
-          onChange(toInstant({ day, time: nextTime, timeZone }))
-        }
-      />
+      <div className={dateHidden ? undefined : 'grow basis-28'}>
+        <TimeOfDayField
+          id={`${idPrefix}-time`}
+          value={time}
+          aria-invalid={ariaInvalid}
+          aria-describedby={ariaDescribedby}
+          disabled={disabled}
+          aria-labelledby={ariaLabelledby}
+          data-testid={dataTestId ? `${dataTestId}-time` : undefined}
+          onChange={(nextTime) =>
+            onChange(toInstant({ day, time: nextTime, timeZone }))
+          }
+        />
+      </div>
     </div>
   );
 }

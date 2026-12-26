@@ -163,12 +163,12 @@ function DialogFooter({
       )}
       {...props}
     >
-      {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>
           {m.shell_close()}
         </DialogPrimitive.Close>
       )}
+      {children}
     </div>
   );
 }

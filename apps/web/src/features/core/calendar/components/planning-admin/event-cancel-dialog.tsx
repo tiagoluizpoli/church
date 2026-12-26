@@ -248,7 +248,7 @@ export function EventCancelDialog({
               <p className="font-medium text-destructive">
                 {m.event_cancel_warning()}
               </p>
-              <Label className="flex items-center gap-2">
+              <Label className="flex items-center gap-2 max-md:min-h-11">
                 <Checkbox
                   checked={hide}
                   disabled={cancel.isPending}

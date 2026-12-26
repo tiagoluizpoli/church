@@ -724,10 +724,13 @@ function BlockRow({
       data-testid="event-edit-block"
     >
       <div className="space-y-1">
+        <Label htmlFor={`event-edit-${block.key}-label`}>
+          {m.event_edit_preview_block_label({ position })}
+        </Label>
         <div className="flex items-center gap-2">
           <Input
+            id={`event-edit-${block.key}-label`}
             value={block.label}
-            aria-label={m.event_edit_preview_block_label({ position })}
             aria-invalid={labelError ? true : undefined}
             aria-describedby={labelError ? labelErrorId : undefined}
             onChange={({ target }) => onPatch({ label: target.value })}

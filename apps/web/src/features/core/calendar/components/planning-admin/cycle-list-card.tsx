@@ -42,7 +42,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import type { ListCyclesParams } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 import { RetryAlert } from '@/shared/components/retry-alert';
@@ -269,6 +269,8 @@ export function CycleListCard({
     }),
   );
   const next = useCycleListNext();
+  // Below `xl` the count, on the Cycle's page, leaves room for Situação and the eye.
+  const showEvents = useMediaQuery(XL_MEDIA_QUERY);
   const nextMonth = next
     ? suggestCycleName({ startDate: next.startDate, locale: getLocale() })
     : '';
@@ -383,7 +385,9 @@ export function CycleListCard({
               columns={[
                 { id: 'name', name: m.cycles_column_name(), isRowHeader: true },
                 { id: 'window', name: m.cycles_column_window() },
-                { id: 'events', name: m.cycles_column_events() },
+                ...(showEvents
+                  ? [{ id: 'events', name: m.cycles_column_events() }]
+                  : []),
                 { id: 'status', name: m.cycles_column_status() },
                 { id: 'actions', name: m.cycles_column_actions() },
               ]}

@@ -97,7 +97,11 @@ export function MinistryRoles({ ministryId }: MinistryRolesProps) {
     <section className="surface-panel space-y-4 p-4">
       <div className="flex items-center justify-between gap-4">
         <h2 className="font-semibold text-lg">{m.ministry_tab_roles()}</h2>
-        <Button type="button" onClick={() => setNameDialog({ mode: 'add' })}>
+        <Button
+          type="button"
+          className="max-md:min-h-11"
+          onClick={() => setNameDialog({ mode: 'add' })}
+        >
           {m.ministry_roles_add()}
         </Button>
       </div>

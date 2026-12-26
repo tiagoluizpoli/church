@@ -57,6 +57,7 @@ import {
 import { renderNotification } from '@/features/core/notifications/lib/notification-render';
 import { notificationUnreadLabel } from '@/features/core/notifications/lib/notification-unread-label';
 import { notificationDayHeading } from '@/features/core/notifications/lib/notification-when';
+import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { KindChip } from '@/shared/components/kind-chip';
 import { useNotificationCatalog } from '@/shared/components/notification-catalog';
@@ -390,6 +391,9 @@ export function NotificationsPage() {
   // Under "Só não lidas", a row read here stays until the filters change: dimmed.
   const dimRead = filters.unread === true;
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
+  // Below lg the time sits in the text, so the title and summary get its column's width.
+  const isNarrow = !useMediaQuery(LG_MEDIA_QUERY);
+  const columns = COLUMNS().filter(({ id }) => !isNarrow || id !== 'when');
   const rows = tableRows({ items: inbox.items, expanded });
 
   const open = (item: NotificationInboxItem) =>
@@ -487,7 +491,7 @@ export function NotificationsPage() {
               <DataTable<NotificationTableRow>
                 aria-label={m.notification_inbox_title()}
                 className="notification-table"
-                columns={COLUMNS()}
+                columns={columns}
                 items={rows}
                 mobileItems={rows.filter((row) => row.type !== 'detail')}
                 mobileListTestId="notifications-mobile-list"
@@ -498,6 +502,7 @@ export function NotificationsPage() {
                   inbox.markingReadId,
                   inbox.items,
                   dimRead,
+                  isNarrow,
                 ]}
                 rowSpansColumns={({ item: row }) => row.type !== 'item'}
                 rowClassName={({ item: row }) =>
@@ -540,13 +545,14 @@ export function NotificationsPage() {
                       />
                     );
                   }
+                  const time = formatTimeOf({
+                    value: item.source.createdAt,
+                    timeZone,
+                  });
                   if (column.id === 'when') {
                     return (
                       <span className="whitespace-nowrap text-muted-foreground text-sm tabular-nums">
-                        {formatTimeOf({
-                          value: item.source.createdAt,
-                          timeZone,
-                        })}
+                        {time}
                       </span>
                     );
                   }
@@ -563,7 +569,13 @@ export function NotificationsPage() {
                       <span className="min-w-0 flex-1 truncate text-muted-foreground text-sm">
                         {words.summary}
                       </span>{' '}
-                      <NotificationActionTag action={words.action} />
+                      {isNarrow ? (
+                        <span className="flex basis-full items-center gap-2 text-muted-foreground text-sm tabular-nums">
+                          {time} <NotificationActionTag action={words.action} />
+                        </span>
+                      ) : (
+                        <NotificationActionTag action={words.action} />
+                      )}
                     </NotificationLine>
                   );
                 }}

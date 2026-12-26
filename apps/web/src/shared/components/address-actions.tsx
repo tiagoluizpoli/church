@@ -8,6 +8,10 @@ import {
   formatAddress,
 } from '@/shared/utils/directions';
 
+/** A text link that is 44px high on a phone. */
+const ACTION_CLASSES =
+  'font-medium text-primary underline-offset-4 hover:underline max-md:inline-flex max-md:min-h-11 max-md:items-center';
+
 interface AddressActionsProps {
   address: DirectionsAddress;
   className?: string;
@@ -32,15 +36,11 @@ export function AddressActions({ address, className }: AddressActionsProps) {
           address,
           device: detectDevice({ userAgent: navigator.userAgent }),
         })}
-        className="font-medium text-primary underline-offset-4 hover:underline"
+        className={ACTION_CLASSES}
       >
         {m.church_settings_preview_directions()}
       </a>
-      <button
-        type="button"
-        onClick={copy}
-        className="font-medium text-primary underline-offset-4 hover:underline"
-      >
+      <button type="button" onClick={copy} className={ACTION_CLASSES}>
         {m.church_settings_preview_copy_address()}
       </button>
     </div>

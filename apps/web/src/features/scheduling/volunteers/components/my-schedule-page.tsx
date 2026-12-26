@@ -100,6 +100,7 @@ import {
   arrivalLabel,
   withArrival,
 } from '@/features/scheduling/utils/arrival-label';
+import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -297,6 +298,8 @@ function UpcomingTable({
   const { setCollapsed, toggle, visible } = useGroupCollapse();
   const context: RowContext = { timeZone, showMinistry };
   const byDay = levels.includes('day');
+  // Below lg the leaves take no extra indent step, so the eye stays in view.
+  const nested = useMediaQuery(LG_MEDIA_QUERY);
   const groupKeys = rows.flatMap((row) =>
     row.kind === 'group' ? [row.key] : [],
   );
@@ -350,8 +353,9 @@ function UpcomingTable({
             : item.leaf.assignment.assignmentId
         }
         // Group rows span the row, so a long label never widens a column.
+        dependencies={[nested]}
         {...groupedRowProps<DayRow>({
-          nestLeaves: true,
+          nestLeaves: nested,
           groupClassName: (group) =>
             levels[group.depth] === 'month'
               ? 'font-semibold text-sm'
@@ -376,9 +380,7 @@ function UpcomingTable({
                 <span
                   className={cn(
                     'block',
-                    GROUP_INDENT[
-                      leafIndentStep({ depth: row.depth, nested: true })
-                    ],
+                    GROUP_INDENT[leafIndentStep({ depth: row.depth, nested })],
                   )}
                 >
                   <DayName row={item} compact />
@@ -393,12 +395,12 @@ function UpcomingTable({
                     assignment.cancelled && STRUCK,
                     byDay &&
                       GROUP_INDENT[
-                        leafIndentStep({ depth: row.depth, nested: true })
+                        leafIndentStep({ depth: row.depth, nested })
                       ],
                   )}
                 >
                   {assignmentTimeRange({ assignment, timeZone })}
-                  <span className="max-xl:hidden">
+                  <span className="max-lg:hidden">
                     {withArrival({ ...assignment, timeZone })}
                   </span>
                 </span>
@@ -409,7 +411,7 @@ function UpcomingTable({
                   {/* Rows stay one line: long titles truncate, the full title is one tap away. */}
                   <span
                     className={cn(
-                      'block max-w-24 truncate xl:max-w-56 2xl:max-w-52 min-[1800px]:max-w-96',
+                      'block max-w-18 truncate lg:max-w-24 xl:max-w-56 2xl:max-w-52 min-[1800px]:max-w-96',
                       assignment.cancelled && STRUCK,
                     )}
                     title={assignment.eventTitle}

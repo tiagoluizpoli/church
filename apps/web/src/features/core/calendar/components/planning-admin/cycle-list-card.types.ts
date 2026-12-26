@@ -29,6 +29,8 @@ export interface EventCountInput {
 export interface FilterBarProps {
   filters: CycleFilters;
   onChange: (filters: CycleFilters) => void;
+  /** Offer "clear filters": something is filtered and rows still show. */
+  showClear: boolean;
 }
 
 export interface CycleListCardProps {

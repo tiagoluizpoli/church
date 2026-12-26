@@ -17,15 +17,18 @@ import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button';
 import {
   Card,
+  CardAction,
   CardContent,
-  CardDescription,
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { cn } from '@/lib/utils';
 import { RetryAlert } from '@/shared/components/retry-alert';
 import { adminApi } from '@/utils/api-instances';
+
+const NEW_TEMPLATE_SIZE = 'min-h-11 md:min-h-0';
 
 function templateTableColumns(): DataTableColumn[] {
   return [
@@ -112,9 +115,17 @@ export function TemplateManagerCard() {
 
   return (
     <Card className="surface-panel">
-      <CardHeader>
+      <CardHeader className="items-center">
         <CardTitle>{m.event_templates_library_title()}</CardTitle>
-        <CardDescription>{m.event_templates_description()}</CardDescription>
+        <CardAction>
+          <Link
+            to="/app/event-templates/new"
+            data-testid="new-template-button"
+            className={cn(buttonVariants(), NEW_TEMPLATE_SIZE)}
+          >
+            {m.event_templates_new()}
+          </Link>
+        </CardAction>
       </CardHeader>
       <CardContent className="space-y-3">
         {templatesQuery.isError ? (
@@ -138,7 +149,7 @@ export function TemplateManagerCard() {
                 <Link
                   to="/app/event-templates/new"
                   data-testid="empty-new-template-button"
-                  className={buttonVariants({ variant: 'default' })}
+                  className={cn(buttonVariants(), NEW_TEMPLATE_SIZE)}
                 >
                   {m.event_templates_new()}
                 </Link>

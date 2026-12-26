@@ -28,10 +28,6 @@ export interface ErrorMessageInput {
   error: unknown;
 }
 
-export interface ForbiddenErrorInput {
-  error: unknown;
-}
-
 export interface SelectedCycleIdInput {
   selectedCycleId: string | null;
 }

@@ -357,6 +357,10 @@ describe('Dar perfil', () => {
     open();
 
     const first = await openGive(user);
+    // "Igreja" sat on two of the three cards; only the tag that tells one apart stays.
+    expect(
+      within(first).queryByText(m.access_role_module_core()),
+    ).not.toBeInTheDocument();
     expect(
       within(first).getByText(m.person_access_give_title({ name: NAME })),
     ).toBeVisible();

@@ -1,15 +1,5 @@
 /* The People table (DESIGN.md, Lists & Tables). Loaded with the route chunk, out of the entry stylesheet's budget. */
 
-/* One line that may break anywhere: the column can shrink to its floor, and cuts only when the table has no room. */
-.people-table [data-cut] {
-  display: -webkit-box;
-  -webkit-box-orient: vertical;
-  -webkit-line-clamp: 1;
-  overflow: hidden;
-  white-space: normal;
-  word-break: break-all;
-}
-
 /* The floors keep one long row from spoiling the others: two access badges and a first name, */
 .people-table .people-name {
   min-width: 19rem;
@@ -28,13 +18,7 @@
   width: 52px;
 }
 
-/* A finger has no hover to read a cut text with, so it wraps instead. */
 @media (pointer: coarse) {
-  .people-table [data-cut] {
-    display: block;
-    word-break: normal;
-    overflow-wrap: anywhere;
-  }
   /* Wrapped text needs less room: with these floors the table fits from 768px. */
   .people-table .people-name {
     min-width: 11rem;

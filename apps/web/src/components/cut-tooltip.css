@@ -1,0 +1,19 @@
+/* A text CutTooltip may cut: one line that may break anywhere, so its column can shrink to a floor the table
+   sets. Loaded with the tables that use it, out of the entry stylesheet's budget. */
+[data-cut] {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 1;
+  overflow: hidden;
+  white-space: normal;
+  word-break: break-all;
+}
+
+/* A finger has no hover to read a cut text with, so it wraps instead. */
+@media (pointer: coarse) {
+  [data-cut] {
+    display: block;
+    word-break: normal;
+    overflow-wrap: anywhere;
+  }
+}

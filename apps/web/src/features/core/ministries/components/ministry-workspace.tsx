@@ -5,6 +5,7 @@ import {
   MinistrySetupGuide,
   useMinistrySetupGuide,
 } from './ministry-setup-guide';
+import './ministry-workspace.css';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
@@ -210,7 +211,7 @@ export function MinistryWorkspace({
       <nav aria-label={m.ministry_tabs_label()}>
         <ul
           ref={tabList}
-          className="flex scroll-pe-1 gap-1 overflow-x-auto border-border border-b pe-1 pb-px"
+          className="ministry-tabs flex scroll-ps-6 scroll-pe-10 gap-1 overflow-x-auto border-border border-b pe-1 pb-px"
         >
           {tabs.map((tab) => (
             <li key={tab.to}>
@@ -218,7 +219,7 @@ export function MinistryWorkspace({
                 to={tab.to}
                 params={{ ministryId }}
                 className={cn(
-                  '-mb-px inline-block whitespace-nowrap border-transparent border-b-2 px-3 py-2 font-medium text-muted-foreground text-sm hover:text-foreground',
+                  '-mb-px inline-flex min-h-11 items-center whitespace-nowrap border-transparent border-b-2 px-3 py-2 font-medium text-muted-foreground text-sm hover:text-foreground md:min-h-0',
                   // Inset: the scroll container would clip an outer ring.
                   'outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset',
                   'data-[status=active]:border-primary data-[status=active]:text-foreground',

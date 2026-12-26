@@ -19,6 +19,11 @@ import type { CyclesTableRow } from './planning-admin.types';
 import { suggestCycleName, toCyclesTableRow } from './planning-admin.utils';
 import { useCycleListNext } from './planning-admin-context';
 import { DatePickerField } from '@/components/date-picker-field';
+import {
+  FILTER_TOOLBAR_FILTERS,
+  FILTER_TOOLBAR_SEARCH,
+  FilterToolbar,
+} from '@/components/filter-toolbar';
 import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -99,7 +104,7 @@ function OpenAction({ id, name }: CyclesTableRow) {
   );
 }
 
-function FilterBar({ filters, onChange }: FilterBarProps) {
+function FilterBar({ filters, onChange, showClear }: FilterBarProps) {
   // On mobile the date range waits behind its own toggle, open once in use.
   const [datesOpen, setDatesOpen] = useState(
     Boolean(filters.from || filters.to),
@@ -116,13 +121,13 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
     <FormControlSizeProvider size={isMobile ? 'touch' : 'default'}>
       <form
         aria-label={m.cycles_filters_label()}
-        className="flex flex-col gap-3 md:flex-row md:items-end"
+        className={FILTER_TOOLBAR_FILTERS}
         onSubmit={(event) => {
           event.preventDefault();
           commitNow();
         }}
       >
-        <div className="flex min-w-48 flex-1 flex-col gap-1">
+        <div className={`flex flex-col gap-1 ${FILTER_TOOLBAR_SEARCH}`}>
           <Label htmlFor="cycles-filter-search">
             {m.cycles_filter_search()}
           </Label>
@@ -137,7 +142,7 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
           />
         </div>
         {/* Mobile pairs Situação with the Datas toggle; desktop flows them inline. */}
-        <div className="grid grid-cols-2 items-end gap-3 md:contents">
+        <div className="col-span-full grid grid-cols-2 items-end gap-3 md:contents">
           <div className="flex flex-col gap-1">
             <Label htmlFor="cycles-filter-status">
               {m.cycles_filter_status()}
@@ -196,7 +201,7 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
         <div
           id="cycles-filter-dates"
           className={cn(
-            'grid grid-cols-2 gap-3 md:flex',
+            'col-span-full grid grid-cols-2 gap-3 md:flex',
             !datesOpen && 'max-md:hidden',
           )}
         >
@@ -227,6 +232,16 @@ function FilterBar({ filters, onChange }: FilterBarProps) {
             />
           </div>
         </div>
+        {showClear ? (
+          <Button
+            type="button"
+            variant="ghost"
+            className="col-span-full min-h-11 justify-self-start md:min-h-0"
+            onClick={() => onChange({})}
+          >
+            {m.cycles_clear_filters()}
+          </Button>
+        ) : null}
       </form>
     </FormControlSizeProvider>
   );
@@ -274,20 +289,8 @@ export function CycleListCard({
 
   return (
     <>
-      <FilterBar filters={filters} onChange={onFiltersChange} />
-      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-        {/* An empty result offers its own way out, beside its message. */}
-        {isFiltered && rows.length > 0 ? (
-          <Button
-            type="button"
-            variant="ghost"
-            className="min-h-11 md:min-h-0"
-            onClick={() => onFiltersChange({})}
-          >
-            {m.cycles_clear_filters()}
-          </Button>
-        ) : null}
-        <div className="ml-auto">
+      <FilterToolbar
+        action={
           <Button
             type="button"
             data-testid="open-create-cycle-dialog-button"
@@ -298,8 +301,15 @@ export function CycleListCard({
               ? m.cycles_next_create({ month: nextMonth })
               : m.cycles_new()}
           </Button>
-        </div>
-      </div>
+        }
+      >
+        {/* An empty result offers its own way out, beside its message. */}
+        <FilterBar
+          filters={filters}
+          onChange={onFiltersChange}
+          showClear={isFiltered && rows.length > 0}
+        />
+      </FilterToolbar>
       <NewCycleDialog
         open={newCycleOpen}
         onOpenChange={setNewCycleOpen}

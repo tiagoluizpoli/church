@@ -167,7 +167,7 @@ function accessLabel(item: GrantsProps['item']): string | null {
 }
 
 /** Short Access badges: Administrator, or "Ministry · Level". */
-export function Grants({ item }: GrantsProps) {
+export function Grants({ item, cut }: GrantsProps) {
   const access = accessLabel(item);
   return (
     <div className="flex items-center gap-2 text-sm">
@@ -175,9 +175,11 @@ export function Grants({ item }: GrantsProps) {
         <Badge variant="secondary">{m.join_church_access_admin()}</Badge>
       ) : null}
       {item.ministryName ? (
-        <Badge variant="outline">
-          {item.ministryName}
-          {access ? ` · ${access}` : ''}
+        <Badge variant="outline" className={cut ? 'min-w-0 shrink' : undefined}>
+          <span data-cut={cut ? '' : undefined}>
+            {item.ministryName}
+            {access ? ` · ${access}` : ''}
+          </span>
         </Badge>
       ) : null}
     </div>

@@ -401,6 +401,23 @@ describe('GET /api/v1/ministries/directory', () => {
     }
   });
 
+  it('ignores accents in a search', async () => {
+    await seed();
+    await buildMinistry({
+      db: schedulingTestDb,
+      churchId: CHURCH_A,
+      name: 'Sílvia Conceição',
+    });
+    signIn({ userId: 'sum-admin' });
+
+    for (const search of ['silvia', 'S%C3%ADlvia', 'conceicao']) {
+      const res = await directory({ query: `?search=${search}` });
+      expect(names(res.json().ministries), search).toEqual([
+        'Sílvia Conceição',
+      ]);
+    }
+  });
+
   it('scopes a Ministry leader to the Ministries they lead', async () => {
     const ids = await seed();
     await buildVolunteerWithMembership({

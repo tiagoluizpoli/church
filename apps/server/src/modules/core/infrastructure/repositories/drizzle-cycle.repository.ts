@@ -14,7 +14,6 @@ import {
   eq,
   gt,
   gte,
-  ilike,
   inArray,
   lt,
   lte,
@@ -51,9 +50,9 @@ import { OverlappingCycleError } from '../../domain/errors/overlapping-cycle';
 import { mapCycle } from '../mappers/cycle.mapper';
 import type { DrizzleCycleRepositoryInput } from './drizzle-cycle.repository.types';
 import {
-  containsPattern,
   getClient,
   isValidUuid,
+  searchMatches,
   withChurchIsolation,
 } from './helpers';
 import {
@@ -75,7 +74,7 @@ function listConditions(input: ListCyclesInput) {
   }
   if (input.search) {
     conditions.push(
-      ilike(cycle.name, containsPattern({ value: input.search })),
+      searchMatches({ column: cycle.name, search: input.search }),
     );
   }
   if (input.from) {

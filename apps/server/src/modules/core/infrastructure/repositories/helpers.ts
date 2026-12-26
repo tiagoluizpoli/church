@@ -8,8 +8,10 @@ import type {
   GetClientInput,
   LockActiveMinistriesInput,
   NameOrderInput,
+  SearchMatchesInput,
   WithChurchIsolationInput,
 } from './helpers.types';
+import { foldName } from '@/shared/domain/fold-name';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 import { DrizzleTransactionContext } from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 
@@ -53,8 +55,17 @@ export function getClient({ db, tx }: GetClientInput): AnyDrizzleDb {
 }
 
 /** ILIKE pattern matching the value literally anywhere: `%`, `_` and `\` are escaped. */
-export function containsPattern({ value }: ContainsPatternInput): string {
+function containsPattern({ value }: ContainsPatternInput): string {
   return `%${value.replace(/[\\%_]/g, '\\$&')}%`;
+}
+
+/**
+ * The one text search: the column contains the typed text, case and accents
+ * ignored (`foldName`'s rule on both sides). No extension or migration.
+ */
+export function searchMatches({ column, search }: SearchMatchesInput): SQL {
+  const pattern = containsPattern({ value: foldName({ value: search }) });
+  return sql`regexp_replace(normalize(${column}, NFD), '[\\u0300-\\u036f]', '', 'g') ilike ${pattern}`;
 }
 
 /**

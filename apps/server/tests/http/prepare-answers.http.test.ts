@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { availabilityAsk, ministry } from '@church/db';
+import { availabilityAsk, ministry, user } from '@church/db';
 import { addMilliseconds, fromDate, parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -583,6 +583,23 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
       await app.inject({ method: 'GET', url: `${base}&q=Ana&status=available` })
     ).json();
     expect(none.statuses).toEqual([]);
+  });
+
+  it('ignores accents in a name search', async () => {
+    const { churchId, leaderUserId, cycleId, ministryId } = await seedAsked();
+    signIn({ userId: leaderUserId, churchId });
+    await db
+      .update(user)
+      .set({ name: 'Sílvia Conceição' })
+      .where(eq(user.name, 'Caio'));
+
+    for (const q of ['silvia', 'S%C3%ADlvia', 'conceicao']) {
+      const found = await app.inject({
+        method: 'GET',
+        url: `/api/v1/prepare/cycles/${cycleId}/availability-status?ministryId=${ministryId}&q=${q}`,
+      });
+      expect(found.json().statuses.map(names), q).toEqual(['Sílvia Conceição']);
+    }
   });
 
   it('tells apart off every Shift, off some and off none (#1614)', async () => {

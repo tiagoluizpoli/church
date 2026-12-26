@@ -1268,6 +1268,36 @@ describe('GET /api/v1/invitations — filters and history', () => {
     }
   });
 
+  it('ignores accents in an email filter, for Church and Ministry offers', async () => {
+    await churchOffer({
+      id: 'ci-acc',
+      email: 'sílvia@acc.test',
+      role: 'admin',
+    });
+    await buildUser({
+      db,
+      id: 'inv-acc',
+      name: 'acc',
+      email: 'conceição@acc.test',
+    });
+    await ministryOffer({
+      ministryId: fx.worshipId,
+      inviteeUserId: 'inv-acc',
+    });
+    signIn('admin');
+
+    for (const [email, expected] of [
+      ['silvia@', 'sílvia@acc.test'],
+      ['S%C3%ADlvia', 'sílvia@acc.test'],
+      ['conceicao', 'conceição@acc.test'],
+    ] as const) {
+      expect(
+        (await list(`?email=${email}`)).items.map((r) => r.email),
+        email,
+      ).toEqual([expected]);
+    }
+  });
+
   it('lists all three states across pages without repeats', async () => {
     signIn('admin');
     const all = '?status=pending,expired,closed&limit=3';

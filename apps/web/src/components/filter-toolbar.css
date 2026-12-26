@@ -44,13 +44,8 @@
   }
 }
 
-/* Below a desktop the left column is narrow: the search gives up some width and the selects share its lines. */
+/* Below a desktop the left column is narrow: the selects give up their fixed width and share lines. */
 @media (min-width: 48rem) and (max-width: 79.98rem) {
-  .filter-toolbar__filters > .filter-toolbar__search {
-    flex: 1 1 12rem;
-    max-width: 16rem;
-  }
-
   .filter-toolbar__filters > div:has(> [role="combobox"]) {
     flex: 1 1 9rem;
     max-width: 16rem;

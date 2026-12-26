@@ -58,6 +58,7 @@ vi.mock('@/utils/api-instances', async () => ({
       counts: {
         total: 0,
         admins: 0,
+        finance: 0,
         leaders: 0,
         volunteers: 0,
         withoutMinistry: 0,

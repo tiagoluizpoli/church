@@ -46,6 +46,7 @@ import {
   usePeopleList,
 } from '@/features/core/people/people-queries';
 import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
+import type { ListPeople200Counts } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import type { MinistrySelectOption } from '@/shared/components/ministry-select.types';
@@ -116,6 +117,43 @@ function PersonMinistries({ person }: PersonProps) {
       ))}
     </CutTooltip>
   );
+}
+
+/** The numbers beside the total, each shown only when somebody is in it. */
+function statChips({
+  admins,
+  finance,
+  leaders,
+  volunteers,
+  withoutMinistry,
+}: ListPeople200Counts) {
+  return [
+    {
+      testId: 'people-admins-chip',
+      label: m.people_stat_admins(),
+      value: admins,
+    },
+    {
+      testId: 'people-finance-chip',
+      label: m.people_stat_finance(),
+      value: finance,
+    },
+    {
+      testId: 'people-leaders-chip',
+      label: m.people_stat_leaders(),
+      value: leaders,
+    },
+    {
+      testId: 'people-volunteers-chip',
+      label: m.people_stat_volunteers(),
+      value: volunteers,
+    },
+    {
+      testId: 'people-no-ministry-chip',
+      label: m.people_stat_without_ministry(),
+      value: withoutMinistry,
+    },
+  ];
 }
 
 function personColumns(): DataTableColumn[] {
@@ -366,26 +404,11 @@ export function PeopleDirectoryPage({
                 label={m.people_stat_total()}
                 value={counts.total}
               />
-              <HeaderStatChip
-                testId="people-admins-chip"
-                label={m.people_stat_admins()}
-                value={counts.admins}
-              />
-              <HeaderStatChip
-                testId="people-leaders-chip"
-                label={m.people_stat_leaders()}
-                value={counts.leaders}
-              />
-              <HeaderStatChip
-                testId="people-volunteers-chip"
-                label={m.people_stat_volunteers()}
-                value={counts.volunteers}
-              />
-              <HeaderStatChip
-                testId="people-no-ministry-chip"
-                label={m.people_stat_without_ministry()}
-                value={counts.withoutMinistry}
-              />
+              {statChips(counts)
+                .filter((chip) => chip.value > 0)
+                .map((chip) => (
+                  <HeaderStatChip key={chip.testId} {...chip} />
+                ))}
             </div>
           ) : undefined
         }

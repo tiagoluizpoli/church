@@ -55,6 +55,7 @@ vi.mock('@/utils/api-instances', async () => ({
       counts: {
         total: 12,
         admins: 1,
+        finance: 0,
         leaders: 2,
         volunteers: 7,
         withoutMinistry: 3,
@@ -506,6 +507,7 @@ describe('HomePage', () => {
       counts: {
         total: 250,
         admins: 1,
+        finance: 0,
         leaders: 0,
         volunteers: 249,
         withoutMinistry: 2,
@@ -561,6 +563,7 @@ describe('HomePage', () => {
       counts: {
         total: 12,
         admins: 1,
+        finance: 0,
         leaders: 2,
         volunteers: 7,
         withoutMinistry: 0,

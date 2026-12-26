@@ -5,6 +5,7 @@ import { focusManager } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   GetBilling200,
@@ -29,8 +30,14 @@ vi.mock('@/lib/auth-client', () => ({
     useSession: () => ({ data: { user: { name: 'Any Caller' } } }),
   },
 }));
+// The shell's banner slot stays: Módulos's own alert gives way to it.
 vi.mock('@/components/app-shell', () => ({
-  AppShell: ({ children }: ChildrenProps) => children,
+  AppShell: ({ children, notice }: ChildrenProps & { notice?: ReactNode }) => (
+    <>
+      {notice}
+      {children}
+    </>
+  ),
 }));
 vi.mock('@/components/theme-provider', () => ({
   ThemeProvider: ({ children }: ChildrenProps) => children,
@@ -1399,12 +1406,26 @@ describe('while a Bill is overdue', () => {
     expect(standingReads).toBe(0);
   });
 
-  it('tells who sees the bills that paying opens it again', async () => {
+  it('says it once, in the banner, to who sees the bills', async () => {
     caller = { isChurchAdmin: true, seesBills: true };
     open();
 
-    expect(await screen.findByText(m.error_bill_overdue())).toBeVisible();
+    expect(await screen.findByTestId('lock-banner')).toBeVisible();
     expect(await theSwitch()).toHaveAttribute('aria-readonly', 'true');
+    expect(screen.queryByText(m.error_bill_overdue())).toBeNull();
+    expect(screen.queryByText(m.error_module_turn_on_blocked())).toBeNull();
+  });
+
+  it.each([
+    ['applies', { schedulingLocked: true }],
+    ['waits', { schedulingLockWaiting: true }],
+  ])('says it once, in the banner, to an Admin while the Lock %s', async (_, lock) => {
+    stored.isOn = true;
+    caller = { isChurchAdmin: true, ...lock };
+    open();
+
+    expect(await screen.findByTestId('lock-banner')).toBeVisible();
+    await theSwitch();
     expect(screen.queryByText(m.error_module_turn_on_blocked())).toBeNull();
   });
 });

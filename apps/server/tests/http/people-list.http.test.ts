@@ -532,6 +532,7 @@ describe('GET /people', () => {
       total: 11,
       // Ada is the Owner, not an Admin.
       admins: 0,
+      finance: 0,
       leaders: 3,
       volunteers: 3,
       withoutMinistry: 6,
@@ -550,6 +551,7 @@ describe('GET /people', () => {
     expect((await list('?search=wes')).body.counts).toEqual({
       total: 4,
       admins: 0,
+      finance: 0,
       leaders: 3,
       volunteers: 1,
       withoutMinistry: 0,
@@ -676,6 +678,12 @@ describe('GET /people', () => {
       } while (cursor);
       return seen;
     };
+
+    it("counts the Church's own Finance grants", async () => {
+      signIn('admin');
+      // Left over above: Church B's grant for somebody outside Church B.
+      expect((await list('?limit=1')).body.counts.finance).toBe(2);
+    });
 
     it('answers each of the five filters across pages', async () => {
       signIn('admin');

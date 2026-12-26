@@ -52,11 +52,12 @@ export interface PeopleListItem {
 }
 
 /**
- * Members in the caller's scope, unfiltered and cursor-independent. Admins, leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.
+ * Members in the caller's scope, unfiltered and cursor-independent. Admins, Finance, leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.
  */
 export interface PeopleListCounts {
   total: number;
   admins: number;
+  finance: number;
   leaders: number;
   volunteers: number;
   withoutMinistry: number;

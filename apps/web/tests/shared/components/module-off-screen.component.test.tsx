@@ -200,7 +200,7 @@ describe('Scheduling pages while the Module is off', () => {
     expect(schedulingRequests).toEqual([]);
   });
 
-  it('gives an Admin the way to Módulos, and nobody to ask', async () => {
+  it('gives an Admin Módulos as the main button, Início second, and nobody to ask', async () => {
     turnOff();
     server.caller = { isChurchAdmin: true };
     open('/app/availability');
@@ -209,9 +209,14 @@ describe('Scheduling pages while the Module is off', () => {
     const panel = screen.getByRole('region', {
       name: m.scheduling_off_title(),
     });
-    expect(
-      within(panel).getByRole('link', { name: 'Abrir Módulos' }),
-    ).toHaveAttribute('href', '/app/modules');
+    const links = within(panel).getAllByRole('link');
+    expect(links.map((link) => link.textContent)).toEqual([
+      'Abrir Módulos',
+      m.shell_error_go_home(),
+    ]);
+    expect(links[0]).toHaveAttribute('href', '/app/modules');
+    expect(links[0]).toHaveClass('bg-primary');
+    expect(links[1]).not.toHaveClass('bg-primary');
     expect(panel).not.toHaveTextContent(m.scheduling_off_ask_admin());
   });
 

@@ -67,6 +67,7 @@ import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-
 const NO_PEOPLE: PeopleListCounts = {
   total: 0,
   admins: 0,
+  finance: 0,
   leaders: 0,
   volunteers: 0,
   withoutMinistry: 0,
@@ -176,6 +177,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
       .select({
         total: count(),
         admins: countWhere(rowHolds({ churchId, role: 'admin' })),
+        finance: countWhere(rowHolds({ churchId, role: 'finance' })),
         leaders: countWhere(
           this.hasVisibleMembership({ churchId, visibleTo, level: 'leader' }),
         ),

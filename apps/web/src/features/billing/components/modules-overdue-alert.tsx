@@ -1,32 +1,28 @@
 import { m } from '@church/i18n/messages';
 import { CircleAlert } from 'lucide-react';
-import { useBillingStanding, useSeesBills } from '../billing-standing';
+import { useModuleLock, useSeesBills } from '../billing-standing';
 import type { ModulesOverdueAlertProps } from './overdue.types';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 
 /**
- * Módulos's overdue alert (spec #1552, section 12): the Owner's own words from
- * the standing, or for who may not see bills, the neutral ones from
- * `turnOnBlocked`, which name no money.
+ * Módulos's overdue alert (spec #1552, section 12), for who doesn't have the
+ * shell's banner: an Admin while turning on is refused and the Lock neither
+ * applies nor waits. It names no money. The Owner and Finance have the banner
+ * from overdue on.
  */
 export function ModulesOverdueAlert({
   turnOnBlocked,
 }: ModulesOverdueAlertProps) {
   const seesBills = useSeesBills();
-  const { data } = useBillingStanding();
-  const isOverdue = (data?.overdueBills.length ?? 0) > 0;
-  const text = seesBills
-    ? isOverdue
-      ? m.error_bill_overdue()
-      : null
-    : turnOnBlocked
-      ? m.error_module_turn_on_blocked()
-      : null;
-  if (!text) return null;
+  const { locked, lockWaiting } = useModuleLock();
+  const hasBanner = seesBills || locked || lockWaiting;
+  if (!turnOnBlocked || hasBanner) return null;
   return (
     <Alert role="status">
       <CircleAlert aria-hidden />
-      <AlertDescription className="text-sm">{text}</AlertDescription>
+      <AlertDescription className="text-sm">
+        {m.error_module_turn_on_blocked()}
+      </AlertDescription>
     </Alert>
   );
 }

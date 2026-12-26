@@ -76,6 +76,7 @@ const OPTIONS = {
 const COUNTS = {
   total: 0,
   admins: 0,
+  finance: 0,
   leaders: 0,
   volunteers: 0,
   withoutMinistry: 0,
@@ -298,6 +299,7 @@ describe('People directory', () => {
         counts: {
           total: 143,
           admins: 2,
+          finance: 3,
           leaders: 9,
           volunteers: 120,
           withoutMinistry: 14,
@@ -310,6 +312,9 @@ describe('People directory', () => {
     await rows();
     expect(screen.getByTestId('people-total-chip')).toHaveTextContent('143');
     expect(screen.getByTestId('people-admins-chip')).toHaveTextContent('2');
+    expect(screen.getByTestId('people-finance-chip')).toHaveTextContent(
+      `${m.people_stat_finance()}3`,
+    );
     expect(screen.getByTestId('people-leaders-chip')).toHaveTextContent('9');
     expect(screen.getByTestId('people-volunteers-chip')).toHaveTextContent(
       '120',
@@ -317,6 +322,21 @@ describe('People directory', () => {
     expect(screen.getByTestId('people-no-ministry-chip')).toHaveTextContent(
       '14',
     );
+  });
+
+  it('hides every number that is 0, and always shows the total', async () => {
+    listPeople.mockResolvedValue(
+      page([person({})], { counts: { ...COUNTS, leaders: 1 } }),
+    );
+
+    renderPeople();
+
+    await rows();
+    expect(screen.getByTestId('people-total-chip')).toHaveTextContent('0');
+    expect(screen.getByTestId('people-leaders-chip')).toHaveTextContent('1');
+    for (const chip of ['admins', 'finance', 'volunteers', 'no-ministry']) {
+      expect(screen.queryByTestId(`people-${chip}-chip`)).toBeNull();
+    }
   });
 
   it('gives a Volunteer no-access without reading people', async () => {

@@ -5,6 +5,7 @@ import { buttonVariants } from '@/components/ui/button';
 import { FallbackPanel } from '@/shared/components/full-screen-fallback';
 import { ModuleTurnOnHint } from '@/shared/components/module-turn-on-hint';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { useMayTurnModulesOn } from '@/shared/hooks/use-may-turn-modules-on';
 import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
 const OFF_TITLE: Record<SwitchableModule, () => string> = {
@@ -22,15 +23,32 @@ export function ModuleOffScreen({
     onlyWatches: true,
     refetchInterval: RECHECK_INTERVAL_MS,
   });
+  const mayTurnOn = useMayTurnModulesOn();
   return (
     <FallbackPanel
       title={OFF_TITLE[module]()}
       headingLevel={placement === 'section' ? 2 : 1}
     >
-      <ModuleTurnOnHint />
-      <Link to="/app" className={buttonVariants({ className: 'min-h-11' })}>
-        {m.shell_error_go_home()}
-      </Link>
+      <ModuleTurnOnHint linked={false} />
+      <div className="flex flex-wrap justify-center gap-3">
+        {mayTurnOn ? (
+          <Link
+            to="/app/modules"
+            className={buttonVariants({ className: 'min-h-11' })}
+          >
+            {m.scheduling_off_open_modules()}
+          </Link>
+        ) : null}
+        <Link
+          to="/app"
+          className={buttonVariants({
+            variant: mayTurnOn ? 'outline' : 'default',
+            className: 'min-h-11',
+          })}
+        >
+          {m.shell_error_go_home()}
+        </Link>
+      </div>
     </FallbackPanel>
   );
 }

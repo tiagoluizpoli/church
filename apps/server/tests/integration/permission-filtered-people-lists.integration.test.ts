@@ -60,6 +60,7 @@ interface NamedRow {
 interface PersonRow extends NamedRow {
   email: string;
   isAdmin: boolean;
+  isFinance: boolean;
   ministries: (NamedRow & { ministryAccessLevel: string })[];
 }
 
@@ -209,6 +210,7 @@ function countsOf(rows: PersonRow[]) {
   return {
     total: rows.length,
     admins: rows.filter(({ isAdmin }) => isAdmin).length,
+    finance: rows.filter(({ isFinance }) => isFinance).length,
     leaders: at('leader'),
     volunteers: at('volunteer'),
     withoutMinistry: rows.filter(({ ministries }) => ministries.length === 0)
@@ -743,6 +745,7 @@ describe('somebody who leads nothing', () => {
           counts: {
             total: 0,
             admins: 0,
+            finance: 0,
             leaders: 0,
             volunteers: 0,
             withoutMinistry: 0,

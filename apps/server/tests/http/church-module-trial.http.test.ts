@@ -86,7 +86,7 @@ describe("a paid Module's Trial", () => {
       listPriceReais: 50,
       trial: null,
       chargeableFrom: null,
-      ...NO_DATA_RETENTION,
+      dataRetention: null,
       free: null,
     });
   });

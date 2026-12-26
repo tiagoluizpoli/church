@@ -5,11 +5,13 @@ import {
   AppShell,
   type BreadcrumbSegmentOverride,
 } from '@/components/app-shell';
+import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import { Pending } from '@/components/ui/pending';
 import { LockNotice } from '@/features/billing/components/lock-notice';
 import { OverduePayProvider } from '@/features/billing/components/overdue-pay-button';
 import { RedemptionCard } from '@/features/core/invitations/components/redemption-card';
 import { NotificationBell } from '@/features/core/notifications/components/notification-bell';
+import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
 import { requireChurchTimezone } from '@/shared/utils/active-church-timezone';
 import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
@@ -37,6 +39,7 @@ export function InvitationFrame({
   children,
 }: InvitationFrameProps) {
   const { data: status, isPending } = useQuery(activeChurchStatusQuery());
+  const isPhone = !useMediaQuery(MD_MEDIA_QUERY);
 
   // Nothing to choose between yet: a wrong guess would flash the other frame.
   // Shown as the Active Church gate shows its wait: the thin top progress bar.
@@ -65,14 +68,16 @@ export function InvitationFrame({
           notificationBell={<NotificationBell />}
           notice={<LockNotice />}
         >
-          {centred ? (
-            // Centred, not a WorkspacePage: an owner-approved exception for invitation screens.
-            <div className="mx-auto w-full max-w-xl space-y-5 p-4 md:p-8">
-              {children}
-            </div>
-          ) : (
-            children
-          )}
+          <FormControlSizeProvider size={isPhone ? 'touch' : 'default'}>
+            {centred ? (
+              // Centred, not a WorkspacePage: an owner-approved exception for invitation screens.
+              <div className="mx-auto w-full max-w-xl space-y-5 p-4 md:p-8">
+                {children}
+              </div>
+            ) : (
+              children
+            )}
+          </FormControlSizeProvider>
         </AppShell>
       </OverduePayProvider>
     </ActiveChurchProviders>

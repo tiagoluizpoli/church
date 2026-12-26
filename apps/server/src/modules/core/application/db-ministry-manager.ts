@@ -170,11 +170,12 @@ export class DbMinistryManager implements IMinistryManager {
       });
       if (cycles.length > 0) {
         throw new MinistryInUseError({
-          blockers: cycles.map((cycle) => ({
+          blockers: cycles.map(({ cycleId, cycleName }) => ({
             kind: 'cycle',
             ministryId,
             ministryName: ministry.name,
-            ...cycle,
+            cycleId,
+            cycleName,
           })),
         });
       }

@@ -295,7 +295,8 @@ export function retentionWarningDay({
  * What the Modules screen reads of one Module's retention: the period; the
  * deletion day once the first warning counted, unless a longer period dropped
  * the warnings; and the day its data went, if it went in this time off. Null
- * for a Module with no retention share: nothing of it is counted or deleted.
+ * for a Module with no retention share, whose data is never counted or
+ * deleted, and for one never turned on, which has none.
  */
 export function retentionViewOf({
   hasShare,
@@ -304,7 +305,7 @@ export function retentionViewOf({
   timeZone,
   at,
 }: RetentionViewInput): RetentionView | null {
-  if (!hasShare) return null;
+  if (!hasShare || !record) return null;
   const decision = decideRetention({
     hasShare,
     record,
@@ -315,7 +316,7 @@ export function retentionViewOf({
   });
   const deletedAt =
     decision.status === 'skipped' && decision.reason === 'already-deleted'
-      ? record?.dataDeletedAt
+      ? record.dataDeletedAt
       : null;
   const told =
     decision.status === 'counting' && !decision.clock.dropsMarks

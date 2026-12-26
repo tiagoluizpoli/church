@@ -1,7 +1,9 @@
 import { m } from '@church/i18n/messages';
 import { compareInstants, now, parseInstant, today } from '@lunalabs/time';
+import { TriangleAlert } from 'lucide-react';
 import { useId, useRef } from 'react';
 import { toast } from 'sonner';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
@@ -87,6 +89,8 @@ export function ModuleRow({
   const cannotTurnOn = !isOn && (listPriceReais === null || turnOnBlocked);
   const offText = offDataText({ texts, dataRetention, cannotTurnOn });
   const deletedOn = dataRetention?.deletedOn;
+  // Told the day its data goes: a warning, not a line of the row's text.
+  const deletionComing = Boolean(dataRetention?.toldDeletionOn) && !deletedOn;
   // Billing asked it for a Module still locked, so nobody cancels it (spec #1552).
   const isAutomaticOff = turningOff?.kind === 'automatic';
   const { churchTimezone } = useTimezone();
@@ -237,7 +241,21 @@ export function ModuleRow({
                   })}
             </p>
           ) : null}
-          {!isOn && !unsaved && offText ? <p>{offText}</p> : null}
+          {!isOn && !unsaved && offText ? (
+            deletionComing ? (
+              <Alert
+                role="status"
+                className="border-amber-500/30 bg-amber-500/8 text-amber-800 dark:text-amber-200"
+              >
+                <TriangleAlert aria-hidden />
+                <AlertDescription className="text-amber-800/90 text-sm dark:text-amber-200/90">
+                  {offText}
+                </AlertDescription>
+              </Alert>
+            ) : (
+              <p>{offText}</p>
+            )
+          ) : null}
         </div>
         {turningOff && !isAutomaticOff ? (
           <Button

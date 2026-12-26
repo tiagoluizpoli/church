@@ -109,29 +109,29 @@ function servePulls({ branch, pulls }: PullInput): void {
 interface BranchInput {
   cwd?: string;
   name: string;
-  /** Merged into develop-modules on origin, as a merged PR would be. */
+  /** Merged into develop on origin, as a merged PR would be. */
   merged?: boolean;
   /** Pushed to origin. */
   pushed?: boolean;
 }
 
-/** A branch off develop-modules with one commit of its own. */
+/** A branch off develop with one commit of its own. */
 function branch({
   cwd = local,
   name,
   merged = false,
   pushed = false,
 }: BranchInput): void {
-  git({ cwd, args: ['checkout', '-q', '-b', name, 'develop-modules'] });
+  git({ cwd, args: ['checkout', '-q', '-b', name, 'develop'] });
   git({
     cwd,
     args: ['commit', '-q', '--allow-empty', '-m', `work on ${name}`],
   });
   if (pushed) git({ cwd, args: ['push', '-q', 'origin', name] });
-  git({ cwd, args: ['checkout', '-q', 'develop-modules'] });
+  git({ cwd, args: ['checkout', '-q', 'develop'] });
   if (merged) {
     git({ cwd, args: ['merge', '-q', '--no-ff', '-m', `Merge ${name}`, name] });
-    git({ cwd, args: ['push', '-q', 'origin', 'develop-modules'] });
+    git({ cwd, args: ['push', '-q', 'origin', 'develop'] });
   }
 }
 
@@ -142,7 +142,7 @@ interface CloneInput {
 /** Another machine's clone of origin, reached through the fake ssh. */
 function remoteClone({ name }: CloneInput): string {
   const path = join(sandbox, name);
-  execFileSync('git', ['clone', '-q', '-b', 'develop-modules', origin, path]);
+  execFileSync('git', ['clone', '-q', '-b', 'develop', origin, path]);
   return path;
 }
 
@@ -298,18 +298,11 @@ beforeEach(() => {
   fake({ name: 'ssh', script: FAKE_SSH });
   fake({ name: 'bun', script: FAKE_BUN });
 
-  execFileSync('git', [
-    'init',
-    '-q',
-    '--bare',
-    '-b',
-    'develop-modules',
-    origin,
-  ]);
-  execFileSync('git', ['init', '-q', '-b', 'develop-modules', local]);
+  execFileSync('git', ['init', '-q', '--bare', '-b', 'develop', origin]);
+  execFileSync('git', ['init', '-q', '-b', 'develop', local]);
   git({ args: ['remote', 'add', 'origin', origin] });
   git({ args: ['commit', '-q', '--allow-empty', '-m', 'init'] });
-  git({ args: ['push', '-q', '-u', 'origin', 'develop-modules'] });
+  git({ args: ['push', '-q', '-u', 'origin', 'develop'] });
   serve({
     tickets: [
       { number: 901, title: 'Merged ticket' },
@@ -334,16 +327,16 @@ describe('wrapper:cleanup', () => {
       [
         HEADER_APPLY,
         'origin',
-        '  deleted       feat/901-merged (merged into origin/develop-modules)',
+        '  deleted       feat/901-merged (merged into origin/develop)',
         'this machine (here)',
-        '  deleted       feat/901-merged (merged into origin/develop-modules)',
+        '  deleted       feat/901-merged (merged into origin/develop)',
         '  worktrees     none besides the clone',
         ...DB_PRUNE_LOCAL,
         '',
       ].join('\n'),
     );
-    expect(heads()).toEqual(['develop-modules']);
-    expect(originHeads()).toEqual(['develop-modules']);
+    expect(heads()).toEqual(['develop']);
+    expect(originHeads()).toEqual(['develop']);
   });
 
   it('keeps an unmerged ticket branch and lists it with its reason', () => {
@@ -357,17 +350,17 @@ describe('wrapper:cleanup', () => {
       [
         HEADER_APPLY,
         'origin',
-        '  keep          fix/902-unmerged (not merged into origin/develop-modules)',
+        '  keep          fix/902-unmerged (not merged into origin/develop)',
         'this machine (here)',
-        '  deleted       feat/901-merged (merged into origin/develop-modules)',
-        '  keep          fix/902-unmerged (not merged into origin/develop-modules)',
+        '  deleted       feat/901-merged (merged into origin/develop)',
+        '  keep          fix/902-unmerged (not merged into origin/develop)',
         '  worktrees     none besides the clone',
         ...DB_PRUNE_LOCAL,
         '',
       ].join('\n'),
     );
-    expect(heads()).toEqual(['develop-modules', 'fix/902-unmerged']);
-    expect(originHeads()).toEqual(['develop-modules', 'fix/902-unmerged']);
+    expect(heads()).toEqual(['develop', 'fix/902-unmerged']);
+    expect(originHeads()).toEqual(['develop', 'fix/902-unmerged']);
   });
 
   it('deletes nothing in a dry run and says what --apply would delete', () => {
@@ -381,21 +374,17 @@ describe('wrapper:cleanup', () => {
       [
         HEADER_DRY,
         'origin',
-        '  would delete  feat/901-merged (merged into origin/develop-modules)',
+        '  would delete  feat/901-merged (merged into origin/develop)',
         'this machine (here)',
-        '  would delete  feat/901-merged (merged into origin/develop-modules)',
-        '  keep          fix/902-unmerged (not merged into origin/develop-modules)',
+        '  would delete  feat/901-merged (merged into origin/develop)',
+        '  keep          fix/902-unmerged (not merged into origin/develop)',
         '  worktrees     none besides the clone',
         ...DB_PRUNE_LOCAL,
         '',
       ].join('\n'),
     );
-    expect(heads()).toEqual([
-      'develop-modules',
-      'feat/901-merged',
-      'fix/902-unmerged',
-    ]);
-    expect(originHeads()).toEqual(['develop-modules', 'feat/901-merged']);
+    expect(heads()).toEqual(['develop', 'feat/901-merged', 'fix/902-unmerged']);
+    expect(originHeads()).toEqual(['develop', 'feat/901-merged']);
   });
 
   it('leaves branches outside the run alone, merged or not', () => {
@@ -419,22 +408,19 @@ describe('wrapper:cleanup', () => {
     );
     expect(heads()).toEqual([
       'chore/tidy-up',
-      'develop-modules',
+      'develop',
       'feat/950-other-wrapper',
     ]);
-    expect(originHeads()).toEqual([
-      'develop-modules',
-      'feat/950-other-wrapper',
-    ]);
+    expect(originHeads()).toEqual(['develop', 'feat/950-other-wrapper']);
   });
 
-  it('deletes the integration branch once develop-modules contains it', () => {
-    git({ args: ['checkout', '-q', '-b', INTEGRATION, 'develop-modules'] });
+  it('deletes the integration branch once develop contains it', () => {
+    git({ args: ['checkout', '-q', '-b', INTEGRATION, 'develop'] });
     git({ args: ['commit', '-q', '--allow-empty', '-m', 'batch'] });
     git({ args: ['push', '-q', 'origin', INTEGRATION] });
-    git({ args: ['checkout', '-q', 'develop-modules'] });
+    git({ args: ['checkout', '-q', 'develop'] });
     git({ args: ['merge', '-q', '--no-ff', '-m', 'Merge batch', INTEGRATION] });
-    git({ args: ['push', '-q', 'origin', 'develop-modules'] });
+    git({ args: ['push', '-q', 'origin', 'develop'] });
 
     const result = run({ args: ['--apply'] });
 
@@ -443,15 +429,15 @@ describe('wrapper:cleanup', () => {
       [
         HEADER_APPLY,
         'origin',
-        `  deleted       ${INTEGRATION} (merged into origin/develop-modules)`,
+        `  deleted       ${INTEGRATION} (merged into origin/develop)`,
         'this machine (here)',
-        `  deleted       ${INTEGRATION} (merged into origin/develop-modules)`,
+        `  deleted       ${INTEGRATION} (merged into origin/develop)`,
         '  worktrees     none besides the clone',
         ...DB_PRUNE_LOCAL,
         '',
       ].join('\n'),
     );
-    expect(originHeads()).toEqual(['develop-modules']);
+    expect(originHeads()).toEqual(['develop']);
   });
 
   it('gives a machine reached over ssh the same treatment', () => {
@@ -468,12 +454,12 @@ describe('wrapper:cleanup', () => {
     expect(dry.stdout).toContain(
       [
         'example-server (user@example-server)',
-        '  would delete  feat/901-merged (merged into origin/develop-modules)',
-        '  keep          fix/902-unmerged (not merged into origin/develop-modules)',
+        '  would delete  feat/901-merged (merged into origin/develop)',
+        '  keep          fix/902-unmerged (not merged into origin/develop)',
       ].join('\n'),
     );
     expect(heads({ cwd: server })).toEqual([
-      'develop-modules',
+      'develop',
       'feat/901-merged',
       'fix/902-unmerged',
     ]);
@@ -488,22 +474,19 @@ describe('wrapper:cleanup', () => {
         'origin',
         '  branches      none of the run',
         'this machine (here)',
-        '  deleted       feat/901-merged (merged into origin/develop-modules)',
+        '  deleted       feat/901-merged (merged into origin/develop)',
         '  worktrees     none besides the clone',
         ...DB_PRUNE_LOCAL,
         'example-server (user@example-server)',
-        '  deleted       feat/901-merged (merged into origin/develop-modules)',
-        '  keep          fix/902-unmerged (not merged into origin/develop-modules)',
+        '  deleted       feat/901-merged (merged into origin/develop)',
+        '  keep          fix/902-unmerged (not merged into origin/develop)',
         '  worktrees     none besides the clone',
         '  db:prune (dry run) exited 0:',
         '    db:prune: no stale worktree databases or buckets',
         '',
       ].join('\n'),
     );
-    expect(heads({ cwd: server })).toEqual([
-      'develop-modules',
-      'fix/902-unmerged',
-    ]);
+    expect(heads({ cwd: server })).toEqual(['develop', 'fix/902-unmerged']);
     // Dry run: inventory and db:prune; --apply adds the deletion and its check.
     expect(calls('ssh')).toEqual(Array(6).fill('user@example-server'));
   });
@@ -570,7 +553,7 @@ describe('wrapper:cleanup', () => {
     );
     // Machines are asked in parallel, so either may be logged first.
     expect(calls('bun').sort()).toEqual([local, server].sort());
-    expect(heads()).toEqual(['develop-modules', 'feat/901-merged']);
+    expect(heads()).toEqual(['develop', 'feat/901-merged']);
     expect(
       git({ args: ['worktree', 'list', '--porcelain'] })
         .split('\n')
@@ -635,17 +618,17 @@ describe('wrapper:cleanup', () => {
         'origin',
         '  deleted       tmp/closed-proof (PR #41 closed)',
         'this machine (here)',
-        '  keep          throwaway/no-pr (not merged into origin/develop-modules, and it has no pull request)',
-        '  keep          throwaway/open-proof (not merged into origin/develop-modules, and PR #43 is open)',
+        '  keep          throwaway/no-pr (not merged into origin/develop, and it has no pull request)',
+        '  keep          throwaway/open-proof (not merged into origin/develop, and PR #43 is open)',
         '  deleted       tmp/closed-proof (PR #41 closed)',
-        '  deleted       tmp/merged-proof (merged into origin/develop-modules)',
+        '  deleted       tmp/merged-proof (merged into origin/develop)',
         '  worktrees     none besides the clone',
         ...DB_PRUNE_LOCAL,
         '',
       ].join('\n'),
     );
     expect(heads()).toEqual([
-      'develop-modules',
+      'develop',
       'throwaway/no-pr',
       'throwaway/open-proof',
     ]);
@@ -656,7 +639,7 @@ describe('wrapper:cleanup', () => {
           `api ${PULLS}?head={owner}:${encodeURIComponent(name)}&state=all&per_page=100`,
       ),
     );
-    expect(originHeads()).toEqual(['develop-modules']);
+    expect(originHeads()).toEqual(['develop']);
   });
 
   it('reports a machine it cannot reach, still cleans the others and exits 1', () => {
@@ -675,7 +658,7 @@ describe('wrapper:cleanup', () => {
         'origin',
         '  branches      none of the run',
         'this machine (here)',
-        '  deleted       feat/901-merged (merged into origin/develop-modules)',
+        '  deleted       feat/901-merged (merged into origin/develop)',
         '  worktrees     none besides the clone',
         ...DB_PRUNE_LOCAL,
         'example-server (user@example-server)',
@@ -683,6 +666,6 @@ describe('wrapper:cleanup', () => {
         '',
       ].join('\n'),
     );
-    expect(heads()).toEqual(['develop-modules']);
+    expect(heads()).toEqual(['develop']);
   });
 });

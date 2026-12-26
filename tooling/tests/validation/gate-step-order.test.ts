@@ -21,7 +21,6 @@ const GUARD_LABELS = [
   'boundaries',
   'access-reads',
   'module-writes',
-  'openapi-unchanged',
 ];
 
 const webSteps = () =>

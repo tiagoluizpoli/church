@@ -5,13 +5,6 @@ in `package.json` and the `FROM oven/bun:<version>` images of
 `deployment/server.Dockerfile` and `deployment/web.Dockerfile` must name the same
 Bun (`bun run validate:bun-version`, part of `lint` and `validate:affected`).
 
-**Until the modules landing (#1534), `develop` is frozen and `develop-modules`
-is the integration and PR base**: branch from it, open pull requests into it,
-and read `develop` below as `develop-modules` wherever it names the branch work
-merges into. The base fallback, the worktree pre-switch hook, `hosts:check`,
-`wrapper:cleanup` and each clone's `wt` default branch name it; the landing PR
-changes them back.
-
 Claude sessions start with every `.mcp.json` server off (`.claude/settings.json`).
 `.claude/settings.local.json` cannot switch one back on, since a rejection beats
 any approval; start that session with `--mcp-config`, naming the server:
@@ -46,7 +39,6 @@ and task ordering.
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
 | English-identifiers guard (only translation values in Portuguese, shrinking baseline) | `bun run validate:english-identifiers` |
 | Generated API guard (CI-only: rewrites the tree) | `bun run validate:api-generated` |
-| OpenAPI-unchanged check (document generated at the merge base with `develop-modules` and at the branch must match, or each changed operation has an `api:` key in more rows of [the behaviour log](../modules-behaviour-changes.md)'s table than at that merge base; part of `validate:affected`, skipped in CI for PRs into other branches) | `bun run validate:openapi-unchanged` |
 | Journey-map integrity guard | `bun run validate:journey-map` |
 | E2E lane-list guard (no Playwright start) | `bun run validate:e2e-lanes` |
 | Constitution version guard (amendments bump version) | `bun run validate:constitution-version` |
@@ -81,7 +73,7 @@ Local validation has three tiers, all planned by the same
 - `validate:no-docker`: quick feedback before a commit or push; a green run
   is not full validation, since CI runs integration and E2E.
 - `validate:affected`: once per change that goes straight into
-  `develop-modules`, before reporting it done (see below). A ticket of a spec
+  `develop`, before reporting it done (see below). A ticket of a spec
   uses [its PR's Develop Gate](#ticket-pr-into-its-spec-branch) instead.
 - `validate`: final handoff or merge.
 
@@ -924,13 +916,11 @@ applies wins:
 1. an explicit `--base` (the affected and constitution guards);
 2. the branch's `validateBase` git setting;
 3. the CI pull request's base, `origin/$GITHUB_BASE_REF`;
-4. `origin/develop-modules`, since CI compares with it;
-5. local `develop-modules`.
+4. `origin/develop`, since CI compares with it;
+5. local `develop`.
 
-Steps 4 and 5 name `develop-modules` during the modules effort (#1534);
-the landing PR changes them back to `develop`. So a stale or unpushed local
-`develop-modules` never moves the base while `origin/develop-modules`
-exists. CI passes `--base "origin/<base>"` to
+So a stale or unpushed local `develop` never moves the base while
+`origin/develop` exists. CI passes `--base "origin/<base>"` to
 `validate:affected`, and GitHub Actions sets `GITHUB_BASE_REF` on pull
 requests for lint's guards, so both compare with the pull request's base. On a wrapper run the coordinator sets
 `validateBase` when it creates each ticket worktree (nothing infers the
@@ -946,7 +936,7 @@ The dry run's `Base ref:` line shows the choice.
 
 These guards fail closed when the clone lacks the base (#1233). A `--base`,
 `validateBase` setting or CI base that is not a commit here exits 1 instead of
-falling through to `develop-modules`, as does a clone with no base at all and, for the
+falling through to `develop`, as does a clone with no base at all and, for the
 diffs, a base sharing no history with HEAD (a shallow checkout); each message
 names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
 `git fetch --unshallow origin`). None has a flag to skip a missing base; every
@@ -959,7 +949,7 @@ A ticket's full check is the Develop Gate on its PR into its `spec/**` branch
 `validate:affected`.
 
 1. The spec branch must already contain the commit that added `spec/**` to
-   `.github/workflows/ci.yml`; merge `develop-modules` into it first if not.
+   `.github/workflows/ci.yml`; merge `develop` into it first if not.
 2. Mark the ticket branch when you create it, with the spec branch its PR goes
    into, no `origin/`:
 
@@ -969,11 +959,10 @@ A ticket's full check is the Develop Gate on its PR into its `spec/**` branch
 
 3. On the machine, run only the focused tests. Then push the branch and open a
    draft PR into its spec branch. CI diffs against `origin/<spec branch>`, so
-   the gate tests only the ticket's own commits, and the OpenAPI-unchanged
-   check still compares with `develop-modules`.
+   the gate tests only the ticket's own commits.
 4. Merge the ticket into the spec branch only when the PR's
    `Develop Gate (Fast + Affected)` is green on the final head. The spec PR
-   into `develop-modules` still runs the gate as before.
+   into `develop` still runs the gate as before.
 
 The deploy workflows do not run for these PRs.
 
@@ -1626,9 +1615,9 @@ the combined PR merges: first as a dry run, then with `-- --apply`.
   are not listed.
 - **The dry run** (the default) deletes nothing. Each candidate gets a line:
   `would delete` or `keep`, with the reason in brackets.
-- **`--apply` deletes** a candidate that is an ancestor of `origin/develop-modules`
-  (`origin/develop` again after the modules landing, #1534; each machine
-  fetches origin first and compares with its own `origin/develop-modules`), and a throwaway branch whose every pull request is
+- **`--apply` deletes** a candidate that is an ancestor of `origin/develop`
+  (each machine fetches origin first and compares with its own
+  `origin/develop`), and a throwaway branch whose every pull request is
   closed. A branch checked out in a worktree is kept. Every other candidate
   is listed as `keep` with its reason: not merged, an open pull request, or no
   pull request.
@@ -1678,8 +1667,7 @@ On the new machine:
    `~/.bash_profile` when that exists). Then run `mise trust && mise install`
    in the clone.
 4. `gh auth login`.
-5. In the clone: `wt config state default-branch set develop-modules`
-   (`develop` again after the modules landing, #1534), so new worktrees
+5. In the clone: `wt config state default-branch set develop`, so new worktrees
    branch from it, as the pre-switch hook in `.config/wt.toml` expects.
 6. Install Docker and let that user reach it, or put the machine in
    [shared mode](#shared-services) and set `"services": "shared"`.
@@ -1728,16 +1716,16 @@ so rerun after the fix.
 | --- | --- | --- |
 | `reachable` | ssh connects and logs in, and a login shell runs (fail) | correct the ssh target, its name resolution or the key it accepts; make `bash -lc` start cleanly |
 | `clone` | `clonePath` exists and is a git clone of this repository (fail) | clone there, or correct `clonePath` |
-| `develop-modules` | the clone's `develop-modules` against origin's: missing (fail) | `git switch develop-modules` |
-| | behind (warn) | `git pull` on `develop-modules` |
-| | ahead or diverged (warn) | push those commits, or reconcile with `origin/develop-modules` |
-| | origin can't be read (warn) | make `git ls-remote origin develop-modules` work in the clone |
+| `develop` | the clone's `develop` against origin's: missing (fail) | `git switch develop` |
+| | behind (warn) | `git pull` on `develop` |
+| | ahead or diverged (warn) | push those commits, or reconcile with `origin/develop` |
+| | origin can't be read (warn) | make `git ls-remote origin develop` work in the clone |
 | `working tree` | uncommitted changes (warn) | commit or stash them |
 | | `git status` fails (warn) | repair the clone |
 | `bun` | `bun --version` in the clone is the `packageManager` pin; another version or no bun (fail) | `mise install` in the clone |
 | `mise` | `mise` runs from the login shell (fail) | install it and put its shims on the login shell's PATH |
 | `gh` | `gh auth status` succeeds (fail) | install `gh` if missing, then `gh auth login` |
-| `worktrunk` | the clone's `worktrunk.default-branch` is `develop-modules`; unset or another branch (fail) | `wt config state default-branch set develop-modules` in the clone |
+| `worktrunk` | the clone's `worktrunk.default-branch` is `develop`; unset or another branch (fail) | `wt config state default-branch set develop` in the clone |
 | `services` | `local` mode: `docker info` succeeds (fail) | install or start Docker and give the user its socket, or switch the machine to [shared services](#shared-services) |
 | | `shared` mode: `bun tooling/worktree/shared-services-check.ts` in the clone reports that the shared services answer (fail) | name the shared services in its `church-shared.env`, or wait for them to answer |
 | `dev ports` | `local` mode only: a host port `docker-compose.yml` publishes (PostgreSQL 5444, Mailpit 1025 and 8025, storage 9000) is listening (`ss -Hltn`) but no `church` Compose container publishes it (warn) | stop what holds it (`ss -ltnp` names it), or `db:start` can't bind it |
@@ -1752,8 +1740,8 @@ The 70% start limit and 80% ceiling are the owner's run rules, written once in
 
 Every check is read-only: nothing is fetched, pulled, written or started
 (Docker is only asked `docker info` and `docker ps`). git runs with
-`--no-optional-locks`, `develop-modules` is compared with what
-`git ls-remote origin develop-modules` reports, and `worktrunk` reads the git config
+`--no-optional-locks`, `develop` is compared with what
+`git ls-remote origin develop` reports, and `worktrunk` reads the git config
 entry itself, because `wt config state default-branch get` caches what it
 detects.
 
@@ -1793,7 +1781,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | `lint` writes nothing; fixing stays in `lint:fix` and the pre-commit Biome job | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/validation/commit-time-tooling.test.ts` (`test:validation`) |
 | The `@church/i18n` compile retries once on the Lix open timeout, and on no other error | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/validation/i18n-compile.test.ts` (`test:validation`) |
 | Commits run the Lefthook hooks (no `core.hooksPath` override, no `git commit --no-verify`) | Tooling | Mechanical | Claude hook | Enforced for agents: `tooling/claude/block-hook-bypass.sh`, a PreToolUse hook in `.claude/settings.json` |
-| develop is PR-only: no tracked edits left uncommitted on a develop checkout (or `develop-modules` until the landing, #1534) | Tooling | Mechanical | Claude hook | Enforced for agents: `tooling/claude/flag-dirty-develop.sh`, a Stop hook in `.claude/settings.json` that stops the agent once to branch and PR them |
+| develop is PR-only: no tracked edits left uncommitted on a develop checkout | Tooling | Mechanical | Claude hook | Enforced for agents: `tooling/claude/flag-dirty-develop.sh`, a Stop hook in `.claude/settings.json` that stops the agent once to branch and PR them |
 | Inside a wrapper run, a ticket merged into the integration branch counts as closed for blocked-by edges | Issue tracker | Mechanical | Validation guard | Enforced: `bun run wrapper:frontier` computes it (`tooling/tests/wrapper/frontier.command.test.ts`, `test:validation`); running it after every merge stays with the coordinator |
 | The coordinator runs `hosts:check` before placing workers | Tooling, spec #1289 | Judgement | — | Review: governs how a run is placed, leaves nothing in the repository to check |
 | Machines sharing one PostgreSQL use distinct worktree names and never run `db:prune` | Tooling, spec #1289 | Judgement | — | Review: no clone can see the other machines' worktrees |

@@ -27,6 +27,8 @@ export interface ListCyclesInput {
   /** Only Cycles overlapping [from, to]; either bound may be open. */
   from?: Date;
   to?: Date;
+  /** Earliest first; newest first when absent. */
+  oldestFirst?: boolean;
   tx?: TransactionContext;
 }
 
@@ -119,7 +121,7 @@ export interface CycleRepository {
   /** The Church's Cycles among the ids, in one read, ordered as `list`. */
   listByIds(input: ListCyclesByIdsInput): Promise<Cycle[]>;
   create(input: CreateCycleInput): Promise<Cycle>;
-  /** Newest start first, then end, then id. */
+  /** Newest start first, then end, then id; `oldestFirst` turns both dates. */
   list(input: ListCyclesInput): Promise<Cycle[]>;
   /** How many Cycles `list` would return for the same filters. */
   count(input: ListCyclesInput): Promise<number>;

@@ -262,8 +262,8 @@ afterEach(() => {
 });
 
 const open = () => renderRoute({ initialPath: '/app/billing', queryClient });
-const panel = () =>
-  screen.findByRole('region', { name: m.billing_profile_title() });
+// By test id: the loading panel wears the same heading.
+const panel = () => screen.findByTestId('billing-profile');
 const ALERT = 'Adicione os dados de cobrança';
 
 describe('who opens Faturamento', () => {
@@ -512,8 +512,8 @@ describe('Seu perfil Financeiro', () => {
 });
 
 describe('Fatura atual', () => {
-  const current = () =>
-    screen.findByRole('region', { name: m.billing_current_title() });
+  // By test id: the loading panel wears the same heading.
+  const current = () => screen.findByTestId('current-bill');
 
   it('shows the total, month, issued and due days and lines, with Pagar agora', async () => {
     open();
@@ -565,6 +565,24 @@ describe('Fatura atual', () => {
     expect(region).toHaveTextContent(
       'Adicione os dados de cobrança para pagar.',
     );
+  });
+
+  it('adds the billing details from the line that asks for them', async () => {
+    billing = {
+      ...billing,
+      currentBill: bill({ standing: 'no-payer', canPay: false }),
+    };
+    open();
+
+    await userEvent.click(
+      await within(await current()).findByRole('button', {
+        name: 'Adicionar dados de cobrança',
+      }),
+    );
+
+    expect(
+      screen.getByRole('dialog', { name: 'Dados de cobrança' }),
+    ).toBeVisible();
   });
 
   it('reads Nada a pagar on a R$ 0 Bill and on a forgiven one, with its reason, never offering Pagar agora', async () => {
@@ -679,12 +697,94 @@ describe('Fatura atual', () => {
   });
 });
 
+describe('a Bill that is in the overdue alert (#1984)', () => {
+  const overdue = () => bill({ standing: 'overdue' });
+  const standing = () =>
+    http.get(`${API}/billing/standing`, () =>
+      HttpResponse.json({
+        overdueBills: [
+          {
+            billId: overdue().id,
+            month: '2026-11-01',
+            amountCentavos: 9900,
+            dueOn: '2026-11-01',
+            daysLate: 4,
+            firstNoticeOn: '2026-11-06',
+            reminderOn: null,
+            lastNoticeOn: '2026-11-13',
+            lockOn: '2026-11-16',
+          },
+        ],
+        lockedModulesOffOn: null,
+        nothingToLock: false,
+      }),
+    );
+
+  it('has its one Pagar agora in the alert, not on Fatura atual', async () => {
+    mswServer.use(standing());
+    billing = { ...billing, currentBill: overdue() };
+    open();
+
+    await screen.findByTestId('overdue-bill');
+    const region = await screen.findByTestId('current-bill');
+
+    expect(screen.getAllByRole('button', { name: 'Pagar agora' })).toHaveLength(
+      1,
+    );
+    expect(
+      within(region).queryByRole('button', { name: 'Pagar agora' }),
+    ).toBeNull();
+  });
+
+  it('gets no ⋯ menu among the past Bills', async () => {
+    mswServer.use(standing());
+    pastPages = {
+      '': { bills: [overdue()], showsServiceInvoices: false },
+    };
+    open();
+
+    await screen.findByTestId('overdue-bill');
+    const grid = await screen.findByRole('grid', {
+      name: m.billing_past_title(),
+    });
+
+    expect(within(grid).queryByRole('button')).toBeNull();
+  });
+});
+
+describe('a panel that is loading or failed (#1984)', () => {
+  it.each([
+    { read: 'billing', title: () => m.billing_current_title() },
+    { read: 'billing/profile', title: () => m.billing_profile_title() },
+  ])('keeps its heading around the retry: $read', async ({ read, title }) => {
+    mswServer.use(
+      http.get(`${API}/${read}`, () =>
+        HttpResponse.json(
+          { error: 'INTERNAL', message: 'falhou' },
+          { status: 500 },
+        ),
+      ),
+    );
+    open();
+
+    const region = await screen.findByRole('region', { name: title() });
+
+    expect(
+      await within(region).findByRole(
+        'button',
+        { name: m.event_templates_retry() },
+        { timeout: 10_000 },
+      ),
+    ).toBeVisible();
+  });
+});
+
 describe('the Pagar agora dialog', () => {
   const openDialog = async (user: ReturnType<typeof userEvent.setup>) => {
     await user.click(
-      within(
-        await screen.findByRole('region', { name: m.billing_current_title() }),
-      ).getByRole('button', { name: 'Pagar agora' }),
+      within(await screen.findByTestId('current-bill')).getByRole('button', {
+        name: 'Pagar agora',
+      }),
     );
     return screen.findByRole('dialog');
   };
@@ -699,9 +799,9 @@ describe('the Pagar agora dialog', () => {
     open();
 
     await user.click(
-      within(
-        await screen.findByRole('region', { name: m.billing_current_title() }),
-      ).getByRole('button', { name: 'Pagar agora' }),
+      within(await screen.findByTestId('current-bill')).getByRole('button', {
+        name: 'Pagar agora',
+      }),
     );
     const dialog = await screen.findByRole('dialog', {
       name: 'Pagar a fatura de Novembro 2026',
@@ -742,9 +842,9 @@ describe('the Pagar agora dialog', () => {
     open();
 
     await user.click(
-      within(
-        await screen.findByRole('region', { name: m.billing_current_title() }),
-      ).getByRole('button', { name: 'Pagar agora' }),
+      within(await screen.findByTestId('current-bill')).getByRole('button', {
+        name: 'Pagar agora',
+      }),
     );
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByTestId('boleto-line')).toBeVisible();
@@ -865,7 +965,7 @@ describe('alerts, payment method and the next Bill', () => {
   it('shows no Member Range alert while nothing needs attention', async () => {
     open();
 
-    await screen.findByRole('region', { name: m.billing_current_title() });
+    await screen.findByTestId('current-bill');
     expect(screen.queryByTestId('range-alert-approaching')).toBeNull();
     expect(screen.queryByTestId('range-alert-crossed')).toBeNull();
   });
@@ -876,7 +976,7 @@ describe('alerts, payment method and the next Bill', () => {
     const panel = await screen.findByTestId('payment-method');
     // Exactly #1790's panel: the title and one sentence, with no action.
     expect(panel).toHaveTextContent(
-      /^Forma de pagamentoPix ou boleto a cada mês: você paga cada fatura pelo Pix ou boleto até o dia 10\.$/,
+      /^Forma de pagamentoVocê paga cada fatura por Pix ou boleto até o dia 10\.$/,
     );
     expect(within(panel).queryByRole('button')).toBeNull();
     expect(within(panel).queryByTestId('pix-automatic')).toBeNull();
@@ -955,7 +1055,7 @@ describe('Pix Automático, with its setting on', () => {
   it.each([
     {
       state: 'not-set-up',
-      method: 'Pix ou boleto a cada mês',
+      method: 'Você paga cada fatura por Pix ou boleto',
       badge: null,
       detail: 'Você ativa ao pagar uma fatura pelo QR code',
       start: true,
@@ -963,7 +1063,7 @@ describe('Pix Automático, with its setting on', () => {
     },
     {
       state: 'pending',
-      method: 'Pix ou boleto a cada mês',
+      method: 'Você paga cada fatura por Pix ou boleto',
       badge: 'Ainda não ativado',
       detail: 'e o banco confirma a autorização',
       start: true,
@@ -979,7 +1079,7 @@ describe('Pix Automático, with its setting on', () => {
     },
     {
       state: 'stopped',
-      method: 'Pix ou boleto a cada mês',
+      method: 'Você paga cada fatura por Pix ou boleto',
       badge: 'Parou de funcionar',
       detail: 'O banco encerrou ou recusou a autorização.',
       start: true,
@@ -1181,7 +1281,7 @@ describe('Pix Automático, with its setting on', () => {
     expect(cancels).toBe(1);
     expect(await screen.findByText('Pix Automático desativado.')).toBeVisible();
     expect(await screen.findByTestId('payment-method')).toHaveTextContent(
-      'Pix ou boleto a cada mês',
+      'Você paga cada fatura por Pix ou boleto',
     );
     expect(within(await option()).queryByText('Ativo')).toBeNull();
   });
@@ -1518,8 +1618,8 @@ describe('Service Invoices (spec #1553, section 9)', () => {
       currentBill: bill({ standing: 'paid', canPay: false, serviceInvoice }),
     };
   };
-  const current = () =>
-    screen.findByRole('region', { name: m.billing_current_title() });
+  // By test id: the loading panel wears the same heading.
+  const current = () => screen.findByTestId('current-bill');
   const table = () =>
     screen.findByRole('grid', { name: m.billing_past_title() });
   const cards = () => screen.findByTestId('data-table-mobile-list');
@@ -1620,7 +1720,7 @@ describe('Service Invoices (spec #1553, section 9)', () => {
     expect(cells).toEqual([
       'Em emissão',
       'Baixar',
-      'Atrasada',
+      'Aguardando emissão',
       'Cancelada',
       'Emitida',
       '–Sem nota fiscal',

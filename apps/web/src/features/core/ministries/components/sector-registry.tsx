@@ -94,7 +94,11 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
     <section className="surface-panel space-y-4 p-4">
       <div className="flex items-center justify-between gap-4">
         <h2 className="font-semibold text-lg">{m.ministry_tab_sectors()}</h2>
-        <Button type="button" onClick={() => setDialog({ kind: 'add' })}>
+        <Button
+          type="button"
+          className="max-md:min-h-11"
+          onClick={() => setDialog({ kind: 'add' })}
+        >
           {m.sectors_add()}
         </Button>
       </div>

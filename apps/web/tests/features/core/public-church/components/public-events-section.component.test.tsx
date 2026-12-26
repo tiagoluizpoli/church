@@ -143,6 +143,7 @@ describe('PublicEventsSection', () => {
 
     await userEvent.tab();
     const button = screen.getByRole('button', { name: 'Ver histórico' });
+    expect(button).toHaveClass('max-md:min-h-11');
     expect(button).toHaveFocus();
     await userEvent.keyboard('{Enter}');
 

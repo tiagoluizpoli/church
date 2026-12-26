@@ -289,6 +289,16 @@ describe('Church Identity screen', () => {
     expect(saveBar()).not.toBeInTheDocument();
   });
 
+  it('makes "Ver página pública" 44px high on a phone only', async () => {
+    renderSettings();
+    await nameField();
+
+    // The test `matchMedia` answers yes to the phone query.
+    expect(
+      screen.getByRole('link', { name: m.church_settings_view_public_page() }),
+    ).toHaveClass('h-11');
+  });
+
   it('counts an emptied website out of the public items', async () => {
     const user = userEvent.setup();
     renderSettings();

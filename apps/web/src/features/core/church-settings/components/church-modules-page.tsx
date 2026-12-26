@@ -60,11 +60,11 @@ export function ChurchModulesPage({
         aside={data ? renderRange(data) : null}
       />
       {billingAlert}
-      {/* Placed by order: the list and the Bill side by side, what is always included below the list. */}
+      {/* Placed by grid: on a phone list, Bill, included; from lg the Bill is a stack of its own. */}
       <div
         className={
           billPanel
-            ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]'
+            ? 'grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)] lg:grid-rows-[auto_1fr]'
             : 'grid gap-4'
         }
       >
@@ -104,7 +104,11 @@ export function ChurchModulesPage({
             </Pending>
           )}
         </section>
-        {billPanel}
+        {billPanel ? (
+          <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+            {billPanel}
+          </div>
+        ) : null}
         <section
           aria-labelledby={includedTitleId}
           className="surface-panel max-w-3xl space-y-3 p-4"

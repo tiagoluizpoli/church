@@ -5,6 +5,7 @@ import { BillInvoice } from './bill-invoice';
 import { BillStandingBadge } from './bill-standing-badge';
 import { billDay, billLineText, billMonth, billPastDue } from './bill-text';
 import type { CurrentBillPanelProps } from './bills.types';
+import { NoPayerLine } from './no-payer-line';
 import { PayNowButton } from './pay-now-dialog';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -90,11 +91,7 @@ export function CurrentBillPanel({
                 : m.billing_bill_forgiven_waived()}
             </p>
           ) : null}
-          {bill.standing === 'no-payer' ? (
-            <p className="text-pretty text-muted-foreground text-sm">
-              {m.billing_bill_no_payer()}
-            </p>
-          ) : null}
+          {bill.standing === 'no-payer' ? <NoPayerLine /> : null}
           {(bill.standing === 'open' || bill.standing === 'overdue') &&
           !bill.canPay &&
           !isBillingOff ? (

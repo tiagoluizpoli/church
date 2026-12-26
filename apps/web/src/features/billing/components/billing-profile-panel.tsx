@@ -39,7 +39,11 @@ export function BillingProfilePanel({ profile }: BillingProfilePanelProps) {
   ];
 
   return (
-    <section aria-labelledby={titleId} className="surface-panel space-y-4 p-4">
+    <section
+      aria-labelledby={titleId}
+      className="surface-panel space-y-4 p-4"
+      data-testid="billing-profile"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
           <div className="flex flex-wrap items-center gap-2">

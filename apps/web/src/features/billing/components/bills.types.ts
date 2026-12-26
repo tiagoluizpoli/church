@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type {
   GetBilling200,
   ListBills200,
@@ -61,4 +62,9 @@ export interface BillPastDueInput {
 
 export interface BillLineTextInput {
   line: ChurchBill['lines'][number];
+}
+
+export interface TitledPanelProps {
+  title: string;
+  children: ReactNode;
 }

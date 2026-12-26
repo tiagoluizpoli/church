@@ -129,6 +129,26 @@ describe('the "Minha conta" route', () => {
     accountApiMock.getAccountPhoto.mockResolvedValue({ photoUrl: null });
   });
 
+  it('shares a row between who the person is and the photo from lg (#1987)', async () => {
+    renderAccount();
+
+    const photo = await screen.findByRole('region', {
+      name: m.account_photo_title(),
+    });
+    const row = photo.parentElement;
+    expect(row).toHaveClass('lg:grid-cols-2');
+    expect(row).toContainElement(
+      screen.getByRole('heading', { name: m.account_page_title() }),
+    );
+  });
+
+  it('centres the page, at most 64rem wide, for a person with no Church (#1987)', async () => {
+    renderAccount();
+
+    const main = await screen.findByRole('main');
+    expect(main.parentElement).toHaveClass('mx-auto', 'max-w-5xl');
+  });
+
   it('lists the photo among what the deletion removes (#1803)', async () => {
     renderAccount();
 

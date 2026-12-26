@@ -8,6 +8,7 @@ import {
 } from '@lunalabs/time';
 import {
   and,
+  asc,
   count,
   desc,
   eq,
@@ -118,13 +119,13 @@ export class DrizzleCycleRepository implements CycleRepository {
 
   async list(input: ListCyclesInput): Promise<Cycle[]> {
     const db = getClient({ db: this.db, tx: input.tx });
+    const byDate = input.oldestFirst ? asc : desc;
     const rows = await db
       .select()
       .from(cycle)
       .where(listConditions(input))
-      // Newest first; Cycles of one Church never overlap, so id only keeps the
-      // order total.
-      .orderBy(desc(cycle.startDate), desc(cycle.endDate), cycle.id);
+      // Cycles of one Church never overlap, so id only keeps the order total.
+      .orderBy(byDate(cycle.startDate), byDate(cycle.endDate), cycle.id);
 
     return rows.map(mapCycle);
   }

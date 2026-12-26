@@ -46,7 +46,7 @@ function AccountRoute() {
 
   if (status?.status !== 'resolved') {
     return (
-      <div className="min-h-screen">
+      <div className="mx-auto min-h-screen w-full max-w-5xl">
         <header className="flex h-(--app-topbar-h) w-full items-center px-(--workspace-pad-x)">
           <Link
             to="/app"

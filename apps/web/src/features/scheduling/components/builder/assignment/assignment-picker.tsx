@@ -22,12 +22,14 @@ import type {
   ClosedPickerTriggerProps,
   DeduplicateSuggestionGroupsInput,
   GivenPickerRows,
+  OpenPickerTriggerProps,
   PickerRows,
   RankedPickerRows,
   SuggestionGroups,
 } from './assignment-picker.types';
 import { BoardPickerIndexContext } from './assignment-picker-index';
 import { SuggestionList } from './suggestion-list';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
@@ -37,6 +39,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 
 export type { MoveTarget } from './assignment-picker.types';
@@ -74,6 +77,7 @@ const statusLabels = (): Record<AvailabilityStatus, string> => ({
 export function AssignmentPicker({
   open,
   trigger,
+  title,
   volunteers,
   suggestions,
   rankFor,
@@ -92,13 +96,16 @@ export function AssignmentPicker({
   const refocusTrigger = useRef(false);
   const popupRef = useRef<HTMLDivElement>(null);
 
+  const isDesktop = useMediaQuery(MD_MEDIA_QUERY);
+
+  // Not on a phone: the keyboard would open over the drawer.
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || !isDesktop) return;
     const frame = requestAnimationFrame(() =>
       searchInputRef.current?.focus({ preventScroll: true }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [open]);
+  }, [open, isDesktop]);
 
   // The trigger that had focus, or would have got it back, was replaced on unmount.
   useLayoutEffect(() => {
@@ -115,6 +122,40 @@ export function AssignmentPicker({
       onClick: () => actions.onOpenChange(true),
     };
     return cloneElement(trigger, closedTrigger);
+  }
+
+  const body = (
+    <AssignmentPickerBody
+      {...actions}
+      rows={rankFor ? { rankFor } : { volunteers, suggestions }}
+      search={search}
+      onSearchChange={setSearch}
+      moving={moving}
+      onMovingChange={setMoving}
+      searchInputRef={searchInputRef}
+    />
+  );
+
+  if (!isDesktop) {
+    const openTrigger: OpenPickerTriggerProps = {
+      id: triggerId,
+      'aria-haspopup': 'dialog',
+      'aria-expanded': open,
+      onClick: () => actions.onOpenChange(true),
+    };
+    return (
+      <>
+        {cloneElement(trigger, openTrigger)}
+        <ResponsiveFormSurface
+          open={open}
+          onOpenChange={actions.onOpenChange}
+          title={title ?? m.builder_ui_search_volunteers()}
+          data-testid="assignment-picker"
+        >
+          {body}
+        </ResponsiveFormSurface>
+      </>
+    );
   }
 
   return (
@@ -139,15 +180,7 @@ export function AssignmentPicker({
         data-testid="assignment-picker"
         initialFocus={false}
       >
-        <AssignmentPickerBody
-          {...actions}
-          rows={rankFor ? { rankFor } : { volunteers, suggestions }}
-          search={search}
-          onSearchChange={setSearch}
-          moving={moving}
-          onMovingChange={setMoving}
-          searchInputRef={searchInputRef}
-        />
+        {body}
       </PopoverContent>
     </Popover>
   );
@@ -220,6 +253,7 @@ function AssignmentPickerBody({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    // list-order: ranked from the board's own index while the picker is open; there is no query
     return volunteers
       .filter(
         (volunteer) =>

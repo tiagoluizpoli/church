@@ -59,7 +59,9 @@ export function AssignmentChip({
           <DeletedAccountName />
         ) : (
           <>
-            {volunteerName}
+            <span className="truncate" title={volunteerName}>
+              {volunteerName}
+            </span>
             <AssigneeRoleBadge
               membership={volunteerMembership}
               fullNameOnExpand={volunteerName}

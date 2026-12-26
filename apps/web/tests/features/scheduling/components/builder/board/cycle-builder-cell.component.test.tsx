@@ -774,6 +774,15 @@ describe('CycleBuilderCell', () => {
       expect(onDismissFailedWrite).toHaveBeenCalledWith('failed-1');
     });
 
+    it('leaves the started notice to the board on a read-only one', () => {
+      renderCell({ isEditable: false });
+
+      expect(screen.queryByText(/is read-only/)).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: m.builder_ui_add() }),
+      ).toBeNull();
+    });
+
     it('keeps a rejected write readable without retry actions in an immutable cell', () => {
       renderCell({
         isEditable: false,

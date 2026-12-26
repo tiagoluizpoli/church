@@ -160,6 +160,7 @@ function EventBuilderRoute() {
         cycleId={cycleId}
         ministryId={ministryId}
         cycleName={query.data.cycle.name}
+        ministryName={schedule.data?.ministry.name}
         cycleStartDate={query.data.cycle.startDate}
         cycleEndDate={query.data.cycle.endDate}
         pastCycle={schedule.data?.cycle.state === 'past'}

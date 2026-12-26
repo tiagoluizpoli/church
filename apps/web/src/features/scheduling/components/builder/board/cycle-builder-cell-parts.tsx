@@ -115,6 +115,7 @@ export function AssignmentButton({
           chip
         ) : (
           <AssignmentPicker
+            title={volunteerName ?? m.person_deleted_account()}
             open={open}
             onOpenChange={(nextOpen) => {
               setOpen(nextOpen);
@@ -340,8 +341,22 @@ export function RoleFocusButton({
   shiftRequirementId,
   isFocused,
   onToggleFocus,
+  readOnly = false,
 }: RoleFocusButtonProps) {
   const isTouch = useFormControlSize() === 'touch';
+
+  if (readOnly) {
+    return (
+      <span
+        className={cn(
+          'min-w-0 truncate font-medium text-foreground text-xs',
+          isTouch && 'text-sm',
+        )}
+      >
+        {roleLabel}
+      </span>
+    );
+  }
 
   return (
     <Button

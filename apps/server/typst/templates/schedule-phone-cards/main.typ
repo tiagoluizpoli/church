@@ -60,7 +60,7 @@
   } else {
     let boxed = s.shifts.len() > 1 or s.shifts.first().day != none
     for (sh, secs) in shown(s, only).map(x => (x.sh, x.secs)) {
-      let body = sectors(part, secs)
+      let body = if secs.len() == 0 { text(fill: mfg, "—") } else { sectors(part, secs) }
       rows.push(if boxed { pad(4pt, shift-box(sh, body)) } else { pad(x: 5pt, y: 5pt, body) })
     }
   }

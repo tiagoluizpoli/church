@@ -1484,6 +1484,38 @@ describe('Notifications page', () => {
     });
   });
 
+  describe('below a desktop width', () => {
+    it('puts the time in the text in place of its column', async () => {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query: string) =>
+          ({
+            matches: false,
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          }) as MediaQueryList,
+      );
+      getNotifications.mockResolvedValue(page([invitation]));
+      renderPage();
+
+      const row = await desktopRow(
+        'Você foi convidado para servir em Recepção',
+      );
+      expect(within(row).getByRole('rowheader')).toHaveTextContent(
+        /\d{2}:\d{2}/,
+      );
+      expect(
+        within(await table()).queryByRole('columnheader', {
+          name: m.notification_column_when(),
+        }),
+      ).not.toBeInTheDocument();
+    });
+  });
+
   describe('filters on a phone', () => {
     beforeEach(() => {
       vi.spyOn(window, 'matchMedia').mockImplementation(

@@ -475,7 +475,10 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
                 href={`${saved.publicOrigin}/${saved.slug}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={buttonVariants({ variant: 'outline' })}
+                className={buttonVariants({
+                  variant: 'outline',
+                  size: isMobile ? 'touch' : 'default',
+                })}
               >
                 <ExternalLink aria-hidden />{' '}
                 {m.church_settings_view_public_page()}

@@ -107,27 +107,30 @@ export function MinistrySchedulingMinutes({
 
   return (
     <form ref={formRef} className="space-y-3" noValidate onSubmit={submit}>
-      <div className="grid gap-4 md:grid-cols-2">
-        <IconInputField
-          {...fieldProps}
-          label={m.ministry_module_prep_minutes_label()}
-          hint={m.ministry_module_prep_minutes_hint()}
-          error={refusal.prepMinutes}
-          value={shown.prepMinutes}
-          onChange={(event) =>
-            edit({ field: 'prepMinutes', text: event.target.value })
-          }
-        />
-        <IconInputField
-          {...fieldProps}
-          label={m.ministry_module_wrap_up_minutes_label()}
-          hint={m.ministry_module_wrap_up_minutes_hint()}
-          error={refusal.wrapUpMinutes}
-          value={shown.wrapUpMinutes}
-          onChange={(event) =>
-            edit({ field: 'wrapUpMinutes', text: event.target.value })
-          }
-        />
+      {/* Two columns by the card's width: beside the name card it can be narrow. */}
+      <div className="@container">
+        <div className="grid @md:grid-cols-2 gap-4">
+          <IconInputField
+            {...fieldProps}
+            label={m.ministry_module_prep_minutes_label()}
+            hint={m.ministry_module_prep_minutes_hint()}
+            error={refusal.prepMinutes}
+            value={shown.prepMinutes}
+            onChange={(event) =>
+              edit({ field: 'prepMinutes', text: event.target.value })
+            }
+          />
+          <IconInputField
+            {...fieldProps}
+            label={m.ministry_module_wrap_up_minutes_label()}
+            hint={m.ministry_module_wrap_up_minutes_hint()}
+            error={refusal.wrapUpMinutes}
+            value={shown.wrapUpMinutes}
+            onChange={(event) =>
+              edit({ field: 'wrapUpMinutes', text: event.target.value })
+            }
+          />
+        </div>
       </div>
       {save.isError ? (
         <p role="alert" className="text-destructive text-sm">

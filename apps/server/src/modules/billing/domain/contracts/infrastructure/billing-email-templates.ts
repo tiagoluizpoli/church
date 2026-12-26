@@ -1,3 +1,4 @@
+import type { Instant } from '@lunalabs/time';
 import type {
   BillIssuedEmail,
   BillingEmailModulePrice,
@@ -109,6 +110,22 @@ export interface MoneyEmailFrame {
 export interface MoneyEmailActionInput {
   payload: Pick<BillIssuedEmail, 'actionUrl' | 'toBillingEmail'>;
   locale: EmailLocale;
+}
+
+export interface PageActionInput {
+  /** Null gives no button. */
+  actionUrl: string | null;
+  locale: EmailLocale;
+}
+
+export interface BillingActionInput {
+  actionUrl: string;
+  locale: EmailLocale;
+}
+
+export interface ChurchDayInput {
+  instant: Instant;
+  timeZone: string;
 }
 
 export interface LastAttemptFailedBodyInput {

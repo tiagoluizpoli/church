@@ -135,6 +135,10 @@ export interface LockOnNowInput {
   lockOn: CalendarDay | null;
 }
 
+export interface RecipientInput {
+  to: ChurchRecipient;
+}
+
 export interface ChurchNameOfInput {
   churchId: ChurchId;
 }

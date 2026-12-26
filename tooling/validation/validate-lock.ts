@@ -14,7 +14,7 @@ const STATUS_EVERY_MS = 30_000;
 
 interface HolderRecord {
   pid: number;
-  /** Epoch ms; read from the performance clock because raw Date is banned outside @church/time. */
+  /** Epoch ms; read from the performance clock because raw Date is banned outside @lunalabs/time. */
   startedAt: number;
   tier: string;
   worktree: string;
@@ -154,9 +154,10 @@ export async function holdValidateLock({
 }: HoldValidateLockInput): Promise<ValidateLock> {
   if (process.env.CI) return { release: () => {}, waitedMs: 0 };
   const fromEnv = Number(process.env.CHURCH_VALIDATE_LOCK_TIMEOUT_MS);
+  const timeoutMs = fromEnv > 0 ? fromEnv : DEFAULT_TIMEOUT_MS;
   try {
     return await acquireValidateLock({
-      timeoutMs: fromEnv > 0 ? fromEnv : DEFAULT_TIMEOUT_MS,
+      timeoutMs,
       tier,
       worktree: process.cwd(),
     });

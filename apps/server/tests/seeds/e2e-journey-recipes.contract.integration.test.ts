@@ -1,14 +1,15 @@
-import { type CalendarDay, parseCalendarDay } from '@church/time';
+import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { expectAssignmentRequirementsToAgree } from './assignment-requirement-contract';
 import {
-  countAllRows,
+  expectPurgeToKeepOnlyOperatorActions,
   type GraphSnapshot,
   rowsMentioning,
   snapshotAllRows,
 } from './journey-graph-snapshot';
 import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
 import { SEED_PLATFORM_OPERATOR_ID } from '@/seeds/blueprints/credentials';
+import { ensureProvisionalTerms } from '@/seeds/builders/billing';
 import type { E2eJourneyRecipeName } from '@/seeds/e2e/journey-keys';
 import {
   type E2eJourneyRecipe,
@@ -16,6 +17,8 @@ import {
 } from '@/seeds/e2e/journey-recipe';
 import { E2E_JOURNEY_RECIPES } from '@/seeds/e2e/journey-recipes';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { churchesWithoutOneOwner } from '@/tests/test-support/churches-without-one-owner';
+import { churchesWithoutSchedulingOn } from '@/tests/test-support/churches-without-scheduling-on';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 const RECIPE_NAMES = Object.keys(E2E_JOURNEY_RECIPES) as E2eJourneyRecipeName[];
@@ -58,11 +61,15 @@ describe.each(RECIPE_NAMES)('journey recipe contract: %s', (recipeName) => {
       db: testDb,
       id: SEED_PLATFORM_OPERATOR_ID,
     });
+    // Platform data every migrated environment has, as the Platform Operator.
+    await ensureProvisionalTerms({ db: testDb });
   });
 
   it('reloading a key yields an identical whole-database snapshot', async () => {
     await loadJourney({ recipeName, journeyKey: 'alpha' });
     await expectAssignmentRequirementsToAgree();
+    expect(await churchesWithoutOneOwner()).toEqual([]);
+    expect(await churchesWithoutSchedulingOn()).toEqual([]);
     const first = await snapshotAllRows();
 
     await loadJourney({ recipeName, journeyKey: 'alpha' });
@@ -70,20 +77,19 @@ describe.each(RECIPE_NAMES)('journey recipe contract: %s', (recipeName) => {
     expect(await snapshotAllRows()).toEqual(first);
   });
 
-  it('purging its roots restores every table to the pre-load row count', async () => {
-    const baseline = await countAllRows();
-    await loadJourney({ recipeName, journeyKey: 'alpha' });
-    expect(await countAllRows()).not.toEqual(baseline);
-
-    const purgeOnly: E2eJourneyRecipe<null> = {
-      ...(await createRecipe({ recipeName, journeyKey: 'alpha' })),
-      async load() {
-        return null;
+  it('purging its roots leaves only the Operator Actions of its Churches', async () => {
+    await expectPurgeToKeepOnlyOperatorActions({
+      load: () => loadJourney({ recipeName, journeyKey: 'alpha' }),
+      purge: async () => {
+        const purgeOnly: E2eJourneyRecipe<null> = {
+          ...(await createRecipe({ recipeName, journeyKey: 'alpha' })),
+          async load() {
+            return null;
+          },
+        };
+        await runE2eJourneyRecipe({ db: testDb, recipe: purgeOnly });
       },
-    };
-    await runE2eJourneyRecipe({ db: testDb, recipe: purgeOnly });
-
-    expect(await countAllRows()).toEqual(baseline);
+    });
   });
 
   it('gives two keys disjoint graphs and reloading one leaves the other identical', async () => {

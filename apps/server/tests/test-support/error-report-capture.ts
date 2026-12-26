@@ -2,7 +2,7 @@ import { createTransport, flush } from '@sentry/bun';
 import {
   initErrorReporting,
   SentryErrorReporter,
-} from '@/infrastructure/services/sentry-error-reporter';
+} from '@/modules/core/infrastructure/services/sentry-error-reporter';
 
 export const REPORT_ENVIRONMENT = 'staging';
 export const REPORT_REVISION = 'rev-test';

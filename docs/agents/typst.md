@@ -33,8 +33,11 @@ runs in `bun run worktree:bootstrap`, in the CI setup action
 (`.github/actions/setup-church-ci`, which also installs `poppler-utils` for
 `pdftotext`/`pdffonts`) and in `deployment/server.Dockerfile`. To upgrade,
 change `VERSION` and the hashes in `tooling/typst/install.ts` together with
-`TYPST_VERSION` in `apps/server/src/infrastructure/typst/typst-paths.ts`;
-the render integration test fails when they disagree.
+`TYPST_VERSION` in
+`apps/server/src/modules/scheduling/infrastructure/typst/typst-paths.ts`;
+the server's pinned-version test
+(`apps/server/tests/integration/typst/typst-paths.integration.test.ts`)
+fails when they disagree.
 
 ## Reference
 
@@ -69,10 +72,12 @@ Official docs, fetched on demand. These cover everything the export uses:
 - **No Typst packages** (`#import "@preview/…"`). They download from the
   network at compile time. Write the code, or vendor it inside the repo.
 - **Images are files inside `--root`.** Typst cannot fetch URLs (which also
-  means a template cannot leak anything). Given a `logoKey`, the renderer
-  reads the logo with `ObjectStorage.get` and writes it into the render root
-  as `logo.<ext>`, passed as `/logo.<ext>`; the header shows `image(sys.inputs.logo)` when
-  `"logo" in sys.inputs` (absent when there is no logo).
+  means a template cannot leak anything). Given named `assetKeys`, the
+  renderer reads each object with `ObjectStorage.get` and writes it into the
+  render root as `<name>.<ext>`, passed as `--input <name>=/<name>.<ext>`.
+  The schedule export passes the Church logo as `{ logo: <key> }`; the header
+  shows `image(sys.inputs.logo)` when `"logo" in sys.inputs` (absent when
+  there is no logo).
 - **Colours are the app's DESIGN.md tokens**, written as `oklch()`, so exports
   stay in the app's identity. Sector colour only repeats the written Sector
   name.
@@ -89,8 +94,9 @@ Official docs, fetched on demand. These cover everything the export uses:
   WhatsApp delivers. Names are 8pt (the floor), 4.5pt between names, 5pt
   inside rows; every other size is in proportion. Every page repeats the
   same two-line `page(header:)`: logo · Ministry · Cycle · dates, the part's
-  name and Rascunho; then the first and last date on that page and
-  "n / total", "1 / 1" included.
+  name and Rascunho; then the first and last date on that page, the
+  part's "Todos servem como … / em …" line when the parts sharing the
+  image have one (`section-single`), and "n / total", "1 / 1" included.
 - **Page header facts come from marks in the body.** Each row carries a
   `metadata(<iso day>) <export-row>`; the header queries the marks on its
   own page for the dates it shows. Each part starts with
@@ -115,7 +121,7 @@ Official docs, fetched on demand. These cover everything the export uses:
     keeps a full table's column width instead of stretching.
   - `table.header(repeat: true, …)` repeats the date header, and above it
     the part's band when it runs on under a label (Juntas). A cancelled
-    service writes "Não haverá culto" in its header cell, so every page
+    service writes "Cancelado" in its header cell, so every page
     says so; its body is one `rowspan` strip with `breakable: true`, or it
     would glue the whole table into one block.
   - A Role row taller than a whole image is cut between names into rows that
@@ -140,7 +146,7 @@ Official docs, fetched on demand. These cover everything the export uses:
   - A time column appears when a service in the part has several Shifts,
     one row per Shift; a one-Shift service spans it. A firm accent line
     separates days, a light one services of one day and Shift rows.
-  - A cancelled service is one red row saying "Não haverá culto".
+  - A cancelled service is one red row saying "Cancelado".
 - **Mural de cartões break rules** (`schedule-wall`):
   - One card per service, 5 across, in date and time order. Cards are
     measured and packed by hand: left to right, row after row, each column
@@ -157,7 +163,7 @@ Official docs, fetched on demand. These cover everything the export uses:
     every piece but the last ends with "continua na próxima coluna →" or
     "continua na próxima imagem →", by where the next piece landed. A piece
     is measured with the taller of the two, so it fits whichever it gets.
-  - A cancelled service is a red card saying "Não haverá culto".
+  - A cancelled service is a red card saying "Cancelado".
 - **Cartões para celular break rules** (`schedule-phone-cards`):
   - Portrait pages 540pt wide at 144 ppi (1080 px), `height: auto`, at most
     800pt (1600 px). Names at 8pt are 16 px; Sectors 3 across. One card per
@@ -210,9 +216,11 @@ Official docs, fetched on demand. These cover everything the export uses:
 
 ## Rendering on the server
 
-`TypstRenderer` (`domain/contracts/infrastructure/typst-renderer.ts`,
-implemented by `infrastructure/typst/typst-cli-renderer.ts`, built in
-`main/di/build-services.ts`) runs the CLI as one child process per render.
+`TypstRenderer`, implemented by `TypstCliRenderer`, lives in the reusable
+package `@lunalabs/document-rendering` (`libs/document-rendering/`, no
+`@church/*` imports). `main/di/build-services.ts` builds it with the
+server's binary, version pin, templates and fonts from
+`apps/server/src/modules/scheduling/infrastructure/typst/typst-paths.ts`. It runs the CLI as one child process per render.
 It uses `node:child_process`, not `Bun.spawn`: the dev server and Vitest run
 on Node. The in-process napi addon is not used: if it crashes, the API goes
 down. Its Typst version is also behind.
@@ -222,8 +230,8 @@ A template is a directory `apps/server/typst/templates/<name>/` with a
 side by side into a fresh temporary root, compiles `<name>/main.typ` there and
 deletes the root afterwards. The shared folder is part of the cache key. A failure or timeout throws
 `TypstRenderError` (`reason: 'failed' | 'timeout'`) and logs only the first
-`error:` line of the short diagnostic. Its test fixture is
-`apps/server/tests/integration/typst/`.
+`error:` line of the short diagnostic. Its suite and fixtures are in
+`libs/document-rendering/tests/` (the package's `test:integration`).
 
 ```sh
 typst compile --root <dir> --font-path <fonts> --ignore-system-fonts \

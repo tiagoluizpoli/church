@@ -659,6 +659,335 @@
       "when": 1796934901122,
       "tag": "0093_swap_request_replacement_backfill",
       "breakpoints": true
+    },
+    {
+      "idx": 94,
+      "version": "7",
+      "when": 1797291356979,
+      "tag": "0094_ministry_scheduling_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1797291363647,
+      "tag": "0095_ministry_scheduling_settings_copy",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1797291431406,
+      "tag": "0096_ministry_scheduling_settings_drop",
+      "breakpoints": true
+    },
+    {
+      "idx": 97,
+      "version": "7",
+      "when": 1797365406315,
+      "tag": "0097_usually_serves",
+      "breakpoints": true
+    },
+    {
+      "idx": 98,
+      "version": "7",
+      "when": 1797365411397,
+      "tag": "0098_usually_serves_copy",
+      "breakpoints": true
+    },
+    {
+      "idx": 99,
+      "version": "7",
+      "when": 1797365427200,
+      "tag": "0099_usual_setup_serves_drop",
+      "breakpoints": true
+    },
+    {
+      "idx": 100,
+      "version": "7",
+      "when": 1797371698002,
+      "tag": "0100_actually_serves",
+      "breakpoints": true
+    },
+    {
+      "idx": 101,
+      "version": "7",
+      "when": 1797371702383,
+      "tag": "0101_actually_serves_copy",
+      "breakpoints": true
+    },
+    {
+      "idx": 102,
+      "version": "7",
+      "when": 1797371711819,
+      "tag": "0102_inclusion_drop",
+      "breakpoints": true
+    },
+    {
+      "idx": 103,
+      "version": "7",
+      "when": 1797510882266,
+      "tag": "0103_timed_job",
+      "breakpoints": true
+    },
+    {
+      "idx": 104,
+      "version": "7",
+      "when": 1797522186206,
+      "tag": "0104_access_grant",
+      "breakpoints": true
+    },
+    {
+      "idx": 105,
+      "version": "7",
+      "when": 1797522187699,
+      "tag": "0105_church_access_copy",
+      "breakpoints": true
+    },
+    {
+      "idx": 106,
+      "version": "7",
+      "when": 1797522189195,
+      "tag": "0106_church_access_checks",
+      "breakpoints": true
+    },
+    {
+      "idx": 107,
+      "version": "7",
+      "when": 1797524988480,
+      "tag": "0107_ministry_leader_copy",
+      "breakpoints": true
+    },
+    {
+      "idx": 108,
+      "version": "7",
+      "when": 1797524990105,
+      "tag": "0108_ministry_access_level_drop",
+      "breakpoints": true
+    },
+    {
+      "idx": 109,
+      "version": "7",
+      "when": 1797537705247,
+      "tag": "0109_cycle_state_open",
+      "breakpoints": true
+    },
+    {
+      "idx": 110,
+      "version": "7",
+      "when": 1797537729966,
+      "tag": "0110_cycle_has_been_opened",
+      "breakpoints": true
+    },
+    {
+      "idx": 111,
+      "version": "7",
+      "when": 1797570494739,
+      "tag": "0111_ministry_scheduling_part",
+      "breakpoints": true
+    },
+    {
+      "idx": 112,
+      "version": "7",
+      "when": 1797570495387,
+      "tag": "0112_ministry_scheduling_part_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 113,
+      "version": "7",
+      "when": 1797607725428,
+      "tag": "0113_access_role_audit_actions",
+      "breakpoints": true
+    },
+    {
+      "idx": 114,
+      "version": "7",
+      "when": 1797613748773,
+      "tag": "0114_access_grant_church_role_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 115,
+      "version": "7",
+      "when": 1797620363538,
+      "tag": "0115_ownership_transfer",
+      "breakpoints": true
+    },
+    {
+      "idx": 116,
+      "version": "7",
+      "when": 1797638899356,
+      "tag": "0116_church_module",
+      "breakpoints": true
+    },
+    {
+      "idx": 117,
+      "version": "7",
+      "when": 1797638904399,
+      "tag": "0117_church_module_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 118,
+      "version": "7",
+      "when": 1797893998830,
+      "tag": "0118_person_links_refuse",
+      "breakpoints": true
+    },
+    {
+      "idx": 119,
+      "version": "7",
+      "when": 1797901711984,
+      "tag": "0119_price_table",
+      "breakpoints": true
+    },
+    {
+      "idx": 120,
+      "version": "7",
+      "when": 1797901717783,
+      "tag": "0120_scheduling_launch_prices",
+      "breakpoints": true
+    },
+    {
+      "idx": 121,
+      "version": "7",
+      "when": 1797907972940,
+      "tag": "0121_module_trial",
+      "breakpoints": true
+    },
+    {
+      "idx": 122,
+      "version": "7",
+      "when": 1797907975271,
+      "tag": "0122_existing_churches_trial",
+      "breakpoints": true
+    },
+    {
+      "idx": 123,
+      "version": "7",
+      "when": 1797915834032,
+      "tag": "0123_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 124,
+      "version": "7",
+      "when": 1797915862954,
+      "tag": "0124_provisional_terms",
+      "breakpoints": true
+    },
+    {
+      "idx": 125,
+      "version": "7",
+      "when": 1797924815166,
+      "tag": "0125_church_module_applies_not_before",
+      "breakpoints": true
+    },
+    {
+      "idx": 126,
+      "version": "7",
+      "when": 1797935092966,
+      "tag": "0126_member_count",
+      "breakpoints": true
+    },
+    {
+      "idx": 127,
+      "version": "7",
+      "when": 1797960367675,
+      "tag": "0127_terms_notice",
+      "breakpoints": true
+    },
+    {
+      "idx": 128,
+      "version": "7",
+      "when": 1797972596540,
+      "tag": "0128_fair_mandrill",
+      "breakpoints": true
+    },
+    {
+      "idx": 129,
+      "version": "7",
+      "when": 1797989534533,
+      "tag": "0129_fancy_bloodstorm",
+      "breakpoints": true
+    },
+    {
+      "idx": 130,
+      "version": "7",
+      "when": 1797993448369,
+      "tag": "0130_tranquil_the_hunter",
+      "breakpoints": true
+    },
+    {
+      "idx": 131,
+      "version": "7",
+      "when": 1798016904427,
+      "tag": "0131_easy_wallflower",
+      "breakpoints": true
+    },
+    {
+      "idx": 132,
+      "version": "7",
+      "when": 1798031875704,
+      "tag": "0132_married_orphan",
+      "breakpoints": true
+    },
+    {
+      "idx": 133,
+      "version": "7",
+      "when": 1798039548828,
+      "tag": "0133_module_lock_and_grace_period",
+      "breakpoints": true
+    },
+    {
+      "idx": 134,
+      "version": "7",
+      "when": 1798050187902,
+      "tag": "0134_operator-action-and-courtesy-period",
+      "breakpoints": true
+    },
+    {
+      "idx": 135,
+      "version": "7",
+      "when": 1798071768123,
+      "tag": "0135_module_retention",
+      "breakpoints": true
+    },
+    {
+      "idx": 136,
+      "version": "7",
+      "when": 1798093129486,
+      "tag": "0136_one_member_per_person_merge",
+      "breakpoints": true
+    },
+    {
+      "idx": 137,
+      "version": "7",
+      "when": 1798093131601,
+      "tag": "0137_one_member_per_person_index",
+      "breakpoints": true
+    },
+    {
+      "idx": 138,
+      "version": "7",
+      "when": 1798096489333,
+      "tag": "0138_church_legal_profile_cnpj_letters",
+      "breakpoints": true
+    },
+    {
+      "idx": 139,
+      "version": "7",
+      "when": 1798137693972,
+      "tag": "0139_service_invoice",
+      "breakpoints": true
+    },
+    {
+      "idx": 140,
+      "version": "7",
+      "when": 1798146037672,
+      "tag": "0140_operator_action_invoice_kinds",
+      "breakpoints": true
     }
   ]
 }

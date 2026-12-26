@@ -1,15 +1,15 @@
-import { ministryMembership } from '@church/db';
+import { accessGrant } from '@church/db';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchRecipients } from '@/application/church-recipients';
-import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
-import {
-  DrizzleChurchRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-} from '@/infrastructure/repositories';
+import { ChurchRecipients } from '@/modules/core/application/church-recipients';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   type SchedulingPhase3Seed,
@@ -50,9 +50,8 @@ function resolve({ churchId, ministryId, excludeUserId }: ResolveInput = {}) {
 
 async function demoteLeaders(): Promise<void> {
   await schedulingTestDb
-    .update(ministryMembership)
-    .set({ ministryAccessLevel: 'volunteer' })
-    .where(eq(ministryMembership.ministryId, seed.ministryAId));
+    .delete(accessGrant)
+    .where(eq(accessGrant.ministryId, seed.ministryAId));
 }
 
 async function addAdmin(userId: string): Promise<void> {

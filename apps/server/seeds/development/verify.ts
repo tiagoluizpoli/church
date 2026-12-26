@@ -22,6 +22,7 @@ import {
   volunteer,
 } from '@church/db';
 import { and, count, eq, isNull, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { SEED_PLATFORM_OPERATOR_ID } from '../blueprints/credentials';
 import { DEVELOPMENT_BLUEPRINT } from '../blueprints/development';
 import type {
@@ -35,6 +36,19 @@ import {
 } from '../recipes/development';
 import { availabilityCheckProblems } from './verify-availability';
 import { historyProblems } from './verify-history';
+import {
+  isChurchOwner,
+  leadsMinistry,
+} from '@/modules/core/infrastructure/repositories/access-conditions';
+
+// The names the raw checks give the two tables, for a condition inside them.
+const mv = alias(ministryMembership, 'mv');
+const v = alias(volunteer, 'v');
+const leadsInRaw = leadsMinistry({
+  userId: v.userId,
+  churchId: mv.churchId,
+  ministryId: mv.ministryId,
+});
 
 export interface VerifyDevelopmentGraphInput {
   db: SeedWriter;
@@ -143,9 +157,14 @@ async function ministryProblems({
   const [memberships] = await db
     .select({
       total: count(),
-      leaders: sql<number>`count(*) filter (where ${ministryMembership.ministryAccessLevel} = 'leader')::int`,
+      leaders: sql<number>`count(*) filter (where ${leadsMinistry({
+        userId: volunteer.userId,
+        churchId: ministryMembership.churchId,
+        ministryId: ministryMembership.ministryId,
+      })})::int`,
     })
     .from(ministryMembership)
+    .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
     .where(
       and(
         eq(ministryMembership.ministryId, ministryId),
@@ -198,7 +217,7 @@ async function ministryProblems({
   return problems;
 }
 
-/** The Church, its ChurchAdmin, and each of its Ministries. */
+/** The Church, its Owner, and each of its Ministries. */
 async function churchProblems({
   db,
   seededChurch,
@@ -225,14 +244,15 @@ async function churchProblems({
     .where(
       and(
         eq(member.organizationId, seededChurch.id),
-        eq(member.role, 'admin'),
+        isChurchOwner({
+          userId: member.userId,
+          churchId: member.organizationId,
+        }),
         eq(user.email, blueprint.churchAdmin.email),
       ),
     );
   if (admin?.value !== 1) {
-    problems.push(
-      `${blueprint.churchAdmin.email} is not ${label}'s ChurchAdmin`,
-    );
+    problems.push(`${blueprint.churchAdmin.email} is not ${label}'s Owner`);
   }
 
   const ministries = await db
@@ -299,6 +319,8 @@ function expectedPeople(): number {
     }
   }
   emails.add(DEVELOPMENT_BLUEPRINT.ministryStates.roleLessLeader.person.email);
+  emails.add(DEVELOPMENT_BLUEPRINT.secondPrimaryAdmin.email);
+  emails.add(DEVELOPMENT_BLUEPRINT.withoutChurch.email);
   return emails.size;
 }
 
@@ -400,7 +422,8 @@ async function graphWideProblems({ db }: DbInput): Promise<string[]> {
     db,
     query: sql`select (
         (select count(*) from ${ministryMembership} mv
-          where mv.ministry_access_level = 'volunteer'
+          join ${volunteer} v on v.id = mv.volunteer_id
+          where not ${leadsInRaw}
             and not exists (select 1 from ${ministryMembershipRole} q
               where q.ministry_membership_id = mv.id))
       + (select count(*) from ${ministryMembershipRole} q
@@ -483,7 +506,8 @@ async function membershipNoticeProblems({ db }: DbInput): Promise<string[]> {
           join ${ministryMembership} mv on mv.id::text = n.data->>'membershipId'
           join ${volunteer} v on v.id = mv.volunteer_id and v.user_id = n.user_id
           where n.kind = 'ministry_leader_level_changed' and mv.status = 'active'
-            and mv.ministry_access_level::text = n.data->>'ministryAccessLevel'`,
+            and (case when ${leadsInRaw} then 'leader' else 'volunteer' end)
+              = n.data->>'ministryAccessLevel'`,
       }),
       expected: 1,
     },

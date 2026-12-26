@@ -1,5 +1,5 @@
 import { invitation, member, user } from '@church/db';
-import { type CalendarDay, parseCalendarDay } from '@church/time';
+import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
@@ -46,7 +46,7 @@ describe('first-admin-onboarding E2E journey recipe', () => {
     expect(pending).toMatchObject({
       organizationId: journey.church.id,
       email: journey.adminEmail,
-      role: 'admin',
+      offeredAccessRole: 'admin',
       status: 'pending',
       inviterId: SEED_PLATFORM_OPERATOR_ID,
     });

@@ -8,7 +8,7 @@ import {
   outboxMessage,
   unavailableShift,
 } from '@church/db';
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { eq, inArray, sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -20,20 +20,18 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import type { CycleBuilderResponse } from '@/api/dtos/cycle-builder.dto';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
+import type { CycleBuilderResponse } from '@/modules/scheduling/api/dtos/cycle-builder.dto';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildAssignment } from '@/seeds/builders/scheduling';
@@ -41,14 +39,8 @@ import {
   buildAvailabilityCheck,
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -61,6 +53,15 @@ import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availabilit
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import { createRequestAuthorityGuard } from '@/tests/test-support/request-authority';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -83,7 +84,8 @@ beforeAll(async () => {
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     membershipRepository: new DrizzleChurchMembershipRepository({ db }),
   });
-  const controller = new VolunteerController({
+  const controller = new VolunteerSchedulingController({
+    authorityGuard: createRequestAuthorityGuard(),
     sessionGateway: testSessionGateway(),
     volunteerManager: managers.volunteerManager,
     activeChurchResolver,
@@ -94,8 +96,10 @@ beforeAll(async () => {
     assignmentManager: managers.assignmentManager,
     activeChurchResolver,
     authorityGuard: {
-      decideManageMinistry: async () => ({ allowed: true }),
+      decidePermissionAnywhere: async () => ({ allowed: true }),
+      decideMinistryPermission: async () => ({ allowed: true }),
     } as never,
+    schedulingAuthority: {} as never,
     config: appConfig,
   });
   // The leader's answers panel, to see a late answer like any other.
@@ -112,7 +116,10 @@ beforeAll(async () => {
         db,
       }),
       cycleRepository: new DrizzleCycleRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       churchRepository: new DrizzleChurchRepository({ db }),
       availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications: {} as never,
@@ -121,8 +128,10 @@ beforeAll(async () => {
     }),
     activeChurchResolver,
     authorityGuard: {
-      decideManageMinistry: async () => ({ allowed: true }),
+      decidePermissionAnywhere: async () => ({ allowed: true }),
+      decideMinistryPermission: async () => ({ allowed: true }),
     } as never,
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {
@@ -163,7 +172,7 @@ async function seedCheck() {
     name: 'September',
     startDate: new Date('2026-09-01'),
     endDate: new Date('2026-09-30'),
-    state: 'sent',
+    state: 'open',
   });
   const member = await seedVolunteerMembership({
     churchId,
@@ -763,8 +772,9 @@ describe('Volunteer answers through PostgreSQL', () => {
 });
 
 /**
- * A Schedule published with spots still unfilled: the not-confirmed check stays
- * answerable for its open-spot Shifts only (CONTEXT.md, AvailabilityCheck; #1423).
+ * A Schedule published with spots still unfilled: every check, confirmed or not,
+ * stays answerable for its open-spot Shifts only (CONTEXT.md, AvailabilityCheck;
+ * #1423, #1600).
  */
 async function seedPublishedWithOpenSpot() {
   const seeded = await seedAnswer();
@@ -839,7 +849,7 @@ interface VolunteerCheckBody {
   days: { shifts: { shiftId: string; answerable: boolean }[] }[];
 }
 
-describe('A not-confirmed check after publishing', () => {
+describe('A check after publishing', () => {
   it('marks open-spot Shifts answerable and filled or started ones closed', async () => {
     const { check, filled, openSpot } = await seedPublishedWithOpenSpot();
     expect(await readCheckShifts({ checkId: check.id })).toEqual([
@@ -854,7 +864,7 @@ describe('A not-confirmed check after publishing', () => {
     ]);
   });
 
-  it('accepts an answer for an open-spot Shift, confirms the check, then refuses later answers', async () => {
+  it('accepts an answer for an open-spot Shift, confirms the check, and keeps it open', async () => {
     const { check, openSpot, filled } = await seedPublishedWithOpenSpot();
     const late = await app.inject({
       method: 'PUT',
@@ -865,22 +875,16 @@ describe('A not-confirmed check after publishing', () => {
     expect(late.json()).toMatchObject({
       state: 'confirmed',
       confirmedAt: '2026-09-06T12:00:00.000Z',
-      counts: { openDays: 0, publishedDays: 2, openShifts: 0 },
+      counts: { openDays: 1, publishedDays: 1, openShifts: 1 },
     });
     expect(await readCheckShifts({ checkId: check.id })).toEqual([
       expect.objectContaining({
         shiftId: openSpot.id,
         available: false,
-        answerable: false,
+        answerable: true,
       }),
       expect.objectContaining({ shiftId: filled.id, answerable: false }),
     ]);
-    const again = await app.inject({
-      method: 'PUT',
-      url: `${ROOT}/${check.id}/answer`,
-      payload: { shiftIds: [] },
-    });
-    expect(again.statusCode).toBe(200);
     const changed = await app.inject({
       method: 'PUT',
       url: `${ROOT}/${check.id}/answer`,
@@ -889,7 +893,7 @@ describe('A not-confirmed check after publishing', () => {
     expect(changed.statusCode).toBe(409);
     expect(changed.json()).toMatchObject({
       error: 'SHIFT_PUBLISHED',
-      shiftIds: [openSpot.id, filled.id],
+      shiftIds: [filled.id],
     });
     const marks = await db.select().from(unavailableShift);
     expect(marks.map((mark) => mark.shiftId)).toEqual([openSpot.id]);
@@ -924,27 +928,40 @@ describe('A not-confirmed check after publishing', () => {
     expect(await db.select().from(unavailableShift)).toEqual([]);
   });
 
-  it('keeps a check confirmed before publishing frozen for every Shift', async () => {
-    const { check, openSpot, filled } = await seedPublishedWithOpenSpot();
+  it('lets a check confirmed before publishing offer for an open spot only', async () => {
+    const { check, churchId, openSpot, filled } =
+      await seedPublishedWithOpenSpot();
     const confirmedAt = new Date('2026-09-01T10:00:00Z');
     await db
       .update(availabilityCheck)
       .set({ state: 'confirmed', confirmedAt })
       .where(eq(availabilityCheck.id, check.id));
+    await buildUnavailableShift({
+      db,
+      churchId,
+      availabilityCheckId: check.id,
+      shiftId: openSpot.id,
+    });
     expect(await readCheckShifts({ checkId: check.id })).toEqual([
-      expect.objectContaining({ shiftId: openSpot.id, answerable: false }),
+      expect.objectContaining({ shiftId: openSpot.id, answerable: true }),
       expect.objectContaining({ shiftId: filled.id, answerable: false }),
     ]);
-    const response = await app.inject({
+    const refused = await app.inject({
       method: 'PUT',
       url: `${ROOT}/${check.id}/answer`,
-      payload: { shiftIds: [openSpot.id] },
+      payload: { shiftIds: [filled.id] },
     });
-    expect(response.statusCode).toBe(409);
-    expect(response.json()).toMatchObject({
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({
       error: 'SHIFT_PUBLISHED',
-      shiftIds: [openSpot.id],
+      shiftIds: [filled.id],
     });
+    const offered = await app.inject({
+      method: 'PUT',
+      url: `${ROOT}/${check.id}/answer`,
+      payload: { shiftIds: [] },
+    });
+    expect(offered.statusCode, offered.body).toBe(200);
     const [stored] = await db
       .select()
       .from(availabilityCheck)
@@ -971,7 +988,7 @@ describe('A not-confirmed check after publishing', () => {
     expect(answers.json()).toMatchObject({
       asked: 1,
       confirmed: 1,
-      counts: { pending: 0, available: 0, unavailable: 1 },
+      counts: { pending: 0, available: 0, partial: 1, unavailable: 0 },
       statuses: [
         {
           volunteerId: member.volunteer.id,

@@ -1,5 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { AvailabilityDetailPage } from '@/features/volunteers/components/availability-detail-page';
+import { AvailabilityDetailPage } from '@/features/scheduling/volunteers/components/availability-detail-page';
 
 export const Route = createFileRoute(
   '/app/_active-church/availability_/$checkId',

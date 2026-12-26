@@ -23,11 +23,14 @@ export function useActiveTabInView({
     if (!bar || !active) return;
     const tab = active.getBoundingClientRect();
     const view = bar.getBoundingClientRect();
-    // Honour the bar's scroll padding, as scrollIntoView did; round out so no fraction of the tab stays clipped.
-    const pad =
-      Number.parseFloat(getComputedStyle(bar).scrollPaddingInlineEnd) || 0;
-    if (tab.left < view.left) bar.scrollLeft -= Math.ceil(view.left - tab.left);
-    else if (tab.right > view.right)
-      bar.scrollLeft += Math.ceil(tab.right - view.right + pad);
+    // Honour the bar's scroll padding, as scrollIntoView did (it also clears an edge fade); round out so no
+    // fraction of the tab stays clipped. The browser clamps the scroll at either end.
+    const style = getComputedStyle(bar);
+    const start = Number.parseFloat(style.scrollPaddingInlineStart) || 0;
+    const end = Number.parseFloat(style.scrollPaddingInlineEnd) || 0;
+    const before = view.left + start - tab.left;
+    const after = tab.right - (view.right - end);
+    if (before > 0) bar.scrollLeft -= Math.ceil(before);
+    else if (after > 0) bar.scrollLeft += Math.ceil(after);
   }, [pathname, tabList, ...dependencies]);
 }

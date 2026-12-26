@@ -1,28 +1,44 @@
 import {
   account,
+  actuallyServes,
   addChurchMember,
   assignment,
   assignmentAudit,
   assignmentProposalApplication,
   availabilityAsk,
   availabilityCheck,
+  bill,
+  billedMonth,
+  billingProfile,
+  billLine,
+  charge,
   churchAddress,
   churchContact,
   churchContactGroup,
   churchLegalProfile,
+  churchModule,
   churchSlugHistory,
   churchSocialLink,
+  courtesyPeriod,
   createChurch,
   cycle,
+  debtReminder,
   event,
   eventGroup,
   eventGroupTemplate,
   eventTemplate,
   eventTimeBlock,
   eventTimeBlockMove,
+  fakeProviderAuthorization,
+  fakeProviderCharge,
+  fakeProviderCustomer,
+  fakeProviderEvent,
+  fakeProviderInvoice,
+  graceTimeline,
   identityAudit,
   invitation,
   invitationVerificationCode,
+  memberCount,
   ministry,
   ministryInvitation,
   ministryInvitationRole,
@@ -30,14 +46,23 @@ import {
   ministryMembershipRole,
   ministryMembershipTeam,
   ministryParticipation,
+  ministrySchedulingSettings,
+  moduleTrial,
   notification,
   outboxMessage,
-  participationEventTimeBlockInclusion,
+  ownershipTransfer,
+  paymentHint,
+  paymentHistory,
+  pixAutomaticAuthorization,
+  priceTable,
+  providerCleanUp,
+  providerCustomer,
   role,
   runtimeConfiguration,
   scheduleLastTold,
   sector,
   securityLog,
+  serviceInvoice,
   session,
   shift,
   shiftRequirement,
@@ -45,16 +70,27 @@ import {
   team,
   templatePrecedence,
   templateTimeBlock,
+  termsAcceptance,
+  termsNotice,
+  termsVersion,
+  timedJob,
   todo,
   unavailableShift,
   user,
+  usuallyServes,
   usualSetup,
   verification,
   volunteer,
   volunteerTransfer,
 } from '@church/db';
+import { parseInstant } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
+import {
+  asTxContext,
+  DrizzleTransactionContext,
+} from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 
 /**
@@ -73,6 +109,7 @@ import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 const IDS = {
   church: 'aaaaaaa1-0000-4000-8000-000000000001',
   user: 'truncation-root-user',
+  otherUser: 'truncation-root-other-user',
   ministry: 'aaaaaaa1-0000-4000-8000-000000000002',
   team: 'aaaaaaa1-0000-4000-8000-000000000003',
   role: 'aaaaaaa1-0000-4000-8000-000000000004',
@@ -93,6 +130,11 @@ const IDS = {
   outboxMessage: 'aaaaaaa1-0000-4000-8000-000000000011',
   sector: 'aaaaaaa1-0000-4000-8000-000000000012',
   eventGroup: 'aaaaaaa1-0000-4000-8000-000000000013',
+  fakeProviderCustomer: 'aaaaaaa1-0000-4000-8000-000000000014',
+  fakeProviderCharge: 'aaaaaaa1-0000-4000-8000-000000000015',
+  bill: 'aaaaaaa1-0000-4000-8000-000000000016',
+  charge: 'aaaaaaa1-0000-4000-8000-000000000017',
+  fakeProviderAuthorization: 'aaaaaaa1-0000-4000-8000-000000000018',
 } as const;
 
 interface TableRowCount {
@@ -147,6 +189,12 @@ async function seedEveryTenantedTable(): Promise<void> {
     email: 'truncation-root@test.com',
     emailVerified: true,
   });
+  await testDb.insert(user).values({
+    id: IDS.otherUser,
+    name: 'Truncation Root User',
+    email: 'truncation-root-other@test.com',
+    emailVerified: true,
+  });
 
   await addChurchMember({
     db: testDb,
@@ -159,7 +207,7 @@ async function seedEveryTenantedTable(): Promise<void> {
     id: 'truncation-root-invitation',
     organizationId: IDS.church,
     email: 'invited@test.com',
-    role: 'member',
+    betterAuthRole: 'member',
     status: 'pending',
     expiresAt: new Date('2030-01-01T00:00:00Z'),
     inviterId: IDS.user,
@@ -310,9 +358,131 @@ async function seedEveryTenantedTable(): Promise<void> {
     correlationId: 'truncation-root-correlation',
   });
 
+  await testDb.insert(ownershipTransfer).values({
+    churchId: IDS.church,
+    requestedById: IDS.user,
+    receiverId: IDS.otherUser,
+    requestedAt: new Date('2030-01-01T00:00:00Z'),
+    effectiveAt: new Date('2030-01-02T00:00:00Z'),
+  });
+
   await testDb.insert(runtimeConfiguration).values({
     code: 'email_delivery_mode',
     value: 'mailpit',
+  });
+
+  await testDb.insert(moduleTrial).values({
+    churchId: IDS.church,
+    module: 'scheduling',
+    startedAt: new Date('2026-06-01T12:00:00Z'),
+    lastDay: new Date('2026-06-30T00:00:00Z'),
+    chargeableFrom: new Date('2026-07-01T00:00:00Z'),
+  });
+
+  await testDb.insert(courtesyPeriod).values({
+    churchId: IDS.church,
+    startedAt: new Date('2026-06-01T12:00:00Z'),
+    until: new Date('2026-08-31T00:00:00Z'),
+  });
+
+  await testDb.insert(memberCount).values({
+    churchId: IDS.church,
+    month: new Date('2026-06-01T00:00:00Z'),
+    highestCount: 1,
+    countedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(billingProfile).values({
+    churchId: IDS.church,
+    legalName: 'Igreja Truncada',
+    documentType: 'cnpj',
+    document: '12ABC34501DE35',
+    email: 'tesouraria@truncada.test',
+    street: 'Rua Um',
+    number: '1',
+    bairro: 'Centro',
+    city: 'Campinas',
+    uf: 'SP',
+    cep: '13010001',
+    savedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(churchModule).values({
+    churchId: IDS.church,
+    module: 'scheduling',
+    isOn: true,
+    changedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(termsVersion).values({
+    version: '1',
+    announcedAt: new Date('2026-01-01T00:00:00Z'),
+    effectiveFrom: new Date('2026-01-01T00:00:00Z'),
+  });
+
+  await testDb.insert(termsAcceptance).values({
+    churchId: IDS.church,
+    version: '1',
+    acceptedById: IDS.user,
+    acceptedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(termsNotice).values({
+    churchId: IDS.church,
+    version: '1',
+    sentAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(priceTable).values({
+    module: 'scheduling',
+    memberRange: 1,
+    priceReais: 50,
+    effectiveFrom: new Date('2030-01-01T00:00:00Z'),
+    announcedAt: new Date('2030-01-01T00:00:00Z'),
+  });
+
+  await testDb.insert(timedJob).values({
+    name: 'truncation-root.job',
+    lastSuccessAt: new Date('2030-01-01T00:00:00Z'),
+  });
+
+  await testDb.insert(fakeProviderCustomer).values({
+    id: IDS.fakeProviderCustomer,
+    churchId: IDS.church,
+    enabledNotices: [],
+  });
+
+  await testDb.insert(fakeProviderCharge).values({
+    id: IDS.fakeProviderCharge,
+    customerId: IDS.fakeProviderCustomer,
+    reference: 'truncation-root-bill',
+    amountCents: 500,
+    dueDay: new Date('2026-06-10T00:00:00Z'),
+    boletoValidUntil: new Date('2027-06-10T00:00:00Z'),
+    status: 'payable',
+    changedAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(fakeProviderEvent).values({
+    chargeId: IDS.fakeProviderCharge,
+    type: 'declined',
+    createdAt: new Date('2026-06-01T12:00:00Z'),
+  });
+
+  await testDb.insert(fakeProviderAuthorization).values({
+    id: IDS.fakeProviderAuthorization,
+    customerId: IDS.fakeProviderCustomer,
+    contractId: IDS.church.replaceAll('-', ''),
+    status: 'created',
+    firstChargeId: IDS.fakeProviderCharge,
+  });
+
+  await testDb.insert(pixAutomaticAuthorization).values({
+    churchId: IDS.church,
+    provider: 'fake',
+    reference: IDS.fakeProviderAuthorization,
+    state: 'pending',
+    createdAt: new Date('2026-06-01T12:00:00Z'),
   });
 
   await testDb.insert(cycle).values({
@@ -365,6 +535,12 @@ async function seedEveryTenantedTable(): Promise<void> {
     position: 0,
   });
 
+  await testDb.insert(ministrySchedulingSettings).values({
+    ministryId: IDS.ministry,
+    churchId: IDS.church,
+    defaultDirection: 'all_in',
+  });
+
   await testDb.insert(eventGroupTemplate).values({
     churchId: IDS.church,
     ministryId: IDS.ministry,
@@ -373,6 +549,12 @@ async function seedEveryTenantedTable(): Promise<void> {
     position: 0,
   });
 
+  await testDb.insert(usuallyServes).values({
+    churchId: IDS.church,
+    ministryId: IDS.ministry,
+    templateTimeBlockId: IDS.templateTimeBlock,
+    serves: true,
+  });
   await testDb.insert(usualSetup).values({
     churchId: IDS.church,
     ministryId: IDS.ministry,
@@ -413,9 +595,9 @@ async function seedEveryTenantedTable(): Promise<void> {
     eventId: IDS.event,
   });
 
-  await testDb.insert(participationEventTimeBlockInclusion).values({
+  await testDb.insert(actuallyServes).values({
     churchId: IDS.church,
-    participationId: IDS.participation,
+    ministryId: IDS.ministry,
     eventTimeBlockId: IDS.eventTimeBlock,
   });
 
@@ -540,6 +722,113 @@ async function seedEveryTenantedTable(): Promise<void> {
     endedMembershipCount: 0,
     confirmedAt: new Date('2026-06-07T09:00:00Z'),
     correlationId: 'truncation-root-volunteer-transfer',
+  });
+
+  // Append-only: only its repository writes the table, even here.
+  await testDb.transaction((tx) =>
+    new DrizzleOperatorActionRepository().record({
+      at: parseInstant({ value: '2026-06-07T09:00:00.000Z' }),
+      operatorId: IDS.user,
+      church: { id: IDS.church, name: 'Truncation Root Church' },
+      kind: 'church_provisioned',
+      reason: 'Truncation root fixture',
+      before: {},
+      after: { churchId: IDS.church },
+      tx: asTxContext(new DrizzleTransactionContext({ tx })),
+    }),
+  );
+  await testDb.insert(bill).values({
+    id: IDS.bill,
+    churchId: IDS.church,
+    month: new Date('2026-06-01T00:00:00Z'),
+    issuedAt: new Date('2026-06-01T03:00:00Z'),
+    dueOn: new Date('2026-06-10T00:00:00Z'),
+    memberCount: 1,
+    memberRange: 1,
+    memberRangeFrom: 1,
+    memberRangeUpTo: 100,
+    totalCentavos: 9900,
+    churchName: 'Truncation Root Church',
+    status: 'unpaid',
+  });
+  await testDb.insert(billLine).values({
+    billId: IDS.bill,
+    module: 'scheduling',
+    kind: 'full',
+    firstDay: new Date('2026-06-01T00:00:00Z'),
+    lastDay: new Date('2026-06-30T00:00:00Z'),
+    days: 30,
+    unitPriceReais: 99,
+    amountCentavos: 9900,
+  });
+  await testDb.insert(billedMonth).values({
+    churchId: IDS.church,
+    month: new Date('2026-06-01T00:00:00Z'),
+    billId: IDS.bill,
+    settledAt: new Date('2026-06-01T03:00:00Z'),
+  });
+  await testDb.insert(charge).values({
+    id: IDS.charge,
+    billId: IDS.bill,
+    provider: 'fake',
+    reference: IDS.fakeProviderCharge,
+    kind: 'ordinary',
+    state: 'paid',
+    createdAt: new Date('2026-06-01T03:05:00Z'),
+    stateReadAt: new Date('2026-06-01T03:05:00Z'),
+  });
+  await testDb.insert(paymentHistory).values({
+    billId: IDS.bill,
+    chargeId: IDS.charge,
+    kind: 'paid',
+    amountCentavos: 9900,
+    happenedOn: new Date('2026-06-05T00:00:00Z'),
+    learntAt: new Date('2026-06-05T12:00:00Z'),
+  });
+  await testDb.insert(providerCustomer).values({
+    churchId: IDS.church,
+    provider: 'fake',
+    reference: IDS.fakeProviderCustomer,
+    noticesCheckedAt: new Date('2026-06-01T03:05:00Z'),
+  });
+  await testDb.insert(paymentHint).values({
+    provider: 'fake',
+    eventId: 'truncation-root-event',
+    type: 'confirmed',
+    chargeReference: IDS.fakeProviderCharge,
+    churchId: IDS.church,
+    receivedAt: new Date('2026-06-05T12:00:00Z'),
+  });
+  // No foreign key: it outlives the Church whose customer it deletes.
+  await testDb.insert(providerCleanUp).values({
+    provider: 'fake',
+    kind: 'delete-church-customers',
+    reference: 'truncation-root-deleted-church',
+    requestedAt: new Date('2026-06-06T12:00:00Z'),
+  });
+  await testDb.insert(serviceInvoice).values({
+    billId: IDS.bill,
+    provider: 'fake',
+    state: 'waiting',
+    origin: 'job',
+    createdAt: new Date('2026-06-05T12:00:00Z'),
+  });
+  await testDb.insert(fakeProviderInvoice).values({
+    reference: 'truncation-root-invoice',
+    customerReference: 'truncation-root-payer',
+    amountCents: 9900,
+    issuedOn: new Date('2026-06-05T00:00:00Z'),
+    state: 'issuing',
+    createdAt: new Date('2026-06-05T12:00:00Z'),
+  });
+  await testDb.insert(graceTimeline).values({
+    billId: IDS.bill,
+    startsOn: new Date('2026-06-10T00:00:00Z'),
+  });
+  await testDb.insert(debtReminder).values({
+    churchId: IDS.church,
+    month: new Date('2026-07-01T00:00:00Z'),
+    sentAt: new Date('2026-07-05T12:00:00Z'),
   });
 }
 

@@ -36,20 +36,21 @@ function unitSteps(steps: { unitLane: LaneStep[] }): LaneStep[] {
 describe('validate:affected unit narrowing', () => {
   it('runs the related unit tests of a plain source change, with exactly its changed files', () => {
     const steps = stepsFor({
-      changedPaths: ['apps/server/src/domain/services/shift-splitter.ts'],
+      changedPaths: [
+        'apps/server/src/modules/scheduling/domain/services/shift-splitter.ts',
+      ],
       tier: 'affected',
     });
 
-    expect(unitSteps(steps)[0]?.args).toEqual([
-      'turbo',
-      'test:unit:related',
-      '--concurrency=2',
-      '--filter',
-      '@church/server',
-      '--only',
-      '--',
-      'src/domain/services/shift-splitter.ts',
-    ]);
+    expect(unitSteps(steps)[0]).toEqual({
+      args: [
+        'tooling/validation/vitest-related.ts',
+        '@church/server',
+        'src/modules/scheduling/domain/services/shift-splitter.ts',
+      ],
+      command: 'bun',
+      label: 'test:unit',
+    });
   });
 
   it.each([
@@ -61,12 +62,12 @@ describe('validate:affected unit narrowing', () => {
     ['lockfile', 'bun.lock', {}],
     ['tsconfig', 'apps/server/tsconfig.json', {}],
     ['test fixture', 'apps/server/tests/fixtures/sample.ts', {}],
-    ['deleted file', 'packages/core/src/gone.ts', { deleted: true }],
+    ['deleted file', 'libs/building-blocks/src/gone.ts', { deleted: true }],
     ['file outside src/tests/seeds', 'apps/server/drizzle.config.ts', {}],
   ])('widens exactly as no-docker does when a %s changes', (_name, changedPath, options) => {
     const input = {
       changedPaths: [
-        'apps/server/src/domain/services/shift-splitter.ts',
+        'apps/server/src/modules/scheduling/domain/services/shift-splitter.ts',
         changedPath,
       ],
       deletedPaths: 'deleted' in options ? [changedPath] : undefined,
@@ -79,7 +80,9 @@ describe('validate:affected unit narrowing', () => {
 
   it('keeps whole-workspace unit steps when asked (CI Develop Gate)', () => {
     const steps = stepsFor({
-      changedPaths: ['apps/server/src/domain/services/shift-splitter.ts'],
+      changedPaths: [
+        'apps/server/src/modules/scheduling/domain/services/shift-splitter.ts',
+      ],
       tier: 'affected',
       wholeUnitSuites: true,
     });
@@ -103,13 +106,17 @@ describe('validate:affected unit narrowing', () => {
 
   it('leaves integration selection on whole affected workspaces', () => {
     const steps = stepsFor({
-      changedPaths: ['apps/server/src/domain/services/shift-splitter.ts'],
+      changedPaths: [
+        'apps/server/src/modules/scheduling/domain/services/shift-splitter.ts',
+      ],
       tier: 'affected',
     });
 
     expect(steps.integrationLane.map(({ args }) => args)).toEqual(
       stepsFor({
-        changedPaths: ['apps/server/src/domain/services/shift-splitter.ts'],
+        changedPaths: [
+          'apps/server/src/modules/scheduling/domain/services/shift-splitter.ts',
+        ],
         tier: 'affected',
         wholeUnitSuites: true,
       }).integrationLane.map(({ args }) => args),
@@ -121,7 +128,7 @@ describe('validate:affected unit narrowing', () => {
 describe('the run summary unit selection', () => {
   const plan = classifyChanges({
     changedPaths: [
-      'apps/server/src/domain/services/shift-splitter.ts',
+      'apps/server/src/modules/scheduling/domain/services/shift-splitter.ts',
       'apps/web/vitest.config.ts',
     ],
   });

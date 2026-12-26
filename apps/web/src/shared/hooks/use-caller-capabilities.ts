@@ -1,34 +1,28 @@
+import { RulesAccess } from '@lunalabs/permissions';
 import { useQuery } from '@tanstack/react-query';
+import { useMemo } from 'react';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import type {
+  CallerAccess,
+  CallerRecords,
+  OwnPermission,
+} from '@/shared/hooks/caller-access.types';
+import type {
+  CallerCapabilitiesState,
+  UseCallerCapabilitiesInput,
+} from '@/shared/hooks/use-caller-capabilities.types';
+import { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/utils/caller-capabilities-query-key';
 import { callerCapabilitiesApi } from '@/utils/api-instances';
 
-export interface CallerCapabilities {
-  isChurchAdmin: boolean;
-  leadsMinistries: boolean;
-  hasVolunteerMembership: boolean;
-}
+// Importers keep their path; the type lives beside this file.
+export type { CallerCapabilitiesState } from '@/shared/hooks/use-caller-capabilities.types';
+export { CALLER_CAPABILITIES_QUERY_KEY } from '@/shared/utils/caller-capabilities-query-key';
 
-export const isAdminOrLeader = (capabilities: CallerCapabilities) =>
-  capabilities.isChurchAdmin || capabilities.leadsMinistries;
-
-export interface CallerCapabilitiesState extends CallerCapabilities {
-  isResolving: boolean;
-  /** Ministries the caller leads, for scoping reads that narrow with authority. */
-  ledMinistryIds: string[];
-  /** The read failed (or answered for another Church): all capabilities are false, but this is not a "no capacity" result. */
-  isError: boolean;
-  retry: () => void;
-}
-
-/** Root of every caller-capabilities read; reset it when the caller's own authority changes. */
-export const CALLER_CAPABILITIES_QUERY_KEY = ['caller-capabilities'] as const;
-
-const NO_CAPABILITIES: CallerCapabilities = {
-  isChurchAdmin: false,
-  leadsMinistries: false,
-  hasVolunteerMembership: false,
-};
-const NO_LED_MINISTRIES: string[] = [];
+/** No rules, so every question answers no. */
+const NO_ACCESS: CallerAccess = new RulesAccess<CallerRecords, OwnPermission>({
+  rules: undefined,
+  scopeId: '',
+});
 
 /**
  * Resolves what the caller may do in the Active Church from the server's
@@ -36,7 +30,10 @@ const NO_LED_MINISTRIES: string[] = [];
  * all read as no capability: a failed read never becomes an implicit grant.
  * `isError` tells a failed read apart from a successful no-capacity result.
  */
-export function useCallerCapabilities(): CallerCapabilitiesState {
+export function useCallerCapabilities({
+  onlyWatches = false,
+  refetchInterval,
+}: UseCallerCapabilitiesInput = {}): CallerCapabilitiesState {
   const scope = useCallerCapabilitiesScope();
   const callerCapabilitiesQuery = useQuery({
     queryKey: [
@@ -45,46 +42,66 @@ export function useCallerCapabilities(): CallerCapabilitiesState {
       scope?.churchId,
     ],
     queryFn: () => callerCapabilitiesApi.getCallerCapabilities(),
+    meta: { showsOwnError: true },
     enabled: Boolean(scope?.userId && scope.churchId),
+    refetchInterval,
+    refetchOnMount: !onlyWatches,
   });
 
   const retry = () => {
     callerCapabilitiesQuery.refetch();
   };
 
+  const { data } = callerCapabilitiesQuery;
+  const churchId = scope?.churchId;
+  // The reader refuses rules made for another Church than the Active one.
+  const access = useMemo<CallerAccess>(
+    () =>
+      data && churchId
+        ? new RulesAccess<CallerRecords, OwnPermission>({
+            rules: data.rules,
+            scopeId: churchId,
+          })
+        : NO_ACCESS,
+    [data, churchId],
+  );
+  // The server orders every read it builds the rules from, so the JSON is stable.
+  const rulesKey = useMemo(
+    // An older server sends no rules: no key, as nothing is held.
+    () => (data?.rules ? JSON.stringify(data.rules) : ''),
+    [data],
+  );
+
   if (!scope || callerCapabilitiesQuery.isLoading) {
     return {
-      ...NO_CAPABILITIES,
-      ledMinistryIds: NO_LED_MINISTRIES,
       isResolving: true,
       isError: false,
       retry,
+      access: NO_ACCESS,
+      rulesKey: '',
     };
   }
 
+  // A failed background re-read keeps the last answer for this Church.
   const capabilities = callerCapabilitiesQuery.data;
-  if (
-    callerCapabilitiesQuery.isError ||
-    capabilities?.churchId !== scope.churchId
-  ) {
+  if (capabilities?.churchId !== scope.churchId) {
     return {
-      ...NO_CAPABILITIES,
-      ledMinistryIds: NO_LED_MINISTRIES,
       isResolving: false,
       isError: true,
       retry,
+      access: NO_ACCESS,
+      rulesKey: '',
     };
   }
 
   return {
-    isChurchAdmin: capabilities.isChurchAdmin,
-    leadsMinistries: capabilities.ledMinistries.length > 0,
-    hasVolunteerMembership: capabilities.hasVolunteerMembership,
-    ledMinistryIds: capabilities.ledMinistries.map(
-      ({ ministryId }) => ministryId,
-    ),
     isResolving: false,
     isError: false,
     retry,
+    access,
+    rulesKey,
+    modulesOn: capabilities.modulesOn,
+    moduleLocks: capabilities.moduleLocks,
+    memberId: capabilities.memberId,
   };
 }

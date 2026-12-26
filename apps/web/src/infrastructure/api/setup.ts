@@ -15,7 +15,7 @@ import { apiClient } from '../../utils/api-client';
 
   export const getSetup = () => {
 /**
- * Five independently derived setup facts of the Active Church: an active Ministry; one active Ministry holding both an active Sector and an active Role; an issued leader-level Ministry Invitation (pending or accepted); an event template; and a Cycle ever sent, which an expired unsent draft never is. Nothing is persisted.
+ * Five independently derived setup facts of the Active Church: an active Ministry; one active Ministry holding both an active Sector and an active Role; an issued leader-level Ministry Invitation (pending or accepted); an event template; and a Cycle ever opened, which an expired never-opened draft never is. Nothing is persisted.
  * @summary Get the Active Church setup progress
  */
 const getSetupProgress = (

@@ -1,16 +1,11 @@
-import { NotFoundError } from '@church/core';
 import { assignmentAudit } from '@church/db';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AssignmentId, ChurchId, UserId } from '@/domain/branded-ids';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
 import { buildAssignment } from '@/seeds/builders/scheduling';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -18,6 +13,13 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 
 interface SeedAssignmentInput {
   churchId: string;
@@ -45,7 +47,7 @@ describe('assignment audit deletion persistence', () => {
       name: 'April 2027',
       startDate: new Date('2027-04-01T00:00:00.000Z'),
       endDate: new Date('2027-05-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,

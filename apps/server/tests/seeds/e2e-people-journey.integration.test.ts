@@ -4,7 +4,7 @@ import {
   ministryMembershipRole,
   volunteer,
 } from '@church/db';
-import { type CalendarDay, parseCalendarDay } from '@church/time';
+import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
@@ -15,6 +15,8 @@ import {
   type PeopleJourney,
 } from '@/seeds/e2e/recipes/people-journey';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 
@@ -38,7 +40,7 @@ async function membershipOf({ journey, userId }: MembershipOfInput) {
   const [row] = await testDb
     .select({
       id: ministryMembership.id,
-      level: ministryMembership.ministryAccessLevel,
+      level: storedMinistryLevel,
       status: ministryMembership.status,
     })
     .from(ministryMembership)
@@ -81,7 +83,7 @@ describe('people-journey E2E journey recipe', () => {
       roleIds: [worship.roles.vocals.id],
     });
     const [leaderAccess] = await testDb
-      .select({ role: member.role })
+      .select({ role: storedChurchRole })
       .from(member)
       .where(
         and(
@@ -100,7 +102,7 @@ describe('people-journey E2E journey recipe', () => {
       await membershipOf({ journey, userId: newcomer.userId }),
     ).toBeUndefined();
     const [access] = await testDb
-      .select({ role: member.role })
+      .select({ role: storedChurchRole })
       .from(member)
       .where(
         and(

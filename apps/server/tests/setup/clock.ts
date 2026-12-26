@@ -1,4 +1,4 @@
-import { resetClock } from '@church/time';
+import { resetClock } from '@lunalabs/time';
 import { afterEach } from 'vitest';
 
 // Shared by every server test project. Safety net: a test that pins `now()` with

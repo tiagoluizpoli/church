@@ -70,13 +70,12 @@ export function buildShiftAssignmentIndex({
     ServingAssignmentContext[]
   >();
   for (const assignment of data.assignments) {
-    if (!isActiveAssignment({ status: assignment.status })) {
+    const { volunteerId } = assignment;
+    // A place a deleted account holds (spec #1545) is nobody's workload.
+    if (!isActiveAssignment({ status: assignment.status }) || !volunteerId) {
       continue;
     }
-    workload.set(
-      assignment.volunteerId,
-      (workload.get(assignment.volunteerId) ?? 0) + 1,
-    );
+    workload.set(volunteerId, (workload.get(volunteerId) ?? 0) + 1);
     if (!assignment.shiftId) {
       continue;
     }
@@ -90,8 +89,8 @@ export function buildShiftAssignmentIndex({
       summary: `${shiftContext.summary} · ${roleLabel}`,
       detail: `${shiftContext.detail} · ${roleLabel}`,
     };
-    const existing = activeAssignmentsByVolunteerId.get(assignment.volunteerId);
-    activeAssignmentsByVolunteerId.set(assignment.volunteerId, [
+    const existing = activeAssignmentsByVolunteerId.get(volunteerId);
+    activeAssignmentsByVolunteerId.set(volunteerId, [
       ...(existing ?? []),
       context,
     ]);
@@ -110,7 +109,11 @@ export function assignedVolunteerIdsForShift({
 }: AssignedVolunteerIdsForShiftInput): Set<string> {
   const assignedVolunteerIds = new Set<string>();
   for (const assignment of shift.assignments) {
-    if (isActiveAssignment({ status: assignment.status })) {
+    // A place a deleted account holds names nobody (spec #1545).
+    if (
+      isActiveAssignment({ status: assignment.status }) &&
+      assignment.volunteerId
+    ) {
       assignedVolunteerIds.add(assignment.volunteerId);
     }
   }
@@ -187,22 +190,24 @@ export function recommendations({
         fit: shiftRoleFitForEligibleVolunteer({ volunteer, roleId }),
       }) && !assignedVolunteerIds.has(volunteer.volunteerId),
   );
+  // list-order: ranks by the Cycle's workload, counted from the board's optimistic assignments
+  const safe = eligible
+    .filter((volunteer) => volunteer.answerState === 'available')
+    .sort((left, right) => {
+      const served =
+        lastServedMillis({ lastServedAt: left.lastServedAt }) -
+        lastServedMillis({ lastServedAt: right.lastServedAt });
+      return (
+        served ||
+        (index.workload.get(left.volunteerId) ?? 0) -
+          (index.workload.get(right.volunteerId) ?? 0) ||
+        left.volunteerName.localeCompare(right.volunteerName)
+      );
+    })
+    .slice(0, 5)
+    .map((volunteer) => toSuggestion({ volunteer, status: 'available' }));
   return {
-    safe: eligible
-      .filter((volunteer) => volunteer.answerState === 'available')
-      .sort((left, right) => {
-        const served =
-          lastServedMillis({ lastServedAt: left.lastServedAt }) -
-          lastServedMillis({ lastServedAt: right.lastServedAt });
-        return (
-          served ||
-          (index.workload.get(left.volunteerId) ?? 0) -
-            (index.workload.get(right.volunteerId) ?? 0) ||
-          left.volunteerName.localeCompare(right.volunteerName)
-        );
-      })
-      .slice(0, 5)
-      .map((volunteer) => toSuggestion({ volunteer, status: 'available' })),
+    safe,
     needsResponse: eligible
       .filter((volunteer) => volunteer.answerState !== 'available')
       .slice(0, 5)

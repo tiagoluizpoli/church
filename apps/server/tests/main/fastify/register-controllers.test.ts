@@ -4,12 +4,13 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createCompositionRoot } from '@/main/di/composition-root';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 
 type OpenApiOperation = {
   operationId?: string;
+  description?: string;
   responses?: Record<string, unknown>;
 };
 
@@ -65,6 +66,43 @@ function declaredErrorCodes({
 function declaredStatuses({ operationId }: OperationQuery): string[] {
   return Object.keys(operation({ operationId }).responses ?? {}).sort();
 }
+
+describe('parked routes in the document (#1976)', () => {
+  it('say they answer 404 until their switch is turned on', async () => {
+    const root = createCompositionRoot({ config: appConfig });
+    const shipped = await createFastify({
+      locale: testLocale,
+      errorReporter: testErrorReporter,
+    });
+    await shipped.register(
+      async (instance) =>
+        registerControllers({ app: instance, controllers: root.controllers }),
+      { prefix: '/api/v1' },
+    );
+    await shipped.ready();
+    const operationsOf = (built: FastifyTypedInstance) =>
+      Object.values(built.swagger().paths ?? {}).flatMap(
+        (item) => Object.values(item) as OpenApiOperation[],
+      );
+    const served = new Set(
+      operationsOf(shipped).map(({ operationId }) => operationId),
+    );
+    await shipped.close();
+
+    const parked = operationsOf(app).filter(
+      ({ operationId }) => !served.has(operationId),
+    );
+
+    expect(parked.map(({ operationId }) => operationId)).toContain(
+      'getCycleAuditLog',
+    );
+    for (const { description } of parked) {
+      expect(description).toMatch(
+        /Parked: answers 404 until `appConfig\.parked\.\w+` is turned on\./,
+      );
+    }
+  });
+});
 
 const ID = '11111111-1111-4111-8111-111111111111';
 
@@ -190,7 +228,7 @@ describe('declared response statuses (#1226)', () => {
     ]);
   });
 
-  // A missing or foreign item answers 404; deleteCycle refuses a Sent or Past
+  // A missing or foreign item answers 404; deleteCycle refuses an Open or Past
   // Cycle with 409, and the hook refuses either until a Church is chosen.
   it.each([
     'deleteCycle',

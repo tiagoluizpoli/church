@@ -1,4 +1,4 @@
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { buildEventTemplate, buildUsualSetup } from '../../builders/planning';
 import type { SeedRecipeLoadInput } from '../../recipe';
 import {

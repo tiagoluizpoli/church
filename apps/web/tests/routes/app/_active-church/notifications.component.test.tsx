@@ -1,7 +1,8 @@
 import { m } from '@church/i18n/messages';
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
   GetNotifications200,
@@ -100,6 +101,14 @@ const invitation: GetNotifications200ItemsItem = {
     ministryInvitationId: INVITATION_ID,
     ministryId: ID,
     ministryName: 'Recepção',
+    churchName: 'Igreja Graça',
+    churchLogoUrl: null,
+    churchAccent: null,
+    churchTimezone: 'America/Sao_Paulo',
+    inviterName: 'Ana Souza',
+    ministryAccessLevel: 'volunteer',
+    roleNames: ['Voz'],
+    expiresAt: '2026-12-20T13:00:00.000Z',
   },
   createdAt: '2026-12-02T15:00:00.000Z',
 };
@@ -136,6 +145,167 @@ const addedWithCheck: GetNotifications200ItemsItem = {
     openChecks: [{ cycleId: ID, cycleName: 'Janeiro', checkId: CHECK_ID }],
   },
   createdAt: '2026-12-01T12:00:00.000Z',
+};
+
+/** Unread, today: the Trial-ending notice, with the price it becomes. */
+const trialEnding: GetNotifications200ItemsItem = {
+  id: 'trial-ending',
+  kind: 'trial_ending',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    lastDay: '2026-12-09',
+    daysBefore: 7,
+    priceReais: 50,
+  },
+  createdAt: '2026-12-03T11:00:00.000Z',
+};
+
+/** A money event of April's Bill (spec #1551 section 9). */
+const moneyEvent = (
+  kind:
+    | 'bill_issued'
+    | 'payment_confirmed'
+    | 'payment_attempt_failed'
+    | 'bill_overdue'
+    | 'bill_reopened'
+    | 'debt_still_owed'
+    | 'bill_waived',
+  data: Record<string, unknown>,
+  id: string = kind,
+): GetNotifications200ItemsItem =>
+  ({
+    id,
+    kind,
+    category: 'billing',
+    data: {
+      billId: 'b1791000-0000-4000-8000-000000000001',
+      amountCentavos: 9900,
+      ...data,
+    },
+    createdAt: '2026-12-03T11:00:00.000Z',
+  }) as GetNotifications200ItemsItem;
+
+/** The turn-off bell, as each audience reads it: an Admin's carries no amount. */
+const turnedOff = (
+  audience: 'billing' | 'manager',
+): GetNotifications200ItemsItem => ({
+  id: `turned-off-${audience}`,
+  kind: 'module_turned_off',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    appliedAt: '2026-12-01T03:00:00.000Z',
+    churchTimezone: TIME_ZONE,
+    ...(audience === 'billing' ? { audience, priceReais: 50 } : { audience }),
+  },
+  createdAt: '2026-12-01T03:00:00.000Z',
+});
+
+/** Spec #1550's Range, price and Terms notices, as the Owner reads them. */
+const rangeApproaching: GetNotifications200ItemsItem = {
+  id: 'range-approaching',
+  kind: 'member_range_approaching',
+  category: 'billing',
+  data: {
+    memberCount: 135,
+    nextRange: { from: 151, upTo: 500 },
+    modules: [{ module: 'scheduling', priceReais: 99 }],
+  },
+  createdAt: '2026-12-03T10:00:00.000Z',
+};
+
+const rangeCrossed: GetNotifications200ItemsItem = {
+  id: 'range-crossed',
+  kind: 'member_range_crossed',
+  category: 'billing',
+  data: {
+    memberCount: 151,
+    memberRange: { from: 151, upTo: 500 },
+    previousRange: { from: 0, upTo: 150 },
+    modules: [{ module: 'scheduling', priceReais: 99, previousPriceReais: 50 }],
+  },
+  createdAt: '2026-12-03T09:00:00.000Z',
+};
+
+const priceChange: GetNotifications200ItemsItem = {
+  id: 'price-change',
+  kind: 'price_change',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    memberRange: { from: 0, upTo: 150 },
+    priceReais: 59,
+    previousPriceReais: 50,
+    firstBillOn: '2027-02-01',
+  },
+  createdAt: '2026-12-03T08:00:00.000Z',
+};
+
+const termsAnnounced: GetNotifications200ItemsItem = {
+  id: 'terms-announced',
+  kind: 'terms_version',
+  category: 'billing',
+  data: {
+    version: '2',
+    effectiveFrom: '2027-01-20T03:00:00.000Z',
+    churchTimezone: TIME_ZONE,
+    moment: 'announced',
+  },
+  createdAt: '2026-12-03T07:00:00.000Z',
+};
+
+/** Spec #1555's retention warnings, the second with an overdue Bill. */
+const dataDeletionSoon: GetNotifications200ItemsItem = {
+  id: 'data-deletion-soon',
+  kind: 'module_data_deletion_soon',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    offSince: '2027-03-01T03:00:00.000Z',
+    queuedAt: '2028-01-31T03:00:00.000Z',
+    deletionOn: '2028-03-02',
+    hasOverdueBill: false,
+  },
+  createdAt: '2028-01-31T03:00:00.000Z',
+};
+
+const dataDeletionWeek: GetNotifications200ItemsItem = {
+  id: 'data-deletion-week',
+  kind: 'module_data_deletion_week',
+  category: 'billing',
+  data: {
+    module: 'scheduling',
+    offSince: '2027-03-01T03:00:00.000Z',
+    queuedAt: '2028-02-24T03:00:00.000Z',
+    deletionOn: '2028-03-02',
+    hasOverdueBill: true,
+  },
+  createdAt: '2028-02-24T03:00:00.000Z',
+};
+
+const pixAutomaticUnavailable: GetNotifications200ItemsItem = {
+  id: 'pix-automatic-unavailable',
+  kind: 'pix_automatic_unavailable',
+  category: 'billing',
+  data: { dueOn: '2027-05-10' },
+  createdAt: '2027-05-06T12:00:00.000Z',
+};
+
+const paymentMethodStopped: GetNotifications200ItemsItem = {
+  id: 'payment-method-stopped',
+  kind: 'payment_method_stopped',
+  category: 'billing',
+  data: { method: 'pix-automatic', reason: 'expired' },
+  createdAt: '2027-05-05T12:00:00.000Z',
+};
+
+const paymentMethodOnFile: GetNotifications200ItemsItem = {
+  id: 'payment-method-on-file',
+  kind: 'payment_method_on_file',
+  category: 'billing',
+  data: { method: 'pix-automatic' },
+  createdAt: '2027-05-04T12:00:00.000Z',
 };
 
 const page = (
@@ -213,7 +383,7 @@ describe('Notifications page', () => {
         'Hoje',
         expect.stringContaining('Escala de Louvor atualizada'),
         'Ontem',
-        expect.stringContaining('Você foi convidado para Recepção'),
+        expect.stringContaining('Você foi convidado para servir em Recepção'),
         'Terça, 1 de dez.',
         expect.stringContaining('Você agora faz parte de Mídia'),
       ],
@@ -226,11 +396,11 @@ describe('Notifications page', () => {
     getNotifications.mockResolvedValue(page([updated, invitation]));
     const { router } = renderPage();
 
-    const row = await desktopRow('Você foi convidado para Recepção');
+    const row = await desktopRow('Você foi convidado para servir em Recepção');
     await userEvent.click(
       within(row).getByRole('button', {
         name: m.row_actions_view_label({
-          name: 'Você foi convidado para Recepção',
+          name: 'Você foi convidado para servir em Recepção',
         }),
       }),
     );
@@ -241,6 +411,68 @@ describe('Notifications page', () => {
         `/app/invitations/ministry/${INVITATION_ID}`,
       ),
     );
+  });
+
+  it('marks a row read and goes to its target when the row itself is tapped', async () => {
+    getNotifications.mockResolvedValue(page([updated, invitation]));
+    const { router } = renderPage();
+
+    const row = await desktopRow('Você foi convidado para servir em Recepção');
+    await userEvent.click(
+      within(row).getByText('Você foi convidado para servir em Recepção'),
+    );
+
+    expect(markNotificationRead).toHaveBeenCalledWith('invitation');
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/app/invitations/ministry/${INVITATION_ID}`,
+      ),
+    );
+  });
+
+  it('goes to the target when a phone card itself is tapped', async () => {
+    getNotifications.mockResolvedValue(page([invitation]));
+    const { router } = renderPage();
+
+    const list = await mobileList();
+    await userEvent.click(
+      within(list).getByText('Você foi convidado para servir em Recepção'),
+    );
+
+    expect(markNotificationRead).toHaveBeenCalledWith('invitation');
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(
+        `/app/invitations/ministry/${INVITATION_ID}`,
+      ),
+    );
+  });
+
+  it('keeps an old Scheduling notice while the Module is off, and opens the off screen from it', async () => {
+    callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({
+        hasVolunteerMembership: true,
+        schedulingOff: true,
+      }),
+    );
+    getNotifications.mockResolvedValue(page([updated]));
+    const { router } = renderPage();
+
+    await userEvent.click(
+      within(await desktopRow('Escala de Louvor atualizada')).getByRole(
+        'button',
+        {
+          name: m.row_actions_view_label({
+            name: 'Escala de Louvor atualizada',
+          }),
+        },
+      ),
+    );
+
+    expect(markNotificationRead).toHaveBeenCalledWith('updated');
+    expect(
+      await screen.findByRole('heading', { name: m.scheduling_off_title() }),
+    ).toHaveFocus();
+    expect(router.state.location.pathname).toBe('/app/my-schedule');
   });
 
   it('expands the labelled lines in place and marks the row read', async () => {
@@ -349,6 +581,28 @@ describe('Notifications page', () => {
     expect(
       screen.getByRole('button', { name: m.notification_mark_all_read() }),
     ).toBeDisabled();
+  });
+
+  it('says so when "Carregar mais" fails, and lets it be tried again', async () => {
+    const toastError = vi.spyOn(toast, 'error');
+    getNotifications
+      .mockResolvedValueOnce(page([updated], { nextCursor: 'older' }))
+      .mockRejectedValueOnce(new Error('down'))
+      .mockResolvedValueOnce(page([added]));
+    renderPage();
+
+    await desktopRow('Escala de Louvor atualizada');
+    await userEvent.click(
+      screen.getByRole('button', { name: m.notification_load_more() }),
+    );
+
+    await waitFor(() =>
+      expect(toastError).toHaveBeenCalledWith(m.notification_load_more_error()),
+    );
+    await userEvent.click(
+      screen.getByRole('button', { name: m.notification_load_more() }),
+    );
+    expect(await desktopRow('Você agora faz parte de Mídia')).toBeVisible();
   });
 
   it('loads older rows with the cursor on "Carregar mais"', async () => {
@@ -460,13 +714,15 @@ describe('Notifications page', () => {
     renderPage();
 
     await markReadFromMenu(
-      await desktopRow('Você foi convidado para Recepção'),
-      'Você foi convidado para Recepção',
+      await desktopRow('Você foi convidado para servir em Recepção'),
+      'Você foi convidado para servir em Recepção',
     );
 
     await waitFor(() =>
       expect(document.activeElement).toHaveAccessibleName(
-        m.row_actions_view_label({ name: 'Você foi convidado para Recepção' }),
+        m.row_actions_view_label({
+          name: 'Você foi convidado para servir em Recepção',
+        }),
       ),
     );
   });
@@ -475,9 +731,9 @@ describe('Notifications page', () => {
     getNotifications.mockResolvedValue(page([invitation]));
     renderPage();
 
-    const row = await desktopRow('Você foi convidado para Recepção');
+    const row = await desktopRow('Você foi convidado para servir em Recepção');
     expect(within(row).getByRole('rowheader')).toHaveAccessibleName(
-      `${m.notification_unread_badge()}: Você foi convidado para Recepção. ${m.notification_ministry_invitation_body({ ministryName: 'Recepção' })} ${m.notification_action_accept()}`,
+      `${m.notification_unread_badge()}: Você foi convidado para servir em Recepção. ${m.email_invitation_serve_body_inviter({ inviterName: 'Ana Souza', ministryName: 'Recepção', churchName: 'Igreja Graça' })} ${m.notification_action_accept()}`,
     );
   });
 
@@ -507,6 +763,27 @@ describe('Notifications page', () => {
 
       await desktopRow('Escala de Louvor atualizada');
       expect(getNotifications).toHaveBeenCalledWith();
+    });
+
+    it('filters by Igreja, from the list and from the address', async () => {
+      getNotifications.mockResolvedValue(page([updated]));
+      const { router } = renderPage();
+
+      await desktopRow('Escala de Louvor atualizada');
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: m.notification_filter_category(),
+        }),
+      );
+      await userEvent.click(
+        await screen.findByRole('option', { name: 'Igreja' }),
+      );
+      await waitFor(() =>
+        expect(getNotifications).toHaveBeenLastCalledWith({
+          category: 'church',
+        }),
+      );
+      expect(router.state.location.search).toEqual({ category: 'church' });
     });
 
     it('puts a chosen filter in the address and in the request', async () => {
@@ -672,7 +949,7 @@ describe('Notifications page', () => {
         }),
       ).not.toBeInTheDocument();
       expect(
-        await desktopRow('Você foi convidado para Recepção'),
+        await desktopRow('Você foi convidado para servir em Recepção'),
       ).not.toHaveClass('opacity-60');
 
       await userEvent.click(
@@ -735,6 +1012,507 @@ describe('Notifications page', () => {
           window.localStorage.getItem(key)?.includes('Louvor'),
         ),
       ).toEqual([]);
+    });
+  });
+
+  describe('Faturamento', () => {
+    const TURNED_OFF_TITLE = 'Desligamento concluído: Escala de voluntários';
+
+    async function categoryOptions() {
+      await userEvent.click(
+        screen.getByRole('combobox', {
+          name: m.notification_filter_category(),
+        }),
+      );
+      return (await screen.findAllByRole('option')).map(
+        (option) => option.textContent,
+      );
+    }
+
+    it('is offered to who sees the bills, and filters by it', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([trialEnding, turnedOff('billing')]),
+      );
+      const { router } = renderPage();
+
+      const trial = await desktopRow(
+        'O teste grátis de Escala de voluntários termina em 09/12/2026',
+      );
+      expect(trial).toHaveTextContent('passa a custar R$ 50 por mês');
+      expect(await desktopRow(TURNED_OFF_TITLE)).toHaveTextContent(
+        'não cobram mais R$ 50 por mês',
+      );
+      expect(await categoryOptions()).toContain('Faturamento');
+      await userEvent.click(
+        screen.getByRole('option', { name: 'Faturamento' }),
+      );
+      await waitFor(() =>
+        expect(getNotifications).toHaveBeenLastCalledWith({
+          category: 'billing',
+        }),
+      );
+      expect(router.state.location.search).toEqual({ category: 'billing' });
+    });
+
+    it('is not offered to an Admin, who reads the turn-off bell under Todos without an amount', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true }),
+      );
+      getNotifications.mockResolvedValue(page([turnedOff('manager')]));
+      renderPage();
+
+      const row = await desktopRow(TURNED_OFF_TITLE);
+      expect(row).toHaveTextContent('O desligamento pedido aconteceu em');
+      expect(row).not.toHaveTextContent('R$');
+      expect(await categoryOptions()).not.toContain('Faturamento');
+    });
+
+    it('words the Lock, the unlock and an automatic turn-off, the manager’s copies with no money words', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      const locked = (audience: 'billing' | 'manager') =>
+        ({
+          id: `lock-${audience}`,
+          kind: 'billing_lock_applied',
+          category: 'billing',
+          data: {
+            audience,
+            lockedAt: '2027-01-25T03:00:00.000Z',
+            churchTimezone: TIME_ZONE,
+          },
+          createdAt: '2027-01-25T03:00:00.000Z',
+        }) as GetNotifications200ItemsItem;
+      const automatic = (audience: 'billing' | 'manager') => {
+        const bell = turnedOff(audience);
+        return {
+          ...bell,
+          id: `automatic-${audience}`,
+          data: { ...bell.data, reason: 'automatic' },
+        } as GetNotifications200ItemsItem;
+      };
+      getNotifications.mockResolvedValue(
+        page([
+          locked('billing'),
+          locked('manager'),
+          {
+            id: 'unlocked',
+            kind: 'billing_unlocked',
+            category: 'billing',
+            data: { unlockedAt: '2027-01-26T13:00:00.000Z' },
+            createdAt: '2027-01-26T13:00:00.000Z',
+          } as GetNotifications200ItemsItem,
+          automatic('billing'),
+          automatic('manager'),
+        ]),
+      );
+      renderPage();
+
+      const rowsTitled = async (title: string) => {
+        await desktopRow(title);
+        return within(await table())
+          .getAllByRole('row')
+          .filter((row) => within(row).queryByText(title));
+      };
+      const [lockToBilling, lockToManager] = await rowsTitled(
+        'Os módulos pagos ficaram só para leitura',
+      );
+      expect(lockToBilling).toHaveTextContent(
+        'Eles voltam ao normal assim que as faturas atrasadas forem pagas.',
+      );
+      expect(lockToManager).toHaveTextContent(
+        'O Responsável e o Financeiro da igreja já foram avisados.',
+      );
+      expect(lockToManager).not.toHaveTextContent(/fatura|R\$/);
+      expect(
+        await desktopRow('Os módulos pagos voltaram ao normal.'),
+      ).toHaveTextContent('Já dá para alterar tudo de novo.');
+      expect(
+        await desktopRow('Os módulos pagos voltaram ao normal.'),
+      ).not.toHaveTextContent(/pagamento|confirmad/);
+      const [offToBilling, offToManager] = await rowsTitled(
+        'Desligado automaticamente: Escala de voluntários',
+      );
+      expect(offToBilling).toHaveTextContent(
+        'Para ligá-lo de novo, primeiro pague as faturas atrasadas. As próximas faturas não cobram mais R$ 50 por mês.',
+      );
+      expect(offToManager).toHaveTextContent(
+        'O módulo estava só para leitura e foi desligado em',
+      );
+      expect(offToManager).not.toHaveTextContent(/fatura|R\$/);
+    });
+
+    it('words the Courtesy ending notice: with a price, and with no paid Module and no Billing Profile', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      const ending = (id: string, until: string, data: object) =>
+        ({
+          id,
+          kind: 'courtesy_ending',
+          category: 'billing',
+          data: { until, firstBillOn: '2027-07-01', ...data },
+          createdAt: '2027-05-31T11:00:00.000Z',
+        }) as GetNotifications200ItemsItem;
+      getNotifications.mockResolvedValue(
+        page([
+          ending('priced', '2027-06-30', {
+            modules: [{ module: 'scheduling', priceReais: 99 }],
+            hasBillingProfile: true,
+          }),
+          ending('nothing', '2027-06-29', {
+            modules: [],
+            hasBillingProfile: false,
+          }),
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('A cortesia da igreja termina em 30/06/2027'),
+      ).toHaveTextContent(
+        'A partir de 01/07/2027 as faturas voltam: Escala de voluntários, R$ 99 por mês.',
+      );
+      expect(
+        await desktopRow('A cortesia da igreja termina em 29/06/2027'),
+      ).toHaveTextContent(
+        'Nenhum módulo pago está ligado, então nada será cobrado. Adicione os dados de cobrança.',
+      );
+    });
+
+    it('words the Range, price and Terms notices from their data', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([rangeApproaching, rangeCrossed, priceChange, termsAnnounced]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('A igreja está perto da próxima faixa de membros'),
+      ).toHaveTextContent(
+        'A maior contagem deste mês chegou a 135 membros. Na faixa de 151 a 500 membros, o preço passa a ser: Escala de voluntários a R$ 99/mês.',
+      );
+      expect(
+        await desktopRow('A igreja passou para a faixa de 151 a 500 membros'),
+      ).toHaveTextContent(
+        'A próxima fatura cobra R$ 99 por mês, em vez de R$ 50.',
+      );
+      expect(
+        await desktopRow(
+          'Novo preço de Escala de voluntários a partir da fatura de 01/02/2027',
+        ),
+      ).toHaveTextContent(
+        'Na faixa até 150 membros, passa de R$ 50 para R$ 59 por mês.',
+      );
+      expect(
+        await desktopRow('Nova versão dos Termos de uso: 2'),
+      ).toHaveTextContent('Ela vale a partir de 20/01/2027.');
+    });
+
+    it('words the money events: the Bill issued, its payment and a failed attempt', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      const issued = { month: '2027-04-01', dueOn: '2027-04-10' };
+      getNotifications.mockResolvedValue(
+        page([
+          moneyEvent('bill_issued', { ...issued, link: 'no-profile' }),
+          moneyEvent('payment_confirmed', {
+            month: '2027-04-01',
+            paidOn: '2027-04-05',
+          }),
+          moneyEvent('payment_attempt_failed', {
+            attemptedOn: '2027-04-10',
+            nextAttemptOn: '2027-04-13',
+          }),
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('Fatura de Abril 2027 emitida'),
+      ).toHaveTextContent(
+        'Valor de R$ 99,00, com vencimento em 10/04/2027. Para pagar, adicione os dados de cobrança em Faturamento.',
+      );
+      expect(
+        await desktopRow('Pagamento da fatura de Abril 2027 confirmado'),
+      ).toHaveTextContent('Recebemos R$ 99,00, pagos em 05/04/2027.');
+      expect(
+        await desktopRow('Não conseguimos cobrar a fatura'),
+      ).toHaveTextContent(
+        'A cobrança de R$ 99,00 em 10/04/2027 não foi paga. Vamos tentar de novo em 13/04/2027.',
+      );
+    });
+
+    it.each([
+      ['ready', 'A nota fiscal está pronta.'],
+      ['later', 'A nota fiscal vai aparecer em Faturamento.'],
+    ])('says of a payment’s nota fiscal that it is %s', async (invoice, words) => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([
+          moneyEvent('payment_confirmed', {
+            month: '2027-03-01',
+            paidOn: '2027-03-05',
+            invoice,
+          }),
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('Pagamento da fatura de Março 2027 confirmado'),
+      ).toHaveTextContent(`Recebemos R$ 99,00, pagos em 05/03/2027. ${words}`);
+    });
+
+    it('words the Grace Period notices: overdue, last notice, reopened and the debt reminder', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      const late = {
+        month: '2027-01-01',
+        dueOn: '2027-01-10',
+        nothingToLock: false,
+        hasPayer: true,
+      };
+      getNotifications.mockResolvedValue(
+        page([
+          moneyEvent(
+            'bill_overdue',
+            { ...late, stage: 'first', lockOn: null },
+            'first',
+          ),
+          moneyEvent(
+            'bill_overdue',
+            { ...late, stage: 'last', lockOn: '2027-01-25' },
+            'last',
+          ),
+          moneyEvent('bill_reopened', {
+            month: '2027-02-01',
+            nothingToLock: true,
+            hasPayer: false,
+          }),
+          moneyEvent('debt_still_owed', {
+            month: '2027-03-01',
+            hasPayer: true,
+          }),
+          moneyEvent(
+            'debt_still_owed',
+            { month: '2027-04-01', hasPayer: false },
+            'debt-no-payer',
+          ),
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('A fatura de Janeiro 2027 está atrasada'),
+      ).toHaveTextContent(
+        'R$ 99,00, com vencimento em 10/01/2027. Se você já pagou, desconsidere: o boleto pode levar alguns dias úteis para ser confirmado. Se ela não for paga, os módulos pagos vão ficar só para leitura.',
+      );
+      expect(
+        await desktopRow(
+          'Último aviso: a fatura de Janeiro 2027 ainda não foi paga',
+        ),
+      ).toHaveTextContent(
+        'R$ 99,00, com vencimento em 10/01/2027. Se ela não for paga antes de 25/01/2027, os módulos pagos ficam só para leitura a partir desse dia. O Pix conta na hora; o boleto pode levar alguns dias úteis.',
+      );
+      expect(
+        await desktopRow('A fatura de Fevereiro 2027 voltou a ficar em aberto'),
+      ).toHaveTextContent(
+        'O pagamento de R$ 99,00 foi devolvido ou contestado, então a fatura precisa ser paga de novo. Nenhum módulo pode ser ligado até a fatura ser paga. Para pagar, adicione os dados de cobrança em Faturamento.',
+      );
+      const debtRows = within(await table())
+        .getAllByRole('row')
+        .filter((row) =>
+          within(row).queryByText('Ainda há uma fatura em aberto'),
+        );
+      expect(debtRows).toHaveLength(2);
+      const [withPayer, withoutPayer] = debtRows;
+      expect(withPayer).toHaveTextContent(
+        'A igreja ainda deve R$ 99,00. Nenhum módulo pode ser ligado até a fatura ser paga.',
+      );
+      expect(withPayer).not.toHaveTextContent('dados de cobrança');
+      expect(withoutPayer).toHaveTextContent(
+        'A igreja ainda deve R$ 99,00. Nenhum módulo pode ser ligado até a fatura ser paga. Para pagar, adicione os dados de cobrança em Faturamento.',
+      );
+    });
+
+    it('words a waived Bill with its month and amount, and nothing owed (spec #1554)', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([moneyEvent('bill_waived', { month: '2027-03-01' })]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('A fatura de Março 2027 (R$ 99,00) foi dispensada.'),
+      ).toHaveTextContent('Não há nada a pagar por ela.');
+    });
+
+    it('opens Faturamento from a money event', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([
+          moneyEvent('payment_confirmed', {
+            month: '2027-04-01',
+            paidOn: '2027-04-05',
+          }),
+        ]),
+      );
+      const { router } = renderPage();
+
+      const title = 'Pagamento da fatura de Abril 2027 confirmado';
+      await userEvent.click(
+        within(await desktopRow(title)).getByRole('button', {
+          name: m.row_actions_view_label({ name: title }),
+        }),
+      );
+
+      expect(markNotificationRead).toHaveBeenCalledWith('payment_confirmed');
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/app/billing'),
+      );
+    });
+
+    it('words the Pix Automático notices from their data', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([
+          pixAutomaticUnavailable,
+          paymentMethodStopped,
+          paymentMethodOnFile,
+        ]),
+      );
+      renderPage();
+
+      expect(
+        await desktopRow('O Pix Automático não vai pagar a fatura deste mês'),
+      ).toHaveTextContent(
+        'Pague a fatura com vencimento em 10/05/2027 por Pix ou boleto em Faturamento.',
+      );
+      expect(
+        await desktopRow('O Pix Automático parou de funcionar'),
+      ).toHaveTextContent('A autorização expirou.');
+      expect(
+        await desktopRow('Há uma forma de pagamento cadastrada'),
+      ).toHaveTextContent('configurado antes de você se tornar o Responsável');
+    });
+
+    it('words the two data deletion warnings, the overdue line only with an overdue Bill', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([dataDeletionSoon, dataDeletionWeek]),
+      );
+      renderPage();
+
+      const soon = await desktopRow(
+        'Os dados de Escala de voluntários serão apagados em 02/03/2028',
+      );
+      expect(soon).toHaveTextContent(
+        'O módulo Escala de voluntários está desligado. Para manter os dados, o Responsável ou um administrador pode ligar o módulo de novo em Módulos antes dessa data.',
+      );
+      expect(soon).not.toHaveTextContent('fatura em atraso');
+      await userEvent.click(
+        within(soon).getByRole('button', {
+          name: m.notification_details_expand(),
+        }),
+      );
+      expect(
+        await within(await table()).findByText(
+          'Serão apagados: as escalas e o histórico de quem serviu, a disponibilidade, os pedidos de troca e seus motivos, as configurações padrão, os grupos de eventos, os tempos de preparo e encerramento e os avisos antigos da escala.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        await within(await table()).findByText(
+          'Continuam: ministérios, pessoas, funções, setores, eventos e ciclos.',
+        ),
+      ).toBeInTheDocument();
+      expect(
+        await desktopRow(
+          'Último aviso: os dados de Escala de voluntários serão apagados em 02/03/2028',
+        ),
+      ).toHaveTextContent(
+        'Há uma fatura em atraso: pague-a para poder ligar o módulo.',
+      );
+    });
+
+    it('has no control to mute it', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(page([trialEnding]));
+      renderPage('?category=billing');
+
+      const title =
+        'O teste grátis de Escala de voluntários termina em 09/12/2026';
+      const row = await desktopRow(title);
+      // The only switch on the page is "Só não lidas"; no row offers one.
+      expect(
+        screen.getAllByRole('switch').map((toggle) => toggle.textContent),
+      ).toHaveLength(1);
+      expect(
+        screen.getByRole('switch', { name: m.notification_filter_unread() }),
+      ).toBeVisible();
+      expect(within(row).queryByRole('checkbox')).not.toBeInTheDocument();
+      await userEvent.click(
+        within(row).getByRole('button', {
+          name: m.row_actions_menu_label({ name: title }),
+        }),
+      );
+      expect(
+        (await screen.findAllByRole('menuitem')).map(
+          (item) => item.textContent,
+        ),
+      ).toEqual([m.notification_mark_read()]);
+      expect(screen.queryByText(/silenciar|mute/i)).not.toBeInTheDocument();
+    });
+  });
+
+  describe('below a desktop width', () => {
+    it('puts the time in the text in place of its column', async () => {
+      vi.spyOn(window, 'matchMedia').mockImplementation(
+        (query: string) =>
+          ({
+            matches: false,
+            media: query,
+            onchange: null,
+            addListener: () => {},
+            removeListener: () => {},
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            dispatchEvent: () => false,
+          }) as MediaQueryList,
+      );
+      getNotifications.mockResolvedValue(page([invitation]));
+      renderPage();
+
+      const row = await desktopRow(
+        'Você foi convidado para servir em Recepção',
+      );
+      expect(within(row).getByRole('rowheader')).toHaveTextContent(
+        /\d{2}:\d{2}/,
+      );
+      expect(
+        within(await table()).queryByRole('columnheader', {
+          name: m.notification_column_when(),
+        }),
+      ).not.toBeInTheDocument();
     });
   });
 

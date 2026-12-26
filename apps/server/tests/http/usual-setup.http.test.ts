@@ -7,7 +7,7 @@ import {
   usualSetup,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -18,16 +18,14 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { UsualSetupController } from '@/api/controllers/usual-setup-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbMinistryManager } from '@/application/db-ministry-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { UsualSetupController } from '@/modules/scheduling/api/controllers/usual-setup-controller';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -40,13 +38,16 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
-import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -63,7 +64,7 @@ let app: FastifyTypedInstance;
 
 beforeAll(async () => {
   const db = schedulingTestDb;
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -72,10 +73,9 @@ beforeAll(async () => {
   // Active Church selection are seams.
   const authorityGuard = new AuthorityGuard({
     manager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: {} as never,
-      eventRepository: {} as never,
-      eventTimeBlockRepository: {} as never,
       ministryRepository: ministryRepo,
     }),
   });
@@ -83,11 +83,12 @@ beforeAll(async () => {
     sessionGateway: testSessionGateway(),
     ministryManager: new DbMinistryManager({
       ministryRepo,
-      volunteerRepo: new DrizzleVolunteerRepository({ db }),
       invitationRepo: {} as never,
+      churchAccessRepository: {} as never,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       sectorRepo: {} as never,
       roleRepo: {} as never,
+      servedModules: buildDrizzleServedModules({ db }),
     }),
     ...createSchedulingManagers().participationModules,
     activeChurchResolver: activeChurchResolver as never,

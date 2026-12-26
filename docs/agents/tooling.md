@@ -5,6 +5,11 @@ in `package.json` and the `FROM oven/bun:<version>` images of
 `deployment/server.Dockerfile` and `deployment/web.Dockerfile` must name the same
 Bun (`bun run validate:bun-version`, part of `lint` and `validate:affected`).
 
+Claude sessions start with every `.mcp.json` server off (`.claude/settings.json`).
+`.claude/settings.local.json` cannot switch one back on, since a rejection beats
+any approval; start that session with `--mcp-config`, naming the server:
+`claude --mcp-config "$(jq -c '{mcpServers:{context7:.mcpServers.context7}}' .mcp.json)"`.
+
 Run commands from the repository root through existing Bun scripts. Do not
 invoke package tools directly: root scripts carry required environment, filters,
 and task ordering.
@@ -25,8 +30,12 @@ and task ordering.
 | Bun pin guard (`mise.toml` = `packageManager` = Dockerfile images) | `bun run validate:bun-version` |
 | Presentation-text guard (no hard-coded copy) | `bun run validate:presentation-text` (`-- <path>…` for files) |
 | Server types guard (no types in implementation files) | `bun run validate:server-types` (`-- <path>…` for files) |
-| List-order guard (list queries end in an `ORDER BY` whose last key is an id) | `bun run validate:list-order` (`-- <path>…` for files) |
+| List-order guard (list queries end in an `ORDER BY` whose last key is an id; no client-side `.sort()`/`.toSorted()`, shrinking baseline) | `bun run validate:list-order` (`-- <path>…` for files) |
+| Boundary guard (a file's folder decides what it may import; a file outside the known folders fails) | `bun run validate:boundaries` |
+| Access-reads guard (who is Church admin and who leads a Ministry is asked only through the shared conditions) | `bun run validate:access-reads` (`-- <path>…` for files) |
+| Module-writes guard (a Church's Modules change only through the repository's cleared saves, and the retention marks only through `writeRetention`, which needs no clearance; its time zone never changes) | `bun run validate:module-writes` (`-- <path>…` for files) |
 | Migration rollback guard (each migration after 0093 declares `-- rollback-compatible:` or `-- rollback-incompatible:`) | `bun run validate:migration-rollback` |
+| No-migration guard (`drizzle-kit generate` against the committed migrations writes nothing) | `bun run validate:no-migration` |
 | Web types guard (one type per file, shrinking baseline) | `bun run validate:web-types` |
 | English-identifiers guard (only translation values in Portuguese, shrinking baseline) | `bun run validate:english-identifiers` |
 | Generated API guard (CI-only: rewrites the tree) | `bun run validate:api-generated` |
@@ -57,13 +66,15 @@ Local validation has three tiers, all planned by the same
 
 | Script | Runs | Needs Docker | Used by |
 |---|---|---|---|
-| `validate:no-docker` | lint and its guards, typecheck, seed-impact check, unit tests picked by import graph (whole suite when the graph can't trace a change or reaches no test) | no | the pre-push hook |
-| `validate:affected` | the above, plus integration tests and the selected browser journeys, on whole affected workspaces; unit tests picked by import graph with the same fallbacks (whole suite under CI's `--daily-gate`) | yes | the per-ticket check, and the Develop Gate in CI |
+| `validate:no-docker` | lint and its guards, typecheck, seed-impact check, unit tests picked by import graph (whole suite when the graph can't trace a change or reaches no test) | no | the pre-push hook, except on [ticket branches](#ticket-pr-into-its-spec-branch) |
+| `validate:affected` | the above, plus integration tests and the selected browser journeys, on whole affected workspaces; unit tests picked by import graph with the same fallbacks (whole suite under CI's `--daily-gate`) | yes | the Develop Gate in CI, which is the per-ticket check |
 | `validate` | everything | yes | final handoff and the release gate |
 
 - `validate:no-docker`: quick feedback before a commit or push; a green run
   is not full validation, since CI runs integration and E2E.
-- `validate:affected`: once per ticket, before reporting it done (see below).
+- `validate:affected`: once per change that goes straight into
+  `develop`, before reporting it done (see below). A ticket of a spec
+  uses [its PR's Develop Gate](#ticket-pr-into-its-spec-branch) instead.
 - `validate`: final handoff or merge.
 
 A whole local run that passes records its tier against the working copy's
@@ -82,9 +93,10 @@ which run they reuse, so committing exactly the content a green
 `validate:affected` checked, dirty or not, lets `git push` skip the hook's
 validation. Any other edit or untracked file, a commit or amend with different
 content, or a moved merge-base validates again; the seed-impact check still
-runs before a pass is reused. Runs with `--base`, `--e2e`,
-`--only-e2e`, `--skip-e2e`, `--daily-gate`, `--dry-run` or under CI neither
-reuse nor record a pass.
+runs before a pass is reused. A `validate:affected --skip-e2e` pass records
+`no-docker`, since it ran every step that tier runs but no E2E. Runs with
+`--base`, `--e2e`, `--only-e2e`, `--daily-gate`, `--dry-run` or under CI
+neither reuse nor record a pass.
 
 `validate:affected` runs lint, its guards and typecheck first and stops on a
 failure; then unit tests run concurrently with integration tests, then E2E
@@ -142,7 +154,10 @@ because `list` ends a row only when the next output arrives.
 `bun run test:validation` runs `bun test` through `tooling/ci/bun-test.ts`,
 which turns its JUnit report into annotations and holds back the `::error`
 lines `bun test` prints itself, keeping them only for a file that did not load,
-so each failure has one annotation. Annotations reach GitHub only
+so each failure has one annotation. It also gives every tooling test and hook
+30 seconds instead of bun's 5, so run one file through it too:
+`bun tooling/ci/bun-test.ts ./tooling/tests/<path>.test.ts`; a bare `bun test`
+keeps 5 seconds. Annotations reach GitHub only
 at the start of a line: Turbo prefixes nothing under GitHub Actions, and
 `run-managed.ts` and Varlock pass lines through. Each CI step that runs tests
 uses `shell: bash tooling/ci/record-test-output.sh {0}`, which copies its
@@ -179,7 +194,7 @@ failures name their fix; follow it and commit again.
 | `css` | `.css` | refuses unformatted or invalid CSS; fix with `bun run lint:fix` |
 | `spec-registration` | `*.spec.ts` under `apps/web/tests/`, `e2e-lanes.ts`, `journey-map.ts` | `validate:e2e-lanes`, then `validate:journey-map` |
 
-Type errors are caught at pre-push, whose `validate:no-docker` runs `typecheck`, so commits stay
+Type errors are caught at pre-push, whose `validate:no-docker` runs `typecheck` (a [ticket branch](#ticket-pr-into-its-spec-branch) may leave it to CI), so commits stay
 fast.
 
 HTML is not formatted: Biome's HTML formatter is off in `biome.json`.
@@ -307,10 +322,31 @@ live in the owning project's `tests/` directory at the path that mirrors
 in the same folder. `bun run lint` and every `validate:affected` run the
 guard (`bun run validate:test-placement`) and fail otherwise.
 
+### Tests mirror src
+
+The same guard checks where each `*.test.*` file under a project's `tests/`
+sits (Playwright `*.spec.ts` and `*.contract-spec.ts` files are not checked):
+
+- A test named after a source file (`<name>.<kind>.test.ts` or
+  `<name>.test.ts` for `<name>.ts`/`.tsx` under the same project's `src/`)
+  sits at that file's mirrored path: `src/a/b/x.ts` is tested by
+  `tests/a/b/x.unit.test.ts`.
+- Any other test is a suite and sits in a suites folder, the top folder under
+  `tests/`: `behavior`, `contract`, `e2e`, `http`, `integration`, `seeds`
+  (they test `apps/server/seeds/`, outside `src`) or `tenancy`. A test in a
+  suites folder is a suite whatever its name.
+- Tests misplaced when the rule turned on are listed in
+  `tooling/validation/test-mirror-baseline.json`, cleaned on touch as in
+  [ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md): a listed test
+  passes only while the branch leaves it untouched. Touching or renaming it
+  fails until it is moved to its mirrored path or a suites folder and its entry
+  removed. An entry for a placed or deleted test fails, and an entry added
+  since the merge base fails.
+
 ## Named parameters
 
 `bun run validate:named-parameters` (`tooling/validation/named-parameters-guard.ts`)
-enforces constitution VII on `apps/*/src` and `packages/*/src`, skipping
+enforces constitution VII on `apps/*/src`, `packages/*/src` and `libs/*/src`, skipping
 generated files and `tests/`. It fails on a function, method, constructor,
 interface method signature or function type with more than one parameter, and
 on an inline object type in a parameter, variable, return or `as` position.
@@ -323,16 +359,16 @@ declaration. Details: [ADR-0010](../adr/0010-mechanical-rules-enforced-by-toolin
 
 `bun run validate:server-types` (`tooling/validation/server-types-guard.ts`)
 fails on every `interface` and `type` declared in a server implementation file,
-printing them grouped by folder with a total. It checks `apps/server/src/`
-`application/`, `infrastructure/`, `api/`, `domain/services/` and `main/`, and
+printing them grouped by folder with a total. It checks
+`main/` and, in each Module and in `shared/`, `application/`,
+`infrastructure/`, `api/` and `domain/services/` (all under `apps/server/src/`), and
 skips `.types.ts` siblings, `.d.ts` files and `api/dtos/`. Domain contracts,
 entities and errors sit outside those folders. `bun run lint` and every
 `validate:affected` run it, with no baseline and no suppression comment
 ([ADR-0010](../adr/0010-mechanical-rules-enforced-by-tooling.md)). Move a
 reported type to its home:
 [Contracts and composition](backend.md#contracts-and-composition). The guard
-checks only where types are declared, and that `domain/services/` files sit in
-a concept folder; the rest of that section is review's job.
+checks only where types are declared; the rest of that section is review's job.
 
 ## Web types
 
@@ -344,7 +380,9 @@ skipping `.types.ts`, `.d.ts`, `routeTree.gen.ts` and
 branch leaves it untouched; once the branch changes it, move its types to a
 sibling `.types.ts` and delete its entry. Never add or raise an entry: the
 guard compares the baseline with the merge base
-([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md)).
+([ADR-0017](../adr/0017-web-type-placement-is-a-shrinking-baseline.md)). Moving a file,
+or changing only its import paths, is a touch too: the Modules exception of
+ADR-0017 ended with [#1542](https://github.com/tiagoluizpoli/church/issues/1542).
 
 ## English identifiers
 
@@ -352,8 +390,8 @@ Only translation values (`packages/i18n/messages/pt-BR.json`) may be
 Portuguese. `bun run validate:english-identifiers`
 (`tooling/validation/english-identifiers-guard.ts`) splits file names, declared
 names (types, interfaces, functions, classes, enums, variables), literal JSX
-`id`s and CSS class selectors under `apps/web/src`, `apps/server/src` and
-`packages/*/src`, plus the `en.json` message keys, into words and fails any word
+`id`s and CSS class selectors under `apps/web/src`, `apps/server/src`,
+`packages/*/src` and `libs/*/src`, plus the `en.json` message keys, into words and fails any word
 from the Portuguese vocabulary: words of the pt-BR values that no en value uses,
 minus `tooling/validation/english-identifiers-allowlist.json` (English words
 such as `base` or `media`, each with its reason). Strings and comments are data
@@ -370,7 +408,8 @@ never in the baseline.
 the backend's ordering rule ([List queries](backend.md#list-queries)): every
 list ends in a total `ORDER BY`. It checks each Drizzle `.select()`,
 `.selectDistinct()` or `.selectDistinctOn()` chain, and each
-`union`/`intersect`/`except` call, in `apps/server/src/infrastructure/`, and
+`union`/`intersect`/`except` call, in each Module's and `shared/`'s `infrastructure/`
+(`apps/server/src/`), and
 fails on one that:
 
 - can return several rows and has no `.orderBy()`; or
@@ -412,6 +451,211 @@ so a builder returned to the caller needs the comment or its callers'
 `.orderBy()`. Whether the keys before the id are the right sort, and filtering
 in SQL, stay with review.
 
+## Client-side sort guard
+
+The same `bun run validate:list-order` keeps ordering with the backend: a
+`.sort()` or `.toSorted()` call in `apps/web/src/` or
+a server `application/` folder fails unless it carries the
+`// list-order: <reason>` opt-out, placed as for a select chain (on the sort's
+chain or what only passes its value on). Order the list in the server's query
+instead; the opt-out is for the rare sort the API cannot own.
+
+Today's sites sit in `tooling/validation/list-order-sort-baseline.json`, a
+count per file plus a `mode` ([#1647](https://github.com/tiagoluizpoli/church/issues/1647)).
+A sort in an unlisted file fails, a file above its count fails, an entry whose
+file now has fewer sorts (or none) fails until the count is lowered or the
+entry removed, and a count added or raised since the merge base fails: the
+baseline only shrinks. The mode is `clean-on-touch`: a branch that touches a
+listed file must remove its sorts and its entry, as the web-types and
+english-identifiers baselines do (ADR-0017). Moving the file, or changing only
+its import paths, is a touch.
+
+The mode was `shrink-only` while the Modules reorganisation ran, and
+[#1542](https://github.com/tiagoluizpoli/church/issues/1542) flipped it. Never flip
+it back: every branch cut from a shrink-only base would also get back ADR-0017's
+"only moved is not a touch" exception, in four guards.
+
+## Access-reads guard
+
+`bun run validate:access-reads` (`tooling/validation/access-reads-guard.ts`)
+keeps one place that knows who is a Church admin and who leads a Ministry: the
+conditions in
+`apps/server/src/modules/core/infrastructure/repositories/access-conditions.ts`.
+It checks `apps/server/src/`, `apps/server/seeds/` and every `packages/*/src/`
+except the table definitions in `packages/db/src/schema/`. Of the packages only
+`db` and `auth` can import `@church/db` (the boundary guard stops the rest). It
+refuses:
+
+- the grant table, `access_grant`, in any file but the conditions and the grant
+  repository (`packages/db/src/access-grants.ts`), which is the one place that
+  writes it for the app, the scripts and the seeds. Under any name, through any
+  import, or in raw SQL. One exception: Account deletion's marks
+  (`supporting-modules-person-data.ts`) may name it as the plain string
+  `'access_grant'`, the table they answer for, and nothing more.
+- a read of `member.betterAuthRole`. It is Better Auth's own column, always
+  `member`, and says nothing about access. Refused are the column under another
+  name, the whole row, a relation that returns it (`with: { members: … }`), or
+  raw SQL. Writing is not a read: the keys of `.values()` and `.set()` pass.
+- `isMinistryLeaderForInformationOnly` outside the five functions the guard
+  names. If one of them stops asking it, the guard fails until it is taken off
+  the list. It ignores archiving, so it may only tell people something, never
+  decide.
+- a condition inside a select with `.for(…)`. A subquery there can answer from
+  before the wait for the lock: lock first, then ask in a new statement. A
+  select kept in a constant and locked in a second statement counts too.
+
+It reads one file at a time, by name, so review still watches for what it cannot
+see:
+
+- a table or condition that another file exports again under a new name, or that
+  arrives through `import()`, a parameter or an object's field;
+- a `with` object built outside the query and passed by name;
+- a condition that reaches a locking select through a helper's return value, and
+  a locking select built with `let` or over three or more statements;
+- what Better Auth reads by itself: `packages/auth` hands it the tables whole.
+- the name `access_grant` put together from parts, or the table found by walking
+  the schema object;
+- raw SQL that reaches `member` through a comma (`from organization o, member m`),
+  a row's `betterAuthRole` handed over by another function, and Better Auth's
+  `auth.api.getActiveMemberRole`. These matter little: that column always says
+  `member`.
+
+**Giving access is a function call, and the guard doesn't check who makes it.**
+`grantChurchAdmin` and `revokeChurchAdmin` (`packages/db/src/access-grants.ts`),
+and `addChurchMember` (`packages/db/src/tenancy.ts`), make and unmake a Church
+admin from any file, `grantChurchRole` and `revokeChurchRole` (the first file)
+give and take away any other Church-wide role, such as Finance,
+`transferChurchOwner` (the first file) moves the Owner role,
+and `grantMinistryLeader` and `revokeMinistryLeader` (the
+first file too) a Ministry leader. They ask nobody's permission, and the guard
+can't see whether a caller locked the person's Ministry Membership first, which
+every write of a leader grant needs. So review looks at every new caller.
+Today's are:
+
+| Function | Callers |
+| --- | --- |
+| `grantChurchAdmin` | the redemption repository (an accepted admin offer), the Church access repository (after the gatekeeper's check under the Church lock), `addChurchMember`, the seed builders |
+| `revokeChurchAdmin` | the Church access repository, `addChurchMember` |
+| `grantChurchRole`, `revokeChurchRole` | the Church access repository (after the gatekeeper's check under the Church lock) |
+| `transferChurchOwner` | the Ownership Transfer repository, completing a due transfer under the Church lock; nothing else may ever call it |
+| `addChurchMember` | `init-system`, the seed builders and recipes |
+| `grantMinistryLeader` | `ministry-grant.ts` (a new membership, or a level change, under the lock), the redemption repository (an accepted leader offer, under the lock), `init-system`, the seed builders |
+| `revokeMinistryLeader` | `ministry-grant.ts`, the Ministry Membership repository (an ended membership, an undone add), the Volunteer Transfer repository; all under the lock |
+
+A condition takes ids or typed columns and returns a complete `exists`
+subquery. Never write one as a raw fragment: in a select from one table, drizzle
+drops the table names of columns in the select list, and `user_id = user_id`
+makes everyone an admin. `bun run lint` and every `validate:affected` run the
+guard, with no baseline and no suppression comment.
+
+## Module-writes guard
+
+`bun run validate:module-writes` (`tooling/validation/module-writes-guard.ts`)
+keeps ADR-0029's rule that a Bill is issued before any change to a Church's
+Modules. Core asks Billing (`IModuleSwitchBilling.beforeModulesChange`), mints
+a clearance only when Billing answers ready, and the Module repository's saves
+refuse a call without one, for the same Church and the same transaction. The
+guard checks `apps/server/src/` and every `packages/*/src/` except the table
+definitions, and refuses:
+
+- an insert, update or delete of `church_module` outside
+  `DrizzleChurchModuleRepository.saveOn` and `.write`: under any name, an
+  alias, or in raw SQL. Reads pass.
+- a change of `church.timezone`: an `.update(church).set({ timezone })`, an
+  upsert's `set`, or raw SQL. Creating a Church with its time zone passes. No
+  feature changes it today; one that does needs its own issue-first question,
+  because a month's first instant moves with it.
+- a patch of `church` it cannot read (a variable, a spread or a computed key):
+  name each column in an object literal.
+- `clearModulesChange` used anywhere but
+  `DbChurchModuleManager.clearBeforeChange`, or imported under another name.
+
+If a named method is renamed, the guard fails until its list is updated. Seeds
+and tests write Module history directly and are not checked. Like the
+access-reads guard it reads one file at a time, so a table re-exported under a
+new name, or a clearance handed on from the manager, stays with review.
+
+## Boundary guard
+
+`bun run validate:boundaries` (`tooling/validation/boundary-guard.ts`) holds
+the Module dependency rules of ADR-0022 by path: a file's folder alone decides
+what it may import (ADR-0024). `bun run lint` and every `validate:affected` run
+it. There is no baseline and no suppression comment.
+
+The guard checks every source file under the `src/` of `apps/server`,
+`apps/web`, `packages/*` and `libs/*`. Each must sit in a folder of this table,
+or it fails. `<layer>` is `api`, `application`, `domain` or `infrastructure`.
+
+| Kind | Folders | May import |
+| --- | --- | --- |
+| `composition-root` | server `main/` and `scripts/`; web `routes/`, `main.tsx`, `routeTree.gen.ts` and `components/app-shell*` | anything |
+| `database` | `packages/db/src/`: its top-level files, `schemas/`, `scripts/` and `schema/index.ts` | anything |
+| `paid` | server `modules/<module>/<layer>/` for every Module in `PAID_MODULES`, and its tables in `packages/db/src/schema/<module>/` | Core, server shared, libraries, reusable, building blocks, database |
+| `separate-core` | the same two places for every Module in `SEPARATE_CORE_MODULES`: Billing, which is part of Core, never paid, and owns the Finance role | Core, server shared, libraries, reusable, building blocks, database |
+| `core` | server `modules/core/<layer>/`, `packages/auth/`, and the tables in `schema/core/`, `schema/notifications/`, `schema/email/`, `schema/permissions/` and `schema/timed-work/` | server shared, libraries, reusable, building blocks, database |
+| `server-shared` | server `shared/<layer>/` | server shared, libraries, reusable, building blocks, database |
+| `library` | `packages/` `app-config`, `domain-rules`, `env` and `i18n` | libraries, reusable, building blocks |
+| `reusable` | `libs/*` (ADR-0028) | reusable, building blocks and npm packages; never `@church/*` |
+| `building-blocks` | `libs/building-blocks/` | nothing: only relative files and `node:` built-ins, no npm or workspace package |
+| `web-feature` | web `features/core/<area>/` for every area in `CORE_WEB_AREAS`, and `features/<module>/` for every Module in `PAID_MODULES` or `SEPARATE_CORE_MODULES` | shared web code, libraries, reusable, building blocks |
+| `web-shared` | web `components/`, `hooks/`, `infrastructure/`, `lib/`, `shared/`, `utils/` and three start-up files | shared web code, libraries, reusable, building blocks |
+
+Files of one Module, or of one web area, always import each other. So a paid
+Module never imports another, Core never imports a paid Module, and no Module or
+library imports the wiring. Billing may import Core, but neither Core nor a paid
+Module imports Billing, and Billing imports no paid Module. On the web, no feature or Core area imports another,
+not even paid → Core, and shared web code imports no feature: they are put
+together only in routes and the app shell.
+
+A new Module is one line in `PAID_MODULES`, or in `SEPARATE_CORE_MODULES` if it
+is part of Core, which the rules for `modules/`, `features/` and
+`packages/db/src/schema/` all read; a new Core web area is one in
+`CORE_WEB_AREAS`. A folder in none of the lists fails, so a misspelled one is
+caught. A new package under `packages/`, or a new top folder, needs a rule in
+`folderRules`. Add each on purpose. A file that fails is otherwise filed wrong,
+so move it; don't widen a rule.
+
+**Reusable packages** (`reusable`, ADR-0028) are the `libs/` packages,
+scoped `@lunalabs/*`: code another project could copy unchanged. Anything may
+import one; one imports only other reusable packages, building blocks, npm
+packages and `node:` built-ins. Any `@church/*` import fails, even one of a
+package no rule covers (`@church/config`), and so does a `@church/*` name in
+any dependency list of a `libs/*/package.json`. The Supporting Modules (email,
+notifications, file storage, document rendering, permissions, timed work) are
+all `libs/` packages.
+
+A `libs/` package's scripts, configs and `.env.schema` never reach `../../`
+(`validate:workspace-scope` fails them): its scripts are plain Vitest. The
+root adds the repository wrapping: `tooling/validation/vitest-related.ts`
+runs a workspace's `test:unit:related` with the whole-suite fallback, and
+the affected gate and the root `test:integration:libs` run a libs/
+integration suite with `CHURCH_EXEC_PURPOSE=integration`, the managed runner
+and the root env values (`varlock run --path .`).
+
+**The server's shared code** (`shared/`) is generic plumbing that every Module
+uses: the unit of work and transaction context, the tracing contract and its
+OpenTelemetry implementation, the error-reporter and error-tunnel contracts,
+the `AnyDrizzleDb` type, the generic list cursor, the typed Fastify instance and
+the base controller of `api/contracts`, the HTTP refusal and request helpers of
+`api/utils`, and the error-response DTOs with `ValidationRuleError`. Like a
+library it imports no Module; it may also import the database. A file that
+imports a Module stays in that Module, even when it looks generic: the Drizzle
+`helpers` read a Core table, and the Sentry reporter and tunnel scrub with
+privacy, which stays Core with the security log.
+
+**Imports** are read with the TypeScript parser, with no bundler: `import`,
+`export … from`, `import()` and `import('…')` types, type-only ones included.
+A specifier resolves through relative paths, the importing project's
+`tsconfig.json` `paths` (`@/…`) and the `@church/*` packages' `exports`;
+anything else is external and ignored, except from a kind that imports nothing. A named import follows re-exports to
+the file that declares the name, so a barrel never hides a crossing and never
+causes one. A name imported from `@church/db` (or `@church/db/schema`) counts
+against the Module of the schema file that declares it, by its folder under
+`packages/db/src/schema/`. An import between two schema files under that
+folder is a foreign key, which keeps the data consistent. It is the one standing
+allowance. A repository or any other file importing another Module's table still
+fails.
+
 ## Presentation text
 
 `bun run validate:presentation-text` (`tooling/validation/presentation-text-guard.ts`)
@@ -446,7 +690,7 @@ a call result, identifier or property read is runtime data.
 | Copy attribute: `aria-label`, `aria-description`, `aria-roledescription`, `aria-valuetext`, `aria-placeholder`, `alt`, and copy names (below) | `placeholder="Search"`, `submitLabel="Save"` |
 | Property, variable or parameter default with a copy name | `{ label: 'Draft' }`, `const emptyText = 'None'`, `({ closeLabel = 'Close' })` |
 | Every value of a map or list variable with a copy name | `const STATUS_LABELS = { open: 'Open' }` |
-| Notification content: `title`, `body`, `actionLabel`, `kindLabel` of an object literal that has both `title` and `body` | `{ title: m.title(), body: 'Please join' }` |
+| Notification content: `title`, `body`, `summary`, `actionLabel`, `kindLabel` of an object literal that has `title` with `body` or `summary` | `{ title: m.title(), body: 'Please join' }` |
 | `name`/`header` of each column of a `columns` attribute given inline, as a same-file constant, or as a call to a same-file function returning an array literal | `<DataTable columns={COLUMNS} />` with `const COLUMNS = [{ id: 'name', name: 'Name' }]` |
 | Return of a function with a copy name | `function statusLabel() { return 'Open'; }` |
 | First argument of `toast`, `toast.success/error/info/warning/message/loading`, `alert`, `confirm`, `prompt` (`window.` too) | `toast.error('Failed')` |
@@ -467,8 +711,8 @@ its values are checked.
 fields `subject`, `greeting`, `heading`, `footer`, `html`, `text`, each
 element of `facts` and `list`, `label` inside an `action` object; the
 notification content fields above; and `message` in an object passed to
-`.send(…)`. Server `title` and `body` count only together, so OpenAPI
-`info.title` and Fastify schema `body` stay technical. Other server
+`.send(…)`. Server `title` counts only beside `body` or `summary`, so OpenAPI
+`info.title` and Fastify schema `body` and `summary` stay technical. Other server
 strings (OpenAPI descriptions, domain-error messages, Zod DTO issues) are
 English diagnostics.
 
@@ -546,11 +790,11 @@ turbo.json narrowed to @church/web: only its own task entries differ (@church/we
 
 The package must be one the plan can select (`WORKSPACES`, so not
 `@church/i18n`) and have a test layer. For one without (`@church/config`,
-`@church/env`, `@church/time`) every workspace stays selected, and the plan
+`@church/env`, `@lunalabs/time`) every workspace stays selected, and the plan
 prints:
 
 ```text
-turbo.json not narrowed: @church/time has no test layer in the plan, so every workspace is selected (@church/time#build)
+turbo.json not narrowed: @lunalabs/time has no test layer in the plan, so every workspace is selected (@lunalabs/time#build)
 ```
 
 The tooling tests run either way.
@@ -615,23 +859,33 @@ diagnostics). It skips the root `test:unit`'s `TZ=Asia/Kolkata`, so the
 completion gate is still what catches timezone-dependent failures:
 
 ```sh
-bunx turbo -F @church/server test:unit --only -- tests/api/auth/active-church-pre-validation.test.ts
+bunx turbo -F @church/server test:unit --only -- tests/modules/core/api/auth/active-church-pre-validation.test.ts
 ```
 
-`-F` takes the package name (`@church/server`, `@church/web`, `@church/core`, …); the task is
+`-F` takes the package name (`@church/server`, `@church/web`, `@lunalabs/building-blocks`, …); the task is
 `test:unit` for unit and component tests or `test:integration` for
 integration tests; the path is relative to that workspace. Integration tasks
 need this worktree's databases (`bun run worktree:bootstrap`). Story E2E keeps
 `bun run test:e2e` and the critical-journey policy of
 [ADR-0004](../adr/0004-test-strategy-and-ci-gate-policy.md).
 
-Run `bun run validate:affected` once, after the ticket's implementation and
+A ticket with a PR into a spec branch uses that PR's Develop Gate as its
+completion gate ([below](#ticket-pr-into-its-spec-branch)). For any other change,
+run `bun run validate:affected` once, after the implementation and
 focused tests are complete and before reporting it done. It is the
 completion gate, not the inner loop: it also selects dependent workspaces,
 seed contracts and critical journeys. Rerun it only after diagnosing and
 repairing a failure, or after a later relevant change invalidates the
 result. One run per ticket is normal and two after a repair; that is an
 expectation, never a cap that lets a failing gate be handed off.
+
+The order is code, then review, then the gate, then push. Review (your own,
+or the coordinator's or Kit's diff read) comes before the gate, so a change it
+asks for does not cost a second gate. Push only after the gate passes: the
+pre-push hook's `validate:no-docker` then reuses that pass and takes seconds,
+while a push before the gate runs the unit suite twice. A push whose every ref
+is a deletion skips the hook's validation, since it sends no code. A push of
+[ticket branches](#ticket-pr-into-its-spec-branch) only runs lint and typecheck.
 
 The gate takes minutes. Start it with your shell tool's supported background
 execution and wait for that tool's completion notification or documented
@@ -648,9 +902,9 @@ change is wiring, not a behaviour change. Route it through one builder in
 
 After a red gate, do not rerun it blind: iterate on the focused failing test
 (the focused-workspace command above), then run the gate once more. On a
-wrapper run (a spec with ticket branches that get no CI), workers run the
-per-ticket gate once each and the coordinator owns the single final
-`bun run validate` on the integration branch; workers do not run it.
+wrapper run, each ticket's gate is its PR's Develop Gate, and the coordinator
+owns the single final `bun run validate` on the integration branch; workers do
+not run it.
 
 Every guard that compares HEAD with a base finds it the same way, through
 `resolveBase` in `tooling/validation/base-commit.ts` (#1273):
@@ -674,9 +928,10 @@ integration branch), so the gate and the seed-impact trailer lookup see only
 the ticket's own commits:
 
 ```sh
-git config branch.<ticket-branch>.validateBase spec/<n>-<slug>
+git config branch.<ticket-branch>.validateBase origin/spec/<n>-<slug>
 ```
 
+The `origin/` is needed: a worktree has no local branch for the spec branch.
 The dry run's `Base ref:` line shows the choice.
 
 These guards fail closed when the clone lacks the base (#1233). A `--base`,
@@ -686,6 +941,48 @@ diffs, a base sharing no history with HEAD (a shallow checkout); each message
 names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
 `git fetch --unshallow origin`). None has a flag to skip a missing base; every
 CI job that runs them checks out with `fetch-depth: 0`.
+
+### Ticket PR into its spec branch
+
+A ticket's full check is the Develop Gate on its PR into its `spec/**` branch
+([ADR-0004](../adr/0004-test-strategy-and-ci-gate-policy.md)), not a local
+`validate:affected`.
+
+1. The spec branch must already contain the commit that added `spec/**` to
+   `.github/workflows/ci.yml`; merge `develop` into it first if not.
+2. Mark the ticket branch when you create it, with the spec branch its PR goes
+   into, no `origin/`:
+
+   ```sh
+   git config branch.<ticket-branch>.ticketBase spec/<n>-<slug>
+   ```
+
+3. On the machine, run only the focused tests. Then push the branch and open a
+   draft PR into its spec branch. CI diffs against `origin/<spec branch>`, so
+   the gate tests only the ticket's own commits.
+4. Merge the ticket into the spec branch only when the PR's
+   `Develop Gate (Fast + Affected)` is green on the final head. The spec PR
+   into `develop` still runs the gate as before.
+
+The deploy workflows do not run for these PRs.
+
+**What the pre-push hook does.** When every pushed ref is a ticket branch of
+the same spec branch, it runs `validate:affected --lane push` instead of
+`validate:no-docker`: lint of the changed files, and typecheck of the affected
+packages and the tooling, against `origin/<spec branch>`. With under 7,700 MB
+of memory available it skips the packages' typecheck and says so; the Develop
+Gate runs it. A pushed ref counts as a ticket branch only when all of these
+hold for the name it has on origin:
+
+- it is named `spec/<n>-t<m>-<slug>`, or `<type>/<ticket>-<slug>` outside
+  `spec/`;
+- its `ticketBase` setting starts with `spec/`;
+- `origin/<that spec branch>` is fetched here and its `ci.yml` runs on
+  `spec/**` PRs.
+
+Any other ref in the push, a missing setting or an error runs the full
+`validate:no-docker`. The hook does not check that the PR exists, because the
+first push comes before it: the merge rule in step 4 covers that.
 
 ## Validate slot
 
@@ -702,7 +999,8 @@ skips it. A second gate prints, and repeats every 30 seconds:
 That line means the gate is queued, not hung: it starts when the holder
 finishes. A holder whose process died is taken over (`Taking over the validate
 slot from dead holder …`) with no manual cleanup; the slot is released when
-the gate passes, fails, or gets SIGINT/SIGTERM. After 30 minutes
+the gate passes, fails, or gets SIGINT/SIGTERM. After 30 minutes in all,
+comparison harness wait included,
 (`CHURCH_VALIDATE_LOCK_TIMEOUT_MS` overrides) the run exits 75 naming the
 holder: nothing was validated, so run the gate again to keep waiting; it is
 not a check failure to repair.
@@ -745,8 +1043,9 @@ Object storage is the Compose `storage` service (RustFS, S3 API on port
 and at the worktree's own `church-<worktree>` bucket, which `db:bootstrap`
 creates with anonymous read on `public/*` only; worktree removal and
 `db:prune -- --apply` delete it. The adapter contract suite
-(`apps/server/tests/integration/storage/`) runs against it; HTTP tests inject
-the in-memory fake (`tests/test-support/in-memory-object-storage.ts`).
+(`libs/file-storage/tests/s3-object-storage.integration.test.ts`, the
+package's `test:integration`) runs against it; server HTTP tests inject the
+in-memory fake (`apps/server/tests/test-support/in-memory-object-storage.ts`).
 
 - **Approval**: Worktrunk asks once to approve the project hook and again
   whenever its command changes; `--yes` approves non-interactively. Declining
@@ -774,8 +1073,9 @@ the in-memory fake (`tests/test-support/in-memory-object-storage.ts`).
   (`tooling/i18n/compile.ts`); if the retry fails too, rerun the bootstrap.
 - **Primary checkout**: run `bun run worktree:bootstrap` once, explicitly.
   `env:local` refuses to run while a package value file exists
-  (`apps/{server,web}/.env[.local]`, `packages/{db,auth}/.env[.local]`):
-  Varlock would prefer it over the root `.env.local`. Move any
+  (`apps/{server,web}/.env[.local]`, `packages/{db,auth}/.env[.local]`,
+  any `libs/*/.env*` but `.env.schema`): Varlock would prefer it over the
+  values the root gives. Move any
   machine-shared value it holds into `church-shared.env` (above), then
   delete it. The generated URL set and secret then override the legacy root
   `.env` (`church-develop.<CHURCH_DEV_DOMAIN>` URLs, or
@@ -1187,6 +1487,26 @@ their only state; [`wrapper:cleanup`](#cleanup) also reaches the machines in
 the hosts file over ssh, and [`wrapper:unattended`](#unattended-permissions)
 edits only your Claude settings.
 
+### Models and session size
+
+Pick the model by the kind of task:
+
+| Task | Model |
+| --- | --- |
+| Coordinating a spec's workers | Sonnet (`claude-sonnet-5-6`); fresh session every 3 tickets or at 200k context |
+| Simple tickets, pushes, fixes of failed checks | Sonnet (a trial); medium tickets only within the trial of three; Opus after two failed rounds |
+| Money, permissions, migrations, deleting data, medium and hard tickets, planning with the owner, review of every ticket | Opus |
+| Final review of a whole spec | Codex (`gpt-6.3-astra`), only on a machine where it is signed in |
+| Finding and reading code ("where is X, what does Y do") | Sonnet `Explore` subagent; only its answer enters your context |
+| Re-checks, gate runs, CI watching, screenshots, clean-up | Sonnet, or a plain script with no model |
+| Plain extraction (logs, transcripts) | Haiku |
+| Waiting | One background command that ends when the result is there, not repeated looks |
+
+Keep coordinators small. Start a new coordinator session per spec phase or
+after 3 tickets, resuming from the run folder. Send a fix to a new worker with
+a short brief, not into an old session over 300k tokens. The project
+`.claude/settings.json` compacts every session at 300k tokens.
+
 ### Frontier
 
 `bun run wrapper:frontier <wrapper>` (`tooling/wrapper/frontier.ts`) prints
@@ -1347,7 +1667,8 @@ On the new machine:
    `~/.bash_profile` when that exists). Then run `mise trust && mise install`
    in the clone.
 4. `gh auth login`.
-5. In the clone: `wt config state default-branch set develop`.
+5. In the clone: `wt config state default-branch set develop`, so new worktrees
+   branch from it, as the pre-switch hook in `.config/wt.toml` expects.
 6. Install Docker and let that user reach it, or put the machine in
    [shared mode](#shared-services) and set `"services": "shared"`.
 7. If Orca places workers there, point the Orca project at the same clone
@@ -1453,7 +1774,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | IV. Only Varlock loads values: no `--env-file`, no `dotenv`, no package value files | Constitution, tooling, ADR-0005 | Mechanical | Validation guard | Enforced: `tooling/tests/env/legacy-env-loading.test.ts` (`test:validation`), and `env:local` refuses package value files |
 | IV. Never commit secrets | Constitution | Judgement | — | Review: a secret is not a fixed pattern |
 | V. Biome lints and formats; it passes before every commit | Constitution | Mechanical | Biome rule | Enforced: Lefthook `pre-commit` runs Biome on staged files (CSS read-only); `lint` in CI |
-| TypeScript type-checks before it is pushed | Tooling | Mechanical | tsc setting | Enforced: Lefthook `pre-push` `validate:no-docker` (typecheck) |
+| TypeScript type-checks before it is pushed | Tooling | Mechanical | tsc setting | Enforced: Lefthook `pre-push` `validate:no-docker` (typecheck); on a ticket branch short of memory, its PR's Develop Gate |
 | The tooling scripts are typechecked under the shared base config | Tooling | Mechanical | tsc setting | Enforced: `typecheck:tooling` in `bun run typecheck` and the affected gates (`tooling/tests/validation/affected-steps.test.ts`, `commit-time-tooling.test.ts`) |
 | V. Conventional commits | Constitution | Mechanical | Validation guard | Enforced: commitlint in Lefthook `commit-msg` |
 | `commit-msg` fails at once without `node_modules`; it never waits on an install prompt | Tooling | Mechanical | Validation guard | Enforced: `tooling/tests/validation/commit-time-tooling.test.ts` (`test:validation`) |
@@ -1469,16 +1790,22 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | VII. Named object parameters: at most one parameter, named `interface`/`type` shapes, no inline object types | Constitution, backend, ADR-0010 | Mechanical | Validation guard | Enforced: `bun run validate:named-parameters`, part of `lint` ([#539](https://github.com/tiagoluizpoli/church/issues/539), turned on by [#547](https://github.com/tiagoluizpoli/church/issues/547)) |
 | Business logic is separated from framework code | Constitution, backend | Judgement | — | Review: what counts as business logic is a judgement; the import shape is the row below |
 | Server layers import inward only (`api`/`application`/`infrastructure` → `domain`) | Backend | Mechanical | Biome rule | Enforced: `noRestrictedImports` overrides in `biome.json` |
-| Server implementation files declare no `interface`/`type`; each lives in its contract | Backend | Mechanical | Validation guard | Report-only: `bun run validate:server-types` ([#1180](https://github.com/tiagoluizpoli/church/issues/1180)); fails in `lint` after [#1191](https://github.com/tiagoluizpoli/church/issues/1191) |
+| Server implementation files declare no `interface`/`type`; each lives in its contract | Backend | Mechanical | Validation guard | Enforced: `bun run validate:server-types`, part of `lint` ([#1180](https://github.com/tiagoluizpoli/church/issues/1180), turned on by [#1191](https://github.com/tiagoluizpoli/church/issues/1191)) |
 | Every list query ends in a total `ORDER BY`; a read whose order is unused says why | Backend | Mechanical | Validation guard | Enforced: `bun run validate:list-order`, part of `lint` and `validate:affected` ([#1231](https://github.com/tiagoluizpoli/church/issues/1231)), including that the last key is an `id` column ([#1271](https://github.com/tiagoluizpoli/church/issues/1271)); whether a `// list-order:` reason holds, such as the unique key it names, stays with review |
 | Each new migration declares `-- rollback-compatible: <why>` or `-- rollback-incompatible: <why>` | Backend | Mechanical | Validation guard | Enforced: `bun run validate:migration-rollback`, part of `lint` and `validate:affected` ([#1532](https://github.com/tiagoluizpoli/church/issues/1532)), for migrations after 0093; whether a compatibility claim holds stays with review |
+| The schema generates no migration beyond the committed ones | Backend, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:no-migration`, part of `lint` and `validate:affected` ([#1643](https://github.com/tiagoluizpoli/church/issues/1643)) |
+| Modules depend one way: paid ↛ paid, paid → Core → Supporting; only the composition root sees every Module | ADR-0022, ADR-0024 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries`, part of `lint` and `validate:affected` ([#1644](https://github.com/tiagoluizpoli/church/issues/1644)), by folder since [#1706](https://github.com/tiagoluizpoli/church/issues/1706), with no baseline |
+| Who is Church admin and who leads a Ministry is asked only through the shared conditions | Spec [#1543](https://github.com/tiagoluizpoli/church/issues/1543) | Mechanical | Validation guard | Enforced: `bun run validate:access-reads`, part of `lint` and `validate:affected` ([#1713](https://github.com/tiagoluizpoli/church/issues/1713)) |
+| A Bill is issued before any change to a Church's Modules | ADR-0029, spec [#1551](https://github.com/tiagoluizpoli/church/issues/1551) | Mechanical | Validation guard and a proof value | Enforced: `bun run validate:module-writes`, part of `lint` and `validate:affected` ([#1787](https://github.com/tiagoluizpoli/church/issues/1787)), and the repository's clearance check at run time; a new path that changes Modules without calling the manager stays with review |
+| Supporting Modules import no app or church code | ADR-0022 | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `reusable` kind: every Supporting Module is a `libs/` package) |
+| `@lunalabs/building-blocks` imports nothing; libraries import no Module | Constitution, spec [#1536](https://github.com/tiagoluizpoli/church/issues/1536) | Mechanical | Validation guard | Enforced: `bun run validate:boundaries` (the `building-blocks` and `library` kinds) |
 | List filters, search and counts are applied in SQL, not in memory | Backend | Judgement | — | Review: an in-memory filter has many shapes |
 | Server classes are built in `main/di/` and injected, never `new`-ed inside another class | Backend | Mechanical | Validation guard | Follow-up [#1129](https://github.com/tiagoluizpoli/church/issues/1129) |
 | Web interfaces get their own file when large or several | Frontend | Judgement | — | Review: "large" and whether a split makes sense are judgements |
 | Shared packages hold only generic code; application code lives in `apps/server` | Constitution, backend | Judgement | — | Review: "application-specific" is a judgement about meaning |
 | Only `apps/server` imports `@church/server`; clients use the orval functions | Constitution | Mechanical | Biome rule | Enforced: root `noRestrictedImports` options in `biome.json` (also still bans the pre-scope bare `server` specifier), locked by `tooling/tests/biome/server-import-ban.test.ts`; `apps/fumadocs` is not covered because Biome does not lint it. Relative imports: `packages/*` must name `apps/server`; the `apps/web`/`apps/desktop` override bans `../../server` and deeper. shortcut: a glob cannot see file depth, so a client root file (e.g. `vite.config.ts`) importing `../server` slips through and a future `server` folder two or more levels up inside a client would be flagged; move to a resolver-aware check if either happens |
 | `@church/app-config` is plain data with a Zod schema, no logic beyond `withAllParkedOn` | Constitution | Judgement | — | Review: the package is one file; "no logic" is easier to read than to pattern-match |
-| Every workspace name is scoped `@church/` | Constitution | Mechanical | Validation guard | Enforced: `bun run validate:workspace-scope` (every `apps/*` and `packages/*` `package.json`), part of `lint` |
+| Every workspace name is scoped `@church/`, a reusable `libs/*` package `@lunalabs/` | Constitution, spec [#1537](https://github.com/tiagoluizpoli/church/issues/1537) | Mechanical | Validation guard | Enforced: `bun run validate:workspace-scope` (every `apps/*`, `packages/*` and `libs/*` `package.json`), part of `lint` |
 | Documentation first: significant changes are planned in `planning/` | Constitution | Judgement | — | Review: "significant" is a judgement |
 | A constitution amendment bumps its version | Constitution | Mechanical | Validation guard | Enforced: `bun run validate:constitution-version`, part of `lint` and `validate:affected` |
 | A constitution amendment updates its dependent templates | Constitution | Judgement | — | Review: which templates depend on a change is a judgement |
@@ -1493,7 +1820,7 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | Annotations start their line through the gate's `[stage]` prefix and Playwright's `list` reporter | Spec #1161 | Mechanical | Validation guard | Enforced: `tooling/tests/validation/run-lanes.test.ts`, `apps/web/tests/fixtures/e2e-reporters.unit.test.ts` |
 | Destructive database commands refuse any target but their own | Tooling, ADR-0005 | Mechanical | Validation guard | Enforced: runtime preflight of the database resolver |
 | No generic `db:reset` script | ADR-0005 | Mechanical | Validation guard | Enforced: `tooling/tests/env/legacy-env-loading.test.ts` (`test:validation`) |
-| The API client and `auto-generated-api.yaml` are generated, never hand-edited | Tooling | Mechanical | Validation guard | Enforced: `bun run validate:api-generated`, run by the `develop-fast` and `fast-gate` CI jobs |
+| The API client and `auto-generated-api.yaml` are generated, never hand-edited | Tooling | Mechanical | Validation guard | Enforced: `bun run validate:api-generated`, run by the `develop-checks` and `fast-gate` CI jobs |
 | Fix lint, format and type errors; suppressions need user permission | Tooling | Judgement | — | Review: whether permission was given is not in the code; VII and date-time suppressions have their own guards |
 | Finish the phase, run focused tests and affected validation before review | Tooling | Judgement | — | Review: a working process |
 | Server classes get config as the constructor's `config` field; only `main/di/`, scripts and seeds import `@church/app-config`; domain functions never read config | Backend | Mechanical | Grit plugin | Enforced: `tooling/biome/no-app-config-import.grit` bans `@church/app-config` value imports and re-exports in server `src` outside `main/di/` and `scripts/`; "domain functions never read config" is enforced only through that import ban |
@@ -1504,6 +1831,9 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | UI is built from shadcn components where one exists | Frontend | Judgement | — | Review: whether a component fits is a design call |
 | The web reads `appConfig` by direct import | Frontend | Judgement | — | Review: states the allowed path; there is no fixed pattern to forbid |
 | Parked UI is gated at the mount point, not with CSS | Frontend | Judgement | — | Review: hiding by CSS has many shapes |
+| Only `@lunalabs/permissions` imports CASL (`@casl/*`), types included | Spec [#1543](https://github.com/tiagoluizpoli/church/issues/1543) | Mechanical | Grit plugin | Enforced: `tooling/biome/no-casl-import.grit`, with its fixture test. Not `noRestrictedImports`: the per-folder overrides in `biome.json` replace those options |
+| Only `permission-filter.ts` in Core's repositories imports `@ucast/*`, types included | Spec [#1543](https://github.com/tiagoluizpoli/church/issues/1543) | Mechanical | Grit plugin | Enforced: `tooling/biome/no-ucast-import.grit`, with its fixture test. The same kind of rule as CASL's, for the same reason |
+| The web makes ids with `randomId()`, never `crypto.randomUUID` (undefined outside a secure context) | Frontend | Mechanical | Grit plugin | Enforced: `tooling/biome/no-random-uuid.grit` in `apps/web/src` outside `shared/utils/id.ts`, with its fixture test |
 | Component tests flip parked switches with `withAllParkedOn` | Frontend | Judgement | — | Review: a mock of `@church/app-config` may stub other values for other reasons |
 | Component tests wait on UI state, not on a frame landing in time | Frontend | Judgement | — | Review: slow frames (`apps/web/tests/setup/slow-frames.ts`) make most such races fail, but not every delay-dependent one |
 | Read `CONTEXT.md` and the relevant ADRs; use the glossary's terms; flag ADR conflicts | Domain | Judgement | — | Review: vocabulary and conflicts need meaning |
@@ -1511,11 +1841,11 @@ a rule is added; a new mechanical rule lands with its check or an issue.
 | Guidance routes compose by scenario | Routing conformance | Judgement | — | Review: session behaviour, not repository content |
 | Events are church-owned; per-ministry state lives on `MinistryParticipation` | ADR-0001 | Judgement | — | Review: domain model; the schema and types carry it |
 | A `Shift` lies within its `TimeSlot`; requirements, assignments and availability attach to a `Shift` | ADR-0002 | Judgement | — | Review: domain invariant, held by domain code and its tests |
-| Only `@church/time` imports `date-fns`/`date-fns-tz` | ADR-0003 | Mechanical | Biome rule | Enforced: `noRestrictedImports` in `biome.json` |
+| Only `@lunalabs/time` imports `date-fns`/`date-fns-tz` | ADR-0003 | Mechanical | Biome rule | Enforced: `noRestrictedImports` in `biome.json` |
 | No bare `new Date`, wall-clock accessors, `.toISOString()`, `toLocale*` or `Intl.DateTimeFormat` outside the seam | ADR-0003 | Mechanical | Grit plugin | Enforced: `tooling/biome/date-time-seam.grit`, with its fixture test |
 | No `biome-ignore` of the seam rules; no `p`/`P` format tokens outside the seam | ADR-0003 | Mechanical | Validation guard | Enforced: `bun run validate:date-time-seam`, part of `lint` and `validate:affected` |
 | CI runs under a non-UTC, non-Brazil `TZ` | ADR-0003 | Mechanical | Validation guard | Enforced: `TZ: Asia/Kolkata` in `.github/workflows/ci.yml` |
-| The seam's format functions take no format string or options bag; `locale` only on word outputs | ADR-0003 | Mechanical | tsc setting | Enforced: the `@church/time` signatures, `bun run typecheck` |
+| The seam's format functions take no format string or options bag; `locale` only on word outputs | ADR-0003 | Mechanical | tsc setting | Enforced: the `@lunalabs/time` signatures, `bun run typecheck` |
 | `useTimezone()` is the only source of the church timezone on the web | ADR-0003 | Judgement | — | Review: a timezone value can arrive in many shapes |
 | `components/ui/calendar.tsx` is never hand-edited | ADR-0003 | Judgement | — | Review: a re-run of `shadcn add` changes it legitimately, and a tool cannot tell that from a hand edit |
 | Playwright discovers only `*.spec.ts`; Vitest owns `*.test.ts(x)` | ADR-0004 | Mechanical | Validation guard | Enforced: `apps/web/tests/e2e-discovery-boundary.unit.test.ts` |

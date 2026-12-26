@@ -4,6 +4,7 @@ import type {
   AssignmentChipProps,
   AssignmentSyncState,
 } from './assignment-chip.types';
+import { DeletedAccountName } from '@/components/deleted-account-name';
 import { Badge } from '@/components/ui/badge';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import { cn } from '@/lib/utils';
@@ -54,11 +55,19 @@ export function AssignmentChip({
         {syncState !== 'saved' ? (
           <span className="sr-only">{syncStateLabels()[syncState]} — </span>
         ) : null}
-        {volunteerName}
-        <AssigneeRoleBadge
-          membership={volunteerMembership}
-          fullNameOnExpand={volunteerName}
-        />
+        {volunteerName === null ? (
+          <DeletedAccountName />
+        ) : (
+          <>
+            <span className="truncate" title={volunteerName}>
+              {volunteerName}
+            </span>
+            <AssigneeRoleBadge
+              membership={volunteerMembership}
+              fullNameOnExpand={volunteerName}
+            />
+          </>
+        )}
       </span>
 
       <span className="flex items-center gap-1">

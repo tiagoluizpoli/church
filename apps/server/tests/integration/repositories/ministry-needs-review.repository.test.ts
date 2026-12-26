@@ -1,9 +1,11 @@
 import { ministry, usualSetup } from '@church/db';
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import type { ChurchId, MinistryId } from '@/domain/branded-ids';
-import { usualSetupNeedsReview } from '@/domain/services/scheduling/usual-setup-planner';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { usualSetupNeedsReview } from '@/modules/scheduling/domain/services/scheduling/usual-setup-planner';
+import { SchedulingMinistryReview } from '@/modules/scheduling/infrastructure/repositories/ministry-needs-review.sql';
 import { buildChurch } from '@/seeds/builders/church';
 import { buildEventTemplate } from '@/seeds/builders/planning';
 import {
@@ -49,7 +51,10 @@ const SPAN_PAIRS = SINGLE_SPANS.flatMap((first, index) =>
 );
 const SPLITS = [...SINGLE_SPANS, ...SPAN_PAIRS];
 
-const repository = new DrizzleMinistryRepository({ db });
+const repository = new DrizzleMinistryRepository({
+  db,
+  reviewAnswers: [new SchedulingMinistryReview({ db })],
+});
 
 beforeEach(async () => {
   await resetSchedulingPhase3Db();
@@ -92,7 +97,6 @@ async function seedCases() {
       churchId: CHURCH,
       ministryId,
       sourceTemplateTimeBlockId: blockId,
-      serves: true,
       shiftSplit,
       headcounts: [],
     })),
@@ -119,6 +123,7 @@ describe('DrizzleMinistryRepository.listNeedingReviewIds', () => {
     expect(expected.length).toBeLessThan(seeded.length);
 
     const ids = await repository.listNeedingReviewIds({
+      modulesOn: ['scheduling'],
       churchId: CHURCH,
       ministryIds: seeded.map(({ ministryId }) => ministryId),
     });
@@ -143,18 +148,21 @@ describe('DrizzleMinistryRepository.listNeedingReviewIds', () => {
 
     expect(
       await repository.listNeedingReviewIds({
+        modulesOn: ['scheduling'],
         churchId: CHURCH,
         ministryIds: [first],
       }),
     ).toEqual([first]);
     expect(
       await repository.listNeedingReviewIds({
+        modulesOn: ['scheduling'],
         churchId: OTHER_CHURCH,
         ministryIds: [first, second],
       }),
     ).toEqual([]);
     expect(
       await repository.listNeedingReviewIds({
+        modulesOn: ['scheduling'],
         churchId: CHURCH,
         ministryIds: [],
       }),

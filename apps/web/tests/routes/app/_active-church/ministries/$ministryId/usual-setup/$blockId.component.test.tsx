@@ -248,7 +248,7 @@ describe('/app/ministries/$ministryId/usual-setup/$blockId', () => {
     });
     const list = await screen.findByTestId('data-table-mobile-list');
     expect(
-      within(list).getByRole('link', { name: 'Welcome' }),
+      within(list).getByRole('link', { name: /^Welcome/ }),
     ).toHaveTextContent(m.usual_setup_people_count_other({ count: 2 }));
   });
 
@@ -317,9 +317,39 @@ describe('/app/ministries/$ministryId/usual-setup/$blockId', () => {
     await user.click(
       screen.getByRole('button', { name: m.usual_setup_cancel() }),
     );
+    // Unsaved changes ask first; staying keeps the draft.
+    const leave = await screen.findByRole('alertdialog', {
+      name: m.leave_guard_title(),
+    });
+    expect(leave).toHaveTextContent(m.usual_setup_leave_description());
+    await user.click(
+      within(leave).getByRole('button', { name: m.leave_guard_stay() }),
+    );
+    expect(cell('Stage')).toHaveValue(29);
+
+    await user.click(
+      screen.getByRole('button', { name: m.usual_setup_cancel() }),
+    );
+    await user.click(
+      within(
+        await screen.findByRole('alertdialog', { name: m.leave_guard_title() }),
+      ).getByRole('button', { name: m.leave_guard_confirm() }),
+    );
 
     expect(await screen.findByTestId('data-table-mobile-list')).toBeVisible();
     expect(saveUsualSetupBlock).not.toHaveBeenCalled();
+  });
+
+  it('leaves without asking when nothing changed', async () => {
+    const user = userEvent.setup();
+    await openForm(SERVICE_ID);
+
+    await user.click(
+      screen.getByRole('button', { name: m.usual_setup_cancel() }),
+    );
+
+    expect(await screen.findByTestId('data-table-mobile-list')).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).toBeNull();
   });
 
   it('keeps an open draft when the reads refetch', async () => {
@@ -433,8 +463,10 @@ describe('/app/ministries/$ministryId/usual-setup/$blockId', () => {
     listSectors.mockRejectedValue(new Error('offline'));
     renderEditor(WELCOME_ID);
 
-    const alert = await screen.findByRole('alert');
-    expect(within(alert).getByText(m.usual_setup_load_failed())).toBeVisible();
+    // The workspace's own setup-check alert shows too; this one is the editor's.
+    const failed = await screen.findByText(m.usual_setup_load_failed());
+    expect(failed).toBeVisible();
+    expect(failed.closest('[role="alert"]')).not.toBeNull();
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 });

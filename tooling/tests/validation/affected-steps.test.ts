@@ -83,6 +83,30 @@ const MIGRATION_ROLLBACK_STEP = {
   label: 'migration-rollback',
 };
 
+const NO_MIGRATION_STEP = {
+  args: ['run', 'validate:no-migration'],
+  command: 'bun',
+  label: 'no-migration',
+};
+
+const BOUNDARIES_STEP = {
+  args: ['run', 'validate:boundaries'],
+  command: 'bun',
+  label: 'boundaries',
+};
+
+const ACCESS_READS_STEP = {
+  args: ['run', 'validate:access-reads'],
+  command: 'bun',
+  label: 'access-reads',
+};
+
+const MODULE_WRITES_STEP = {
+  args: ['run', 'validate:module-writes'],
+  command: 'bun',
+  label: 'module-writes',
+};
+
 const TOOLING_TYPECHECK_STEP = {
   args: ['run', 'typecheck:tooling'],
   command: 'bun',
@@ -121,6 +145,10 @@ describe('buildValidationSteps', () => {
       LIST_ORDER_STEP,
       ENGLISH_IDENTIFIERS_STEP,
       MIGRATION_ROLLBACK_STEP,
+      NO_MIGRATION_STEP,
+      BOUNDARIES_STEP,
+      ACCESS_READS_STEP,
+      MODULE_WRITES_STEP,
     ]);
     expect(steps.checkedLabels).toContain('test-placement');
     expect(steps.checkedLabels).toContain('i18n-parity');
@@ -135,6 +163,7 @@ describe('buildValidationSteps', () => {
     expect(steps.checkedLabels).toContain('list-order');
     expect(steps.checkedLabels).toContain('english-identifiers');
     expect(steps.checkedLabels).toContain('migration-rollback');
+    expect(steps.checkedLabels).toContain('no-migration');
     expect(steps.integrationLane).toEqual([]);
     expect(steps.unitLane).toEqual([]);
     expect(steps.e2eSteps).toEqual([]);
@@ -156,7 +185,7 @@ describe('buildValidationSteps', () => {
   it('does not typecheck the tooling when no tooling file changed', () => {
     const steps = buildValidationSteps({
       onlyE2e: false,
-      plan: makePlan({ workspaceNames: ['@church/core'] }),
+      plan: makePlan({ workspaceNames: ['@lunalabs/building-blocks'] }),
       skipE2e: false,
     });
 
@@ -182,7 +211,7 @@ describe('buildValidationSteps', () => {
       onlyE2e: false,
       plan: makePlan({
         lintPaths: [LINT_PATH, 'does/not/exist.ts'],
-        workspaceNames: ['@church/web', '@church/core'],
+        workspaceNames: ['@church/web', '@lunalabs/building-blocks'],
       }),
       skipE2e: false,
     });
@@ -206,6 +235,10 @@ describe('buildValidationSteps', () => {
       LIST_ORDER_STEP,
       ENGLISH_IDENTIFIERS_STEP,
       MIGRATION_ROLLBACK_STEP,
+      NO_MIGRATION_STEP,
+      BOUNDARIES_STEP,
+      ACCESS_READS_STEP,
+      MODULE_WRITES_STEP,
       {
         args: [
           'turbo',
@@ -214,7 +247,7 @@ describe('buildValidationSteps', () => {
           '--filter',
           '@church/web',
           '--filter',
-          '@church/core',
+          '@lunalabs/building-blocks',
         ],
         command: 'bunx',
         label: 'typecheck',
@@ -306,6 +339,68 @@ describe('buildValidationSteps', () => {
           '--',
         ],
         command: 'bunx',
+        label: 'test:integration',
+      },
+    ]);
+  });
+
+  it('wraps a libs/ integration suite from the root: purpose, managed runner, root env', () => {
+    const { integrationLane } = buildValidationSteps({
+      onlyE2e: false,
+      plan: makePlan({
+        testLayers: ['test:integration'],
+        testTargets: [
+          {
+            testLayer: 'test:integration',
+            testPath: 'tests/s3.integration.test.ts',
+            workspaceName: '@lunalabs/file-storage',
+          },
+        ],
+        workspaceNames: ['@church/server', '@lunalabs/file-storage'],
+      }),
+      skipE2e: false,
+    });
+
+    expect(integrationLane).toEqual([
+      {
+        args: [
+          'turbo',
+          'test:integration',
+          '--concurrency=3',
+          '--filter',
+          '@church/server',
+          '--only',
+          '--',
+        ],
+        command: 'bunx',
+        label: 'test:integration',
+      },
+      {
+        args: [
+          'CHURCH_EXEC_PURPOSE=integration',
+          'bun',
+          'tooling/diagnostics/run-managed.ts',
+          'test:integration',
+          '--step',
+          '@lunalabs/file-storage',
+          '--',
+          'bunx',
+          'varlock',
+          'run',
+          '--path',
+          '.',
+          '--',
+          'bunx',
+          'turbo',
+          'test:integration',
+          '--concurrency=3',
+          '--filter',
+          '@lunalabs/file-storage',
+          '--only',
+          '--',
+          'tests/s3.integration.test.ts',
+        ],
+        command: 'env',
         label: 'test:integration',
       },
     ]);

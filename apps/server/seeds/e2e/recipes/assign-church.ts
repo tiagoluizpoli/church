@@ -6,12 +6,12 @@ import {
   parseTimeOfDay,
   type TimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { hashPassword } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
-import type { ChurchAccessLevel } from '../../../src/domain/authority/types';
 import { SEED_PERSONA_PASSWORD } from '../../blueprints/credentials';
 import {
+  buildChurchMembership,
   buildProvisionedChurch,
   redeemChurchInvitation,
 } from '../../builders/church';
@@ -28,6 +28,7 @@ import {
   type E2eJourneyRootKinds,
   type JourneySeedIdOf,
 } from '../journey-keys';
+import type { ChurchAccessLevel } from '@/modules/core/domain/authority/types';
 
 /**
  * The shared starting graph of the #329 scheduling journeys: one provisioned
@@ -622,7 +623,7 @@ export async function addAssignChurchMembership({
     kind: `shared-church-membership:${church.id}:${userId}`,
   });
   // Direct state by purpose (ADR 0006), as for every non-admin persona.
-  await addChurchMember({
+  await buildChurchMembership({
     db,
     churchId: church.id,
     userId,

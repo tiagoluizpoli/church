@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
 import {
+  assignment,
   church,
   cycle,
   event,
@@ -11,8 +12,10 @@ import {
   ministryParticipation,
   user,
 } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { TypstCliRenderer } from '@lunalabs/document-rendering';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq, inArray } from 'drizzle-orm';
+import type { LightMyRequestResponse } from 'fastify';
 import {
   afterAll,
   afterEach,
@@ -23,40 +26,43 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { ScheduleExportController } from '@/api/controllers/schedule-export-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
-import { DbScheduleExportReader } from '@/application/db-schedule-export-reader';
+import { permissionCatalog } from '@/main/di/permission-catalog';
+import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { ScheduleExportController } from '@/modules/scheduling/api/controllers/schedule-export-controller';
+import { DbScheduleChangeReader } from '@/modules/scheduling/application/db-schedule-change-reader';
+import { DbScheduleExportReader } from '@/modules/scheduling/application/db-schedule-export-reader';
 import type {
   ScheduleExportData,
   ScheduleExportPart,
-} from '@/domain/contracts/application/schedule-export-reader';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import {
-  DrizzleAssignmentRepository,
-  DrizzleMinistryParticipationRepository,
-  DrizzlePlanningEventRepository,
-  DrizzleRoleRepository,
-  DrizzleShiftRepository,
-} from '@/infrastructure/repositories';
-import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleScheduleExportRepository } from '@/infrastructure/repositories/drizzle-schedule-export.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { TypstCliRenderer } from '@/infrastructure/typst/typst-cli-renderer';
+} from '@/modules/scheduling/domain/contracts/application/schedule-export-reader';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleEventGroupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-event-group.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
+import { DrizzleScheduleExportRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-schedule-export.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
 import {
   TYPST_BINARY,
   TYPST_FONTS_DIR,
   TYPST_TEMPLATES_DIR,
-} from '@/infrastructure/typst/typst-paths';
-import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+  TYPST_VERSION,
+} from '@/modules/scheduling/infrastructure/typst/typst-paths';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
+import {
+  pdfPayload,
+  TEST_RENDER_TIMEOUT_MS,
+} from '@/tests/test-support/export-render';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import {
@@ -86,9 +92,10 @@ const typstRenderer = new TypstCliRenderer({
   objectStorage: new InMemoryObjectStorage(),
   config: {
     binary: TYPST_BINARY,
+    version: TYPST_VERSION,
     fontsDir: TYPST_FONTS_DIR,
     templatesDir: TYPST_TEMPLATES_DIR,
-    timeoutMs: 10_000,
+    timeoutMs: TEST_RENDER_TIMEOUT_MS,
     cacheBytes: 10 * 1024 * 1024,
     concurrency: 2,
   },
@@ -99,17 +106,23 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const participationRepository = new DrizzleMinistryParticipationRepository({
     db,
   });
   const controller = new ScheduleExportController({
     scheduleExportReader: new DbScheduleExportReader({
       scheduleExportRepository: new DrizzleScheduleExportRepository({ db }),
-      eventGroupRepository: new DrizzleEventGroupRepository({ db }),
+      eventGroupRepository: new DrizzleEventGroupRepository({
+        db,
+        ministrySchedulingSettingsRepository:
+          new DrizzleMinistrySchedulingSettingsRepository({ db }),
+      }),
       scheduleChangeReader: new DbScheduleChangeReader({
         assignmentRepository: new DrizzleAssignmentRepository({ db }),
-        eventRepository: new DrizzlePlanningEventRepository({ db }),
         participationRepository,
         roleRepository: new DrizzleRoleRepository({ db }),
         shiftRepository: new DrizzleShiftRepository({ db }),
@@ -121,10 +134,9 @@ beforeAll(async () => {
     sessionGateway: testSessionGateway(),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository: new DrizzleAuthorityActorResolver({ db }),
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository,
       }),
     }),
@@ -192,6 +204,14 @@ function readData(request: ExportRequest & { query?: string } = {}) {
     method: 'GET',
     url: `${exportUrl('data', request)}${request.query ?? ''}`,
   });
+}
+
+/** Carla Dias deleted their account: those places keep no Volunteer (spec #1545). */
+async function emptyCarlasLink() {
+  await db
+    .update(assignment)
+    .set({ volunteerId: null })
+    .where(eq(assignment.volunteerId, fixture.carlaId));
 }
 
 async function renameUsers(names: Record<string, string>) {
@@ -299,7 +319,7 @@ async function readCardsPdf({
   });
   expect(response.statusCode).toBe(200);
   expect(response.headers['content-type']).toBe('application/pdf');
-  const info = poppler('pdfinfo', response.rawPayload, { allPages: true });
+  const info = poppler('pdfinfo', response, { allPages: true });
   return {
     sizes: [
       ...info.matchAll(/Page\s+\d+ size:\s+([\d.]+) x ([\d.]+) pts/g),
@@ -307,7 +327,7 @@ async function readCardsPdf({
       width: Number(width),
       height: Number(height),
     })),
-    pages: poppler('pdftotext', response.rawPayload, { raw: true })
+    pages: poppler('pdftotext', response, { raw: true })
       .split('\f')
       .filter((page) => page.trim())
       .map((page) => page.replace(/\s+/g, ' ').trim()),
@@ -353,12 +373,12 @@ interface PopplerOptions {
 
 function poppler(
   tool: 'pdftotext' | 'pdffonts' | 'pdfinfo',
-  pdf: Buffer,
+  response: LightMyRequestResponse,
   { raw = false, allPages = false }: PopplerOptions = {},
 ) {
   const dir = mkdtempSync(join(tmpdir(), 'export-test-'));
   const path = join(dir, 'out.pdf');
-  writeFileSync(path, pdf);
+  writeFileSync(path, pdfPayload(response));
   const args =
     tool === 'pdftotext'
       ? [raw ? '-raw' : '-layout', path, '-']
@@ -658,6 +678,57 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/data', () => {
     });
   });
 
+  describe('with a place whose Person deleted their account', () => {
+    const DELETED = { name: null, role: 'Professor', deletedAccount: true };
+
+    /** The tree with each of Carla Dias's places (Berçário, Professor) unnamed. */
+    function withCarlaDeleted(tree: unknown): unknown {
+      return JSON.parse(
+        JSON.stringify(tree).replaceAll(
+          JSON.stringify({ name: 'Carla Dias', role: 'Professor' }),
+          JSON.stringify(DELETED),
+        ),
+      );
+    }
+
+    beforeEach(async () => {
+      await emptyCarlasLink();
+    });
+
+    it('keeps the place filled, in the same order, with no name', async () => {
+      const body = (await readData()).json();
+
+      expect(body.parts[0].groups[0].events).toEqual(
+        withCarlaDeleted(OCTOBER_EVENTS),
+      );
+      expect(body.parts[0].services).toEqual(
+        withCarlaDeleted(OCTOBER_SERVICES),
+      );
+      expect(body.duplicateNames).toEqual([['Ana Souza', 'Ána  Souza']]);
+    });
+
+    it('counts it filled on a draft, opening no spot for it', async () => {
+      await db
+        .update(ministryParticipation)
+        .set({ state: 'assigning' })
+        .where(inArray(ministryParticipation.id, fixture.participationIds));
+
+      const body = (await readData()).json();
+
+      expect(
+        body.parts[0].groups[0].events[0].timeBlocks[0].shifts[0].sectors[0],
+      ).toEqual({
+        name: BERCARIO,
+        paletteIndex: 1,
+        people: [
+          { name: 'Ana Souza', role: 'Auxiliar' },
+          { name: null, role: 'Auxiliar' },
+          DELETED,
+        ],
+      });
+    });
+  });
+
   it('is no draft once any Event of the Cycle was published, and shows no empty spots', async () => {
     const [published, ...rest] = fixture.participationIds;
     await db
@@ -670,6 +741,14 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/data', () => {
     expect(published).toBeDefined();
     expect(body.isDraft).toBe(false);
     expect(body.parts[0].groups[0].events).toEqual(OCTOBER_EVENTS);
+  });
+
+  it('dashes a service nobody fills on the phone cards, never a blank card', async () => {
+    await db.delete(assignment);
+
+    const { pages } = await readCardsPdf();
+
+    expect(pages.join(' ')).toContain('—');
   });
 
   it('flags names that clash ignoring case, accents and extra spaces', async () => {
@@ -766,15 +845,14 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect(response.headers['content-disposition']).toBe(
       `attachment; filename="Escala - Kids - Outubro 2026.pdf"; filename*=UTF-8''Escala%20-%20Kids%20-%20Outubro%202026.pdf`,
     );
-    const pdf = response.rawPayload;
-    expect(poppler('pdfinfo', pdf)).toMatch(
+    expect(poppler('pdfinfo', response)).toMatch(
       /Page size:\s+841\.89 x 595\.276 pts \(A4\)/,
     );
-    expect(poppler('pdfinfo', pdf)).toMatch(/Pages:\s+1\n/);
-    expect(poppler('pdffonts', pdf)).toMatch(
+    expect(poppler('pdfinfo', response)).toMatch(/Pages:\s+1\n/);
+    expect(poppler('pdffonts', response)).toMatch(
       /AtkinsonHyperlegible-Bold\s.*yes/,
     );
-    const text = poppler('pdftotext', pdf).replace(/\s+/g, ' ');
+    const text = poppler('pdftotext', response).replace(/\s+/g, ' ');
     for (const expected of [
       // The header: Ministry · Cycle · dates, then the dates on this image.
       'Kids Outubro 2026 · 01/10/2026 – 31/10/2026',
@@ -802,14 +880,18 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     }
     // Each Sector once, in a strip beside its Role rows (a cell spanning rows
     // is written after the first of them), in content order.
-    const raw = poppler('pdftotext', pdf, { raw: true }).replace(/\s+/g, ' ');
+    const raw = poppler('pdftotext', response, { raw: true }).replace(
+      /\s+/g,
+      ' ',
+    );
     expect(raw.match(/Berçário/g)).toHaveLength(1);
     expect(raw.match(/Maternal/g)).toHaveLength(1);
     expect(raw).toMatch(
       / Auxiliar 09h00–10h30 • Ana Souza .* Berçário Professor 09h00–10h30 • Carla Dias .* Maternal Professor 09h00–10h30 • Bruno Lima /,
     );
     // The cancelled Event and the cancelled block: a red strip each.
-    expect(raw.match(/Não haverá culto/g)).toHaveLength(2);
+    expect(raw.match(/Cancelado/g)).toHaveLength(2);
+    expect(raw).not.toContain('Não haverá culto');
     // A regular service is known by its day and time, not its title; Event
     // groups, block labels and Shift names add nothing.
     for (const unexpected of [
@@ -818,7 +900,6 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       'Manhã',
       'Louvor',
       'Turno 1',
-      'Cancelado',
       'Davi Rocha',
       'Ensaio',
       'Palavra',
@@ -829,10 +910,10 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
   });
 
   it('writes the fixed text in the locale-cookie language', async () => {
-    const pdf = (await readPdf({ locale: 'en' })).rawPayload;
+    const pdf = await readPdf({ locale: 'en' });
     const text = poppler('pdftotext', pdf).replace(/\s+/g, ' ');
 
-    expect(poppler('pdftotext', pdf, { raw: true })).toMatch(/No\s+service/);
+    expect(poppler('pdftotext', pdf, { raw: true })).toMatch(/Cancelled/);
     expect(text).toContain('19:30–21:00');
     expect(text).not.toContain('19h30');
   });
@@ -843,13 +924,10 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       .set({ state: 'assigning' })
       .where(inArray(ministryParticipation.id, fixture.participationIds));
 
-    const draft = poppler('pdftotext', (await readPdf()).rawPayload).replace(
-      /\s+/g,
-      ' ',
-    );
+    const draft = poppler('pdftotext', await readPdf()).replace(/\s+/g, ' ');
     const single = poppler(
       'pdftotext',
-      (await readPdf({ cycleId: fixture.novemberId })).rawPayload,
+      await readPdf({ cycleId: fixture.novemberId }),
       { raw: true },
     ).replace(/\s+/g, ' ');
 
@@ -858,7 +936,35 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     );
     expect(draft).toContain('• Vaga');
     expect(single).toContain('Berçário Professor');
-    expect(single).not.toContain('Todos servem');
+  });
+
+  it('prints a place whose Person deleted their account as Conta excluída, in the locale', async () => {
+    await emptyCarlasLink();
+
+    const pt = poppler('pdftotext', await readPdf()).replace(/\s+/g, ' ');
+    const en = poppler('pdftotext', await readPdf({ locale: 'en' })).replace(
+      /\s+/g,
+      ' ',
+    );
+
+    expect(pt).toContain('• Conta excluída');
+    expect(pt).not.toContain('Carla Dias');
+    expect(pt).not.toContain('• Vaga');
+    expect(en).toContain('• Deleted account');
+  });
+
+  it('says once in the header that everyone serves as the one Role in the one Sector, in every layout', async () => {
+    for (const layout of ['columns', 'rows', 'wall', 'phone']) {
+      const response = await app.inject({
+        method: 'GET',
+        url: `${exportUrl('file', { cycleId: fixture.novemberId })}?format=pdf&layout=${layout}`,
+        cookies: { [appConfig.localeCookieName]: 'pt-BR' },
+      });
+      const text = poppler('pdftotext', response).replace(/\s+/g, ' ');
+
+      expect(text, layout).toContain('Todos servem como Professor em Berçário');
+      expect(text.match(/Todos servem/g), layout).toHaveLength(1);
+    }
   });
 
   it('suffixes a draft file name with Rascunho, in the locale', async () => {
@@ -880,10 +986,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
 
   it('exports a published Schedule with unsent changes as it stands, unstamped', async () => {
     const data = (await readData()).json();
-    const text = poppler('pdftotext', (await readPdf()).rawPayload).replace(
-      /\s+/g,
-      ' ',
-    );
+    const text = poppler('pdftotext', await readPdf()).replace(/\s+/g, ' ');
 
     expect(data).toMatchObject({ isDraft: false, hasUnsentChanges: true });
     // Ána Souza's Assignment was made after publishing and not sent yet.
@@ -894,7 +997,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
 
   it('prints clashing names exactly as registered', async () => {
     // pdftotext reads Typst's two spaces as one; the accent shows nothing was folded.
-    const text = poppler('pdftotext', (await readPdf()).rawPayload);
+    const text = poppler('pdftotext', await readPdf());
 
     expect(text).toMatch(/•\s+Ána Souza/);
     expect(text).toMatch(/•\s+Ana Souza/);
@@ -908,12 +1011,9 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
         url: `${exportUrl(kind)}?format=pdf&names=${names}`,
       });
 
-    const short = poppler(
-      'pdftotext',
-      (await read('file', 'short')).rawPayload,
-    );
+    const short = poppler('pdftotext', await read('file', 'short'));
     // A long name may wrap in its column: read the words in order.
-    const full = poppler('pdftotext', (await read('file', 'full')).rawPayload, {
+    const full = poppler('pdftotext', await read('file', 'full'), {
       raw: true,
     }).replace(/\s+/g, ' ');
 
@@ -929,8 +1029,8 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
   });
 
   it('returns byte-identical files for identical requests', async () => {
-    const first = (await readPdf()).rawPayload;
-    const second = (await readPdf()).rawPayload;
+    const first = pdfPayload(await readPdf());
+    const second = pdfPayload(await readPdf());
 
     expect(Buffer.compare(first, second)).toBe(0);
   });
@@ -983,11 +1083,11 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     );
     expect(pngSize(png.rawPayload)).toEqual({ width: 1600, height: 1131 });
     expect(pdf.statusCode).toBe(200);
-    expect(poppler('pdfinfo', pdf.rawPayload)).toMatch(
+    expect(poppler('pdfinfo', pdf)).toMatch(
       /Page size:\s+841\.89 x 595\.276 pts \(A4\)/,
     );
-    expect(poppler('pdfinfo', pdf.rawPayload)).toMatch(/Pages:\s+1\n/);
-    const text = poppler('pdftotext', pdf.rawPayload).replace(/\s+/g, ' ');
+    expect(poppler('pdfinfo', pdf)).toMatch(/Pages:\s+1\n/);
+    const text = poppler('pdftotext', pdf).replace(/\s+/g, ' ');
     for (const expected of [
       'Kids Outubro 2026 · 01/10/2026 – 31/10/2026',
       'dom 4 out – dom 25 out',
@@ -1006,16 +1106,14 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     ]) {
       expect(text).toContain(expected);
     }
-    const raw = poppler('pdftotext', pdf.rawPayload, { raw: true }).replace(
-      /\s+/g,
-      ' ',
-    );
+    const raw = poppler('pdftotext', pdf, { raw: true }).replace(/\s+/g, ' ');
     // The Sectors across the top, then each service down in date order.
     expect(raw).toMatch(
       /Berçário Maternal .* DOM 4 out .* QUA 7 out .* DOM 11 out .* QUA 14 out .* SÁB 24 out – DOM 25 out/,
     );
     // The cancelled Event and the cancelled block: a red row each.
-    expect(raw.match(/Não haverá culto/g)).toHaveLength(2);
+    expect(raw.match(/Cancelado/g)).toHaveLength(2);
+    expect(raw).not.toContain('Não haverá culto');
     const preview = await app.inject({
       method: 'GET',
       url: `${exportUrl('preview')}?format=png&layout=rows&page=2`,
@@ -1039,12 +1137,10 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       perSector: 2,
     });
     const request = { cycleId: fixture.decemberId };
-    const pdf = (
-      await app.inject({
-        method: 'GET',
-        url: `${exportUrl('file', request)}?format=pdf&layout=rows`,
-      })
-    ).rawPayload;
+    const pdf = await app.inject({
+      method: 'GET',
+      url: `${exportUrl('file', request)}?format=pdf&layout=rows`,
+    });
     const images = [];
     for (let page = 1; ; page += 1) {
       const response = await app.inject({
@@ -1136,8 +1232,8 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
         // One Shift: no box, the time block says its time.
         'QUA 7 out 19h30–21h00 Maternal Professor • Bruno Lima',
         // The cancelled Event and the cancelled block: a red card each.
-        'DOM 11 out Não haverá culto',
-        'QUA 14 out Não haverá culto',
+        'DOM 11 out Cancelado',
+        'QUA 14 out Cancelado',
         // A multi-day Event: its day span, its one-off title, each Shift's day.
         'SÁB 24 out – DOM 25 out 08h00–12h00 Retiro',
         'sáb 24 out · 08h00–12h00 Berçário Professor • Carla Dias',
@@ -1319,17 +1415,20 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
       ['sex 11 dez', 'SEX 11 dez'],
       ['qua 16 dez', 'QUA 16 dez'],
     ];
-    // Every image: the Schedule, then its dates and n / total, then its card.
+    const single = 'Todos servem como Professor em Berçário';
+    // Every image: the Schedule, then its dates, the one Role and Sector
+    // everyone serves and n / total, then its card.
     expect(heads(whole.pages)).toEqual(
       days.map(
-        ([shows, card], index) => `${header} ${shows} ${index + 1} / 5 ${card}`,
+        ([shows, card], index) =>
+          `${header} ${shows} ${single} ${index + 1} / 5 ${card}`,
       ),
     );
     // A split export's PDF holds every part, each image naming its part.
     expect(heads(week.pages)).toEqual(
       days.map(
         ([shows, card], index) =>
-          `${header} ${index < 4 ? 'Semana 07–13 dez' : 'Semana 14–20 dez'} Rascunho ${shows} ${index + 1} / 5 ${card}`,
+          `${header} ${index < 4 ? 'Semana 07–13 dez' : 'Semana 14–20 dez'} Rascunho ${shows} ${single} ${index + 1} / 5 ${card}`,
       ),
     );
   });
@@ -1406,9 +1505,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
 describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
   it('previews each PDF page as an SVG page of the same template', async () => {
     const pages = Number(
-      /Pages:\s+(\d+)/.exec(
-        poppler('pdfinfo', (await readPdf()).rawPayload),
-      )?.[1],
+      /Pages:\s+(\d+)/.exec(poppler('pdfinfo', await readPdf()))?.[1],
     );
 
     for (let page = 1; page <= pages; page += 1) {
@@ -1428,9 +1525,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
 
   it('reports with each page how many images the export makes, the PDF pages too', async () => {
     const pages = Number(
-      /Pages:\s+(\d+)/.exec(
-        poppler('pdfinfo', (await readPdf()).rawPayload),
-      )?.[1],
+      /Pages:\s+(\d+)/.exec(poppler('pdfinfo', await readPdf()))?.[1],
     );
     const cards = await app.inject({
       method: 'GET',
@@ -1458,9 +1553,7 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/preview', () => {
       method: 'GET',
       url: `${exportUrl('file')}?format=pdf&layout=${layout}`,
     });
-    const pages = Number(
-      /Pages:\s+(\d+)/.exec(poppler('pdfinfo', pdf.rawPayload))?.[1],
-    );
+    const pages = Number(/Pages:\s+(\d+)/.exec(poppler('pdfinfo', pdf))?.[1]);
     const preview = await app.inject({
       method: 'GET',
       url: `${exportUrl('preview')}?format=png&layout=${layout}&page=1`,

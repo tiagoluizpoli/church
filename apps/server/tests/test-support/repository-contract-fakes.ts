@@ -1,26 +1,31 @@
 import { vi } from 'vitest';
-import type { IAuthorityManager } from '@/domain/contracts/application/authority-manager';
-import type { AssignmentRepository } from '@/domain/contracts/infrastructure/assignment.repository';
-import type { AssignmentAuditRepository } from '@/domain/contracts/infrastructure/assignment-audit.repository';
-import type { AvailabilityCheckRepository } from '@/domain/contracts/infrastructure/availability-check.repository';
-import type { ChurchRepository } from '@/domain/contracts/infrastructure/church.repository';
-import type { CycleRepository } from '@/domain/contracts/infrastructure/cycle.repository';
-import type { EventRepository } from '@/domain/contracts/infrastructure/event.repository';
-import type { EventTemplateRepository } from '@/domain/contracts/infrastructure/event-template.repository';
-import type { EventTimeBlockRepository } from '@/domain/contracts/infrastructure/event-time-block.repository';
-import type { MinistryRepository } from '@/domain/contracts/infrastructure/ministry.repository';
-import type { MinistryParticipationRepository } from '@/domain/contracts/infrastructure/ministry-participation.repository';
-import type { NotificationRepository } from '@/domain/contracts/infrastructure/notification.repository';
-import type { PlanningEventRepository } from '@/domain/contracts/infrastructure/planning-event.repository';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import type { SectorRepository } from '@/domain/contracts/infrastructure/sector.repository';
-import type { ShiftRepository } from '@/domain/contracts/infrastructure/shift.repository';
-import type { SwapRequestRepository } from '@/domain/contracts/infrastructure/swap-request.repository';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import type { UnavailableShiftRepository } from '@/domain/contracts/infrastructure/unavailable-shift.repository';
-import type { UnitOfWork } from '@/domain/contracts/infrastructure/unit-of-work';
-import type { UsualSetupRepository } from '@/domain/contracts/infrastructure/usual-setup.repository';
-import type { VolunteerRepository } from '@/domain/contracts/infrastructure/volunteer.repository';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { IAuthorityManager } from '@/modules/core/domain/contracts/application/authority-manager';
+import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
+import type { EventRepository } from '@/modules/core/domain/contracts/infrastructure/event.repository';
+import type { EventTemplateRepository } from '@/modules/core/domain/contracts/infrastructure/event-template.repository';
+import type { EventTimeBlockRepository } from '@/modules/core/domain/contracts/infrastructure/event-time-block.repository';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { NotificationRepository } from '@/modules/core/domain/contracts/infrastructure/notification.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import type { SectorRepository } from '@/modules/core/domain/contracts/infrastructure/sector.repository';
+import type { UsuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/usually-serves.repository';
+import type { VolunteerRepository } from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import type { AskedQuestion } from '@/modules/core/domain/permissions/permission-question';
+import type { AssignmentRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
+import type { AssignmentAuditRepository } from '@/modules/scheduling/domain/contracts/infrastructure/assignment-audit.repository';
+import type { AvailabilityCheckRepository } from '@/modules/scheduling/domain/contracts/infrastructure/availability-check.repository';
+import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
+import type { ShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/shift.repository';
+import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
+import type { UnavailableShiftRepository } from '@/modules/scheduling/domain/contracts/infrastructure/unavailable-shift.repository';
+import type { UsualSetupRepository } from '@/modules/scheduling/domain/contracts/infrastructure/usual-setup.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 // Typed repository-contract stubs for manager unit tests (#701). Every method
 // is a bare `vi.fn()` with no behavior: each test configures the responses its
@@ -68,6 +73,12 @@ export function createAssignmentRepositoryFake() {
       vi.fn<AssignmentRepository['countByVolunteerInRange']>(),
     deleteByEvent: vi.fn<AssignmentRepository['deleteByEvent']>(),
     deleteById: vi.fn<AssignmentRepository['deleteById']>(),
+    listMoveScopeAssignments:
+      vi.fn<AssignmentRepository['listMoveScopeAssignments']>(),
+    listMoveClashCandidates:
+      vi.fn<AssignmentRepository['listMoveClashCandidates']>(),
+    listCancellationScopeAssignments:
+      vi.fn<AssignmentRepository['listCancellationScopeAssignments']>(),
   } satisfies AssignmentRepository;
 }
 
@@ -108,8 +119,6 @@ export function createAvailabilityCheckRepositoryFake() {
     listCheckShifts: vi.fn<AvailabilityCheckRepository['listCheckShifts']>(),
     listCheckShiftsByChecks:
       vi.fn<AvailabilityCheckRepository['listCheckShiftsByChecks']>(),
-    listMinistryLeaderVolunteerIds:
-      vi.fn<AvailabilityCheckRepository['listMinistryLeaderVolunteerIds']>(),
     confirm: vi.fn<AvailabilityCheckRepository['confirm']>(),
     listAskedCycleIds:
       vi.fn<AvailabilityCheckRepository['listAskedCycleIds']>(),
@@ -127,6 +136,7 @@ export function createChurchRepositoryFake() {
     getById: vi.fn<ChurchRepository['getById']>(),
     getBySlug: vi.fn<ChurchRepository['getBySlug']>(),
     listAdminUserIds: vi.fn<ChurchRepository['listAdminUserIds']>(),
+    listTimeZones: vi.fn<ChurchRepository['listTimeZones']>(),
     findMemberEmail: vi.fn<ChurchRepository['findMemberEmail']>(),
     findMemberContact: vi.fn<ChurchRepository['findMemberContact']>(),
     findUserName: vi.fn<ChurchRepository['findUserName']>(),
@@ -135,6 +145,8 @@ export function createChurchRepositoryFake() {
     slugAvailability: vi.fn<ChurchRepository['slugAvailability']>(),
     saveLogoKey: vi.fn<ChurchRepository['saveLogoKey']>(),
     getAddressUsage: vi.fn<ChurchRepository['getAddressUsage']>(),
+    legalDocumentHeldElsewhere:
+      vi.fn<ChurchRepository['legalDocumentHeldElsewhere']>(),
     findPublicIdentityBySlug:
       vi.fn<ChurchRepository['findPublicIdentityBySlug']>(),
     findPublicAddresses: vi.fn<ChurchRepository['findPublicAddresses']>(),
@@ -152,6 +164,8 @@ export function createCycleRepositoryFake() {
     findOverlapping: vi.fn<CycleRepository['findOverlapping']>(),
     findAnchors: vi.fn<CycleRepository['findAnchors']>(),
     resolveElapsed: vi.fn<CycleRepository['resolveElapsed']>(),
+    resolveElapsedInTimeZone:
+      vi.fn<CycleRepository['resolveElapsedInTimeZone']>(),
     countByState: vi.fn<CycleRepository['countByState']>(),
     countEvents: vi.fn<CycleRepository['countEvents']>(),
     findLatestEnd: vi.fn<CycleRepository['findLatestEnd']>(),
@@ -166,12 +180,10 @@ export function createCycleRepositoryFake() {
 export function createEventRepositoryFake() {
   return {
     listByIds: vi.fn<EventRepository['listByIds']>(),
-    getMinistryId: vi.fn<EventRepository['getMinistryId']>(),
     getById: vi.fn<EventRepository['getById']>(),
     getWithEventTimeBlocks: vi.fn<EventRepository['getWithEventTimeBlocks']>(),
     listWithEventTimeBlocks:
       vi.fn<EventRepository['listWithEventTimeBlocks']>(),
-    listByMinistry: vi.fn<EventRepository['listByMinistry']>(),
     create: vi.fn<EventRepository['create']>(),
     updateStatus: vi.fn<EventRepository['updateStatus']>(),
     update: vi.fn<EventRepository['update']>(),
@@ -199,8 +211,6 @@ export function createEventTimeBlockRepositoryFake() {
     deleteById: vi.fn<EventTimeBlockRepository['deleteById']>(),
     findOverlapping: vi.fn<EventTimeBlockRepository['findOverlapping']>(),
     deleteByEvent: vi.fn<EventTimeBlockRepository['deleteByEvent']>(),
-    countActiveAssignments:
-      vi.fn<EventTimeBlockRepository['countActiveAssignments']>(),
   } satisfies EventTimeBlockRepository;
 }
 
@@ -216,10 +226,32 @@ export function createMinistryRepositoryFake() {
     listUnendedParticipationCycles:
       vi.fn<MinistryRepository['listUnendedParticipationCycles']>(),
     archive: vi.fn<MinistryRepository['archive']>(),
-    getSettings: vi.fn<MinistryRepository['getSettings']>(),
-    updateDefaultDirection:
-      vi.fn<MinistryRepository['updateDefaultDirection']>(),
+    listVisible: vi.fn<MinistryRepository['listVisible']>(),
+    listNamedInNotifications:
+      vi.fn<MinistryRepository['listNamedInNotifications']>(),
   } satisfies MinistryRepository;
+}
+
+/** Every Ministry reads as `all_out` until a suite says otherwise. */
+export function createMinistrySchedulingSettingsRepositoryFake() {
+  return {
+    createPart: vi.fn<MinistrySchedulingSettingsRepository['createPart']>(),
+    // Every Ministry serves Volunteer Scheduling unless a test says otherwise.
+    listServing: vi
+      .fn<MinistrySchedulingSettingsRepository['listServing']>()
+      .mockImplementation(async ({ ministryIds }) => ministryIds),
+    listDirections: vi
+      .fn<MinistrySchedulingSettingsRepository['listDirections']>()
+      .mockResolvedValue(new Map()),
+    saveSettings: vi.fn<MinistrySchedulingSettingsRepository['saveSettings']>(),
+    listWorkingMinutes: vi
+      .fn<MinistrySchedulingSettingsRepository['listWorkingMinutes']>()
+      .mockResolvedValue([]),
+    getPart: vi.fn<MinistrySchedulingSettingsRepository['getPart']>(),
+    savePart: vi.fn<MinistrySchedulingSettingsRepository['savePart']>(),
+    setDefaultDirection:
+      vi.fn<MinistrySchedulingSettingsRepository['setDefaultDirection']>(),
+  } satisfies MinistrySchedulingSettingsRepository;
 }
 
 export function createMinistryParticipationRepositoryFake() {
@@ -242,13 +274,13 @@ export function createMinistryParticipationRepositoryFake() {
     lockSchedule: vi.fn<MinistryParticipationRepository['lockSchedule']>(),
     lockMinistrySchedules:
       vi.fn<MinistryParticipationRepository['lockMinistrySchedules']>(),
-    findByMinistryEvent:
-      vi.fn<MinistryParticipationRepository['findByMinistryEvent']>(),
     create: vi.fn<MinistryParticipationRepository['create']>(),
     listByMinistryEvents:
       vi.fn<MinistryParticipationRepository['listByMinistryEvents']>(),
     createMany: vi.fn<MinistryParticipationRepository['createMany']>(),
     listByEvent: vi.fn<MinistryParticipationRepository['listByEvent']>(),
+    seedParticipations:
+      vi.fn<MinistryParticipationRepository['seedParticipations']>(),
     hasCycleStaffing:
       vi.fn<MinistryParticipationRepository['hasCycleStaffing']>(),
     listByMinistry: vi.fn<MinistryParticipationRepository['listByMinistry']>(),
@@ -261,10 +293,9 @@ export function createMinistryParticipationRepositoryFake() {
       vi.fn<
         MinistryParticipationRepository['listInclusionsByParticipations']
       >(),
-    addInclusion: vi.fn<MinistryParticipationRepository['addInclusion']>(),
-    removeInclusion:
-      vi.fn<MinistryParticipationRepository['removeInclusion']>(),
     touch: vi.fn<MinistryParticipationRepository['touch']>(),
+    servesLiveBlock:
+      vi.fn<MinistryParticipationRepository['servesLiveBlock']>(),
     findAvailabilityRequestedAt:
       vi.fn<MinistryParticipationRepository['findAvailabilityRequestedAt']>(),
     listScheduleSummaries:
@@ -289,6 +320,13 @@ export function createMinistryParticipationRepositoryFake() {
       vi.fn<MinistryParticipationRepository['listCycleStaffing']>(),
     listMinistryStaffing:
       vi.fn<MinistryParticipationRepository['listMinistryStaffing']>(),
+    lockByEvent: vi.fn<MinistryParticipationRepository['lockByEvent']>(),
+    listScopeParticipatingMinistries:
+      vi.fn<
+        MinistryParticipationRepository['listScopeParticipatingMinistries']
+      >(),
+    removeLastToldAssignments:
+      vi.fn<MinistryParticipationRepository['removeLastToldAssignments']>(),
   } satisfies MinistryParticipationRepository;
 }
 
@@ -296,7 +334,6 @@ export function createNotificationRepositoryFake() {
   return {
     create: vi.fn<NotificationRepository['create']>(),
     list: vi.fn<NotificationRepository['list']>(),
-    listMinistryOptions: vi.fn<NotificationRepository['listMinistryOptions']>(),
     countUnread: vi.fn<NotificationRepository['countUnread']>(),
     markRead: vi.fn<NotificationRepository['markRead']>(),
     markAllRead: vi.fn<NotificationRepository['markAllRead']>(),
@@ -309,32 +346,16 @@ export function createPlanningEventRepositoryFake() {
     updateEvent: vi.fn<PlanningEventRepository['updateEvent']>(),
     getEvent: vi.fn<PlanningEventRepository['getEvent']>(),
     deleteEvent: vi.fn<PlanningEventRepository['deleteEvent']>(),
+    listHiddenScopes: vi.fn<PlanningEventRepository['listHiddenScopes']>(),
     listCycleEvents: vi.fn<PlanningEventRepository['listCycleEvents']>(),
-    listCycleCancellations:
-      vi.fn<PlanningEventRepository['listCycleCancellations']>(),
     createEventTimeBlock:
       vi.fn<PlanningEventRepository['createEventTimeBlock']>(),
-    seedParticipations: vi.fn<PlanningEventRepository['seedParticipations']>(),
-    listMoveScopeAssignments:
-      vi.fn<PlanningEventRepository['listMoveScopeAssignments']>(),
-    listMoveClashCandidates:
-      vi.fn<PlanningEventRepository['listMoveClashCandidates']>(),
-    lockParticipations: vi.fn<PlanningEventRepository['lockParticipations']>(),
-    listScopeParticipatingMinistries:
-      vi.fn<PlanningEventRepository['listScopeParticipatingMinistries']>(),
     moveEventTimeBlocks:
       vi.fn<PlanningEventRepository['moveEventTimeBlocks']>(),
-    listEventShifts: vi.fn<PlanningEventRepository['listEventShifts']>(),
     retimeEventTimeBlocks:
       vi.fn<PlanningEventRepository['retimeEventTimeBlocks']>(),
-    listCancellationScopeAssignments:
-      vi.fn<PlanningEventRepository['listCancellationScopeAssignments']>(),
     cancelEventTimeBlock:
       vi.fn<PlanningEventRepository['cancelEventTimeBlock']>(),
-    deleteScopeUnavailableShifts:
-      vi.fn<PlanningEventRepository['deleteScopeUnavailableShifts']>(),
-    removeLastToldAssignments:
-      vi.fn<PlanningEventRepository['removeLastToldAssignments']>(),
   } satisfies PlanningEventRepository;
 }
 
@@ -349,7 +370,6 @@ export function createRoleRepositoryFake() {
     rename: vi.fn<RoleRepository['rename']>(),
     lockActiveForUse: vi.fn<RoleRepository['lockActiveForUse']>(),
     lockActiveForArchive: vi.fn<RoleRepository['lockActiveForArchive']>(),
-    listArchiveBlockers: vi.fn<RoleRepository['listArchiveBlockers']>(),
     archive: vi.fn<RoleRepository['archive']>(),
   } satisfies RoleRepository;
 }
@@ -363,7 +383,6 @@ export function createSectorRepositoryFake() {
     create: vi.fn<SectorRepository['create']>(),
     rename: vi.fn<SectorRepository['rename']>(),
     lockActiveForArchive: vi.fn<SectorRepository['lockActiveForArchive']>(),
-    listArchiveBlockers: vi.fn<SectorRepository['listArchiveBlockers']>(),
     markArchived: vi.fn<SectorRepository['markArchived']>(),
   } satisfies SectorRepository;
 }
@@ -374,7 +393,11 @@ export function createShiftRepositoryFake() {
       .fn<ShiftRepository['listConflictFacts']>()
       .mockResolvedValue([]),
     listByIds: vi.fn<ShiftRepository['listByIds']>(),
+    listArrivalShifts: vi.fn<ShiftRepository['listArrivalShifts']>(),
     createMany: vi.fn<ShiftRepository['createMany']>(),
+    moveEventShifts: vi.fn<ShiftRepository['moveEventShifts']>(),
+    listEventShifts: vi.fn<ShiftRepository['listEventShifts']>(),
+    retimeShifts: vi.fn<ShiftRepository['retimeShifts']>(),
     getById: vi.fn<ShiftRepository['getById']>(),
     listByParticipation: vi.fn<ShiftRepository['listByParticipation']>(),
     listByParticipations: vi.fn<ShiftRepository['listByParticipations']>(),
@@ -388,10 +411,27 @@ export function createShiftRepositoryFake() {
       vi.fn<ShiftRepository['listRequirementsByParticipation']>(),
     listRequirementsByParticipations:
       vi.fn<ShiftRepository['listRequirementsByParticipations']>(),
+    listRequirementsByEventTimeBlocks: vi
+      .fn<ShiftRepository['listRequirementsByEventTimeBlocks']>()
+      .mockResolvedValue([]),
     listRequirementsByIds: vi
       .fn<ShiftRepository['listRequirementsByIds']>()
       .mockResolvedValue([]),
     getRequirementForShift: vi.fn<ShiftRepository['getRequirementForShift']>(),
+    listCycleCancellations: vi.fn<ShiftRepository['listCycleCancellations']>(),
+    // A Ministry with no Wrap-up time and no Assignments near the target.
+    listWrapUpShifts: vi
+      .fn<ShiftRepository['listWrapUpShifts']>()
+      .mockImplementation(async ({ target }) => ({
+        target: {
+          shift: target,
+          ministryId: MinistryId.from('0b7f3c9e-5d1a-4c2b-9e8f-1a2b3c4d5e6f'),
+          ministryName: 'Ministry',
+          wrapUpMinutes: 0,
+          lastInBlock: true,
+        },
+        bookings: [],
+      })),
   } satisfies ShiftRepository;
 }
 
@@ -449,6 +489,8 @@ export function createUnavailableShiftRepositoryFake() {
       vi.fn<UnavailableShiftRepository['listUnavailableShiftsByChecks']>(),
     replaceUnavailableShiftsForCheck:
       vi.fn<UnavailableShiftRepository['replaceUnavailableShiftsForCheck']>(),
+    deleteScopeUnavailableShifts:
+      vi.fn<UnavailableShiftRepository['deleteScopeUnavailableShifts']>(),
   } satisfies UnavailableShiftRepository;
 }
 
@@ -460,11 +502,24 @@ export function createUsualSetupRepositoryFake() {
   } satisfies UsualSetupRepository;
 }
 
+export function createUsuallyServesRepositoryFake() {
+  return {
+    set: vi.fn<UsuallyServesRepository['set']>(),
+  } satisfies UsuallyServesRepository;
+}
+
+export function createActuallyServesRepositoryFake() {
+  return {
+    copyUsual: vi.fn<ActuallyServesRepository['copyUsual']>(),
+    add: vi.fn<ActuallyServesRepository['add']>(),
+    remove: vi.fn<ActuallyServesRepository['remove']>(),
+  } satisfies ActuallyServesRepository;
+}
+
 export function createVolunteerRepositoryFake() {
   return {
     getById: vi.fn<VolunteerRepository['getById']>(),
     findByUserId: vi.fn<VolunteerRepository['findByUserId']>(),
-    listByMinistry: vi.fn<VolunteerRepository['listByMinistry']>(),
     hasMembershipInMinistry:
       vi.fn<VolunteerRepository['hasMembershipInMinistry']>(),
     hasRoleQualification: vi.fn<VolunteerRepository['hasRoleQualification']>(),
@@ -473,9 +528,6 @@ export function createVolunteerRepositoryFake() {
       vi.fn<VolunteerRepository['listQualifiedForRoles']>(),
     updateStatus: vi.fn<VolunteerRepository['updateStatus']>(),
     findByUserIdGlobally: vi.fn<VolunteerRepository['findByUserIdGlobally']>(),
-    hasLeadershipInMinistry:
-      vi.fn<VolunteerRepository['hasLeadershipInMinistry']>(),
-    listLedMinistries: vi.fn<VolunteerRepository['listLedMinistries']>(),
     listByIds: vi.fn<VolunteerRepository['listByIds']>(),
     listMemberMinistryIds:
       vi.fn<VolunteerRepository['listMemberMinistryIds']>(),
@@ -490,7 +542,9 @@ export function createVolunteerRepositoryFake() {
 
 export function createAuthorityManagerFake() {
   return {
-    decideAuthority: vi.fn<IAuthorityManager['decideAuthority']>(async () => ({
+    decidePermission: vi.fn<
+      IAuthorityManager<AskedQuestion>['decidePermission']
+    >(async () => ({
       allowed: true,
     })),
   };

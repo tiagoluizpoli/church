@@ -13,6 +13,10 @@ x-log-shipping: &log-shipping
 
 services:
   # Applies pending migrations once, before the new server starts. Never seeds.
+  # Compose has replaced the previous server and web by then, so none of them
+  # runs meanwhile. Exit 3 means it failed and certainly applied nothing: the
+  # rollout (tooling/deployment/deploy.ts) reads that from Dokploy's log and
+  # deploys the previous images again. After any other exit the site stays down.
   migrate:
     image: ${SERVER_IMAGE:?SERVER_IMAGE is required}
     command: ["bun", "run", "--cwd", "/app/packages/db", "db:migrate:deployment"]
@@ -54,6 +58,13 @@ services:
       SENTRY_DSN: ${SENTRY_DSN:-}
       ERROR_REPORTING_ENABLED: ${ERROR_REPORTING_ENABLED:-}
       UNDO_WINDOW_SECONDS: ${UNDO_WINDOW_SECONDS:-}
+      # Who takes payments (spec #1551): fake on development, modules and
+      # staging, off on production. Required: the server refuses to start
+      # without it in a deployed environment.
+      BILLING_PROVIDER: ${BILLING_PROVIDER:?BILLING_PROVIDER must be off, fake or asaas}
+      # Asaas's secrets (#1788): needed only with BILLING_PROVIDER=asaas.
+      ASAAS_API_KEY: ${ASAAS_API_KEY:-}
+      ASAAS_WEBHOOK_TOKEN: ${ASAAS_WEBHOOK_TOKEN:-}
     healthcheck:
       test: ["CMD", "bun", "-e", "const r = await fetch('http://127.0.0.1:3000/api/health'); process.exit(r.ok ? 0 : 1)"]
       interval: 10s

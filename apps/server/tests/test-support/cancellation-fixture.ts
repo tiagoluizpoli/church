@@ -4,13 +4,11 @@ import {
   parseInstant,
   parseTimeOfDay,
   toInstant,
-} from '@church/time';
-import {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-} from '@/domain/branded-ids';
+} from '@lunalabs/time';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
 import { buildUser } from '@/seeds/builders/identity';
 import {
   buildMinistry,
@@ -40,7 +38,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 
 /**
- * The Sent-Cycle cancellation board shared by the cancellation suites: one
+ * The Open-Cycle cancellation board shared by the cancellation suites: one
  * Sunday with published, unpublished, cancelled, swap-requested, marked and
  * last-told work.
  */
@@ -141,20 +139,20 @@ export async function staff({
 }
 
 /**
- * A Sent Cycle with Sunday 09:00–12:00 (Welcome 09–10, Service 10–12).
+ * An Open Cycle with Sunday 09:00–12:00 (Welcome 09–10, Service 10–12).
  * Ministry A is published: Ana (Welcome, pending, open SwapRequest), Bia
  * (Service, pending) and Dani (Service, cancelled). Media is unpublished:
  * Caio (Service, pending). Edu only marked both Shifts unavailable. Ana's
  * last-told snapshot also holds an unrelated entry.
  */
-export async function seedSentSunday() {
+export async function seedOpenSunday() {
   const seed = await seedSchedulingPhase3Base();
   const churchId = seed.churchAId;
   const cycle = await buildCycle({
     db,
     churchId,
     name: 'October',
-    state: 'sent',
+    state: 'open',
     startDate: parseCalendarDay({ value: '2026-10-12' }),
     endDate: parseCalendarDay({ value: '2026-10-25' }),
   });

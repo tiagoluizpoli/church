@@ -1,4 +1,5 @@
 import { dropDatabases } from './drop-databases';
+import { showingSetupErrors } from './global-setup-error';
 import { getIntegrationDatabaseUrl } from './integration-database-url';
 import { integrationWorkerDatabaseName } from './integration-worker-database-name';
 import { declaredSharedServices } from './machine-scope';
@@ -14,9 +15,11 @@ import { worktreeOrUnspecified } from './purpose-database-url-guard';
  * worker id, so concurrent runs never collide), which keeps `db:prune`
  * covering clones that a killed run leaves behind.
  */
-export async function setupPerRunIntegrationDatabase(): Promise<
-  () => Promise<void>
-> {
+export function setupPerRunIntegrationDatabase(): Promise<() => Promise<void>> {
+  return showingSetupErrors(clonePerRunDatabase);
+}
+
+async function clonePerRunDatabase(): Promise<() => Promise<void>> {
   const templateUrl = getIntegrationDatabaseUrl();
   const database = integrationWorkerDatabaseName({
     worktree: worktreeOrUnspecified(),

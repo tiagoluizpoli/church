@@ -82,7 +82,7 @@ All major architectural decisions were pre-agreed in [ADR 0001](../../docs/adr/0
 ## Reference implementation patterns (from existing code)
 
 - **Branded IDs**: `type XId = BrandedId<'XId'>` + `namespace XId { from(raw) }` (see `branded-ids/event-id.ts`).
-- **Entities**: extend `Entity<Props, Id>` from `@church/core`; constructor validates invariants and throws domain errors; `LooseProps` for optional-with-default fields (see `entities/event.ts`).
+- **Entities**: extend `Entity<Props, Id>` from `@church/building-blocks`; constructor validates invariants and throws domain errors; `LooseProps` for optional-with-default fields (see `entities/event.ts`).
 - **Value objects**: private ctor + static `create()` throwing domain errors (see `value-objects/date-range.ts`).
 - **Managers**: interface in `domain/contracts/application`, `Db*Manager` in `application/`, single named-object inputs (see `contracts/application/event-manager.ts`).
 - **Repos**: interface in `domain/contracts/infrastructure`, `drizzle-*` impl in `infrastructure/repositories`, mapper in `infrastructure/mappers`, contract test in `domain/contracts/contract-tests`.

@@ -220,3 +220,42 @@ describe('server env: undo window', () => {
     );
   });
 });
+
+describe('server env: elapsed Cycle poll', () => {
+  it('marks elapsed Cycles every minute unless set', async () => {
+    expect((await parse({})).ELAPSED_CYCLE_POLL_INTERVAL_MS).toBe(60_000);
+  });
+
+  it('reads the interval set, and refuses one under a second', async () => {
+    const env = await parse({ ELAPSED_CYCLE_POLL_INTERVAL_MS: '5000' });
+    expect(env.ELAPSED_CYCLE_POLL_INTERVAL_MS).toBe(5000);
+    expect(
+      await invalidIssues({ ELAPSED_CYCLE_POLL_INTERVAL_MS: '999' }),
+    ).toContain('ELAPSED_CYCLE_POLL_INTERVAL_MS');
+  });
+});
+
+describe('server env: billing provider', () => {
+  it('leaves BILLING_PROVIDER unset for the startup selection to decide', async () => {
+    const env = await parse({});
+    expect(env.BILLING_PROVIDER).toBeUndefined();
+    expect(env.ASAAS_API_KEY).toBeUndefined();
+    expect(env.ASAAS_WEBHOOK_TOKEN).toBeUndefined();
+  });
+
+  it.each([
+    'off',
+    'fake',
+    'asaas',
+  ])('accepts BILLING_PROVIDER=%s', async (provider) => {
+    expect((await parse({ BILLING_PROVIDER: provider })).BILLING_PROVIDER).toBe(
+      provider,
+    );
+  });
+
+  it('rejects an unknown BILLING_PROVIDER', async () => {
+    expect(await invalidIssues({ BILLING_PROVIDER: 'stripe' })).toContain(
+      'BILLING_PROVIDER',
+    );
+  });
+});

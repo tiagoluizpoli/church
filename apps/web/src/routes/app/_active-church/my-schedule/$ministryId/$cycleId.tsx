@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useCallback } from 'react';
-import { MyMinistrySchedulePage } from '@/features/volunteers/components/my-ministry-schedule-page';
-import { ministryScheduleSearchSchema } from '@/features/volunteers/lib/ministry-schedule-filters';
-import type { MinistryScheduleFilters } from '@/features/volunteers/lib/ministry-schedule-filters.types';
+import { MyMinistrySchedulePage } from '@/features/scheduling/volunteers/components/my-ministry-schedule-page';
+import { ministryScheduleSearchSchema } from '@/features/scheduling/volunteers/lib/ministry-schedule-filters';
+import type { MinistryScheduleFilters } from '@/features/scheduling/volunteers/lib/ministry-schedule-filters.types';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 
 export const Route = createFileRoute(
@@ -24,7 +24,10 @@ function MyMinistryScheduleRoute() {
   );
   return (
     <CapabilityGate
-      allow={({ hasVolunteerMembership }) => hasVolunteerMembership}
+      module="scheduling"
+      allow={(access) =>
+        access.heldAnywhere({ permission: 'scheduling:own-schedule.view' })
+      }
       refusal="not-serving"
     >
       <MyMinistrySchedulePage

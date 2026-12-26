@@ -19,7 +19,8 @@ environment is caught before the backup.
 
 | Kept | Removed |
 | --- | --- |
-| `runtime_configuration` (`email_delivery_mode`) | every other `public` table: Churches, users, accounts, sessions, verifications, invitations, Ministries, schedules and the rest |
+| `runtime_configuration` (`email_delivery_mode`, `ownership_transfer_wait`, `module_turn_off_max_wait`, `billing_grace_period_days`, `billing_switch`, `billing_invoices_from`, `billing_invoice_tax_values`) | every other `public` table: Churches, users, accounts, sessions, verifications, invitations, Ministries, schedules and the rest |
+| `price_table`, the Price Table: platform data a migration writes once; without it no paid Module could be turned on | |
 | the schema and migration history (`drizzle.__drizzle_migrations`); no migration runs | pending, processing and failed outbox email |
 | Dokploy configuration: `DATABASE_URL`, `CHURCH_ENVIRONMENT`, secrets, domains, backups | every message captured in the environment's Mailpit |
 | the database role and its grants | |
@@ -76,7 +77,45 @@ environment's `DATABASE_URL`, `CHURCH_ENVIRONMENT` and `MAILPIT_API_URL`. Only
 `✔ <environment> (<database>) reset to <mode>.` with exit 0 means success.
 
 After `clean`, run `operator setup-identity` and then `operator
-provision-church` for each Church, as in the deployment README.
+provision-church --reason '<why>'` for each Church, as in the deployment
+README. A reset empties the Operator Action log too.
+
+## The modules target
+
+`modules` is the homelab stack `develop-modules` deploys to while the modules
+effort runs ([#1534](https://github.com/tiagoluizpoli/church/issues/1534));
+its landing removes it. It runs the development app
+(`CHURCH_ENVIRONMENT=development`) on its own database and role
+`church_modules`, with backups under `modules/pre-deployment`. It has no
+Mailpit of its own and sends into development's inbox, so its reset never
+empties that inbox; it does empty its own storage bucket.
+
+Seed it with `demo`, the development recipe. Reseed it the same way whenever a
+migration cannot apply to its data: the deploy then fails in `migrate` and the
+target [stays down](deployments.md#after-a-failed-migration). Data there is
+disposable before production, so dropping it is allowed. Reset first, then re-run the failed deploy workflow.
+
+```sh
+compose="docker compose -f compose.yml -f compose.shared-mailpit.yml"
+$compose stop web server
+DOKPLOY_URL=… DOKPLOY_API_KEY=… CHURCH_BACKUP_ID=<modules backup id> \
+$compose run --rm --no-deps \
+  -e DOKPLOY_URL -e DOKPLOY_API_KEY -e CHURCH_BACKUP_ID \
+  server bun run environment:reset demo --environment modules
+$compose start server web
+```
+
+Operator commands take the same target, run in its server container:
+
+```sh
+docker compose -f compose.yml -f compose.shared-mailpit.yml \
+  exec server bun run operator billing-status --environment modules
+```
+
+A reset cannot undo an applied migration. If the database holds a migration
+the branch no longer has, recreate `church_modules` empty instead (drop and
+create it owned by `church_modules`, with `btree_gist`), re-run the deploy so
+`migrate` applies every migration, then reset with `demo`.
 
 ## Failure recovery
 

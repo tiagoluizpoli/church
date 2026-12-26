@@ -40,7 +40,7 @@ export const DELIBERATE_SMOKE_FALLBACK_PATHS: {
   reason: string;
 }[] = [
   {
-    path: 'apps/server/src/infrastructure/repositories/helpers.ts',
+    path: 'apps/server/src/modules/core/infrastructure/repositories/helpers.ts',
     reason: 'shared by most Drizzle repositories',
   },
   {
@@ -112,19 +112,31 @@ const CHURCH_INVITATION_SPEC_PATHS = [
 ];
 
 const CHURCH_INVITATION_SOURCE_PREFIXES = [
-  'apps/web/src/features/invitations/components/invitation-review-parts.tsx',
-  'apps/server/src/api/dtos/redemption.dto.ts',
-  'apps/server/src/application/db-redemption-manager.ts',
-  'apps/server/src/domain/contracts/application/redemption-manager.ts',
-  'apps/server/src/domain/contracts/infrastructure/ministry-invitation.repository.ts',
-  'apps/server/src/domain/entities/redemption-bundle.ts',
-  'apps/server/src/domain/services/invitations/redemption-review-token.ts',
-  'apps/server/src/infrastructure/repositories/drizzle-ministry-invitation.repository.ts',
+  'apps/web/src/features/core/invitations/components/invitation-review-parts.tsx',
+  'apps/server/src/modules/core/api/dtos/redemption.dto.ts',
+  'apps/server/src/modules/core/application/db-redemption-manager.ts',
+  'apps/server/src/modules/core/domain/contracts/application/redemption-manager.ts',
+  'apps/server/src/modules/core/domain/contracts/infrastructure/ministry-invitation.repository.ts',
+  'apps/server/src/modules/core/domain/entities/redemption-bundle.ts',
+  'apps/server/src/modules/core/domain/services/invitations/redemption-review-token.ts',
+  'apps/server/src/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository.ts',
   'apps/web/src/routeTree.gen.ts',
 ];
 
 const VOLUNTEER_TRANSFER_SPEC_PATHS = [
   'tests/identity/volunteer-transfer-journey.spec.ts',
+];
+
+// #1779 — a person deletes their account from "Minha conta": the page, its
+// two operations and the deletion behind them.
+const ACCOUNT_DELETION_SPEC_PATHS = [
+  'tests/identity/account-deletion-journey.spec.ts',
+];
+
+// #1803 — the Account photo: the picker, the crop, "Minha conta" and the user
+// menu, through real storage and two sign-ins on one browser.
+const ACCOUNT_PHOTO_SPEC_PATHS = [
+  'tests/identity/account-photo-journey.spec.ts',
 ];
 
 // #216 — the dashboard shell and its shared hooks/lib feed all three of the
@@ -166,10 +178,10 @@ const VOLUNTEER_AVAILABILITY_SPEC_PATHS = [
 // J9 (#812): swap request raise, keep, re-raise and cover.
 const SWAP_REQUEST_SPEC_PATHS = ['tests/scheduling/j9-swap-request.spec.ts'];
 
-// J10 (#826): a ChurchAdmin cancels a whole future Event after Send.
+// J10 (#826): a ChurchAdmin cancels a whole future Event after Open.
 const ADMIN_CANCEL_SPEC_PATHS = ['tests/scheduling/j10-admin-cancel.spec.ts'];
 
-// J11 (#1056): a ChurchAdmin edits a sent Event; the Assignment stays and
+// J11 (#1056): a ChurchAdmin edits an open Event; the Assignment stays and
 // Send updates tells the Volunteer.
 const ADMIN_EDIT_SPEC_PATHS = ['tests/scheduling/j11-admin-edit-event.spec.ts'];
 
@@ -307,14 +319,14 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   ...[
     'apps/web/src/routes/app/_active-church/availability.tsx',
     'apps/web/src/routes/app/_active-church/availability_.$checkId.tsx',
-    'apps/web/src/features/volunteers/components/availability-list-page.tsx',
-    'apps/web/src/features/volunteers/components/availability-detail-page.tsx',
-    'apps/web/src/features/volunteers/components/availability-detail/',
-    'apps/web/src/features/volunteers/hooks/use-availability-answer.ts',
-    'apps/web/src/features/volunteers/lib/availability-format.ts',
-    'apps/web/src/features/volunteers/hooks/use-availability-check-breadcrumb.ts',
-    'apps/web/src/features/volunteers/hooks/use-local-availability-draft.ts',
-    'apps/web/src/features/volunteers/lib/unavailable-shifts.ts',
+    'apps/web/src/features/scheduling/volunteers/components/availability-list-page.tsx',
+    'apps/web/src/features/scheduling/volunteers/components/availability-detail-page.tsx',
+    'apps/web/src/features/scheduling/volunteers/components/availability-detail/',
+    'apps/web/src/features/scheduling/volunteers/hooks/use-availability-answer.ts',
+    'apps/web/src/features/scheduling/volunteers/lib/availability-format.ts',
+    'apps/web/src/features/scheduling/volunteers/hooks/use-availability-check-breadcrumb.ts',
+    'apps/web/src/features/scheduling/volunteers/hooks/use-local-availability-draft.ts',
+    'apps/web/src/features/scheduling/volunteers/lib/unavailable-shifts.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: VOLUNTEER_AVAILABILITY_SPEC_PATHS,
@@ -328,61 +340,66 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     'apps/web/src/features/scheduling/hooks/use-answers-remind.ts',
     'apps/web/src/features/scheduling/components/builder/cycle-builder-answers.tsx',
     'apps/web/src/infrastructure/api/prepare.ts',
-    'apps/server/src/api/controllers/prepare-',
-    'apps/server/src/api/dtos/participation.dto.ts',
-    'apps/server/src/application/db-availability-check-manager.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-availability-check.repository.ts',
+    'apps/server/src/modules/scheduling/api/controllers/prepare-',
+    'apps/server/src/modules/scheduling/api/dtos/participation.dto.ts',
+    'apps/server/src/modules/scheduling/application/db-availability-check-manager.ts',
+    'apps/server/src/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: LEADER_AVAILABILITY_SPEC_PATHS,
   })),
   ...[
-    'apps/web/src/features/people/',
+    'apps/web/src/features/core/people/',
+    'apps/web/src/shared/people/',
+    'apps/web/src/shared/ministry-membership/',
     'apps/web/src/routes/app/_active-church/people',
-    'apps/server/src/api/controllers/people-controller.ts',
-    'apps/server/src/api/dtos/people-list.dto.ts',
-    'apps/server/src/application/db-people-list-manager.ts',
-    'apps/server/src/application/db-church-access-manager.ts',
-    'apps/server/src/application/db-ministry-membership-manager.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-people-list.repository.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-church-access.repository.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-ministry-membership.repository.ts',
-    'apps/server/src/domain/authority/',
+    'apps/server/src/modules/core/api/controllers/people-controller.ts',
+    'apps/server/src/modules/core/api/dtos/people-list.dto.ts',
+    'apps/server/src/modules/core/application/db-people-list-manager.ts',
+    'apps/server/src/modules/core/application/db-church-access-manager.ts',
+    'apps/server/src/modules/core/application/db-ownership-transfer-manager.ts',
+    'apps/server/src/modules/core/application/db-ministry-membership-manager.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-people-list.repository.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-church-access.repository.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-ownership-transfer.repository.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository.ts',
+    'apps/server/src/modules/core/domain/authority/',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: PEOPLE_JOURNEY_SPEC_PATHS,
   })),
   ...[
-    'apps/web/src/features/church-settings/',
+    'apps/web/src/features/core/church-settings/',
+    'apps/web/src/shared/church-settings/',
     'apps/web/src/routes/app/_active-church/church-identity',
-    'apps/server/src/api/controllers/church-settings-controller.ts',
-    'apps/server/src/api/dtos/church-settings.dto.ts',
-    'apps/server/src/application/db-church-settings-manager.ts',
-    'apps/server/src/application/church-logo-pipeline.ts',
-    'apps/server/src/domain/church-settings.ts',
-    'apps/server/src/domain/church-logo.ts',
-    'apps/server/src/infrastructure/storage/',
+    'apps/server/src/modules/core/api/controllers/church-settings-controller.ts',
+    'apps/server/src/modules/core/api/dtos/church-settings.dto.ts',
+    'apps/server/src/modules/core/application/db-church-settings-manager.ts',
+    'apps/server/src/modules/core/application/church-logo-pipeline.ts',
+    'apps/server/src/modules/core/domain/church-settings.ts',
+    'apps/server/src/modules/core/domain/church-logo.ts',
+    'libs/file-storage/src/',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: CHURCH_IDENTITY_JOURNEY_SPEC_PATHS,
   })),
   ...[
-    'apps/web/src/features/public-church/',
+    'apps/web/src/features/core/public-church/',
     'apps/web/src/routes/$slug.tsx',
     'apps/web/src/infrastructure/api/public-church-profile.ts',
-    'apps/server/src/api/controllers/public-church-profile-controller.ts',
-    'apps/server/src/api/dtos/public-church-profile.dto.ts',
-    'apps/server/src/api/dtos/public-event.dto.ts',
-    'apps/server/src/api/utils/church-page-head.ts',
-    'apps/server/src/application/db-church-programme-manager.ts',
-    'apps/server/src/application/db-public-church-profile-manager.ts',
-    'apps/server/src/application/db-public-event-manager.ts',
-    'apps/server/src/domain/public-event-cursor.ts',
-    'apps/server/src/domain/programme-order.ts',
-    'apps/server/src/domain/entities/public-event.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-church-programme.repository.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-public-event.repository.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-public-event.repository.types.ts',
+    'apps/server/src/modules/core/api/controllers/public-church-profile-controller.ts',
+    'apps/server/src/modules/core/api/dtos/public-church-profile.dto.ts',
+    'apps/server/src/modules/core/api/dtos/public-event.dto.ts',
+    'apps/server/src/modules/core/api/utils/church-page-head.ts',
+    'apps/server/src/modules/core/application/db-church-programme-manager.ts',
+    'apps/server/src/modules/core/application/db-public-church-profile-manager.ts',
+    'apps/server/src/modules/core/application/db-public-event-manager.ts',
+    'apps/server/src/modules/core/domain/public-event-cursor.ts',
+    'apps/server/src/modules/core/domain/programme-order.ts',
+    'apps/server/src/modules/core/domain/entities/public-event.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-church-programme.repository.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-public-event.repository.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-public-event.repository.types.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: PUBLIC_CHURCH_PROFILE_SPEC_PATHS,
@@ -400,7 +417,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   })),
   {
     sourcePathPrefix:
-      'apps/web/src/features/ministries/components/ministry-workspace.tsx',
+      'apps/web/src/features/core/ministries/components/ministry-workspace.tsx',
     specPaths: MINISTRY_TABS_SPEC_PATHS,
   },
   ...[
@@ -411,14 +428,23 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     sourcePathPrefix,
     specPaths: PREPARE_PANEL_SPEC_PATHS,
   })),
+  // #1914: a phone drawer's long title and its close button. The surface is in
+  // many journeys, so it keeps the critical smoke set too.
+  {
+    sourcePathPrefix: 'apps/web/src/components/responsive-form-surface.tsx',
+    specPaths: [
+      'tests/components/responsive-form-surface.spec.ts',
+      ...CRITICAL_SMOKE_SPEC_PATHS,
+    ],
+  },
   // #900: the server-side list filtering, counts and paging of #899.
   ...[
-    'apps/web/src/features/ministries/components/ministry-list-page.tsx',
-    'apps/web/src/features/ministries/components/usual-setup/usual-setup-list.tsx',
-    'apps/web/src/features/ministries/ministry-queries.ts',
+    'apps/web/src/features/core/ministries/components/ministry-list-page.tsx',
+    'apps/web/src/features/scheduling/components/usual-setup/usual-setup-list.tsx',
+    'apps/web/src/shared/queries/ministry-queries.ts',
     'apps/web/src/routes/app/_active-church/ministries/index.tsx',
-    'apps/server/src/api/dtos/ministry.dto.ts',
-    'apps/server/src/domain/ministry-list-cursor.ts',
+    'apps/server/src/modules/core/api/dtos/ministry.dto.ts',
+    'apps/server/src/modules/core/domain/ministry-list-cursor.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: MINISTRIES_JOURNEY_SPEC_PATHS,
@@ -426,20 +452,20 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // Ministry and participation persistence serves far more than the lists, so
   // these keep the critical smoke set and add the list journeys.
   ...[
-    'apps/server/src/application/db-ministry-manager.ts',
-    'apps/server/src/domain/contracts/application/ministry-manager.ts',
-    'apps/server/src/domain/contracts/infrastructure/ministry.repository.ts',
-    'apps/server/src/domain/entities/ministry.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-ministry.repository.ts',
+    'apps/server/src/modules/core/application/db-ministry-manager.ts',
+    'apps/server/src/modules/core/domain/contracts/application/ministry-manager.ts',
+    'apps/server/src/modules/core/domain/contracts/infrastructure/ministry.repository.ts',
+    'apps/server/src/modules/core/domain/entities/ministry.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-ministry.repository.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: [...MINISTRIES_JOURNEY_SPEC_PATHS, ...CRITICAL_SMOKE_SPEC_PATHS],
   })),
   ...[
-    'apps/server/src/domain/contracts/infrastructure/ministry-participation.repository.ts',
-    'apps/server/src/domain/entities/ministry-participation.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-ministry-participation.repository.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-ministry-participation.repository.types.ts',
+    'apps/server/src/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository.ts',
+    'apps/server/src/modules/scheduling/domain/entities/ministry-participation.ts',
+    'apps/server/src/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository.ts',
+    'apps/server/src/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository.types.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: [
@@ -449,7 +475,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     ],
   })),
   {
-    sourcePathPrefix: 'apps/server/src/domain/schedule-list-cursor.ts',
+    sourcePathPrefix:
+      'apps/server/src/modules/scheduling/domain/schedule-list-cursor.ts',
     specPaths: SCHEDULE_LIST_SPEC_PATHS,
   },
   {
@@ -464,14 +491,14 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   {
     // Home renders Leadership for a leader or admin; both specs load `/` so.
     sourcePathPrefix:
-      'apps/web/src/features/home/components/leadership-section.tsx',
+      'apps/web/src/features/scheduling/components/home/leadership-section.tsx',
     specPaths: [
       'tests/scheduling/event-templates.spec.ts',
       ...CYCLE_HANDOFF_SPEC_PATHS,
     ],
   },
   {
-    sourcePathPrefix: 'apps/server/src/domain/list-cursor.ts',
+    sourcePathPrefix: 'apps/server/src/shared/domain/list-cursor.ts',
     specPaths: [
       ...INVITATION_JOURNEY_SPEC_PATHS,
       ...PEOPLE_JOURNEY_SPEC_PATHS,
@@ -480,20 +507,21 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     ],
   },
   ...[
-    'apps/server/src/domain/invitation-list-cursor.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-invitation-list.repository.ts',
+    'apps/server/src/modules/core/domain/invitation-list-cursor.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-invitation-list.repository.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: INVITATION_JOURNEY_SPEC_PATHS,
   })),
   {
-    sourcePathPrefix: 'apps/server/src/domain/people-list-cursor.ts',
+    sourcePathPrefix:
+      'apps/server/src/modules/core/domain/people-list-cursor.ts',
     specPaths: PEOPLE_JOURNEY_SPEC_PATHS,
   },
   {
     // The paged list routes: Invitations, People, Ministries, Notifications
     // and Schedules.
-    sourcePathPrefix: 'apps/server/src/api/dtos/page-limit.dto.ts',
+    sourcePathPrefix: 'apps/server/src/shared/api/dtos/page-limit.dto.ts',
     specPaths: [
       ...INVITATION_JOURNEY_SPEC_PATHS,
       ...PEOPLE_JOURNEY_SPEC_PATHS,
@@ -505,7 +533,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   {
     // The bell's inbox, and the N2 that J5 polls for.
     sourcePathPrefix:
-      'apps/server/src/api/controllers/notification-controller.ts',
+      'apps/server/src/modules/core/api/controllers/notification-controller.ts',
     specPaths: [...NOTIFICATION_BELL_SPEC_PATHS, ...CYCLE_HANDOFF_SPEC_PATHS],
   },
   {
@@ -520,7 +548,16 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // J4 (#667): Pessoas → Convites (list and Invite dialog) and the list
   // controller the invited leader and Volunteer journey drives.
   {
-    sourcePathPrefix: 'apps/web/src/features/invitations/',
+    sourcePathPrefix: 'apps/web/src/features/core/invitations/',
+    specPaths: INVITATION_JOURNEY_SPEC_PATHS,
+  },
+  {
+    sourcePathPrefix: 'apps/web/src/shared/invitations/',
+    specPaths: INVITATION_JOURNEY_SPEC_PATHS,
+  },
+  {
+    sourcePathPrefix:
+      'apps/web/src/routes/app/invitations/-invitation-frame.tsx',
     specPaths: INVITATION_JOURNEY_SPEC_PATHS,
   },
   {
@@ -530,13 +567,13 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   },
   {
     sourcePathPrefix:
-      'apps/server/src/api/controllers/invitation-controller.ts',
+      'apps/server/src/modules/core/api/controllers/invitation-controller.ts',
     specPaths: INVITATION_JOURNEY_SPEC_PATHS,
   },
   // J4 opens both joining links from the invitation emails this sender captured.
   {
     sourcePathPrefix:
-      'apps/server/src/infrastructure/services/capture-email-sender.ts',
+      'apps/server/src/modules/core/infrastructure/services/capture-email-sender.ts',
     specPaths: INVITATION_JOURNEY_SPEC_PATHS,
   },
   {
@@ -571,7 +608,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     // Rendered only within the planning-admin surface (planning-admin.tsx
     // itself, and cycle-review-card.tsx inside components/planning-admin/).
     sourcePathPrefix:
-      'apps/web/src/features/scheduling/components/planning-admin.tsx',
+      'apps/web/src/features/core/calendar/components/planning-admin.tsx',
     specPaths: PLANNING_ADMIN_SPEC_PATHS,
   },
   {
@@ -619,7 +656,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   },
   {
     sourcePathPrefix:
-      'apps/web/src/features/scheduling/hooks/use-cycle-breadcrumb.ts',
+      'apps/web/src/features/core/calendar/hooks/use-cycle-breadcrumb.ts',
     specPaths: ['tests/scheduling/a11y-planning-nav.spec.ts'],
   },
   {
@@ -653,9 +690,19 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     // page.goto('/cycles'), which renders this
     // directory's components, matching the route-level entry above.
     sourcePathPrefix:
-      'apps/web/src/features/scheduling/components/planning-admin/',
+      'apps/web/src/features/core/calendar/components/planning-admin/',
     specPaths: PLANNING_ADMIN_SPEC_PATHS,
   },
+  // #1694 — what the calendar screens take from outside: the shared Retry alert
+  // and the reads Scheduling hands them to refresh.
+  ...[
+    'apps/web/src/shared/components/retry-alert.tsx',
+    'apps/web/src/shared/components/calendar-change-reads',
+    'apps/web/src/features/scheduling/utils/calendar-change-reads.ts',
+  ].map((sourcePathPrefix) => ({
+    sourcePathPrefix,
+    specPaths: PLANNING_ADMIN_SPEC_PATHS,
+  })),
   {
     // BL-023 (#25): the shared DataTable convention wrapper is consumed by
     // both the planning-admin cycle list/review/template tables (#270,
@@ -706,8 +753,17 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   {
     // Schedule breadcrumbs use leader-scoped metadata on the N2 destination.
     sourcePathPrefix:
-      'apps/web/src/features/scheduling/hooks/use-cycle-breadcrumb.ts',
+      'apps/web/src/features/core/calendar/hooks/use-cycle-breadcrumb.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
+  },
+  {
+    // #1694 — the Schedule pages' half of the Cycle crumb.
+    sourcePathPrefix:
+      'apps/web/src/features/scheduling/hooks/use-schedule-cycle-breadcrumb.ts',
+    specPaths: [
+      'tests/scheduling/a11y-planning-nav.spec.ts',
+      ...CYCLE_HANDOFF_SPEC_PATHS,
+    ],
   },
   {
     // #289 — added smoke.spec.ts and us4-schedule-publish.spec.ts, verified
@@ -740,7 +796,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // that mints/resends invitations and the manager whose ensureMintableScope
   // returns the indistinguishable not-found (#68).
   {
-    sourcePathPrefix: 'apps/server/src/api/controllers/ministry-controller.ts',
+    sourcePathPrefix:
+      'apps/server/src/modules/core/api/controllers/ministry-controller.ts',
     specPaths: [
       'tests/identity/cross-tenant-invitation-isolation.spec.ts',
       ...INVITATION_JOURNEY_SPEC_PATHS,
@@ -749,7 +806,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   },
   {
     sourcePathPrefix:
-      'apps/server/src/application/db-ministry-invitation-manager.ts',
+      'apps/server/src/modules/core/application/db-ministry-invitation-manager.ts',
     specPaths: [
       'tests/identity/cross-tenant-invitation-isolation.spec.ts',
       ...INVITATION_JOURNEY_SPEC_PATHS,
@@ -844,15 +901,15 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     specPaths: VOLUNTEER_TRANSFER_SPEC_PATHS,
   },
   {
-    sourcePathPrefix: 'apps/web/src/features/volunteer-transfer/',
+    sourcePathPrefix: 'apps/web/src/features/core/volunteer-transfer/',
     specPaths: VOLUNTEER_TRANSFER_SPEC_PATHS,
   },
   ...[
-    'apps/server/src/api/auth/require-redeemer.ts',
-    'apps/server/src/api/controllers/church-invitation-redemption-controller.ts',
-    'apps/server/src/api/controllers/ministry-invitation-redemption-controller.ts',
-    'apps/server/src/api/controllers/volunteer-transfer-controller.ts',
-    'apps/server/src/api/controllers/redemption-debug-controller.ts',
+    'apps/server/src/modules/core/api/auth/require-redeemer.ts',
+    'apps/server/src/modules/core/api/controllers/church-invitation-redemption-controller.ts',
+    'apps/server/src/modules/core/api/controllers/ministry-invitation-redemption-controller.ts',
+    'apps/server/src/modules/core/api/controllers/volunteer-transfer-controller.ts',
+    'apps/server/src/modules/core/api/controllers/redemption-debug-controller.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: [
@@ -862,9 +919,33 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   })),
   {
     sourcePathPrefix:
-      'apps/server/src/application/db-volunteer-transfer-manager.ts',
+      'apps/server/src/modules/core/application/db-volunteer-transfer-manager.ts',
     specPaths: VOLUNTEER_TRANSFER_SPEC_PATHS,
   },
+  ...[
+    'apps/web/src/features/core/account/',
+    'apps/web/src/routes/app/account.tsx',
+    'apps/server/src/modules/core/api/controllers/account-controller.ts',
+    'apps/server/src/modules/core/api/dtos/account-deletion.dto.ts',
+    'apps/server/src/modules/core/application/db-account-deletion-manager.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-account-deletion.repository.ts',
+  ].map((sourcePathPrefix) => ({
+    sourcePathPrefix,
+    specPaths: ACCOUNT_DELETION_SPEC_PATHS,
+  })),
+  ...[
+    'apps/web/src/features/core/account/',
+    'apps/web/src/routes/app/account.tsx',
+    'apps/web/src/components/user-menu.tsx',
+    'apps/web/src/shared/utils/account-photo-query.ts',
+    'apps/web/src/shared/components/image-crop-stage.tsx',
+    'apps/web/src/shared/hooks/use-image-crop.ts',
+    'apps/web/src/shared/utils/image-crop.ts',
+    'apps/server/src/modules/core/application/db-account-photo-manager.ts',
+  ].map((sourcePathPrefix) => ({
+    sourcePathPrefix,
+    specPaths: ACCOUNT_PHOTO_SPEC_PATHS,
+  })),
   // #216 — Volunteer dashboard Availability and Assignment journeys: the
   // "Availability needed" task/editor and the "I cannot serve" assignment
   // response, proven end to end by these two specs, the only ones that drive
@@ -875,15 +956,14 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   },
   {
     sourcePathPrefix:
-      'apps/web/src/features/volunteers/hooks/use-my-schedule-refresh.ts',
+      'apps/web/src/features/scheduling/volunteers/hooks/use-my-schedule-refresh.ts',
     specPaths: VOLUNTEER_DASHBOARD_SPEC_PATHS,
   },
   {
     // #218 — shared by every dashboard hook (use-volunteer-dashboard,
     // use-my-schedule-refresh) and by use-notification-inbox, so a change here
     // is verified by both the offline and notification-bell journeys.
-    sourcePathPrefix:
-      'apps/web/src/features/volunteers/hooks/use-online-state.ts',
+    sourcePathPrefix: 'apps/web/src/shared/hooks/use-online-state.ts',
     specPaths: [
       ...VOLUNTEER_DASHBOARD_SPEC_PATHS,
       ...NOTIFICATION_BELL_SPEC_PATHS,
@@ -893,17 +973,23 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     // #218 — the offline/last-known-data alert rendered only from the
     // dashboard shell.
     sourcePathPrefix:
-      'apps/web/src/features/volunteers/components/my-schedule-offline-banner.tsx',
+      'apps/web/src/features/scheduling/volunteers/components/my-schedule-offline-banner.tsx',
     specPaths: ['tests/volunteer-dashboard/us5-offline.spec.ts'],
   },
   // J8 exercises publication, changes, Send updates and recipient bell details.
   ...[
-    'apps/server/src/domain/schedule-changes.ts',
-    'apps/server/src/domain/notification-kinds.ts',
-    'apps/server/src/application/church-notifier.ts',
-    'apps/server/src/application/db-outbox-drainer.ts',
-    'apps/web/src/features/notifications/lib/notification-render.ts',
-    'apps/web/src/features/notifications/lib/notification-navigation.ts',
+    'apps/server/src/modules/scheduling/domain/schedule-changes.ts',
+    'apps/server/src/modules/core/domain/notification-kinds.ts',
+    'apps/server/src/modules/scheduling/domain/scheduling-notification-kinds.ts',
+    'apps/server/src/modules/core/application/church-notifier.ts',
+    // The drainer moved to @lunalabs/notifications (#1663); its Scheduling kinds stay here.
+    'apps/server/src/modules/scheduling/application/scheduling-notification-kinds.ts',
+    'libs/notifications/src/outbox-drainer.ts',
+    'apps/web/src/features/core/notifications/lib/notification-render.ts',
+    'apps/web/src/features/core/notifications/lib/notification-navigation.ts',
+    // Each Module's notice words and links (#1704).
+    'apps/web/src/features/core/notifications/lib/core-notification-kinds.ts',
+    'apps/web/src/features/scheduling/utils/scheduling-notification-kinds.ts',
     'apps/web/src/features/scheduling/components/builder/schedule-publish.tsx',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
@@ -914,7 +1000,7 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // us4-schedule-publish to assert a volunteer sees a just-published shift.
   {
     sourcePathPrefix:
-      'apps/web/src/features/volunteers/components/my-ministry-schedule-page.tsx',
+      'apps/web/src/features/scheduling/volunteers/components/my-ministry-schedule-page.tsx',
     specPaths: ['tests/scheduling/us4-schedule-publish.spec.ts'],
   },
   // #216 — the volunteer-facing generated API client backs the dashboard
@@ -939,10 +1025,18 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     specPaths: NOTIFICATION_BELL_SPEC_PATHS,
   },
   {
-    // J5 observes a live N2 from Send, complementing the bell history seam.
-    sourcePathPrefix: 'apps/web/src/features/notifications/',
+    // J5 observes a live N2 from Open, complementing the bell history seam.
+    sourcePathPrefix: 'apps/web/src/features/core/notifications/',
     specPaths: [...NOTIFICATION_BELL_SPEC_PATHS, ...CYCLE_HANDOFF_SPEC_PATHS],
   },
+  // Scheduling's words for those notices, and the shape both Modules fill (#1704).
+  ...[
+    'apps/web/src/features/scheduling/utils/scheduling-notification-kinds',
+    'apps/web/src/shared/components/notification-catalog.types.ts',
+  ].map((sourcePathPrefix) => ({
+    sourcePathPrefix,
+    specPaths: [...NOTIFICATION_BELL_SPEC_PATHS, ...CYCLE_HANDOFF_SPEC_PATHS],
+  })),
   // #216 — the assign (assignment/publish) generated API client backs the
   // cycle-builder used at the assign route; already the exact spec pair
   // the critical-smoke fallback would run, made explicit rather than
@@ -991,9 +1085,9 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // rendering/navigation it drives.
   ...[
     'apps/web/src/features/scheduling/components/builder/swap-request/',
-    'apps/web/src/features/volunteers/components/swap-request-sheet.tsx',
-    'apps/web/src/features/volunteers/components/swap-withdraw-button.tsx',
-    'apps/web/src/features/volunteers/components/assignment-detail-page.tsx',
+    'apps/web/src/features/scheduling/volunteers/components/swap-request-sheet.tsx',
+    'apps/web/src/features/scheduling/volunteers/components/swap-withdraw-button.tsx',
+    'apps/web/src/features/scheduling/volunteers/components/assignment-detail-page.tsx',
     'apps/web/src/infrastructure/api/swap-requests.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
@@ -1001,38 +1095,45 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   })),
   // J10 (#826) — the Event cancellation dialog and its entry points.
   ...[
-    'apps/web/src/features/scheduling/components/planning-admin/event-cancel-dialog.tsx',
-    'apps/web/src/features/scheduling/components/planning-admin/event-edit-page.tsx',
-    'apps/server/src/api/utils/cancel-confirmation.ts',
-    'apps/server/src/domain/services/planning/event-cancellation.ts',
-    'apps/server/src/domain/errors/admin-cancellation-window-closed.ts',
-    'apps/server/src/domain/errors/cancel-confirmation-mismatch.ts',
-    'apps/server/src/domain/contracts/application/planning-event-manager.ts',
-    'apps/server/src/domain/contracts/infrastructure/planning-event.repository.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-planning-event.repository.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-planning-event.repository.types.ts',
-    'apps/server/src/infrastructure/repositories/drizzle-assignment-audit.repository.ts',
-    'apps/server/src/infrastructure/mappers/event-time-block.mapper.ts',
-    'apps/server/src/infrastructure/services/email-templates.ts',
-    'apps/server/src/domain/contracts/infrastructure/email-sender.ts',
-    'apps/server/src/api/dtos/planning-event.dto.ts',
-    'apps/server/src/api/dtos/member-notification.dto.ts',
-    'apps/server/src/api/utils/error-messages.ts',
-    'apps/server/src/api/utils/error-table.ts',
-    'apps/server/src/application/db-volunteer-manager.ts',
-    'apps/server/src/domain/errors/index.ts',
-    'apps/server/src/domain/errors/validation-rule-error.ts',
+    'apps/web/src/features/core/calendar/components/planning-admin/event-cancel-dialog.tsx',
+    'apps/web/src/features/core/calendar/components/planning-admin/event-edit-page.tsx',
+    'apps/server/src/modules/core/api/utils/cancel-confirmation.ts',
+    'apps/server/src/modules/core/domain/services/planning/event-cancellation.ts',
+    'apps/server/src/modules/core/domain/errors/admin-cancellation-window-closed.ts',
+    'apps/server/src/modules/core/domain/errors/cancel-confirmation-mismatch.ts',
+    'apps/server/src/modules/core/domain/contracts/application/planning-event-manager.ts',
+    'apps/server/src/modules/core/domain/contracts/infrastructure/planning-event.repository.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-planning-event.repository.ts',
+    'apps/server/src/modules/core/infrastructure/repositories/drizzle-planning-event.repository.types.ts',
+    'apps/server/src/modules/scheduling/infrastructure/repositories/drizzle-assignment-audit.repository.ts',
+    'apps/server/src/modules/core/infrastructure/mappers/event-time-block.mapper.ts',
+    'apps/server/src/modules/core/infrastructure/services/email-templates.ts',
+    'apps/server/src/modules/core/infrastructure/services/core-email-templates.ts',
+    'apps/server/src/modules/scheduling/infrastructure/services/scheduling-email-templates.ts',
+    'apps/server/src/modules/core/domain/contracts/infrastructure/email-sender.ts',
+    'apps/server/src/modules/scheduling/domain/contracts/infrastructure/scheduling-email-sender.ts',
+    'apps/server/src/modules/core/api/dtos/planning-event.dto.ts',
+    'apps/server/src/modules/core/api/dtos/member-notification.dto.ts',
+    'apps/server/src/modules/core/api/utils/error-messages.ts',
+    'apps/server/src/shared/api/utils/error-table.ts',
+    'apps/server/src/modules/scheduling/api/utils/scheduling-error-messages.ts',
+    'apps/server/src/modules/scheduling/api/utils/scheduling-error-table.ts',
+    'apps/server/src/main/fastify/error-catalog.ts',
+    'apps/server/src/modules/scheduling/application/db-volunteer-manager.ts',
+    'apps/server/src/modules/core/application/db-volunteer-home-manager.ts',
+    'apps/server/src/modules/scheduling/application/scheduling-volunteer-home-answer.ts',
+    'apps/server/src/shared/domain/errors/validation-rule-error.ts',
     'apps/web/src/infrastructure/api/churchAPI.schemas.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: ADMIN_CANCEL_SPEC_PATHS,
   })),
-  // J11 (#1056) — the sent-Event edit dialog and its entry points.
+  // J11 (#1056) — the open-Event edit dialog and its entry points.
   ...[
-    'apps/web/src/features/scheduling/components/planning-admin/event-edit-preview.tsx',
-    'apps/web/src/features/scheduling/components/planning-admin/calendar-row.tsx',
-    'apps/web/src/features/scheduling/components/planning-admin/planning-event-card.tsx',
-    'apps/web/src/features/scheduling/components/planning-admin/cycle-review-card.tsx',
+    'apps/web/src/features/core/calendar/components/planning-admin/event-edit-preview.tsx',
+    'apps/web/src/features/core/calendar/components/planning-admin/calendar-row.tsx',
+    'apps/web/src/features/core/calendar/components/planning-admin/planning-event-card.tsx',
+    'apps/web/src/features/core/calendar/components/planning-admin/cycle-review-card.tsx',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: ADMIN_EDIT_SPEC_PATHS,
@@ -1043,38 +1144,46 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // (planning-cross-tenant-isolation), and quick-create's Church-local
   // Instant (single-create-event-ui).
   ...[
-    'apps/server/src/api/controllers/cycle-admin-controller.ts',
-    'apps/server/src/api/controllers/event-template-admin-controller.ts',
-    'apps/server/src/api/controllers/planning-event-admin-controller.ts',
-    'apps/server/src/api/controllers/event-time-block-admin-controller.ts',
-    'apps/server/src/api/controllers/ministry-admin-controller.ts',
+    'apps/server/src/modules/core/api/controllers/cycle-admin-controller.ts',
+    'apps/server/src/modules/core/api/controllers/event-template-admin-controller.ts',
+    'apps/server/src/modules/core/api/controllers/planning-event-admin-controller.ts',
+    'apps/server/src/modules/core/api/controllers/event-time-block-admin-controller.ts',
+    'apps/server/src/modules/scheduling/api/controllers/ministry-admin-controller.ts',
   ].map((sourcePathPrefix) => ({
     sourcePathPrefix,
     specPaths: [...CYCLE_EDGE_SPEC_PATHS, ...CYCLE_HANDOFF_SPEC_PATHS],
   })),
   {
-    // J5 follows the actual Send transaction: graph validation, staffing
+    // J5 follows the actual Open transaction: graph validation, staffing
     // pre-fill and N2 enqueue all occur in this manager.
-    sourcePathPrefix: 'apps/server/src/application/db-cycle-manager.ts',
-    specPaths: CYCLE_HANDOFF_SPEC_PATHS,
-  },
-  {
-    // J5 edits retained Event blocks and removes a Draft Event before Send.
     sourcePathPrefix:
-      'apps/server/src/application/db-planning-event-manager.ts',
+      'apps/server/src/modules/core/application/db-cycle-manager.ts',
+    specPaths: CYCLE_HANDOFF_SPEC_PATHS,
+  },
+  {
+    // J5 edits retained Event blocks and removes a Draft Event before Open.
+    sourcePathPrefix:
+      'apps/server/src/modules/core/application/db-planning-event-manager.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   },
   {
     sourcePathPrefix:
-      'apps/server/src/application/usual-setup-staffing-seeder.ts',
+      'apps/server/src/modules/scheduling/application/usual-setup-staffing-seeder.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   },
   {
-    sourcePathPrefix: 'apps/server/src/application/church-notifications.ts',
+    sourcePathPrefix:
+      'apps/server/src/modules/core/application/church-notifications.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   },
   {
-    sourcePathPrefix: 'apps/server/src/application/db-outbox-drainer.ts',
+    // N2's delivery; the drainer itself moved to @lunalabs/notifications (#1663).
+    sourcePathPrefix:
+      'apps/server/src/modules/scheduling/application/scheduling-notification-kinds.ts',
+    specPaths: CYCLE_HANDOFF_SPEC_PATHS,
+  },
+  {
+    sourcePathPrefix: 'libs/notifications/src/outbox-drainer.ts',
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   },
   // #217 — the assign controllers own shift assignment, unassignment, and
@@ -1082,7 +1191,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // focused commit, and us5-leader-reassign's mid-cycle reassign. #1264 split
   // them into assign-cycle- and assign-staffing-controller; the prefix covers both.
   {
-    sourcePathPrefix: 'apps/server/src/api/controllers/assign-',
+    sourcePathPrefix:
+      'apps/server/src/modules/scheduling/api/controllers/assign-',
     specPaths: [
       'tests/scheduling/qualification.spec.ts',
       'tests/scheduling/builder-event-time-block-focus.spec.ts',
@@ -1094,7 +1204,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // it also owns the /notifications list, read, and read-all endpoints the
   // bell and inbox call. #746 — its /answer endpoint also owns J7.
   {
-    sourcePathPrefix: 'apps/server/src/api/controllers/volunteer-controller.ts',
+    sourcePathPrefix:
+      'apps/server/src/modules/core/api/controllers/volunteer-controller.ts',
     specPaths: [
       ...VOLUNTEER_AVAILABILITY_SPEC_PATHS,
       'tests/scheduling/us5-leader-reassign.spec.ts',
@@ -1105,33 +1216,35 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // the shared Assignment rules, and their web twins.
   ...mapEach({
     paths: [
-      'apps/server/src/application/db-assignment-manager.ts',
-      'apps/server/src/domain/contracts/application/assignment-manager.ts',
-      'apps/server/src/domain/errors/shift-started.ts',
+      'apps/server/src/modules/scheduling/application/db-assignment-manager.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/assignment-manager.ts',
+      'apps/server/src/modules/scheduling/domain/errors/shift-started.ts',
     ],
     specPaths: ASSIGNMENT_SPEC_PATHS,
   }),
   // Cancelling an Event releases Assignments through the lifecycle too.
   ...mapEach({
     paths: [
-      'apps/server/src/application/assignment-lifecycle.ts',
-      'apps/server/src/domain/contracts/application/assignment-lifecycle.ts',
+      'apps/server/src/modules/scheduling/application/assignment-lifecycle.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/assignment-lifecycle.ts',
     ],
     specPaths: [...ASSIGNMENT_SPEC_PATHS, ...ADMIN_CANCEL_SPEC_PATHS],
   }),
   ...mapEach({
     paths: [
-      'apps/server/src/domain/services/scheduling/assignment-eligibility.ts',
-      'apps/server/src/domain/services/scheduling/assignment-eligibility.types.ts',
-      'apps/server/src/api/dtos/assign.dto.ts',
-      'apps/server/src/api/dtos/cycle-builder.dto.ts',
+      'apps/server/src/modules/scheduling/domain/services/scheduling/assignment-eligibility.ts',
+      'apps/server/src/modules/scheduling/domain/services/scheduling/assignment-eligibility.types.ts',
+      'apps/server/src/modules/scheduling/api/dtos/assign.dto.ts',
+      'apps/server/src/modules/scheduling/api/dtos/cycle-builder.dto.ts',
       'apps/web/src/features/scheduling/utils/scheduling-rules.ts',
       'apps/web/src/features/scheduling/utils/shift-verdict.ts',
     ],
     specPaths: [...ASSIGNMENT_SPEC_PATHS, ...BUILDER_SPEC_PATHS],
   }),
   ...mapEach({
-    paths: ['apps/server/src/domain/event-time-block-cancellation.ts'],
+    paths: [
+      'apps/server/src/modules/core/domain/event-time-block-cancellation.ts',
+    ],
     specPaths: [
       ...ASSIGNMENT_SPEC_PATHS,
       ...BUILDER_SPEC_PATHS,
@@ -1139,28 +1252,28 @@ export const JOURNEY_MAP: JourneyMapping[] = [
     ],
   }),
   ...mapEach({
-    paths: ['apps/server/src/domain/entities/shift.ts'],
+    paths: ['apps/server/src/modules/scheduling/domain/entities/shift.ts'],
     specPaths: [...ASSIGNMENT_SPEC_PATHS, ...PREPARE_SPEC_PATHS],
   }),
   ...mapEach({
     paths: [
-      'apps/server/src/application/db-assignment-proposal-manager.ts',
-      'apps/server/src/domain/contracts/application/assignment-proposal-manager.ts',
-      'apps/server/src/domain/services/scheduling/assignment-proposal.ts',
+      'apps/server/src/modules/scheduling/application/db-assignment-proposal-manager.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/assignment-proposal-manager.ts',
+      'apps/server/src/modules/scheduling/domain/services/scheduling/assignment-proposal.ts',
     ],
     specPaths: ['tests/scheduling/us4-schedule-publish.spec.ts'],
   }),
   ...mapEach({
     paths: [
-      'apps/server/src/application/db-schedule-builder-reader.ts',
-      'apps/server/src/domain/contracts/application/schedule-builder-reader.ts',
+      'apps/server/src/modules/scheduling/application/db-schedule-builder-reader.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/schedule-builder-reader.ts',
     ],
     specPaths: BUILDER_SPEC_PATHS,
   }),
   ...mapEach({
     paths: [
-      'apps/server/src/application/db-schedule-publisher.ts',
-      'apps/server/src/domain/contracts/application/schedule-publisher.ts',
+      'apps/server/src/modules/scheduling/application/db-schedule-publisher.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/schedule-publisher.ts',
     ],
     specPaths: [
       'tests/scheduling/smoke.spec.ts',
@@ -1170,8 +1283,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // What changed since a Volunteer was last told: Send updates.
   ...mapEach({
     paths: [
-      'apps/server/src/application/db-schedule-change-reader.ts',
-      'apps/server/src/domain/contracts/application/schedule-change-reader.ts',
+      'apps/server/src/modules/scheduling/application/db-schedule-change-reader.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/schedule-change-reader.ts',
     ],
     specPaths: [
       'tests/scheduling/us4-schedule-publish.spec.ts',
@@ -1181,16 +1294,16 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   }),
   ...mapEach({
     paths: [
-      'apps/server/src/application/db-schedule-read-model.ts',
-      'apps/server/src/domain/contracts/application/schedule-read-model.ts',
+      'apps/server/src/modules/scheduling/application/db-schedule-read-model.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/schedule-read-model.ts',
     ],
     specPaths: [...SCHEDULE_LIST_SPEC_PATHS, ...PREPARE_SPEC_PATHS],
   }),
   ...mapEach({
     paths: [
-      'apps/server/src/application/db-prepare-manager.ts',
-      'apps/server/src/domain/contracts/application/prepare-manager.ts',
-      'apps/server/src/application/participation-view-filter.ts',
+      'apps/server/src/modules/scheduling/application/db-prepare-manager.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/prepare-manager.ts',
+      'apps/server/src/modules/scheduling/application/participation-view-filter.ts',
     ],
     specPaths: [
       ...SCHEDULE_LIST_SPEC_PATHS,
@@ -1200,8 +1313,8 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   }),
   ...mapEach({
     paths: [
-      'apps/server/src/application/db-participation-reader.ts',
-      'apps/server/src/domain/contracts/application/participation-reader.ts',
+      'apps/server/src/modules/scheduling/application/db-participation-reader.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/participation-reader.ts',
     ],
     specPaths: [
       ...BUILDER_SPEC_PATHS,
@@ -1212,36 +1325,38 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // Usual setup is edited on the Ministry and read by Prepare.
   ...mapEach({
     paths: [
-      'apps/server/src/application/db-usual-setup-manager.ts',
-      'apps/server/src/domain/contracts/application/usual-setup-manager.ts',
-      'apps/server/src/api/controllers/usual-setup-controller.ts',
-      'apps/server/src/api/dtos/usual-setup.dto.ts',
+      'apps/server/src/modules/scheduling/application/db-usual-setup-manager.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/usual-setup-manager.ts',
+      'apps/server/src/modules/scheduling/api/controllers/usual-setup-controller.ts',
+      'apps/server/src/modules/scheduling/api/dtos/usual-setup.dto.ts',
     ],
     specPaths: [...MINISTRIES_JOURNEY_SPEC_PATHS, ...PREPARE_SPEC_PATHS],
   }),
   ...mapEach({
     paths: [
-      'apps/server/src/domain/contracts/application/usual-setup-staffing-seeder.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/usual-setup-staffing-seeder.ts',
     ],
     specPaths: CYCLE_HANDOFF_SPEC_PATHS,
   }),
   ...mapEach({
     paths: [
-      'apps/server/src/domain/contracts/application/availability-check-manager.ts',
-      'apps/server/src/infrastructure/repositories/drizzle-availability-check.repository.types.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/availability-check-manager.ts',
+      'apps/server/src/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository.types.ts',
     ],
     specPaths: LEADER_AVAILABILITY_SPEC_PATHS,
   }),
   // The live-Time-block filter of the participation and Availability reads.
   ...mapEach({
     paths: [
-      'apps/server/src/infrastructure/repositories/live-event-time-block.ts',
+      'apps/server/src/modules/core/infrastructure/repositories/live-event-time-block.ts',
     ],
     specPaths: [...PREPARE_SPEC_PATHS, ...LEADER_AVAILABILITY_SPEC_PATHS],
   }),
   ...mapEach({
     paths: [
-      'apps/server/src/domain/contracts/application/volunteer-manager.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/volunteer-manager.ts',
+      'apps/server/src/modules/core/domain/contracts/application/volunteer-home-manager.ts',
+      'apps/server/src/modules/core/domain/contracts/application/volunteer-home-answer.ts',
     ],
     specPaths: [
       ...VOLUNTEER_AVAILABILITY_SPEC_PATHS,
@@ -1254,25 +1369,25 @@ export const JOURNEY_MAP: JourneyMapping[] = [
   // Typst templates are not production paths here; the server suites own them.
   ...mapEach({
     paths: [
-      'apps/server/src/api/controllers/event-group-controller',
-      'apps/server/src/api/controllers/schedule-export-controller',
-      'apps/server/src/api/dtos/event-group.dto.ts',
-      'apps/server/src/api/dtos/schedule-export.dto.ts',
-      'apps/server/src/api/utils/schedule-export-render',
-      'apps/server/src/application/db-event-group-manager.ts',
-      'apps/server/src/application/db-schedule-export-reader.ts',
-      'apps/server/src/domain/contracts/application/event-group-manager.ts',
-      'apps/server/src/domain/contracts/application/schedule-export-reader.ts',
-      'apps/server/src/domain/contracts/infrastructure/event-group.repository.ts',
-      'apps/server/src/domain/contracts/infrastructure/schedule-export.repository.ts',
-      'apps/server/src/domain/contracts/infrastructure/typst-renderer.ts',
-      'apps/server/src/domain/errors/schedule-export.ts',
-      'apps/server/src/domain/errors/typst-render.ts',
-      'apps/server/src/domain/services/scheduling/schedule-export/',
-      'apps/server/src/infrastructure/repositories/drizzle-event-group.repository',
-      'apps/server/src/infrastructure/repositories/drizzle-schedule-export.repository',
-      'apps/server/src/infrastructure/typst/',
-      'apps/web/src/features/ministries/components/event-groups-editor',
+      'apps/server/src/modules/scheduling/api/controllers/event-group-controller',
+      'apps/server/src/modules/scheduling/api/controllers/schedule-export-controller',
+      'apps/server/src/modules/scheduling/api/dtos/event-group.dto.ts',
+      'apps/server/src/modules/scheduling/api/dtos/schedule-export.dto.ts',
+      'apps/server/src/modules/scheduling/api/utils/schedule-export-render',
+      'apps/server/src/modules/scheduling/application/db-event-group-manager.ts',
+      'apps/server/src/modules/scheduling/application/db-schedule-export-reader.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/event-group-manager.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/application/schedule-export-reader.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/infrastructure/event-group.repository.ts',
+      'apps/server/src/modules/scheduling/domain/contracts/infrastructure/schedule-export.repository.ts',
+      'apps/server/src/modules/scheduling/domain/errors/schedule-export.ts',
+      'libs/document-rendering/src/typst-renderer.ts',
+      'libs/document-rendering/src/typst-render-error.ts',
+      'apps/server/src/modules/scheduling/domain/services/scheduling/schedule-export/',
+      'apps/server/src/modules/scheduling/infrastructure/repositories/drizzle-event-group.repository',
+      'apps/server/src/modules/scheduling/infrastructure/repositories/drizzle-schedule-export.repository',
+      'apps/server/src/modules/scheduling/infrastructure/typst/',
+      'apps/web/src/features/scheduling/components/event-groups-editor',
       'apps/web/src/features/scheduling/components/prepare/schedule-export',
       'apps/web/src/features/scheduling/hooks/use-schedule-export-files.ts',
       'apps/web/src/features/scheduling/hooks/use-schedule-export-workbook.ts',

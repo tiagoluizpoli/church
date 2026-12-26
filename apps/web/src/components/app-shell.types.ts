@@ -1,16 +1,18 @@
+import type { HeldAnywhere } from '@lunalabs/permissions';
 import type * as React from 'react';
-import type { CallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
+import type { CallerAccess } from '@/shared/hooks/caller-access.types';
+import type { CallerCapabilitiesState } from '@/shared/hooks/use-caller-capabilities.types';
+import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
-export interface BreadcrumbSegmentOverride {
-  segment: string;
-  /** Null hides the segment's crumb. */
-  label: string | null;
-}
+export type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 
 export interface AppShellProps {
   children: React.ReactNode;
   breadcrumbOverrides?: BreadcrumbSegmentOverride[];
   notificationBell: React.ReactNode;
+  /** What the shell says under its top bar: the Grace Period and Lock notices. */
+  notice?: React.ReactNode;
 }
 export interface NavIconProps {
   className?: string;
@@ -20,7 +22,8 @@ export interface NavEntry {
   label: () => string;
   to: string;
   icon: React.ComponentType<NavIconProps>;
-  isVisible: (capabilities: CallerCapabilities) => boolean;
+  /** Asks the rules where the page's permission is held: the menu is about places. */
+  isVisible: (access: CallerAccess) => HeldAnywhere;
 }
 
 /** A heading over its items. `id` is a stable English key (folding persists on it). */
@@ -33,12 +36,16 @@ export interface NavGroupNode {
 
 export type NavNode = NavEntry | NavGroupNode;
 
+export type BuildNavTreeInput = Pick<
+  CallerCapabilitiesState,
+  'access' | 'modulesOn'
+>;
+
 /** A Module: the caller's own items ("mine") and the managing items ("manage"). */
 export interface NavModule {
   id: string;
   label: () => string;
-  /** shortcut: always on until Module toggles (#1300) supply the real value. */
-  isOn: () => boolean;
+  module: SwitchableModule;
   mine: NavEntry[];
   manage: NavEntry[];
 }
@@ -68,6 +75,12 @@ export interface FoldedOffPathInput {
   pathname: string;
 }
 
+/** The open phone menu: its page, and the groups folded or unfolded by hand. */
+export interface DrawerMenuState {
+  pathname: string;
+  choices: Record<string, boolean>;
+}
+
 /** Adds the group id when absent, removes it when present. */
 export interface ToggleIdInput {
   ids: string[];
@@ -92,6 +105,8 @@ export interface BreadcrumbItemModel {
   isLast: boolean;
   /** False for a crumb that names where you are without navigating. */
   linked: boolean;
+  /** A name from the data (a Ministry, an Event), cut when the top bar is narrow. */
+  named?: boolean;
 }
 
 export interface GetSelectChurchDestinationInput {
@@ -132,4 +147,13 @@ export interface NavItemLinkProps {
 
 export interface ChurchNameProps {
   name: string | null;
+}
+
+export interface UnlistedPage {
+  pattern: RegExp;
+  name: () => string;
+}
+
+export interface UnlistedPageNameInput {
+  pathname: string;
 }

@@ -6,7 +6,7 @@ import {
   parseTimeOfDay,
   type TimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   buildChurchContactGroups,
   buildChurchContacts,
@@ -147,7 +147,7 @@ export function createPublicChurchProfileRecipe({
       ],
     });
 
-    // Public Events only show from a sent Cycle.
+    // Public Events only show from an open Cycle.
     const cycleId = idOf({ kind: 'cycle' });
     await buildCycle({
       db,
@@ -156,7 +156,7 @@ export function createPublicChurchProfileRecipe({
       name: 'Ciclo público',
       startDate: addCalendarDays({ day: anchor, days: 1 }),
       endDate: addCalendarDays({ day: anchor, days: 14 }),
-      state: 'sent',
+      state: 'open',
     });
 
     const movedTitle = 'Vigília de oração';

@@ -1,5 +1,5 @@
 import { assignment, ministryParticipation, swapRequest } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -10,24 +10,17 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildAssignment } from '@/seeds/builders/scheduling';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -37,7 +30,21 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createRequestAuthorityGuard } from '@/tests/test-support/request-authority';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import {
+  FOREIGN_IMAGE,
+  photoKeyOf,
+  photoUrlOf,
+  setAccountImage,
+} from '@/tests/test-support/stored-account-image';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn(), setActiveOrganization: vi.fn() } },
@@ -46,13 +53,16 @@ const { auth } = await import('@/main/di/server-auth');
 const getSession = vi.mocked(auth.api.getSession);
 let app: FastifyTypedInstance;
 const ROOT = '/api/v1/volunteer/assignments';
+const at = (value: string) =>
+  setTestClock({ instant: parseInstant({ value }) });
 
 beforeAll(async () => {
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new VolunteerController({
+  const controller = new VolunteerSchedulingController({
+    authorityGuard: createRequestAuthorityGuard(),
     sessionGateway: testSessionGateway(),
     volunteerManager: createSchedulingManagers().volunteerManager,
     activeChurchResolver: new DbActiveChurchResolver({
@@ -118,7 +128,7 @@ async function seedGraph() {
     name: 'October',
     startDate: new Date('2026-10-01'),
     endDate: new Date('2026-10-31'),
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId,
@@ -219,6 +229,7 @@ describe('Volunteer Assignment detail', () => {
       eventTitle: 'Sunday Service',
       startTime: '2026-10-12T13:00:00.000Z',
       endTime: '2026-10-12T15:00:00.000Z',
+      arrivalTime: null,
       cycleId: period.id,
       ministryId,
       ministryName: 'Scheduling Ministry A',
@@ -231,8 +242,8 @@ describe('Volunteer Assignment detail', () => {
           roleName: 'Teacher',
           // Alphabetical for everyone; the caller is flagged, not moved first.
           people: [
-            { name: 'Joao Pereira', isYou: false },
-            { name: 'Maria Souza Lima', isYou: true },
+            { name: 'Joao Pereira', isYou: false, photoUrl: null },
+            { name: 'Maria Souza Lima', isYou: true, photoUrl: null },
           ],
           openCount: 1,
         },
@@ -241,6 +252,78 @@ describe('Volunteer Assignment detail', () => {
       swapRequest: null,
       replacing: null,
     });
+  });
+
+  it('gives each person on the roster their photo, and nothing else about them', async () => {
+    const {
+      mine,
+      me,
+      other,
+      leader,
+      churchId,
+      graph,
+      shift,
+      role,
+      requirement,
+    } = await seedGraph();
+    await buildAssignment({
+      db,
+      churchId,
+      participationId: graph.participation.id,
+      shiftId: shift.id,
+      volunteerId: leader.volunteer.id,
+      roleId: role.id,
+      shiftRequirementId: requirement.id,
+      status: 'pending',
+    });
+    const myUserId = me.volunteer.userId;
+    await setAccountImage({ userId: myUserId, image: photoKeyOf(myUserId) });
+    await setAccountImage({
+      userId: other.volunteer.userId,
+      image: FOREIGN_IMAGE,
+    });
+    at('2026-10-12T12:00:00Z');
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `${ROOT}/${mine.id}`,
+    });
+
+    // Exactly these three fields: no id, and never the key.
+    expect(response.json().roster[0].people).toEqual([
+      { name: 'Ana Leader', isYou: false, photoUrl: null },
+      { name: 'Joao Pereira', isYou: false, photoUrl: null },
+      {
+        name: 'Maria Souza Lima',
+        isYou: true,
+        photoUrl: photoUrlOf(myUserId),
+      },
+    ]);
+    expect(response.body).not.toContain(FOREIGN_IMAGE);
+  });
+
+  it('gives no photos once the Shift has ended, since Home no longer shows that team', async () => {
+    const { mine, me, other } = await seedGraph();
+    await setAccountImage({
+      userId: me.volunteer.userId,
+      image: photoKeyOf(me.volunteer.userId),
+    });
+    await setAccountImage({
+      userId: other.volunteer.userId,
+      image: photoKeyOf(other.volunteer.userId),
+    });
+    at('2026-10-12T15:00:00Z');
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `${ROOT}/${mine.id}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().roster[0].people).toEqual([
+      { name: 'Joao Pereira', isYou: false, photoUrl: null },
+      { name: 'Maria Souza Lima', isYou: true, photoUrl: null },
+    ]);
   });
 
   it('exposes no contact details', async () => {
@@ -315,9 +398,6 @@ describe('Volunteer Assignment detail', () => {
   });
 });
 
-const at = (value: string) =>
-  setTestClock({ instant: parseInstant({ value }) });
-
 describe('Volunteer Assignment detail after a cover (#1456)', () => {
   /** Maria asked to swap and Ana covered it: the request recorded the spot, then her Assignment went. */
   async function coverMine() {
@@ -358,6 +438,7 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
       eventTitle: 'Sunday Service',
       startTime: '2026-10-12T13:00:00.000Z',
       endTime: '2026-10-12T15:00:00.000Z',
+      arrivalTime: null,
       cycleId: period.id,
       ministryId,
       ministryName: 'Scheduling Ministry A',
@@ -368,7 +449,7 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
         {
           sectorName: 'Geral',
           roleName: 'Teacher',
-          people: [{ name: 'Joao Pereira', isYou: false }],
+          people: [{ name: 'Joao Pereira', isYou: false, photoUrl: null }],
           openCount: 2,
         },
       ],
@@ -384,6 +465,48 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
         lookingLeaderName: null,
       },
       replacing: null,
+    });
+  });
+
+  it('gives the requester no photos of the team they left, not even a pictured Replacement', async () => {
+    const { mine, theirs, other } = await coverMine();
+    await db
+      .update(swapRequest)
+      .set({
+        replacementVolunteerId: other.volunteer.id,
+        replacementAssignmentId: theirs.id,
+      })
+      .where(eq(swapRequest.status, 'covered'));
+    await setAccountImage({
+      userId: other.volunteer.userId,
+      image: photoKeyOf(other.volunteer.userId),
+    });
+    at('2026-10-12T14:59:00Z');
+
+    const response = await get(mine.id);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().roster[0].people).toEqual([
+      { name: 'Joao Pereira', isYou: false, photoUrl: null },
+    ]);
+  });
+
+  it('keeps the requester on the Schedule while the cover can still be undone, as the notice does', async () => {
+    const { mine } = await coverMine();
+    await db
+      .update(swapRequest)
+      .set({
+        undoKey: crypto.randomUUID(),
+        undoEndsAt: new Date('2026-10-12T12:00:10Z'),
+      })
+      .where(eq(swapRequest.status, 'covered'));
+    at('2026-10-12T12:00:00Z');
+
+    const body = (await get(mine.id)).json();
+
+    expect(body).toMatchObject({
+      leftSchedule: false,
+      swapRequest: { status: 'open', reply: null },
     });
   });
 
@@ -497,7 +620,7 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
         {
           sectorName: 'Geral',
           roleName: 'Usher',
-          people: [{ name: 'Maria Souza Lima', isYou: true }],
+          people: [{ name: 'Maria Souza Lima', isYou: true, photoUrl: null }],
           openCount: 1,
         },
       ],

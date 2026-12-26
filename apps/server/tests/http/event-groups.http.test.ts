@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
 import { event } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { TypstCliRenderer } from '@lunalabs/document-rendering';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -16,41 +17,45 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { EventGroupController } from '@/api/controllers/event-group-controller';
-import { ScheduleExportController } from '@/api/controllers/schedule-export-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbEventGroupManager } from '@/application/db-event-group-manager';
-import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
-import { DbScheduleExportReader } from '@/application/db-schedule-export-reader';
-import { ChurchId, EventTemplateId } from '@/domain/branded-ids';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import {
-  DrizzleAssignmentRepository,
-  DrizzleMinistryParticipationRepository,
-  DrizzlePlanningEventRepository,
-  DrizzleRoleRepository,
-  DrizzleShiftRepository,
-} from '@/infrastructure/repositories';
-import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleScheduleExportRepository } from '@/infrastructure/repositories/drizzle-schedule-export.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { TypstCliRenderer } from '@/infrastructure/typst/typst-cli-renderer';
+import { permissionCatalog } from '@/main/di/permission-catalog';
+import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { EventGroupController } from '@/modules/scheduling/api/controllers/event-group-controller';
+import { ScheduleExportController } from '@/modules/scheduling/api/controllers/schedule-export-controller';
+import { DbEventGroupManager } from '@/modules/scheduling/application/db-event-group-manager';
+import { DbScheduleChangeReader } from '@/modules/scheduling/application/db-schedule-change-reader';
+import { DbScheduleExportReader } from '@/modules/scheduling/application/db-schedule-export-reader';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleEventGroupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-event-group.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
+import { DrizzleScheduleExportRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-schedule-export.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
 import {
   TYPST_BINARY,
   TYPST_FONTS_DIR,
   TYPST_TEMPLATES_DIR,
-} from '@/infrastructure/typst/typst-paths';
-import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+  TYPST_VERSION,
+} from '@/modules/scheduling/infrastructure/typst/typst-paths';
 import { buildEventTemplate } from '@/seeds/builders/planning';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
+import {
+  pdfPayload,
+  TEST_RENDER_TIMEOUT_MS,
+} from '@/tests/test-support/export-render';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import {
@@ -82,16 +87,22 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
-  const eventGroupRepository = new DrizzleEventGroupRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
+  const eventGroupRepository = new DrizzleEventGroupRepository({
+    db,
+    ministrySchedulingSettingsRepository:
+      new DrizzleMinistrySchedulingSettingsRepository({ db }),
+  });
   const unitOfWork = new DrizzleUnitOfWork({ db });
   const sessionGateway = testSessionGateway();
   const authorityGuard = new AuthorityGuard({
     manager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: {} as never,
-      eventRepository: {} as never,
-      eventTimeBlockRepository: {} as never,
       ministryRepository,
     }),
   });
@@ -110,7 +121,6 @@ beforeAll(async () => {
       eventGroupRepository,
       scheduleChangeReader: new DbScheduleChangeReader({
         assignmentRepository: new DrizzleAssignmentRepository({ db }),
-        eventRepository: new DrizzlePlanningEventRepository({ db }),
         participationRepository: new DrizzleMinistryParticipationRepository({
           db,
         }),
@@ -122,9 +132,10 @@ beforeAll(async () => {
         objectStorage: new InMemoryObjectStorage(),
         config: {
           binary: TYPST_BINARY,
+          version: TYPST_VERSION,
           fontsDir: TYPST_FONTS_DIR,
           templatesDir: TYPST_TEMPLATES_DIR,
-          timeoutMs: 10_000,
+          timeoutMs: TEST_RENDER_TIMEOUT_MS,
           cacheBytes: 10 * 1024 * 1024,
           concurrency: 2,
         },
@@ -525,8 +536,7 @@ describe('Event groups in the export', () => {
       url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${fixture.octoberId}/file?format=pdf`,
       cookies: { [appConfig.localeCookieName]: 'pt-BR' },
     });
-    expect(response.statusCode).toBe(200);
-    const text = pdfText(response.rawPayload, { raw: true });
+    const text = pdfText(pdfPayload(response), { raw: true });
     const at = ['4 out', '7 out', '11 out', '14 out', '24 out'].map((day) =>
       text.indexOf(day),
     );
@@ -548,8 +558,7 @@ describe('Event groups in the export', () => {
       url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${cycleId}/file?format=pdf`,
       cookies: { [appConfig.localeCookieName]: 'pt-BR' },
     });
-    expect(response.statusCode).toBe(200);
-    const pages = pdfPages(response.rawPayload);
+    const pages = pdfPages(pdfPayload(response));
 
     expect(pages).toHaveLength(2);
     for (const [index, page] of pages.entries()) {
@@ -613,17 +622,16 @@ describe('Event groups in the export', () => {
       url: `/api/v1/export/ministries/${fixture.kidsId}/cycles/${cycleId}/file?format=pdf`,
       cookies: { [appConfig.localeCookieName]: 'pt-BR' },
     });
-    expect(response.statusCode).toBe(200);
-    const pages = pdfPages(response.rawPayload, { raw: true });
+    const pages = pdfPages(pdfPayload(response), { raw: true });
 
     expect(pages).toHaveLength(2);
     for (const page of pages) {
       // The cancelled Sunday and the 21 fev Noite block, each in its date
       // order: the Noite strip stays after that day's Tarde.
       expect(page).toMatch(
-        /SÁB 13 fev .*DOM 14 fev Não haverá culto .*DOM 21 fev .*14h00–17h00 .*DOM 21 fev Não haverá culto/,
+        /SÁB 13 fev .*DOM 14 fev Cancelado .*DOM 21 fev .*14h00–17h00 .*DOM 21 fev Cancelado/,
       );
-      expect(page.match(/Não haverá culto/g)).toHaveLength(2);
+      expect(page.match(/Cancelado/g)).toHaveLength(2);
     }
   });
 });

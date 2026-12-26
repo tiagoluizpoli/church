@@ -1,13 +1,17 @@
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DbScheduleChangeReader } from '@/application/db-schedule-change-reader';
-import { ChurchId, CycleId, ShiftId, VolunteerId } from '@/domain/branded-ids';
-import { ASSIGNMENT_STATUS_OPTIONS } from '@/domain/entities/assignment';
-import { isEventTimeBlockCancelled } from '@/domain/event-time-block-cancellation';
-import type { ScheduleAssignmentSnapshot } from '@/domain/schedule-last-told';
-import { isListedAssignment } from '@/domain/services/scheduling/listed-assignment';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { isEventTimeBlockCancelled } from '@/modules/core/domain/event-time-block-cancellation';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DbScheduleChangeReader } from '@/modules/scheduling/application/db-schedule-change-reader';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { ASSIGNMENT_STATUS_OPTIONS } from '@/modules/scheduling/domain/entities/assignment';
+import type { ScheduleAssignmentSnapshot } from '@/modules/scheduling/domain/schedule-last-told';
+import { isListedAssignment } from '@/modules/scheduling/domain/services/scheduling/listed-assignment';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
 import { buildRole, buildSector } from '@/seeds/builders/ministry';
 import {
   buildAssignment,
@@ -31,6 +35,7 @@ const BLOCK_STATUSES = ['active', 'cancelled'] as const;
 const REASONS = [undefined, '', 'Transferred'];
 
 const assignmentRepository = new DrizzleAssignmentRepository({ db });
+const shiftRepository = new DrizzleShiftRepository({ db });
 const eventRepository = new DrizzlePlanningEventRepository({ db });
 // `compareScheduleAssignments` reads nothing, so it needs no repositories.
 const scheduleChangeReader = new DbScheduleChangeReader({} as never);
@@ -184,13 +189,21 @@ describe('cancellation rules written both in SQL and in TypeScript', () => {
       toldAt: at('01T00:00'),
     }));
 
+    const blockRequirements =
+      await shiftRepository.listRequirementsByEventTimeBlocks({
+        churchId,
+        eventTimeBlockIds: events.flatMap(({ eventTimeBlocks }) =>
+          eventTimeBlocks.map(({ id }) => id),
+        ),
+      });
     const changes = scheduleChangeReader.compareScheduleAssignments({
       events,
+      blockRequirements,
       baseline,
       current: new Map(),
       at: at('01T00:00'),
     });
-    const [cancelled] = await eventRepository.listCycleCancellations({
+    const [cancelled] = await shiftRepository.listCycleCancellations({
       churchId,
       cycleIds: [cycleId],
     });

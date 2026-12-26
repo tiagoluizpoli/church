@@ -1,7 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
@@ -23,8 +23,9 @@ import * as cellParts from '@/features/scheduling/components/builder/board/cycle
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
 import type { LeaderSwapRequest } from '@/features/scheduling/components/builder/swap-request/swap-request-balloon.types';
 import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder.types';
+import type { CreateAssignmentAnswer } from '@/features/scheduling/hooks/use-cycle-builder-actions.types';
 import { dateLabel } from '@/features/scheduling/utils/builder/cycle-builder-date.utils';
-import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
+import { startsIn } from '@/features/scheduling/volunteers/lib/assignment-day-label';
 import { LG_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';
@@ -32,6 +33,16 @@ import { adminApi } from '@/utils/api-instances';
 import * as volunteerInitials from '@/utils/format-volunteer-initials';
 
 beforeEachLocale(() => overwriteGetLocale(() => 'en'));
+
+// A leader who may change everything; the locked and past boards are their own tests.
+const boardAccess = vi.hoisted(() => ({
+  changesSchedule: true,
+  changesAvailability: true,
+  resolvesSwaps: true,
+}));
+vi.mock('@/features/scheduling/hooks/use-board-access', () => ({
+  useBoardAccess: () => boardAccess,
+}));
 
 const parked = vi.hoisted(() => ({ auditPanel: true }));
 
@@ -96,7 +107,13 @@ vi.mock('@dnd-kit/core', async (importOriginal) => {
 });
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() },
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+  },
 }));
 
 const builderData: CycleBuilderData = {
@@ -238,13 +255,14 @@ afterEach(() => {
 });
 
 interface RenderBuilderInput {
-  createAssignment?: () => Promise<unknown>;
+  createAssignment?: () => Promise<CreateAssignmentAnswer>;
   moveAssignment?: () => Promise<unknown>;
   data?: CycleBuilderData;
   swapRequests?: LeaderSwapRequest[];
   selectedSwapRequestId?: string;
   onSelectSwapRequest?: (id: string | undefined) => void;
   onSendUpdates?: () => void;
+  churchTimezone?: string;
 }
 
 /** Stands in for the route's Publicar, which reads the Schedule summary. */
@@ -260,8 +278,11 @@ function renderBuilder({
   selectedSwapRequestId,
   onSelectSwapRequest,
   onSendUpdates = vi.fn(),
+  churchTimezone,
 }: RenderBuilderInput = {}) {
-  const mutateAsync = vi.fn(createAssignment ?? (() => Promise.resolve({})));
+  const mutateAsync = vi.fn(
+    createAssignment ?? (() => Promise.resolve({ warnings: [] })),
+  );
   const move = vi.fn(moveAssignment ?? (() => Promise.resolve({})));
   const onOpenExport = vi.fn();
   renderWithProviders(
@@ -286,6 +307,7 @@ function renderBuilder({
       selectedSwapRequestId={selectedSwapRequestId}
       onSelectSwapRequest={onSelectSwapRequest}
     />,
+    { churchTimezone },
   );
   return { mutateAsync, move, onOpenExport };
 }
@@ -891,6 +913,85 @@ describe('CycleBuilder assignment announcements (B-3)', () => {
         'Could not assign Grace Hopper to Morning service: Assignment failed',
       ),
     );
+  });
+});
+
+describe('CycleBuilder Wrap-up warning (#1740)', () => {
+  beforeEach(() => {
+    vi.mocked(toast.success).mockClear();
+    vi.mocked(toast.warning).mockClear();
+  });
+
+  const wrapUpAnswer: CreateAssignmentAnswer = {
+    warnings: [
+      {
+        type: 'UNAVAILABLE',
+        details: 'Volunteer is marked unavailable for this shift',
+      },
+      {
+        type: 'WRAP_UP',
+        details: 'in Louvor',
+        ministryName: 'Louvor',
+        until: '2026-08-02T14:30:00.000Z',
+      },
+      {
+        type: 'WRAP_UP',
+        details: 'in Mídia',
+        ministryName: 'Mídia',
+        until: '2026-08-02T15:05:00.000Z',
+      },
+    ],
+  };
+
+  it.each([
+    [
+      'pt-BR',
+      'Grace Hopper ainda está no tempo de encerramento de Louvor até 11:30. ' +
+        'Grace Hopper ainda está no tempo de encerramento de Mídia até 12:05.',
+    ],
+    [
+      'en',
+      "Grace Hopper is still in Louvor's wrap-up time until 11:30. " +
+        "Grace Hopper is still in Mídia's wrap-up time until 12:05.",
+    ],
+  ] as const)('replaces the success toast with one warning toast naming every window, in %s', async (locale, text) => {
+    overwriteGetLocale(() => locale);
+    renderBuilder({
+      createAssignment: () => Promise.resolve(wrapUpAnswer),
+      churchTimezone: 'America/Sao_Paulo',
+    });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: m.builder_ui_add() }));
+    await user.click(await screen.findByTestId('suggestion-option'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('cycle-builder-announcer')).toHaveTextContent(
+        text,
+      ),
+    );
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledWith(
+      text,
+      expect.objectContaining({ duration: expect.any(Number) }),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('keeps the success toast when the answer has only other warnings', async () => {
+    renderBuilder({
+      createAssignment: () =>
+        Promise.resolve({ warnings: wrapUpAnswer.warnings.slice(0, 1) }),
+    });
+
+    await assignGraceHopper();
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Assigned Grace Hopper to Morning service',
+      ),
+    );
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 });
 
@@ -1929,6 +2030,41 @@ describe('Swap requests on the board', () => {
   const soon = () =>
     startsIn({ startTime: request.startsAt, timeZone: 'UTC' }) ?? '';
 
+  it('offers no change on a locked board, and reads the request only', async () => {
+    Object.assign(boardAccess, {
+      changesSchedule: false,
+      changesAvailability: false,
+      resolvesSwaps: false,
+    });
+    try {
+      renderBuilder({
+        data,
+        swapRequests: [request],
+        selectedSwapRequestId: request.id,
+        onSelectSwapRequest: vi.fn(),
+      });
+      expect(
+        await screen.findByTestId('swap-request-balloon'),
+      ).toHaveTextContent('Family trip that weekend');
+      for (const name of [
+        m.swap_board_keep_action({ name: 'Grace' }),
+        m.swap_board_cover_action({ name: 'Grace' }),
+        m.swap_board_mark(),
+        m.builder_ui_add(),
+        m.builder_proposal_open(),
+        m.builder_ui_publish(),
+      ])
+        expect(screen.queryByRole('button', { name, hidden: true })).toBeNull();
+      expect(screen.queryByTestId('volunteer-pool')).toBeNull();
+    } finally {
+      Object.assign(boardAccess, {
+        changesSchedule: true,
+        changesAvailability: true,
+        resolvesSwaps: true,
+      });
+    }
+  });
+
   it('keeps context-only consumers quiet on unrelated renders and updates them for swap changes', () => {
     const requests = [request];
     const onSelectSwapRequest = vi.fn();
@@ -2091,6 +2227,68 @@ describe('Swap requests on the board', () => {
       }),
     );
     expect(tag).toHaveTextContent('Carlos Lima');
+  });
+
+  it('names a looking leader who deleted their account as Conta excluída', () => {
+    renderBuilder({
+      data,
+      swapRequests: [
+        {
+          ...request,
+          looking: {
+            name: null,
+            isMine: false,
+            since: '2026-08-01T11:00:00.000Z',
+            shared: false,
+          },
+        },
+      ],
+    });
+
+    const tag = screen.getByTestId('swap-request-tag');
+    expect(tag).toHaveAccessibleName(
+      m.swap_board_tag_label_other({
+        name: 'Grace Hopper',
+        soon: soon(),
+        looker: m.person_deleted_account(),
+      }),
+    );
+    expect(tag).toHaveTextContent(m.person_deleted_account());
+    expect(tag).not.toHaveTextContent('null');
+  });
+
+  it('reads an outcome covered and resolved by People who deleted their accounts', async () => {
+    vi.spyOn(adminApi, 'getMinistrySwapRequest').mockResolvedValue({
+      ...request,
+      status: 'covered',
+      shiftId: 'shift-gone',
+      roleId: 'role-1',
+      sectorId: 'sector-1',
+      coveredBy: null,
+      resolvedBy: null,
+      resolvedAt: '2026-08-01T11:00:00.000Z',
+    } as never);
+    renderBuilder({
+      data,
+      swapRequests: [],
+      selectedSwapRequestId: 'request-1',
+      onSelectSwapRequest: vi.fn(),
+    });
+
+    const outcome = await screen.findByTestId('swap-request-outcome');
+    const deleted = m.person_deleted_account();
+    // Covered, not left open: someone took the place.
+    expect(
+      within(outcome).getByText(
+        m.swap_board_outcome_covered({ name: deleted }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(outcome).queryByText(m.swap_board_outcome_left_open()),
+    ).toBeNull();
+    // The covered line and the "by" line both name the deleted account.
+    expect(within(outcome).getAllByText(new RegExp(deleted))).toHaveLength(2);
+    expect(outcome).not.toHaveTextContent('null');
   });
 
   describe('Manter', () => {

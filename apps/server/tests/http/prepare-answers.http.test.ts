@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { availabilityAsk, ministry } from '@church/db';
-import { addMilliseconds, fromDate, parseInstant } from '@church/time';
+import { availabilityAsk, ministry, user } from '@church/db';
+import { addMilliseconds, fromDate, parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -12,20 +12,19 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -43,6 +42,8 @@ import {
   buildMinistryMembership,
   buildVolunteerWithMembership,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -79,7 +80,10 @@ beforeAll(async () => {
   // Better Auth session is a seam.
   const actorRepository = new DrizzleAuthorityActorResolver({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const controller = new PrepareControllers({
     sessionGateway: testSessionGateway(),
     config: appConfig,
@@ -108,13 +112,13 @@ beforeAll(async () => {
     }),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository,
       }),
     }),
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {
@@ -315,7 +319,7 @@ async function seedAsked() {
     name: 'August',
     startDate: new Date('2026-08-01T00:00:00.000Z'),
     endDate: new Date('2026-08-31T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const cycleId = cycle.id;
 
@@ -436,7 +440,7 @@ async function seedAsked() {
       shiftId: shift.id,
     });
   }
-  await buildConfirmedAvailabilityCheck({
+  const caioCheck = await buildConfirmedAvailabilityCheck({
     ...inCycle,
     id: randomUUID(),
     ministryMembershipId: caio.membership.id,
@@ -485,6 +489,8 @@ async function seedAsked() {
     ana,
     bia,
     caio,
+    caioCheckId: caioCheck.id,
+    morningShiftId: morning.id,
   };
 }
 
@@ -516,7 +522,7 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
       remindable: 1,
       answerBy: '2026-08-20',
       remindAvailableAt: null,
-      counts: { pending: 1, available: 1, unavailable: 1 },
+      counts: { pending: 1, available: 1, partial: 1, unavailable: 0 },
       nextCursor: null,
     });
     expect(sortByName<AnswersRow>({ statuses })).toEqual([
@@ -551,16 +557,17 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
     signIn({ userId: leaderUserId, churchId });
     const base = `/api/v1/prepare/cycles/${cycleId}/availability-status?ministryId=${ministryId}`;
 
-    const unavailable = (
-      await app.inject({ method: 'GET', url: `${base}&status=unavailable` })
+    const partial = (
+      await app.inject({ method: 'GET', url: `${base}&status=partial` })
     ).json();
-    expect(unavailable.statuses.map(names)).toEqual(['Bia']);
-    expect(unavailable.counts).toEqual({
+    expect(partial.statuses.map(names)).toEqual(['Bia']);
+    expect(partial.counts).toEqual({
       pending: 1,
       available: 1,
-      unavailable: 1,
+      partial: 1,
+      unavailable: 0,
     });
-    expect(unavailable.asked).toBe(3);
+    expect(partial.asked).toBe(3);
 
     const pending = (
       await app.inject({ method: 'GET', url: `${base}&status=pending` })
@@ -576,6 +583,55 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
       await app.inject({ method: 'GET', url: `${base}&q=Ana&status=available` })
     ).json();
     expect(none.statuses).toEqual([]);
+  });
+
+  it('ignores accents in a name search', async () => {
+    const { churchId, leaderUserId, cycleId, ministryId } = await seedAsked();
+    signIn({ userId: leaderUserId, churchId });
+    await db
+      .update(user)
+      .set({ name: 'Sílvia Conceição' })
+      .where(eq(user.name, 'Caio'));
+
+    for (const q of ['silvia', 'S%C3%ADlvia', 'conceicao']) {
+      const found = await app.inject({
+        method: 'GET',
+        url: `/api/v1/prepare/cycles/${cycleId}/availability-status?ministryId=${ministryId}&q=${q}`,
+      });
+      expect(found.json().statuses.map(names), q).toEqual(['Sílvia Conceição']);
+    }
+  });
+
+  it('tells apart off every Shift, off some and off none (#1614)', async () => {
+    const {
+      churchId,
+      leaderUserId,
+      cycleId,
+      ministryId,
+      caioCheckId,
+      morningShiftId,
+    } = await seedAsked();
+    await buildUnavailableShift({
+      db,
+      churchId,
+      availabilityCheckId: caioCheckId,
+      shiftId: morningShiftId,
+    });
+    signIn({ userId: leaderUserId, churchId });
+    const base = `/api/v1/prepare/cycles/${cycleId}/availability-status?ministryId=${ministryId}`;
+
+    const unavailable = (
+      await app.inject({ method: 'GET', url: `${base}&status=unavailable` })
+    ).json();
+    expect(unavailable.statuses.map(names)).toEqual(['Caio']);
+    expect(unavailable).toMatchObject({
+      confirmed: 2,
+      counts: { pending: 1, available: 0, partial: 1, unavailable: 1 },
+    });
+    const partial = (
+      await app.inject({ method: 'GET', url: `${base}&status=partial` })
+    ).json();
+    expect(partial.statuses.map(names)).toEqual(['Bia']);
   });
 
   it('pages by name then id with an opaque cursor and refuses a bad one', async () => {
@@ -633,7 +689,7 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
       remindable: 0,
       answerBy: null,
       remindAvailableAt: null,
-      counts: { pending: 0, available: 0, unavailable: 0 },
+      counts: { pending: 0, available: 0, partial: 0, unavailable: 0 },
       nextCursor: null,
       statuses: [],
     });
@@ -734,7 +790,7 @@ describe('GET /prepare/cycles/:cycleId/availability-status', () => {
       name: 'Foreign August',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-08-31T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     signIn({ userId: adminUserId, churchId });
 

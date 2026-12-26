@@ -1,6 +1,10 @@
 import { m } from '@church/i18n/messages';
-import { nowAsDate } from '@church/time';
+import { nowAsDate } from '@lunalabs/time';
 import { useEffect, useState } from 'react';
+import type {
+  FormatSyncedAgoInput,
+  SyncedAgoLabelProps,
+} from './synced-ago-label.types';
 import { cn } from '@/lib/utils';
 
 /**
@@ -12,11 +16,6 @@ const SYNCED_AGO_TICK_MS = 10_000;
 const SECOND_MS = 1_000;
 const MINUTE_MS = 60_000;
 const HOUR_MS = 3_600_000;
-
-interface FormatSyncedAgoInput {
-  syncedAt: number;
-  now: number;
-}
 
 export function formatSyncedAgo({ syncedAt, now }: FormatSyncedAgoInput) {
   const elapsed = Math.max(now - syncedAt, 0);
@@ -35,13 +34,6 @@ export function formatSyncedAgo({ syncedAt, now }: FormatSyncedAgoInput) {
   }
   const hours = Math.floor(elapsed / HOUR_MS);
   return m.builder_ui_synced_hours({ count: hours });
-}
-
-interface SyncedAgoLabelProps {
-  /** Epoch ms of the last successful read. Absent before the first one lands. */
-  syncedAt?: number;
-  isRefreshing?: boolean;
-  className?: string;
 }
 
 /**

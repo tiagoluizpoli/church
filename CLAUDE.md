@@ -20,6 +20,13 @@ project's `tests/` directory at the path that mirrors `src/`, never under
 seeds as `@/seeds/…`; a relative import only for a file in the same folder.
 `bun run lint` fails otherwise. Details: [tooling](docs/agents/tooling.md).
 
+Work in this order: code, review, gate, push; the push then reuses the gate
+pass ([test loop](docs/agents/tooling.md#test-loop-and-completion-gate)).
+Opus plans, reviews tickets and writes risky, medium and hard code; Codex reviews
+specs; Sonnet coordinates, does simple work, `Explore` and CI; Haiku extracts.
+Coordinators restart per spec phase or after 3 tickets
+([models and session size](docs/agents/tooling.md#models-and-session-size)).
+
 ### Routes
 
 - Domain or planning: [domain docs](docs/agents/domain.md), the applicable

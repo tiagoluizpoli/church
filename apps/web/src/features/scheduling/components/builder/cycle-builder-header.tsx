@@ -3,7 +3,7 @@ import {
   formatCalendarDay,
   formatDayAndMonth,
   parseCalendarDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { LockIcon } from 'lucide-react';
 import { SyncedAgoLabel } from './synced-ago-label';
 import { HeaderStatChip } from '@/components/header-stat-chip';
@@ -42,6 +42,7 @@ export function formatCycleDateRange({
  */
 export function CycleBuilderHeader({
   cycleName,
+  ministryName,
   cycleStartDate,
   cycleEndDate,
   counts,
@@ -65,7 +66,14 @@ export function CycleBuilderHeader({
   return (
     <div data-testid="cycle-builder-header">
       <WorkspaceIntroPanel
-        title={cycleName ?? m.builder_header_title()}
+        title={
+          cycleName && ministryName
+            ? m.prepare_schedule_title({
+                ministry: ministryName,
+                cycle: cycleName,
+              })
+            : (cycleName ?? m.builder_header_title())
+        }
         description={description}
         autoFocusTitle
         aside={

@@ -1,4 +1,4 @@
-import { ministryParticipation, swapRequest } from '@church/db';
+import { assignment, ministryParticipation, swapRequest } from '@church/db';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -9,30 +9,27 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { SwapRequestListController } from '@/api/controllers/swap-request-list-controller';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbSwapRequestListManager } from '@/application/db-swap-request-list-manager';
-import type { ChurchId, CycleId, MinistryId } from '@/domain/branded-ids';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { SwapRequestListController } from '@/modules/scheduling/api/controllers/swap-request-list-controller';
+import { DbSwapRequestListManager } from '@/modules/scheduling/application/db-swap-request-list-manager';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildAssignment } from '@/seeds/builders/scheduling';
-import {
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -42,6 +39,12 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import {
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -72,11 +75,13 @@ beforeAll(async () => {
     }),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository,
         scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
-        ministryRepository: new DrizzleMinistryRepository({ db }),
+        ministryRepository: new DrizzleMinistryRepository({
+          db,
+          reviewAnswers: [],
+        }),
       }),
     }),
   });
@@ -106,7 +111,7 @@ async function seedGraph() {
     name: 'Future',
     startDate: new Date('2030-10-01'),
     endDate: new Date('2030-10-31'),
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId,
@@ -435,6 +440,74 @@ describe('Leader swap request read: order, mark and earlier keep', () => {
       isMine: false,
       since: since.toISOString(),
       shared: false,
+    });
+  });
+});
+
+describe('Leader swap request read: a Person who deleted their account', () => {
+  it('keeps the request of a Volunteer who deleted their account, unnamed, in the same order and count', async () => {
+    const { churchId, ministryId, maria, joao, ana, requestOn } =
+      await seedGraph();
+    const first = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 24,
+    });
+    await requestOn({ volunteerId: joao.volunteer.id, startOffsetHours: 30 });
+    signInAs({ userId: ana.volunteer.userId, churchId });
+    const [before] = (await list({ ministryId })).json().schedules;
+
+    await db
+      .update(assignment)
+      .set({ volunteerId: null })
+      .where(eq(assignment.id, first.assignmentId));
+    const after = (await list({ ministryId })).json().schedules;
+
+    expect(before.requests).toHaveLength(2);
+    expect(after).toEqual([
+      {
+        ...before,
+        requests: [
+          { ...before.requests[0], volunteerName: null },
+          before.requests[1],
+        ],
+      },
+    ]);
+  });
+
+  it('keeps the mark of a leader who deleted their account, unnamed', async () => {
+    const { churchId, ministryId, maria, ana, base, requestOn } =
+      await seedGraph();
+    const marked = await requestOn({
+      volunteerId: maria.volunteer.id,
+      startOffsetHours: 24,
+    });
+    const since = new Date('2030-01-02T10:00:00.000Z');
+    await db
+      .update(swapRequest)
+      .set({ lookingBy: ana.volunteer.userId, lookingSince: since })
+      .where(eq(swapRequest.id, marked.id));
+    signInAs({ userId: base.adminUserId, churchId });
+    const [before] = (await list({ ministryId })).json().schedules;
+
+    await db
+      .update(swapRequest)
+      .set({ lookingBy: null })
+      .where(eq(swapRequest.id, marked.id));
+    const [after] = (await list({ ministryId })).json().schedules;
+
+    expect(after).toEqual({
+      ...before,
+      requests: [
+        {
+          ...before.requests[0],
+          looking: {
+            name: null,
+            isMine: false,
+            since: since.toISOString(),
+            shared: false,
+          },
+        },
+      ],
     });
   });
 });

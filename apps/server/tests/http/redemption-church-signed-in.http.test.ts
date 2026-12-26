@@ -12,25 +12,28 @@ import { env } from '@church/env/server';
 import { makeSignature } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DbRedemptionManager } from '@/application/db-redemption-manager';
-import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
-import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
-import { ChurchId, MinistryId, RoleId, UserId } from '@/domain/branded-ids';
-import {
-  DrizzleInvitationVerificationCodeRepository,
-  DrizzleRedemptionRepository,
-  DrizzleSecurityLogRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-  DrizzleVolunteerTransferRepository,
-} from '@/infrastructure/repositories';
-import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
+import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { DbRedemptionManager } from '@/modules/core/application/db-redemption-manager';
+import { DbVolunteerTransferManager } from '@/modules/core/application/db-volunteer-transfer-manager';
+import { InvitationVerificationCodeManager } from '@/modules/core/application/invitation-verification-code-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
+import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
+import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { DrizzleVolunteerTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer-transfer.repository';
+import { BetterAuthRedemptionIdentityGateway } from '@/modules/core/infrastructure/services/better-auth-redemption-identity-gateway';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -38,9 +41,11 @@ import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const verificationCodeRepository =
   new DrizzleInvitationVerificationCodeRepository({
@@ -75,7 +80,10 @@ beforeEach(async () => {
   const verificationCodeManager = new InvitationVerificationCodeManager({
     churchIdentity: nullChurchIdentity,
     repository: verificationCodeRepository,
-    emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    emailSender: new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    }),
     generateCode: () => '123456',
     verificationCodeSecret: 'test-secret',
     config: appConfig,
@@ -85,6 +93,7 @@ beforeEach(async () => {
     createTransactionAuth: createServerAuth,
   });
   const redemptionManager = new DbRedemptionManager({
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
     churchRepository,
     identityGateway,
     invitationRepository: ministryInvitationRepository,
@@ -94,9 +103,11 @@ beforeEach(async () => {
     unitOfWork,
     verificationCodeRepository,
     failureLog: { record: () => {} },
-    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+    membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   const volunteerTransferManager = new DbVolunteerTransferManager({
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
+    churchModuleRepository: new DrizzleChurchModuleRepository({ db: testDb }),
     churchRepository,
     identityGateway,
     invitationRepository: ministryInvitationRepository,
@@ -105,7 +116,7 @@ beforeEach(async () => {
     unitOfWork,
     volunteerRepository,
     volunteerTransferRepository,
-    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+    membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   app = await createFastify({
     locale: testLocale,
@@ -223,7 +234,7 @@ interface MembershipsOfInput {
 
 function membershipsOf({ userId, churchId }: MembershipsOfInput) {
   return testDb
-    .select({ role: member.role })
+    .select({ role: storedChurchRole })
     .from(member)
     .where(and(eq(member.userId, userId), eq(member.organizationId, churchId)));
 }
@@ -377,6 +388,23 @@ describe('Signed-in Church-only acceptance HTTP boundary', () => {
   });
 
   describe('signed in with another email', () => {
+    it('reads unavailable, not identity-mismatch, for a dead invitation', async () => {
+      const invitationId = await inviteBrunoToChurchB({
+        churchAccessLevel: 'member',
+      });
+      await testDb
+        .update(churchInvitation)
+        .set({ status: 'canceled' })
+        .where(eq(churchInvitation.id, invitationId));
+      const cookie = await createSessionCookie({
+        userId: fixture.memberNoVolunteerA,
+      });
+
+      const status = await readStatus({ invitationId, cookie });
+
+      expect(status.json()).toEqual({ kind: 'unavailable' });
+    });
+
     it('reads identity-mismatch with the masked email and logs it', async () => {
       const invitationId = await inviteBrunoToChurchB({
         churchAccessLevel: 'member',
@@ -568,6 +596,43 @@ describe('Signed-in Church-only acceptance HTTP boundary', () => {
         }),
       ).toEqual([]);
     });
+  });
+
+  it('reads and accepts an invitation whose sender deleted their account, as before', async () => {
+    const invitationId = await inviteBrunoToChurchB({
+      churchAccessLevel: 'member',
+    });
+    const cookie = await createSessionCookie({
+      userId: fixture.existingChurchMemberA,
+    });
+    const before = (await readStatus({ invitationId, cookie })).json();
+
+    // The sender deleted their account: the link is empty (spec #1545).
+    await testDb
+      .update(churchInvitation)
+      .set({ inviterId: null })
+      .where(eq(churchInvitation.id, invitationId));
+    const status = await readStatus({ invitationId, cookie });
+
+    expect(status.statusCode).toBe(200);
+    expect(status.json()).toEqual(before);
+    const accepted = await accept({
+      invitationId,
+      cookie,
+      reviewToken: before.reviewToken,
+    });
+    expect(accepted.statusCode).toBe(200);
+    expect(accepted.json()).toEqual({
+      kind: 'full-success',
+      churchId: fixture.churchB.id,
+    });
+    expect(
+      await membershipsOf({
+        userId: fixture.existingChurchMemberA,
+        churchId: fixture.churchB.id,
+      }),
+    ).toEqual([{ role: 'member' }]);
+    expect(await churchInvitationStatusOf(invitationId)).toBe('accepted');
   });
 
   it('answers a second accept with already-accepted, keeping one Church Membership', async () => {

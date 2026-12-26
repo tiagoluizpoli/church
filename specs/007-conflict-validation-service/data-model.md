@@ -99,7 +99,7 @@ export interface AssignmentAuditProps {
 
 ## New Error: HardConstraintError
 
-Extends the existing `DomainError` base from `@church/core`:
+Extends the existing `DomainError` base from `@church/building-blocks`:
 
 ```typescript
 export class HardConstraintError extends DomainError {

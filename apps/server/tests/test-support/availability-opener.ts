@@ -1,11 +1,11 @@
-import { DbAvailabilityOpener } from '@/application/db-availability-opener';
-import type { IAvailabilityOpener } from '@/domain/contracts/application/availability-opener';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DbAvailabilityOpener } from '@/modules/scheduling/application/db-availability-opener';
+import type { IAvailabilityOpener } from '@/modules/scheduling/domain/contracts/application/availability-opener';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface BuildDrizzleAvailabilityOpenerInput {
   db: AnyDrizzleDb;
@@ -19,7 +19,10 @@ export function buildDrizzleAvailabilityOpener({
     availabilityCheckRepository: new DrizzleAvailabilityCheckRepository({ db }),
     participationRepository: new DrizzleMinistryParticipationRepository({ db }),
     cycleRepository: new DrizzleCycleRepository({ db }),
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
     churchRepository: new DrizzleChurchRepository({ db }),
   });
 }

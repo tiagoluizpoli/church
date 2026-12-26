@@ -4,7 +4,7 @@ import {
   type CalendarDay,
   parseInstant,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { buildAssignment, buildCycle } from '../../builders/scheduling';
 import type { SeedRecipeLoadInput } from '../../recipe';
 import {
@@ -24,7 +24,7 @@ import {
 import { type AssignCycleSummary, buildAssignEvent } from './assign-event';
 
 /**
- * The starting graph of the admin cancellation journey (J10, #826): a sent
+ * The starting graph of the admin cancellation journey (J10, #826): an open
  * Cycle whose one future Worship Event is published, with the Volunteer
  * assigned to its single Usher seat, told of it, and an open SwapRequest on
  * that Assignment. A distinct ChurchAdmin cancels; the Worship leader is told.
@@ -93,7 +93,7 @@ export function createAdminCancelRecipe({
       name: 'Ciclo de Cancelamento',
       startDate: anchor,
       endDate: addCalendarDays({ day: anchor, days: CYCLE_LENGTH_DAYS - 1 }),
-      state: 'sent',
+      state: 'open',
     });
     const service = await buildAssignEvent({
       db,

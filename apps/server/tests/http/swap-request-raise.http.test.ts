@@ -1,8 +1,8 @@
 import { appConfig } from '@church/app-config';
 import * as schema from '@church/db';
 import {
+  accessGrant,
   assignment,
-  ministryMembership,
   ministryParticipation,
   outboxMessage,
   swapRequest,
@@ -20,43 +20,40 @@ import {
   it,
   vi,
 } from 'vitest';
-import { SwapRequestController } from '@/api/controllers/swap-request-controller';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
-import { UndoWindows } from '@/application/undo-windows';
-import { AssignmentId, ChurchId, UserId } from '@/domain/branded-ids';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { ChurchRecipients } from '@/modules/core/application/church-recipients';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { UndoWindows } from '@/modules/core/application/undo-windows';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-event.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { SwapRequestController } from '@/modules/scheduling/api/controllers/swap-request-controller';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
+import { DbSwapRequestManager } from '@/modules/scheduling/application/db-swap-request-manager';
+import { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
+import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleAssignmentAuditRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-audit.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
+import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildAssignment } from '@/seeds/builders/scheduling';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -67,6 +64,14 @@ import {
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createRequestAuthorityGuard } from '@/tests/test-support/request-authority';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { buildDrizzleSwapRequestCoverDependencies } from '@/tests/test-support/swap-request-cover-notices';
 
@@ -85,7 +90,10 @@ function makeManager(
   database: typeof db = db,
 ) {
   const plainEventRepo = new DrizzleEventRepository({ db: database });
-  const ministryRepo = new DrizzleMinistryRepository({ db: database });
+  const ministryRepo = new DrizzleMinistryRepository({
+    db: database,
+    reviewAnswers: [],
+  });
   return new DbSwapRequestManager({
     swapRequestRepo: new DrizzleSwapRequestRepository({ db: database }),
     assignmentRepo: new DrizzleAssignmentRepository({ db: database }),
@@ -103,8 +111,10 @@ function makeManager(
       volunteerRepository: new DrizzleVolunteerRepository({ db: database }),
     }),
     notifications: new ChurchNotifications({
+      schemas: schedulingNotificationRequestDataSchemas,
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
+      namedFields: notificationNamedFields,
     }),
     undoWindows: new UndoWindows({
       outboxRepository: new DrizzleOutboxRepository({ db: database }),
@@ -114,17 +124,16 @@ function makeManager(
     ...buildDrizzleSwapRequestCoverDependencies({
       db: database,
       notifications: new ChurchNotifications({
+        schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db: database }),
+        namedFields: notificationNamedFields,
       }),
     }),
     authorityManager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db: database }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db: database }),
-      eventRepository: plainEventRepo,
-      eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({
-        db: database,
-      }),
       ministryRepository: ministryRepo,
     }),
     unitOfWork: new DrizzleUnitOfWork({ db: database }),
@@ -162,11 +171,13 @@ beforeAll(async () => {
   });
   const controllers = [
     new SwapRequestController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       activeChurchResolver,
       swapRequestManager: makeManager(),
     }),
-    new VolunteerController({
+    new VolunteerSchedulingController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager: createSchedulingManagers().volunteerManager,
       activeChurchResolver,
@@ -200,7 +211,7 @@ async function seedGraph({ year = 2030 }: { year?: number } = {}) {
     name: 'Future',
     startDate: new Date(`${year}-10-01`),
     endDate: new Date(`${year}-10-31`),
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId,
@@ -376,6 +387,18 @@ describe('Raise a swap request', () => {
     expect(await db.select().from(swapRequest)).toHaveLength(0);
   });
 
+  it('is a concealed 404 and stores nothing for a place a deleted account holds', async () => {
+    const { mine } = await seedGraph();
+    // The Person deleted their account: the place stays, held by nobody.
+    await db
+      .update(assignment)
+      .set({ volunteerId: null })
+      .where(eq(assignment.id, mine.id));
+    expect((await raise(mine.id)).statusCode).toBe(404);
+    expect(await db.select().from(swapRequest)).toHaveLength(0);
+    expect(await alertsFor(mine.churchId)).toHaveLength(0);
+  });
+
   it('is a concealed 404 and enqueues nothing when the Assignment is removed while the raise waits', async () => {
     const { mine, churchId } = await seedGraph();
     // A removal that holds the Assignment row until released.
@@ -401,6 +424,41 @@ describe('Raise a swap request', () => {
     expect(response.statusCode).toBe(404);
     expect(await db.select().from(swapRequest)).toHaveLength(0);
     expect(await alertsFor(churchId)).toHaveLength(0);
+  });
+
+  it('is 403 MODULE_OFF and stores nothing when Volunteer Scheduling goes off while the raise waits', async () => {
+    const { mine, churchId } = await seedGraph();
+    // Holds the Assignment row, so the raise passes its guard with Scheduling on and waits.
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let locked!: () => void;
+    const lockTaken = new Promise<void>((resolve) => {
+      locked = resolve;
+    });
+    const holder = db.transaction(async (tx) => {
+      await tx
+        .select({ id: assignment.id })
+        .from(assignment)
+        .where(eq(assignment.id, mine.id))
+        .for('update');
+      locked();
+      await held;
+    });
+    await lockTaken;
+    const pending = raise(mine.id);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await db
+      .update(schema.churchModule)
+      .set({ isOn: false })
+      .where(eq(schema.churchModule.churchId, churchId));
+    release();
+    await holder;
+    const response = await pending;
+    expect(response.statusCode).toBe(403);
+    expect(response.json().error).toBe('MODULE_OFF');
+    expect(await db.select().from(swapRequest)).toHaveLength(0);
   });
 
   it('is 409 SWAP_REQUEST_UNPUBLISHED when the Schedule is not published', async () => {
@@ -625,9 +683,7 @@ describe('N7 swap request alert enqueue', () => {
 
   it('alerts every ChurchAdmin, once each, when the Ministry has no leader', async () => {
     const { mine, churchId } = await seedGraph();
-    await db
-      .update(ministryMembership)
-      .set({ ministryAccessLevel: 'volunteer' });
+    await db.delete(accessGrant).where(eq(accessGrant.role, 'ministry-leader'));
     await buildUser({
       db,
       id: 'second-admin',

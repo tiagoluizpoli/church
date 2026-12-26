@@ -1,0 +1,18 @@
+language js
+
+// docs/agents/frontend.md: `crypto.randomUUID` exists only in a secure
+// context, so over plain HTTP off localhost (a phone on the LAN) it is
+// undefined and the call throws. The web gets ids from randomId() in
+// shared/utils/id.ts, the one file that may touch it. Biome overrides cannot
+// scope a plugin, so the scope is matched on $filename here. Covered by
+// no-random-uuid.test.ts.
+or {
+  `$_.randomUUID`,
+  `$_?.randomUUID`,
+  `const { randomUUID } = $_`,
+  `const { randomUUID: $_ } = $_`
+} as $hit where {
+  $filename <: r".*apps/web/src/.*",
+  not $filename <: r".*apps/web/src/shared/utils/id\.ts$",
+  register_diagnostic(span=$hit, message="crypto.randomUUID is undefined outside a secure context (plain HTTP off localhost) and throws there. Use randomId() from @/shared/utils/id.")
+}

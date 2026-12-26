@@ -3,6 +3,59 @@ import { expect, test } from '@playwright/test';
 import { signInPersonaPage } from '@/tests/fixtures/journeys/assign-church';
 import { loadVolunteerDashboardJourney } from '@/tests/fixtures/journeys/volunteer-dashboard';
 
+const LONG = ' com um nome comprido demais para caber numa linha da tabela';
+const ONE_LINE_PX = 30;
+
+test('a long Notification is cut, keeps its actions in view and reads whole on focus', async ({
+  page,
+}, testInfo) => {
+  const journey = loadVolunteerDashboardJourney({ testInfo });
+  const { ministryName } = journey.notification;
+  const longName = `${ministryName}${LONG.repeat(3)}`;
+  // Only the words grow: the stored Notification stays as the journey seeded it.
+  await page.route(/\/api\/v1\/notifications(\?.*)?$/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    await route.fulfill({
+      response,
+      body: body.replaceAll(ministryName, longName),
+    });
+  });
+  await signInPersonaPage({ page, persona: journey.personas.volunteer });
+  await page.goto('/app/notifications');
+
+  const table = page.getByRole('grid');
+  const eye = table.locator('[data-notification-open]');
+  for (const width of [1024, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(eye).toBeInViewport({ ratio: 1 });
+  }
+
+  const title = m.email_invitation_serve_title(
+    { ministryName: longName },
+    { locale: 'pt-BR' },
+  );
+  await table.getByRole('row').filter({ hasText: longName }).focus();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await expect(page.locator('[data-slot="tooltip-content"]')).toContainText(
+    title,
+  );
+
+  // A touch tablet has no hover: the same text wraps instead of being cut.
+  const client = await page.context().newCDPSession(page);
+  await client.send('Emulation.setTouchEmulationEnabled', { enabled: true });
+  await page.setViewportSize({ width: 1024, height: 900 });
+  await expect(eye).toBeInViewport({ ratio: 1 });
+  const line = table.getByText(title, { exact: true });
+  await expect
+    .poll(() => line.evaluate((el) => el.scrollWidth - el.clientWidth))
+    .toBeLessThanOrEqual(0);
+  await expect
+    .poll(() => line.evaluate((el) => el.getBoundingClientRect().height))
+    .toBeGreaterThan(ONE_LINE_PX);
+});
+
 test('US2: bell shows unread count, opens dropdown, deep-links, and views full history', async ({
   page,
 }, testInfo) => {
@@ -22,7 +75,7 @@ test('US2: bell shows unread count, opens dropdown, deep-links, and views full h
   await expect(bellTrigger.locator('[data-slot="badge"]')).toHaveText('1');
 
   await bellTrigger.click();
-  const title = m.notification_ministry_invitation_title(
+  const title = m.email_invitation_serve_title(
     { ministryName: journey.notification.ministryName },
     { locale: 'pt-BR' },
   );

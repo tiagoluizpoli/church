@@ -3,7 +3,13 @@ import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAP
 
 export type NotificationCategory = GetNotifications200ItemsItem['category'];
 
-export type ChipTone = 'time' | 'serve' | 'agenda' | 'notice' | 'answer';
+export type ChipTone =
+  | 'time'
+  | 'serve'
+  | 'agenda'
+  | 'notice'
+  | 'answer'
+  | 'church';
 
 export interface ChipLook {
   Icon: LucideIcon;

@@ -19,70 +19,68 @@ import {
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { env } from '@church/env/server';
 import { m } from '@church/i18n/messages';
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { makeSignature } from 'better-auth/crypto';
 import { and, eq, inArray, lt, ne } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import pg from 'pg';
 import { afterAll, beforeAll, beforeEach, expect, it } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbCycleManager } from '@/application/db-cycle-manager';
-import { DbMinistryManager } from '@/application/db-ministry-manager';
-import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { UndoWindows } from '@/application/undo-windows';
-import {
-  AvailabilityCheckId,
-  ChurchId,
-  CycleId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import { MinistryInUseError } from '@/domain/errors/ministry-in-use';
-import { UpcomingAssignmentsError } from '@/domain/errors/upcoming-assignments';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
-import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbCycleManager } from '@/modules/core/application/db-cycle-manager';
+import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
+import { DbMinistryMembershipManager } from '@/modules/core/application/db-ministry-membership-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { UndoWindows } from '@/modules/core/application/undo-windows';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { MinistryInUseError } from '@/modules/core/domain/errors/ministry-in-use';
+import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
+import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
+import { DbSchedulingAuthority } from '@/modules/scheduling/application/db-scheduling-authority';
+import { AvailabilityCheckId } from '@/modules/scheduling/domain/branded-ids/availability-check-id';
+import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { UpcomingAssignmentsError } from '@/modules/scheduling/domain/errors/upcoming-assignments';
+import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleSchedulingMinistryRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-ministry.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildSector } from '@/seeds/builders/ministry';
-import { buildAssignment } from '@/seeds/builders/scheduling';
+import {
+  buildAssignment,
+  buildParticipationInclusions,
+} from '@/seeds/builders/scheduling';
 import { buildAvailabilityCheck } from '@/seeds/builders/unavailable-shift';
 import { buildVolunteerWithMembership } from '@/seeds/builders/volunteer';
-import {
-  createSchedulingManagers,
-  type SchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -91,12 +89,20 @@ import {
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
+import {
+  createSchedulingManagers,
+  type SchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+} from '@/tests/test-support/scheduling-schedule.helpers';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 let app: FastifyTypedInstance;
@@ -111,28 +117,43 @@ beforeAll(async () => {
   });
   const actorRepository = new DrizzleAuthorityActorResolver({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const notifications = new ChurchNotifications({
+    schemas: schedulingNotificationRequestDataSchemas,
     churchIdentity: nullChurchIdentity,
     outboxRepository: new DrizzleOutboxRepository({ db }),
+    namedFields: notificationNamedFields,
+  });
+  const coreNotifications = new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
+    churchIdentity: nullChurchIdentity,
+    outboxRepository: new DrizzleOutboxRepository({ db }),
+    namedFields: notificationNamedFields,
   });
   managers = createSchedulingManagers({ notifications });
   const authorityManager = new DbAuthorityManager({
+    permissionCatalog,
     actorRepository,
     scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-    eventRepository: new DrizzleEventRepository({ db }),
-    eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
     ministryRepository,
   });
   const authorityGuard = new AuthorityGuard({ manager: authorityManager });
+  const schedulingAuthority = new DbSchedulingAuthority({
+    ministryRepository: new DrizzleSchedulingMinistryRepository({ db }),
+    authorityManager,
+  });
   // Ends memberships and removes Roles while Apply races them.
   membershipManager = new DbMinistryMembershipManager({
+    churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
     authorityManager,
     churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
     roleRepository: new DrizzleRoleRepository({ db }),
-    availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
-    notifications,
+    membershipChanges: buildDrizzleMembershipChanges({ db, notifications }),
+    notifications: coreNotifications,
     undoWindows: new UndoWindows({
       outboxRepository: new DrizzleOutboxRepository({ db }),
       config: appConfig,
@@ -142,14 +163,15 @@ beforeAll(async () => {
   // Archives the Ministry while Apply races it.
   ministryManager = new DbMinistryManager({
     ministryRepo: ministryRepository,
-    volunteerRepo: new DrizzleVolunteerRepository({ db }),
     invitationRepo: new DrizzleMinistryInvitationRepository({
       db,
       config: appConfig,
     }),
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     unitOfWork,
     sectorRepo: {} as never,
     roleRepo: {} as never,
+    servedModules: buildDrizzleServedModules({ db }),
   });
   const activeChurchResolver = new DbActiveChurchResolver({
     actorRepository,
@@ -160,21 +182,21 @@ beforeAll(async () => {
   // Move confirm races Assignment creation through the real routes.
   const adminController = new ChurchAdminControllers({
     sessionGateway: testSessionGateway(),
-    // Edits a Cycle while Apply races it; Send is never called.
+    // Edits a Cycle while Apply races it; Open is never called.
     cycleManager: new DbCycleManager({
       cycleRepository: new DrizzleCycleRepository({ db }),
       eventRepository: new DrizzlePlanningEventRepository({ db }),
       churchRepository: new DrizzleChurchRepository({ db }),
       unitOfWork,
-      participationRepository: {} as never,
-      staffingSeeder: {} as never,
-      volunteerRepository: {} as never,
-      notifications,
+      actuallyServesRepository: {} as never,
+      calendarChanges: [],
+      servedModules: [],
     }),
     eventTemplateManager: {} as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
+      calendarChanges: buildDrizzleCalendarChanges({ db, notifications }),
       cycleRepository: new DrizzleCycleRepository({ db }),
       eventRepository: new DrizzlePlanningEventRepository({ db }),
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -182,13 +204,6 @@ beforeAll(async () => {
       churchRepository: new DrizzleChurchRepository({ db }),
       unitOfWork,
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-        .assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository: new DrizzleChurchRepository({ db }),
-        volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      }),
-      notifications,
     }),
     activeChurchResolver,
     setupProgressManager: {} as never,
@@ -200,6 +215,7 @@ beforeAll(async () => {
     assignmentManager: managers.assignmentManager,
     activeChurchResolver,
     authorityGuard,
+    schedulingAuthority,
     config: appConfig,
   });
   await app.register(
@@ -239,7 +255,7 @@ async function seedLockedAssignment() {
     name: 'August',
     startDate: new Date('2026-08-01Z'),
     endDate: new Date('2026-08-31Z'),
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId: seed.churchAId,
@@ -411,6 +427,27 @@ it('reverting a replacement leaves only the replacement told at once to update, 
   });
   expect(recreated.statusCode).toBe(201);
   await assertNoChanges();
+});
+
+it('refuses to hard-delete a cancelled Assignment kept for history', async () => {
+  const seed = await seedLockedAssignment();
+  await db
+    .update(assignment)
+    .set({ status: 'cancelled' })
+    .where(eq(assignment.id, seed.current.id));
+  const response = await app.inject({
+    method: 'DELETE',
+    url: `/api/v1/assign/assignments/${seed.current.id}`,
+    headers: seed.headers,
+  });
+  expect(response.statusCode).toBe(409);
+  expect(response.json()).toMatchObject({ error: 'ILLEGAL_STATE_TRANSITION' });
+  expect(
+    await db
+      .select()
+      .from(assignment)
+      .where(eq(assignment.id, seed.current.id)),
+  ).toEqual([expect.objectContaining({ status: 'cancelled' })]);
 });
 
 async function readBackendPid(client: pg.Client): Promise<number> {
@@ -752,6 +789,123 @@ for (const [scope, first] of [
   });
 }
 
+function confirmEventChange(
+  seed: Awaited<ReturnType<typeof seedLockedAssignment>>,
+  change: 'move' | 'edit',
+  start: string,
+) {
+  const end = new Date(Date.parse(start) + 7_200_000).toISOString();
+  return app
+    .inject({
+      method: 'POST',
+      url: `/api/v1/admin/cycles/${seed.cycle.id}/events/${seed.graph.event.id}/${change}`,
+      headers: seed.headers,
+      payload:
+        change === 'move'
+          ? { start }
+          : {
+              start,
+              end,
+              eventTimeBlocks: [
+                {
+                  id: seed.graph.eventTimeBlock.id,
+                  label: seed.graph.eventTimeBlock.label,
+                  startTime: start,
+                  endTime: end,
+                },
+              ],
+            },
+    })
+    .then((result) => result);
+}
+
+for (const change of ['move', 'edit'] as const) {
+  it(`${change} confirm waits for the Event's participation lock`, async () => {
+    const seed = await seedLockedAssignment();
+    const blocker = new pg.Client({
+      connectionString: getIntegrationDatabaseUrl(),
+    });
+    await blocker.connect();
+    const pending: Promise<unknown>[] = [];
+    try {
+      await blocker.query('BEGIN');
+      const blockerPid = await readBackendPid(blocker);
+      await blocker.query(
+        'SELECT id FROM ministry_participation WHERE id = $1 FOR UPDATE',
+        [seed.graph.participation.id],
+      );
+      let settled = false;
+      const confirm = confirmEventChange(
+        seed,
+        change,
+        '2026-08-02T10:00:00.000Z',
+      ).finally(() => {
+        settled = true;
+      });
+      pending.push(confirm);
+      expect(
+        await waitForBlockedRequest(blocker, blockerPid, () => settled),
+      ).toBeDefined();
+      await blocker.query('COMMIT');
+      expect((await confirm).statusCode).toBe(200);
+    } finally {
+      await blocker.query('ROLLBACK');
+      await Promise.allSettled(pending);
+      await blocker.end();
+    }
+  });
+}
+
+it("a second move confirm of the same Event waits, then moves from the first one's result", async () => {
+  const seed = await seedLockedAssignment();
+  const blocker = new pg.Client({
+    connectionString: getIntegrationDatabaseUrl(),
+  });
+  await blocker.connect();
+  const pending: Promise<unknown>[] = [];
+  try {
+    await blocker.query('BEGIN');
+    const blockerPid = await readBackendPid(blocker);
+    // The first move pauses at its Shift write, holding the Church lock.
+    await blocker.query('SELECT id FROM shift WHERE id = $1 FOR UPDATE', [
+      seed.shift.id,
+    ]);
+    const first = confirmEventChange(seed, 'move', '2026-08-02T10:00:00.000Z');
+    pending.push(first);
+    const firstPid = await waitForBlockedRequest(blocker, blockerPid);
+    if (firstPid === undefined) throw new Error('First move never paused');
+    let secondSettled = false;
+    const second = confirmEventChange(
+      seed,
+      'move',
+      '2026-08-02T12:00:00.000Z',
+    ).finally(() => {
+      secondSettled = true;
+    });
+    pending.push(second);
+    expect(
+      await waitForBlockedRequest(blocker, firstPid, () => secondSettled),
+    ).toBeDefined();
+    await blocker.query('COMMIT');
+    expect((await first).statusCode).toBe(200);
+    expect((await second).statusCode).toBe(200);
+  } finally {
+    await blocker.query('ROLLBACK');
+    await Promise.allSettled(pending);
+    await blocker.end();
+  }
+
+  // Moved by 2h from the first move's 10:00, not by 3h from the original 09:00.
+  const [moved] = await db
+    .select({ start: shift.startTime, end: shift.endTime })
+    .from(shift)
+    .where(eq(shift.id, seed.shift.id));
+  expect(moved).toEqual({
+    start: new Date('2026-08-02T12:00:00.000Z'),
+    end: new Date('2026-08-02T14:00:00.000Z'),
+  });
+});
+
 type CancelScope = 'event' | 'eventTimeBlock';
 
 function confirmCancel({
@@ -792,11 +946,17 @@ function createReplacement(
     .then((result) => result);
 }
 
+/** The Shift's places; every one these tests write is held by a Person. */
 async function shiftAssignmentRows(shiftId: string) {
-  return db
+  const rows = await db
     .select({ volunteerId: assignment.volunteerId, status: assignment.status })
     .from(assignment)
     .where(eq(assignment.shiftId, shiftId));
+  return rows.map(({ volunteerId, status }) => {
+    if (volunteerId === null)
+      throw new Error(`A place on Shift ${shiftId} has no Person`);
+    return { volunteerId, status };
+  });
 }
 
 const cancelledRefusal = {
@@ -1567,6 +1727,13 @@ it('Apply queued behind Ministry archive refuses the archived Ministry and write
 
 it('Ministry archive queued behind Apply sees its participation and refuses', async () => {
   const seed = await seedMixedWriters();
+  // Only a participation that serves a block blocks archiving (#1596).
+  await buildParticipationInclusions({
+    db,
+    churchId: seed.churchAId,
+    participationId: seed.graph.participation.id,
+    eventTimeBlockIds: [seed.graph.eventTimeBlock.id],
+  });
   const key = randomUUID();
 
   const [applied, archived] = await raceBehindOwner({

@@ -1,4 +1,5 @@
 import {
+  actuallyServes,
   availabilityAsk,
   availabilityCheck,
   cycle,
@@ -7,13 +8,12 @@ import {
   ministryMembership,
   ministryMembershipRole,
   ministryParticipation,
-  participationEventTimeBlockInclusion,
   shift,
   shiftRequirement,
   user,
   volunteer,
 } from '@church/db';
-import type { CalendarDay } from '@church/time';
+import type { CalendarDay } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import type { SeedWriter } from '../recipe';
 
@@ -69,8 +69,9 @@ export async function availabilityCheckProblems({
     join ${event} e on e.id = p.event_id
     where p.ministry_id = a.ministry_id and e.cycle_id = a.cycle_id
       and e.status <> 'cancelled' and ${state}
-      and exists (select 1 from ${participationEventTimeBlockInclusion} i
-        where i.participation_id = p.id))`;
+      and exists (select 1 from ${actuallyServes} i
+        join event_time_block b on b.id = i.event_time_block_id
+        where i.ministry_id = p.ministry_id and b.event_id = p.event_id))`;
 
   const missing = await db.execute<KeyRow>(sql`
     with ${needed}
@@ -82,7 +83,7 @@ export async function availabilityCheckProblems({
       and mm.church_id = a.church_id and mm.status = 'active'
     join ${volunteer} v on v.id = mm.volunteer_id
     join ${user} u on u.id = v.user_id
-    where c.state = 'sent' and c.end_date >= ${anchor}
+    where c.state = 'open' and c.end_date >= ${anchor}
       and (${servingState(sql`p.state <> 'published'`)}
         or not ${servingState(sql`true`)})
       and ${holdsNeededRole}

@@ -1,20 +1,28 @@
+import type { QueryKey } from '@tanstack/react-query';
 import { createFileRoute, Outlet, redirect } from '@tanstack/react-router';
 import { AppShell } from '@/components/app-shell';
-import { useInvitationBreadcrumbs } from '@/features/invitations/invitation-queries';
-import { useUsualSetupBlockBreadcrumb } from '@/features/ministries/usual-setup-queries';
-import { NotificationBell } from '@/features/notifications/components/notification-bell';
-import { usePersonBreadcrumb } from '@/features/people/people-queries';
-import { useCycleBreadcrumb } from '@/features/scheduling/hooks/use-cycle-breadcrumb';
-import { useCycleEventBreadcrumbs } from '@/features/scheduling/hooks/use-cycle-event-breadcrumbs';
+import { LockNotice } from '@/features/billing/components/lock-notice';
+import { OverduePayProvider } from '@/features/billing/components/overdue-pay-button';
+import { billingAccessReads } from '@/features/billing/utils/access-reads';
+import { useCycleBreadcrumb } from '@/features/core/calendar/hooks/use-cycle-breadcrumb';
+import { useCycleEventBreadcrumbs } from '@/features/core/calendar/hooks/use-cycle-event-breadcrumbs';
+import { useTemplateBreadcrumb } from '@/features/core/calendar/hooks/use-template-breadcrumb';
+import { useInvitationBreadcrumbs } from '@/features/core/invitations/invitation-queries';
+import { NotificationBell } from '@/features/core/notifications/components/notification-bell';
+import { usePersonBreadcrumb } from '@/features/core/people/people-queries';
+import { useUsualSetupBlockBreadcrumb } from '@/features/scheduling/components/usual-setup/usual-setup-queries';
 import { useMinistryBreadcrumb } from '@/features/scheduling/hooks/use-ministry-breadcrumb';
 import { usePreparationBlockBreadcrumbs } from '@/features/scheduling/hooks/use-preparation-block-breadcrumbs';
-import { useTemplateBreadcrumb } from '@/features/scheduling/hooks/use-template-breadcrumb';
-import { useAssignmentBreadcrumb } from '@/features/volunteers/hooks/use-assignment-breadcrumb';
-import { useAvailabilityCheckBreadcrumb } from '@/features/volunteers/hooks/use-availability-check-breadcrumb';
-import { useMyMinistryScheduleBreadcrumb } from '@/features/volunteers/hooks/use-my-ministry-schedule-breadcrumb';
+import { useScheduleCycleBreadcrumb } from '@/features/scheduling/hooks/use-schedule-cycle-breadcrumb';
+import { schedulingAccessReads } from '@/features/scheduling/utils/access-reads';
+import { useAssignmentBreadcrumb } from '@/features/scheduling/volunteers/hooks/use-assignment-breadcrumb';
+import { useAvailabilityCheckBreadcrumb } from '@/features/scheduling/volunteers/hooks/use-availability-check-breadcrumb';
+import { useMyMinistryScheduleBreadcrumb } from '@/features/scheduling/volunteers/hooks/use-my-ministry-schedule-breadcrumb';
 import type { ActiveChurchContentsProps } from '@/routes/app/-active-church.types';
+import { AccessReadsProvider } from '@/shared/components/access-reads';
 import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
 import { ShellErrorFallback } from '@/shared/components/route-fallbacks';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { requireChurchTimezone } from '@/shared/utils/active-church-timezone';
 import {
   extractRequestedChurchId,
@@ -25,7 +33,16 @@ import {
   getCachedActiveChurchStatus,
   invalidateActiveChurchStatus,
 } from '@/shared/utils/entry-gate-cache';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
+import { isModuleOff } from '@/shared/utils/module-state';
+import { selectActiveChurch } from '@/shared/utils/select-active-church';
 import { activeChurchApi } from '@/utils/api-instances';
+
+/** Every Module's reads that follow a person's access, refreshed or dropped by Core. */
+const accessReads: readonly QueryKey[] = [
+  ...schedulingAccessReads,
+  ...billingAccessReads,
+];
 
 export const Route = createFileRoute('/app/_active-church')({
   component: ActiveChurchLayout,
@@ -68,7 +85,7 @@ export const Route = createFileRoute('/app/_active-church')({
         // No existing context is being displaced, so the target Church
         // becomes Active silently and the originally requested destination
         // loads normally below — spec.md §1.5.
-        const selected = await activeChurchApi.selectActiveChurch({
+        const selected = await selectActiveChurch({
           churchId: decision.churchId,
         });
         invalidateActiveChurchStatus({ queryClient: context.queryClient });
@@ -91,18 +108,17 @@ export const Route = createFileRoute('/app/_active-church')({
       if (decision.kind === 'access-denied') {
         // Keep the current Active Church; a generic denial never reveals
         // whether the linked resource exists in the target Church.
-        throw redirect({
-          to: '/app',
-          search: { accessDenied: true },
-        });
+        leaveHomeNotice({ accessDenied: true });
+        throw redirect({ to: '/app' });
       }
     }
 
     if (status.status !== 'resolved') {
       if (status.status === 'selection_required') {
+        // The lobby lands on the page being opened once a Church is chosen (#1584).
         throw redirect({
           to: '/app/select-church',
-          search: removalSearch,
+          search: { ...removalSearch, redirect: location.href },
         });
       }
       throw redirect({
@@ -114,10 +130,8 @@ export const Route = createFileRoute('/app/_active-church')({
       // The one remaining Membership just auto-selected silently — land on
       // Home specifically (not whatever route was in flight) so the
       // explanation has a stable, always-reachable place to show.
-      throw redirect({
-        to: '/app',
-        search: removalSearch,
-      });
+      leaveHomeNotice({ removedFrom: membershipRemovedFrom });
+      throw redirect({ to: '/app' });
     }
 
     // Resolved through `beforeLoad`, which blocks: every route under the
@@ -130,17 +144,13 @@ export const Route = createFileRoute('/app/_active-church')({
 function ActiveChurchLayout() {
   const { churchId, churchTimezone, session } = Route.useRouteContext();
   const cycleBreadcrumb = useCycleBreadcrumb();
-  const ministryBreadcrumb = useMinistryBreadcrumb();
   const templateBreadcrumb = useTemplateBreadcrumb();
-  const usualSetupBlockBreadcrumb = useUsualSetupBlockBreadcrumb({ churchId });
   const personBreadcrumb = usePersonBreadcrumb({ churchId });
   const cycleEventBreadcrumbs = useCycleEventBreadcrumbs();
   const invitationBreadcrumbs = useInvitationBreadcrumbs({ churchId });
   const overrides = [
     cycleBreadcrumb,
-    ministryBreadcrumb,
     templateBreadcrumb,
-    usualSetupBlockBreadcrumb,
     personBreadcrumb,
     ...cycleEventBreadcrumbs,
     ...invitationBreadcrumbs,
@@ -153,15 +163,32 @@ function ActiveChurchLayout() {
       churchTimezone={churchTimezone}
       userId={session?.data?.user.id ?? null}
     >
-      <ActiveChurchContents breadcrumbOverrides={breadcrumbOverrides} />
+      <AccessReadsProvider reads={accessReads}>
+        <ActiveChurchContents
+          churchId={churchId}
+          breadcrumbOverrides={breadcrumbOverrides}
+        />
+      </AccessReadsProvider>
     </ActiveChurchProviders>
   );
 }
 
 function ActiveChurchContents({
+  churchId,
   breadcrumbOverrides = [],
 }: ActiveChurchContentsProps) {
-  const preparationBreadcrumbs = usePreparationBlockBreadcrumbs();
+  // A crumb never asks Scheduling before it is known to be on.
+  const { isResolving, modulesOn } = useCallerCapabilities();
+  const schedulingReads =
+    !isResolving && !isModuleOff({ module: 'scheduling', modulesOn });
+  const schedulingBreadcrumbs = [
+    useScheduleCycleBreadcrumb({ schedulingReads }),
+    useMinistryBreadcrumb({ schedulingReads }),
+    useUsualSetupBlockBreadcrumb({ churchId, schedulingReads }),
+  ].filter((override) => override !== null);
+  const preparationBreadcrumbs = usePreparationBlockBreadcrumbs({
+    schedulingReads,
+  });
   const checkBreadcrumb = useAvailabilityCheckBreadcrumb();
   const checkBreadcrumbs = checkBreadcrumb ? [checkBreadcrumb] : [];
   const myScheduleBreadcrumbs = useMyMinistryScheduleBreadcrumb();
@@ -170,17 +197,21 @@ function ActiveChurchContents({
     ? [assignmentBreadcrumb]
     : [];
   return (
-    <AppShell
-      breadcrumbOverrides={[
-        ...breadcrumbOverrides,
-        ...preparationBreadcrumbs,
-        ...checkBreadcrumbs,
-        ...myScheduleBreadcrumbs,
-        ...assignmentBreadcrumbs,
-      ]}
-      notificationBell={<NotificationBell />}
-    >
-      <Outlet />
-    </AppShell>
+    <OverduePayProvider>
+      <AppShell
+        breadcrumbOverrides={[
+          ...breadcrumbOverrides,
+          ...schedulingBreadcrumbs,
+          ...preparationBreadcrumbs,
+          ...checkBreadcrumbs,
+          ...myScheduleBreadcrumbs,
+          ...assignmentBreadcrumbs,
+        ]}
+        notificationBell={<NotificationBell />}
+        notice={<LockNotice />}
+      >
+        <Outlet />
+      </AppShell>
+    </OverduePayProvider>
   );
 }

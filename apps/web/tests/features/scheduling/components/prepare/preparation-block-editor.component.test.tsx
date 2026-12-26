@@ -19,7 +19,7 @@ import {
   SHIFT,
   SHIFT_ID,
 } from './preparation-block.fixtures';
-import type { PreparationBlock } from '@/features/scheduling/components/prepare/preparation-block.utils';
+import type { PreparationBlock } from '@/features/scheduling/components/prepare/preparation-block.utils.types';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { startHangingRefetch } from '@/tests/setup/refetch';
@@ -597,7 +597,7 @@ it('gives the narrow editor view a page heading', async () => {
   ).toBeInTheDocument();
 });
 
-it('keeps a published participation editable for an Event added to the Sent Cycle', async () => {
+it('keeps a published participation editable for an Event added to the Open Cycle', async () => {
   api.getCycleParticipation.mockResolvedValue({
     dayMarkers: ['2027-01-03'],
     totals: { blocks: 1, needsAttention: 0 },

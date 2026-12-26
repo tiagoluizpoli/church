@@ -1,0 +1,15 @@
+# The modules target only (#1567): layer over compose.yml
+#   docker compose -f compose.yml -f compose.shared-mailpit.yml ...
+# The #1534 landing removes it with the modules target.
+#
+# modules has no Mailpit of its own: its server sends into development's
+# inbox, published on the homelab's Tailscale address by compose.mailpit.yml.
+# runtime_configuration.email_delivery_mode still selects mailpit, resend or
+# both per email (docs/deployment/email-delivery.md).
+
+services:
+  server:
+    environment:
+      SMTP_HOST: ${MAILPIT_TAILSCALE_IP:?MAILPIT_TAILSCALE_IP is required}
+      SMTP_PORT: "1025"
+      MAILPIT_API_URL: http://${MAILPIT_TAILSCALE_IP:?MAILPIT_TAILSCALE_IP is required}:8025

@@ -5,17 +5,20 @@
  * OpenAPI spec version: 1.0.0
  */
 import type {
-  ChangeChurchAccess200,
-  ChangeChurchAccessBody,
   ChangeMinistryAccess200,
   ChangeMinistryAccessBody,
   EndMinistryMembership200,
   EndMinistryMembershipBody,
   GetPerson200,
+  GrantAccessRole200,
+  GrantAccessRoleBody,
   ListPeople200,
   ListPeopleParams,
+  RevokeAccessRole200,
+  RevokeAccessRoleBody,
   SetMinistryRoles200,
-  SetMinistryRolesBody
+  SetMinistryRolesBody,
+  StartOwnershipTransfer201
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -25,17 +28,57 @@ import { apiClient } from '../../utils/api-client';
 
   export const getPeople = () => {
 /**
- * Make a Church Member an admin of the Active Church, or remove their admin access, keeping at least one admin. Only a ChurchAdmin may call it; requesting the current level changes nothing. Church Membership, Ministry Memberships and Roles stay as they are.
- * @summary Change a member's Church access
+ * Give a Church Member a Church-wide Access Role: Administrador (`admin`) or Financeiro (`finance`), with `ministryId` null. The Owner and an Admin give Administrador; only the Owner gives Financeiro. Nobody gives themselves either. Any other role, or a Church-wide one with a Ministry, is refused as not grantable; the Owner role, or Administrador for the Owner, as fixed. Giving a role the person holds changes nothing.
+ * @summary Give a person an Access Role
  */
-const changeChurchAccess = (
+const grantAccessRole = (
     memberId: string,
-    changeChurchAccessBody: ChangeChurchAccessBody,
+    grantAccessRoleBody: GrantAccessRoleBody,
  ) => {
-      return apiClient<ChangeChurchAccess200>(
-      {url: `/api/v1/people/${memberId}/church-access`, method: 'PATCH',
+      return apiClient<GrantAccessRole200>(
+      {url: `/api/v1/people/${memberId}/access-roles`, method: 'POST',
       headers: {'Content-Type': 'application/json', },
-      data: changeChurchAccessBody
+      data: grantAccessRoleBody
+    },
+      );
+    }
+  /**
+ * Take a Church-wide Access Role away from a Church Member, or drop your own: Administrador (`admin`) or Financeiro (`finance`), with `ministryId` null. Whoever gives a role takes it away; its holder may drop their own. Any other role, or a Church-wide one with a Ministry, is refused as not grantable; the Owner's role as fixed. Taking away a role the person doesn't hold changes nothing.
+ * @summary Take a person's Access Role away
+ */
+const revokeAccessRole = (
+    memberId: string,
+    revokeAccessRoleBody: RevokeAccessRoleBody,
+ ) => {
+      return apiClient<RevokeAccessRole200>(
+      {url: `/api/v1/people/${memberId}/access-roles`, method: 'DELETE',
+      headers: {'Content-Type': 'application/json', },
+      data: revokeAccessRoleBody
+    },
+      );
+    }
+  /**
+ * Start an Ownership Transfer to a Church Member. Only the Owner may call it, for anyone but themselves. It takes effect by itself at `effectiveAt`, after the platform's wait, when the person becomes Owner and the caller an Admin; until then nothing changes and the Owner may cancel it. Refused while another one is pending in the Church.
+ * @summary Hand the Church to a person
+ */
+const startOwnershipTransfer = (
+    memberId: string,
+ ) => {
+      return apiClient<StartOwnershipTransfer201>(
+      {url: `/api/v1/people/${memberId}/ownership-transfer`, method: 'POST'
+    },
+      );
+    }
+  /**
+ * Cancel the pending Ownership Transfer to this person. Only the Owner may call it, at any moment before it takes effect, even past `effectiveAt`. One already completed or cancelled is refused as not pending.
+ * @summary Cancel an Ownership Transfer
+ */
+const cancelOwnershipTransfer = (
+    memberId: string,
+    transferId: string,
+ ) => {
+      return apiClient<null>(
+      {url: `/api/v1/people/${memberId}/ownership-transfer/${transferId}`, method: 'DELETE'
     },
       );
     }
@@ -56,7 +99,7 @@ const setMinistryRoles = (
       );
     }
   /**
- * Make a member a leader or a volunteer of one Ministry. Only a ChurchAdmin may call it. Promotion keeps Roles; a demotion needs at least one active Role, supplied as the complete roleIds set when the member holds none. Removing a Role an upcoming Assignment depends on refuses the whole operation with every such Assignment. The level and Roles save together under one audit; the current state changes nothing. Church access and other memberships stay as they are.
+ * Make a member a leader or a volunteer of one Ministry. Only a ChurchAdmin may call it, and a leader to lower themselves to volunteer. Promotion keeps Roles; a demotion needs at least one active Role, supplied as the complete roleIds set when the member holds none. Removing a Role an upcoming Assignment depends on refuses the whole operation with every such Assignment. The level and Roles save together under one audit; the current state changes nothing. Church access and other memberships stay as they are.
  * @summary Change a member's Ministry Access Level
  */
 const changeMinistryAccess = (
@@ -88,7 +131,7 @@ const endMinistryMembership = (
       );
     }
   /**
- * One Church Member of the Active Church with their active Ministry cards. A ChurchAdmin sees every card and the Church access facts; a Ministry leader sees only cards of Ministries they lead and no Church access. A missing, other-Church or out-of-scope member id is one 404.
+ * One Church Member of the Active Church with their active Ministry cards. A ChurchAdmin sees every card and, in `churchAccess`, the Church-wide Access Roles held and which of them the caller may give or take away, with the pending Ownership Transfer on the page of the Owner and of the receiver; a Ministry leader sees only cards of Ministries they lead, and `churchAccess` on their own page alone. A missing, other-Church or out-of-scope member id is one 404.
  * @summary Get a person
  */
 const getPerson = (
@@ -112,8 +155,11 @@ const listPeople = (
     },
       );
     }
-  return {changeChurchAccess,setMinistryRoles,changeMinistryAccess,endMinistryMembership,getPerson,listPeople}};
-export type ChangeChurchAccessResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['changeChurchAccess']>>>
+  return {grantAccessRole,revokeAccessRole,startOwnershipTransfer,cancelOwnershipTransfer,setMinistryRoles,changeMinistryAccess,endMinistryMembership,getPerson,listPeople}};
+export type GrantAccessRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['grantAccessRole']>>>
+export type RevokeAccessRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['revokeAccessRole']>>>
+export type StartOwnershipTransferResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['startOwnershipTransfer']>>>
+export type CancelOwnershipTransferResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['cancelOwnershipTransfer']>>>
 export type SetMinistryRolesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['setMinistryRoles']>>>
 export type ChangeMinistryAccessResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['changeMinistryAccess']>>>
 export type EndMinistryMembershipResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['endMinistryMembership']>>>

@@ -1,6 +1,6 @@
 import { openSync, readdirSync, readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { now } from '../../packages/time/src/now';
+import { now } from '../../libs/time/src/now';
 import { tryRecordFailureBundle } from '../diagnostics/failure-bundle';
 import {
   OWNER_VARIABLE,

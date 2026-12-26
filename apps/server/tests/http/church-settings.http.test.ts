@@ -1,5 +1,5 @@
-import { eventTimeBlock, templateTimeBlock } from '@church/db';
-import { parseInstant, parseTimeOfDay } from '@church/time';
+import { churchAddress, eventTimeBlock, templateTimeBlock } from '@church/db';
+import { parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -10,16 +10,15 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { ChurchSettingsController } from '@/api/controllers/church-settings-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbChurchSettingsManager } from '@/application/db-church-settings-manager';
-import { ChurchId, UserId } from '@/domain/branded-ids';
-import { ChurchSlugTakenError } from '@/domain/errors/church-slug-taken';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { ChurchSettingsController } from '@/modules/core/api/controllers/church-settings-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbChurchSettingsManager } from '@/modules/core/application/db-church-settings-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { ChurchSlugTakenError } from '@/modules/core/domain/errors/church-slug-taken';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildEventTemplate } from '@/seeds/builders/planning';
@@ -28,10 +27,13 @@ import {
   buildEvent,
   buildEventTimeBlock,
 } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
@@ -50,6 +52,7 @@ const actorRepository = { resolveActor: vi.fn() };
 
 const CHURCH_A = '11111111-1111-4111-8111-111111111111';
 const CHURCH_B = '22222222-2222-4222-8222-222222222222';
+const UNKNOWN_ADDRESS = '99999999-9999-4999-8999-999999999999';
 const ADMIN = 'settings-admin';
 const PUBLIC_ORIGIN = 'https://app.church.test';
 
@@ -88,8 +91,6 @@ beforeAll(async () => {
       manager: new DbAuthorityManager({
         actorRepository: actorRepository as never,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),
@@ -162,10 +163,12 @@ function signIn({ persona = 'admin', churchId = CHURCH_A }: SignInInput = {}) {
     userId: UserId.from(ADMIN),
     activeChurchId: ChurchId.from(churchId),
     volunteerId: null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId: ChurchId.from(churchId),
-      accessLevel: persona,
-    },
+      memberId: 'member_1',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: [],
   });
 }
@@ -590,17 +593,49 @@ describe('Church Addresses', () => {
     expect(await readAddresses()).toHaveLength(1);
   });
 
-  it('refuses an address id that belongs to no address of this Church', async () => {
+  it('answers 404 to an address id of another Church as to an unknown one, naming the row (#1976)', async () => {
     signIn();
-    await saveAddresses([SEDE]);
+    const [sede] = (await saveAddresses([SEDE])).json().addresses;
+    const before = await readAddresses();
+    const [foreign] = await db
+      .insert(churchAddress)
+      .values({ ...SEDE, cep: '13010000', churchId: CHURCH_B, position: 0 })
+      .returning();
+
+    const other = await saveAddresses([
+      { ...SEDE, id: sede.id },
+      { ...SEDE, isMain: false, id: foreign?.id },
+    ]);
+    const unknown = await saveAddresses([
+      { ...SEDE, id: sede.id },
+      { ...SEDE, isMain: false, id: UNKNOWN_ADDRESS },
+    ]);
+
+    expect(other.statusCode).toBe(404);
+    expect(other.json()).toEqual({
+      error: 'NOT_FOUND',
+      message: expect.any(String),
+      fieldErrors: [
+        expect.objectContaining({ field: 'addresses.1.id', code: 'INVALID' }),
+      ],
+    });
+    expect(unknown.statusCode).toBe(404);
+    expect(unknown.json()).toEqual(other.json());
+    expect(await readAddresses()).toEqual(before);
+  });
+
+  it('refuses an address id sent twice as a 422', async () => {
+    signIn();
+    const [sede] = (await saveAddresses([SEDE])).json().addresses;
 
     const res = await saveAddresses([
-      { ...SEDE, id: '99999999-9999-4999-8999-999999999999' },
+      { ...SEDE, id: sede.id },
+      { ...SEDE, isMain: false, id: sede.id },
     ]);
 
     expect(res.statusCode).toBe(422);
     expect(res.json().fieldErrors).toEqual([
-      expect.objectContaining({ field: 'addresses.0.id', code: 'INVALID' }),
+      expect.objectContaining({ field: 'addresses.1.id', code: 'INVALID' }),
     ]);
   });
 
@@ -624,8 +659,8 @@ describe('Church Addresses', () => {
     const cycle = await buildCycle({
       db,
       churchId: CHURCH_A,
-      name: 'Sent',
-      state: 'sent',
+      name: 'Open',
+      state: 'open',
       startDate: '2099-01-01' as never,
       endDate: '2099-12-31' as never,
     });
@@ -1149,6 +1184,52 @@ describe('Church Legal Profile', () => {
     expect((await getSettings()).json().legalProfile).toEqual(expected);
   });
 
+  it.each([
+    '12.ABC.345/01DE-35',
+    '12.abc.345/01de-35',
+    '12ABC34501DE35',
+    '12abc34501de35',
+  ])('saves the CNPJ with letters %s in capitals, without a mask', async (cnpj) => {
+    signIn();
+
+    const res = await saveLegal({ ...LEGAL, cnpj });
+
+    expect(res.statusCode).toBe(200);
+    expect((await getSettings()).json().legalProfile).toMatchObject({
+      cnpj: '12ABC34501DE35',
+    });
+  });
+
+  it('refuses a CNPJ with letters and wrong check digits', async () => {
+    signIn();
+
+    const res = await saveLegal({ ...LEGAL, cnpj: '12.ABC.345/01DE-36' });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.json().fieldErrors).toEqual([
+      expect.objectContaining({
+        field: 'legalProfile.cnpj',
+        code: 'CNPJ_INVALID',
+      }),
+    ]);
+  });
+
+  it('counts a CNPJ in capitals and in small letters as the same one', async () => {
+    signIn({ churchId: CHURCH_B });
+    await saveLegal({ ...LEGAL, cnpj: '12.ABC.345/01DE-35' });
+    signIn();
+
+    const res = await saveLegal({ ...LEGAL, cnpj: '12abc34501de35' });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.json().fieldErrors).toEqual([
+      expect.objectContaining({
+        field: 'legalProfile.cnpj',
+        code: 'CNPJ_TAKEN',
+      }),
+    ]);
+  });
+
   it('saves the Público toggle and clears the profile when both fields are blank', async () => {
     signIn();
 
@@ -1228,6 +1309,27 @@ describe('Church Legal Profile', () => {
     expect((await getSettings()).json().legalProfile).toBeNull();
   });
 
+  it('reports a taken slug and a taken CNPJ in one save', async () => {
+    signIn({ churchId: CHURCH_B });
+    await saveLegal({ ...LEGAL, legalName: 'Church B Ltda' });
+    signIn();
+
+    const res = await saveSettings({
+      ...BASE,
+      slug: 'church-b',
+      legalProfile: LEGAL,
+    });
+
+    expect(res.statusCode).toBe(422);
+    expect(res.json().fieldErrors).toEqual([
+      expect.objectContaining({ field: 'slug', code: 'CHURCH_SLUG_TAKEN' }),
+      expect.objectContaining({
+        field: 'legalProfile.cnpj',
+        code: 'CNPJ_TAKEN',
+      }),
+    ]);
+  });
+
   it('lets a Church save its own CNPJ again', async () => {
     signIn();
     await saveLegal(LEGAL);
@@ -1265,18 +1367,18 @@ describe('Deleting a Church Address in use', () => {
         },
       ],
     });
-    const sent = await buildCycle({
+    const opened = await buildCycle({
       db,
       churchId: CHURCH_A,
-      name: 'Sent',
-      state: 'sent',
+      name: 'Open',
+      state: 'open',
       startDate: '2099-01-01' as never,
       endDate: '2099-12-31' as never,
     });
     const upcoming = await buildEvent({
       db,
       churchId: CHURCH_A,
-      cycleId: sent.id,
+      cycleId: opened.id,
       title: 'Culto de março',
       start: parseInstant({ value: '2099-03-01T22:00:00.000Z' }),
       end: parseInstant({ value: '2099-03-02T00:00:00.000Z' }),
@@ -1294,10 +1396,11 @@ describe('Deleting a Church Address in use', () => {
     return { sede, anexo, template, blocks, upcoming, publicBlock };
   }
 
-  function usage(addressId: string) {
+  function usage(...addressIds: string[]) {
     return app.inject({
-      method: 'GET',
-      url: `/api/v1/church-settings/addresses/${addressId}/usage`,
+      method: 'POST',
+      url: '/api/v1/church-settings/addresses/usage',
+      payload: { addressIds },
     });
   }
 
@@ -1367,10 +1470,75 @@ describe('Deleting a Church Address in use', () => {
     });
   });
 
+  it('lists the uses of several addresses together, each once, by name and by start', async () => {
+    const { sede, anexo, template, upcoming } = await seedUsage();
+    const { template: both } = await buildEventTemplate({
+      db,
+      churchId: CHURCH_A,
+      name: 'Aniversário',
+      recurrence: { kind: 'weekly', weekdays: [6] },
+      blocks: [
+        {
+          label: 'Festa',
+          startTime: parseTimeOfDay({ value: '18:00' }),
+          endTime: parseTimeOfDay({ value: '19:00' }),
+          placeAddressId: sede.id,
+        },
+        {
+          label: 'Jantar',
+          startTime: parseTimeOfDay({ value: '19:00' }),
+          endTime: parseTimeOfDay({ value: '20:00' }),
+          placeAddressId: anexo.id,
+        },
+      ],
+    });
+    const earlier = await buildEvent({
+      db,
+      churchId: CHURCH_A,
+      cycleId: upcoming.cycleId,
+      title: 'Culto de fevereiro',
+      start: parseInstant({ value: '2099-02-01T22:00:00.000Z' }),
+      end: parseInstant({ value: '2099-02-02T00:00:00.000Z' }),
+      status: 'scheduled',
+    });
+    await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: earlier.id,
+      start: parseInstant({ value: '2099-02-01T22:00:00.000Z' }),
+      end: parseInstant({ value: '2099-02-02T00:00:00.000Z' }),
+      isPublic: true,
+      placeAddressId: sede.id,
+    });
+
+    const res = await usage(anexo.id, sede.id);
+
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({
+      templates: [
+        { id: both.id, name: 'Aniversário' },
+        { id: template.id, name: 'Domingo' },
+      ],
+      events: [
+        {
+          id: earlier.id,
+          title: 'Culto de fevereiro',
+          start: '2099-02-01T22:00:00.000Z',
+        },
+        {
+          id: upcoming.id,
+          title: 'Culto de março',
+          start: '2099-03-01T22:00:00.000Z',
+        },
+      ],
+    });
+  });
+
   it('answers 404 for an address of another Church', async () => {
-    signIn();
-    const res = await usage('33333333-3333-4333-8333-333333333333');
-    expect(res.statusCode).toBe(404);
+    const { anexo } = await seedUsage();
+    const foreign = '33333333-3333-4333-8333-333333333333';
+    expect((await usage(foreign)).statusCode).toBe(404);
+    expect((await usage(anexo.id, foreign)).statusCode).toBe(404);
   });
 
   it('refuses deleting an address in use without a replacement, and changes nothing', async () => {
@@ -1421,28 +1589,27 @@ describe('Deleting a Church Address in use', () => {
     ]);
   });
 
-  it('refuses a replacement that is not a kept address of this Church', async () => {
+  it('refuses a replacement that is itself being deleted as a 422, and an unknown one as a 404 (#1976)', async () => {
     const { sede, anexo } = await seedUsage();
+    const refusedReplacement = expect.objectContaining({
+      field: 'addressReplacements.0.replacementAddressId',
+      code: 'INVALID',
+    });
 
     const own = await deleteAnexo(sede, [
       { addressId: anexo.id, replacementAddressId: anexo.id },
     ]);
-    const foreign = await deleteAnexo(sede, [
-      {
-        addressId: anexo.id,
-        replacementAddressId: '33333333-3333-4333-8333-333333333333',
-      },
+    const unknown = await deleteAnexo(sede, [
+      { addressId: anexo.id, replacementAddressId: UNKNOWN_ADDRESS },
     ]);
 
-    for (const res of [own, foreign]) {
-      expect(res.statusCode).toBe(422);
-      expect(res.json().fieldErrors).toEqual([
-        expect.objectContaining({
-          field: 'addressReplacements.0.replacementAddressId',
-          code: 'INVALID',
-        }),
-      ]);
-    }
+    expect(own.statusCode).toBe(422);
+    expect(own.json().fieldErrors).toEqual([refusedReplacement]);
+    expect(unknown.statusCode).toBe(404);
+    expect(unknown.json()).toMatchObject({
+      error: 'NOT_FOUND',
+      fieldErrors: [refusedReplacement],
+    });
     expect(await readAddresses()).toHaveLength(2);
   });
 
@@ -1549,15 +1716,15 @@ describe('Deleting a Church Address in use', () => {
   it('deletes an address only started Events used, keeping their place', async () => {
     signIn();
     const [sede, anexo] = (await saveAddresses([SEDE, ANEXO])).json().addresses;
-    const sent = await buildCycle({
+    const opened = await buildCycle({
       db,
       churchId: CHURCH_A,
-      name: 'Sent',
-      state: 'sent',
+      name: 'Open',
+      state: 'open',
       startDate: '2000-01-01' as never,
       endDate: '2000-12-31' as never,
     });
-    const started = await seedStartedBlock(anexo.id, sent.id);
+    const started = await seedStartedBlock(anexo.id, opened.id);
 
     const res = await deleteAnexo(sede);
 

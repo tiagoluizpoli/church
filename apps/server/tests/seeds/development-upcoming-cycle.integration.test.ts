@@ -1,20 +1,21 @@
-import { addCalendarMonths, fromDate, today } from '@church/time';
+import { addCalendarMonths, fromDate, today } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createCompositionRoot } from '@/main/di/composition-root';
 import {
   NOTIFICATION_KIND_OPTIONS,
-  type NotificationPayload,
   notificationMinistryIds,
-} from '@/domain/notification-kinds';
-import { createCompositionRoot } from '@/main/di/composition-root';
+} from '@/main/di/notification-kinds';
+import type { NotificationKind } from '@/main/di/notification-kinds.types';
 import { registerControllers } from '@/main/fastify/register-controllers';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import type { NotificationPayload } from '@/modules/core/domain/notification-kinds';
 import { SEED_PERSONA_PASSWORD } from '@/seeds/blueprints/credentials';
 import { DEVELOPMENT_CHURCH_TIMEZONE } from '@/seeds/blueprints/development';
 import { createDevelopmentReseedPhases } from '@/seeds/development/phases';
 import { availabilityCheckProblems } from '@/seeds/development/verify-availability';
 import type { DevelopmentRecipeResult } from '@/seeds/recipes/development';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -47,7 +48,7 @@ type LeaderInboxRow = {
 
 type InboxRow = {
   id: string;
-  kind: NotificationPayload['kind'];
+  kind: NotificationKind;
   data: Record<string, unknown>;
   ministryIds: string[];
   unread: boolean;
@@ -81,6 +82,36 @@ function targetQuery(row: InboxRow, userId: string, churchId: string) {
         where ch.id::text = ${text('checkId')}
           and ch.cycle_id::text = ${text('cycleId')}
           and ch.ministry_membership_id in (${ownMembership})) as ok`;
+    // No recipe seeds Billing's notices (spec #1550): one turning up fails.
+    case 'trial_ending':
+    case 'module_turned_off':
+    case 'member_range_approaching':
+    case 'member_range_crossed':
+    case 'price_change':
+    case 'terms_version':
+    case 'module_data_deletion_soon':
+    case 'module_data_deletion_week':
+    case 'bill_issued':
+    case 'payment_confirmed':
+    case 'payment_attempt_failed':
+    case 'pix_automatic_unavailable':
+    case 'payment_method_stopped':
+    case 'payment_method_on_file':
+    case 'bill_overdue':
+    case 'bill_reopened':
+    case 'debt_still_owed':
+    case 'billing_lock_applied':
+    case 'billing_unlocked':
+    case 'courtesy_ending':
+    case 'bill_waived':
+      return sql`select false as ok`;
+    // No recipe seeds one (spec #1544); were one seeded, it names its transfer.
+    case 'ownership_transfer_started':
+    case 'ownership_transfer_completed':
+    case 'ownership_transfer_cancelled':
+      return sql`select exists (select 1 from ownership_transfer t
+        where t.id::text = ${text('ownershipTransferId')}
+          and t.church_id = ${churchId}) as ok`;
     case 'schedule_published':
     case 'schedule_updated':
       return sql`select exists (select 1 from cycle c
@@ -204,8 +235,39 @@ describe('development upcoming Cycle step', () => {
       where u.email = ${INBOX_PERSONA} and n.church_id = ${seeded.church.id}
       order by n.created_at, n.id`);
 
+    // Every kind no recipe seeds is left out: the Ownership Transfer three
+    // (spec #1544) and Billing's twenty-one notices (specs #1550 to #1552, #1554 and
+    // #1555), so development seeds don't change. One of them turning up here fails too.
+    const unseededKinds: NotificationKind[] = [
+      'ownership_transfer_started',
+      'ownership_transfer_completed',
+      'ownership_transfer_cancelled',
+      'trial_ending',
+      'module_turned_off',
+      'member_range_approaching',
+      'member_range_crossed',
+      'price_change',
+      'terms_version',
+      'module_data_deletion_soon',
+      'module_data_deletion_week',
+      'bill_issued',
+      'payment_confirmed',
+      'payment_attempt_failed',
+      'pix_automatic_unavailable',
+      'payment_method_stopped',
+      'payment_method_on_file',
+      'bill_overdue',
+      'bill_reopened',
+      'debt_still_owed',
+      'billing_lock_applied',
+      'billing_unlocked',
+      'courtesy_ending',
+      'bill_waived',
+    ];
     expect([...new Set(rows.map(({ kind }) => kind))].sort()).toEqual(
-      [...NOTIFICATION_KIND_OPTIONS].sort(),
+      NOTIFICATION_KIND_OPTIONS.filter(
+        (kind) => !unseededKinds.includes(kind),
+      ).sort(),
     );
     expect(new Set(rows.map(({ unread }) => unread))).toEqual(
       new Set([true, false]),
@@ -246,13 +308,13 @@ describe('development upcoming Cycle step', () => {
     expect(stale.rows).toEqual([]);
   });
 
-  it("leaves one sent Cycle covering the month two months after the anchor's", () => {
+  it("leaves one open Cycle covering the month two months after the anchor's", () => {
     const lastDay = new Date(
       `${addCalendarMonths({ day: ANCHOR, months: 3 })}T00:00:00Z`,
     );
     lastDay.setUTCDate(0);
     expect(upcoming).toMatchObject({
-      state: 'sent',
+      state: 'open',
       starts: addCalendarMonths({ day: ANCHOR, months: 2 }),
       ends: lastDay.toISOString().slice(0, 10),
     });
@@ -282,7 +344,7 @@ describe('development upcoming Cycle step', () => {
     expect(assignments.rows).toEqual([{ total: 0 }]);
   });
 
-  it("leaves every active Ministry leader Send's ready-to-prepare notification for the Ministries they lead", async () => {
+  it("leaves every active Ministry leader Open's ready-to-prepare notification for the Ministries they lead", async () => {
     const inbox = await testDb.execute<LeaderInboxRow>(sql`
       select u.email,
         array_agg(m.id::text order by m.id) as led,
@@ -296,8 +358,9 @@ describe('development upcoming Cycle step', () => {
       join ministry m on m.id = mm.ministry_id
       join volunteer v on v.id = mm.volunteer_id
       join "user" u on u.id = v.user_id
-      where mm.church_id = ${seeded.church.id}
-        and mm.ministry_access_level = 'leader' and mm.status = 'active'
+      join access_grant g on g.user_id = u.id and g.ministry_id = m.id
+        and g.role = 'ministry-leader'
+      where mm.church_id = ${seeded.church.id} and mm.status = 'active'
         and m.deleted_at is null and v.left_at is null
       group by u.id, u.email order by u.email`);
 

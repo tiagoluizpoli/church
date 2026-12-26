@@ -10,7 +10,7 @@ import {
 } from '@/tests/fixtures/journeys/volunteer-availability';
 
 // DL4-US3 (P2, test-plan.md): a volunteer who belongs to two ministries opens
-// their availability checks (one per ministry for the sent cycle), marks a
+// their availability checks (one per ministry for the open cycle), marks a
 // shift unavailable on one check, then confirms a check that has a
 // cross-ministry, same-date shift overlap: the confirm succeeds, since the
 // overlap is refused at assign time (DOUBLE_BOOKED). This used to
@@ -80,7 +80,7 @@ interface SetUpTwoMinistryOverlapCycleParams {
   journey: VolunteerAvailabilityJourney;
 }
 
-// Builds one sent cycle, applies a single Sunday template block to
+// Builds one open cycle, applies a single Sunday template block to
 // both Worship and Care, and requests availability for every generated event in
 // both ministries. Because both ministries split the shared template block
 // with an equal-1 shift, every Sunday produces a same-date, same-time shift
@@ -185,10 +185,10 @@ async function setUpTwoMinistryOverlapCycle({
   );
   expect(applyResponse.ok()).toBeTruthy();
 
-  const sendResponse = await page.request.post(
-    `${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/send`,
+  const openResponse = await page.request.post(
+    `${SERVER_URL}/api/v1/admin/cycles/${cycle.id}/open`,
   );
-  expect(sendResponse.ok()).toBeTruthy();
+  expect(openResponse.ok()).toBeTruthy();
 
   await askAvailabilityForMinistry({
     page,

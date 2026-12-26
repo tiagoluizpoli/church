@@ -5,7 +5,7 @@ import {
   ministryMembership,
   ministryParticipation,
 } from '@church/db';
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -17,14 +17,12 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
@@ -34,14 +32,8 @@ import {
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
 import { buildMinistryMembership } from '@/seeds/builders/volunteer';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -52,6 +44,15 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createRequestAuthorityGuard } from '@/tests/test-support/request-authority';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
@@ -68,7 +69,8 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const controller = new VolunteerController({
+  const controller = new VolunteerSchedulingController({
+    authorityGuard: createRequestAuthorityGuard(),
     sessionGateway: testSessionGateway(),
     volunteerManager: createSchedulingManagers().volunteerManager,
     activeChurchResolver: new DbActiveChurchResolver({
@@ -110,7 +112,7 @@ async function seedCheck() {
     name: 'September',
     startDate: new Date('2026-09-01'),
     endDate: new Date('2026-09-30'),
-    state: 'sent',
+    state: 'open',
   });
   const member = await seedVolunteerMembership({
     churchId,
@@ -213,7 +215,7 @@ async function seedFurtherCheck({
     name: `Month ${month}`,
     startDate: new Date(`2026-${month}-01`),
     endDate: new Date(`2026-${month}-28`),
-    state: 'sent',
+    state: 'open',
   });
   const check = await buildAvailabilityCheck({
     db,
@@ -252,7 +254,7 @@ describe('Volunteer availability reads through PostgreSQL', () => {
       name: 'October',
       startDate: new Date('2026-10-01'),
       endDate: new Date('2026-10-31'),
-      state: 'sent',
+      state: 'open',
     });
     const pending = await buildAvailabilityCheck({
       db,
@@ -266,7 +268,7 @@ describe('Volunteer availability reads through PostgreSQL', () => {
       name: 'Past',
       startDate: new Date('2026-07-01'),
       endDate: new Date('2026-07-31'),
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
     await buildAvailabilityCheck({
       db,
@@ -536,7 +538,7 @@ describe('Volunteer availability reads through PostgreSQL', () => {
         name,
         startDate: new Date(startDate),
         endDate: new Date(startDate.replace(/-01$/, '-28')),
-        state: 'sent',
+        state: 'open',
       });
       if (answerBy) {
         await db.insert(availabilityAsk).values({
@@ -709,7 +711,7 @@ describe('Volunteer availability reads through PostgreSQL', () => {
       name: 'Foreign Cycle',
       startDate: new Date('2026-09-01'),
       endDate: new Date('2026-09-30'),
-      state: 'sent',
+      state: 'open',
     });
     const foreign = await seedVolunteerMembership({
       churchId: base.churchBId,

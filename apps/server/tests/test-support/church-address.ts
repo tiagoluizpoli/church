@@ -1,5 +1,5 @@
-import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
 import { buildChurchAddress } from '@/seeds/builders/church';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 export interface InsertChurchAddressInput {
   db: AnyDrizzleDb;

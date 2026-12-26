@@ -1,5 +1,5 @@
 import { resolve } from 'node:path';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { INTEGRATION_WORKER_COUNT } from './tests/setup/integration-worker-count';
 
 // Unit execution needs no database or local values (#203): modules that read
@@ -38,44 +38,45 @@ export default defineConfig({
     ],
   },
   test: {
+    // Own module cache per workspace: the shared root default is cleared
+    // under parallel runs (#1672). Resolved from this package's root.
+    fsModuleCachePath: 'node_modules/.vitest-cache',
     coverage: {
       provider: 'v8',
       include: [
-        'src/domain/**/*.ts',
-        'src/application/**/*.ts',
-        'src/infrastructure/repositories/**/*.ts',
-        'src/api/dtos/**/*.ts',
+        'src/{modules/*,shared}/domain/**/*.ts',
+        'src/{modules/*,shared}/application/**/*.ts',
+        'src/{modules/*,shared}/infrastructure/repositories/**/*.ts',
+        'src/{modules/*,shared}/api/dtos/**/*.ts',
       ],
       exclude: [
-        'src/domain/**/index.ts',
-        'src/domain/**/types.ts',
-        'src/domain/contracts/application/**',
-        'src/domain/contracts/infrastructure/*.repository.ts',
-        'src/domain/contracts/infrastructure/transaction-context.ts',
-        'src/domain/contracts/infrastructure/unit-of-work.ts',
-        'src/domain/contracts/infrastructure/notification-service.ts',
-        'src/infrastructure/repositories/types.ts',
+        'src/{modules/*,shared}/domain/**/index.ts',
+        'src/{modules/*,shared}/domain/**/types.ts',
+        'src/{modules/*,shared}/domain/contracts/application/**',
+        'src/{modules/*,shared}/domain/contracts/infrastructure/*.repository.ts',
+        'src/shared/domain/contracts/infrastructure/transaction-context.ts',
+        'src/shared/domain/contracts/infrastructure/unit-of-work.ts',
       ],
       thresholds: {
-        'src/domain/**': {
+        'src/{modules/*,shared}/domain/**': {
           statements: 100,
           branches: 100,
           functions: 100,
           lines: 100,
         },
-        'src/application/**': {
+        'src/{modules/*,shared}/application/**': {
           statements: 95,
           branches: 90,
           functions: 95,
           lines: 95,
         },
-        'src/infrastructure/repositories/**': {
+        'src/{modules/*,shared}/infrastructure/repositories/**': {
           statements: 90,
           branches: 85,
           functions: 90,
           lines: 90,
         },
-        'src/api/dtos/**': {
+        'src/{modules/*,shared}/api/dtos/**': {
           statements: 100,
           branches: 100,
           functions: 100,
@@ -103,33 +104,10 @@ export default defineConfig({
           // No database, so files run in parallel; capped at 2 like apps/web (OOM kills uncapped).
           fileParallelism: true,
           maxWorkers: 2,
+          exclude: [...configDefaults.exclude, '**/*.integration.test.ts'],
           include: [
-            'tests/api/**/*.test.ts',
-            'tests/application/db-active-church-resolver.test.ts',
-            'tests/application/db-active-church-selection-manager.test.ts',
-            'tests/application/db-authority-manager.test.ts',
-            'tests/application/church-notifications.test.ts',
-            'tests/application/db-church-identity-snapshotter.test.ts',
-            'tests/application/db-church-settings-manager.test.ts',
-            'tests/application/db-cycle-manager.test.ts',
-            'tests/application/db-event-manager.test.ts',
-            'tests/application/db-event-template-manager.test.ts',
-            'tests/application/db-ministry-invitation-manager.test.ts',
-            'tests/application/db-outbox-drainer.test.ts',
-            'tests/application/db-redemption-manager.test.ts',
-            'tests/application/db-volunteer-transfer-manager.test.ts',
-            'tests/application/invitation-verification-code-manager.test.ts',
-            'tests/application/notifier.test.ts',
-            // The five phase-manager suites #701 moved from integration.
-            'tests/application/planning-phase3.managers.test.ts',
-            'tests/application/scheduling-phase4.managers.test.ts',
-            'tests/application/scheduling-phase5.volunteer-availability.test.ts',
-            'tests/application/scheduling-phase6.assign.test.ts',
-            'tests/application/scheduling-phase7.live-changes.test.ts',
+            'tests/{modules,shared}/**/*.test.ts',
             'tests/contract/**/*.test.ts',
-            'tests/domain/**/*.test.ts',
-            'tests/dtos/**/*.test.ts',
-            'tests/infrastructure/**/*.test.ts',
             'tests/main/**/*.test.ts',
             'tests/seeds/**/*.unit.test.ts',
             'tests/setup/**/*.test.ts',
@@ -151,9 +129,7 @@ export default defineConfig({
             './tests/setup/integration-database.ts',
           ],
           include: [
-            'tests/application/event-builder.assign.integration.test.ts',
-            'tests/application/db-church-programme-manager.integration.test.ts',
-            'tests/application/db-public-event-manager.integration.test.ts',
+            'tests/{modules,shared}/**/*.integration.test.ts',
             'tests/behavior/**/*.test.ts',
             'tests/http/**/*.test.ts',
             'tests/integration/**/*.test.ts',
@@ -165,7 +141,7 @@ export default defineConfig({
             'tests/tenancy/init-system.test.ts',
             'tests/tenancy/ensure-platform-operator.test.ts',
             'tests/tenancy/operator.test.ts',
-            'tests/transfer/volunteer-transfer.repository.test.ts',
+            'tests/tenancy/operator-delete-account.test.ts',
           ],
         },
       },

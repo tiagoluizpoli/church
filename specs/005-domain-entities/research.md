@@ -2,7 +2,7 @@
 
 ## Decision 1: Package Location for Domain Entities
 
-**Decision**: Domain entities live inside the existing `packages/api` package as a `src/domain/` folder, following the 4-layer Clean Architecture blueprint (`presentation → application → domain → infrastructure`). The `Entity<T>` base class and `DomainError` base class are placed in a new `packages/core` package (`@church/core`) for cross-project reuse.
+**Decision**: Domain entities live inside the existing `packages/api` package as a `src/domain/` folder, following the 4-layer Clean Architecture blueprint (`presentation → application → domain → infrastructure`). The `Entity<T>` base class and `DomainError` base class are placed in a new `packages/building-blocks` package (`@church/building-blocks`) for cross-project reuse.
 
 **Rationale**: Clean Architecture layers are **folders within a project**, not separate packages. The `packages/api` package is the backend project — its internal structure should follow the 4-layer blueprint: `presentation/` (routers), `application/` (use-cases, services), `domain/` (entities, rules), `infrastructure/` (repositories). Creating a separate `packages/domain` would fragment the project's architecture into packages, violating the colocation principle. The base class (`Entity<T>`) and base error (`DomainError`) ARE reusable across different projects, so they belong in a shared core package.
 
@@ -12,7 +12,7 @@
 
 ## Decision 2: Entity Base Class Design
 
-**Decision**: Use an abstract generic class `Entity<T>` with `protected _props`, dedicated read-only getters per field, and encapsulated mutation methods. Lives in `packages/core`.
+**Decision**: Use an abstract generic class `Entity<T>` with `protected _props`, dedicated read-only getters per field, and encapsulated mutation methods. Lives in `packages/building-blocks`.
 
 **Rationale**: Per clarification session — the `props` bag is `protected` (FR-013), consumers use dedicated getters (e.g., `event.title`), and state changes go through entity methods (e.g., `assignment.confirm()`). This gives the entity full control over its invariants.
 
@@ -22,7 +22,7 @@
 
 ## Decision 3: Domain Error Strategy
 
-**Decision**: One dedicated error class per invariant violation, all extending a common `DomainError` base class. `DomainError` lives in `packages/core`, specific errors live alongside the entities in `packages/api/src/domain/errors/`.
+**Decision**: One dedicated error class per invariant violation, all extending a common `DomainError` base class. `DomainError` lives in `packages/building-blocks`, specific errors live alongside the entities in `packages/api/src/domain/errors/`.
 
 **Rationale**: Per clarification session — centralizing message/code inside each class prevents inconsistency when the same error is thrown from multiple call sites. The class count will remain manageable (< 10 for this spec).
 

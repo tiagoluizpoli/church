@@ -12,16 +12,15 @@ import {
   it,
   vi,
 } from 'vitest';
-import { DbAvailabilityCheckManager } from '@/application';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
-import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -35,6 +34,7 @@ import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifi
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -47,8 +47,8 @@ const mockGetSession = vi.mocked(
 
 const activeChurchResolver = { resolve: vi.fn() };
 const authorityGuard = {
-  decideManageMinistry: vi.fn(),
-  decideManageAnyMinistry: vi.fn(),
+  decideMinistryPermission: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
 };
 
 let app: FastifyTypedInstance;
@@ -63,7 +63,10 @@ beforeAll(async () => {
       db: schedulingTestDb,
     }),
     cycleRepository: new DrizzleCycleRepository({ db: schedulingTestDb }),
-    ministryRepository: new DrizzleMinistryRepository({ db: schedulingTestDb }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db: schedulingTestDb,
+      reviewAnswers: [],
+    }),
     churchRepository: new DrizzleChurchRepository({ db: schedulingTestDb }),
     availabilityOpener: buildDrizzleAvailabilityOpener({
       db: schedulingTestDb,
@@ -82,6 +85,7 @@ beforeAll(async () => {
     assignmentManager: managers.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
     config: withAllParkedOn(appConfig),
   });
   const prepare = new PrepareControllers({
@@ -91,6 +95,7 @@ beforeAll(async () => {
     availabilityCheckManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
   });
   await app.register(
     async (instance) => {
@@ -125,10 +130,10 @@ async function seedCycleScope() {
     status: 'resolved',
     churchId: seed.churchAId,
     volunteerId: seed.adminVolunteerId,
-    hasVolunteerMembership: true,
     autoSelected: false,
   });
-  authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
+  authorityGuard.decideMinistryPermission.mockResolvedValue({ allowed: true });
   const foreignCycle = await createSchedulingPhase3Cycle({
     churchId: seed.churchBId,
     name: 'Foreign cycle',
@@ -168,8 +173,10 @@ describe('Schedule publish authorization and refusals', () => {
         })
       ).statusCode,
     ).toBe(401);
-    authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: false });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({
+    authorityGuard.decideMinistryPermission.mockResolvedValue({
+      allowed: false,
+    });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
       allowed: false,
     });
     expect(
@@ -181,7 +188,9 @@ describe('Schedule publish authorization and refusals', () => {
         })
       ).statusCode,
     ).toBe(403);
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
+      allowed: true,
+    });
     expect(
       (
         await app.inject({
@@ -200,7 +209,7 @@ describe('Schedule publish authorization and refusals', () => {
       name: 'Future',
       startDate: new Date('2035-01-01T00:00:00Z'),
       endDate: new Date('2035-02-01T00:00:00Z'),
-      state: 'sent',
+      state: 'open',
     });
     const graph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchId,

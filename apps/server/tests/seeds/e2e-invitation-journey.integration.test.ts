@@ -1,5 +1,5 @@
 import { invitation, user } from '@church/db';
-import { type CalendarDay, parseCalendarDay } from '@church/time';
+import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { and, eq, inArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';

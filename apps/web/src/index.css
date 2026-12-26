@@ -1,10 +1,14 @@
 @import "tailwindcss" source(none);
 @import "tw-animate-css";
-@import "shadcn/tailwind.css";
+@import "./shadcn-tailwind.css";
 /* Theme colours, page background and AuthShell's frame, shared with index.html's boot shell. */
 @import "./first-paint.css";
+@import "./components/cut-tooltip.css";
 
 @source "./**/*.{ts,tsx}";
+/* Words our comments use, not classes: no screen uses these utilities, and
+   each would otherwise ship in the entry CSS (its gzip budget, #1172). */
+@source not inline("{container,collapse,shadow,shrink,table}");
 
 @custom-variant dark (&:is(.dark *));
 
@@ -12,10 +16,12 @@
   /* Layout / spacing tokens */
   /* Top bar height: the shell's headers and anything sized against the visible workspace. */
   --app-topbar-h: 4rem;
+  /* The shell's notices under it set --app-strip-h on the root. */
   /* The scrolling workspace's inner height, for page regions that stick inside it. */
   --workspace-visible-h: calc(
     100dvh -
     var(--app-topbar-h) -
+    var(--app-strip-h, 0px) -
     2 *
     var(--workspace-pad-y)
   );

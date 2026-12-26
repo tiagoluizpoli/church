@@ -3,7 +3,7 @@ import {
   type CalendarDay,
   parseTimeOfDay,
   type TimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   buildAssignment,
   buildCycle,
@@ -32,7 +32,7 @@ import {
 import type { AssignCycleSummary } from './assign-event';
 
 /**
- * A screenshot scenario (#1169), not a journey: a sent, published Cycle with
+ * A screenshot scenario (#1169), not a journey: an open, published Cycle with
  * a Shift that started at the anchor day's midnight (assigned) and, a week
  * later, an Event with one active and one cancelled EventTimeBlock.
  */
@@ -154,7 +154,7 @@ export function createCancelledAndStartedRecipe({
       name: 'Ciclo em Andamento',
       startDate: anchor,
       endDate: addCalendarDays({ day: anchor, days: CYCLE_LENGTH_DAYS - 1 }),
-      state: 'sent',
+      state: 'open',
     });
 
     /** One published Event; each block carries one Shift and its seat. */

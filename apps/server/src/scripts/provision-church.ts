@@ -1,21 +1,25 @@
 import { appConfig } from '@church/app-config';
-import { NotFoundError } from '@church/core';
 import {
   type ChurchRecord,
   churchSlugHistory,
   createChurch,
-  createDb,
   invitation,
   type TenancyWriter,
   user,
 } from '@church/db';
 import { slugFromName } from '@church/domain-rules/church-slug';
-import { now } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { now } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { z } from 'zod';
-import { ChurchSlugTakenError } from '../domain/errors/church-slug-taken';
-import { isChurchSlugConflict } from '../infrastructure/repositories/unique-violation';
 import { expiresAtAfter } from './shared-time';
+import { ChurchSlugTakenError } from '@/modules/core/domain/errors/church-slug-taken';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
+import { isChurchSlugConflict } from '@/modules/core/infrastructure/repositories/unique-violation';
+import {
+  asTxContext,
+  DrizzleTransactionContext,
+} from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 
 /** The invitation table's `expiresAt`, `churchInvitation.ttlMs` from now. */
 function churchInvitationExpiresAt(): Date {
@@ -30,7 +34,7 @@ interface AssertOperatorExistsInput {
   operatorUserId: string;
 }
 
-/** Turns a mistyped `--operator-user-id` into a clear message instead of a raw FK-violation stack trace. */
+/** Turns a wrong operator User id into a clear message instead of a raw FK-violation stack trace. */
 async function assertOperatorExists({
   tx,
   operatorUserId,
@@ -82,6 +86,8 @@ export interface ProvisionChurchInput {
   adminEmail: string;
   /** The Platform Operator's own User id — resolving which User that is happens outside this operation. */
   operatorUserId: string;
+  /** Why, for the Operator Action: trimmed, 1 to 500 characters, no person's data. */
+  reason: string;
   baseUrl?: string;
   /** Supply only when a fixture pins the identifier; production provisioning never does. */
   id?: string;
@@ -89,6 +95,8 @@ export interface ProvisionChurchInput {
   timezone?: string;
   /** Supply only when a fixture pins the first Church Invitation's identifier. */
   invitationId?: string;
+  /** Supply only when a seed pins the Operator Action's identifier. */
+  operatorActionId?: string;
   /** Omitted, the redemption path is printed for the operator. A seed that
    * redeems the invitation itself turns it off: the path is already spent. */
   reportRedemptionPath?: boolean;
@@ -107,7 +115,8 @@ export interface ProvisionChurchResult {
  * requires the caller to already be a session-bearing member of the org,
  * which the Platform Operator, by design, never is. This writes the
  * `invitation` row directly, the same way `createChurch` already writes
- * `organization` and `church`.
+ * `organization` and `church`. Its Operator Action is written in the same
+ * transaction, without the admin's email.
  */
 export async function provisionChurch(
   input: ProvisionChurchInput,
@@ -141,11 +150,28 @@ export async function provisionChurch(
     }
 
     const newInvitationId = input.invitationId ?? crypto.randomUUID();
+    await new DrizzleOperatorActionRepository().record({
+      id: input.operatorActionId,
+      at: now(),
+      operatorId: input.operatorUserId,
+      church: { id: createdChurch.id, name: createdChurch.name },
+      kind: 'church_provisioned',
+      reason: input.reason,
+      before: {},
+      after: {
+        churchId: createdChurch.id,
+        name: createdChurch.name,
+        slug: createdChurch.slug,
+        invitationId: newInvitationId,
+      },
+      tx: asTxContext(new DrizzleTransactionContext({ tx })),
+    });
     await tx.insert(invitation).values({
       id: newInvitationId,
       organizationId: createdChurch.id,
       email: adminEmail,
-      role: 'admin',
+      betterAuthRole: 'member',
+      offeredAccessRole: 'admin',
       status: 'pending',
       expiresAt: churchInvitationExpiresAt(),
       inviterId: input.operatorUserId,
@@ -211,7 +237,8 @@ export async function repairChurchInvitation(
       id: replacementId,
       organizationId: existing.organizationId,
       email: newEmail,
-      role: existing.role,
+      betterAuthRole: 'member',
+      offeredAccessRole: existing.offeredAccessRole,
       status: 'pending',
       expiresAt: churchInvitationExpiresAt(),
       inviterId: existing.inviterId,
@@ -226,63 +253,4 @@ export async function repairChurchInvitation(
   });
 
   return { invitationId: newInvitationId, redemptionPath };
-}
-
-interface ParsedCliArgs {
-  churchName: string;
-  churchSlug: string;
-  adminEmail: string;
-  operatorUserId: string;
-  baseUrl?: string;
-}
-
-interface ParseCliArgsInput {
-  argv: string[];
-}
-
-function parseCliArgs({ argv }: ParseCliArgsInput): ParsedCliArgs {
-  const flags = new Map<string, string>();
-  for (let index = 0; index < argv.length; index += 1) {
-    const arg = argv[index];
-    if (arg?.startsWith('--')) {
-      const value = argv[index + 1];
-      if (value !== undefined) flags.set(arg.slice(2), value);
-    }
-  }
-
-  const churchName = flags.get('name');
-  const churchSlug = flags.get('slug');
-  const adminEmail = flags.get('admin-email');
-  const operatorUserId = flags.get('operator-user-id');
-
-  if (!churchName || !churchSlug || !adminEmail || !operatorUserId) {
-    throw new Error(
-      'Usage: provision-church --name <name> --slug <slug> --admin-email <email> --operator-user-id <id> [--base-url <url>]',
-    );
-  }
-
-  return {
-    churchName,
-    churchSlug,
-    adminEmail,
-    operatorUserId,
-    baseUrl: flags.get('base-url'),
-  };
-}
-
-if (import.meta.main) {
-  const db = createDb();
-  const args = parseCliArgs({ argv: process.argv.slice(2) });
-
-  provisionChurch({ db, ...args })
-    .then((result) => {
-      console.log('✅ Church provisioned.');
-      console.log(`Church: ${result.church.name} (${result.church.slug})`);
-      console.log(`Invitation: ${result.invitationId}`);
-      process.exit(0);
-    })
-    .catch((error) => {
-      console.error('❌ Church provisioning failed:', error);
-      process.exit(1);
-    });
 }

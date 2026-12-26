@@ -1,19 +1,24 @@
 import {
+  accessGrant,
+  actuallyServes,
   assignment,
   assignmentAudit,
   church,
   member,
   ministryMembershipRole,
+  ministryParticipation,
   organization,
-  participationEventTimeBlockInclusion,
   shiftRequirement,
   unavailableShift,
   volunteer,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
-import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@church/time';
+import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import {
   buildChurch,
   buildChurchMembership,
@@ -47,6 +52,7 @@ import {
   buildVolunteerWithMembership,
 } from '@/seeds/builders/volunteer';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const ADMIN_USER_ID = 'builders-admin';
@@ -119,11 +125,10 @@ describe('integration composition of the shared seed builders', () => {
     });
 
     const members = await testDb
-      .select()
+      .select({ userId: member.userId, role: storedChurchRole })
       .from(member)
       .where(eq(member.organizationId, built.id));
-    expect(members).toHaveLength(1);
-    expect(members[0]).toMatchObject({ userId: ADMIN_USER_ID, role: 'admin' });
+    expect(members).toEqual([{ userId: ADMIN_USER_ID, role: 'owner' }]);
   });
 
   it('builds a Ministry structure of Sectors and Roles inside one Church', async () => {
@@ -163,6 +168,55 @@ describe('integration composition of the shared seed builders', () => {
       ministryId: ministry.id,
       churchId: CHURCH_ID,
     });
+  });
+
+  it("gives every built Ministry Scheduling's part, serving unless a stop was asked for", async () => {
+    await buildChurch({
+      db: testDb,
+      id: CHURCH_ID,
+      name: 'Built Church',
+      slug: 'built-church',
+      timezone: 'UTC',
+    });
+    const [plain, allIn, stopped] = await Promise.all(
+      (
+        [
+          ['33333333-3333-4333-8333-333333333361', 'Plain', {}],
+          [
+            '33333333-3333-4333-8333-333333333362',
+            'All in',
+            { defaultDirection: 'all_in' },
+          ],
+          [
+            '33333333-3333-4333-8333-333333333363',
+            'Stopped',
+            { schedulingStopRequestedAt: new Date('2026-01-01T00:00:00Z') },
+          ],
+        ] as const
+      ).map(([id, name, options]) =>
+        buildMinistry({
+          db: testDb,
+          churchId: CHURCH_ID,
+          id,
+          name,
+          ...options,
+        }),
+      ),
+    );
+    const settings = new DrizzleMinistrySchedulingSettingsRepository({
+      db: testDb,
+    });
+    const churchId = ChurchId.from(CHURCH_ID);
+    const ids = [plain, allIn, stopped].map((built) =>
+      MinistryId.from(built?.id ?? ''),
+    );
+
+    expect(await settings.listServing({ churchId, ministryIds: ids })).toEqual(
+      ids.slice(0, 2),
+    );
+    expect(await settings.listDirections({ churchId })).toEqual(
+      new Map([[ids[1], 'all_in']]),
+    );
   });
 
   it('qualifies a Volunteer only for the Roles granted and retires a profile with leftAt', async () => {
@@ -275,7 +329,7 @@ describe('integration composition of the shared seed builders', () => {
       name: 'June',
       startDate: parseCalendarDay({ value: '2024-06-01' }),
       endDate: parseCalendarDay({ value: '2024-06-30' }),
-      state: 'sent',
+      state: 'open',
     });
     const leftAt = parseInstant({ value: '2024-06-10T12:00:00Z' });
     const ended = await buildMinistryMembership({
@@ -356,9 +410,23 @@ describe('integration composition of the shared seed builders', () => {
       churchId: CHURCH_ID,
       ministryId: ministry.id,
       volunteerId: built.volunteer.id,
-      ministryAccessLevel: 'leader',
       status: 'active',
     });
+    const grants = await testDb
+      .select({
+        churchId: accessGrant.churchId,
+        ministryId: accessGrant.ministryId,
+        role: accessGrant.role,
+      })
+      .from(accessGrant)
+      .where(eq(accessGrant.userId, built.user.id));
+    expect(grants).toEqual([
+      {
+        churchId: CHURCH_ID,
+        ministryId: ministry.id,
+        role: 'ministry-leader',
+      },
+    ]);
   });
 
   it('composes a scheduling graph from Cycle to audited Assignment', async () => {
@@ -557,11 +625,12 @@ describe('integration composition of the shared seed builders', () => {
     expect(audits).toHaveLength(1);
     const inclusions = await testDb
       .select()
-      .from(participationEventTimeBlockInclusion)
-      .where(
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          participation.id,
+      .from(actuallyServes)
+      .innerJoin(
+        ministryParticipation,
+        and(
+          eq(ministryParticipation.ministryId, actuallyServes.ministryId),
+          eq(ministryParticipation.id, participation.id),
         ),
       );
     expect(inclusions).toHaveLength(1);
@@ -687,10 +756,10 @@ describe('integration composition of the shared seed builders', () => {
 
   it.each([
     ['draft', 'draft', false],
-    ['sent', 'sent', true],
+    ['open', 'open', true],
     ['past-from-draft', 'past', false],
-    ['past-from-sent', 'past', true],
-  ] as const)('builds a %s Cycle with its Send history', async (lifecycle, state, hasBeenSent) => {
+    ['past-from-open', 'past', true],
+  ] as const)('builds a %s Cycle with its Open history', async (lifecycle, state, hasBeenOpened) => {
     await buildChurch({
       db: testDb,
       id: CHURCH_ID,
@@ -708,6 +777,6 @@ describe('integration composition of the shared seed builders', () => {
       state: lifecycle,
     });
 
-    expect(built).toMatchObject({ state, hasBeenSent });
+    expect(built).toMatchObject({ state, hasBeenOpened });
   });
 });

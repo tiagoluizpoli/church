@@ -34,6 +34,18 @@ describe('no-access route (F10)', () => {
     expect(screen.getByText(m.no_access_generic_body())).toBeVisible();
   });
 
+  it('shows in the centred full-screen panel, the focus on its heading (#1987)', async () => {
+    renderRoute({ initialPath: '/app/no-access' });
+
+    const panel = await screen.findByRole('region', {
+      name: m.no_access_title(),
+    });
+    expect(panel).toHaveClass('mx-auto', 'text-center');
+    expect(
+      screen.getByRole('heading', { level: 1, name: m.no_access_title() }),
+    ).toHaveFocus();
+  });
+
   it('names the former Church when redirected here with removedFrom', async () => {
     renderRoute({ initialPath: '/app/no-access?removedFrom=Igreja+Central' });
 
@@ -43,6 +55,14 @@ describe('no-access route (F10)', () => {
         m.no_access_removed_from({ churchName: 'Igreja Central' }),
       ),
     ).toBeVisible();
+  });
+
+  it('links to My account, so a person with no Church can still delete it', async () => {
+    renderRoute({ initialPath: '/app/no-access' });
+
+    expect(
+      await screen.findByRole('link', { name: m.account_page_title() }),
+    ).toHaveAttribute('href', '/app/account');
   });
 
   it('signs out and navigates to /login when the Sign out button is clicked', async () => {

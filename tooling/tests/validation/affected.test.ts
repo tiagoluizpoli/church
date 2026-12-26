@@ -63,25 +63,137 @@ describe('classifyChanges', () => {
 
   it('selects dependents when a shared package changes', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/core/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
-    expect(plan.workspaceNames).toEqual(['@church/core', '@church/server']);
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@lunalabs/building-blocks',
+      '@lunalabs/document-rendering',
+      '@lunalabs/email',
+      '@lunalabs/notifications',
+      '@lunalabs/permissions',
+    ]);
     expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+  });
+
+  it('runs the timed-work package with the notifications package and the server', () => {
+    const plan = classifyChanges({
+      changedPaths: ['libs/timed-work/src/interval-poller.ts'],
+    });
+
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@lunalabs/notifications',
+      '@lunalabs/timed-work',
+    ]);
+    expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+  });
+
+  it('runs the unit tests of the permission library and both apps that use it', () => {
+    const changedPath = 'libs/permissions/src/condition-query.ts';
+    const plan = classifyChanges({ changedPaths: [changedPath] });
+
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@church/web',
+      '@lunalabs/permissions',
+    ]);
+    expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+    expect(plan.testLayerSelectionReasons).toContainEqual({
+      changedPath,
+      detail: 'direct',
+      testLayer: 'test:unit',
+      workspaceName: '@lunalabs/permissions',
+    });
+  });
+
+  it('targets a changed permission library test at its unit layer', () => {
+    const plan = classifyChanges({
+      changedPaths: ['libs/permissions/tests/permission-access.test.ts'],
+    });
+
+    expect(plan.testTargets).toEqual([
+      {
+        testLayer: 'test:unit',
+        testPath: 'tests/permission-access.test.ts',
+        workspaceName: '@lunalabs/permissions',
+      },
+    ]);
+  });
+
+  it('runs both test layers of the file-storage package and its server dependent', () => {
+    const plan = classifyChanges({
+      changedPaths: ['libs/file-storage/src/s3-object-storage.ts'],
+    });
+
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@lunalabs/document-rendering',
+      '@lunalabs/file-storage',
+    ]);
+    expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+  });
+
+  it('targets a changed file-storage contract suite at its integration layer', () => {
+    const plan = classifyChanges({
+      changedPaths: [
+        'libs/file-storage/tests/s3-object-storage.integration.test.ts',
+      ],
+    });
+
+    expect(plan.testTargets).toEqual([
+      {
+        testLayer: 'test:integration',
+        testPath: 'tests/s3-object-storage.integration.test.ts',
+        workspaceName: '@lunalabs/file-storage',
+      },
+    ]);
+  });
+
+  it('runs the document-rendering integration suite and its server dependent', () => {
+    const plan = classifyChanges({
+      changedPaths: ['libs/document-rendering/src/typst-cli-renderer.ts'],
+    });
+
+    expect(plan.workspaceNames).toEqual([
+      '@church/server',
+      '@lunalabs/document-rendering',
+    ]);
+    expect(plan.testLayers).toEqual(['test:unit', 'test:integration']);
+  });
+
+  it('targets a changed document-rendering suite at its integration layer', () => {
+    const plan = classifyChanges({
+      changedPaths: [
+        'libs/document-rendering/tests/typst-cli-renderer.integration.test.ts',
+      ],
+    });
+
+    expect(plan.testTargets).toEqual([
+      {
+        testLayer: 'test:integration',
+        testPath: 'tests/typst-cli-renderer.integration.test.ts',
+        workspaceName: '@lunalabs/document-rendering',
+      },
+    ]);
   });
 
   it('selects transitive dependents of the time seam', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/time/src/conversion.ts'],
+      changedPaths: ['libs/time/src/conversion.ts'],
     });
 
-    // @church/auth depends on @church/db, which depends on @church/time.
+    // @church/auth depends on @church/db, which depends on @lunalabs/time.
     expect(plan.workspaceNames).toEqual([
       '@church/auth',
       '@church/db',
+      '@church/domain-rules',
       '@church/server',
-      '@church/time',
       '@church/web',
+      '@lunalabs/notifications',
+      '@lunalabs/time',
+      '@lunalabs/timed-work',
     ]);
   });
 
@@ -189,7 +301,9 @@ describe('classifyChanges', () => {
 
   it('selects the cross-tenant isolation journey for the Ministry Invitation admin controller', () => {
     const plan = classifyChanges({
-      changedPaths: ['apps/server/src/api/controllers/ministry-controller.ts'],
+      changedPaths: [
+        'apps/server/src/modules/core/api/controllers/ministry-controller.ts',
+      ],
     });
 
     expect(plan.e2eSpecPaths).toEqual([
@@ -203,7 +317,7 @@ describe('classifyChanges', () => {
   it('selects the cross-tenant isolation journey for the Ministry Invitation manager', () => {
     const plan = classifyChanges({
       changedPaths: [
-        'apps/server/src/application/db-ministry-invitation-manager.ts',
+        'apps/server/src/modules/core/application/db-ministry-invitation-manager.ts',
       ],
     });
 
@@ -243,8 +357,8 @@ describe('classifyChanges', () => {
 
   it('selects the transfer journey for the volunteer-transfer feature and its transfer manager', () => {
     for (const changedPath of [
-      'apps/web/src/features/volunteer-transfer/components/volunteer-transfer-flow.tsx',
-      'apps/server/src/application/db-volunteer-transfer-manager.ts',
+      'apps/web/src/features/core/volunteer-transfer/components/volunteer-transfer-flow.tsx',
+      'apps/server/src/modules/core/application/db-volunteer-transfer-manager.ts',
     ]) {
       const plan = classifyChanges({ changedPaths: [changedPath] });
 
@@ -257,11 +371,11 @@ describe('classifyChanges', () => {
 
   it('selects the Church Invitation and transfer journeys for each redemption controller', () => {
     for (const changedPath of [
-      'apps/server/src/api/auth/require-redeemer.ts',
-      'apps/server/src/api/controllers/church-invitation-redemption-controller.ts',
-      'apps/server/src/api/controllers/ministry-invitation-redemption-controller.ts',
-      'apps/server/src/api/controllers/volunteer-transfer-controller.ts',
-      'apps/server/src/api/controllers/redemption-debug-controller.ts',
+      'apps/server/src/modules/core/api/auth/require-redeemer.ts',
+      'apps/server/src/modules/core/api/controllers/church-invitation-redemption-controller.ts',
+      'apps/server/src/modules/core/api/controllers/ministry-invitation-redemption-controller.ts',
+      'apps/server/src/modules/core/api/controllers/volunteer-transfer-controller.ts',
+      'apps/server/src/modules/core/api/controllers/redemption-debug-controller.ts',
     ]) {
       const plan = classifyChanges({ changedPaths: [changedPath] });
 
@@ -316,7 +430,7 @@ describe('classifyChanges', () => {
   it('selects the admin-plan journey for a planning-admin feature component change', () => {
     const plan = classifyChanges({
       changedPaths: [
-        'apps/web/src/features/scheduling/components/planning-admin/create-cycle-form.tsx',
+        'apps/web/src/features/core/calendar/components/planning-admin/create-cycle-form.tsx',
       ],
     });
 
@@ -339,8 +453,8 @@ describe('classifyChanges', () => {
 
   it('selects the admin-plan journey for the top-level planning-admin container and its nested New Event page', () => {
     for (const changedPath of [
-      'apps/web/src/features/scheduling/components/planning-admin.tsx',
-      'apps/web/src/features/scheduling/components/planning-admin/event-create-page.tsx',
+      'apps/web/src/features/core/calendar/components/planning-admin.tsx',
+      'apps/web/src/features/core/calendar/components/planning-admin/event-create-page.tsx',
     ]) {
       const plan = classifyChanges({ changedPaths: [changedPath] });
 
@@ -441,7 +555,7 @@ describe('classifyChanges', () => {
 
   it('falls back to the critical smoke set for the upcoming-assignments section', () => {
     const changedPath =
-      'apps/web/src/features/volunteers/components/upcoming-assignments-section.tsx';
+      'apps/web/src/features/scheduling/volunteers/components/upcoming-assignments-section.tsx';
     const plan = classifyChanges({ changedPaths: [changedPath] });
 
     expect(plan.e2eSpecPaths).toEqual(
@@ -452,7 +566,7 @@ describe('classifyChanges', () => {
 
   it('selects only the offline journey for the offline-specific dashboard files', () => {
     for (const changedPath of [
-      'apps/web/src/features/volunteers/components/my-schedule-offline-banner.tsx',
+      'apps/web/src/features/scheduling/volunteers/components/my-schedule-offline-banner.tsx',
     ]) {
       const plan = classifyChanges({ changedPaths: [changedPath] });
 
@@ -465,9 +579,7 @@ describe('classifyChanges', () => {
 
   it('selects both the dashboard and notification-bell journeys for use-online-state', () => {
     const plan = classifyChanges({
-      changedPaths: [
-        'apps/web/src/features/volunteers/hooks/use-online-state.ts',
-      ],
+      changedPaths: ['apps/web/src/shared/hooks/use-online-state.ts'],
     });
 
     expect(plan.e2eSpecPaths).toEqual([
@@ -492,9 +604,9 @@ describe('classifyChanges', () => {
 
   it('selects the notification-bell and planning handoff journeys for the notifications feature', () => {
     for (const changedPath of [
-      'apps/web/src/features/notifications/components/notification-bell.tsx',
-      'apps/web/src/features/notifications/components/notifications-inbox-section.tsx',
-      'apps/web/src/features/notifications/hooks/use-notification-inbox.ts',
+      'apps/web/src/features/core/notifications/components/notification-bell.tsx',
+      'apps/web/src/features/core/notifications/components/notifications-inbox-section.tsx',
+      'apps/web/src/features/core/notifications/hooks/use-notification-inbox.ts',
     ]) {
       const plan = classifyChanges({ changedPaths: [changedPath] });
 
@@ -509,7 +621,7 @@ describe('classifyChanges', () => {
   it('selects the published-schedule journeys for the Ministry schedule page', () => {
     const plan = classifyChanges({
       changedPaths: [
-        'apps/web/src/features/volunteers/components/my-ministry-schedule-page.tsx',
+        'apps/web/src/features/scheduling/volunteers/components/my-ministry-schedule-page.tsx',
       ],
     });
 
@@ -610,8 +722,8 @@ describe('classifyChanges', () => {
     for (const changedPath of [
       'apps/web/src/routes/app/_active-church/availability.tsx',
       'apps/web/src/routes/app/_active-church/availability_.$checkId.tsx',
-      'apps/web/src/features/volunteers/components/availability-list-page.tsx',
-      'apps/web/src/features/volunteers/components/availability-detail-page.tsx',
+      'apps/web/src/features/scheduling/volunteers/components/availability-list-page.tsx',
+      'apps/web/src/features/scheduling/volunteers/components/availability-detail-page.tsx',
     ]) {
       const plan = classifyChanges({ changedPaths: [changedPath] });
       expect(plan.e2eSpecPaths).toEqual([
@@ -624,7 +736,7 @@ describe('classifyChanges', () => {
   it('selects breadcrumb accessibility and the Cycle leader handoff for their owning hooks', () => {
     for (const changedPath of [
       'apps/web/src/features/scheduling/hooks/use-ministry-breadcrumb.ts',
-      'apps/web/src/features/scheduling/hooks/use-cycle-breadcrumb.ts',
+      'apps/web/src/features/core/calendar/hooks/use-cycle-breadcrumb.ts',
     ]) {
       const plan = classifyChanges({ changedPaths: [changedPath] });
 
@@ -642,7 +754,7 @@ describe('classifyChanges', () => {
   it('selects the #217 guard/edge journeys for the church-admin, assign, and volunteer controllers', () => {
     const churchAdminPlan = classifyChanges({
       changedPaths: [
-        'apps/server/src/api/controllers/cycle-admin-controller.ts',
+        'apps/server/src/modules/core/api/controllers/cycle-admin-controller.ts',
       ],
     });
     expect(churchAdminPlan.e2eSpecPaths).toEqual([
@@ -653,7 +765,9 @@ describe('classifyChanges', () => {
     ]);
 
     const assignPlan = classifyChanges({
-      changedPaths: ['apps/server/src/api/controllers/assign-controller.ts'],
+      changedPaths: [
+        'apps/server/src/modules/scheduling/api/controllers/assign-controller.ts',
+      ],
     });
     expect(assignPlan.e2eSpecPaths).toEqual([
       'tests/scheduling/builder-event-time-block-focus.spec.ts',
@@ -662,7 +776,9 @@ describe('classifyChanges', () => {
     ]);
 
     const volunteerControllerPlan = classifyChanges({
-      changedPaths: ['apps/server/src/api/controllers/volunteer-controller.ts'],
+      changedPaths: [
+        'apps/server/src/modules/core/api/controllers/volunteer-controller.ts',
+      ],
     });
     expect(volunteerControllerPlan.e2eSpecPaths).toEqual([
       'tests/scheduling/us3-volunteer-availability.spec.ts',
@@ -747,7 +863,7 @@ describe('classifyChanges', () => {
 
   it('adds an explicit extra spec on top of the smoke-set fallback without removing it', () => {
     const plan = classifyChanges({
-      changedPaths: ['apps/server/src/domain/unmapped-rule.ts'],
+      changedPaths: ['apps/server/src/modules/core/domain/unmapped-rule.ts'],
       e2eSpecPaths: ['tests/scheduling/qualification.spec.ts'],
     });
 
@@ -840,14 +956,14 @@ describe('classifyChanges', () => {
   it('selects the server integration project for an application integration test', () => {
     const plan = classifyChanges({
       changedPaths: [
-        'apps/server/tests/application/planning-phase3.managers.test.ts',
+        'apps/server/tests/behavior/planning-phase3.managers.test.ts',
       ],
     });
 
     expect(plan.testTargets).toEqual([
       {
         testLayer: 'test:integration',
-        testPath: 'tests/application/planning-phase3.managers.test.ts',
+        testPath: 'tests/behavior/planning-phase3.managers.test.ts',
         workspaceName: '@church/server',
       },
     ]);
@@ -907,41 +1023,41 @@ describe('classifyChanges', () => {
 
   it('records why each selected workspace and journey was chosen', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/core/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
     expect(plan.workspaceSelectionReasons).toContainEqual({
-      changedPath: 'packages/core/src/entity.ts',
+      changedPath: 'libs/building-blocks/src/entity.ts',
       detail: 'direct',
-      workspaceName: '@church/core',
+      workspaceName: '@lunalabs/building-blocks',
     });
     expect(plan.workspaceSelectionReasons).toContainEqual({
-      changedPath: 'packages/core/src/entity.ts',
-      detail: 'dependent-of:@church/core',
+      changedPath: 'libs/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@lunalabs/building-blocks',
       workspaceName: '@church/server',
     });
   });
 
   it('records why each selected test layer was chosen, mirroring its workspace reason', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/core/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/core/src/entity.ts',
+      changedPath: 'libs/building-blocks/src/entity.ts',
       detail: 'direct',
       testLayer: 'test:unit',
-      workspaceName: '@church/core',
+      workspaceName: '@lunalabs/building-blocks',
     });
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/core/src/entity.ts',
-      detail: 'dependent-of:@church/core',
+      changedPath: 'libs/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@lunalabs/building-blocks',
       testLayer: 'test:unit',
       workspaceName: '@church/server',
     });
     expect(plan.testLayerSelectionReasons).toContainEqual({
-      changedPath: 'packages/core/src/entity.ts',
-      detail: 'dependent-of:@church/core',
+      changedPath: 'libs/building-blocks/src/entity.ts',
+      detail: 'dependent-of:@lunalabs/building-blocks',
       testLayer: 'test:integration',
       workspaceName: '@church/server',
     });
@@ -1210,27 +1326,69 @@ describe('seed impact', () => {
     ['schema', 'packages/db/src/migrations/0099_next.sql'],
     [
       'persistence',
-      'apps/server/src/infrastructure/repositories/assignment-repository.ts',
+      'apps/server/src/modules/scheduling/infrastructure/repositories/assignment-repository.ts',
     ],
-    ['persistence', 'apps/server/src/domain/entities/assignment.ts'],
+    [
+      'persistence',
+      'apps/server/src/modules/scheduling/domain/entities/assignment.ts',
+    ],
     ['authentication', 'packages/auth/src/index.ts'],
-    ['authentication', 'apps/server/src/infrastructure/auth/session.ts'],
+    [
+      'authentication',
+      'apps/server/src/modules/core/infrastructure/auth/session.ts',
+    ],
     ['tenancy', 'packages/db/src/tenancy.ts'],
     ['tenancy', 'apps/server/src/scripts/provision-church.ts'],
-    ['tenancy', 'apps/server/src/application/db-authority-manager.ts'],
-    ['scheduling', 'apps/server/src/application/db-cycle-manager.ts'],
-    ['scheduling', 'apps/server/src/domain/assignment/types.ts'],
+    [
+      'tenancy',
+      'apps/server/src/modules/core/application/db-authority-manager.ts',
+    ],
     [
       'scheduling',
-      'apps/server/src/application/db-volunteer-transfer-manager.ts',
+      'apps/server/src/modules/core/application/db-cycle-manager.ts',
     ],
-    ['scheduling', 'apps/server/src/application/db-redemption-manager.ts'],
     [
       'scheduling',
-      'apps/server/src/application/db-ministry-invitation-manager.ts',
+      'apps/server/src/modules/scheduling/domain/assignment/types.ts',
     ],
-    ['scheduling', 'apps/server/src/application/db-event-future-manager.ts'],
-    ['scheduling', 'apps/server/src/domain/services/shift-splitter.ts'],
+    [
+      'scheduling',
+      'apps/server/src/modules/core/application/db-volunteer-transfer-manager.ts',
+    ],
+    [
+      'scheduling',
+      'apps/server/src/modules/core/application/db-redemption-manager.ts',
+    ],
+    [
+      'scheduling',
+      'apps/server/src/modules/core/application/db-ministry-invitation-manager.ts',
+    ],
+    [
+      'scheduling',
+      'apps/server/src/modules/core/application/db-event-future-manager.ts',
+    ],
+    [
+      'scheduling',
+      'apps/server/src/modules/scheduling/domain/services/shift-splitter.ts',
+    ],
+    // A new Module, and a manager family filed in the other Module.
+    [
+      'persistence',
+      'apps/server/src/modules/kids/infrastructure/repositories/x.repository.ts',
+    ],
+    ['persistence', 'apps/server/src/modules/kids/domain/entities/x.ts'],
+    [
+      'scheduling',
+      'apps/server/src/modules/scheduling/application/db-ministry-x-manager.ts',
+    ],
+    [
+      'scheduling',
+      'apps/server/src/modules/core/application/db-cycle-x-manager.ts',
+    ],
+    [
+      'persistence',
+      'apps/server/src/shared/infrastructure/repositories/x.repository.ts',
+    ],
     ['schema', 'packages/db/src/index.ts'],
     ['schema', 'packages/db/src/client.ts'],
     ['schema', 'packages/db/src/schemas/system-initialization.ts'],
@@ -1254,7 +1412,7 @@ describe('seed impact', () => {
     const plan = classifyChanges({
       changedPaths: [
         'packages/db/tests/schema/some.test.ts',
-        'apps/server/src/application/db-outbox-drainer.ts',
+        'apps/server/src/modules/core/application/db-outbox-drainer.ts',
         'apps/web/src/routes/dashboard.tsx',
         'docs/agents/backend.md',
       ],
@@ -1272,7 +1430,7 @@ describe('seed impact', () => {
     const plan = classifyChanges({
       changedPaths: [
         'packages/db/src/schema/volunteer.ts',
-        'apps/server/tests/application/scheduling-phase6.assign.test.ts',
+        'apps/server/tests/modules/scheduling/application/db-assignment-manager.assign.test.ts',
       ],
     });
 
@@ -1396,7 +1554,7 @@ describe('classifyChanges test narrowing', () => {
 
   it('runs the whole web layer when a dependency source changes with a web test', () => {
     const plan = classifyChanges({
-      changedPaths: ['packages/time/src/display.ts', webTest],
+      changedPaths: ['libs/time/src/display.ts', webTest],
     });
 
     expect(webTargets(plan)).toEqual([]);
@@ -1436,7 +1594,7 @@ describe('classifyChanges test narrowing', () => {
   it('narrows server but runs web whole for a server test plus web source', () => {
     const plan = classifyChanges({
       changedPaths: [
-        'apps/server/tests/application/foo.test.ts',
+        'apps/server/tests/modules/core/application/foo.test.ts',
         'apps/web/src/utils/format-volunteer-initials.ts',
       ],
     });

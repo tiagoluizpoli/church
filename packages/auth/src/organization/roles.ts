@@ -1,12 +1,9 @@
 import type { Role } from 'better-auth/plugins/access';
-import { adminAc, memberAc } from 'better-auth/plugins/organization/access';
+import { memberAc } from 'better-auth/plugins/organization/access';
 
 /**
- * The organization role set, configured to exactly `member | admin`.
- *
- * Better Auth ships a third `owner` tier by default. It is deliberately not
- * adopted and not mapped onto `admin`: a level the domain cannot name would
- * need a new glossary term and a new branch in the policy engine.
+ * The organization role set: `member` alone. Better Auth says who belongs to a
+ * Church; what they may do there is an Access Role in `access_grant` (ADR-0023).
  *
  * Passing this object as the plugin's `roles` option replaces the default set
  * for *permission resolution* — `hasPermission` reads `options.roles` alone.
@@ -16,10 +13,9 @@ import { adminAc, memberAc } from 'better-auth/plugins/organization/access';
  */
 export const organizationRoles = {
   member: memberAc,
-  admin: adminAc,
 } satisfies Record<string, Role>;
 
 export type OrganizationRole = keyof typeof organizationRoles;
 
 /** The role the creator of an organization receives, in place of `owner`. */
-export const organizationCreatorRole: OrganizationRole = 'admin';
+export const organizationCreatorRole: OrganizationRole = 'member';

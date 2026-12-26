@@ -56,7 +56,7 @@ None found. RBAC (`canManageMinistry`) guards the new `/ministries/:ministryId/c
 
 ## 7. Type Safety
 
-Clean. `bun run check-types` passes across all 7 packages (`@church/auth`, `@church/config`, `@church/core`, `@church/db`, `@church/env`, `server`, `web`) with zero errors. The new DTO (`ministryCycleSummaryResponseSchema`) is a proper Zod schema feeding a typed mapper function, not a hand-cast response.
+Clean. `bun run check-types` passes across all 7 packages (`@church/auth`, `@church/config`, `@church/building-blocks`, `@church/db`, `@church/env`, `server`, `web`) with zero errors. The new DTO (`ministryCycleSummaryResponseSchema`) is a proper Zod schema feeding a typed mapper function, not a hand-cast response.
 
 ## 8. Test Coverage
 

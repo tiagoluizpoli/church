@@ -17,11 +17,11 @@ interface NotificationKinds {
   items: { kind: string }[];
 }
 
-test('J11 admin edit: extend a sent Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates', async ({
+test('J11 admin edit: extend an open Event and its block, keep the Assignment and its SwapRequest, tell the Volunteer on Send updates', async ({
   browser,
   page,
 }, testInfo) => {
-  // Same starting graph as J10: a sent Cycle, one future Event with its
+  // Same starting graph as J10: an open Cycle, one future Event with its
   // Volunteer assigned, told, and an open SwapRequest.
   const journey = loadAdminCancelJourney({ testInfo });
   const { personas } = journey;
@@ -40,7 +40,7 @@ test('J11 admin edit: extend a sent Event and its block, keep the Assignment and
   });
   const leaderPage = await leaderContext.newPage();
 
-  // The admin edits the sent Event from the Cycle view: preview, then confirm.
+  // The admin edits the open Event from the Cycle view: preview, then confirm.
   await page.goto(`/app/cycles/${cycleId}`);
   await page
     .getByRole('button', {
@@ -90,7 +90,7 @@ test('J11 admin edit: extend a sent Event and its block, keep the Assignment and
   // The leader's Send updates carries the new time to the Volunteer.
   await leaderPage.goto(assignBuilderPath({ ministryId, cycleId }));
   await leaderPage
-    .getByRole('button', { name: m.builder_send_updates({ count: 1 }, locale) })
+    .getByRole('button', { name: m.builder_send_updates_one({}, locale) })
     .click();
   await expect(
     leaderPage.getByText(m.schedule_updates_sent({}, locale)),

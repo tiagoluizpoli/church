@@ -5,7 +5,7 @@ import {
   type Instant,
   parseTimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { hashPassword } from 'better-auth/crypto';
 import { SEED_PERSONA_PASSWORD } from '../../blueprints/credentials';
 import { buildProvisionedChurch } from '../../builders/church';
@@ -176,7 +176,7 @@ export function createVolunteerAssignmentsRecipe({
       startDate: anchor,
       // The last of CYCLE_LENGTH_DAYS included days.
       endDate: addCalendarDays({ day: anchor, days: CYCLE_LENGTH_DAYS - 1 }),
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,

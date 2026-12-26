@@ -12,14 +12,18 @@ import {
   type CalendarDay,
   parseCalendarDay,
   parseTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { verifyPassword } from 'better-auth/crypto';
 import { and, eq, inArray } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { countAllRows, snapshotAllRows } from './journey-graph-snapshot';
+import {
+  expectPurgeToKeepOnlyOperatorActions,
+  snapshotAllRows,
+} from './journey-graph-snapshot';
 import { qualifiedRoleIds } from './qualified-role-ids';
 import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
 import { SEED_PLATFORM_OPERATOR_ID } from '@/seeds/blueprints/credentials';
+import { ensureProvisionalTerms } from '@/seeds/builders/billing';
 import { deriveSeedId } from '@/seeds/builders/derived-id';
 import {
   E2E_JOURNEY_RECIPE_NAMES,
@@ -40,6 +44,8 @@ import {
   mergeRootKinds,
 } from '@/seeds/e2e/recipes/assign-church';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const PLAN = {
   ministries: {
@@ -178,6 +184,8 @@ describe('Assign Church base for E2E journey recipes', () => {
       db: testDb,
       id: SEED_PLATFORM_OPERATOR_ID,
     });
+    // Platform data every migrated environment has, as the Platform Operator.
+    await ensureProvisionalTerms({ db: testDb });
   });
 
   it('makes the admin persona the ChurchAdmin through the provisioning invitation', async () => {
@@ -192,12 +200,12 @@ describe('Assign Church base for E2E journey recipes', () => {
     ]);
 
     const roles = await testDb
-      .select({ userId: member.userId, role: member.role })
+      .select({ userId: member.userId, role: storedChurchRole })
       .from(member)
       .where(eq(member.organizationId, graph.church.id));
     expect(roles).toEqual(
       expect.arrayContaining([
-        { userId: graph.personas.leader.userId, role: 'admin' },
+        { userId: graph.personas.leader.userId, role: 'owner' },
         { userId: graph.personas.usher.userId, role: 'member' },
         { userId: graph.personas.volunteer.userId, role: 'member' },
         { userId: graph.pool.grace.userId, role: 'member' },
@@ -249,7 +257,7 @@ describe('Assign Church base for E2E journey recipes', () => {
     ).toEqual([]);
 
     const [leaderMembership] = await testDb
-      .select({ accessLevel: ministryMembership.ministryAccessLevel })
+      .select({ accessLevel: storedMinistryLevel })
       .from(ministryMembership)
       .where(
         eq(ministryMembership.volunteerId, graph.personas.leader.volunteerId),
@@ -273,14 +281,11 @@ describe('Assign Church base for E2E journey recipes', () => {
     expect(sectorRows).toHaveLength(2);
   });
 
-  it('declares root kinds that purge the whole graph', async () => {
-    const baseline = await countAllRows();
-    await build({ journeyKey: 'alpha', plan: PLAN });
-    expect(await countAllRows()).not.toEqual(baseline);
-
-    await purgeRoots({ journeyKey: 'alpha' });
-
-    expect(await countAllRows()).toEqual(baseline);
+  it('declares root kinds that purge the whole graph but its Operator Actions', async () => {
+    await expectPurgeToKeepOnlyOperatorActions({
+      load: () => build({ journeyKey: 'alpha', plan: PLAN }),
+      purge: () => purgeRoots({ journeyKey: 'alpha' }),
+    });
   });
 
   it('rebuilds an identical graph after a purge, and keys never collide', async () => {
@@ -446,6 +451,8 @@ describe('scoped Assign Churches', () => {
       db: testDb,
       id: SEED_PLATFORM_OPERATOR_ID,
     });
+    // Platform data every migrated environment has, as the Platform Operator.
+    await ensureProvisionalTerms({ db: testDb });
   });
 
   it('keeps the unscoped ids, names and emails of the single-Church base', async () => {
@@ -519,7 +526,7 @@ describe('scoped Assign Churches', () => {
     const shared = churchA.personas.volunteer;
 
     const memberships = await testDb
-      .select({ churchId: member.organizationId, role: member.role })
+      .select({ churchId: member.organizationId, role: storedChurchRole })
       .from(member)
       .where(eq(member.userId, shared.userId));
     expect(memberships).toEqual(
@@ -565,14 +572,12 @@ describe('scoped Assign Churches', () => {
     ).rejects.toThrow('already a member');
   });
 
-  it('declares merged root kinds that purge both Churches and every User', async () => {
-    const baseline = await countAllRows();
-    await buildTwoChurches({ journeyKey: 'alpha' });
-    expect(await countAllRows()).not.toEqual(baseline);
-
-    await purgeRoots({ journeyKey: 'alpha', kinds: TWO_CHURCH_ROOT_KINDS });
-
-    expect(await countAllRows()).toEqual(baseline);
+  it('declares merged root kinds that purge both Churches and every User, keeping their Operator Actions', async () => {
+    await expectPurgeToKeepOnlyOperatorActions({
+      load: () => buildTwoChurches({ journeyKey: 'alpha' }),
+      purge: () =>
+        purgeRoots({ journeyKey: 'alpha', kinds: TWO_CHURCH_ROOT_KINDS }),
+    });
   });
 
   it('rebuilds an identical two-Church graph after a purge, beside another journey', async () => {

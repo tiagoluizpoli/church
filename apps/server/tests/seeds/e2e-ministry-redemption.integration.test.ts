@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { account, addChurchMember, member, user, volunteer } from '@church/db';
-import { type CalendarDay, parseCalendarDay } from '@church/time';
+import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { verifyPassword } from 'better-auth/crypto';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -17,6 +17,7 @@ import {
   type MinistryRedemptionJourney,
 } from '@/seeds/e2e/recipes/ministry-redemption';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 
@@ -45,7 +46,7 @@ describe('ministry-redemption E2E journey recipe', () => {
     const memberships = await testDb
       .select({
         churchId: member.organizationId,
-        accessLevel: member.role,
+        accessLevel: storedChurchRole,
       })
       .from(member)
       .where(eq(member.userId, journey.memberOnly.userId));

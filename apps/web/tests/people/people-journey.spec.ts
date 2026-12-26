@@ -19,9 +19,15 @@ const PT = { locale: 'pt-BR' } as const;
 /** The e2e undo window holds the Notification 3 s, then the outbox drains it. */
 const OUTBOX_NOTIFICATION_TIMEOUT_MS = 15_000;
 
+/** The capabilities answer's rules: each permission held, with its conditions. */
 interface CallerCapabilities {
-  isChurchAdmin: boolean;
+  rules: {
+    held: { permission: string; conditions: Record<string, unknown>[] }[];
+  };
 }
+
+/** Only an Owner or Admin holds it, for the whole Church. */
+const CHURCH_ADMIN_PERMISSION = 'core:church-settings.view';
 
 interface OpenPersonInput {
   page: Page;
@@ -93,34 +99,79 @@ test.describe('J2 — maintain People after joining', () => {
         request: leaderContext.request,
         path: '/api/v1/caller-capabilities',
       });
-      expect(before.isChurchAdmin).toBe(false);
+      expect(
+        before.rules.held.map(({ permission }) => permission),
+      ).not.toContain(CHURCH_ADMIN_PERMISSION);
 
       await openPerson({ page, name: leader.name });
       await page
         .getByRole('link', { name: m.person_tab_access({}, PT) })
         .click();
       await page
-        .getByRole('button', { name: m.people_make_admin({}, PT) })
+        .getByRole('button', { name: m.person_access_give({}, PT) })
         .click();
-      await page
-        .getByRole('alertdialog')
-        .getByRole('button', { name: m.people_make_admin({}, PT) })
+      const give = page.getByRole('dialog');
+      await give
+        .getByRole('radio', { name: m.access_role_admin({}, PT) })
+        .click();
+      await expectLandscapeDialog({ dialog: give });
+      await give
+        .getByRole('button', { name: m.person_access_give({}, PT) })
         .click();
       await expect(
-        page.getByText(m.people_made_admin_toast({ name: leader.name }, PT)),
+        page.getByText(
+          m.person_access_given_toast(
+            { name: leader.name, role: m.access_role_admin({}, PT) },
+            PT,
+          ),
+        ),
       ).toBeVisible();
 
       const after = await fetchJson<CallerCapabilities>({
         request: leaderContext.request,
         path: '/api/v1/caller-capabilities',
       });
-      expect(after.isChurchAdmin).toBe(true);
+      expect(after.rules.held).toContainEqual({
+        permission: CHURCH_ADMIN_PERMISSION,
+        conditions: [{ churchId: journey.church.id }],
+      });
       // The leader now reaches Church-wide People, including the Ministry-less admin.
       const leaderPage = await leaderContext.newPage();
       await openPerson({ page: leaderPage, name: admin.name });
     } finally {
       await leaderContext.close();
     }
+  });
+
+  test('the Owner starts passing the Church on, and cancels it', async ({
+    page,
+  }, testInfo) => {
+    // The first admin of a Church is its Owner.
+    const { admin: owner, newcomer } = loadPeopleJourney({ testInfo }).personas;
+    const { name } = newcomer;
+    const transfer = m.person_transfer_action({}, PT);
+
+    await signInPersonaPage({ page, persona: owner });
+    await openPerson({ page, name });
+    await page.getByRole('link', { name: m.person_tab_access({}, PT) }).click();
+    await page.getByRole('button', { name: transfer }).click();
+    const dialog = page.getByRole('dialog');
+    await expect(
+      dialog.getByRole('list', { name: m.person_transfer_you({}, PT) }),
+    ).toBeVisible();
+    await expectLandscapeDialog({ dialog });
+    await dialog.getByRole('button', { name: transfer }).click();
+    await expect(dialog).toBeHidden();
+
+    const cancel = page.getByRole('button', {
+      name: m.person_transfer_cancel_named({ name }, PT),
+    });
+    await expect(cancel).toHaveText(m.people_access_cancel({}, PT));
+    await expect(page.getByRole('button', { name: transfer })).toBeDisabled();
+    await cancel.click();
+
+    await expect(cancel).toBeHidden();
+    await expect(page.getByRole('button', { name: transfer })).toBeEnabled();
   });
 
   test('the admin adds a Church Member from the Membros tab, and they see it in the bell', async ({

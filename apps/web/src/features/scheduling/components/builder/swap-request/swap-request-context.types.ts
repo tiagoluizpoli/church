@@ -10,6 +10,8 @@ import type {
 
 export interface SwapRequestBoardContextValue extends SwapRequestCoverState {
   ministryId: string;
+  /** False for a caller who may only read the requests. */
+  canResolve?: boolean;
   /** Assignment id → its genuinely open, not-started Swap request. */
   openRequestByAssignment: ReadonlyMap<string, LeaderSwapRequest>;
   /** The request whose balloon is open. */

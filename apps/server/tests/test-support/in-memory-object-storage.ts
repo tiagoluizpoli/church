@@ -1,8 +1,9 @@
 import type {
+  ListObjectsInput,
   ObjectKeyInput,
   ObjectStorage,
   PutObjectInput,
-} from '@/domain/contracts/infrastructure/object-storage';
+} from '@lunalabs/file-storage';
 
 /** The object-storage fake HTTP tests inject; `objects` is what was stored. */
 export class InMemoryObjectStorage implements ObjectStorage {
@@ -22,6 +23,12 @@ export class InMemoryObjectStorage implements ObjectStorage {
 
   async exists({ key }: ObjectKeyInput): Promise<boolean> {
     return this.objects.has(key);
+  }
+
+  async list({ prefix }: ListObjectsInput): Promise<string[]> {
+    return [...this.objects.keys()]
+      .filter((key) => key.startsWith(prefix))
+      .sort();
   }
 
   publicUrl({ key }: ObjectKeyInput): string {

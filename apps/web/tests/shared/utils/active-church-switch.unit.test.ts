@@ -65,7 +65,37 @@ describe('active Church route policy', () => {
     expect(
       getActiveChurchDestination({
         availableAreas: ['dashboard'],
-        destination: '/app/cycles?view=board#upcoming',
+        destination: '/app/schedules/?view=board#upcoming',
+      }),
+    ).toBe('/app');
+  });
+
+  it.each([
+    '/app/cycles?state=open',
+    '/app/event-templates',
+  ])('keeps %s, a calendar page, when the target Church has Scheduling off', (destination) => {
+    // The page's own gate asks the new Church, and sends who may not open it to Início.
+    expect(
+      getActiveChurchDestination({
+        availableAreas: ['dashboard'],
+        destination,
+      }),
+    ).toBe(destination);
+  });
+
+  it.each([
+    '/app/my-schedule',
+    '/app/my-schedule/check-1',
+    '/app/availability',
+    '/app/schedules',
+    '/app/schedules/ministry-1/cycle-1',
+    '/app/schedules/ministry-1/cycle-1/assign',
+  ])('lands %s on Início when the target Church has Scheduling off', (destination) => {
+    // The server answers no scheduling area for a Church with the Module off.
+    expect(
+      getActiveChurchDestination({
+        availableAreas: ['dashboard'],
+        destination,
       }),
     ).toBe('/app');
   });
@@ -92,9 +122,9 @@ describe('active Church route policy', () => {
     expect(
       getActiveChurchDestination({
         availableAreas: ['scheduling'],
-        destination: '/app/cycles?view=board#upcoming',
+        destination: '/app/schedules/?view=board#upcoming',
       }),
-    ).toBe('/app/cycles?view=board#upcoming');
+    ).toBe('/app/schedules/?view=board#upcoming');
   });
 
   it('falls back to the dashboard when the target has neither area', () => {

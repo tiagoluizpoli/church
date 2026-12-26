@@ -91,7 +91,7 @@ async function churchOffer({ email, status }: ChurchOfferInput) {
       id: crypto.randomUUID(),
       organizationId: CHURCH,
       email,
-      role: 'member',
+      betterAuthRole: 'member',
       status,
       inviterId: 'inviter',
       expiresAt: EXPIRES,

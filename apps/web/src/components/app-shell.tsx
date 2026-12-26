@@ -4,6 +4,7 @@ import { useIsFetching, useQuery } from '@tanstack/react-query';
 import { Link, useLocation, useNavigate } from '@tanstack/react-router';
 import { motion } from 'framer-motion';
 import {
+  Blocks,
   CalendarCheck,
   CalendarRange,
   ChevronDown,
@@ -17,17 +18,14 @@ import {
   Menu,
   PanelLeftClose,
   PanelLeftOpen,
+  Receipt,
   Search,
   Users,
 } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { useCallerCapabilitiesScope } from '../shared/components/caller-capabilities-scope';
-import {
-  type CallerCapabilities,
-  isAdminOrLeader,
-  useCallerCapabilities,
-} from '../shared/hooks/use-caller-capabilities';
+import { useCallerCapabilities } from '../shared/hooks/use-caller-capabilities';
 import { ActiveChurchTabSyncGuard } from './active-church-tab-sync-guard';
 import { ChurchLogoTile } from './church-logo-tile';
 import { ChurchSwitcherMenu } from './church-switcher-menu';
@@ -40,7 +38,9 @@ import { readNavMemory, writeNavMemory } from './app-shell-nav-memory';
 import type {
   AppShellProps,
   BreadcrumbItemModel,
+  BuildNavTreeInput,
   ChurchNameProps,
+  DrawerMenuState,
   FoldedOffPathInput,
   GetSelectChurchDestinationInput,
   HoldsCurrentPageInput,
@@ -58,6 +58,8 @@ import type {
   RailWalkInput,
   ResolveBreadcrumbLabelInput,
   ToggleIdInput,
+  UnlistedPage,
+  UnlistedPageNameInput,
 } from '@/components/app-shell.types';
 import {
   Breadcrumb,
@@ -70,12 +72,14 @@ import {
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
+  CutTooltip,
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { releaseBootOpening } from '@/shared/utils/church-opening';
+import { isModuleOff } from '@/shared/utils/module-state';
 import { activeChurchApi } from '@/utils/api-instances';
 
 export type { BreadcrumbSegmentOverride } from '@/components/app-shell.types';
@@ -86,7 +90,7 @@ const HOME_ENTRY: NavEntry = {
   label: () => m.nav_home(),
   to: APP_HOME,
   icon: House,
-  isVisible: () => true,
+  isVisible: () => 'somewhere',
 };
 
 // The Core: add or retarget a Church entry here. Order is render order.
@@ -95,19 +99,58 @@ const CHURCH_ENTRIES: NavEntry[] = [
     label: () => m.nav_church_identity(),
     to: '/app/church-identity',
     icon: Church,
-    isVisible: (c) => c.isChurchAdmin,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:church-settings.view' }),
   },
   {
     label: () => m.nav_ministries(),
     to: '/app/ministries',
     icon: Layers,
-    isVisible: isAdminOrLeader,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:ministries.view' }),
   },
   {
     label: () => m.nav_people(),
     to: '/app/people',
     icon: Users,
-    isVisible: isAdminOrLeader,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:people.view' }),
+  },
+];
+
+// Who pays the Church's Bills: the Owner and Finance, just before Módulos.
+const BILLING_ENTRY: NavEntry = {
+  label: () => m.nav_billing(),
+  to: '/app/billing',
+  icon: Receipt,
+  isVisible: (access) =>
+    access.heldAnywhere({ permission: 'billing:bills.view' }),
+};
+
+// Last in Igreja, whatever else is there.
+const MODULES_ENTRY: NavEntry = {
+  label: () => m.nav_modules(),
+  to: '/app/modules',
+  icon: Blocks,
+  isVisible: (access) =>
+    access.heldAnywhere({ permission: 'core:modules.view' }),
+};
+
+// The Church's Events: under Scheduling's Gerenciar, or Igreja while that Module is off.
+const EVENT_ENTRIES: NavEntry[] = [
+  {
+    label: () => m.nav_event_templates(),
+    to: '/app/event-templates',
+    icon: LayoutTemplate,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:event-templates.view' }),
+  },
+  {
+    label: () => m.nav_cycles(),
+    to: '/app/cycles',
+    icon: CalendarRange,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:calendar.view' }),
   },
 ];
 
@@ -116,39 +159,33 @@ const NAV_MODULES: NavModule[] = [
   {
     id: 'volunteer-scheduling',
     label: () => m.nav_group_volunteer_scheduling(),
-    isOn: () => true,
+    module: 'scheduling',
     mine: [
       {
         label: () => m.nav_my_schedule(),
         to: '/app/my-schedule',
         icon: CalendarCheck,
-        isVisible: (c) => c.hasVolunteerMembership,
+        isVisible: (access) =>
+          access.heldAnywhere({ permission: 'scheduling:own-schedule.view' }),
       },
       {
         label: () => m.nav_availability(),
         to: '/app/availability',
         icon: Clock,
-        isVisible: (c) => c.hasVolunteerMembership,
+        isVisible: (access) =>
+          access.heldAnywhere({
+            permission: 'scheduling:own-availability.view',
+          }),
       },
     ],
     manage: [
-      {
-        label: () => m.nav_event_templates(),
-        to: '/app/event-templates',
-        icon: LayoutTemplate,
-        isVisible: (c) => c.isChurchAdmin,
-      },
-      {
-        label: () => m.nav_cycles(),
-        to: '/app/cycles',
-        icon: CalendarRange,
-        isVisible: (c) => c.isChurchAdmin,
-      },
+      ...EVENT_ENTRIES,
       {
         label: () => m.nav_schedules(),
         to: '/app/schedules',
         icon: ClipboardList,
-        isVisible: isAdminOrLeader,
+        isVisible: (access) =>
+          access.heldAnywhere({ permission: 'scheduling:schedules.view' }),
       },
     ],
   },
@@ -160,18 +197,26 @@ function groupOf(group: NavGroupNode): NavGroupNode[] {
 }
 
 // The one nav tree: Início, the Core, then one group per Module that is on.
-function buildNavTree(capabilities: CallerCapabilities): NavNode[] {
+function buildNavTree({ access, modulesOn }: BuildNavTreeInput): NavNode[] {
+  const schedulingOff = isModuleOff({ module: 'scheduling', modulesOn });
   const visible = (entries: NavEntry[]) =>
-    entries.filter((entry) => entry.isVisible(capabilities));
+    entries.filter((entry) => entry.isVisible(access));
   return [
     HOME_ENTRY,
     ...groupOf({
       id: 'church',
       label: () => m.nav_group_church(),
       level: 1,
-      children: visible(CHURCH_ENTRIES),
+      children: visible([
+        ...CHURCH_ENTRIES,
+        ...(schedulingOff ? EVENT_ENTRIES : []),
+        BILLING_ENTRY,
+        MODULES_ENTRY,
+      ]),
     }),
-    ...NAV_MODULES.filter((module) => module.isOn()).flatMap((module) => {
+    ...NAV_MODULES.filter(
+      ({ module }) => !isModuleOff({ module, modulesOn }),
+    ).flatMap((module) => {
       const mine = visible(module.mine);
       const manage = visible(module.manage);
       // With one side only there is nothing to tell apart: no sub-heading.
@@ -271,6 +316,8 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   volunteer: () => m.breadcrumb_volunteer(),
   'my-schedule': () => m.nav_my_schedule(),
   ministries: () => m.nav_ministries(),
+  billing: () => m.nav_billing(),
+  modules: () => m.nav_modules(),
   people: () => m.nav_people(),
   invitations: () => m.nav_invitations(),
   'church-identity': () => m.nav_church_identity(),
@@ -565,27 +612,55 @@ function NavList({
   );
 }
 
+/** Pages outside the menu still name themselves in the phone header. */
+const UNLISTED_PAGES: UnlistedPage[] = [
+  {
+    pattern: /^\/app\/notifications\/?$/,
+    name: () => m.notification_inbox_title(),
+  },
+  { pattern: /^\/app\/no-access\/?$/, name: () => m.no_access_title() },
+  { pattern: /^\/app\/invitations\//, name: () => m.shell_invitation_title() },
+];
+
+function unlistedPageName({ pathname }: UnlistedPageNameInput): string | null {
+  return (
+    UNLISTED_PAGES.find(({ pattern }) => pattern.test(pathname))?.name() ?? null
+  );
+}
+
 export function AppShell({
   children,
   breadcrumbOverrides,
   notificationBell,
+  notice,
 }: AppShellProps) {
   // Read on first render, so a reload never flashes the other layout.
   const [navMemory, setNavMemory] = React.useState(readNavMemory);
   const isCollapsed = navMemory.collapsed;
   const [isDrawerOpen, setIsDrawerOpen] = React.useState(false);
-  const [drawerFolded, setDrawerFolded] = React.useState<string[]>([]);
+  // The page the drawer was opened on, and what was folded (true) or unfolded by hand in it.
+  const [drawerMenu, setDrawerMenu] = React.useState<DrawerMenuState>({
+    pathname: '',
+    choices: {},
+  });
   // Typed wide: the shipped value is a literal `false`.
   const { commandPalette: paletteEnabled } = appConfig.parked;
   const [isPaletteOpen, setIsPaletteOpen] = React.useState(false);
   const location = useLocation();
   const navigate = useNavigate();
-  const capabilities = useCallerCapabilities();
-  const navTree = buildNavTree(capabilities);
+  const { access, modulesOn } = useCallerCapabilities();
+  const navTree = buildNavTree({ access, modulesOn });
+  // Worked out on each render: groups that arrive late follow the same rule.
+  const drawerFolded = [
+    ...foldedOffPath({ nodes: navTree, pathname: drawerMenu.pathname }).filter(
+      (id) => !(id in drawerMenu.choices),
+    ),
+    ...Object.keys(drawerMenu.choices).filter((id) => drawerMenu.choices[id]),
+  ];
   const mobileSubtitle =
     flattenEntries(navTree)
       .find((entry) => isEntryActive({ pathname: location.pathname, entry }))
-      ?.label() ?? null;
+      ?.label() ?? unlistedPageName({ pathname: location.pathname });
   // Same query key as /select-church, so the cache is shared.
   const churchScope = useCallerCapabilitiesScope();
   const { data: churchOptions } = useQuery({
@@ -721,6 +796,7 @@ export function AppShell({
         to,
         isLast: index === pathSegments.length - 1,
         linked: !(isSchedulePath && index >= 2),
+        named: overridesBySegment.has(segment),
       };
       return isSchedulePath && index === 2
         ? [{ ...crumb, isLast: false }, ...scheduleScreenCrumb]
@@ -742,9 +818,7 @@ export function AppShell({
   const handleToggleGroup = (id: string) =>
     remember({ ...navMemory, folded: toggleId({ ids: navMemory.folded, id }) });
   const handleOpenDrawer = () => {
-    setDrawerFolded(
-      foldedOffPath({ nodes: navTree, pathname: location.pathname }),
-    );
+    setDrawerMenu({ pathname: location.pathname, choices: {} });
     setIsDrawerOpen(true);
   };
 
@@ -996,33 +1070,47 @@ export function AppShell({
           className="relative hidden h-(--app-topbar-h) shrink-0 items-center justify-between border-border/70 border-b bg-background/92 px-(--workspace-pad-x) backdrop-blur md:flex"
         >
           {/* Breadcrumbs start at the left edge: the sidebar owns its toggle. */}
-          <Breadcrumb data-testid="breadcrumbs" className="min-w-0">
+          <Breadcrumb data-testid="breadcrumbs" className="min-w-0 flex-1">
             <BreadcrumbList className="flex-nowrap text-sm">
               {breadcrumbs.map((crumb, index) => {
                 const isLast = crumb.isLast;
+                const link = !isLast && crumb.linked;
+                const label = crumb.named ? (
+                  <span data-cut>{crumb.label}</span>
+                ) : (
+                  crumb.label
+                );
+                const item = isLast ? (
+                  <BreadcrumbPage className="font-semibold">
+                    {label}
+                  </BreadcrumbPage>
+                ) : link ? (
+                  <BreadcrumbLink
+                    render={
+                      <Link to={crumb.to} activeOptions={{ exact: true }} />
+                    }
+                  >
+                    {label}
+                  </BreadcrumbLink>
+                ) : (
+                  <span className="text-muted-foreground">{label}</span>
+                );
                 return (
                   <React.Fragment key={crumb.key}>
                     {index > 0 && <BreadcrumbSeparator />}
-                    <BreadcrumbItem>
-                      {isLast ? (
-                        <BreadcrumbPage className="font-semibold">
-                          {crumb.label}
-                        </BreadcrumbPage>
-                      ) : !crumb.linked ? (
-                        <span className="text-muted-foreground">
-                          {crumb.label}
-                        </span>
-                      ) : (
-                        <BreadcrumbLink
-                          render={
-                            <Link
-                              to={crumb.to}
-                              activeOptions={{ exact: true }}
-                            />
-                          }
+                    <BreadcrumbItem
+                      className={crumb.named ? 'min-w-0' : 'shrink-0'}
+                    >
+                      {crumb.named ? (
+                        <CutTooltip
+                          content={crumb.label}
+                          className="min-w-12"
+                          tabbable={!link}
                         >
-                          {crumb.label}
-                        </BreadcrumbLink>
+                          {item}
+                        </CutTooltip>
+                      ) : (
+                        item
                       )}
                     </BreadcrumbItem>
                   </React.Fragment>
@@ -1032,7 +1120,7 @@ export function AppShell({
           </Breadcrumb>
 
           {/* Right side controls */}
-          <div className="flex items-center gap-2">
+          <div className="ml-3 flex shrink-0 items-center gap-2">
             {paletteEnabled && (
               <button
                 type="button"
@@ -1053,6 +1141,8 @@ export function AppShell({
             <UserMenu />
           </div>
         </header>
+
+        {notice}
 
         {/* Main Content Area. `relative` makes it the containing block of
             absolute descendants (sr-only text), so they can't stretch the
@@ -1096,7 +1186,13 @@ export function AppShell({
             variant="drawer"
             folded={drawerFolded}
             onToggleGroup={(id) =>
-              setDrawerFolded((ids) => toggleId({ ids, id }))
+              setDrawerMenu((menu) => ({
+                ...menu,
+                choices: {
+                  ...menu.choices,
+                  [id]: !drawerFolded.includes(id),
+                },
+              }))
             }
             onNavigate={() => setIsDrawerOpen(false)}
           />

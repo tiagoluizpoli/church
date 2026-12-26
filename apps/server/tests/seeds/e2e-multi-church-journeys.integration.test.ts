@@ -16,14 +16,15 @@ import {
   type CalendarDay,
   parseCalendarDay,
   parseTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { snapshotAllRows } from './journey-graph-snapshot';
 import { qualifiedRoleIds } from './qualified-role-ids';
-import { ChurchId, MinistryInvitationId, UserId } from '@/domain/branded-ids';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories';
-import { DrizzleVolunteerTransferRepository } from '@/infrastructure/repositories/drizzle-volunteer-transfer.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryInvitationId } from '@/modules/core/domain/branded-ids/ministry-invitation-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleVolunteerTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer-transfer.repository';
 import { runE2eJourneyRecipe } from '@/seeds/e2e/journey-recipe';
 import {
   type ActiveChurchSwitchingJourney,
@@ -34,7 +35,10 @@ import {
   createVolunteerTransferRecipe,
   type VolunteerTransferJourney,
 } from '@/seeds/e2e/recipes/volunteer-transfer';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { endTransferredThrough } from '@/tests/test-support/membership-changes';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 /** Past the legacy seed's last fixed date (2026-12-28). */
@@ -75,7 +79,7 @@ async function churchRolesOf({
   userId,
 }: UserIdInput): Promise<ChurchRoleRow[]> {
   const rows = await testDb
-    .select({ churchId: member.organizationId, role: member.role })
+    .select({ churchId: member.organizationId, role: storedChurchRole })
     .from(member)
     .where(eq(member.userId, userId));
   return rows.sort((left, right) =>
@@ -108,7 +112,7 @@ describe('active-church-switching E2E journey recipe', () => {
 
     expect(await churchRolesOf({ userId: dualMember.userId })).toEqual(
       [
-        { churchId: journey.churchA.church.id, role: 'admin' },
+        { churchId: journey.churchA.church.id, role: 'owner' },
         { churchId: journey.churchB.church.id, role: 'member' },
       ].sort((left, right) => left.churchId.localeCompare(right.churchId)),
     );
@@ -154,7 +158,7 @@ describe('active-church-switching E2E journey recipe', () => {
       journey.cycles.first,
       journey.cycles.second,
     ]);
-    expect(cycles.map(({ state }) => state)).toEqual(['sent', 'sent']);
+    expect(cycles.map(({ state }) => state)).toEqual(['open', 'open']);
     const [first, second] = cycles;
     const anchorDate = new Date(`${anchor}T00:00:00Z`);
     expect(first?.startDate.getTime()).toBeGreaterThan(anchorDate.getTime());
@@ -250,7 +254,7 @@ describe('volunteer-transfer E2E journey recipe', () => {
       id: 'e2e-transfer-church-invitation',
       organizationId: journey.churchA.church.id,
       email: transferee.email,
-      role: 'member',
+      betterAuthRole: 'member',
       status: 'accepted',
       expiresAt: new Date('2026-04-15T00:00:00Z'),
       inviterId: journey.churchA.personas.admin.userId,
@@ -291,6 +295,14 @@ describe('volunteer-transfer E2E journey recipe', () => {
         destinationChurchId: ChurchId.from(journey.churchA.church.id),
         confirmedAt: new Date('2026-03-16T12:00:00Z'),
         correlationId: 'e2e-transfer-retry',
+        endMemberships: endTransferredThrough({
+          db: testDb,
+          churchId: ChurchId.from(journey.churchB.church.id),
+          userId: UserId.from(transferee.userId),
+          correlationId: 'e2e-transfer-retry',
+          at: new Date('2026-03-16T12:00:00Z'),
+          tx,
+        }),
         tx,
       }),
     );

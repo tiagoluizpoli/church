@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import type {
   GetCallerCapabilities200,
   ListInvitations200,
@@ -157,6 +158,31 @@ beforeEach(() => {
 });
 
 describe('Invitations page', () => {
+  it.each([
+    { width: 'from 1280px', narrow: false },
+    { width: 'below 1280px', narrow: true },
+  ])('shows the date column only $width it has room', async ({ narrow }) => {
+    const matchMedia = window.matchMedia.bind(window);
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: !(narrow && query === XL_MEDIA_QUERY),
+    }));
+
+    listInvitations.mockResolvedValue(page([row({})]));
+
+    renderInvitations();
+
+    const table = await screen.findByRole('grid', {
+      name: m.invitations_list_label(),
+    });
+    expect(
+      within(table).queryAllByRole('columnheader', {
+        name: m.invitations_column_end(),
+      }),
+    ).toHaveLength(narrow ? 0 : 1);
+    spy.mockRestore();
+  });
+
   it('shows a skeleton on first load, then keeps the data during a refetch', async () => {
     let release: (value: unknown) => void = () => undefined;
     listInvitations.mockReturnValueOnce(
@@ -309,6 +335,34 @@ describe('Invitations page', () => {
       ),
     );
   });
+  it('names an addressee who deleted their account as Conta excluída, on the card, the row and its actions', async () => {
+    listInvitations.mockResolvedValue(
+      page([row({ email: '', status: 'canceled', displayStatus: 'closed' })]),
+    );
+    const deleted = m.person_deleted_account();
+
+    renderInvitations();
+
+    const [card] = await rows();
+    expect(within(card as HTMLElement).getByText(deleted)).toHaveClass(
+      'text-muted-foreground',
+    );
+    expect(
+      within(card as HTMLElement).getByRole('link', {
+        name: m.invitations_view_label({ email: deleted }),
+      }),
+    ).toBeInTheDocument();
+    const main = desktopRow(deleted);
+    expect(within(main).getByText(deleted)).toHaveClass(
+      'text-muted-foreground',
+    );
+    expect(
+      within(main).getByRole('link', {
+        name: m.invitations_view_label({ email: deleted }),
+      }),
+    ).toBeInTheDocument();
+  });
+
   it('shows one line per invitation on desktop, ending with the eye and the ⋯ menu', async () => {
     listInvitations.mockResolvedValue(
       page([row({ canResend: true, canRevoke: true })]),
@@ -641,6 +695,23 @@ describe('Invitations filters and history', () => {
         '[role="status"]',
       ),
     ).not.toBeNull();
+  });
+
+  it('drops a Ministry the server does not know and loads unfiltered', async () => {
+    listInvitations.mockImplementation(
+      async (params: { ministryId?: string }) => {
+        if (params.ministryId) throw refusal(404, 'NOT_FOUND');
+        return page([]);
+      },
+    );
+    const { router } = renderInvitations(
+      '/app/people/invitations?ministryId=11111111-1111-4111-8111-111111111111',
+    );
+
+    expect(await screen.findByText(m.invitations_empty())).toBeVisible();
+    expect(listInvitations).toHaveBeenLastCalledWith({});
+    expect(router.state.location.search).toEqual({});
+    expect(screen.queryByText(m.invitations_load_failed())).toBeNull();
   });
 
   it('says nothing is open, with one invitation action, when the default view is empty', async () => {

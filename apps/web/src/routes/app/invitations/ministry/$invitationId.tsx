@@ -1,27 +1,30 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatRelative, parseInstant } from '@church/time';
+import { formatRelative, parseInstant } from '@lunalabs/time';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useState } from 'react';
+import { DeletedAccountName } from '@/components/deleted-account-name';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { InvitationFrame } from '@/features/invitations/components/invitation-frame';
 import {
   Alert,
   CHURCH_ACCESS_LABELS,
+  DeclinedNotice,
   InvitationFact,
+  RequestFailedAlert,
   THROTTLED_STATUS,
   ThrottledNotice,
   UnavailableNotice,
   WrongLoginNotice,
-} from '@/features/invitations/components/invitation-review-parts';
-import { VolunteerTransferFlow } from '@/features/volunteer-transfer';
+} from '@/features/core/invitations/components/invitation-review-parts';
+import { VolunteerTransferFlow } from '@/features/core/volunteer-transfer';
+import { InvitationFrame } from '@/routes/app/invitations/-invitation-frame';
 import type {
   AcceptedInvitationReviewProps,
   AcceptFailureDescription,
@@ -36,7 +39,9 @@ import { KindChip } from '@/shared/components/kind-chip';
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { formatDayOf } from '@/shared/utils/church-time';
+import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
 import { randomId } from '@/shared/utils/id';
+import { invitationRefusalOf } from '@/shared/utils/invitation-refusal';
 import { redemptionApi } from '@/utils/api-instances';
 
 export const Route = createFileRoute('/app/invitations/ministry/$invitationId')(
@@ -108,13 +113,16 @@ function MinistryInvitationContent({
   });
 
   const continueToChurch = useContinueToChurch();
+  const { data: gate } = useQuery(activeChurchStatusQuery());
 
   const acceptMutation = useMutation({
     mutationFn: (reviewToken: string) =>
-      redemptionApi.acceptMinistryInvitation(invitationId, {
-        idempotencyKey,
-        reviewToken,
-      }),
+      redemptionApi
+        .acceptMinistryInvitation(invitationId, {
+          idempotencyKey,
+          reviewToken,
+        })
+        .catch((error: unknown) => invitationRefusalOf({ error })),
     onSuccess: async (outcome) => {
       // Nothing was granted: show the refreshed offer for a fresh acceptance.
       if (outcome.kind === 'offer-changed') {
@@ -125,8 +133,10 @@ function MinistryInvitationContent({
         outcome.kind === 'full-success' &&
         statusQuery.data?.kind === 'redeemable'
       ) {
+        // The invitation's Church, even when another one was active (#1574).
         await continueToChurch({
-          homeSearch: { joinedMinistry: statusQuery.data.ministryName },
+          churchId: outcome.churchId,
+          homeNotice: { joinedMinistry: statusQuery.data.ministryName },
         });
         return;
       }
@@ -140,11 +150,15 @@ function MinistryInvitationContent({
   });
 
   const declineMutation = useMutation({
-    mutationFn: () => redemptionApi.declineMinistryInvitation(invitationId),
+    mutationFn: () =>
+      redemptionApi
+        .declineMinistryInvitation(invitationId)
+        .catch((error: unknown) => invitationRefusalOf({ error })),
     onSuccess: async (outcome) => {
       setConfirmingDecline(false);
-      if (outcome.kind === 'declined') {
-        await continueToChurch({ homeSearch: { invitationDeclined: true } });
+      // Inside a Church: its Home announces it. Otherwise it ends in place (#1575).
+      if (outcome.kind === 'declined' && gate?.status === 'resolved') {
+        await continueToChurch({ homeNotice: { invitationDeclined: true } });
       }
     },
   });
@@ -181,6 +195,14 @@ function MinistryInvitationContent({
 
   const status = statusQuery.data;
 
+  if (
+    declineMutation.data?.kind === 'declined' &&
+    gate?.status !== 'resolved' &&
+    status?.kind === 'redeemable'
+  ) {
+    return <DeclinedNotice churchName={status.churchName} />;
+  }
+
   if (!status || status.kind === 'unavailable') {
     return <UnavailableNotice />;
   }
@@ -211,13 +233,19 @@ function MinistryInvitationContent({
     // A user action after accept: covers the already-member split, where the server leaves the Active Church alone; idempotent otherwise.
     const continueToDestination = (): Promise<void> =>
       continueToChurch({ churchId: split.destinationChurchId });
+    // The transfer also grants the Ministry: announce it as a plain accept does.
+    const continueAfterTransfer = (): Promise<void> =>
+      continueToChurch({
+        churchId: split.destinationChurchId,
+        homeNotice: { joinedMinistry: status.ministryName },
+      });
     return (
       <VolunteerTransferFlow
         invitationId={invitationId}
         sourceChurchName={split.sourceChurchName}
         destinationChurchName={split.destinationChurchName}
         onContinueAsMember={continueToDestination}
-        onTransferred={continueToDestination}
+        onTransferred={continueAfterTransfer}
       />
     );
   }
@@ -242,6 +270,7 @@ function MinistryInvitationContent({
       declineOutcome={
         declineData && declineData.kind !== 'declined' ? declineData : null
       }
+      requestError={acceptMutation.error ?? declineMutation.error}
       onAccept={() => acceptMutation.mutate(status.reviewToken)}
       onRequestDecline={() => setConfirmingDecline(true)}
       onCancelDecline={() => setConfirmingDecline(false)}
@@ -275,7 +304,8 @@ function AcceptedInvitationReview({
           </h1>
           <p className="text-pretty text-muted-foreground">
             {m.ministry_invitation_accepted_from({
-              inviterName: status.inviterName,
+              // No name: the sender deleted their account (spec #1545).
+              inviterName: status.inviterName ?? m.person_deleted_account(),
               ministryName: status.ministryName,
             })}
           </p>
@@ -301,7 +331,7 @@ function AcceptedInvitationReview({
         {isLeader ? null : (
           <div className="grid gap-1.5">
             <dt className="text-muted-foreground text-sm">
-              {m.ministry_invitation_accepted_roles_label()}
+              {m.ministry_invitation_roles_label()}
             </dt>
             <dd>
               {status.roleNames.length === 0 ? (
@@ -310,7 +340,7 @@ function AcceptedInvitationReview({
                 </span>
               ) : (
                 <ul
-                  aria-label={m.ministry_invitation_accepted_roles_label()}
+                  aria-label={m.ministry_invitation_roles_label()}
                   className="flex flex-wrap gap-2"
                 >
                   {status.roleNames.map((roleName) => (
@@ -373,7 +403,7 @@ function ReviewedMinistryGrant({ ministry }: ReviewedMinistryGrantProps) {
         />
         <InvitationFact
           label={m.ministry_invitation_inviter_label()}
-          value={ministry.inviterName}
+          value={ministry.inviterName ?? <DeletedAccountName />}
         />
         <InvitationFact
           label={m.ministry_invitation_expires_label()}
@@ -392,6 +422,7 @@ function RedeemableInvitationCard({
   isDeclining,
   acceptOutcome,
   declineOutcome,
+  requestError,
   onAccept,
   onRequestDecline,
   onCancelDecline,
@@ -472,6 +503,8 @@ function RedeemableInvitationCard({
       {declineOutcome ? (
         <Alert>{describeDeclineFailure({ outcome: declineOutcome })}</Alert>
       ) : null}
+
+      {requestError ? <RequestFailedAlert error={requestError} /> : null}
 
       <Button
         className="w-full"

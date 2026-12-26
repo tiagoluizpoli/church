@@ -39,7 +39,7 @@
 
 ## Error Design: HardConstraintError
 
-**Context**: The project already has `DomainError` (from `@church/core`) and concrete errors like `InvalidDateRangeError`.
+**Context**: The project already has `DomainError` (from `@church/building-blocks`) and concrete errors like `InvalidDateRangeError`.
 
 **Decision**: Create a `HardConstraintError` extending `DomainError` with a typed `reason` field containing the specific constraint code (`NOT_QUALIFIED`, `NOT_IN_MINISTRY`, `EVENT_IN_PAST`, `DUPLICATE_ASSIGNMENT`).
 **Rationale**: Follows the established one-class-per-error pattern. The `reason` field allows the application layer to map to appropriate HTTP status codes.

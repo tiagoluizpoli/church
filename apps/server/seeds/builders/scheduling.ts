@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  actuallyServes,
   assignment,
   assignmentAudit,
   cycle,
@@ -7,7 +8,6 @@ import {
   eventTimeBlock,
   eventTimeBlockMove,
   ministryParticipation,
-  participationEventTimeBlockInclusion,
   sector,
   shift,
   shiftRequirement,
@@ -17,10 +17,9 @@ import {
   type Instant,
   parseInstant,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, asc, eq, inArray } from 'drizzle-orm';
 import type { SeedWriter } from '../recipe';
-import { deriveSeedId } from './derived-id';
 import { buildSector } from './ministry';
 import {
   requireInsertedRow,
@@ -44,13 +43,13 @@ export type SeededShiftRequirement = typeof shiftRequirement.$inferSelect;
 export type SeededAssignment = typeof assignment.$inferSelect;
 export type CycleState = SeededCycle['state'];
 /**
- * A seeded Cycle's lifecycle. Past names its provenance, because only a sent
- * Cycle carries Send history: an expired draft is Past too, but never sent.
+ * A seeded Cycle's lifecycle. Past names its provenance, because only an open
+ * Cycle carries Open history: an expired draft is Past too, but never opened.
  */
 export type SeededCycleLifecycle =
   | Exclude<CycleState, 'past'>
   | 'past-from-draft'
-  | 'past-from-sent';
+  | 'past-from-open';
 export type EventStatus = SeededEvent['status'];
 export type ParticipationState = SeededMinistryParticipation['state'];
 export type AssignmentStatus = SeededAssignment['status'];
@@ -73,7 +72,7 @@ interface SeededCycleStateInput {
 
 interface SeededCycleState {
   state: CycleState;
-  hasBeenSent: boolean;
+  hasBeenOpened: boolean;
 }
 
 function seededCycleState({
@@ -81,11 +80,11 @@ function seededCycleState({
 }: SeededCycleStateInput): SeededCycleState {
   switch (lifecycle) {
     case 'past-from-draft':
-      return { state: 'past', hasBeenSent: false };
-    case 'past-from-sent':
-      return { state: 'past', hasBeenSent: true };
+      return { state: 'past', hasBeenOpened: false };
+    case 'past-from-open':
+      return { state: 'past', hasBeenOpened: true };
     default:
-      return { state: lifecycle, hasBeenSent: lifecycle === 'sent' };
+      return { state: lifecycle, hasBeenOpened: lifecycle === 'open' };
   }
 }
 
@@ -253,7 +252,7 @@ export interface BuildEventTimeBlockMoveInput {
   movedAt?: Instant;
 }
 
-/** One recorded post-Send move; the first row's previous bounds are the as-sent time. */
+/** One recorded post-Open move; the first row's previous bounds are the as-opened time. */
 export async function buildEventTimeBlockMove({
   db,
   churchId,
@@ -349,19 +348,15 @@ export async function buildMinistryParticipations({
     description: 'Ministry Participations',
   });
 
-  const inclusions = planned.flatMap((participation) =>
+  const served = planned.flatMap((participation) =>
     participation.eventTimeBlockIds.map((eventTimeBlockId) => ({
-      id: deriveSeedId({
-        kind: 'participation-event-time-block-inclusion',
-        parentIds: [participation.id, eventTimeBlockId],
-      }),
       churchId,
-      participationId: participation.id,
+      ministryId: participation.ministryId,
       eventTimeBlockId,
     })),
   );
-  if (inclusions.length > 0) {
-    await db.insert(participationEventTimeBlockInclusion).values(inclusions);
+  if (served.length > 0) {
+    await db.insert(actuallyServes).values(served);
   }
 
   return seeded;
@@ -383,14 +378,17 @@ export async function buildParticipationInclusions({
 }: BuildParticipationInclusionsInput): Promise<void> {
   if (eventTimeBlockIds.length === 0) return;
 
-  await db.insert(participationEventTimeBlockInclusion).values(
+  const [participation] = await db
+    .select({ ministryId: ministryParticipation.ministryId })
+    .from(ministryParticipation)
+    .where(eq(ministryParticipation.id, participationId));
+  if (!participation) {
+    throw new Error(`Ministry Participation not found: ${participationId}`);
+  }
+  await db.insert(actuallyServes).values(
     eventTimeBlockIds.map((eventTimeBlockId) => ({
-      id: deriveSeedId({
-        kind: 'participation-event-time-block-inclusion',
-        parentIds: [participationId, eventTimeBlockId],
-      }),
       churchId,
-      participationId,
+      ministryId: participation.ministryId,
       eventTimeBlockId,
     })),
   );
@@ -541,11 +539,25 @@ export interface BuildAssignmentInput {
   assignedBy?: string;
 }
 
+/** A seeded Assignment: held by the Person its input names, never a deleted account's place. */
+export type SeededHeldAssignment = SeededAssignment & { volunteerId: string };
+
+interface HeldByPersonInput {
+  row: SeededAssignment;
+}
+
+function heldByPerson({ row }: HeldByPersonInput): SeededHeldAssignment {
+  const { volunteerId } = row;
+  if (volunteerId === null)
+    throw new Error(`Assignment ${row.id} was seeded without a Person`);
+  return { ...row, volunteerId };
+}
+
 export async function buildAssignment({
   db,
   churchId,
   ...seed
-}: BuildAssignmentInput): Promise<SeededAssignment> {
+}: BuildAssignmentInput): Promise<SeededHeldAssignment> {
   const [seeded] = await buildAssignments({
     db,
     churchId,
@@ -575,7 +587,7 @@ export async function buildAssignments({
   db,
   churchId,
   assignments,
-}: BuildAssignmentsInput): Promise<SeededAssignment[]> {
+}: BuildAssignmentsInput): Promise<SeededHeldAssignment[]> {
   if (assignments.length === 0) return [];
   for (const seed of assignments) {
     if (!seed.shiftRequirementId)
@@ -629,11 +641,12 @@ export async function buildAssignments({
       assignedBy: seed.assignedBy,
     };
   });
-  return requireInsertedRows({
+  const inserted = requireInsertedRows({
     rows: await db.insert(assignment).values(rows).returning(),
     expected: rows.length,
     description: 'Assignments',
   });
+  return inserted.map((row) => heldByPerson({ row }));
 }
 
 export type SeededAssignmentAudit = typeof assignmentAudit.$inferSelect;
@@ -722,7 +735,7 @@ export interface BuildAssignedShiftInput {
 export interface BuiltAssignedShift {
   eventTimeBlock: SeededEventTimeBlock;
   shift: SeededShift;
-  assignment: SeededAssignment;
+  assignment: SeededHeldAssignment;
 }
 
 /**

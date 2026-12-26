@@ -8,7 +8,12 @@ import {
   type TimeOfDay,
   today,
   toTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
+import type {
+  CalendarDateOnlyInput,
+  ChurchInstantInput,
+  ChurchTimeRangeInput,
+} from './church-time.types';
 
 /**
  * Reads an API instant (an ISO string) through the Church Timezone. Every
@@ -16,10 +21,6 @@ import {
  * clock (ADR-0003). The zone is always a parameter; `useTimezone()` supplies
  * it in components.
  */
-export interface ChurchInstantInput {
-  value: string;
-  timeZone: string;
-}
 
 export function dayOf({ value, timeZone }: ChurchInstantInput): CalendarDay {
   return today({ instant: parseInstant({ value }), timeZone });
@@ -46,10 +47,6 @@ export function formatTimeOf({ value, timeZone }: ChurchInstantInput): string {
   return formatTimeOfDay({ time: churchTimeOfDay({ value, timeZone }) });
 }
 
-export interface CalendarDateOnlyInput {
-  value: string;
-}
-
 /**
  * `04/01/2027` for a value that *names a day* rather than a moment — a
  * cycle bound, anchored at UTC midnight, never converted through
@@ -70,12 +67,6 @@ export function formatInstantOf({
   timeZone,
 }: ChurchInstantInput): string {
   return formatInstant({ instant: parseInstant({ value }), timeZone });
-}
-
-export interface ChurchTimeRangeInput {
-  start: string;
-  end: string;
-  timeZone: string;
 }
 
 /**

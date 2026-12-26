@@ -7,7 +7,6 @@ export default defineConfig({
       filters: {
         mode: 'include',
         tags: [
-          'events',
           'event-time-blocks',
           'assignments',
           'ministries',
@@ -26,6 +25,8 @@ export default defineConfig({
           'church-settings',
           'public-church-profile',
           'export',
+          'billing',
+          'account',
         ],
       },
     },

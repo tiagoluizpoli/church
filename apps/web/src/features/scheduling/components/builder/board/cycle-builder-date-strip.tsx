@@ -1,18 +1,17 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatWeekdayShort, parseCalendarDay } from '@church/time';
+import { formatWeekdayShort, parseCalendarDay } from '@lunalabs/time';
 import { CheckIcon, XIcon } from 'lucide-react';
-import {
-  type KeyboardEvent,
-  type MouseEvent,
-  useMemo,
-  useRef,
-  useState,
-} from 'react';
-import type { useDateStripDragScroll } from '../../../hooks/use-cycle-board-drag-scroll';
-import type { CycleBuilderEventSummary } from '../../../hooks/use-cycle-builder';
+import { type MouseEvent, useMemo, useRef, useState } from 'react';
 import { dateLabel } from '../../../utils/builder/cycle-builder-date.utils';
 import { staffingStatusClasses } from '../../../utils/builder/cycle-builder-staffing.utils';
+import type {
+  ChipKeyDownInput,
+  CycleBuilderDateStripProps,
+  DayStaffing,
+  DayStaffingInput,
+  ToggleInput,
+} from './cycle-builder-date-strip.types';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import {
@@ -21,36 +20,6 @@ import {
   TooltipTrigger,
 } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
-
-interface CycleBuilderDateStripProps {
-  /** Every selected day, including any the date filters currently hide. */
-  selectedDates: string[];
-  onSelectedDatesChange: (dates: string[]) => void;
-  /** The chips: the cycle's dates left after the "Mostrar" and date filters. */
-  dates: string[];
-  eventsForDate: Map<string, CycleBuilderEventSummary[]>;
-  dragScroll: ReturnType<typeof useDateStripDragScroll>;
-}
-
-interface DayStaffing {
-  percent: number;
-  hasRequirement: boolean;
-  eventCount: number;
-}
-
-interface DayStaffingInput {
-  events: CycleBuilderEventSummary[];
-}
-
-interface ChipKeyDownInput {
-  event: KeyboardEvent<HTMLButtonElement>;
-  date: string;
-}
-
-interface ToggleInput {
-  date: string;
-  range: boolean;
-}
 
 function dayStaffing({ events }: DayStaffingInput): DayStaffing {
   const required = events.reduce(
@@ -104,13 +73,17 @@ export function CycleBuilderDateStrip({
     anchorRef.current = date;
     if (range && from !== -1) {
       const span = dates.slice(Math.min(from, to), Math.max(from, to) + 1);
-      onSelectedDatesChange([...new Set([...selectedDates, ...span])].sort());
+      onSelectedDatesChange(
+        // list-order: the user's local day selection, not a server list
+        [...new Set([...selectedDates, ...span])].sort(),
+      );
       return;
     }
     onSelectedDatesChange(
       selected.has(date)
         ? selectedDates.filter((day) => day !== date)
-        : [...selectedDates, date].sort(),
+        : // list-order: the user's local day selection, not a server list
+          [...selectedDates, date].sort(),
     );
   };
 
@@ -172,7 +145,7 @@ export function CycleBuilderDateStrip({
             if (event.key === 'Escape') clear();
           }}
           className={cn(
-            'flex h-10 w-24 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 font-semibold text-sm outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50',
+            'flex h-10 w-24 shrink-0 items-center justify-center gap-1 rounded-lg border px-2 font-semibold text-sm outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
             count === 0
               ? 'cursor-default border-border border-dashed bg-card text-muted-foreground'
               : 'border-primary bg-primary/10 text-primary hover:bg-primary/15',
@@ -253,7 +226,7 @@ export function CycleBuilderDateStrip({
                         }
                         onKeyDown={(event) => onChipKeyDown({ event, date })}
                         className={cn(
-                          'relative flex h-10 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg border border-border bg-card pr-2.5 pl-2 text-sm outline-none hover:bg-muted focus-visible:ring-[3px] focus-visible:ring-ring/50',
+                          'relative flex h-10 shrink-0 items-center gap-1.5 overflow-hidden rounded-lg border border-border bg-card pr-2.5 pl-2 text-sm outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50',
                           'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:hover:bg-primary/15',
                           isTouch && 'h-11',
                         )}

@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
@@ -32,8 +32,9 @@ const activeChurchResolver = {
 // Managers are empty on purpose: a malformed id must be refused before any
 // manager runs, so reaching one would surface as a 500 TypeError.
 const authorityGuard = {
-  canManageChurch: vi.fn().mockResolvedValue(true),
-  decideManageMinistry: vi.fn().mockResolvedValue({ allowed: true }),
+  decidePermissionAnywhere: vi.fn().mockResolvedValue({ allowed: true }),
+  decidePermission: vi.fn().mockResolvedValue({ allowed: true }),
+  decideMinistryPermission: vi.fn().mockResolvedValue({ allowed: true }),
 };
 
 const ROUTES = [
@@ -65,7 +66,7 @@ beforeAll(async () => {
     eventTemplateManager: {} as never,
     planningEventManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     setupProgressManager: {} as never,
     authorityGuard: authorityGuard as never,
   });
@@ -78,6 +79,7 @@ beforeAll(async () => {
     assignmentManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
     config: { parked: {} } as never,
   });
   await app.register(

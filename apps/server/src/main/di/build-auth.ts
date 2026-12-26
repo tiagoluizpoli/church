@@ -1,19 +1,15 @@
-import { AuthorityGuard } from '../../api/auth/authority-guard';
-import { DbActiveChurchResolver, DbAuthorityManager } from '../../application';
-import { DrizzleAuthorityActorResolver } from '../../infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '../../infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleSchedulingScopeResolver } from '../../infrastructure/auth/drizzle-scheduling-scope-resolver';
 import type { Auth, BuildAuthInput } from './build-auth.types';
+import { permissionCatalog } from './permission-catalog';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
 
 export function buildAuth({
   database,
-  repositories: {
-    eventRepository,
-    eventTimeBlockRepository,
-    ministryRepository,
-    churchRepository,
-    unitOfWork,
-  },
+  repositories: { ministryRepository, churchRepository, unitOfWork },
   overrides,
 }: BuildAuthInput): Auth {
   const scopeRepository =
@@ -30,9 +26,8 @@ export function buildAuth({
     new DbAuthorityManager({
       actorRepository: authorityActorRepository,
       scopeRepository,
-      eventRepository,
-      eventTimeBlockRepository,
       ministryRepository,
+      permissionCatalog,
     });
   const authorityGuard =
     overrides.authorityGuard ??

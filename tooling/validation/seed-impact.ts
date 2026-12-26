@@ -58,7 +58,8 @@ interface SeedImpactRule {
 export const SEED_IMPACT_TRAILER = 'Seed-Impact: none - <reason>';
 
 // First match wins, so the narrower tenancy entries precede the broader
-// persistence ones.
+// persistence ones. Server prefixes name the layer only: `layerPathOf` drops
+// the Module folder, so every Module is covered, a new one included.
 const SEED_IMPACT_RULES: SeedImpactRule[] = [
   {
     area: 'seed-subsystem',
@@ -158,12 +159,20 @@ export const SEED_CONTRACT_TARGETS: SeedContractTarget[] = [
   ),
 ];
 
-interface IsSourcePathInput {
+interface ChangedPathInput {
   changedPath: string;
 }
 
-function isSourcePath({ changedPath }: IsSourcePathInput): boolean {
+function isSourcePath({ changedPath }: ChangedPathInput): boolean {
   return !changedPath.includes('.test.') && !changedPath.includes('/tests/');
+}
+
+const MODULE_FOLDER_PATTERN =
+  /^(apps\/server\/src\/)(?:modules\/[^/]+|shared)\//;
+
+/** The path with its Module folder (or `shared/`) left out: `apps/server/src/<layer>/…`. */
+function layerPathOf({ changedPath }: ChangedPathInput): string {
+  return changedPath.replace(MODULE_FOLDER_PATTERN, '$1');
 }
 
 export function assessSeedImpact({
@@ -172,8 +181,9 @@ export function assessSeedImpact({
 }: AssessSeedImpactInput): SeedImpact {
   const changes: SeedImpactChange[] = [];
   for (const changedPath of changedPaths) {
+    const layerPath = layerPathOf({ changedPath });
     const rule = SEED_IMPACT_RULES.find(({ prefixes }) =>
-      prefixes.some((prefix) => changedPath.startsWith(prefix)),
+      prefixes.some((prefix) => layerPath.startsWith(prefix)),
     );
     if (!rule) continue;
     // The subsystem's own tests are part of it; any other test is not source.

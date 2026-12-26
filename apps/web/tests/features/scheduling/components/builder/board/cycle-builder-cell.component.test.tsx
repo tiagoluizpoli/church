@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { parseInstant, setTestClock } from '@church/time';
 import { DndContext } from '@dnd-kit/core';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ComponentProps } from 'react';
@@ -129,6 +129,37 @@ function renderCell(
 }
 
 describe('CycleBuilderCell', () => {
+  it('keeps a place whose Person deleted their account, reading Conta excluída', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    const [grace, ada] = assignments;
+    const deleted = { ...grace, volunteerId: null, volunteerName: undefined };
+    renderCell({ assignments: [deleted, ada] });
+
+    // The same place, in the same order, with its name muted and no link.
+    expect(
+      screen.getByTestId('cycle-assignment-assignment-1'),
+    ).toBeInTheDocument();
+    const name = screen.getByText(m.person_deleted_account());
+    expect(name).toHaveClass('text-muted-foreground');
+    expect(name.closest('a')).toBeNull();
+    expect(screen.queryByText('volunteer-1')).toBeNull();
+    expect(screen.queryByText('Grace Hopper')).toBeNull();
+    expect(screen.getByText('Ada Lovelace')).toBeInTheDocument();
+    const chips = screen.getAllByTestId('assignment-chip');
+    expect(chips).toHaveLength(2);
+    expect(chips[0]).toHaveTextContent(m.person_deleted_account());
+  });
+
+  it.each([
+    true,
+    false,
+  ])('keeps the whole Role name in a title, editable %s', (isEditable) => {
+    renderCell({ isEditable });
+
+    expect(screen.getAllByTitle('Greeter')).toHaveLength(1);
+    expect(screen.getByTitle('Greeter')).toHaveTextContent('Greeter');
+  });
+
   it('renders started shifts without assignment actions or drop targets', () => {
     setTestClock({
       instant: parseInstant({ value: '2026-08-02T09:00:00.000Z' }),
@@ -233,6 +264,32 @@ describe('CycleBuilderCell', () => {
       assignmentId: 'assignment-1',
       shiftRequirementId: 'target',
     });
+  });
+
+  it('leaves out a sector with no room when moving an assignment', async () => {
+    const user = userEvent.setup();
+    renderCell({
+      shift: {
+        ...shift,
+        requirements: [
+          ...shift.requirements,
+          { id: 'open', roleId: 'role-1', sectorName: 'Side', peopleNeeded: 1 },
+          { id: 'full', roleId: 'role-1', sectorName: 'Back', peopleNeeded: 1 },
+        ],
+        assignments: [
+          assignments[0],
+          { ...assignments[1], shiftRequirementId: 'full' },
+        ],
+      },
+      assignments: assignments.slice(0, 1),
+      onMove: vi.fn(),
+    });
+    await user.click(screen.getByTestId('assignment-chip'));
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    expect(screen.getByRole('button', { name: 'Side' })).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Back' }),
+    ).not.toBeInTheDocument();
   });
 
   it('shows the move action in Portuguese', async () => {
@@ -725,6 +782,15 @@ describe('CycleBuilderCell', () => {
 
       await user.click(screen.getByTestId('cycle-failed-assignment-dismiss'));
       expect(onDismissFailedWrite).toHaveBeenCalledWith('failed-1');
+    });
+
+    it('leaves the started notice to the board on a read-only one', () => {
+      renderCell({ isEditable: false });
+
+      expect(screen.queryByText(/is read-only/)).toBeNull();
+      expect(
+        screen.queryByRole('button', { name: m.builder_ui_add() }),
+      ).toBeNull();
     });
 
     it('keeps a rejected write readable without retry actions in an immutable cell', () => {

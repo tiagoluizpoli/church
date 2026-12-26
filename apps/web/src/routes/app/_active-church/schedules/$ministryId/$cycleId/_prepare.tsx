@@ -5,7 +5,7 @@ import {
   formatWeekdayShort,
   parseCalendarDay,
   parseTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
@@ -312,7 +312,7 @@ function PrepareWorkspaceRoute() {
                   />
                   <HeaderStatChip
                     testId="prepare-stat-blocks"
-                    label={m.builder_header_time_blocks()}
+                    label={m.prepare_stat_blocks()}
                     value={m.prepare_stat_served_of({
                       served: served.servedBlocks,
                       total: served.blocks,

@@ -1,4 +1,8 @@
-import { addCalendarDays, type CalendarDay, type Instant } from '@church/time';
+import {
+  addCalendarDays,
+  type CalendarDay,
+  type Instant,
+} from '@lunalabs/time';
 import {
   buildCycle,
   buildEvent,
@@ -33,7 +37,7 @@ import {
 import type { AssignCycleSummary } from './assign-event';
 
 /**
- * The starting graph of the schedule-and-publish journey (#329): a sent
+ * The starting graph of the schedule-and-publish journey (#329): an open
  * Cycle with one event both Ministries take part in, each at
  * `availability_requested`. Publishing is cycle-wide, so the cycle (and both
  * Participations) belong to this journey alone. The worship Ministry needs
@@ -194,7 +198,7 @@ export function createSchedulePublishRecipe({
       startDate: anchor,
       // The last of CYCLE_LENGTH_DAYS included days.
       endDate: addCalendarDays({ day: anchor, days: CYCLE_LENGTH_DAYS - 1 }),
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,

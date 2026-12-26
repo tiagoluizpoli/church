@@ -5,7 +5,7 @@ import {
   ministryParticipation,
   swapRequest,
 } from '@church/db';
-import { type Instant, now, resetClock, setTestClock } from '@church/time';
+import { type Instant, now, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -17,28 +17,26 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import { VolunteerScheduleController } from '@/api/controllers/volunteer-schedule-controller';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { VolunteerController } from '@/modules/core/api/controllers/volunteer-controller';
+import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import {
+  VolunteerScheduleController,
+  VolunteerSchedulingController,
+} from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import {
   buildAssignment,
   buildEventTimeBlock,
 } from '@/seeds/builders/scheduling';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -48,6 +46,14 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createRequestAuthorityGuard } from '@/tests/test-support/request-authority';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -66,7 +72,7 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const { volunteerManager } = createSchedulingManagers();
+  const { volunteerHomeManager, volunteerManager } = createSchedulingManagers();
   const activeChurchResolver = new DbActiveChurchResolver({
     churchRepository: new DrizzleChurchRepository({ db }),
     unitOfWork: new DrizzleUnitOfWork({ db }),
@@ -75,11 +81,20 @@ beforeAll(async () => {
   });
   const controllers = [
     new VolunteerScheduleController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager,
       activeChurchResolver,
     }),
     new VolunteerController({
+      authorityGuard: createRequestAuthorityGuard(),
+      sessionGateway: testSessionGateway(),
+      memberNotifications: memberNotificationSchemas({ inboxKinds }),
+      volunteerHomeManager,
+      activeChurchResolver,
+    }),
+    new VolunteerSchedulingController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager,
       activeChurchResolver,
@@ -130,7 +145,7 @@ async function seedCycle({
     name,
     startDate: fromNow(startOffsetMs),
     endDate: fromNow(endOffsetMs),
-    state: 'sent',
+    state: 'open',
   });
 }
 
@@ -439,6 +454,12 @@ describe('GET /volunteer/schedule (database-backed)', () => {
       'Culto de domingo',
       'Culto de quarta',
     ]);
+    for (const search of ['conferencia', 'Conf%C3%A9rencia']) {
+      const unaccented = await titles(`search=${search}`);
+      expect(unaccented.assignments.map((a) => a.eventTitle)).toEqual([
+        'Conferência',
+      ]);
+    }
     const april = await titles('month=2030-04');
     expect(april.assignments.map((a) => a.eventTitle)).toEqual(['Conferência']);
     expect(april.next?.eventTitle).toBe('Culto de domingo');
@@ -597,6 +618,126 @@ describe('GET /volunteer/ministries/:ministryId/schedule (database-backed)', () 
     });
     expect(event.rows[1]).toMatchObject({ isYou: false });
     expect(event.rows[1]).not.toHaveProperty('assignmentId');
+  });
+});
+
+interface NamedScheduleRow {
+  volunteerDisplayName?: string | null;
+}
+
+interface SeedTwoPlacesInput {
+  /** When the Shift starts, from now; negative for one already over. */
+  shiftStartOffsetMs?: number;
+}
+
+describe('Volunteer reads of a place whose Person deleted their account', () => {
+  async function seedTwoPlaces({
+    shiftStartOffsetMs = DAY_MS,
+  }: SeedTwoPlacesInput = {}) {
+    const world = await seedWorld();
+    const { churchId, ministryId, role } = world;
+    const cycle = await seedCycle({
+      churchId,
+      name: 'Current',
+      startOffsetMs: -5 * DAY_MS,
+      endOffsetMs: 20 * DAY_MS,
+    });
+    const seeded = await seedShiftGraph({
+      churchId,
+      ministryId,
+      cycleId: cycle.id,
+      title: 'Morning',
+      startOffsetMs: shiftStartOffsetMs,
+      endOffsetMs: shiftStartOffsetMs + HOUR_MS,
+    });
+    const mine = await world.assignMe(seeded);
+    const joao = await seedVolunteerMembership({
+      churchId,
+      ministryId,
+      name: 'Joao Pereira',
+      email: 'joao@test.com',
+      ministryAccessLevel: 'volunteer',
+    });
+    const theirs = await buildAssignment({
+      db,
+      churchId,
+      participationId: seeded.graph.participation.id,
+      shiftId: seeded.shift.id,
+      volunteerId: joao.volunteer.id,
+      roleId: role.id,
+      shiftRequirementId: mine.shiftRequirementId,
+      status: 'pending',
+    });
+    const emptyTheirLink = () =>
+      db
+        .update(assignment)
+        .set({ volunteerId: null })
+        .where(eq(assignment.id, theirs.id));
+    return { ...world, cycle, mine, theirs, emptyTheirLink };
+  }
+
+  it.each([
+    ['an upcoming', DAY_MS],
+    ['a past', -2 * DAY_MS],
+  ] as const)('keeps the place filled and unnamed in the Ministry schedule of %s Shift, with the same rows and order', async (_when, shiftStartOffsetMs) => {
+    const { ministryId, cycle, emptyTheirLink } = await seedTwoPlaces({
+      shiftStartOffsetMs,
+    });
+    const url = `/api/v1/volunteer/ministries/${ministryId}/schedule?cycleId=${cycle.id}`;
+    const before = (await app.inject({ method: 'GET', url })).json();
+
+    await emptyTheirLink();
+    const after = (await app.inject({ method: 'GET', url })).json();
+
+    const [event] = before.events;
+    const names = event.rows.map(
+      (row: NamedScheduleRow) => row.volunteerDisplayName,
+    );
+    expect(names).toEqual(['Joao Pereira', 'Maria Souza Lima']);
+    expect(after).toEqual({
+      ...before,
+      events: [
+        {
+          ...event,
+          rows: [
+            { ...event.rows[0], volunteerDisplayName: null },
+            event.rows[1],
+          ],
+        },
+      ],
+    });
+  });
+
+  it('keeps the place in the Assignment roster, unnamed', async () => {
+    const { mine, emptyTheirLink } = await seedTwoPlaces();
+    const url = `/api/v1/volunteer/assignments/${mine.id}`;
+    const before = (await app.inject({ method: 'GET', url })).json();
+
+    await emptyTheirLink();
+    const after = (await app.inject({ method: 'GET', url })).json();
+
+    const unnamed = JSON.parse(
+      JSON.stringify(before.roster).replace(
+        '"name":"Joao Pereira"',
+        '"name":null',
+      ),
+    );
+    expect(JSON.stringify(before.roster)).toContain('Joao Pereira');
+    expect(after).toEqual({ ...before, roster: unnamed });
+  });
+
+  it("never opens a deleted account's place as the caller's own", async () => {
+    const { theirs, emptyTheirLink } = await seedTwoPlaces();
+    const url = `/api/v1/volunteer/assignments/${theirs.id}`;
+    const before = await app.inject({ method: 'GET', url });
+
+    await emptyTheirLink();
+    const after = await app.inject({ method: 'GET', url });
+
+    // Anyone else's Assignment is hidden as not found, and stays so once unnamed.
+    expect(before.statusCode).toBe(404);
+    expect(after.statusCode).toBe(404);
+    expect(after.json().error).toBe(before.json().error);
   });
 });
 

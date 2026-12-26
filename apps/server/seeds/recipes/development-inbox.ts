@@ -20,9 +20,8 @@ import {
   fromDate,
   type Instant,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
-import type { NotificationPayload } from '../../src/domain/notification-kinds';
 import type {
   ChurchDirectoryBlueprint,
   MinistryBlueprint,
@@ -39,6 +38,9 @@ import {
   instantAt,
   type SeededHistoricalCycle,
 } from './development-history';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { NotificationPayload } from '@/modules/core/domain/notification-kinds';
+import type { NamedRoles } from '@/modules/core/domain/services/notifications/named-people.types';
 
 const KIDS = 'Kids';
 /** The second Ministry of the inbox: joined, then left again. */
@@ -75,6 +77,7 @@ interface OwnAssignment {
 interface InboxNotice {
   key: string;
   payload: NotificationPayload;
+  named?: NamedRoles;
   /** Days before the anchor it arrived, at the given time. */
   daysBefore: number;
   time: string;
@@ -141,6 +144,11 @@ export async function loadDevelopmentInbox({
     userIdByEmail.get(directory.churchAdmin.email),
     directory.churchAdmin.email,
   );
+  const userIdOf = (email: string): UserId =>
+    UserId.from(need(userIdByEmail.get(email), email));
+  const churchAdmin = UserId.from(churchAdminId);
+  const parkingLeader = userIdOf(leaderOf(parkingBlueprint).email);
+  const kidsLeader = userIdOf(otherKidsLeader.email);
   const kids = need(ministries.get(KIDS), 'Kids ids');
   const parking = need(ministries.get(PARKING), `${PARKING} ids`);
   const at = (daysBefore: number, time: string): Instant =>
@@ -319,6 +327,7 @@ export async function loadDevelopmentInbox({
   const notices: InboxNotice[] = [
     {
       key: 'ministry_invitation',
+      named: { inviter: churchAdmin },
       daysBefore: 90,
       time: '12:05',
       read: true,
@@ -328,6 +337,8 @@ export async function loadDevelopmentInbox({
           ministryInvitationId: ministryInvitation.id,
           ...kidsFacts,
           churchName: directory.church.name,
+          churchLogoUrl: null,
+          churchAccent: null,
           churchTimezone: timeZone,
           inviterName: directory.churchAdmin.name,
           ministryAccessLevel: 'volunteer',
@@ -338,6 +349,7 @@ export async function loadDevelopmentInbox({
     },
     {
       key: 'ministry_added',
+      named: { actor: parkingLeader },
       daysBefore: 12,
       time: '10:00',
       read: true,
@@ -390,6 +402,7 @@ export async function loadDevelopmentInbox({
     },
     {
       key: 'swap_request_covered',
+      named: { leader: kidsLeader },
       daysBefore: 3,
       time: '11:05',
       payload: {
@@ -406,6 +419,7 @@ export async function loadDevelopmentInbox({
     },
     {
       key: 'ministry_removed',
+      named: { actor: parkingLeader },
       daysBefore: 5,
       time: '16:00',
       payload: {
@@ -421,6 +435,7 @@ export async function loadDevelopmentInbox({
     },
     {
       key: 'swap_request_answered',
+      named: { leader: kidsLeader },
       daysBefore: 2,
       time: '09:10',
       read: true,
@@ -438,6 +453,7 @@ export async function loadDevelopmentInbox({
     },
     {
       key: 'swap_request_placed',
+      named: { leader: kidsLeader },
       daysBefore: 1,
       time: '18:00',
       payload: {
@@ -453,6 +469,7 @@ export async function loadDevelopmentInbox({
     },
     {
       key: 'event_changed',
+      named: { admin: churchAdmin },
       daysBefore: 1,
       time: '11:00',
       read: true,
@@ -502,6 +519,7 @@ export async function loadDevelopmentInbox({
       id: deriveSeedId({ kind: 'notification', parentIds }),
       sourceOutboxId: deriveSeedId({ kind: 'notification-outbox', parentIds }),
       payload: notice.payload,
+      named: notice.named,
       createdAt,
       readAt: notice.read
         ? at(Math.max(notice.daysBefore - 1, 0), '07:30')

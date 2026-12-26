@@ -1,9 +1,11 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { z } from 'zod';
-import { MinistryMembersTab } from '@/features/ministries/components/ministry-members-tab';
-import { MINISTRY_MEMBERS_SEARCH_MAX_LENGTH } from '@/features/ministries/ministry-members-queries';
-import type { MinistryMembersFilters } from '@/features/ministries/ministry-members-queries.types';
+import { MinistryMembersInvite } from '@/features/core/invitations/components/ministry-members-invite';
+import { MinistryMembersTab } from '@/features/core/ministries/components/ministry-members-tab';
+import { MinistryMemberActions } from '@/features/core/people/components/ministry-member-actions';
+import { MINISTRY_MEMBERS_SEARCH_MAX_LENGTH } from '@/shared/queries/ministry-members-queries';
+import type { MinistryMembersFilters } from '@/shared/queries/ministry-members-queries.types';
 
 /** The tab's filters live in the URL so a return from a person restores them; a malformed value is dropped, not an error. */
 const membersSearchSchema = z.object({
@@ -48,6 +50,14 @@ function MinistryMembersRoute() {
       ministryId={ministryId}
       filters={filters}
       onFiltersChange={onFiltersChange}
+      invite={<MinistryMembersInvite ministryId={ministryId} />}
+      renderMemberActions={({ member, view }) => (
+        <MinistryMemberActions
+          ministryId={ministryId}
+          member={member}
+          view={view}
+        />
+      )}
     />
   );
 }

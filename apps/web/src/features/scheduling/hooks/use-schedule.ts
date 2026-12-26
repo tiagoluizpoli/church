@@ -29,10 +29,11 @@ export function useScheduleList({ filters }: UseScheduleListInput) {
     },
     initialPageParam: undefined as string | undefined,
     getNextPageParam: (lastPage) => lastPage.nextCursor,
+    meta: { showsOwnError: true },
   });
 }
 
-/** One Schedule of a Sent or Past Cycle; 404 when it is outside the caller's Ministries. */
+/** One Schedule of an Open or Past Cycle; 404 when it is outside the caller's Ministries. */
 export function useSchedule({
   ministryId,
   cycleId,
@@ -42,6 +43,7 @@ export function useSchedule({
   return useQuery({
     queryKey: [...SCHEDULES_QUERY_KEY, 'one', ministryId, cycleId],
     queryFn: () => adminApi.getSchedule(ministryId ?? '', cycleId ?? ''),
+    meta: { showsOwnError: true },
     enabled: enabled && ministryId !== undefined && cycleId !== undefined,
     refetchOnMount,
   });

@@ -7,7 +7,7 @@ import {
   organization,
   user,
 } from '@church/db';
-import { type CalendarDay, parseCalendarDay } from '@church/time';
+import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { verifyPassword } from 'better-auth/crypto';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -19,6 +19,7 @@ import {
   type VolunteerAssignmentsJourney,
 } from '@/seeds/e2e/recipes/volunteer-assignments';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 /** America/Sao_Paulo is UTC-3 all year (no DST), so 09:00 and 11:00 local. */
@@ -86,10 +87,15 @@ describe('volunteer-assignments E2E journey recipe', () => {
     expect(journey.church.slug).toMatch(/^e2e-[0-9a-f]{12}$/);
 
     const invitations = await testDb
-      .select({ role: invitation.role, status: invitation.status })
+      .select({
+        offeredAccessRole: invitation.offeredAccessRole,
+        status: invitation.status,
+      })
       .from(invitation)
       .where(eq(invitation.organizationId, journey.church.id));
-    expect(invitations).toEqual([{ role: 'admin', status: 'pending' }]);
+    expect(invitations).toEqual([
+      { offeredAccessRole: 'admin', status: 'pending' },
+    ]);
   });
 
   it('gives the Volunteer an authenticatable account and one member Church Membership', async () => {
@@ -119,7 +125,7 @@ describe('volunteer-assignments E2E journey recipe', () => {
     });
 
     const memberships = await testDb
-      .select({ role: member.role })
+      .select({ role: storedChurchRole })
       .from(member)
       .where(
         and(

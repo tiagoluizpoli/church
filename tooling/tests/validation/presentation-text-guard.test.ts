@@ -267,7 +267,8 @@ document.title = m.app_title();
   });
 
   it('rejects literal email content and response messages on the server', () => {
-    const path = 'apps/server/src/infrastructure/services/welcome-email.ts';
+    const path =
+      'apps/server/src/modules/core/infrastructure/services/welcome-email.ts';
     const failure = (position: string, context: string, text: string) =>
       `${path}:${position}: ${context} "${text}": use a catalog message (m.*) or pass translated content`;
     expect(
@@ -310,7 +311,7 @@ const text = \`--\\n\${footer}\`;
 request.log.warn({ code }, 'No catalog message for code');
 reply.send({ code: 'FORBIDDEN', message: m.error_forbidden({}, { locale }) });
 `,
-        'apps/server/src/api/controllers/cycle-controller.ts',
+        'apps/server/src/modules/core/api/controllers/cycle-controller.ts',
       ),
     ).toEqual([]);
   });
@@ -360,7 +361,8 @@ export const B = () => <p>Hello</p>; // presentation-text-ignore: same line does
   });
 
   it('rejects notification-shaped title/body content on web and server', () => {
-    const serverPath = 'apps/server/src/application/notification-content.ts';
+    const serverPath =
+      'apps/server/src/modules/core/application/notification-content.ts';
     const webFailure = (position: string, context: string, text: string) =>
       `${PATH}:${position}: ${context} "${text}": use a catalog message (m.*) or pass translated content`;
     const serverFailure = (position: string, context: string, text: string) =>
@@ -386,8 +388,26 @@ export const persisted = { organizationId: null, body: { organizationId: 'church
     ]);
   });
 
+  it('rejects notice-shaped title/summary content on web and server', () => {
+    const source = `export const notice = { title: 'Welcome', summary: 'Please join' };
+export const route = { schema: { summary: 'Create a Ministry' } };
+`;
+    for (const path of [
+      PATH,
+      'apps/server/src/modules/core/application/notification-content.ts',
+    ]) {
+      expect(failuresFor(source, path)).toContain(
+        `${path}:1:52: notification "summary" "Please join": use a catalog message (m.*) or pass translated content`,
+      );
+    }
+    expect(
+      failuresFor('export const n = { title: m.t(), summary: m.s() };\n'),
+    ).toEqual([]);
+  });
+
   it('rejects literal rendered-email html, text and list content on the server', () => {
-    const path = 'apps/server/src/infrastructure/services/email-layout.ts';
+    const path =
+      'apps/server/src/modules/core/infrastructure/services/email-layout.ts';
     const failure = (position: string, context: string, text: string) =>
       `${path}:${position}: ${context} "${text}": use a catalog message (m.*) or pass translated content`;
     expect(

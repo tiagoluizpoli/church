@@ -1,7 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { assignment, ministry, outboxMessage, swapRequest } from '@church/db';
-import { parseInstant } from '@church/time';
+import {
+  assignment,
+  cycle,
+  ministry,
+  outboxMessage,
+  swapRequest,
+} from '@church/db';
+import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -12,17 +18,16 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import type { ParticipationState } from '@/domain/entities/ministry-participation';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import type { ParticipationState } from '@/modules/scheduling/domain/entities/ministry-participation';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
@@ -41,13 +46,8 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   resetSchedulingPhase3Db,
@@ -57,6 +57,13 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -92,13 +99,16 @@ beforeAll(async () => {
     }),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
-        ministryRepository: new DrizzleMinistryRepository({ db }),
+        ministryRepository: new DrizzleMinistryRepository({
+          db,
+          reviewAnswers: [],
+        }),
       }),
     }),
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {
@@ -258,7 +268,7 @@ describe('late availability counts', () => {
       name: 'September',
       month: '2026-09',
       lastDay: '30',
-      state: 'sent',
+      state: 'open',
     });
     const { participation, block } = await seedParticipation({
       churchId: seed.churchAId,
@@ -356,7 +366,7 @@ describe('GET /prepare/schedules gapCount', () => {
       name: 'September',
       month: '2026-09',
       lastDay: '30',
-      state: 'sent',
+      state: 'open',
     });
     const { participation, block } = await seedParticipation({
       churchId: seed.churchAId,
@@ -510,7 +520,7 @@ describe('GET /prepare/schedules access', () => {
 });
 
 describe('GET /prepare/schedules scoping', () => {
-  /** Church A: Alpha, Beta, Gamma and one archived Ministry; one Draft, one Sent and one Past Cycle. */
+  /** Church A: Alpha, Beta, Gamma and one archived Ministry; one Draft, one Open and one Past Cycle. */
   async function seedChurch() {
     const base = await seedSchedulingPhase3Base();
     const { churchAId: churchId } = base;
@@ -529,31 +539,31 @@ describe('GET /prepare/schedules scoping', () => {
       lastDay: '30',
       state: 'draft',
     });
-    const sent = await seedCycle({
+    const opened = await seedCycle({
       churchId,
       name: 'October 2026',
       month: '2026-10',
       lastDay: '31',
-      state: 'sent',
+      state: 'open',
     });
     const past = await seedCycle({
       churchId,
       name: 'September 2026',
       month: '2026-09',
       lastDay: '30',
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
     return {
       ...base,
       churchId,
       alpha,
       beta,
-      sent,
+      opened,
       past,
     };
   }
 
-  it('gives a ChurchAdmin without a Volunteer profile every active Ministry × Sent/Past Cycle, newest Cycle first', async () => {
+  it('gives a ChurchAdmin without a Volunteer profile every active Ministry × Open/Past Cycle, newest Cycle first', async () => {
     const seed = await seedChurch();
     signIn({
       userId: await seedMember({
@@ -585,11 +595,11 @@ describe('GET /prepare/schedules scoping', () => {
     expect(schedules[0]).toEqual({
       ministry: { id: seed.alpha.id, name: 'Alpha' },
       cycle: {
-        id: seed.sent.id,
+        id: seed.opened.id,
         name: 'October 2026',
         startDate: '2026-10-01',
         endDate: '2026-10-31',
-        state: 'sent',
+        state: 'open',
       },
       stage: 'not_serving',
       lateMarkCount: 0,
@@ -622,7 +632,7 @@ describe('GET /prepare/schedules scoping', () => {
       return response
         .json()
         .schedules.filter(
-          (row: { cycle: { id: string } }) => row.cycle.id === seed.sent.id,
+          (row: { cycle: { id: string } }) => row.cycle.id === seed.opened.id,
         )
         .map((row: { ministry: { name: string } }) => row.ministry.name);
     };
@@ -641,7 +651,7 @@ describe('GET /prepare/schedules scoping', () => {
       name: 'Foreign cycle',
       month: '2026-10',
       lastDay: '31',
-      state: 'sent',
+      state: 'open',
     });
     await seedParticipation({
       churchId: seed.churchBId,
@@ -670,7 +680,7 @@ describe('GET /prepare/schedules scoping', () => {
           name: 'Foreign cycle',
           startDate: '2026-10-01',
           endDate: '2026-10-31',
-          state: 'sent',
+          state: 'open',
         },
         stage: 'published',
         lateMarkCount: 0,
@@ -701,7 +711,7 @@ describe('GET /prepare/schedules scoping', () => {
       name: 'Foreign cycle',
       month: '2026-10',
       lastDay: '31',
-      state: 'sent',
+      state: 'open',
     });
     const leader = await seedServingMember({
       churchId: seed.churchId,
@@ -715,10 +725,10 @@ describe('GET /prepare/schedules scoping', () => {
         url: `/api/v1/prepare/cycles/${cycleId}/participation?ministryId=${ministryId}`,
       });
 
-    const own = await openSchedule(seed.sent.id, seed.alpha.id);
-    const otherMinistry = await openSchedule(seed.sent.id, seed.beta.id);
+    const own = await openSchedule(seed.opened.id, seed.alpha.id);
+    const otherMinistry = await openSchedule(seed.opened.id, seed.beta.id);
     const foreignChurchMinistry = await openSchedule(
-      seed.sent.id,
+      seed.opened.id,
       seed.ministryBId,
     );
     const foreignChurchCycle = await openSchedule(
@@ -742,7 +752,7 @@ describe('GET /prepare/schedules stage', () => {
       name: 'October 2026',
       month: '2026-10',
       lastDay: '31',
-      state: 'sent',
+      state: 'open',
     });
     const userId = await seedMember({ churchId, accessLevel: 'admin' });
     signIn({ userId, churchId });
@@ -779,7 +789,7 @@ describe('GET /prepare/schedules stage', () => {
       name: 'September 2026',
       month: '2026-09',
       lastDay: '30',
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
     const otherMinistry = await buildMinistry({
       db,
@@ -920,7 +930,7 @@ describe('GET /prepare/schedules stage', () => {
       name: 'September 2026',
       month: '2026-09',
       lastDay: '30',
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
     await seedParticipation({
       ...seed,
@@ -939,7 +949,7 @@ describe('GET /prepare/schedules stage', () => {
 });
 
 describe('GET /prepare/schedules filters, counts and pages', () => {
-  /** Sent October: Beta to prepare, Alpha published, Ministry A not serving. Past September: Alpha to prepare. */
+  /** Open October: Beta to prepare, Alpha published, Ministry A not serving. Past September: Alpha to prepare. */
   async function seedList() {
     const base = await seedSchedulingPhase3Base();
     const { churchAId: churchId } = base;
@@ -950,14 +960,14 @@ describe('GET /prepare/schedules filters, counts and pages', () => {
       name: 'October 2026',
       month: '2026-10',
       lastDay: '31',
-      state: 'sent',
+      state: 'open',
     });
     const september = await seedCycle({
       churchId,
       name: 'September 2026',
       month: '2026-09',
       lastDay: '30',
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
     await seedParticipation({
       churchId,
@@ -1075,6 +1085,26 @@ describe('GET /prepare/schedules filters, counts and pages', () => {
     expect(await labels({ search: '%' })).toEqual([]);
   });
 
+  it('ignores accents in a Ministry or Cycle name search', async () => {
+    const seed = await seedList();
+    await signInAdmin(seed.churchId);
+    await db
+      .update(ministry)
+      .set({ name: 'Sílvia' })
+      .where(eq(ministry.id, seed.alpha.id));
+    await db
+      .update(cycle)
+      .set({ name: 'Conceição 2026' })
+      .where(eq(cycle.id, seed.september.id));
+
+    for (const search of ['silvia', 'Sílvia']) {
+      expect(await labels({ search })).toEqual(['October 2026 · Sílvia']);
+    }
+    expect(await labels({ period: 'all', search: 'conceicao' })).toContain(
+      'Conceição 2026 · Sílvia',
+    );
+  });
+
   it('matches %, _ and \\ in a search literally', async () => {
     const seed = await seedList();
     for (const name of ['50% off', 'a_b', 'back\\slash']) {
@@ -1154,7 +1184,7 @@ describe('GET /prepare/schedules filters, counts and pages', () => {
     ]);
   });
 
-  /** A published Ministry in the Sent Cycle whose future Assignment has an open Swap request. */
+  /** A published Ministry in the Open Cycle whose future Assignment has an open Swap request. */
   async function seedPublishedWithSwapRequest(
     seed: Awaited<ReturnType<typeof seedList>>,
   ) {
@@ -1381,9 +1411,9 @@ describe('GET /prepare/schedules order, attention and scope', () => {
   }
 
   /**
-   * Sent October 2026 (10-01..10-31): Alpha and Beta to prepare, Gamma asking
+   * Open October 2026 (10-01..10-31): Alpha and Beta to prepare, Gamma asking
    * with an open Swap request, Delta assigning, Scheduling Ministry A not serving.
-   * Sent November 2026: Alpha published, Beta published with an
+   * Open November 2026: Alpha published, Beta published with an
    * open Swap request, Gamma not serving with an open Swap request on an
    * opted-out block, Delta and Scheduling Ministry A not serving.
    * Past September 2026: Alpha to prepare, Beta published with an open Swap request.
@@ -1400,21 +1430,21 @@ describe('GET /prepare/schedules order, attention and scope', () => {
       name: 'October 2026',
       month: '2026-10',
       lastDay: '31',
-      state: 'sent',
+      state: 'open',
     });
     const november = await seedCycle({
       churchId,
       name: 'November 2026',
       month: '2026-11',
       lastDay: '30',
-      state: 'sent',
+      state: 'open',
     });
     const september = await seedCycle({
       churchId,
       name: 'September 2026',
       month: '2026-09',
       lastDay: '30',
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
     for (const [ministryId, state] of [
       [alpha.id, 'preparing'],
@@ -1665,7 +1695,7 @@ describe('GET /prepare/schedules order, attention and scope', () => {
         name: 'November 2026',
         startDate: '2026-11-01',
         endDate: '2026-11-30',
-        state: 'sent',
+        state: 'open',
       },
       stage: 'published',
       lateMarkCount: 0,
@@ -1677,7 +1707,7 @@ describe('GET /prepare/schedules order, attention and scope', () => {
     const asking = (await getSchedule(seed.gamma.id, seed.october.id)).json();
     expect(asking).toMatchObject({
       ministry: { name: 'Gamma' },
-      cycle: { name: 'October 2026', state: 'sent' },
+      cycle: { name: 'October 2026', state: 'open' },
       stage: 'asking',
       openSwapRequestCount: 1,
       gapCount: 0,
@@ -1704,35 +1734,35 @@ describe('GET /prepare/ministries/:ministryId/cycles-summary', () => {
     });
   }
 
-  it("summarises every Sent Cycle of the Church for one Ministry, oldest first, leaving out Draft, Past and other Churches' Cycles", async () => {
+  it("summarises every Open Cycle of the Church for one Ministry, oldest first, leaving out Draft, Past and other Churches' Cycles", async () => {
     const seed = await seedSchedulingPhase3Base();
     const november = await seedCycle({
       churchId: seed.churchAId,
       name: 'November 2026',
       month: '2026-11',
       lastDay: '30',
-      state: 'sent',
+      state: 'open',
     });
     const october = await seedCycle({
       churchId: seed.churchAId,
       name: 'October 2026',
       month: '2026-10',
       lastDay: '31',
-      state: 'sent',
+      state: 'open',
     });
     const december = await seedCycle({
       churchId: seed.churchAId,
       name: 'December 2026',
       month: '2026-12',
       lastDay: '31',
-      state: 'sent',
+      state: 'open',
     });
     await seedCycle({
       churchId: seed.churchAId,
       name: 'September 2026',
       month: '2026-09',
       lastDay: '30',
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
     await seedCycle({
       churchId: seed.churchAId,
@@ -1746,7 +1776,7 @@ describe('GET /prepare/ministries/:ministryId/cycles-summary', () => {
       name: 'Other Church October',
       month: '2026-10',
       lastDay: '31',
-      state: 'sent',
+      state: 'open',
     });
     // October: one published and one asked participation, one block each.
     await seedParticipation({

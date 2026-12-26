@@ -15,7 +15,7 @@ import {
   parseInstant,
   resetClock,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -27,31 +27,32 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import type { EnqueueNotificationInput } from '@/domain/contracts/application/church-notifications';
-import type { NotificationRequestKind } from '@/domain/notification-kinds';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { EnqueueNotificationInput } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { NotificationRequestKind } from '@/modules/core/domain/notification-kinds';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
+import {
+  type SchedulingNotificationKind,
+  type SchedulingNotificationRequestSchemas,
+  schedulingNotificationRequestDataSchemas,
+} from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -59,20 +60,23 @@ import {
   buildEvent,
   buildEventTimeBlock,
 } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import {
   at,
   CHURCH_OCTOBER_1_NOON,
-  seedSentSunday,
+  seedOpenSunday,
   seedVolunteer,
   staff,
 } from '@/tests/test-support/cancellation-fixture';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -90,11 +94,11 @@ const actorRepository = { resolveActor: vi.fn() };
 const db = schedulingTestDb;
 
 /** The outbox, failing every enqueue of one kind while armed. */
-class FlakyNotifications extends ChurchNotifications {
+class FlakyNotifications extends ChurchNotifications<SchedulingNotificationRequestSchemas> {
   failKind: NotificationRequestKind | null = null;
 
-  override async enqueue<K extends NotificationRequestKind>(
-    input: EnqueueNotificationInput<K>,
+  override async enqueue<K extends SchedulingNotificationKind>(
+    input: EnqueueNotificationInput<SchedulingNotificationRequestSchemas, K>,
   ): Promise<void> {
     if (input.kind === this.failKind) throw new Error('injected outbox fault');
     return super.enqueue(input);
@@ -102,8 +106,10 @@ class FlakyNotifications extends ChurchNotifications {
 }
 
 const notifications = new FlakyNotifications({
+  schemas: schedulingNotificationRequestDataSchemas,
   churchIdentity: nullChurchIdentity,
   outboxRepository: new DrizzleOutboxRepository({ db }),
+  namedFields: notificationNamedFields,
 });
 
 let app: FastifyTypedInstance;
@@ -119,6 +125,7 @@ beforeAll(async () => {
     cycleManager: {} as never,
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
+      calendarChanges: buildDrizzleCalendarChanges({ db, notifications }),
       cycleRepository: new DrizzleCycleRepository({ db }),
       eventRepository: new DrizzlePlanningEventRepository({ db }),
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -126,24 +133,16 @@ beforeAll(async () => {
       churchRepository,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-        .assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository,
-        volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      }),
-      notifications,
     }),
     eventTemplateManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     setupProgressManager: {} as never,
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository: actorRepository as never,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),
@@ -177,7 +176,7 @@ afterEach(() => {
 
 type Persona = 'admin' | 'member' | 'leader' | 'anonymous';
 
-type Sunday = Awaited<ReturnType<typeof seedSentSunday>>;
+type Sunday = Awaited<ReturnType<typeof seedOpenSunday>>;
 
 interface SignInInput {
   sunday: Sunday;
@@ -196,20 +195,17 @@ function signIn({ sunday: { seed }, persona = 'admin' }: SignInInput) {
     user: { id: seed.adminUserId },
     session: { activeOrganizationId: null },
   } as never);
-  activeChurchResolver.resolve.mockResolvedValue({
-    status: 'resolved',
-    churchId: seed.churchAId,
-    volunteerId: null,
-    autoSelected: false,
-  });
-  actorRepository.resolveActor.mockResolvedValue({
+  // As in production, the request carries the caller the resolution read.
+  const actor = {
     userId: UserId.from(seed.adminUserId),
     activeChurchId: churchId,
     volunteerId: isLeader ? VolunteerId.from(seed.adminVolunteerId) : null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId,
-      accessLevel: persona === 'admin' ? 'admin' : 'member',
-    },
+      memberId: 'member_1',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: isLeader
       ? [
           {
@@ -220,7 +216,15 @@ function signIn({ sunday: { seed }, persona = 'admin' }: SignInInput) {
           },
         ]
       : [],
+  };
+  activeChurchResolver.resolve.mockResolvedValue({
+    status: 'resolved',
+    churchId: seed.churchAId,
+    volunteerId: null,
+    autoSelected: false,
+    actor,
   });
+  actorRepository.resolveActor.mockResolvedValue(actor);
 }
 
 interface CancelInput {
@@ -303,7 +307,7 @@ async function seedOtherAdmin({ sunday }: { sunday: Sunday }) {
 
 describe('POST /admin/cycles/:cycleId/events/:eventId/cancel/preview', () => {
   it('reports the published-told impact per participating Ministry and writes nothing', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const before = await writeSnapshot();
 
@@ -332,6 +336,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel/preview', () => {
         },
       ],
       openSwapRequestCount: 1,
+      peopleAssignedNotTold: false,
     });
     expect(await writeSnapshot()).toEqual(before);
   });
@@ -339,7 +344,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel/preview', () => {
 
 describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   it('cancels the Event in one transaction and enqueues one N9 per published Volunteer and deduped N10', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     await seedOtherAdmin({ sunday });
     const actingUserId = sunday.seed.adminUserId;
@@ -464,7 +469,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('cancels the Event without changing the status of its EventTimeBlocks', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
 
     await confirm(sunday);
@@ -474,7 +479,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('recalculates over a stale preview: a Volunteer published after it is told too', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const previewed = await preview(sunday);
     expect(previewed.json().volunteerCount).toBe(2);
@@ -508,7 +513,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('accepts the pt-BR word and still gates a zero-impact Event', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     await db.delete(assignment);
 
@@ -539,7 +544,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
     ['pt-BR', 'cancel'],
     ['en', ''],
   ] as const)('refuses the %s confirmation %j with a localized CANCEL_CONFIRMATION and writes nothing', async (locale, confirmation) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const before = await writeSnapshot();
 
@@ -559,7 +564,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('refuses a missing confirmation through shared schema validation', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
 
     const response = await confirm({ ...sunday, payload: {} });
@@ -570,7 +575,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('serializes a racing double confirm into one commit and one outbox set', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
 
     const results = await Promise.all([confirm(sunday), confirm(sunday)]);
@@ -597,7 +602,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('rolls everything back when an outbox write fails after N9 was queued', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     notifications.failKind = 'event_changed';
     const before = await writeSnapshot();
@@ -609,7 +614,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('refuses a started Event with the admin window code and writes nothing', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     setTestClock({ instant: at('09:00') });
     const before = await writeSnapshot();
@@ -635,7 +640,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
     'draft',
     'past',
   ] as const)('refuses a %s Cycle as ILLEGAL_STATE_TRANSITION', async (state) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     await db.update(cycle).set({ state }).where(eq(cycle.id, sunday.cycleId));
     const before = await writeSnapshot();
@@ -650,13 +655,13 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
   });
 
   it('answers 404 to an unknown, foreign or wrong-Cycle Event', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const otherCycle = await buildCycle({
       db,
       churchId: sunday.churchId,
       name: 'Other',
-      state: 'sent',
+      state: 'open',
       startDate: parseCalendarDay({ value: '2026-10-26' }),
       endDate: parseCalendarDay({ value: '2026-10-31' }),
     });
@@ -664,7 +669,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
       db,
       churchId: sunday.seed.churchBId,
       name: 'Foreign',
-      state: 'sent',
+      state: 'open',
       startDate: parseCalendarDay({ value: '2026-10-12' }),
       endDate: parseCalendarDay({ value: '2026-10-25' }),
     });
@@ -686,7 +691,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/cancel', () => {
     ['member', 403],
     ['leader', 403],
   ] as const)('answers %s with %i on both routes', async (persona, status) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday, persona });
     const before = await writeSnapshot();
 
@@ -722,7 +727,7 @@ function confirmBlock(input: BlockInput) {
 
 describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => {
   it('previews only the block and writes nothing', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const before = await writeSnapshot();
 
@@ -744,7 +749,7 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
   });
 
   it('cancels only that block while a sibling has started, leaving Event and sibling untouched', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     setTestClock({ instant: at('09:30') });
     const actingUserId = sunday.seed.adminUserId;
@@ -803,7 +808,7 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
   });
 
   it('refuses a started block with the admin window code and writes nothing', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     setTestClock({ instant: at('09:30') });
     const before = await writeSnapshot();
@@ -821,7 +826,7 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
   });
 
   it('answers 404 to an unknown block or a block of another Event', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const other = await buildEvent({
       db,
@@ -850,7 +855,7 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
   });
 
   it('refuses a repeated cancel with 409 and writes nothing more', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const input = { ...sunday, blockId: sunday.serviceId };
     expect((await confirmBlock(input)).statusCode).toBe(200);
@@ -863,7 +868,7 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
   });
 
   it('enqueues N9 for the block Shifts only and N10 with the block bounds and its told counts', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     await seedOtherAdmin({ sunday });
 
@@ -926,7 +931,7 @@ describe('cancelling with the hidden option', () => {
     [{ confirmation: 'cancel', hidden: false }, false],
     [{ confirmation: 'cancel', hidden: true }, true],
   ])('cancels the Event with %j, storing hidden %s on the Event only', async (payload, hidden) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
 
     const response = await confirm({ ...sunday, payload });
@@ -942,7 +947,7 @@ describe('cancelling with the hidden option', () => {
     [{ confirmation: 'cancel' }, false],
     [{ confirmation: 'cancel', hidden: true }, true],
   ])('cancels one block with %j, storing hidden %s on that block only', async (payload, hidden) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
 
     const response = await confirmBlock({
@@ -959,7 +964,7 @@ describe('cancelling with the hidden option', () => {
   });
 
   it('stores nothing hidden when the cancellation rolls back', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     notifications.failKind = 'event_changed';
     const before = await writeSnapshot();
@@ -993,7 +998,7 @@ function setHidden({ cycleId, eventId, blockId, hidden }: SetHiddenInput) {
 
 /** A seeded Sunday whose Event, or Service block, is already cancelled. */
 async function cancelledSunday(scope: 'event' | 'block') {
-  const sunday = await seedSentSunday();
+  const sunday = await seedOpenSunday();
   signIn({ sunday });
   const blockId = scope === 'block' ? sunday.serviceId : undefined;
   const cancelled = blockId
@@ -1048,7 +1053,7 @@ describe('PUT …/events/:eventId[/event-time-blocks/:eventTimeBlockId]/hidden',
     ['an active block', 'serviceId', true],
     ['an active block', 'serviceId', false],
   ] as const)('answers 409 to %s (%s, hidden %s) and writes nothing', async (_name, block, hidden) => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     signIn({ sunday });
     const before = await writeSnapshot();
 
@@ -1084,7 +1089,7 @@ describe('PUT …/events/:eventId[/event-time-blocks/:eventTimeBlockId]/hidden',
       db,
       churchId: sunday.churchId,
       name: 'Other',
-      state: 'sent',
+      state: 'open',
       startDate: parseCalendarDay({ value: '2026-10-26' }),
       endDate: parseCalendarDay({ value: '2026-10-31' }),
     });
@@ -1092,7 +1097,7 @@ describe('PUT …/events/:eventId[/event-time-blocks/:eventTimeBlockId]/hidden',
       db,
       churchId: sunday.seed.churchBId,
       name: 'Foreign',
-      state: 'sent',
+      state: 'open',
       startDate: parseCalendarDay({ value: '2026-10-12' }),
       endDate: parseCalendarDay({ value: '2026-10-25' }),
     });

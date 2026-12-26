@@ -28,8 +28,11 @@ interface DokployState {
   version: string;
   backups: Record<string, DokployBackup>;
   manualBackup: () => Response;
-  // Backup files per listed folder (`<app>/<prefix>/`), as Dokploy lists them.
+  // Backup files per listed folder (`<app>/<prefix>/`), as Dokploy lists them:
+  // one a day, the newest taken an hour ago.
   poolFiles: Record<string, number>;
+  // Further files per folder, each named here, as a bucket might also hold.
+  extraFiles: Record<string, string[]>;
 }
 
 interface RecordedRequest {
@@ -76,12 +79,25 @@ function scheduledBackup(
   };
 }
 
+const HOUR_MS = 60 * 60 * 1000;
+const DAY_MS = 24 * HOUR_MS;
+
+/** Dokploy's name for a backup taken this many days ago (an hour more). */
+function backupNamed(daysAgo: number): string {
+  const takenAt = new Date(Date.now() - daysAgo * DAY_MS - HOUR_MS);
+  return `${takenAt.toISOString().replace(/[:.]/g, '-')}.sql.gz`;
+}
+
 // Dokploy's rclone lsjson rows for a folder: its backups plus a subfolder.
 function poolListing(search: string) {
   const count = state.poolFiles[search] ?? 0;
-  const files = Array.from({ length: count }, (_, index) => ({
-    Path: `${search}2026-11-0${index + 1}T03-00-00-000Z.sql.gz`,
-    Name: `2026-11-0${index + 1}T03-00-00-000Z.sql.gz`,
+  const names = [
+    ...Array.from({ length: count }, (_, index) => backupNamed(index)),
+    ...(state.extraFiles[search] ?? []),
+  ];
+  const files = names.map((name) => ({
+    Path: `${search}${name}`,
+    Name: name,
     Size: 4096,
     IsDir: false,
   }));
@@ -102,6 +118,7 @@ beforeEach(() => {
       'church-postgres/production/pre-deployment/': 5,
       'church-postgres/production/scheduled/': 5,
     },
+    extraFiles: {},
   };
   server = Bun.serve({
     port: 0,
@@ -292,6 +309,23 @@ describe('backup create', () => {
     expect(triggeredBackups()).toEqual([]);
   });
 
+  it('backs up the modules target in its own pool', async () => {
+    state.backups['recovery-id'] = recoveryBackup({
+      database: 'church_modules',
+      prefix: 'modules/pre-deployment',
+    });
+    state.poolFiles['church-postgres/modules/pre-deployment/'] = 5;
+
+    const result = await runBackup([
+      'create',
+      '--environment=modules',
+      '--database=church_modules',
+    ]);
+
+    expect(result.exitCode).toBe(0);
+    expect(triggeredBackups()).toHaveLength(1);
+  });
+
   it('creates a backup in a pool that does not yet hold five', async () => {
     state.poolFiles = {};
 
@@ -372,19 +406,97 @@ describe('backup check', () => {
     expect(result.exitCode).toBe(1);
   });
 
-  it.each([
-    ['pre-deployment', 'church-postgres/production/pre-deployment/'],
-    ['scheduled', 'church-postgres/production/scheduled/'],
-  ])('refuses a %s pool holding fewer than five backups', async (pool, folder) => {
-    state.poolFiles[folder] = 4;
+  it('refuses a scheduled pool holding fewer than five backups', async () => {
+    state.poolFiles['church-postgres/production/scheduled/'] = 4;
 
     const result = await runBackup(CHECK_PRODUCTION, {
       CHURCH_SCHEDULED_BACKUP_ID: 'scheduled-id',
     });
 
     expect(result.exitCode).toBe(1);
-    expect(result.output).toContain(`${pool} pool holds 4 backup(s)`);
+    expect(result.output).toContain('scheduled pool holds 4 backup(s)');
     expect(triggeredBackups()).toEqual([]);
+  });
+
+  it('keeps the daily pool as it was: five, of any age', async () => {
+    state.poolFiles['church-postgres/production/scheduled/'] = 0;
+    state.extraFiles['church-postgres/production/scheduled/'] = [
+      40, 41, 42, 43, 44,
+    ].map(backupNamed);
+
+    const result = await runBackup(CHECK_PRODUCTION, {
+      CHURCH_SCHEDULED_BACKUP_ID: 'scheduled-id',
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain('scheduled pool holds 5 backups');
+  });
+
+  // W7 (spec #1545): a deleted account must not outlive its 30 days in a pre-deployment backup.
+  it.each([
+    'production',
+    'staging',
+    'development',
+    'modules',
+  ])('refuses a %s pre-deployment pool holding a backup older than 30 days', async (environment) => {
+    const database = `church_${environment}`;
+    const folder = `church-postgres/${environment}/pre-deployment/`;
+    state.backups['recovery-id'] = recoveryBackup({
+      database,
+      prefix: `${environment}/pre-deployment`,
+    });
+    state.poolFiles[folder] = 4;
+    state.extraFiles[folder] = [backupNamed(32)];
+
+    const result = await runBackup(
+      ['check', `--environment=${environment}`, `--database=${database}`],
+      environment === 'production'
+        ? { CHURCH_SCHEDULED_BACKUP_ID: 'scheduled-id' }
+        : {},
+    );
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain(
+      'pre-deployment pool holds 1 backup(s) older than 30 days',
+    );
+  });
+
+  it("accepts a pre-deployment backup the bucket's daily rule has yet to expire", async () => {
+    state.extraFiles['church-postgres/production/pre-deployment/'] = [
+      backupNamed(30),
+    ];
+
+    const result = await runBackup(CHECK_PRODUCTION, {
+      CHURCH_SCHEDULED_BACKUP_ID: 'scheduled-id',
+    });
+
+    expect(result.exitCode).toBe(0);
+  });
+
+  it('accepts a pre-deployment pool holding fewer than five, and says when it holds none', async () => {
+    state.poolFiles['church-postgres/production/pre-deployment/'] = 0;
+
+    const result = await runBackup(CHECK_PRODUCTION, {
+      CHURCH_SCHEDULED_BACKUP_ID: 'scheduled-id',
+    });
+
+    expect(result.exitCode).toBe(0);
+    expect(result.output).toContain(
+      'pre-deployment pool holds no backup: none was taken in the last 30 days',
+    );
+  });
+
+  it('refuses a pre-deployment backup whose name does not tell its age', async () => {
+    state.extraFiles['church-postgres/production/pre-deployment/'] = [
+      'manual-copy.sql.gz',
+    ];
+
+    const result = await runBackup(CHECK_PRODUCTION, {
+      CHURCH_SCHEDULED_BACKUP_ID: 'scheduled-id',
+    });
+
+    expect(result.exitCode).toBe(1);
+    expect(result.output).toContain('manual-copy.sql.gz');
   });
 
   it('refuses a backup whose PostgreSQL service it cannot identify', async () => {

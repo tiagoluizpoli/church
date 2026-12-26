@@ -163,8 +163,10 @@ export function ResponsiveFormSurface({
           ) : wideForm ? (
             <ScrollArea
               observeContent
-              className="min-h-0 flex-1 border-y"
-              viewportClassName="relative px-6 py-4"
+              // Under a max-height-only dialog the viewport's `h-full` never resolves, so it
+              // grows past this box over the footer; a nested flex column bounds it instead.
+              className="flex min-h-0 flex-1 flex-col border-y"
+              viewportClassName="relative min-h-0 flex-1 px-6 py-4"
             >
               {children}
             </ScrollArea>
@@ -210,9 +212,10 @@ export function ResponsiveFormSurface({
               : 'text-left'
           }
         >
+          {/* Clear of the ×; both sides, so a centred title stays centred. */}
           <DrawerTitle
             className={
-              reviewSummary ? 'pr-12 font-semibold text-base' : undefined
+              reviewSummary ? 'pr-12 font-semibold text-base' : 'px-12'
             }
           >
             {title}

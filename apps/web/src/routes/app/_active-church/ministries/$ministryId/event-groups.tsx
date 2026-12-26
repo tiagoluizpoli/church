@@ -1,6 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
-import { EventGroupsEditor } from '@/features/ministries/components/event-groups-editor';
+import { EventGroupsEditor } from '@/features/scheduling/components/event-groups-editor';
+import { ModuleGate } from '@/shared/components/module-gate';
 
 /** `cycleId`: the Schedule whose export dialog led here, to link back to. */
 const eventGroupsSearchSchema = z.object({
@@ -17,5 +18,9 @@ export const Route = createFileRoute(
 function MinistryEventGroupsRoute() {
   const { ministryId } = Route.useParams();
   const { cycleId } = Route.useSearch();
-  return <EventGroupsEditor ministryId={ministryId} cycleId={cycleId} />;
+  return (
+    <ModuleGate module="scheduling" placement="section">
+      <EventGroupsEditor ministryId={ministryId} cycleId={cycleId} />
+    </ModuleGate>
+  );
 }

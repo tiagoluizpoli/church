@@ -88,6 +88,8 @@ function DialogContent({
         data-slot="dialog-content"
         className={cn(
           'radius-floating data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto bg-popover p-4 text-popover-foreground text-xs/relaxed outline-none ring-1 ring-foreground/10 duration-100 data-closed:animate-out data-open:animate-in sm:max-w-sm has-data-[slot=dialog-body]:flex has-data-[slot=dialog-body]:flex-col',
+          // Keeps a title clear of the 44px close button on a phone.
+          showCloseButton && 'max-md:*:data-[slot=dialog-header]:pr-10',
           className,
         )}
         onKeyDown={(event) => {
@@ -104,7 +106,7 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-2 right-2"
+                className="absolute top-2 right-2 max-md:size-11"
                 size="icon"
               />
             }
@@ -156,17 +158,17 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        'flex shrink-0 flex-col-reverse gap-2 sm:flex-row sm:justify-end',
+        'flex shrink-0 flex-col gap-2 sm:flex-row sm:justify-end',
         className,
       )}
       {...props}
     >
-      {children}
       {showCloseButton && (
         <DialogPrimitive.Close render={<Button variant="outline" />}>
           {m.shell_close()}
         </DialogPrimitive.Close>
       )}
+      {children}
     </div>
   );
 }

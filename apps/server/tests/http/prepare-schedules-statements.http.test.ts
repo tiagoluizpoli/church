@@ -1,6 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { scheduleLastTold } from '@church/db';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import {
   afterAll,
   beforeAll,
@@ -10,19 +10,18 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import type { AssignmentStatus } from '@/domain/entities/assignment';
-import type { ParticipationState } from '@/domain/entities/ministry-participation';
-import type { ScheduleAssignmentSnapshot } from '@/domain/schedule-last-told';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import type { AssignmentStatus } from '@/modules/scheduling/domain/entities/assignment';
+import type { ParticipationState } from '@/modules/scheduling/domain/entities/ministry-participation';
+import type { ScheduleAssignmentSnapshot } from '@/modules/scheduling/domain/schedule-last-told';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import {
   buildAssignment,
@@ -30,13 +29,8 @@ import {
   buildEventTimeBlock,
   buildMinistryParticipation,
 } from '@/seeds/builders/scheduling';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   resetSchedulingPhase3Db,
@@ -46,6 +40,13 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
@@ -82,13 +83,16 @@ beforeAll(async () => {
     }),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
-        ministryRepository: new DrizzleMinistryRepository({ db }),
+        ministryRepository: new DrizzleMinistryRepository({
+          db,
+          reviewAnswers: [],
+        }),
       }),
     }),
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {
@@ -287,13 +291,13 @@ async function seedPublishedSchedule({
   return { ministry, block, participation, place };
 }
 
-async function seedSentCycle(churchId: string) {
+async function seedOpenCycle(churchId: string) {
   return createSchedulingPhase3Cycle({
     churchId,
     name: 'October 2099',
     startDate: new Date('2099-10-01T00:00:00.000Z'),
     endDate: new Date('2099-10-31T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
 }
 
@@ -313,7 +317,7 @@ describe('Schedules list, single Schedule and insights statement budgets', () =>
   it('costs the same for one published Schedule and for six sharing its Cycle', async () => {
     const { churchAId: churchId } = await seedSchedulingPhase3Base();
     signInAdmin(churchId);
-    const cycle = await seedSentCycle(churchId);
+    const cycle = await seedOpenCycle(churchId);
     const first = await seedPublishedSchedule({
       churchId,
       cycleId: cycle.id,
@@ -352,7 +356,7 @@ describe('Schedules list, single Schedule and insights statement budgets', () =>
   it('costs the same for a small and a large Assignment history', async () => {
     const { churchAId: churchId } = await seedSchedulingPhase3Base();
     signInAdmin(churchId);
-    const cycle = await seedSentCycle(churchId);
+    const cycle = await seedOpenCycle(churchId);
     const schedule = await seedPublishedSchedule({
       churchId,
       cycleId: cycle.id,
@@ -397,7 +401,7 @@ describe('Schedules list, single Schedule and insights statement budgets', () =>
     const { churchAId: churchId, ministryAId } =
       await seedSchedulingPhase3Base();
     signInAdmin(churchId);
-    const cycle = await seedSentCycle(churchId);
+    const cycle = await seedOpenCycle(churchId);
     const seedAssigningEvent = async (title: string) => {
       const { block, participation } = await seedScheduleEvent({
         churchId,
@@ -485,7 +489,7 @@ describe('affectedVolunteerCount on the Schedules list and the single Schedule',
    */
   async function seedChanges() {
     const { churchAId: churchId } = await seedSchedulingPhase3Base();
-    const cycle = await seedSentCycle(churchId);
+    const cycle = await seedOpenCycle(churchId);
     const day = '2099-10-04';
     const alpha = await buildMinistry({ db, churchId, name: 'Alpha' });
     const live = await seedScheduleEvent({

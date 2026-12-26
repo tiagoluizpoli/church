@@ -1,16 +1,14 @@
-import { NotFoundError } from '@church/core';
-import { fromDate, parseInstant, toDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { fromDate, parseInstant, toDate } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-  ShiftId,
-} from '@/domain/branded-ids';
-import { Shift } from '@/domain/entities/shift';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { Shift } from '@/modules/scheduling/domain/entities/shift';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
 import {
   buildMinistry,
   buildRole,

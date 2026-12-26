@@ -12,7 +12,7 @@ import {
   swapRequest,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -23,10 +23,9 @@ import {
   it,
   vi,
 } from 'vitest';
-import { proposalReviewTokenFor } from '@/domain/services/scheduling/assignment-proposal';
-import type { ReviewedAddition } from '@/domain/services/scheduling/assignment-proposal.types';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { proposalReviewTokenFor } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal';
+import type { ReviewedAddition } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal.types';
 import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
@@ -34,14 +33,7 @@ import {
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
 import { buildMinistryMembership } from '@/seeds/builders/volunteer';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -52,6 +44,14 @@ import {
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 /**
@@ -70,10 +70,10 @@ const mockGetSession = vi.mocked(
 
 const activeChurchResolver = { resolve: vi.fn() };
 const authorityGuard = {
-  decideManageAnyMinistry: vi.fn(),
-  decideManageMinistry: vi.fn(),
-  decideManageParticipation: vi.fn(),
-  decideManageShift: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
+  decideMinistryPermission: vi.fn(),
+  decideParticipationPermission: vi.fn(),
+  decideShiftPermission: vi.fn(),
 };
 
 const BEFORE_START = '2026-09-07T08:55:00.000Z';
@@ -128,6 +128,7 @@ beforeAll(async () => {
     assignmentManager: managers.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
     config: appConfig,
   });
   await app.register(
@@ -167,7 +168,6 @@ async function seedSchedule() {
     status: 'resolved',
     churchId: seed.churchAId,
     volunteerId: seed.adminVolunteerId,
-    hasVolunteerMembership: true,
     autoSelected: false,
   });
   for (const decide of Object.values(authorityGuard))
@@ -186,7 +186,7 @@ async function seedSchedule() {
     name: 'September 2026',
     startDate: new Date('2026-09-01T00:00:00.000Z'),
     endDate: new Date('2026-10-01T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const target = await createSchedulingPhase3EventGraph({
     churchId,

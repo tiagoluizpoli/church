@@ -50,13 +50,13 @@ export function loadPlanningAdminJourney({
 
 export const CYCLE_ACCESS_JOURNEY_SCHEMA = ASSIGN_JOURNEY_BASE_SCHEMA.extend({
   ...PLANNING_ADMIN_FIELDS,
-  /** A sent cycle, read-only for every journey. */
+  /** An open cycle, read-only for every journey. */
   cycle: ASSIGN_CYCLE_SCHEMA,
 });
 
 export type CycleAccessJourney = z.infer<typeof CYCLE_ACCESS_JOURNEY_SCHEMA>;
 
-/** Loads the planning-admin Church plus its own sent Cycle. */
+/** Loads the planning-admin Church plus its own open Cycle. */
 export function loadCycleAccessJourney({
   testInfo,
 }: LoadAssignJourneyInput): CycleAccessJourney {

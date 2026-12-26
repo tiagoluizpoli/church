@@ -1,5 +1,4 @@
-import { m } from '@church/i18n/messages';
-import { screen, waitFor } from '@testing-library/react';
+import { waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { callerCapabilitiesApiMock } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
@@ -44,24 +43,12 @@ describe('dashboard route', () => {
     );
   });
 
-  it('redirects to Home, carrying the supported search context', async () => {
+  it('redirects to Home', async () => {
     const { router } = renderRoute({
-      initialPath:
-        '/app/dashboard?removedFrom=Old+Church&accessDenied=true&joinedChurch=St.+Peter&invitedMinistry=Youth',
+      initialPath: '/app/dashboard',
       churchTimezone: 'UTC',
     });
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/app'));
-    expect(router.state.location.search).toEqual({
-      removedFrom: 'Old Church',
-      accessDenied: true,
-      joinedChurch: 'St. Peter',
-      invitedMinistry: 'Youth',
-    });
-    expect(
-      await screen.findByText(
-        m.no_access_removed_from({ churchName: 'Old Church' }),
-      ),
-    ).toBeVisible();
   });
 });

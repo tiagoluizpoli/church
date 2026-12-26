@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { appendFileSync, existsSync, readFileSync } from 'node:fs';
+import { freemem } from 'node:os';
 import { join, relative } from 'node:path';
 import {
   classifyChanges,
@@ -91,6 +92,8 @@ interface ParseArgumentsResult {
   dailyGate: boolean;
   dryRun: boolean;
   e2eSpecPaths: string[];
+  /** One slice of the gate, for CI's parallel Develop Gate jobs. */
+  lane?: GateLane;
   onlyE2e: boolean;
   seedImpactAcknowledgements: string[];
   skipE2e: boolean;
@@ -110,10 +113,31 @@ interface BuildTurboStepInput {
   workspaceNames: string[];
 }
 
+/**
+ * The Develop Gate runs one slice of the same plan per CI job, in parallel:
+ * `checks` (setup, lint, guards, typecheck, bundle budget, and the tooling
+ * tests), `unit` (unit tests) and `integration` (integration tests). The
+ * three together run every non-browser step a whole run does.
+ * `push` is the pre-push hook's slice for a ticket branch: lint and typecheck.
+ */
+export type GateLane = 'checks' | 'integration' | 'push' | 'unit';
+
+const GATE_LANES: readonly GateLane[] = [
+  'checks',
+  'integration',
+  'push',
+  'unit',
+];
+
+function isGateLane(value: string | undefined): value is GateLane {
+  return GATE_LANES.includes(value as GateLane);
+}
+
 /** `no-docker` drops integration and E2E, the steps that need Docker. */
 export type ValidationTier = 'affected' | 'no-docker';
 
 export interface RunValidationInput {
+  lane?: GateLane;
   onlyE2e: boolean;
   plan: ValidationPlan;
   skipE2e: boolean;
@@ -148,7 +172,7 @@ const UNIT_CONCURRENCY = '2';
 const INTEGRATION_CONCURRENCY = '3';
 
 /** Where the import graph can trace a changed file to the tests that use it. */
-const TRACEABLE_PATH = /^(?:apps|packages)\/[^/]+\/(?:src|tests|seeds)\//;
+const TRACEABLE_PATH = /^(?:apps|packages|libs)\/[^/]+\/(?:src|tests|seeds)\//;
 const UNTRACEABLE_PATH = /\/tests\/setup\/|\/fixtures\//;
 
 /** Workspace paths whose package.json has a `test:unit:related` script. */
@@ -240,22 +264,34 @@ export interface IsWholeLocalRunInput {
   ci?: string;
 }
 
-/** Only a whole local run of its tier may reuse or record a gate pass; a narrowed or CI run stands for nothing. */
+/** Only a whole local run of its tier (or one that skips only E2E) may reuse or record a gate pass; a narrowed or CI run stands for nothing. */
 export function isWholeLocalRun({
   argumentsResult,
   ci,
 }: IsWholeLocalRunInput): boolean {
-  const { baseRef, dailyGate, dryRun, e2eSpecPaths, onlyE2e, skipE2e } =
+  const { baseRef, dailyGate, dryRun, e2eSpecPaths, lane, onlyE2e } =
     argumentsResult;
   return (
     !ci &&
+    !lane &&
     !dryRun &&
     !onlyE2e &&
-    !skipE2e &&
     !dailyGate &&
     !baseRef &&
     e2eSpecPaths.length === 0
   );
+}
+
+/**
+ * The tier a passed run records: a pass counts for a tier only when it ran
+ * every step that tier runs, on the same tree. `affected --skip-e2e` runs all
+ * of `no-docker`'s steps but no browser journeys, so it records `no-docker`.
+ */
+export function recordedTier({
+  skipE2e,
+  tier,
+}: Pick<ParseArgumentsResult, 'skipE2e' | 'tier'>): ValidationTier {
+  return skipE2e ? 'no-docker' : tier;
 }
 
 export function parseArguments({
@@ -266,6 +302,7 @@ export function parseArguments({
   let dryRun = false;
   let dailyGate = false;
   let baseRef: string | undefined;
+  let lane: GateLane | undefined;
   let skipE2e = false;
   let onlyE2e = false;
   let tier: ValidationTier = 'affected';
@@ -305,6 +342,16 @@ export function parseArguments({
       continue;
     }
 
+    if (arg === '--lane') {
+      const laneValue = args[index + 1];
+      if (!isGateLane(laneValue)) {
+        throw new Error(`--lane requires one of: ${GATE_LANES.join(', ')}.`);
+      }
+      lane = laneValue;
+      index += 1;
+      continue;
+    }
+
     if (arg === '--no-seed-impact') {
       const reason = args[index + 1];
       if (!reason) throw new Error('--no-seed-impact requires a reason.');
@@ -324,12 +371,16 @@ export function parseArguments({
   if (skipE2e && onlyE2e) {
     throw new Error('--skip-e2e and --only-e2e are mutually exclusive.');
   }
+  if (lane && onlyE2e) {
+    throw new Error('--lane and --only-e2e are mutually exclusive.');
+  }
 
   return {
     baseRef,
     dailyGate,
     dryRun,
     e2eSpecPaths,
+    lane,
     onlyE2e,
     seedImpactAcknowledgements,
     skipE2e,
@@ -473,6 +524,26 @@ export function buildValidationSteps({
       command: 'bun',
       label: 'migration-rollback',
     });
+    checkLane.push({
+      args: ['run', 'validate:no-migration'],
+      command: 'bun',
+      label: 'no-migration',
+    });
+    checkLane.push({
+      args: ['run', 'validate:boundaries'],
+      command: 'bun',
+      label: 'boundaries',
+    });
+    checkLane.push({
+      args: ['run', 'validate:access-reads'],
+      command: 'bun',
+      label: 'access-reads',
+    });
+    checkLane.push({
+      args: ['run', 'validate:module-writes'],
+      command: 'bun',
+      label: 'module-writes',
+    });
 
     if (plan.workspaceNames.length > 0) {
       const filters = plan.workspaceNames.flatMap((workspaceName) => [
@@ -526,6 +597,10 @@ export function buildValidationSteps({
       'list-order',
       'english-identifiers',
       'migration-rollback',
+      'no-migration',
+      'boundaries',
+      'access-reads',
+      'module-writes',
       'typecheck',
       'bundle-budget',
       ...ALL_TEST_LAYERS,
@@ -570,6 +645,90 @@ export function buildValidationSteps({
   };
 }
 
+/**
+ * The checks lane runs the tooling tests whatever the plan selected, as the
+ * Develop Gate always has, so the unit lane drops the plan's own copy and
+ * they run once.
+ */
+export const TOOLING_TEST_STEP: LaneStep = {
+  args: ['run', 'test:validation'],
+  command: 'bun',
+  label: 'test:tooling',
+};
+
+const PUSH_LANE_LABELS = ['lint', 'typecheck', 'typecheck:tooling'];
+
+/**
+ * What a homelab push that typechecks web and server needs available
+ * (December 2026); with less, the typecheck was stopped to protect its services.
+ * shortcut: one limit for every package, split it when small ones are skipped too often.
+ */
+const TYPECHECK_AVAILABLE_MB = 7700;
+const BYTES_PER_MB = 1024 ** 2;
+
+export interface GateLaneStages {
+  /** The labels this lane reports in its summary, skipped or not. */
+  checkedLabels: string[];
+  lanes: LaneStep[][];
+}
+
+interface SelectGateLaneInput {
+  /** Memory available now; the push lane skips the workspace typecheck when it is short. */
+  availableMb?: number;
+  lane: GateLane;
+  steps: ValidationSteps;
+}
+
+/**
+ * One CI job's (or a ticket push's) slice of a whole run's steps. Browser
+ * journeys are never in a lane: the Develop Gate runs them in its browser job.
+ */
+export function selectGateLane({
+  availableMb = Number.POSITIVE_INFINITY,
+  lane,
+  steps,
+}: SelectGateLaneInput): GateLaneStages {
+  if (lane === 'checks') {
+    const testLabels = new Set<string>([
+      ...ALL_TEST_LAYERS,
+      TOOLING_TEST_STEP.label,
+    ]);
+    return {
+      checkedLabels: [
+        ...steps.checkedLabels.filter((label) => !testLabels.has(label)),
+        TOOLING_TEST_STEP.label,
+      ],
+      // Two lanes, so a failed check still lets the tooling tests report.
+      lanes: [steps.checkLane, [TOOLING_TEST_STEP]],
+    };
+  }
+  if (lane === 'push') {
+    const typecheckFits = availableMb >= TYPECHECK_AVAILABLE_MB;
+    return {
+      checkedLabels: PUSH_LANE_LABELS,
+      lanes: [
+        steps.checkLane.filter(
+          ({ label }) =>
+            PUSH_LANE_LABELS.includes(label) &&
+            (typecheckFits || label !== 'typecheck'),
+        ),
+      ],
+    };
+  }
+  if (lane === 'unit') {
+    return {
+      checkedLabels: ['test:unit'],
+      lanes: [
+        steps.unitLane.filter(({ label }) => label !== TOOLING_TEST_STEP.label),
+      ],
+    };
+  }
+  return {
+    checkedLabels: ['test:integration'],
+    lanes: [steps.integrationLane],
+  };
+}
+
 interface RunValidationStepsInput {
   cwd?: string;
   output?: OutputSink;
@@ -591,6 +750,7 @@ export function runValidationSteps({
 }
 
 async function runValidation({
+  lane,
   onlyE2e,
   plan,
   skipE2e,
@@ -608,17 +768,35 @@ async function runValidation({
     tier,
     wholeUnitSuites,
   });
-  const { checkedLabels, e2eLabel } = steps;
+  const { e2eLabel } = steps;
+  // Bun reads Linux's MemAvailable here, so reclaimable cache counts as free.
+  const availableMb = freemem() / BYTES_PER_MB;
+  const laneStages = lane
+    ? selectGateLane({ availableMb, lane, steps })
+    : undefined;
+  if (lane === 'push' && availableMb < TYPECHECK_AVAILABLE_MB) {
+    console.warn(
+      `Skipping the workspace typecheck: ${Math.floor(availableMb)} MB available, it needs ${TYPECHECK_AVAILABLE_MB}. The PR's Develop Gate runs it.`,
+    );
+  }
+  const checkedLabels = laneStages?.checkedLabels ?? steps.checkedLabels;
 
   // The i18n compile runs before every check: lint, typecheck and tests read
   // the compiled messages, and a stale compile fails them falsely.
-  const results = await runValidationSteps({
-    output,
-    steps: {
-      ...steps,
-      checkLane: [...VALIDATE_SETUP_STEPS, ...steps.checkLane],
-    },
-  });
+  const results = laneStages
+    ? await runStages({
+        finalSteps: [],
+        firstSteps: VALIDATE_SETUP_STEPS,
+        lanes: laneStages.lanes,
+        output,
+      })
+    : await runValidationSteps({
+        output,
+        steps: {
+          ...steps,
+          checkLane: [...VALIDATE_SETUP_STEPS, ...steps.checkLane],
+        },
+      });
 
   const setupLabels = VALIDATE_SETUP_STEPS.map(({ label }) => label);
   for (const label of [...setupLabels, ...checkedLabels]) {
@@ -627,7 +805,9 @@ async function runValidation({
     else pushLayerTiming({ label, results: layerResults, timings });
   }
 
+  // A lane never runs browser journeys, so it reports no row for them.
   const e2eResults = results.filter((result) => result.label === 'test:e2e');
+  if (laneStages) return { failed: hasFailure({ results }), timings };
   if (e2eResults.length === 0) {
     pushSkipped({ label: 'test:e2e', timings });
   } else {
@@ -648,13 +828,18 @@ export function buildTestLayerSteps({
   const targetedWorkspaceNames = new Set(
     targetsForLayer.map((testTarget) => testTarget.workspaceName),
   );
-  const remainingWorkspaceNames = workspaceNames.filter(
-    (workspaceName) => !targetedWorkspaceNames.has(workspaceName),
+  const integration = testLayer === 'test:integration';
+  const libNames = new Set(
+    integration
+      ? workspaceNames.filter((workspaceName) => isLibWorkspace(workspaceName))
+      : [],
   );
-  const concurrency =
-    testLayer === 'test:integration'
-      ? INTEGRATION_CONCURRENCY
-      : UNIT_CONCURRENCY;
+  const remainingWorkspaceNames = workspaceNames.filter(
+    (workspaceName) =>
+      !targetedWorkspaceNames.has(workspaceName) &&
+      !libNames.has(workspaceName),
+  );
+  const concurrency = integration ? INTEGRATION_CONCURRENCY : UNIT_CONCURRENCY;
   const steps: LaneStep[] = [];
 
   if (remainingWorkspaceNames.length > 0) {
@@ -668,21 +853,71 @@ export function buildTestLayerSteps({
     );
   }
 
-  for (const workspaceName of targetedWorkspaceNames) {
+  for (const workspaceName of new Set([
+    ...targetedWorkspaceNames,
+    ...libNames,
+  ])) {
     const testPaths = targetsForLayer
       .filter((testTarget) => testTarget.workspaceName === workspaceName)
       .map((testTarget) => testTarget.testPath);
+    const step = buildTurboStep({
+      args: testPaths,
+      concurrency,
+      task: testLayer,
+      workspaceNames: [workspaceName],
+    });
     steps.push(
-      buildTurboStep({
-        args: testPaths,
-        concurrency,
-        task: testLayer,
-        workspaceNames: [workspaceName],
-      }),
+      libNames.has(workspaceName)
+        ? wrapLibIntegrationStep({ step, workspaceName })
+        : step,
     );
   }
 
   return steps;
+}
+
+interface WrapLibIntegrationStepInput {
+  step: LaneStep;
+  workspaceName: string;
+}
+
+function isLibWorkspace(workspaceName: string): boolean {
+  return WORKSPACES.some(
+    ({ name, path }) => name === workspaceName && path.startsWith('libs/'),
+  );
+}
+
+/**
+ * A libs/ package's `test:integration` is plain Vitest (ADR-0028), so the root
+ * adds what the apps' scripts add themselves: the integration purpose, the
+ * managed runner's outage check and failure bundle, and the root env values.
+ * The root `test:integration` script wraps the libs/ run the same way.
+ */
+function wrapLibIntegrationStep({
+  step,
+  workspaceName,
+}: WrapLibIntegrationStepInput): LaneStep {
+  return {
+    args: [
+      'CHURCH_EXEC_PURPOSE=integration',
+      'bun',
+      'tooling/diagnostics/run-managed.ts',
+      'test:integration',
+      '--step',
+      workspaceName,
+      '--',
+      'bunx',
+      'varlock',
+      'run',
+      '--path',
+      '.',
+      '--',
+      step.command,
+      ...step.args,
+    ],
+    command: 'env',
+    label: step.label,
+  };
 }
 
 interface UnitSelection {
@@ -747,15 +982,17 @@ function buildRelatedUnitSteps({ plan }: { plan: ValidationPlan }): LaneStep[] {
       wholeSuiteWorkspaceNames.push(workspaceName);
       continue;
     }
+    // The related-tests fallback wraps the workspace's plain script from the
+    // root, so a libs/ package keeps no repo-specific script (ADR-0028).
     relatedSteps.push({
-      ...buildTurboStep({
-        args: changedPaths.map((changedPath) =>
+      args: [
+        'tooling/validation/vitest-related.ts',
+        workspaceName,
+        ...changedPaths.map((changedPath) =>
           relative(workspacePath, changedPath),
         ),
-        concurrency: UNIT_CONCURRENCY,
-        task: 'test:unit:related',
-        workspaceNames: [workspaceName],
-      }),
+      ],
+      command: 'bun',
       label: 'test:unit',
     });
   }
@@ -783,7 +1020,7 @@ function buildTurboStep({
     workspaceName,
   ]);
   // --only: turbo.json's `dependsOn: ["^task"]` would otherwise fan this task
-  // out into every upstream dependency (@church/core, @church/db, ...) even
+  // out into every upstream dependency (@lunalabs/building-blocks, @church/db, ...) even
   // when workspaceNames + testTargets already account for the full affected
   // closure (classifyChanges walks DEPENDENTS itself). Without --only, that
   // fan-out runs the task in packages that don't have `args`' file paths and
@@ -1139,6 +1376,7 @@ async function runCli({ argumentsResult, ending }: RunCliInput) {
     let timings: CheckTiming[];
     try {
       ({ failed, timings } = await runValidation({
+        lane: argumentsResult.lane,
         output,
         onlyE2e: argumentsResult.onlyE2e,
         plan,
@@ -1164,18 +1402,20 @@ async function runCli({ argumentsResult, ending }: RunCliInput) {
       const summary = formatGateSummary(ending);
       appendFileSync(
         process.env.GITHUB_STEP_SUMMARY,
-        `\n### Gate summary\n\n${summary}\n\n### Selection reasons\n\n\`\`\`\n${explanation}\n\`\`\`\n`,
+        `\n### Gate summary${argumentsResult.lane ? ` (${argumentsResult.lane} lane)` : ''}\n\n${summary}\n\n### Selection reasons\n\n\`\`\`\n${explanation}\n\`\`\`\n`,
       );
     }
+    const passTier = recordedTier(argumentsResult);
     if (failed) process.exitCode = 1;
     // A pass is keyed by tree, which a reworded trailer keeps: never record
     // one whose journeys a trailer skipped.
     else if (
       tree &&
       mergeBase &&
-      (tier === 'no-docker' || plan.journeyImpactAcknowledgements.length === 0)
+      (passTier === 'no-docker' ||
+        plan.journeyImpactAcknowledgements.length === 0)
     ) {
-      recordPass({ base: mergeBase, tier, tree });
+      recordPass({ base: mergeBase, tier: passTier, tree });
     }
   }
 }

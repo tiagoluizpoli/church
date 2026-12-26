@@ -8,11 +8,13 @@ import {
 } from '@church/db';
 import { sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { DbMinistryManager } from '@/application/db-ministry-manager';
-import { ChurchId, MinistryId, VolunteerId } from '@/domain/branded-ids';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DbUsualSetupManager } from '@/modules/scheduling/application/db-usual-setup-manager';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { buildChurch } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
@@ -20,6 +22,9 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
+import { leaderAccess } from '@/tests/test-support/list-access';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 
 const CHURCH = ChurchId.from('11111111-1111-1111-1111-111111111111');
 const LEADER_VOL = VolunteerId.from('aaaa0001-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
@@ -117,30 +122,34 @@ afterAll(async () => {
   await truncate();
 });
 
-describe('DbMinistryManager.listByLeader (T032)', () => {
-  const ministryRepo = new DrizzleMinistryRepository({ db: db });
-  const volunteerRepo = new DrizzleVolunteerRepository({ db: db });
+describe('DbMinistryManager.listVisible (T032)', () => {
   const manager = new DbMinistryManager({
-    ministryRepo,
-    volunteerRepo,
+    ministryRepo: new DrizzleMinistryRepository({ db: db, reviewAnswers: [] }),
     invitationRepo: {} as never,
+    churchAccessRepository: {} as never,
     unitOfWork: new DrizzleUnitOfWork({ db }),
     sectorRepo: {} as never,
     roleRepo: {} as never,
+    servedModules: buildDrizzleServedModules({ db }),
   });
 
-  it('returns ministries where volunteer is leader', async () => {
-    const result = await manager.listByLeader({
-      leaderId: LEADER_VOL,
+  const ledBy = (ministryIds: MinistryId[]) => ({
+    access: leaderAccess({ churchId: CHURCH, ministryIds }),
+    permission: 'core:ministries.view',
+  });
+
+  it('returns only the Ministries the caller leads', async () => {
+    const result = await manager.listVisible({
+      visibleTo: ledBy([MinistryId.from(MINISTRY_A)]),
       churchId: CHURCH,
     });
     expect(result).toHaveLength(1);
     expect(result[0]?.name).toBe('Worship');
   });
 
-  it('returns empty array when volunteer is not a leader in any ministry', async () => {
-    const result = await manager.listByLeader({
-      leaderId: NON_LEADER_VOL,
+  it('returns nothing, never every Ministry, to a caller who leads none', async () => {
+    const result = await manager.listVisible({
+      visibleTo: ledBy([]),
       churchId: CHURCH,
     });
     expect(result).toHaveLength(0);
@@ -148,24 +157,27 @@ describe('DbMinistryManager.listByLeader (T032)', () => {
 
   it('does not cross church boundaries', async () => {
     const otherChurch = ChurchId.from('22222222-2222-2222-2222-222222222222');
-    const result = await manager.listByLeader({
-      leaderId: LEADER_VOL,
+    const result = await manager.listVisible({
+      visibleTo: ledBy([MinistryId.from(MINISTRY_A)]),
       churchId: otherChurch,
     });
     expect(result).toHaveLength(0);
   });
 });
 
-describe('DbMinistryManager.setDefaultDirection', () => {
-  const ministryRepo = new DrizzleMinistryRepository({ db: db });
-  const volunteerRepo = new DrizzleVolunteerRepository({ db: db });
-  const manager = new DbMinistryManager({
-    ministryRepo,
-    volunteerRepo,
-    invitationRepo: {} as never,
+describe('DbUsualSetupManager.setDefaultDirection', () => {
+  const manager = new DbUsualSetupManager({
+    eventTemplateRepository: {} as never,
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
+    ministrySchedulingSettingsRepository:
+      new DrizzleMinistrySchedulingSettingsRepository({ db }),
     unitOfWork: new DrizzleUnitOfWork({ db }),
-    sectorRepo: {} as never,
-    roleRepo: {} as never,
+    usualSetupRepository: {} as never,
+    usuallyServesRepository: {} as never,
+    participationReader: {} as never,
   });
 
   it('updates the ministry default direction', async () => {

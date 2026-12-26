@@ -1,15 +1,13 @@
-import { NotFoundError } from '@church/core';
 import { shift } from '@church/db';
-import { fromDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTemplateId,
-} from '@/domain/branded-ids';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
 import { buildShift } from '@/seeds/builders/scheduling';
 import {
   createSchedulingPhase3Cycle,
@@ -228,25 +226,5 @@ describe('DrizzlePlanningEventRepository (extra coverage)', () => {
     });
 
     expect(eventTimeBlockId).toBeDefined();
-  });
-
-  it('seedParticipations is a no-op when the church has no ministries', async () => {
-    await seedSchedulingPhase3Base();
-    const emptyChurch = await (await import('@church/db')).createChurch({
-      db: schedulingTestDb,
-      name: 'Ministry-less Church',
-      slug: 'ministry-less-church',
-      timezone: 'UTC',
-    });
-
-    const repo = new DrizzlePlanningEventRepository({ db: schedulingTestDb });
-
-    await expect(
-      repo.seedParticipations({
-        churchId: ChurchId.from(emptyChurch.id),
-        cycleId: CycleId.from('88888888-8888-4888-8888-888888888888'),
-        eventId: EventId.from('99999999-9999-4999-8999-999999999999'),
-      }),
-    ).resolves.toEqual([]);
   });
 });

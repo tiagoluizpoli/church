@@ -1,23 +1,16 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
+import type {
+  ScheduleRowsProps,
+  ScheduleStageLabelInput,
+  StageLabelInput,
+} from './schedule-rows.types';
 import { Badge } from '@/components/ui/badge';
-import type { ListSchedules200SchedulesItem } from '@/infrastructure/api/churchAPI.schemas';
-
-export interface ScheduleRowsProps {
-  schedules: ListSchedules200SchedulesItem[];
-  /** Home: name what is outstanding (unanswered, unfilled) instead of the bare stage. */
-  showOutstanding?: boolean;
-}
 
 export function swapRequestCountLabel(count: number): string {
   return count === 1
     ? m.schedules_swap_request_one()
     : m.schedules_swap_requests_other({ count });
-}
-
-interface StageLabelInput {
-  row: ListSchedules200SchedulesItem;
-  showOutstanding: boolean;
 }
 
 function stageLabel({ row, showOutstanding }: StageLabelInput): string {
@@ -36,9 +29,10 @@ function stageLabel({ row, showOutstanding }: StageLabelInput): string {
         ? m.schedules_assigning_gaps({ count: gapCount })
         : m.schedules_assigning();
     case 'published':
-      return affectedVolunteerCount > 0
-        ? m.schedules_unsent({ count: affectedVolunteerCount })
-        : m.schedules_published();
+      if (affectedVolunteerCount === 0) return m.schedules_published();
+      return affectedVolunteerCount === 1
+        ? m.schedules_unsent_one()
+        : m.schedules_unsent({ count: affectedVolunteerCount });
     case 'not_serving':
       return m.schedules_not_serving();
   }
@@ -60,7 +54,9 @@ export function ScheduleStatus({ row, showOutstanding }: StageLabelInput) {
     <span className="flex flex-wrap items-center gap-2">
       {row.lateMarkCount > 0 ? (
         <Badge variant="outline">
-          {m.schedule_late_mark_count({ count: row.lateMarkCount })}
+          {row.lateMarkCount === 1
+            ? m.schedule_late_mark_count_one()
+            : m.schedule_late_mark_count({ count: row.lateMarkCount })}
         </Badge>
       ) : null}
       <Badge variant={row.stage === 'not_serving' ? 'outline' : 'secondary'}>
@@ -92,9 +88,6 @@ export function ScheduleRows({
   );
 }
 
-interface ScheduleStageLabelInput {
-  stage: ListSchedules200SchedulesItem['stage'];
-}
 export function scheduleStageLabel({ stage }: ScheduleStageLabelInput): string {
   const labels = {
     ['to_prepare']: m.schedules_to_prepare(),

@@ -1,7 +1,8 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Avatar, AvatarFallback } from '@/components/ui/avatar';
+import { UserRound } from 'lucide-react';
+import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -15,6 +16,7 @@ import {
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
+import { accountPhotoQuery } from '@/shared/utils/account-photo-query';
 import { sessionQuery } from '@/shared/utils/entry-gate-cache';
 import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 
@@ -23,6 +25,11 @@ export default function UserMenu() {
   const { data: session, isPending } = useQuery(sessionQuery());
   const signOut = useSignOut();
   const user = session?.data?.user;
+  const { data: photo } = useQuery({
+    ...accountPhotoQuery({ userId: user?.id ?? '' }),
+    enabled: Boolean(user),
+  });
+  const photoUrl = photo?.photoUrl ?? null;
 
   if (isPending) {
     return (
@@ -52,6 +59,14 @@ export default function UserMenu() {
         }
       >
         <Avatar className="size-9 rounded-md after:rounded-md">
+          {/* Decorative: the trigger's label already names the person. Always
+              mounted: unmounted, it would leave the root "loaded" and hide the
+              initials once the photo goes (sign-out, removal). */}
+          <AvatarImage
+            src={photoUrl ?? undefined}
+            alt=""
+            className="rounded-md"
+          />
           <AvatarFallback className="rounded-md bg-primary/12 font-medium text-primary">
             {formatVolunteerInitials({ volunteerName: user.name })}
           </AvatarFallback>
@@ -68,6 +83,13 @@ export default function UserMenu() {
             </span>
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-0"
+            render={<Link to="/app/account" />}
+          >
+            <UserRound />
+            {m.account_page_title()}
+          </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
             onClick={() => signOut({ to: '/' })}

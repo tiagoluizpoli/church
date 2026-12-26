@@ -78,7 +78,6 @@ beforeEach(() => {
     id: MINISTRY_ID,
     churchId: 'church-1',
     name: 'Worship',
-    defaultDirection: 'all_out',
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-01T00:00:00Z',
   };
@@ -140,6 +139,9 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
       sectors: [BABIES, { id: 'sector-door', name: 'Main Door' }, STAGE],
     });
 
+    expect(screen.getByRole('button', { name: m.sectors_add() })).toHaveClass(
+      'max-md:min-h-11',
+    );
     await user.click(screen.getByRole('button', { name: m.sectors_add() }));
     const dialog = await screen.findByRole('dialog');
     await user.type(
@@ -225,8 +227,82 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
       within(dialog).getByRole('button', { name: m.sectors_archive_confirm() }),
     );
 
-    expect(archiveSector).toHaveBeenCalledWith(MINISTRY_ID, STAGE.id);
+    expect(archiveSector).toHaveBeenCalledWith(MINISTRY_ID, STAGE.id, {
+      confirmRemoval: false,
+    });
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+  });
+
+  it("shows the server's own sentence when the Lock refuses the archive", async () => {
+    const user = userEvent.setup();
+    archiveSector.mockRejectedValue(
+      new AxiosError('boom', '409', undefined, undefined, {
+        status: 409,
+        data: {
+          error: 'SCHEDULING_READ_ONLY',
+          message: 'A frase do servidor.',
+          blockers: [
+            {
+              kind: 'usual_setup',
+              ministryId: MINISTRY_ID,
+              ministryName: 'Worship',
+              templateTimeBlockId: 't1',
+            },
+          ],
+        },
+      } as AxiosResponse),
+    );
+    renderSectors();
+
+    await chooseRowAction({
+      user,
+      record: 'stage',
+      action: m.sectors_archive(),
+    });
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: m.sectors_archive_confirm() }),
+    );
+
+    expect(
+      await within(dialog).findByText('A frase do servidor.'),
+    ).toBeVisible();
+    expect(
+      within(dialog).queryByText(m.ministry_roles_archive_blocked()),
+    ).toBeNull();
+  });
+
+  it('says the Sector could not be archived and lets the admin retry', async () => {
+    const user = userEvent.setup();
+    archiveSector
+      .mockRejectedValueOnce(
+        new AxiosError('boom', '500', undefined, undefined, {
+          status: 500,
+          data: { error: 'INTERNAL', message: 'Algo deu errado.' },
+        } as AxiosResponse),
+      )
+      .mockResolvedValue(undefined);
+    renderSectors();
+
+    await chooseRowAction({
+      user,
+      record: 'stage',
+      action: m.sectors_archive(),
+    });
+    const dialog = await screen.findByRole('alertdialog');
+    await user.click(
+      within(dialog).getByRole('button', { name: m.sectors_archive_confirm() }),
+    );
+    expect(
+      await within(dialog).findByText(m.sectors_archive_failed()),
+    ).toBeVisible();
+    expect(within(dialog).queryByText('Algo deu errado.')).toBeNull();
+
+    await user.click(
+      within(dialog).getByRole('button', { name: m.sectors_archive_confirm() }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(archiveSector).toHaveBeenCalledTimes(2);
   });
 
   it('shows blocker locations as new-tab links and leaves the Sector in place', async () => {
@@ -322,7 +398,9 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
       }),
     );
 
-    expect(archiveSector).toHaveBeenCalledWith(MINISTRY_ID, STAGE.id);
+    expect(archiveSector).toHaveBeenCalledWith(MINISTRY_ID, STAGE.id, {
+      confirmRemoval: false,
+    });
     const add = await screen.findByRole('dialog');
     expect(
       within(add).getByRole('heading', { name: m.sectors_add() }),

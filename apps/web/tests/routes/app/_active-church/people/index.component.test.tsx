@@ -2,7 +2,10 @@ import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { accessRoleName } from '@/features/core/people/components/access-roles';
+import { XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import type {
   ListPeople200,
   ListPeople200ItemsItem,
@@ -54,6 +57,8 @@ function person(
     name: 'Ana Souza',
     email: 'ana@example.com',
     isAdmin: false,
+    isOwner: false,
+    isFinance: false,
     ministries: [],
     ...overrides,
   };
@@ -71,6 +76,7 @@ const OPTIONS = {
 const COUNTS = {
   total: 0,
   admins: 0,
+  finance: 0,
   leaders: 0,
   volunteers: 0,
   withoutMinistry: 0,
@@ -104,9 +110,116 @@ beforeEach(() => {
   });
 });
 
-afterEach(() => overwriteGetLocale(() => 'pt-BR'));
+afterEach(() => {
+  overwriteGetLocale(() => 'pt-BR');
+  vi.restoreAllMocks();
+});
+
+/** jsdom's `matchMedia` matches everything; this one answers no to the 1280px query. */
+function narrowDesktop() {
+  const matchMedia = window.matchMedia.bind(window);
+  vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+    ...matchMedia(query),
+    matches: query !== XL_MEDIA_QUERY,
+  }));
+}
+
+/** jsdom has no layout: every `data-cut` text reports two lines where one fits. */
+function cutEveryText() {
+  vi.spyOn(Element.prototype, 'scrollHeight', 'get').mockImplementation(
+    function (this: Element) {
+      return this.hasAttribute('data-cut') ? 40 : 0;
+    },
+  );
+}
+
+const LONG_ROW: Partial<ListPeople200ItemsItem> = {
+  isAdmin: true,
+  isFinance: true,
+  ministries: [
+    { id: KIDS_ID, name: 'Kids', ministryAccessLevel: 'leader' },
+    { id: 'm-worship', name: 'Worship', ministryAccessLevel: 'volunteer' },
+  ],
+};
+
+async function desktopRow() {
+  const table = await screen.findByRole('grid', {
+    name: m.people_list_label(),
+  });
+  return within(table).getAllByRole('row')[1] as HTMLElement;
+}
+
+function cutTriggers(row: HTMLElement) {
+  return [
+    ...row.querySelectorAll<HTMLElement>(
+      '[data-slot="tooltip-trigger"][tabindex="0"]',
+    ),
+  ].filter((trigger) => trigger.querySelector('[data-cut]'));
+}
 
 describe('People directory', () => {
+  it.each([
+    { width: 'from 1280px', narrow: false },
+    { width: 'below 1280px', narrow: true },
+  ])('shows the E-mail column only $width it has room', async ({ narrow }) => {
+    if (narrow) narrowDesktop();
+    listPeople.mockResolvedValue(page([person({})]));
+
+    renderPeople();
+
+    const row = await desktopRow();
+    expect(
+      screen.queryAllByRole('columnheader', {
+        name: m.people_column_email(),
+      }),
+    ).toHaveLength(narrow ? 0 : 1);
+    expect(within(row).queryAllByText('ana@example.com')).toHaveLength(
+      narrow ? 0 : 1,
+    );
+    // The phone card keeps the e-mail at every width.
+    expect((await rows())[0]).toHaveTextContent('ana@example.com');
+  });
+
+  it('makes nothing focusable while no text is cut', async () => {
+    listPeople.mockResolvedValue(page([person(LONG_ROW)]));
+
+    renderPeople();
+
+    expect(cutTriggers(await desktopRow())).toHaveLength(0);
+  });
+
+  it('reads each cut text whole in a tooltip on keyboard focus, the Ministries in one', async () => {
+    cutEveryText();
+    listPeople.mockResolvedValue(page([person(LONG_ROW)]));
+    const user = userEvent.setup();
+
+    renderPeople();
+
+    const row = await desktopRow();
+    const [name, email, ministries] = cutTriggers(row);
+    expect(cutTriggers(row)).toHaveLength(3);
+    // The access badges are never cut.
+    for (const badge of [
+      m.join_church_access_admin(),
+      accessRoleName('finance'),
+    ]) {
+      expect(within(row).getByText(badge)).not.toHaveAttribute('data-cut');
+    }
+    const whole = [
+      [name, ['Ana Souza']],
+      [email, ['ana@example.com']],
+      [ministries, [`Kids · ${m.ministry_access_level_leader()}`, 'Worship']],
+    ] as const;
+    for (const [trigger, texts] of whole) {
+      await user.tab();
+      while (document.activeElement !== trigger) await user.tab();
+      await waitFor(() => {
+        const tooltip = document.querySelector('[data-slot="tooltip-content"]');
+        for (const text of texts) expect(tooltip).toHaveTextContent(text);
+      });
+    }
+  });
+
   it('shows a skeleton on first load, then keeps the data during a refetch', async () => {
     let release: (value: unknown) => void = () => undefined;
     listPeople.mockReturnValueOnce(
@@ -186,6 +299,7 @@ describe('People directory', () => {
         counts: {
           total: 143,
           admins: 2,
+          finance: 3,
           leaders: 9,
           volunteers: 120,
           withoutMinistry: 14,
@@ -198,6 +312,9 @@ describe('People directory', () => {
     await rows();
     expect(screen.getByTestId('people-total-chip')).toHaveTextContent('143');
     expect(screen.getByTestId('people-admins-chip')).toHaveTextContent('2');
+    expect(screen.getByTestId('people-finance-chip')).toHaveTextContent(
+      `${m.people_stat_finance()}3`,
+    );
     expect(screen.getByTestId('people-leaders-chip')).toHaveTextContent('9');
     expect(screen.getByTestId('people-volunteers-chip')).toHaveTextContent(
       '120',
@@ -205,6 +322,21 @@ describe('People directory', () => {
     expect(screen.getByTestId('people-no-ministry-chip')).toHaveTextContent(
       '14',
     );
+  });
+
+  it('hides every number that is 0, and always shows the total', async () => {
+    listPeople.mockResolvedValue(
+      page([person({})], { counts: { ...COUNTS, leaders: 1 } }),
+    );
+
+    renderPeople();
+
+    await rows();
+    expect(screen.getByTestId('people-total-chip')).toHaveTextContent('0');
+    expect(screen.getByTestId('people-leaders-chip')).toHaveTextContent('1');
+    for (const chip of ['admins', 'finance', 'volunteers', 'no-ministry']) {
+      expect(screen.queryByTestId(`people-${chip}-chip`)).toBeNull();
+    }
   });
 
   it('gives a Volunteer no-access without reading people', async () => {
@@ -313,7 +445,9 @@ describe('People directory', () => {
   it('restores the filters from the URL and drops malformed ones', async () => {
     listPeople.mockResolvedValue(page([person({})]));
 
-    renderPeople(`/app/people?search=ana&ministryId=${KIDS_ID}&access=owner`);
+    renderPeople(
+      `/app/people?search=ana&ministryId=${KIDS_ID}&access=treasurer`,
+    );
 
     await rows();
     expect(listPeople).toHaveBeenCalledWith({
@@ -469,6 +603,26 @@ describe('People directory', () => {
     expect(listPeople).toHaveBeenCalledWith({});
   });
 
+  it('drops a Ministry the server does not know and loads unfiltered', async () => {
+    listPeople.mockImplementation(async (params: { ministryId?: string }) => {
+      if (params.ministryId) {
+        throw new AxiosError('refused', '404', undefined, undefined, {
+          status: 404,
+          data: { error: 'NOT_FOUND', message: 'Ministry not found' },
+        } as AxiosResponse);
+      }
+      return page([person({})]);
+    });
+    const { router } = renderPeople(
+      '/app/people?ministryId=11111111-1111-4111-8111-111111111111',
+    );
+
+    await rows();
+    expect(listPeople).toHaveBeenLastCalledWith({});
+    expect(router.state.location.search).toEqual({});
+    expect(screen.queryByText(m.people_load_failed())).toBeNull();
+  });
+
   it('retries a failed next page in place', async () => {
     const user = userEvent.setup();
     listPeople
@@ -516,6 +670,66 @@ describe('People directory', () => {
 
     expect(await screen.findByText(m.people_load_failed())).toBeInTheDocument();
     expect(screen.queryByText('Ana Souza')).not.toBeInTheDocument();
+  });
+
+  it('badges Responsável, Administrador and Financeiro, never the Owner as Administrador', async () => {
+    listPeople.mockResolvedValue(
+      page([
+        person({ id: 'o', name: 'Olga Owner', isOwner: true }),
+        person({ id: 'a', name: 'Abel Admin', isAdmin: true, isFinance: true }),
+        person({ id: 'f', name: 'Fay Finance', isFinance: true }),
+        person({ id: 'p', name: 'Pat Plain' }),
+      ]),
+    );
+
+    renderPeople();
+
+    const badges = (name: string) =>
+      Array.from(
+        screen
+          .getAllByText(name)[0]
+          ?.closest('[data-slot="people-name"]')
+          ?.querySelectorAll('[data-slot="badge"]') ?? [],
+      ).map((badge) => badge.textContent);
+    await rows();
+    expect(badges('Olga Owner')).toEqual([m.access_role_owner()]);
+    expect(badges('Abel Admin')).toEqual([
+      m.access_role_admin(),
+      m.access_role_finance(),
+    ]);
+    expect(badges('Fay Finance')).toEqual([m.access_role_finance()]);
+    expect(badges('Pat Plain')).toEqual([]);
+  });
+
+  it('offers the five Acesso options in order and keeps the choice in the URL', async () => {
+    const user = userEvent.setup();
+    listPeople.mockResolvedValue(page([person({})]));
+
+    const { router } = renderPeople('/app/people?access=finance');
+
+    await rows();
+    expect(listPeople).toHaveBeenCalledWith({ access: 'finance' });
+    const select = screen.getByLabelText(m.people_filter_access());
+    expect(select).toHaveTextContent(m.access_role_finance());
+    await user.click(select);
+    await screen.findByRole('option', { name: m.access_role_owner() });
+    expect(
+      screen.getAllByRole('option').map((option) => option.textContent),
+    ).toEqual([
+      m.invitations_filter_any(),
+      m.access_role_owner(),
+      m.access_role_admin(),
+      m.access_role_finance(),
+      m.ministry_access_level_leader(),
+      m.ministry_access_level_volunteer(),
+    ]);
+    await user.click(
+      screen.getByRole('option', { name: m.access_role_owner() }),
+    );
+    await waitFor(() =>
+      expect(router.state.location.search).toEqual({ access: 'owner' }),
+    );
+    expect(listPeople).toHaveBeenLastCalledWith({ access: 'owner' });
   });
 
   it('uses pt-BR catalog values by default and English when the locale is English', async () => {

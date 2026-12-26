@@ -1,34 +1,34 @@
 import { appConfig } from '@church/app-config';
-import { availabilityCheck, ministryInvitationRole } from '@church/db';
-import { parseInstant, parseTimeOfDay } from '@church/time';
+import { availabilityCheck, ministryInvitationRole, role } from '@church/db';
+import { parseInstant, parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-  MinistryId,
-  MinistryParticipationId,
-  ShiftId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-event.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
+import { DrizzleUsualSetupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-usual-setup.repository';
+import { SchedulingMinistryReview } from '@/modules/scheduling/infrastructure/repositories/ministry-needs-review.sql';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import {
   buildMinistry,
@@ -235,6 +235,55 @@ describe('repository list ordering', () => {
     });
   });
 
+  describe('roles', () => {
+    // The Cycle builder's volunteer cards list a volunteer's Roles in this order.
+    it('listByMinistry returns roles by name as localeCompare reads it, then id', async () => {
+      const { seed, churchId } = await seedBase();
+      const ministry = await buildMinistry({
+        db,
+        churchId: seed.churchAId,
+        id: uuid(20),
+        name: 'Roles',
+      });
+      // Expected: Ana Maria (1), Anabela (2), Áudio (3), baixo (4), Vocal (5),
+      // Vocal archived (6). A space counts, so Ana Maria comes first.
+      for (const [n, name] of [
+        [6, 'Vocal'],
+        [5, 'Vocal'],
+        [4, 'baixo'],
+        [3, 'Áudio'],
+        [2, 'Anabela'],
+        [1, 'Ana Maria'],
+      ] as const) {
+        await buildRole({
+          db,
+          churchId: seed.churchAId,
+          ministryId: ministry.id,
+          id: uuid(n),
+          name,
+        });
+        // An archived Role may share an active one's name.
+        if (n === 6)
+          await db
+            .update(role)
+            .set({ archivedAt: new Date('2026-08-01T00:00:00.000Z') })
+            .where(eq(role.id, uuid(6)));
+      }
+      const rows = await new DrizzleRoleRepository({ db }).listByMinistry({
+        churchId,
+        ministryId: MinistryId.from(ministry.id),
+      });
+      expect(rows.map(({ id }) => id)).toEqual([
+        uuid(1),
+        uuid(2),
+        uuid(3),
+        uuid(4),
+        uuid(5),
+        uuid(6),
+      ]);
+    });
+  });
+
   describe('volunteers', () => {
     // Expected by name: Alice, bob, Scheduling Admin (seed), Zed.
     async function seedVolunteers() {
@@ -266,15 +315,6 @@ describe('repository list ordering', () => {
     }
     const byName = [uuid(1), uuid(2), 'admin', uuid(4)];
 
-    it('listByMinistry returns volunteers by name, then id', async () => {
-      const { churchId, ministryId, seed } = await seedVolunteers();
-      const repo = new DrizzleVolunteerRepository({ db });
-      const rows = await repo.listByMinistry({ churchId, ministryId });
-      expect(rows.map((v) => v.id)).toEqual(
-        byName.map((id) => (id === 'admin' ? seed.adminVolunteerId : id)),
-      );
-    });
-
     it('listQualifiedForRole returns volunteers by name, then id', async () => {
       const { churchId, ministryId, roleId } = await seedVolunteers();
       const repo = new DrizzleVolunteerRepository({ db });
@@ -300,33 +340,27 @@ describe('repository list ordering', () => {
       );
     });
 
-    it('listLedMinistries returns ministries by name (case-insensitive), then id', async () => {
+    it('listByChurch returns the Ministries asked for by name (case-insensitive), then id', async () => {
       const { churchId, seed } = await seedBase();
       for (const [n, name] of [
         [2, 'zeta'],
         [1, 'Alpha'],
       ] as const) {
-        const m = await buildMinistry({
+        await buildMinistry({
           db,
           churchId: seed.churchAId,
           id: uuid(n),
           name,
         });
-        await buildMinistryMembership({
-          db,
-          churchId: seed.churchAId,
-          volunteerId: seed.adminVolunteerId,
-          ministryId: m.id,
-          ministryAccessLevel: 'leader',
-          roleIds: [],
-        });
       }
-      const repo = new DrizzleVolunteerRepository({ db });
-      const rows = await repo.listLedMinistries({
+      const repo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
+      const rows = await repo.listByChurch({
         churchId,
-        volunteerId: VolunteerId.from(seed.adminVolunteerId),
+        ids: [uuid(2), seed.ministryAId, uuid(1)].map((id) =>
+          MinistryId.from(id),
+        ),
       });
-      expect(rows.map((r) => r.ministryName)).toEqual([
+      expect(rows.map((r) => r.name)).toEqual([
         'Alpha',
         'Scheduling Ministry A',
         'zeta',
@@ -515,7 +549,7 @@ describe('repository list ordering', () => {
           status: 'pending',
         });
       }
-      const repo = new DrizzlePlanningEventRepository({ db });
+      const repo = new DrizzleAssignmentRepository({ db });
       const rows = await repo.listMoveClashCandidates({
         churchId: base.churchId,
         volunteerIds: [VolunteerId.from(base.seed.adminVolunteerId)],
@@ -536,7 +570,7 @@ describe('repository list ordering', () => {
       const event = await seedEvent(base);
       await buildMinistry({ db, churchId, id: uuid(2), name: 'zeta' });
       await buildMinistry({ db, churchId, id: uuid(1), name: 'Alpha' });
-      const repo = new DrizzlePlanningEventRepository({ db });
+      const repo = new DrizzleMinistryParticipationRepository({ db });
       const seeded = await repo.seedParticipations({
         churchId: base.churchId,
         cycleId: CycleId.from(base.cycleId),
@@ -546,6 +580,53 @@ describe('repository list ordering', () => {
         'Alpha',
         'Scheduling Ministry A',
         'zeta',
+      ]);
+    });
+    it('listCycleEvents breaks start ties by end, title as the Cycles screen compares it, then id', async () => {
+      const base = await seedBase();
+      // Same start; titles differ by capital, accent and space, which the
+      // database's default collation orders apart from the screen's.
+      for (const [n, title, end] of [
+        // Ends later, so last, though its title and id come first.
+        [1, 'Aaa', '02T16:00'],
+        [9, 'Same', '02T15:00'],
+        [6, 'Cultoa', '02T15:00'],
+        [8, 'Same', '02T15:00'],
+        [2, 'Culto', '02T15:00'],
+        [5, 'Culto b', '02T15:00'],
+        [7, 'Same', '02T15:00'],
+        [4, 'Ćulto', '02T15:00'],
+        [3, 'culto', '02T15:00'],
+      ] as const) {
+        await buildEvent({
+          db,
+          churchId: base.seed.churchAId,
+          cycleId: base.cycleId,
+          id: uuid(n),
+          title,
+          start: at('02T13:00'),
+          end: at(end),
+          status: 'scheduled',
+        });
+      }
+      const events = await new DrizzlePlanningEventRepository({
+        db,
+      }).listCycleEvents({
+        churchId: base.churchId,
+        cycleId: CycleId.from(base.cycleId),
+      });
+      expect(
+        events.map(({ event }) => [event.title, event.id as string]),
+      ).toEqual([
+        ['culto', uuid(3)],
+        ['Culto', uuid(2)],
+        ['Ćulto', uuid(4)],
+        ['Culto b', uuid(5)],
+        ['Cultoa', uuid(6)],
+        ['Same', uuid(7)],
+        ['Same', uuid(8)],
+        ['Same', uuid(9)],
+        ['Aaa', uuid(1)],
       ]);
     });
   });
@@ -696,10 +777,11 @@ describe('repository list ordering', () => {
         userId: UserId.from(seed.adminUserId),
         activeChurchId: churchId,
       });
-      expect(actor.ministryMemberships.map((m) => m.ministryName)).toEqual([
-        'Alpha',
-        'Scheduling Ministry A',
-        'zeta',
+      // Alpha, Scheduling Ministry A, zeta.
+      expect(actor.ministryMemberships.map((m) => m.ministryId)).toEqual([
+        uuid(1),
+        seed.ministryAId,
+        uuid(2),
       ]);
     });
 
@@ -835,8 +917,12 @@ describe('repository list ordering', () => {
           headcounts: [],
         });
       }
-      const repo = new DrizzleMinistryRepository({ db });
+      const repo = new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [new SchedulingMinistryReview({ db })],
+      });
       const ids = await repo.listNeedingReviewIds({
+        modulesOn: ['scheduling'],
         churchId: base.churchId,
         ministryIds: [2, 3, 1].map((n) => MinistryId.from(uuid(n))),
       });
@@ -1117,38 +1203,43 @@ describe('repository list ordering', () => {
       ]);
     });
 
-    it('an event time block returns requirements by sector, role, then id', async () => {
+    it('listRequirementsByEventTimeBlocks returns requirements by sector, role, then id', async () => {
       const { churchId, block } = await seedBlockRequirements();
-      const repo = new DrizzleEventTimeBlockRepository({ db });
-      const read = await repo.getById({
+      const repo = new DrizzleShiftRepository({ db });
+      const requirements = await repo.listRequirementsByEventTimeBlocks({
+        churchId,
+        eventTimeBlockIds: [EventTimeBlockId.from(block.id)],
+      });
+      expect(requirements.map((r) => r.id)).toEqual(requirementIds);
+    });
+
+    it('the blocks getById, getWithEventTimeBlocks and listCycleEvents return keep that order', async () => {
+      const { churchId, cycleId, event, block } = await seedBlockRequirements();
+      const byId = await new DrizzleEventTimeBlockRepository({ db }).getById({
         churchId,
         eventTimeBlockId: EventTimeBlockId.from(block.id),
       });
-      expect(read.requirements.map((r) => r.id)).toEqual(requirementIds);
-    });
-
-    it('getWithEventTimeBlocks returns each block’s requirements by sector, role, then id', async () => {
-      const { churchId, event } = await seedBlockRequirements();
-      const repo = new DrizzleEventRepository({ db });
-      const withBlocks = await repo.getWithEventTimeBlocks({
+      const withBlocks = await new DrizzleEventRepository({
+        db,
+      }).getWithEventTimeBlocks({
         churchId,
         eventId: EventId.from(event.id),
       });
-      expect(
-        withBlocks.eventTimeBlocks[0]?.requirements.map((r) => r.id),
-      ).toEqual(requirementIds);
-    });
-
-    it('listCycleEvents returns each block’s requirements by sector, role, then id', async () => {
-      const { churchId, cycleId } = await seedBlockRequirements();
-      const repo = new DrizzlePlanningEventRepository({ db });
-      const [cycleEvent] = await repo.listCycleEvents({
-        churchId,
-        cycleId: CycleId.from(cycleId),
-      });
-      expect(
-        cycleEvent?.eventTimeBlocks[0]?.requirements.map((r) => r.id),
-      ).toEqual(requirementIds);
+      const [cycleEvent] = await new DrizzlePlanningEventRepository({
+        db,
+      }).listCycleEvents({ churchId, cycleId: CycleId.from(cycleId) });
+      const repo = new DrizzleShiftRepository({ db });
+      for (const blocks of [
+        [byId],
+        withBlocks.eventTimeBlocks,
+        cycleEvent?.eventTimeBlocks ?? [],
+      ]) {
+        const requirements = await repo.listRequirementsByEventTimeBlocks({
+          churchId,
+          eventTimeBlockIds: blocks.map(({ id }) => id),
+        });
+        expect(requirements.map((r) => r.id)).toEqual(requirementIds);
+      }
     });
 
     it('findMinistryInvitationContext returns Role names by name (case-insensitive), then id', async () => {
@@ -1156,32 +1247,15 @@ describe('repository list ordering', () => {
       expect(roleNames).toEqual(['alpha', 'Beta', 'Zeta']);
     });
 
-    it('characterization: each read returns every row it returned before #1231', async () => {
-      const blockRequirements = await seedBlockRequirements();
-      const eventTimeBlocks = new DrizzleEventTimeBlockRepository({ db });
-      const block = await eventTimeBlocks.getById({
-        churchId: blockRequirements.churchId,
-        eventTimeBlockId: EventTimeBlockId.from(blockRequirements.block.id),
+    it('characterization: the requirements read returns every row it returned before #1231', async () => {
+      const { churchId, block } = await seedBlockRequirements();
+      const requirements = await new DrizzleShiftRepository({
+        db,
+      }).listRequirementsByEventTimeBlocks({
+        churchId,
+        eventTimeBlockIds: [EventTimeBlockId.from(block.id)],
       });
-      const events = new DrizzleEventRepository({ db });
-      const withBlocks = await events.getWithEventTimeBlocks({
-        churchId: blockRequirements.churchId,
-        eventId: EventId.from(blockRequirements.event.id),
-      });
-      const planning = new DrizzlePlanningEventRepository({ db });
-      const [cycleEvent] = await planning.listCycleEvents({
-        churchId: blockRequirements.churchId,
-        cycleId: CycleId.from(blockRequirements.cycleId),
-      });
-      const sortedIds = (rows: { id: string }[] | undefined) =>
-        (rows ?? []).map((row) => row.id).toSorted();
-      expect(sortedIds(block.requirements)).toEqual(requirementIds);
-      expect(sortedIds(withBlocks.eventTimeBlocks[0]?.requirements)).toEqual(
-        requirementIds,
-      );
-      expect(sortedIds(cycleEvent?.eventTimeBlocks[0]?.requirements)).toEqual(
-        requirementIds,
-      );
+      expect(requirements.map((r) => r.id).toSorted()).toEqual(requirementIds);
     });
 
     it('characterization: event blocks, overlapping Cycles and invitation Roles keep their rows', async () => {

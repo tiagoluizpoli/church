@@ -34,9 +34,50 @@ pre-push:
     - name: no-docker-validation
       # Waits at most 5 minutes behind a running gate, then fails naming the holder.
       # Exits at once when this commit's tree already passed a local gate.
+      # A push whose every ref is a deletion (local sha all zeros) sends no code: skip.
+      # A push whose every ref is a ticket branch runs only lint and typecheck: its
+      # PR's Develop Gate is the full check (ADR-0004). A ticket branch has a ticket's
+      # name, a `ticketBase` git setting naming a spec branch, and CI on that spec
+      # branch's PRs. Anything else, or any error, runs the whole check.
       env:
         CHURCH_VALIDATE_LOCK_TIMEOUT_MS: "300000"
-      run: bun run validate:no-docker
+      use_stdin: true
+      run: |
+        refs=$(cat)
+        if printf '%s\n' "$refs" | awk 'NF { refs++; if ($2 !~ /^0+$/) code = 1 } END { exit !(refs && !code) }'; then
+          echo 'Only branch deletions: nothing to validate.'
+          exit 0
+        fi
+
+        # Prints the spec branch a pushed ref's PR goes into; fails unless it is a ticket.
+        ticket_base() {
+          branch=${1#refs/heads/}
+          case "$1" in
+            refs/heads/spec/*) name='^spec/[0-9]+-t[0-9]+-' ;;
+            refs/heads/*) name='^[a-z]+/[0-9]+-' ;;
+            *) return 1 ;;
+          esac
+          printf '%s\n' "$branch" | grep -Eq "$name" || return 1
+          base=$(git config --get "branch.$branch.ticketBase") || return 1
+          case "$base" in spec/?*) ;; *) return 1 ;; esac
+          git grep -Fq "'spec/**'" "refs/remotes/origin/$base" -- .github/workflows/ci.yml 2>/dev/null || return 1
+          printf '%s\n' "$base"
+        }
+
+        # Every ref must be a ticket of the same spec branch, or the push gets the whole check.
+        spec=''
+        while read -r _ _ remote_ref _; do
+          base=$(ticket_base "$remote_ref") && [ "${spec:-$base}" = "$base" ] || { spec=''; break; }
+          spec=$base
+        done <<EOF
+        $refs
+        EOF
+        if [ -z "$spec" ]; then
+          bun run validate:no-docker
+          exit
+        fi
+        echo "Ticket branch into $spec: lint and typecheck only. The PR's Develop Gate is the full check."
+        bun run validate:affected -- --base "origin/$spec" --lane push
 
 commit-msg:
   commands:

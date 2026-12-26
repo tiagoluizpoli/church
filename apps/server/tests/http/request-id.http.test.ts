@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 

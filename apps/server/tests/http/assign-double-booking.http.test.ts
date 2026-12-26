@@ -7,12 +7,13 @@ import {
   church,
   ministryMembership,
   ministryParticipation,
+  ministrySchedulingSettings,
   outboxMessage,
   shiftRequirement,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
-import { parseInstant, setTestClock } from '@church/time';
-import { eq } from 'drizzle-orm';
+import { parseInstant, setTestClock } from '@lunalabs/time';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -22,12 +23,11 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import type { CycleBuilderResponse } from '@/api/dtos/cycle-builder.dto';
-import { proposalReviewTokenFor } from '@/domain/services/scheduling/assignment-proposal';
-import type { ReviewedAddition } from '@/domain/services/scheduling/assignment-proposal.types';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
+import type { CycleBuilderResponse } from '@/modules/scheduling/api/dtos/cycle-builder.dto';
+import { proposalReviewTokenFor } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal';
+import type { ReviewedAddition } from '@/modules/scheduling/domain/services/scheduling/assignment-proposal.types';
 import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
@@ -35,14 +35,7 @@ import {
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
 import { buildMinistryMembership } from '@/seeds/builders/volunteer';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -53,6 +46,14 @@ import {
 import { AssignControllers } from '@/tests/test-support/assign-controllers';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
@@ -66,10 +67,11 @@ const mockGetSession = vi.mocked(
 
 const activeChurchResolver = { resolve: vi.fn() };
 const authorityGuard = {
-  decideManageAnyMinistry: vi.fn(),
-  decideManageMinistry: vi.fn(),
-  decideManageParticipation: vi.fn(),
-  decideManageShift: vi.fn(),
+  decidePermission: vi.fn(),
+  decidePermissionAnywhere: vi.fn(),
+  decideMinistryPermission: vi.fn(),
+  decideParticipationPermission: vi.fn(),
+  decideShiftPermission: vi.fn(),
 };
 
 const DOUBLE_BOOKED_REFUSAL = {
@@ -92,6 +94,7 @@ beforeAll(async () => {
     assignmentManager: managers.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
     config: appConfig,
   });
   await app.register(
@@ -99,7 +102,8 @@ beforeAll(async () => {
       instance.register(controller.registerRoutes.bind(controller), {
         prefix: controller.prefix,
       });
-      const volunteerController = new VolunteerController({
+      const volunteerController = new VolunteerSchedulingController({
+        authorityGuard: authorityGuard as never,
         sessionGateway: testSessionGateway(),
         volunteerManager: managers.volunteerManager,
         activeChurchResolver: activeChurchResolver as never,
@@ -149,13 +153,15 @@ async function seedCrossMinistryOverlap({
     status: 'resolved',
     churchId: seed.churchAId,
     volunteerId: seed.adminVolunteerId,
-    hasVolunteerMembership: true,
     autoSelected: false,
   });
-  authorityGuard.decideManageAnyMinistry.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageParticipation.mockResolvedValue({ allowed: true });
-  authorityGuard.decideManageShift.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermission.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
+  authorityGuard.decideMinistryPermission.mockResolvedValue({ allowed: true });
+  authorityGuard.decideParticipationPermission.mockResolvedValue({
+    allowed: true,
+  });
+  authorityGuard.decideShiftPermission.mockResolvedValue({ allowed: true });
 
   const otherMinistry = await buildMinistry({
     db: schedulingTestDb,
@@ -168,7 +174,7 @@ async function seedCrossMinistryOverlap({
     name: 'September 2026',
     startDate: new Date('2026-09-01T00:00:00.000Z'),
     endDate: new Date('2026-10-01T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const target = await createSchedulingPhase3EventGraph({
     churchId: seed.churchAId,
@@ -280,6 +286,7 @@ async function seedCrossMinistryOverlap({
     foreignChurchId: seed.churchBId,
     foreignMinistryId: seed.ministryBId,
     ministryId: seed.ministryAId,
+    otherMinistryId: otherMinistry.id,
     targetBlockId: target.eventTimeBlock.id,
     otherRequirementId: otherRequirement.id,
     targetShiftId: targetShift.id,
@@ -290,6 +297,33 @@ async function seedCrossMinistryOverlap({
     freeVolunteerId: free.volunteer.id,
   };
 }
+
+interface SetWrapUpOnBothInput {
+  ministryId: string;
+  otherMinistryId: string;
+}
+
+/** Both Ministries get the Wrap-up time; hard rules must keep the real Shift end. */
+async function setWrapUpOnBoth({
+  ministryId,
+  otherMinistryId,
+}: SetWrapUpOnBothInput) {
+  await schedulingTestDb
+    .update(ministrySchedulingSettings)
+    .set({ wrapUpMinutes: 60 })
+    .where(
+      inArray(ministrySchedulingSettings.ministryId, [
+        ministryId,
+        otherMinistryId,
+      ]),
+    );
+}
+
+/** The other Shift touches the 09:00–10:00 target, before it and after it. */
+const TOUCHING_OTHER_SHIFTS = [
+  ['2026-09-07T08:00:00.000Z', '2026-09-07T09:00:00.000Z'],
+  ['2026-09-07T10:00:00.000Z', '2026-09-07T11:00:00.000Z'],
+] as const;
 
 interface SeedTargetAssignmentInput {
   churchId: string;
@@ -419,6 +453,32 @@ describe('builder eligibility contract', () => {
     });
   });
 
+  it.each(
+    TOUCHING_OTHER_SHIFTS,
+  )('flags no conflict for a touching Shift (%s–%s) with Wrap-up above 0', async (otherShiftStart, otherShiftEnd) => {
+    const seed = await seedCrossMinistryOverlap({
+      otherShiftStart,
+      otherShiftEnd,
+    });
+    await setWrapUpOnBoth(seed);
+
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1/assign/cycles/${seed.cycleId}/builder?ministryId=${seed.ministryId}`,
+    });
+
+    expect(response.statusCode).toBe(200);
+    const eligible = eligibleOnShift({
+      body: response.json(),
+      shiftId: seed.targetShiftId,
+    });
+    expect(
+      eligible.find(
+        (person) => person.volunteerId === seed.doubleBookedVolunteerId,
+      ),
+    ).toMatchObject({ conflict: null });
+  });
+
   it('lists each Volunteer once, and per Shift only what depends on that Shift', async () => {
     const seed = await seedCrossMinistryOverlap();
     const laterShift = await seedShift({
@@ -450,12 +510,14 @@ describe('builder eligibility contract', () => {
         volunteerName: 'Free Volunteer',
         qualifiedRoleIds: [seed.targetRoleId],
         ministryAccessLevel: 'volunteer',
+        photoUrl: null,
       },
       {
         volunteerId: seed.doubleBookedVolunteerId,
         volunteerName: 'Double Booked',
         qualifiedRoleIds: [seed.targetRoleId],
         ministryAccessLevel: 'volunteer',
+        photoUrl: null,
       },
     ]);
     for (const shiftId of [seed.targetShiftId, laterShift.id]) {
@@ -620,6 +682,46 @@ describe('Assignment proposal preview', () => {
     expect(participation?.state).toBe('assigning');
   });
 
+  it.each(
+    TOUCHING_OTHER_SHIFTS,
+  )('proposes a Volunteer whose other Shift touches the target (%s–%s) with Wrap-up above 0', async (otherShiftStart, otherShiftEnd) => {
+    const seed = await seedCrossMinistryOverlap({
+      otherShiftStart,
+      otherShiftEnd,
+    });
+    await setWrapUpOnBoth(seed);
+    await setScheduleState({
+      participationId: seed.targetParticipationId,
+      state: 'assigning',
+    });
+    const [membership] = await schedulingTestDb
+      .select()
+      .from(ministryMembership)
+      .where(
+        and(
+          eq(ministryMembership.ministryId, seed.ministryId),
+          eq(ministryMembership.volunteerId, seed.doubleBookedVolunteerId),
+        ),
+      );
+    await ask({
+      churchId: seed.churchId,
+      cycleId: seed.cycleId,
+      ministryId: seed.ministryId,
+      membershipId: membership?.id ?? '',
+      state: 'confirmed',
+    });
+
+    const response = await propose(seed);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().additions).toEqual([
+      expect.objectContaining({
+        volunteerId: seed.doubleBookedVolunteerId,
+        shiftId: seed.targetShiftId,
+      }),
+    ]);
+  });
+
   it('costs the same statements for one and several Events', async () => {
     const seed = await seedCrossMinistryOverlap();
     await setScheduleState({
@@ -721,13 +823,20 @@ describe('Assignment proposal preview', () => {
       participationId: seed.targetParticipationId,
       state: 'assigning',
     });
-    authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: false });
-    authorityGuard.decideManageAnyMinistry.mockResolvedValue({
+    authorityGuard.decideMinistryPermission.mockResolvedValue({
+      allowed: false,
+    });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
       allowed: false,
     });
     expect((await propose(seed)).statusCode).toBe(403);
 
-    authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
+    authorityGuard.decideMinistryPermission.mockResolvedValue({
+      allowed: true,
+    });
+    authorityGuard.decidePermissionAnywhere.mockResolvedValue({
+      allowed: true,
+    });
     const foreign = await app.inject({
       method: 'GET',
       url: `/api/v1/assign/cycles/${seed.cycleId}/assignment-proposal?ministryId=${seed.foreignMinistryId}`,
@@ -1158,14 +1267,21 @@ describe('Assignment proposal preview', () => {
       const seed = await seedReviewedProposal();
       const body = reviewedBody({ preview: seed.preview });
 
-      authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: false });
-      authorityGuard.decideManageAnyMinistry.mockResolvedValue({
+      authorityGuard.decideMinistryPermission.mockResolvedValue({
+        allowed: false,
+      });
+      authorityGuard.decidePermissionAnywhere.mockResolvedValue({
         allowed: false,
       });
       expect((await apply({ seed, body })).statusCode).toBe(403);
       expect(await targetAssignments(seed)).toEqual([]);
 
-      authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
+      authorityGuard.decideMinistryPermission.mockResolvedValue({
+        allowed: true,
+      });
+      authorityGuard.decidePermissionAnywhere.mockResolvedValue({
+        allowed: true,
+      });
       await setScheduleState({
         participationId: seed.targetParticipationId,
         state: 'published',
@@ -1184,7 +1300,6 @@ describe('Assignment proposal preview', () => {
         status: 'resolved',
         churchId: seed.foreignChurchId,
         volunteerId: null,
-        hasVolunteerMembership: false,
         autoSelected: false,
       });
       // Another Church neither finds the Schedule nor recovers the outcome.
@@ -1368,6 +1483,44 @@ describe('DOUBLE_BOOKED refusal across Ministries', () => {
       otherShiftStart: '2026-09-07T10:00:00.000Z',
       otherShiftEnd: '2026-09-07T11:00:00.000Z',
     });
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/assign/shifts/${seed.targetShiftId}/assignments`,
+      payload: {
+        volunteerId: seed.doubleBookedVolunteerId,
+        shiftRequirementId: seed.targetRequirementId,
+      },
+    });
+
+    expect(response.statusCode).toBe(201);
+  });
+
+  it('with Wrap-up above 0, still refuses a real overlap', async () => {
+    const seed = await seedCrossMinistryOverlap();
+    await setWrapUpOnBoth(seed);
+
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/assign/shifts/${seed.targetShiftId}/assignments`,
+      payload: {
+        volunteerId: seed.doubleBookedVolunteerId,
+        shiftRequirementId: seed.targetRequirementId,
+      },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toEqual(DOUBLE_BOOKED_REFUSAL);
+  });
+
+  it.each(
+    TOUCHING_OTHER_SHIFTS,
+  )('with Wrap-up above 0, accepts a touching Shift (%s–%s) in another Ministry', async (otherShiftStart, otherShiftEnd) => {
+    const seed = await seedCrossMinistryOverlap({
+      otherShiftStart,
+      otherShiftEnd,
+    });
+    await setWrapUpOnBoth(seed);
 
     const response = await app.inject({
       method: 'POST',
@@ -1884,7 +2037,7 @@ describe('requirement-bound Assignment HTTP contract', () => {
       name: 'Foreign',
       startDate: new Date('2026-09-01T00:00:00Z'),
       endDate: new Date('2026-10-01T00:00:00Z'),
-      state: 'sent',
+      state: 'open',
     });
     const foreignGraph = await createSchedulingPhase3EventGraph({
       churchId: seed.foreignChurchId,
@@ -1935,7 +2088,7 @@ describe('requirement-bound Assignment HTTP contract', () => {
 describe('requirement coverage and published placement HTTP contract', () => {
   it('keeps an empty Sector open at 50% even when the other Sector has two active Assignments', async () => {
     const seed = await seedCrossMinistryOverlap();
-    authorityGuard.decideManageParticipation.mockResolvedValue({
+    authorityGuard.decideParticipationPermission.mockResolvedValue({
       allowed: true,
     });
     await schedulingTestDb

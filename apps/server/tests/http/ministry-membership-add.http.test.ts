@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
 import {
   availabilityCheck,
+  churchModule,
   identityAudit,
   invitation,
   member,
@@ -12,7 +13,7 @@ import {
   volunteer,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import pg from 'pg';
 import {
@@ -25,28 +26,27 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { MinistryMembersController } from '@/api/controllers/ministry-members-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import { DbMinistryMembersListManager } from '@/application/db-ministry-members-list-manager';
-import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
-import { UndoWindows } from '@/application/undo-windows';
-import { encodeMinistryPersonCursor } from '@/domain/ministry-person-cursor';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryMembersRepository } from '@/infrastructure/repositories/drizzle-ministry-members.repository';
-import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryMembersController } from '@/modules/core/api/controllers/ministry-members-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryMembersListManager } from '@/modules/core/application/db-ministry-members-list-manager';
+import { DbMinistryMembershipManager } from '@/modules/core/application/db-ministry-membership-manager';
+import { UndoWindows } from '@/modules/core/application/undo-windows';
+import { encodeMinistryPersonCursor } from '@/modules/core/domain/ministry-person-cursor';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryMembersRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-members.repository';
+import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -71,7 +71,8 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
-import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -81,8 +82,18 @@ import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availabilit
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import {
+  FOREIGN_IMAGE,
+  photoKeyOf,
+  photoUrlOf,
+  setAccountImage,
+} from '@/tests/test-support/stored-account-image';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -107,27 +118,30 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const authorityManager = new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: {} as never,
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
     ministryRepository,
   });
   // Real managers, repositories, AuthorityService and PostgreSQL; only session and Active Church are seams.
   const controller = new MinistryMembersController({
     sessionGateway: testSessionGateway(),
     ministryMembersListManager: new DbMinistryMembersListManager({
+      objectStorage: new InMemoryObjectStorage(),
       ministryMembersRepository: new DrizzleMinistryMembersRepository({ db }),
       config: appConfig,
     }),
     ministryMembershipManager: new DbMinistryMembershipManager({
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       authorityManager,
       churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
-      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
+      membershipChanges: buildDrizzleMembershipChanges({ db, notifications }),
       notifications,
       undoWindows: new UndoWindows({
         outboxRepository: new DrizzleOutboxRepository({ db }),
@@ -142,10 +156,10 @@ beforeAll(async () => {
   const scheduling = createSchedulingManagers();
   // The leader's Ask, answers and Publish, behind stubbed area gates: their authority is not under test.
   const stubbedGate = {
-    decideManageMinistry: async () => ({ allowed: true }),
-    decideManageAnyMinistry: async () => ({ allowed: true }),
-    decideManageParticipation: async () => ({ allowed: true }),
-    decideManageShift: async () => ({ allowed: true }),
+    decideMinistryPermission: async () => ({ allowed: true }),
+    decidePermissionAnywhere: async () => ({ allowed: true }),
+    decideParticipationPermission: async () => ({ allowed: true }),
+    decideShiftPermission: async () => ({ allowed: true }),
   } as never;
   const assign = new AssignControllers({
     sessionGateway: testSessionGateway(),
@@ -153,6 +167,7 @@ beforeAll(async () => {
     assignmentManager: scheduling.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: stubbedGate,
+    schedulingAuthority: stubbedGate,
     config: appConfig,
   });
   const prepare = new PrepareControllers({
@@ -176,6 +191,7 @@ beforeAll(async () => {
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: stubbedGate,
+    schedulingAuthority: stubbedGate,
   });
   await app.register(
     async (instance) => {
@@ -307,7 +323,6 @@ beforeEach(async () => {
         status: 'resolved',
         churchId: CHURCH_A,
         volunteerId,
-        hasVolunteerMembership: volunteerId !== null,
         autoSelected: false,
       };
     },
@@ -410,7 +425,7 @@ beforeEach(async () => {
     id: 'inv-a',
     organizationId: CHURCH_A,
     email: 'inv@add.test',
-    role: 'member',
+    betterAuthRole: 'member',
     status: 'pending',
     expiresAt: new Date('2026-12-31T00:00:00.000Z'),
     inviterId: 'ada',
@@ -448,7 +463,7 @@ const activeMemberships = async (userId: string, ministryId: string) =>
     .select({
       id: ministryMembership.id,
       status: ministryMembership.status,
-      level: ministryMembership.ministryAccessLevel,
+      level: storedMinistryLevel,
     })
     .from(ministryMembership)
     .innerJoin(volunteer, eq(volunteer.id, ministryMembership.volunteerId))
@@ -546,6 +561,31 @@ describe('POST /ministries/:ministryId/members', () => {
     expect(await activeMemberships('ada', f.worship)).toEqual([
       { id: res.json().membershipId, status: 'active', level: 'leader' },
     ]);
+  });
+
+  it('lets an Admin who is not the Owner add themselves as Ministry leader', async () => {
+    // Ada, the Church's first admin, is its Owner.
+    await person({ key: 'adm', name: 'Adm Admin', access: 'admin' });
+
+    const res = await add({ as: 'adm', member: 'adm', level: 'leader' });
+
+    expect(res.statusCode).toBe(201);
+    expect(await activeMemberships('adm', f.worship)).toEqual([
+      { id: res.json().membershipId, status: 'active', level: 'leader' },
+    ]);
+  });
+
+  // Every Member may drop their own role; that never lets them give one.
+  it('refuses a Member or a Ministry leader adding themselves as leader', async () => {
+    // Kim leads Kids, so Worship is hidden from them, as before.
+    for (const [as, status] of [
+      ['pat', 403],
+      ['kim', 404],
+    ] as const) {
+      const res = await add({ as, member: as, level: 'leader' });
+      expect(res.statusCode, as).toBe(status);
+      expect(await activeMemberships(as, f.worship)).toEqual([]);
+    }
   });
 
   it('reuses an existing Volunteer profile in this Church', async () => {
@@ -781,7 +821,7 @@ describe('POST /ministries/:ministryId/members while a Schedule asks for availab
       name: 'Março',
       startDate: '2027-03-01' as never,
       endDate: '2027-03-28' as never,
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,
@@ -920,7 +960,7 @@ describe('POST /ministries/:ministryId/members while a Schedule asks for availab
       name,
       startDate: from as never,
       endDate: to as never,
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,
@@ -1001,6 +1041,38 @@ describe('POST /ministries/:ministryId/members while a Schedule asks for availab
       openChecks: [
         { cycleId: march.id, cycleName: 'Março', checkId: check?.id },
       ],
+      publishedSchedules: [{ cycleId: november.id, cycleName: 'Novembro' }],
+    });
+  });
+
+  it('under the Lock opens the check but asks for no answer: only the published Schedule is named (spec #1552)', async () => {
+    const { cycle: march } = await schedule();
+    const november = await publishedSchedule(
+      'Novembro',
+      '2026-11-01',
+      '2026-11-29',
+    );
+    // Locked as the job applies a Lock: on, read-only since now.
+    await db
+      .update(churchModule)
+      .set({ lockedSince: new Date() })
+      .where(
+        and(
+          eq(churchModule.churchId, CHURCH_A),
+          eq(churchModule.module, 'scheduling'),
+        ),
+      );
+
+    const res = await add({ as: 'lea', member: 'pat', roleIds: [f.vocals] });
+
+    expect(res.statusCode).toBe(201);
+    expect(await checksOf(res.json().membershipId)).toMatchObject([
+      { cycleId: march.id, state: 'pending', withdrawnAt: null },
+    ]);
+    expect(addedData()).toEqual({
+      membershipId: res.json().membershipId,
+      ministryId: f.worship,
+      actorId: 'lea',
       publishedSchedules: [{ cycleId: november.id, cycleName: 'Novembro' }],
     });
   });
@@ -1271,6 +1343,7 @@ interface CandidateRow {
   email: string;
   isSelf: boolean;
   volunteersInAnotherChurch: boolean;
+  photoUrl: string | null;
 }
 
 interface CandidatesInput {
@@ -1307,6 +1380,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'ada@add.test',
           isSelf: true,
           volunteersInAnotherChurch: false,
+          photoUrl: null,
         },
         {
           id: memberId('bo'),
@@ -1314,6 +1388,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'bo@add.test',
           isSelf: false,
           volunteersInAnotherChurch: true,
+          photoUrl: null,
         },
         {
           id: memberId('eve'),
@@ -1321,6 +1396,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'eve@add.test',
           isSelf: false,
           volunteersInAnotherChurch: false,
+          photoUrl: null,
         },
         {
           id: memberId('kim'),
@@ -1328,6 +1404,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'kim@add.test',
           isSelf: false,
           volunteersInAnotherChurch: false,
+          photoUrl: null,
         },
         {
           id: memberId('pat'),
@@ -1335,6 +1412,7 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'pat@add.test',
           isSelf: false,
           volunteersInAnotherChurch: false,
+          photoUrl: null,
         },
         {
           id: memberId('sid'),
@@ -1342,10 +1420,31 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
           email: 'sid@add.test',
           isSelf: false,
           volunteersInAnotherChurch: false,
+          photoUrl: null,
         },
       ],
     });
     expect(JSON.stringify(body)).not.toContain(CHURCH_B);
+  });
+
+  it('gives each candidate their photo, and nothing for a value that is not one', async () => {
+    await setAccountImage({ userId: 'pat', image: photoKeyOf('pat') });
+    await setAccountImage({ userId: 'sid', image: FOREIGN_IMAGE });
+    // Somebody else's photo key is as foreign as an outside address.
+    await setAccountImage({ userId: 'eve', image: photoKeyOf('pat') });
+
+    const { res, items } = await candidates();
+
+    const photos = Object.fromEntries(
+      items.map(({ name, photoUrl }) => [name, photoUrl]),
+    );
+    expect(photos).toMatchObject({
+      'Pat Plain': photoUrlOf('pat'),
+      'Sid Kids': null,
+      'Eve Ended': null,
+      'Kim Kids': null,
+    });
+    expect(res.body).not.toContain(FOREIGN_IMAGE);
   });
 
   it("lets the Ministry's leader read every Church Member not in it, and refuses other callers", async () => {
@@ -1371,6 +1470,17 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
 
     const none = await candidates({ query: '?search=zzz' });
     expect(none.body).toEqual({ items: [], hasCandidates: true });
+  });
+
+  it('ignores accents in a search', async () => {
+    await person({ key: 'acc', name: 'Sílvia Conceição' });
+    for (const search of ['silvia', 'S%C3%ADlvia', 'conceicao']) {
+      const found = await candidates({ query: `?search=${search}` });
+      expect(
+        found.items.map((i) => i.id),
+        search,
+      ).toEqual([memberId('acc')]);
+    }
   });
 
   it('says so when the whole Church is already in the Ministry', async () => {

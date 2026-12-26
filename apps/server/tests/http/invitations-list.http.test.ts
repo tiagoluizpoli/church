@@ -7,7 +7,7 @@ import {
   ministryInvitationRole,
   outboxMessage,
 } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -19,15 +19,14 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { InvitationController } from '@/api/controllers/invitation-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbInvitationListManager } from '@/application/db-invitation-list-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleInvitationListRepository } from '@/infrastructure/repositories/drizzle-invitation-list.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { InvitationController } from '@/modules/core/api/controllers/invitation-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbInvitationListManager } from '@/modules/core/application/db-invitation-list-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleInvitationListRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-list.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry, buildRole } from '@/seeds/builders/ministry';
@@ -35,6 +34,7 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -70,7 +70,10 @@ type Persona =
 let app: FastifyTypedInstance;
 
 beforeAll(async () => {
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -78,8 +81,6 @@ beforeAll(async () => {
   const authorityManager = new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: {} as never,
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
     ministryRepository,
   });
   // Real manager, repository and AuthorityService; only session and Active Church are seams.
@@ -249,7 +250,7 @@ interface Row {
   canResend: boolean;
   canRevoke: boolean;
   closure?: {
-    actor?: { id: string; name: string };
+    actor?: { id: string | null; name: string | null };
     at?: string;
     reason?: string;
   };
@@ -283,7 +284,8 @@ async function churchOffer(input: ChurchOfferInput) {
     id: input.id,
     organizationId: input.churchId ?? CHURCH_A,
     email: input.email,
-    role: input.role,
+    betterAuthRole: 'member',
+    offeredAccessRole: input.role === 'admin' ? 'admin' : null,
     status: input.status ?? 'pending',
     expiresAt: input.expiresAt ?? FUTURE,
     inviterId: fx.userIds.admin,
@@ -1266,6 +1268,36 @@ describe('GET /api/v1/invitations — filters and history', () => {
     }
   });
 
+  it('ignores accents in an email filter, for Church and Ministry offers', async () => {
+    await churchOffer({
+      id: 'ci-acc',
+      email: 'sílvia@acc.test',
+      role: 'admin',
+    });
+    await buildUser({
+      db,
+      id: 'inv-acc',
+      name: 'acc',
+      email: 'conceição@acc.test',
+    });
+    await ministryOffer({
+      ministryId: fx.worshipId,
+      inviteeUserId: 'inv-acc',
+    });
+    signIn('admin');
+
+    for (const [email, expected] of [
+      ['silvia@', 'sílvia@acc.test'],
+      ['S%C3%ADlvia', 'sílvia@acc.test'],
+      ['conceicao', 'conceição@acc.test'],
+    ] as const) {
+      expect(
+        (await list(`?email=${email}`)).items.map((r) => r.email),
+        email,
+      ).toEqual([expected]);
+    }
+  });
+
   it('lists all three states across pages without repeats', async () => {
     signIn('admin');
     const all = '?status=pending,expired,closed&limit=3';
@@ -1384,6 +1416,71 @@ describe('GET /api/v1/invitations — filters and history', () => {
     expect(
       revoked.find((r) => r.kind === 'church')?.closure?.at,
     ).toBeUndefined();
+  });
+
+  it('keeps offers whose sender deleted their account, unnamed, with the same order and counts', async () => {
+    signIn('admin');
+    const before = await list('?status=pending,expired,closed');
+    const [revoked] = await db
+      .select({ id: ministryInvitation.id })
+      .from(ministryInvitation)
+      .where(eq(ministryInvitation.status, 'canceled'));
+    const gone = [revoked?.id, 'ci-fresh'];
+
+    await db
+      .update(ministryInvitation)
+      .set({ inviterId: null })
+      .where(eq(ministryInvitation.id, revoked?.id as string));
+    await db
+      .update(churchInvitation)
+      .set({ inviterId: null })
+      .where(eq(churchInvitation.id, 'ci-fresh'));
+    const after = await list('?status=pending,expired,closed');
+
+    expect(before.items).toHaveLength(8);
+    expect(after.body).toEqual({
+      ...before.body,
+      items: before.body.items.map((row: Row) =>
+        gone.includes(row.id)
+          ? { ...row, invitedBy: { id: null, name: null } }
+          : row,
+      ),
+    });
+  });
+
+  it('names nobody for an audited closer who deleted their account', async () => {
+    const [declined] = await db
+      .select({ id: ministryInvitation.id })
+      .from(ministryInvitation)
+      .where(eq(ministryInvitation.status, 'rejected'));
+    const offerId = declined?.id as string;
+    await db.insert(identityAudit).values({
+      churchId: CHURCH_A,
+      ministryInvitationId: offerId,
+      actorId: fx.userIds.volunteer,
+      action: 'decline',
+      correlationId: 'c1',
+      timestamp: T('2026-10-03T01:00:00.000Z'),
+    });
+    signIn('admin');
+    const before = (await list('?status=closed')).items;
+
+    await db
+      .update(identityAudit)
+      .set({ actorId: null })
+      .where(eq(identityAudit.ministryInvitationId, offerId));
+    const after = (await list('?status=closed')).items;
+
+    expect(after).toEqual(
+      before.map((row) =>
+        row.id === offerId
+          ? {
+              ...row,
+              closure: { ...row.closure, actor: { id: null, name: null } },
+            }
+          : row,
+      ),
+    );
   });
 
   it('shows who revoked, when and why, for Ministry rows, canceled admin parents and archived Ministries', async () => {
@@ -1554,6 +1651,20 @@ describe('GET /api/v1/invitations/:kind/:id — one invitation', () => {
       canResend: true,
       canRevoke: true,
     });
+  });
+
+  it('reads an offer whose sender deleted their account, unnamed', async () => {
+    signIn('admin');
+    const before = (await read('ministry', paired)).body;
+
+    await db
+      .update(ministryInvitation)
+      .set({ inviterId: null })
+      .where(eq(ministryInvitation.id, paired));
+    const { res, body } = await read('ministry', paired);
+
+    expect(res.statusCode).toBe(200);
+    expect(body).toEqual({ ...before, invitedBy: { id: null, name: null } });
   });
 
   it('shows a leader none of the Church-wide facts', async () => {

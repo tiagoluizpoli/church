@@ -8,7 +8,7 @@ import {
   formatCalendarDay,
   formatWeekdayShort,
   parseCalendarDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import writeExcelFile, {
   type Feature,
   type Row,
@@ -126,33 +126,19 @@ function eventRows({ event, locale }: EventRowsInput): WorkbookRow[] {
     day: event.startDay,
     weekday: weekday({ day: event.startDay, locale }),
   };
-  const cancelled = ({ title, volunteer }: CancelledRowInput): WorkbookRow => ({
+  const cancelled = ({ title }: CancelledRowInput): WorkbookRow => ({
     ...base,
     event: title,
     time: '',
     sector: null,
     role: '',
-    volunteer,
+    volunteer: m.export_block_cancelled({}, { locale }),
     tone: 'cancelled',
   });
-  if (event.cancelled) {
-    return [
-      cancelled({
-        title: event.title,
-        volunteer: m.export_no_service({}, { locale }),
-      }),
-    ];
-  }
+  if (event.cancelled) return [cancelled({ title: event.title })];
   return event.timeBlocks.flatMap((block) => {
     const title = eventTitle({ title: event.title, label: block.label });
-    if (block.cancelled) {
-      return [
-        cancelled({
-          title,
-          volunteer: m.export_block_cancelled({}, { locale }),
-        }),
-      ];
-    }
+    if (block.cancelled) return [cancelled({ title })];
     return block.shifts.flatMap((shift) =>
       shift.sectors.flatMap((sector) =>
         sector.people.map(
@@ -162,7 +148,10 @@ function eventRows({ event, locale }: EventRowsInput): WorkbookRow[] {
             time: shiftTime({ shift, locale }),
             sector: { name: sector.name, paletteIndex: sector.paletteIndex },
             role: person.role,
-            volunteer: person.name ?? m.export_empty_spot({}, { locale }),
+            volunteer: person.deletedAccount
+              ? m.person_deleted_account({}, { locale })
+              : (person.name ?? m.export_empty_spot({}, { locale })),
+            // Muted: an open spot, or a Person who deleted their account.
             tone: person.name === null ? 'empty' : 'spot',
           }),
         ),

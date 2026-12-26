@@ -15,7 +15,7 @@ import {
 import * as cellParts from '@/features/scheduling/components/builder/board/cycle-builder-cell-parts';
 import * as assignmentIndex from '@/features/scheduling/utils/builder/cycle-builder-assignment-index.utils';
 import * as fitUtils from '@/features/scheduling/utils/builder/cycle-builder-fit.utils';
-import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
+import { startsIn } from '@/features/scheduling/volunteers/lib/assignment-day-label';
 import { XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import {
   formatInstantOf,
@@ -26,6 +26,15 @@ import type { ChildrenProps } from '@/tests/setup/children-props';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderRoute } from '@/tests/setup/render-route';
+
+// A leader who may change everything; the locked and past boards are their own tests.
+vi.mock('@/features/scheduling/hooks/use-board-access', () => ({
+  useBoardAccess: () => ({
+    changesSchedule: true,
+    changesAvailability: true,
+    resolvesSwaps: true,
+  }),
+}));
 
 const getCycleBuilderData = vi.fn();
 const listMinistrySwapRequests = vi.fn();
@@ -561,18 +570,29 @@ describe('date strip selection in the URL', () => {
 it.each([
   'Volunteer',
   'TeamLeader',
-])('shows the no-access page for a %s receiving 403', async () => {
+])('says only leaders open the board, with a way home, for a %s receiving 403 (#1608)', async () => {
   getCycleBuilderData.mockRejectedValue(
     new AxiosError('Forbidden', undefined, undefined, undefined, {
       status: 403,
     } as AxiosResponse),
   );
+  // A swap alert link: consuming its search must not leave the page.
+  const path = '/app/schedules/ministry-1/cycle-1/assign';
   const { router } = renderRoute({
-    initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+    initialPath: `${path}?swapRequest=swap-1`,
     churchTimezone: 'UTC',
   });
-  expect(await screen.findByText(m.no_access_title())).toBeVisible();
-  expect(router.state.location.pathname).toBe('/app/no-access');
+  expect(
+    await screen.findByRole('heading', {
+      name: m.builder_leaders_only_title(),
+    }),
+  ).toBeVisible();
+  expect(
+    screen.getByRole('link', { name: m.shell_error_go_home() }),
+  ).toHaveAttribute('href', '/app');
+  expect(screen.queryByText(m.no_access_title())).not.toBeInTheDocument();
+  await waitFor(() => expect(router.state.location.search).toEqual({}));
+  expect(router.state.location.pathname).toBe(path);
 });
 
 it('shows indistinguishable not found for a foreign Ministry leader receiving 404', async () => {
@@ -1096,6 +1116,40 @@ describe('Assign board route: send updates', () => {
       }),
     );
   });
+
+  it('drops Enviar atualizações once another tab already sent them', async () => {
+    getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'published' });
+    const board = publishableBoard({
+      assignedVolunteerIds: ['ana'],
+      state: 'published',
+    });
+    getCycleBuilderData.mockResolvedValue({
+      ...board,
+      affectedVolunteerCount: 2,
+    });
+    sendScheduleUpdates.mockImplementation(async () => {
+      getCycleBuilderData.mockResolvedValue({
+        ...board,
+        affectedVolunteerCount: 0,
+      });
+      throw {
+        isAxiosError: true,
+        response: { status: 409, data: { error: 'NO_UNSENT_CHANGES' } },
+      };
+    });
+    const user = userEvent.setup();
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+    const name = m.builder_send_updates({ count: 2 });
+
+    await user.click(await screen.findByRole('button', { name }));
+
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name })).not.toBeInTheDocument(),
+    );
+  });
 });
 
 /** Opens Montar escala and resolves to its Respostas column. */
@@ -1464,7 +1518,7 @@ describe('Assign board route: answers', () => {
     [
       'published',
       publishableBoard({ assignedVolunteerIds: [], state: 'published' }),
-      'sent',
+      'open',
       // Lembrar reaches who can still fill an open spot (#1423).
       true,
     ],

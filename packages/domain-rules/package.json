@@ -7,6 +7,10 @@
       "types": "./src/email-accent.ts",
       "default": "./src/email-accent.ts"
     },
+    "./billing-wording": {
+      "types": "./src/billing-wording.ts",
+      "default": "./src/billing-wording.ts"
+    },
     "./church-slug": {
       "types": "./src/church-slug.ts",
       "default": "./src/church-slug.ts"
@@ -30,6 +34,14 @@
     "./schedule-export-per": {
       "types": "./src/schedule-export-per.ts",
       "default": "./src/schedule-export-per.ts"
+    },
+    "./answer-status": {
+      "types": "./src/answer-status.ts",
+      "default": "./src/answer-status.ts"
+    },
+    "./ministry-minutes": {
+      "types": "./src/ministry-minutes.ts",
+      "default": "./src/ministry-minutes.ts"
     }
   },
   "scripts": {
@@ -38,7 +50,7 @@
     "test": "bun run test:unit"
   },
   "dependencies": {
-    "@church/time": "workspace:*",
+    "@lunalabs/time": "workspace:*",
     "zod": "catalog:"
   },
   "devDependencies": {

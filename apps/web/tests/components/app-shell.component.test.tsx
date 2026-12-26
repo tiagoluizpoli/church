@@ -4,12 +4,13 @@ import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AppShell } from '@/components/app-shell';
-import { useCycleEventBreadcrumbs } from '@/features/scheduling/hooks/use-cycle-event-breadcrumbs';
-import { AvailabilityDetailPage } from '@/features/volunteers/components/availability-detail-page';
-import { useAvailabilityCheckBreadcrumb } from '@/features/volunteers/hooks/use-availability-check-breadcrumb';
+import { useCycleEventBreadcrumbs } from '@/features/core/calendar/hooks/use-cycle-event-breadcrumbs';
+import { AvailabilityDetailPage } from '@/features/scheduling/volunteers/components/availability-detail-page';
+import { useAvailabilityCheckBreadcrumb } from '@/features/scheduling/volunteers/hooks/use-availability-check-breadcrumb';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { activeChurchApiMock } from '@/tests/setup/active-church';
+import { callerCapabilitiesState } from '@/tests/setup/caller-capabilities';
 import { renderWithProviders } from '@/tests/setup/render';
 
 const parked = vi.hoisted(() => ({ on: true }));
@@ -128,14 +129,18 @@ function asChurches(...churches: ReturnType<typeof church>[]) {
   activeChurchApiMock.listActiveChurchOptions.mockResolvedValue({ churches });
 }
 
-function renderShell() {
-  return renderWithProviders(
+function shellTree() {
+  return (
     <CallerCapabilitiesScopeProvider churchId="church-1" userId="user-1">
       <AppShell notificationBell={<span data-testid="bell-slot" />}>
         content
       </AppShell>
-    </CallerCapabilitiesScopeProvider>,
+    </CallerCapabilitiesScopeProvider>
   );
+}
+
+function renderShell() {
+  return renderWithProviders(shellTree());
 }
 
 beforeEach(() => {
@@ -172,6 +177,8 @@ interface PersonaInput {
   leadsMinistries?: boolean;
   hasVolunteerMembership?: boolean;
   isResolving?: boolean;
+  schedulingOff?: boolean;
+  seesBills?: boolean;
 }
 
 function asPersona({
@@ -179,16 +186,19 @@ function asPersona({
   leadsMinistries = false,
   hasVolunteerMembership = false,
   isResolving = false,
+  schedulingOff = false,
+  seesBills = false,
 }: PersonaInput = {}) {
-  mockedUseCallerCapabilities.mockReturnValue({
-    isChurchAdmin,
-    leadsMinistries,
-    hasVolunteerMembership,
-    ledMinistryIds: [],
-    isResolving,
-    isError: false,
-    retry: vi.fn(),
-  });
+  mockedUseCallerCapabilities.mockReturnValue(
+    callerCapabilitiesState({
+      isChurchAdmin,
+      leadsMinistries,
+      hasVolunteerMembership,
+      isResolving,
+      schedulingOff,
+      seesBills,
+    }),
+  );
 }
 
 const HOME = m.nav_home();
@@ -198,6 +208,10 @@ const MANAGEMENT = m.nav_group_management();
 const SERVING = [m.nav_my_schedule(), m.nav_availability()];
 const CHURCH_LEADER = [m.nav_ministries(), m.nav_people()];
 const CHURCH_ADMIN = [m.nav_church_identity(), ...CHURCH_LEADER];
+// The Owner and Admins only, and last in Igreja.
+const MODULES = m.nav_modules();
+// The Owner and Finance only, just before Módulos.
+const BILLING = m.nav_billing();
 const ADMIN_MANAGE = [
   m.nav_event_templates(),
   m.nav_cycles(),
@@ -283,7 +297,7 @@ const PERSONAS: {
     persona: { isChurchAdmin: true },
     outline: [
       HOME,
-      ...under([CHURCH], CHURCH_ADMIN),
+      ...under([CHURCH], [...CHURCH_ADMIN, MODULES]),
       ...under([MODULE], ADMIN_MANAGE),
     ],
     headings: [CHURCH, MODULE],
@@ -293,11 +307,61 @@ const PERSONAS: {
     persona: { isChurchAdmin: true, hasVolunteerMembership: true },
     outline: [
       HOME,
-      ...under([CHURCH], CHURCH_ADMIN),
+      ...under([CHURCH], [...CHURCH_ADMIN, MODULES]),
       ...under([MODULE], SERVING),
       ...under([MODULE, MANAGEMENT], ADMIN_MANAGE),
     ],
     headings: HEADINGS,
+  },
+  {
+    name: 'Owner',
+    persona: { isChurchAdmin: true, seesBills: true },
+    outline: [
+      HOME,
+      ...under([CHURCH], [...CHURCH_ADMIN, BILLING, MODULES]),
+      ...under([MODULE], ADMIN_MANAGE),
+    ],
+    headings: [CHURCH, MODULE],
+  },
+  {
+    name: 'Finance only',
+    persona: { seesBills: true },
+    outline: [HOME, ...under([CHURCH], [BILLING])],
+    headings: [CHURCH],
+  },
+];
+
+// While Volunteer Scheduling is off its group goes, and the Church's Events stay reachable under Igreja.
+const SCHEDULING_OFF_PERSONAS: {
+  name: string;
+  persona: PersonaInput;
+  outline: string[];
+  headings: string[];
+}[] = [
+  { name: 'plain member', persona: {}, outline: [HOME], headings: [] },
+  {
+    name: 'Volunteer',
+    persona: { hasVolunteerMembership: true },
+    outline: [HOME],
+    headings: [],
+  },
+  {
+    name: 'leader who serves',
+    persona: { leadsMinistries: true, hasVolunteerMembership: true },
+    outline: [HOME, ...under([CHURCH], CHURCH_LEADER)],
+    headings: [CHURCH],
+  },
+  {
+    name: 'Owner or Admin who serves',
+    persona: { isChurchAdmin: true, hasVolunteerMembership: true },
+    outline: [
+      HOME,
+      ...under(
+        [CHURCH],
+        [...CHURCH_ADMIN, m.nav_event_templates(), m.nav_cycles(), MODULES],
+      ),
+    ],
+    headings: [CHURCH],
   },
 ];
 
@@ -347,6 +411,28 @@ describe('AppShell Module nav per persona (#1431)', () => {
     await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
     const drawer = await findDrawerNav();
     // The drawer opens only the current page's path (#1432).
+    await unfoldAll(drawer);
+    expect(navOutline(drawer)).toEqual(outline);
+    expect(navHeadings(drawer)).toEqual(headings);
+  });
+
+  it.each(
+    SCHEDULING_OFF_PERSONAS,
+  )('drops the Scheduling group while it is off for $name, same in sidebar and drawer', async ({
+    persona,
+    outline,
+    headings,
+  }) => {
+    asPersona({ ...persona, schedulingOff: true });
+
+    renderShell();
+
+    const sidebar = screen.getByTestId('sidebar');
+    expect(navOutline(sidebar)).toEqual(outline);
+    expect(navHeadings(sidebar)).toEqual(headings);
+
+    await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
+    const drawer = await findDrawerNav();
     await unfoldAll(drawer);
     expect(navOutline(drawer)).toEqual(outline);
     expect(navHeadings(drawer)).toEqual(headings);
@@ -534,6 +620,31 @@ describe('AppShell Module nav per persona (#1431)', () => {
   });
 
   it.each([
+    { path: '/app/notifications', name: () => m.notification_inbox_title() },
+    { path: '/app/no-access', name: () => m.no_access_title() },
+    {
+      path: '/app/invitations/ministry/invitation-1',
+      name: () => m.shell_invitation_title(),
+    },
+    {
+      path: '/app/invitations/church/invitation-1/review',
+      name: () => m.shell_invitation_title(),
+    },
+  ])('names $path in the phone header though no menu entry owns it', ({
+    path,
+    name,
+  }) => {
+    asPersona({ hasVolunteerMembership: true });
+    mockPathname = path;
+    mockHref = path;
+    renderShell();
+
+    expect(
+      within(screen.getByTestId('mobile-top-header')).getByText(name()),
+    ).toBeInTheDocument();
+  });
+
+  it.each([
     '/app/my-schedule',
     '/app/schedules/ministry-1/cycle-1',
     '/app/people/invitations',
@@ -626,6 +737,50 @@ describe('AppShell Module nav per persona (#1431)', () => {
         name: m.nav_schedules(),
       }),
     ).toBeInTheDocument();
+  });
+
+  it('folds the groups that arrive after the menu was opened, and keeps what was tapped (#1898)', async () => {
+    const user = userEvent.setup();
+    mockPathname = '/app/cycles';
+    asPersona({ isResolving: true });
+    const view = renderShell();
+    const trigger = screen.getByTestId('mobile-drawer-trigger');
+    await user.click(trigger);
+    const drawer = await findDrawerNav();
+    const headings = () =>
+      within(drawer)
+        .queryAllByRole('button')
+        .map((button) => button.getAttribute('aria-expanded'));
+    expect(headings()).toEqual([]);
+
+    // Church folded; Scheduling and its Manage hold the current page.
+    asPersona({ isChurchAdmin: true, hasVolunteerMembership: false });
+    view.rerender(shellTree());
+    expect(headings()).toEqual(['false', 'true']);
+
+    const [church, scheduling] = within(drawer).getAllByRole('button');
+    await user.click(church as HTMLElement);
+    await user.click(scheduling as HTMLElement);
+    // Serving loads later and brings a Manage sub-group under the folded Module.
+    asPersona({ isChurchAdmin: true, hasVolunteerMembership: true });
+    view.rerender(shellTree());
+    expect(headings()).toEqual(['true', 'false']);
+    await user.click(
+      within(drawer).getByRole('button', {
+        name: new RegExp(m.nav_group_volunteer_scheduling()),
+      }),
+    );
+    expect(headings()).toEqual(['true', 'true', 'true']);
+
+    // The next opening starts from the rule again.
+    await user.click(screen.getByRole('button', { name: m.shell_close() }));
+    // jsdom never ends vaul's close, so the body still ignores the pointer.
+    fireEvent.click(trigger);
+    expect(
+      within(await findDrawerNav())
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-expanded')),
+    ).toEqual(['false', 'true', 'true']);
   });
 
   it('sizes drawer links and headings at or above the 44px touch-target minimum', async () => {
@@ -1022,6 +1177,7 @@ describe('AppShell group folding (#1432)', () => {
     expect(linkNames(sidebar)).toEqual([
       HOME,
       ...CHURCH_ADMIN,
+      MODULES,
       ...SERVING,
       ...ADMIN_MANAGE.map((item) => `${MANAGEMENT}: ${item}`),
     ]);

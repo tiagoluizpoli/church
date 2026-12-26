@@ -5,12 +5,12 @@
 
 ## Summary
 
-Create the core domain entity layer for the Church Volunteer Scheduling Platform. This involves two locations: (1) a new `packages/core` package containing the reusable `Entity<T>` base class and `DomainError` base class — primitives shared across projects, and (2) 12 concrete domain entities inside `packages/api/src/domain/` following the 4-layer Clean Architecture blueprint. Entities have `protected` props, dedicated read-only getters, encapsulated mutation methods, and constructor-level date range invariant enforcement as a failsafe. The `EntityMapper` interface contract is also defined in the domain layer.
+Create the core domain entity layer for the Church Volunteer Scheduling Platform. This involves two locations: (1) a new `packages/building-blocks` package containing the reusable `Entity<T>` base class and `DomainError` base class — primitives shared across projects, and (2) 12 concrete domain entities inside `packages/api/src/domain/` following the 4-layer Clean Architecture blueprint. Entities have `protected` props, dedicated read-only getters, encapsulated mutation methods, and constructor-level date range invariant enforcement as a failsafe. The `EntityMapper` interface contract is also defined in the domain layer.
 
 ## Technical Context
 
 **Language/Version**: Bun (latest), TypeScript 5+
-**Primary Dependencies**: `@church/core` (workspace, for Entity base and DomainError base only)
+**Primary Dependencies**: `@church/building-blocks` (workspace, for Entity base and DomainError base only)
 **Storage**: N/A (domain layer is persistence-agnostic)
 **Testing**: Vitest (unit tests), Biome (linting/formatting)
 **Target Platform**: Backend (`packages/api`)
@@ -49,8 +49,8 @@ specs/005-domain-entities/
 ### Source Code (repository root)
 
 ```text
-packages/core/                        # NEW — shared base primitives
-├── package.json                      # @church/core — zero runtime deps
+packages/building-blocks/                        # NEW — shared base primitives
+├── package.json                      # @church/building-blocks — zero runtime deps
 ├── tsconfig.json
 ├── src/
 │   ├── index.ts                      # Barrel: Entity, DomainError
@@ -102,7 +102,7 @@ packages/api/tests/                   # EXISTING — extended with domain tests
     └── schema-alignment.test.ts      # Compile-time alignment with Drizzle
 ```
 
-**Structure Decision**: Domain entities are **folders within `packages/api`**, following the 4-layer Clean Architecture blueprint (presentation → application → domain → infrastructure). Only the `Entity<T>` base class and `DomainError` base live in `packages/core` as project-agnostic primitives. No separate domain package.
+**Structure Decision**: Domain entities are **folders within `packages/api`**, following the 4-layer Clean Architecture blueprint (presentation → application → domain → infrastructure). Only the `Entity<T>` base class and `DomainError` base live in `packages/building-blocks` as project-agnostic primitives. No separate domain package.
 
 ## Complexity Tracking
 
@@ -110,4 +110,4 @@ packages/api/tests/                   # EXISTING — extended with domain tests
 
 | Violation | Why Needed | Simpler Alternative Rejected Because |
 |-----------|------------|--------------------------------------|
-| New `packages/core` | Reusable base primitives (`Entity<T>`, `DomainError`) shared across future projects | Keeping them in `packages/api` would couple reusable primitives to a specific project |
+| New `packages/building-blocks` | Reusable base primitives (`Entity<T>`, `DomainError`) shared across future projects | Keeping them in `packages/api` would couple reusable primitives to a specific project |

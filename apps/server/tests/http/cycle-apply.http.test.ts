@@ -12,7 +12,7 @@ import {
   parseTimeOfDay,
   resetClock,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -24,56 +24,47 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbCycleManager } from '@/application/db-cycle-manager';
-import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
-import type { EventTemplateId } from '@/domain/branded-ids';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import type { Recurrence } from '@/domain/recurrence';
-import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import { toStoredPrecedence } from '@/domain/template-precedence';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbCycleManager } from '@/modules/core/application/db-cycle-manager';
+import { DbEventTemplateManager } from '@/modules/core/application/db-event-template-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { toStoredPrecedence } from '@/modules/core/domain/template-precedence';
+import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
 import { buildEventTemplate } from '@/seeds/builders/planning';
 import {
   buildCycle,
   type SeededCycleLifecycle,
 } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { insertChurchAddress } from '@/tests/test-support/church-address';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
-import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -98,17 +89,7 @@ beforeAll(async () => {
   const churchRepository = new DrizzleChurchRepository({ db });
   const eventRepository = new DrizzlePlanningEventRepository({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const participationRepository = new DrizzleMinistryParticipationRepository({
-    db,
-  });
   const templateRepository = new DrizzleEventTemplateRepository({ db });
-  const staffingSeeder = new UsualSetupStaffingSeeder({
-    profileSeeder: new ProfileSeeder(),
-    participationRepository,
-    shiftRepository: new DrizzleShiftRepository({ db }),
-    usualSetupRepository: new DrizzleUsualSetupRepository({ db }),
-    ministryRepository: new DrizzleMinistryRepository({ db }),
-  });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -122,16 +103,13 @@ beforeAll(async () => {
       eventRepository,
       churchRepository,
       unitOfWork,
-      participationRepository,
-      staffingSeeder,
-      volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
+      actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
+      servedModules: buildDrizzleServedModules({ db }),
     }),
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
       cycleRepository,
       eventRepository,
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -139,16 +117,6 @@ beforeAll(async () => {
       churchRepository,
       unitOfWork,
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-        .assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository,
-        volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
     }),
     eventTemplateManager: new DbEventTemplateManager({
       templateRepository,
@@ -156,14 +124,13 @@ beforeAll(async () => {
       unitOfWork,
     }),
     activeChurchResolver: activeChurchResolver as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     setupProgressManager: {} as never,
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository: actorRepository as never,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),
@@ -216,10 +183,12 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
     userId: UserId.from(seed.adminUserId),
     activeChurchId: churchId,
     volunteerId: isLeader ? VolunteerId.from(seed.adminVolunteerId) : null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId,
-      accessLevel: persona === 'admin' ? 'admin' : 'member',
-    },
+      memberId: 'member_1',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: isLeader
       ? [
           {
@@ -633,8 +602,8 @@ describe('POST /admin/cycles/:cycleId/apply-templates', () => {
   });
 
   it.each([
-    'sent',
-    'past-from-sent',
+    'open',
+    'past-from-open',
   ] as const)('refuses a %s Cycle with ILLEGAL_STATE_TRANSITION', async (state) => {
     const seed = await signIn();
     const sunday = await seedTemplate({ churchId: seed.churchAId });
@@ -874,7 +843,7 @@ describe('POST /admin/cycles/:cycleId/apply-templates', () => {
     expect(await storedBlocks(cycle.id)).toHaveLength(2);
   });
 
-  it('serializes with Send: a Draft applied first is sent whole, otherwise Apply is refused', async () => {
+  it('serializes with Open: a Draft applied first is opened whole, otherwise Apply is refused', async () => {
     const seed = await signIn();
     const saturday = await seedTemplate({
       churchId: seed.churchAId,
@@ -883,16 +852,16 @@ describe('POST /admin/cycles/:cycleId/apply-templates', () => {
     });
     const sunday = await seedTemplate({ churchId: seed.churchAId });
     const cycle = await seedCycle({ churchId: seed.churchAId, ...FORTNIGHT });
-    // Send refuses an empty Draft, so the Cycle already holds Events.
+    // Open refuses an empty Draft, so the Cycle already holds Events.
     expect((await apply(cycle.id, [saturday.template.id])).statusCode).toBe(
       201,
     );
 
-    const [applied, sent] = await Promise.all([
+    const [applied, opened] = await Promise.all([
       apply(cycle.id, [sunday.template.id]),
       app.inject({
         method: 'POST',
-        url: `/api/v1/admin/cycles/${cycle.id}/send`,
+        url: `/api/v1/admin/cycles/${cycle.id}/open`,
       }),
     ]);
 
@@ -900,7 +869,7 @@ describe('POST /admin/cycles/:cycleId/apply-templates', () => {
       .select()
       .from(event)
       .where(eq(event.cycleId, cycle.id));
-    expect(sent.statusCode).toBe(204);
+    expect(opened.statusCode).toBe(204);
     expect(rows.every((row) => row.status === 'scheduled')).toBe(true);
     if (applied.statusCode === 201) {
       expect(rows).toHaveLength(4);
@@ -950,7 +919,7 @@ async function storeWinner(
 }
 
 describe('Apply honours Template Precedence', () => {
-  it('skips only the loser blocks overlapping the winner on winner days, even when the winner is not applied', async () => {
+  it('adds every block of a loser applied without its winner', async () => {
     const seed = await signIn();
     const { loser, winner } = await seedWinnerOverWeekly(seed.churchAId);
     await storeWinner(seed.churchAId, winner.template.id, loser.template.id);
@@ -964,19 +933,50 @@ describe('Apply honours Template Precedence', () => {
 
     expect(response.json()).toEqual({
       generatedEventCount: 2,
-      generatedEventTimeBlockCount: 3,
+      generatedEventTimeBlockCount: 4,
       leftoverEventTimeBlocks: [],
     });
     expect(
       blocks.map((block) => [block.start.slice(0, 10), block.label]),
     ).toEqual([
       ['2026-10-04', 'Early'],
+      ['2026-10-04', 'Service'],
       ['2026-10-11', 'Early'],
       ['2026-10-11', 'Service'],
     ]);
   });
 
-  it('creates no Event when every block of the loser overlaps the winner', async () => {
+  it('skips only the loser blocks overlapping the winner on winner days when both are applied', async () => {
+    const seed = await signIn();
+    const { loser, winner } = await seedWinnerOverWeekly(seed.churchAId);
+    await storeWinner(seed.churchAId, winner.template.id, loser.template.id);
+    const cycle = await seedCycle({
+      churchId: seed.churchAId,
+      ...FIRST_TWO_SUNDAYS,
+    });
+
+    const response = await apply(cycle.id, [
+      loser.template.id,
+      winner.template.id,
+    ]);
+    const blocks = await storedBlocks(cycle.id);
+
+    expect(response.json()).toEqual({
+      generatedEventCount: 3,
+      generatedEventTimeBlockCount: 4,
+      leftoverEventTimeBlocks: [],
+    });
+    expect(
+      blocks.map((block) => [block.start.slice(0, 10), block.label]),
+    ).toEqual([
+      ['2026-10-04', 'Early'],
+      ['2026-10-04', 'Communion'],
+      ['2026-10-11', 'Early'],
+      ['2026-10-11', 'Service'],
+    ]);
+  });
+
+  it('creates no loser Event on a winner day when every block of the loser overlaps the winner', async () => {
     const seed = await signIn();
     const loser = await seedTemplate({
       churchId: seed.churchAId,
@@ -995,12 +995,22 @@ describe('Apply honours Template Precedence', () => {
       ...FIRST_TWO_SUNDAYS,
     });
 
-    const response = await apply(cycle.id, [loser.template.id]);
+    const response = await apply(cycle.id, [
+      loser.template.id,
+      winner.template.id,
+    ]);
+    const blocks = await storedBlocks(cycle.id);
 
     expect(response.json()).toMatchObject({
-      generatedEventCount: 1,
-      generatedEventTimeBlockCount: 1,
+      generatedEventCount: 2,
+      generatedEventTimeBlockCount: 2,
     });
+    expect(
+      blocks.map((block) => [block.start.slice(0, 10), block.label]),
+    ).toEqual([
+      ['2026-10-04', 'Communion'],
+      ['2026-10-11', 'Service'],
+    ]);
   });
 
   it('deletes nothing and lists the loser blocks already in the Cycle on winner days', async () => {

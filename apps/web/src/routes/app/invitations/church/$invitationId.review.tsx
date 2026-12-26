@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatRelative, parseInstant } from '@church/time';
+import { formatRelative, parseInstant } from '@lunalabs/time';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
@@ -13,17 +13,20 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
-import { InvitationFrame } from '@/features/invitations/components/invitation-frame';
 import {
   Alert,
   AlreadyAcceptedNotice,
   CHURCH_ACCESS_LABELS,
+  DeclinedNotice,
   InvitationFact,
+  isPassingFailure,
+  RequestFailedAlert,
   THROTTLED_STATUS,
   ThrottledNotice,
   UnavailableNotice,
   WrongLoginNotice,
-} from '@/features/invitations/components/invitation-review-parts';
+} from '@/features/core/invitations/components/invitation-review-parts';
+import { InvitationFrame } from '@/routes/app/invitations/-invitation-frame';
 import type {
   AcceptFailure,
   ChurchInvitationReviewContentProps,
@@ -117,17 +120,11 @@ function ChurchInvitationReviewContent({
     });
   };
 
-  if (declineMutation.data?.kind === 'declined') {
-    return (
-      <div className="space-y-1.5" role="status">
-        <h1 className="text-balance font-semibold text-2xl tracking-tight">
-          {m.join_declined_title()}
-        </h1>
-        <p className="text-pretty text-muted-foreground text-sm">
-          {m.join_declined_description()}
-        </p>
-      </div>
-    );
+  if (
+    declineMutation.data?.kind === 'declined' &&
+    statusQuery.data?.kind === 'redeemable'
+  ) {
+    return <DeclinedNotice churchName={statusQuery.data.churchName} />;
   }
 
   if (statusQuery.isLoading) {
@@ -270,8 +267,16 @@ function ChurchInvitationReviewContent({
         </Alert>
       ) : null}
 
+      {acceptMutation.isError ? (
+        <RequestFailedAlert error={acceptMutation.error} />
+      ) : null}
+
       {declineMutation.isError ? (
-        <Alert>{m.ministry_invitation_unavailable_title()}</Alert>
+        isPassingFailure(declineMutation.error) ? (
+          <RequestFailedAlert error={declineMutation.error} />
+        ) : (
+          <Alert>{m.ministry_invitation_unavailable_title()}</Alert>
+        )
       ) : null}
 
       <Button

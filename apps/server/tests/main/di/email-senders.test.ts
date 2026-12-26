@@ -1,10 +1,15 @@
+import {
+  CaptureEmailTransport,
+  DeliveryModeEmailTransport,
+  ResendEmailTransport,
+  SmtpEmailTransport,
+} from '@lunalabs/email';
 import { describe, expect, it } from 'vitest';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { DeliveryModeEmailSender } from '@/infrastructure/services/delivery-mode-email-sender';
-import { ResendEmailSender } from '@/infrastructure/services/resend-email-sender';
-import { SmtpEmailSender } from '@/infrastructure/services/smtp-email-sender';
 import { createEmailSenders } from '@/main/di/email-senders';
 import type { EmailSenderConfig } from '@/main/di/email-senders.types';
+import { emailTemplates } from '@/main/di/email-templates';
+import type { PasswordResetEmail } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import { TemplateEmailPreparer } from '@/modules/core/infrastructure/services/template-email-preparer';
 
 function config(overrides: Partial<EmailSenderConfig>): EmailSenderConfig {
   return {
@@ -26,35 +31,55 @@ function config(overrides: Partial<EmailSenderConfig>): EmailSenderConfig {
 
 describe('createEmailSenders', () => {
   it.each([
-    ['development', undefined, SmtpEmailSender],
-    ['development', 'smtp', SmtpEmailSender],
-    ['development', 'resend', ResendEmailSender],
-    ['development', 'capture', CaptureEmailSender],
-    ['test', undefined, CaptureEmailSender],
-    ['test', 'smtp', CaptureEmailSender],
-    ['test', 'resend', CaptureEmailSender],
-    ['production', undefined, ResendEmailSender],
-    ['production', 'smtp', ResendEmailSender],
-    ['production', 'capture', ResendEmailSender],
+    ['development', undefined, SmtpEmailTransport],
+    ['development', 'smtp', SmtpEmailTransport],
+    ['development', 'resend', ResendEmailTransport],
+    ['development', 'capture', CaptureEmailTransport],
+    ['test', undefined, CaptureEmailTransport],
+    ['test', 'smtp', CaptureEmailTransport],
+    ['test', 'resend', CaptureEmailTransport],
+    ['production', undefined, ResendEmailTransport],
+    ['production', 'smtp', ResendEmailTransport],
+    ['production', 'capture', ResendEmailTransport],
   ] as const)('%s with %s selects the expected sender', (nodeEnv, devSender, expected) => {
     const { serverEmailSender } = createEmailSenders(
       config({ nodeEnv, devSender }),
     );
-    expect(serverEmailSender).toBeInstanceOf(expected);
+    expect(serverEmailSender.transport).toBeInstanceOf(expected);
   });
 
   it.each([
-    ['development', 'production', DeliveryModeEmailSender],
-    ['staging', 'production', DeliveryModeEmailSender],
-    ['staging', 'development', DeliveryModeEmailSender],
-    ['production', 'production', ResendEmailSender],
-    ['production', 'development', ResendEmailSender],
-    ['staging', 'test', CaptureEmailSender],
+    ['development', 'production', DeliveryModeEmailTransport],
+    ['staging', 'production', DeliveryModeEmailTransport],
+    ['staging', 'development', DeliveryModeEmailTransport],
+    ['production', 'production', ResendEmailTransport],
+    ['production', 'development', ResendEmailTransport],
+    ['staging', 'test', CaptureEmailTransport],
   ] as const)('the %s environment under NODE_ENV=%s selects the expected sender', (environment, nodeEnv, expected) => {
     const { serverEmailSender } = createEmailSenders(
       config({ environment, nodeEnv, devSender: 'capture' }),
     );
-    expect(serverEmailSender).toBeInstanceOf(expected);
+    expect(serverEmailSender.transport).toBeInstanceOf(expected);
+  });
+
+  it('prepares with the Resend sender address, so both destinations get one request', () => {
+    const { serverEmailSender } = createEmailSenders(
+      config({ environment: 'staging' }),
+    );
+    const payload = {
+      kind: 'auth.password-reset',
+      to: 'tester@example.test',
+      resetUrl: 'https://app.test/reset-password?token=t',
+      linkLifetime: { hours: 1 },
+    } as const;
+    const resend = new TemplateEmailPreparer({
+      from: config({}).resend.from,
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    expect(serverEmailSender.prepare({ payload, locale: 'en' })).toEqual(
+      resend.prepare({ payload, locale: 'en' }),
+    );
   });
 
   it('requires Resend credentials in staging, so switching the mode later cannot fail at send', () => {
@@ -116,13 +141,14 @@ describe('createEmailSenders', () => {
 
   it('starts when SMTP is unreachable and reports failure on send', async () => {
     const { serverEmailSender } = createEmailSenders(config({}));
+    const payload: PasswordResetEmail = {
+      kind: 'auth.password-reset',
+      to: 'x@example.com',
+      resetUrl: 'https://app.test/r',
+      linkLifetime: { minutes: 5 },
+    };
     const email = serverEmailSender.prepare({
-      payload: {
-        kind: 'auth.password-reset',
-        to: 'x@example.com',
-        resetUrl: 'https://app.test/r',
-        linkLifetime: { minutes: 5 },
-      },
+      payload,
       locale: 'en',
     });
     await expect(serverEmailSender.deliver({ email })).rejects.toMatchObject({

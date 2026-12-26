@@ -5,17 +5,16 @@ import {
   event,
   eventTimeBlock,
 } from '@church/db';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PublicChurchProfileController } from '@/api/controllers/public-church-profile-controller';
-import { DbPublicChurchProfileManager } from '@/application/db-public-church-profile-manager';
-import { DbPublicEventManager } from '@/application/db-public-event-manager';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleChurchProgrammeRepository } from '@/infrastructure/repositories/drizzle-church-programme.repository';
-import { DrizzlePublicEventRepository } from '@/infrastructure/repositories/drizzle-public-event.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { PublicChurchProfileController } from '@/modules/core/api/controllers/public-church-profile-controller';
+import { DbPublicChurchProfileManager } from '@/modules/core/application/db-public-church-profile-manager';
+import { DbPublicEventManager } from '@/modules/core/application/db-public-event-manager';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchProgrammeRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-programme.repository';
+import { DrizzlePublicEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-public-event.repository';
 import { buildChurch } from '@/seeds/builders/church';
 import {
   buildCycle,
@@ -23,6 +22,7 @@ import {
   buildEventTimeBlock,
   buildEventTimeBlockMove,
 } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   testDb as db,
   truncateAll,
@@ -41,7 +41,7 @@ const at = (value: string) => parseInstant({ value: `${value}:00.000Z` });
 let app: FastifyTypedInstance;
 let clientIp = 0;
 let remoteAddress = '';
-let sentCycleId: string;
+let openCycleId: string;
 let draftCycleId: string;
 
 beforeAll(async () => {
@@ -92,12 +92,12 @@ beforeEach(async () => {
     slug: 'ib-esperanca',
     timezone: 'America/Sao_Paulo',
   });
-  sentCycleId = (
+  openCycleId = (
     await buildCycle({
       db,
       churchId: CHURCH_A,
-      name: 'Sent',
-      state: 'sent',
+      name: 'Open',
+      state: 'open',
       startDate: '2099-01-01' as never,
       endDate: '2099-12-31' as never,
     })
@@ -133,7 +133,7 @@ async function seedEvent({
   const created = await buildEvent({
     db,
     churchId: CHURCH_A,
-    cycleId: cycleId ?? sentCycleId,
+    cycleId: cycleId ?? openCycleId,
     title,
     start: at(start),
     end: at(end),
@@ -279,7 +279,7 @@ describe('GET /public/churches/:slug/events', () => {
     ]);
   });
 
-  it('leaves out an Event reopened to draft inside a Sent Cycle', async () => {
+  it('leaves out an Event reopened to draft inside an Open Cycle', async () => {
     await seedEvent({ title: 'Publico', start: '2099-03-01T13:00' });
     await seedEvent({
       title: 'Reaberto',

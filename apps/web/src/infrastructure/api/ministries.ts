@@ -7,6 +7,8 @@
 import type {
   AddMinistryMember201,
   AddMinistryMemberBody,
+  ArchiveMinistryRoleBody,
+  ArchiveSectorBody,
   CreateMinistry201,
   CreateMinistryBody,
   CreateMinistryRole201,
@@ -15,6 +17,7 @@ import type {
   CreateSectorBody,
   GetEventGroups200,
   GetMinistry200,
+  GetMinistryScheduling200,
   GetMinistrySummary200,
   ListMinistries200,
   ListMinistryAddCandidates200,
@@ -39,7 +42,9 @@ import type {
   SaveEventGroupsBody,
   SaveUsualSetupBlock200,
   SaveUsualSetupBlockBody,
-  UndoMinistryMemberAddBody
+  UndoMinistryMemberAddBody,
+  UpdateMinistryScheduling200,
+  UpdateMinistrySchedulingBody
 } from './churchAPI.schemas';
 
 import { apiClient } from '../../utils/api-client';
@@ -127,7 +132,7 @@ const archiveMinistry = (
       );
     }
   /**
- * Create a Ministry Invitation granting a Ministry Access Level and Roles to someone outside the Church. Paired-only: it always rides on a Church Invitation to the same address (an existing pending one is reused). An address that already belongs to a Church Member of this Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the Ministry instead.
+ * Create a Ministry Invitation granting a Ministry Access Level and Roles to someone outside the Church. It rides on a Church Invitation to the same address (an existing pending one is reused; `kind: chained`). An address that already belongs to a Church Member of this Church is refused with `ADD_CHURCH_MEMBER_INSTEAD`; add them to the Ministry instead. The exception is a Church Member who volunteers in another Church, whom no add can reach: they get an unpaired invitation (`kind: ministry-only`) by Notification and accept it as a Volunteer Transfer. A Ministry leader never changes a pending Administrador offer: theirs pairs with a live one as it is, and an expired one is refused with `PENDING_CHURCH_INVITATION_EXISTS`.
  * @summary Mint a Ministry Invitation
  */
 const mintMinistryInvitation = (
@@ -142,7 +147,7 @@ const mintMinistryInvitation = (
       );
     }
   /**
- * Queue one fresh delivery of a pending or expired Ministry Invitation and restart its validity: the Ministry lifetime when standalone, or the Church lifetime for the Church Invitation and every still-pending Ministry Invitation sharing it. IDs, inviter, Access Levels and Roles are kept. A ChurchAdmin may resend any; a Ministry leader only volunteer-level invitations in Ministries they lead (403 INSUFFICIENT_INVITATION_AUTHORITY otherwise). Unmanaged, missing and other-Church targets are one 404. 409 INVITATION_NOT_PENDING when the invitation or its Church Invitation was already accepted, declined or revoked. 429 when the per-invitation cooldown or daily cap applies.
+ * Queue one fresh delivery of a pending or expired Ministry Invitation and restart its validity: the Ministry lifetime when standalone, or the Church lifetime for the Church Invitation and every still-pending Ministry Invitation sharing it. IDs, inviter, Access Levels and Roles are kept. A Ministry leader resending a half of a pending Administrador offer re-sends only their own invitation and restarts nothing; once that offer expired, 409 INVITATION_NOT_PENDING. A ChurchAdmin may resend any; a Ministry leader only volunteer-level invitations in Ministries they lead (403 INSUFFICIENT_INVITATION_AUTHORITY otherwise). Unmanaged, missing and other-Church targets are one 404. 409 INVITATION_NOT_PENDING when the invitation or its Church Invitation was already accepted, declined or revoked. 429 when the per-invitation cooldown or daily cap applies.
  * @summary Resend a Ministry Invitation
  */
 const resendMinistryInvitation = (
@@ -155,7 +160,7 @@ const resendMinistryInvitation = (
       );
     }
   /**
- * Revoke a pending or expired Ministry Invitation, recording the caller, the time and the reason `manual`; the body takes no actor or reason. Its Church Invitation is revoked too when no other pending Ministry Invitation still uses it. Accepted Memberships are untouched and no notice is sent. A ChurchAdmin may revoke any; a Ministry leader only volunteer-level invitations in Ministries they lead (403 INSUFFICIENT_INVITATION_AUTHORITY otherwise). Unmanaged, missing and other-Church targets are one 404. 409 INVITATION_NOT_PENDING when it was already accepted, declined or revoked.
+ * Revoke a pending or expired Ministry Invitation, recording the caller, the time and the reason `manual`; the body takes no actor or reason. Its Church Invitation is revoked too when no other pending Ministry Invitation still uses it, except an Administrador offer revoked by a Ministry leader, which stays pending. Accepted Memberships are untouched and no notice is sent. A ChurchAdmin may revoke any; a Ministry leader only volunteer-level invitations in Ministries they lead (403 INSUFFICIENT_INVITATION_AUTHORITY otherwise). Unmanaged, missing and other-Church targets are one 404. 409 INVITATION_NOT_PENDING when it was already accepted, declined or revoked.
  * @summary Revoke a Ministry Invitation
  */
 const revokeMinistryInvitation = (
@@ -211,15 +216,18 @@ const renameMinistryRole = (
       );
     }
   /**
- * Hide a Role from new use, keeping qualifications, Memberships and Assignments. Refused with blockers while an upcoming ShiftRequirement or a UsualSetup headcount uses it.
+ * Hide a Role from new use, keeping qualifications, Memberships and Assignments. Refused with blockers while an upcoming ShiftRequirement or a UsualSetup headcount uses it. While Volunteer Scheduling is off, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.
  * @summary Archive a Role
  */
 const archiveMinistryRole = (
     ministryId: string,
     roleId: string,
+    archiveMinistryRoleBody: ArchiveMinistryRoleBody,
  ) => {
       return apiClient<null>(
-      {url: `/api/v1/ministries/${ministryId}/roles/${roleId}/archive`, method: 'POST'
+      {url: `/api/v1/ministries/${ministryId}/roles/${roleId}/archive`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: archiveMinistryRoleBody
     },
       );
     }
@@ -338,15 +346,18 @@ const renameSector = (
       );
     }
   /**
- * Retire an active Sector from new use, keeping its history. Refused with typed blocker locations while upcoming ShiftRequirements or a UsualSetup headcount use it.
+ * Retire an active Sector from new use, keeping its history. Refused with typed blocker locations while upcoming ShiftRequirements or a UsualSetup headcount use it. While Volunteer Scheduling is off, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.
  * @summary Archive a Sector
  */
 const archiveSector = (
     ministryId: string,
     sectorId: string,
+    archiveSectorBody: ArchiveSectorBody,
  ) => {
       return apiClient<null>(
-      {url: `/api/v1/ministries/${ministryId}/sectors/${sectorId}/archive`, method: 'POST'
+      {url: `/api/v1/ministries/${ministryId}/sectors/${sectorId}/archive`, method: 'POST',
+      headers: {'Content-Type': 'application/json', },
+      data: archiveSectorBody
     },
       );
     }
@@ -379,6 +390,33 @@ const saveUsualSetupBlock = (
       );
     }
   /**
+ * Whether the Ministry serves Volunteer Scheduling (serving, stopping while its work under way finishes, or stopped), whether switching it off now would wait for work under way, and its Prep and Wrap-up minutes.
+ * @summary Read a Ministry's Volunteer Scheduling part
+ */
+const getMinistryScheduling = (
+    ministryId: string,
+ ) => {
+      return apiClient<GetMinistryScheduling200>(
+      {url: `/api/v1/ministries/${ministryId}/scheduling/`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * serving false asks for a stop unless one was asked already: with work under way the Ministry is stopping until it ends, otherwise stopped at once. serving true clears the stop, which cancels a stopping one and serves a stopped one again. Prep and Wrap-up are whole minutes from 0 to 240. Answers as the read.
+ * @summary Change a Ministry's Volunteer Scheduling part
+ */
+const updateMinistryScheduling = (
+    ministryId: string,
+    updateMinistrySchedulingBody: UpdateMinistrySchedulingBody,
+ ) => {
+      return apiClient<UpdateMinistryScheduling200>(
+      {url: `/api/v1/ministries/${ministryId}/scheduling/`, method: 'PATCH',
+      headers: {'Content-Type': 'application/json', },
+      data: updateMinistrySchedulingBody
+    },
+      );
+    }
+  /**
  * The Ministry's Event groups in order with their EventTemplates, the catch-all's custom name, and every EventTemplate of the Church. No groups means the export is one plain list.
  * @summary Read a Ministry's Event groups
  */
@@ -405,7 +443,7 @@ const saveEventGroups = (
     },
       );
     }
-  return {listMinistries,createMinistry,listMinistryDirectory,getMinistry,renameMinistry,archiveMinistry,mintMinistryInvitation,resendMinistryInvitation,revokeMinistryInvitation,listMinistryRoles,createMinistryRole,renameMinistryRole,archiveMinistryRole,getMinistrySummary,listMinistryMembers,addMinistryMember,listMinistryAddCandidates,undoMinistryMemberAdd,listSectors,createSector,renameSector,archiveSector,listUsualSetup,saveUsualSetupBlock,getEventGroups,saveEventGroups}};
+  return {listMinistries,createMinistry,listMinistryDirectory,getMinistry,renameMinistry,archiveMinistry,mintMinistryInvitation,resendMinistryInvitation,revokeMinistryInvitation,listMinistryRoles,createMinistryRole,renameMinistryRole,archiveMinistryRole,getMinistrySummary,listMinistryMembers,addMinistryMember,listMinistryAddCandidates,undoMinistryMemberAdd,listSectors,createSector,renameSector,archiveSector,listUsualSetup,saveUsualSetupBlock,getMinistryScheduling,updateMinistryScheduling,getEventGroups,saveEventGroups}};
 export type ListMinistriesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistries']>>>
 export type CreateMinistryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['createMinistry']>>>
 export type ListMinistryDirectoryResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listMinistryDirectory']>>>
@@ -430,5 +468,7 @@ export type RenameSectorResult = NonNullable<Awaited<ReturnType<ReturnType<typeo
 export type ArchiveSectorResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['archiveSector']>>>
 export type ListUsualSetupResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['listUsualSetup']>>>
 export type SaveUsualSetupBlockResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['saveUsualSetupBlock']>>>
+export type GetMinistrySchedulingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['getMinistryScheduling']>>>
+export type UpdateMinistrySchedulingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['updateMinistryScheduling']>>>
 export type GetEventGroupsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['getEventGroups']>>>
 export type SaveEventGroupsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getMinistries>['saveEventGroups']>>>

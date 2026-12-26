@@ -1,7 +1,9 @@
 import { defineConfig } from 'drizzle-kit';
 
 export default defineConfig({
-  schema: './src/schema',
+  // Every schema file in every Module folder: drizzle-kit reads only the top
+  // level of a folder (spec #1536).
+  schema: './src/schema/**/*.ts',
   out: './src/migrations',
   dialect: 'postgresql',
   dbCredentials: {

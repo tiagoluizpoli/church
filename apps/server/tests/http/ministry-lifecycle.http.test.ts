@@ -1,13 +1,20 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
 import {
+  actuallyServes,
   cycle,
   ministry,
   ministryMembership,
   ministryParticipation,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
-import { addMinutes, fromDate, resetClock, setTestClock } from '@church/time';
+import {
+  addMinutes,
+  fromDate,
+  parseTimeOfDay,
+  resetClock,
+  setTestClock,
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -19,38 +26,47 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { MinistryController } from '@/api/controllers/ministry-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbMinistryManager } from '@/application/db-ministry-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryInvitationRepository } from '@/infrastructure/repositories/drizzle-ministry-invitation.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleSectorRepository } from '@/infrastructure/repositories/drizzle-sector.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryController } from '@/modules/core/api/controllers/ministry-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { IServedModule } from '@/modules/core/domain/contracts/application/served-module';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
+import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
+import { buildEventTemplate, buildUsualSetup } from '@/seeds/builders/planning';
 import {
   buildCycle,
   buildEvent,
+  buildEventTimeBlock,
   buildMinistryParticipation,
+  buildParticipationInclusions,
 } from '@/seeds/builders/scheduling';
 import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -64,10 +80,15 @@ const mockGetSession = vi.mocked(
 const activeChurchResolver = { resolve: vi.fn() };
 
 let app: FastifyTypedInstance;
+const [scheduling] = buildDrizzleServedModules({ db: schedulingTestDb });
+if (!scheduling) throw new Error('Scheduling is a served Module');
+/** The Modules the Ministry manager calls; a test may add one that fails. */
+const servedModules: IServedModule[] = [scheduling];
+const unitOfWork = new DrizzleUnitOfWork({ db: schedulingTestDb });
 
 beforeAll(async () => {
   const db = schedulingTestDb;
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -79,14 +100,15 @@ beforeAll(async () => {
     config: appConfig,
     ministryManager: new DbMinistryManager({
       ministryRepo,
-      volunteerRepo: new DrizzleVolunteerRepository({ db }),
       invitationRepo: new DrizzleMinistryInvitationRepository({
         db,
         config: appConfig,
       }),
-      unitOfWork: new DrizzleUnitOfWork({ db }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
+      unitOfWork,
       sectorRepo: new DrizzleSectorRepository({ db }),
       roleRepo: new DrizzleRoleRepository({ db }),
+      servedModules,
     }),
     ministryInvitationManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
@@ -94,8 +116,6 @@ beforeAll(async () => {
       manager: new DbAuthorityManager({
         actorRepository: new DrizzleAuthorityActorResolver({ db }),
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: ministryRepo,
       }),
     }),
@@ -401,6 +421,42 @@ describe('POST /ministries', () => {
     expect((await create({ name: 'old' })).statusCode).toBe(201);
   });
 
+  it('gives a new Ministry its serving Scheduling part', async () => {
+    signIn('admin');
+
+    const res = await create({ name: 'Media' });
+
+    expect(res.statusCode).toBe(201);
+    const ministryId = MinistryId.from(res.json().id);
+    const serving = await unitOfWork.run((tx) =>
+      scheduling.listServingMinistries({
+        churchId: ChurchId.from(CHURCH_A),
+        ministryIds: [ministryId],
+        tx,
+      }),
+    );
+    expect(serving).toEqual([ministryId]);
+  });
+
+  it('creates no Ministry when a served Module fails after Scheduling wrote its part', async () => {
+    signIn('admin');
+    const failing: IServedModule = {
+      module: 'failing',
+      onMinistryCreated: () => Promise.reject(new Error('Part not written')),
+      listServingMinistries: () => Promise.resolve([]),
+      listWorkingMinutes: () => Promise.resolve([]),
+    };
+    servedModules.push(failing);
+
+    try {
+      expect((await create({ name: 'Media' })).statusCode).toBe(500);
+    } finally {
+      servedModules.pop();
+    }
+    expect(await listedNames()).toEqual(['kids', 'Worship']);
+    expect((await create({ name: 'Media' })).statusCode).toBe(201);
+  });
+
   it('lets exactly one of two concurrent case-variant creates win', async () => {
     signIn('admin');
 
@@ -516,6 +572,8 @@ describe('POST /ministries/:ministryId/archive', () => {
     startMinutes: number;
     endMinutes: number;
     status?: 'draft' | 'scheduled' | 'cancelled' | 'past';
+    /** `false` is "Não serve": a participation that includes no block. */
+    serves?: boolean;
   }
 
   /** A Cycle (one per name) with one Event the Ministry participates in. */
@@ -525,6 +583,7 @@ describe('POST /ministries/:ministryId/archive', () => {
     startMinutes,
     endMinutes,
     status = 'scheduled',
+    serves = true,
   }: ParticipateInput) {
     const db = schedulingTestDb;
     const existing = await db
@@ -540,7 +599,7 @@ describe('POST /ministries/:ministryId/archive', () => {
         // Cycles of a Church may not overlap; the Event dates are what count.
         startDate: `${2030 + cycleCount}-01-01` as never,
         endDate: `${2030 + cycleCount++}-12-31` as never,
-        state: 'sent',
+        state: 'open',
       }));
     const eventRow = await buildEvent({
       db,
@@ -551,13 +610,22 @@ describe('POST /ministries/:ministryId/archive', () => {
       end: at(endMinutes),
       status,
     });
+    const block = serves
+      ? await buildEventTimeBlock({
+          db,
+          churchId: CHURCH_A,
+          eventId: eventRow.id,
+          start: at(startMinutes),
+          end: at(endMinutes),
+        })
+      : null;
     await buildMinistryParticipation({
       db,
       churchId: CHURCH_A,
       ministryId,
       eventId: eventRow.id,
       state: 'preparing',
-      eventTimeBlockIds: [],
+      eventTimeBlockIds: block ? [block.id] : [],
     });
     return { cycleId: cycleRow.id, eventId: eventRow.id };
   }
@@ -590,6 +658,22 @@ describe('POST /ministries/:ministryId/archive', () => {
     expect((await archive(fixture.worshipId)).statusCode).toBe(404);
   });
 
+  it('archives a Ministry that is only "Não serve" in upcoming Events', async () => {
+    await participate({
+      ministryId: fixture.worshipId,
+      cycleName: 'June',
+      startMinutes: 60,
+      endMinutes: 120,
+      serves: false,
+    });
+    signIn('admin');
+
+    const res = await archive(fixture.worshipId);
+
+    expect(res.statusCode).toBe(204);
+    expect(await listedNames()).toEqual(['kids']);
+  });
+
   it('keeps the identity, name, memberships and participation for historical reads, and frees the name', async () => {
     const { eventId } = await participate({
       ministryId: fixture.worshipId,
@@ -603,6 +687,7 @@ describe('POST /ministries/:ministryId/archive', () => {
 
     const historical = await new DrizzleMinistryRepository({
       db: schedulingTestDb,
+      reviewAnswers: [],
     }).getById({ churchId: CHURCH_A as never, id: fixture.worshipId as never });
     expect(historical.name).toBe('Worship');
     expect(historical.deletedAt).toEqual(NOW);
@@ -619,7 +704,7 @@ describe('POST /ministries/:ministryId/archive', () => {
     expect((await create({ name: 'worship' })).statusCode).toBe(201);
   });
 
-  it('refuses with the distinct Cycles of future, ongoing, cancelled and stale-status Events, localized', async () => {
+  it('refuses with the distinct Cycles it serves in future, ongoing and stale-status Events, localized', async () => {
     const june = await participate({
       ministryId: fixture.worshipId,
       cycleName: 'June',
@@ -631,7 +716,21 @@ describe('POST /ministries/:ministryId/archive', () => {
       cycleName: 'June',
       startMinutes: 1440,
       endMinutes: 1500,
+      serves: false,
+    });
+    await participate({
+      ministryId: fixture.worshipId,
+      cycleName: 'Cancelled',
+      startMinutes: 1440,
+      endMinutes: 1500,
       status: 'cancelled',
+    });
+    await participate({
+      ministryId: fixture.worshipId,
+      cycleName: 'Not served',
+      startMinutes: 60,
+      endMinutes: 120,
+      serves: false,
     });
     const ongoing = await participate({
       ministryId: fixture.worshipId,
@@ -722,7 +821,7 @@ describe('POST /ministries/:ministryId/archive', () => {
     expect((await archive(fixture.worshipId)).statusCode).toBe(401);
   });
 
-  it('waits for an in-flight new-use write and then refuses with its Cycle', async () => {
+  it('waits for an in-flight serving write and then refuses with its Cycle', async () => {
     const db = schedulingTestDb;
     const cycleRow = await buildCycle({
       db,
@@ -730,7 +829,7 @@ describe('POST /ministries/:ministryId/archive', () => {
       name: 'Racing',
       startDate: '2026-01-01' as never,
       endDate: '2026-12-31' as never,
-      state: 'sent',
+      state: 'open',
     });
     const eventRow = await buildEvent({
       db,
@@ -743,7 +842,7 @@ describe('POST /ministries/:ministryId/archive', () => {
     });
     signIn('admin');
     const unitOfWork = new DrizzleUnitOfWork({ db });
-    const planning = new DrizzlePlanningEventRepository({ db });
+    const planning = new DrizzleMinistryParticipationRepository({ db });
     let release!: () => void;
     let seeded!: () => void;
     const seededSignal = new Promise<void>((resolve) => {
@@ -756,6 +855,25 @@ describe('POST /ministries/:ministryId/archive', () => {
         cycleId: eventRow.cycleId as never,
         eventId: eventRow.id as never,
         tx,
+      });
+      // Only serving blocks archiving, so the in-flight write serves a block.
+      const writer = getClient({ db, tx });
+      const block = await buildEventTimeBlock({
+        db: writer,
+        churchId: CHURCH_A,
+        eventId: eventRow.id,
+        start: at(60),
+        end: at(120),
+      });
+      const [participation] = await writer
+        .select({ id: ministryParticipation.id })
+        .from(ministryParticipation)
+        .where(eq(ministryParticipation.ministryId, fixture.worshipId));
+      await buildParticipationInclusions({
+        db: writer,
+        churchId: CHURCH_A,
+        participationId: participation?.id ?? '',
+        eventTimeBlockIds: [block.id],
       });
       seeded();
       await new Promise<void>((resolve) => {
@@ -795,8 +913,11 @@ describe('POST /ministries/:ministryId/archive', () => {
       status: 'draft',
     });
     const unitOfWork = new DrizzleUnitOfWork({ db });
-    const ministryRepo = new DrizzleMinistryRepository({ db });
-    const planning = new DrizzlePlanningEventRepository({ db });
+    const ministryRepo = new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    });
+    const planning = new DrizzleMinistryParticipationRepository({ db });
     let release!: () => void;
     let archived!: () => void;
     const archivedSignal = new Promise<void>((resolve) => {
@@ -834,6 +955,110 @@ describe('POST /ministries/:ministryId/archive', () => {
     expect(seededMinistries).toEqual([{ ministryId: fixture.kidsId }]);
   });
 
+  it("makes Open's copy of the usual serves that waited on an in-flight archive leave the Ministry out", async () => {
+    const db = schedulingTestDb;
+    const template = await buildEventTemplate({
+      db,
+      churchId: CHURCH_A,
+      name: 'Racing template',
+      recurrence: { kind: 'weekly', weekdays: [0] },
+      blocks: [
+        {
+          label: 'Service',
+          startTime: parseTimeOfDay({ value: '10:00' }),
+          endTime: parseTimeOfDay({ value: '11:00' }),
+        },
+      ],
+    });
+    const [templateBlock] = template.blocks;
+    if (!templateBlock) throw new Error('template block');
+    for (const ministryId of [fixture.worshipId, fixture.kidsId]) {
+      await buildUsualSetup({
+        db,
+        churchId: CHURCH_A,
+        ministryId,
+        sourceTemplateTimeBlockId: templateBlock.id,
+        id: randomUUID(),
+        serves: true,
+        shiftSplit: { kind: 'equal', count: 1 },
+        headcounts: [],
+      });
+    }
+    const cycleRow = await buildCycle({
+      db,
+      churchId: CHURCH_A,
+      name: 'Racing',
+      startDate: '2026-01-01' as never,
+      endDate: '2026-12-31' as never,
+      state: 'draft',
+    });
+    const eventRow = await buildEvent({
+      db,
+      churchId: CHURCH_A,
+      cycleId: cycleRow.id,
+      title: 'Racing event',
+      start: at(60),
+      end: at(120),
+      status: 'draft',
+    });
+    const block = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: eventRow.id,
+      sourceTemplateTimeBlockId: templateBlock.id,
+      start: at(60),
+      end: at(120),
+    });
+    const unitOfWork = new DrizzleUnitOfWork({ db });
+    const ministryRepo = new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    });
+    let release!: () => void;
+    let archived!: () => void;
+    const archivedSignal = new Promise<void>((resolve) => {
+      archived = resolve;
+    });
+    const scope = {
+      churchId: CHURCH_A as never,
+      ministryId: fixture.worshipId as never,
+    };
+
+    // The archive transaction's own steps, paused before commit.
+    const archiving = unitOfWork.run(async (tx) => {
+      await ministryRepo.lockActive({ ...scope, strength: 'update', tx });
+      await ministryRepo.archive({ ...scope, archivedAt: NOW, tx });
+      archived();
+      await new Promise<void>((resolve) => {
+        release = resolve;
+      });
+    });
+    await archivedSignal;
+    const copying = unitOfWork.run((tx) =>
+      new DrizzleActuallyServesRepository({ db }).copyUsual({
+        churchId: CHURCH_A as never,
+        eventTimeBlockIds: [block.id as never],
+        listServing: ({ ministryIds }) =>
+          scheduling.listServingMinistries({
+            churchId: CHURCH_A as never,
+            ministryIds,
+            tx,
+          }),
+        tx,
+      }),
+    );
+    await new Promise((resolve) => setTimeout(resolve, 200));
+    release();
+    await archiving;
+    await copying;
+
+    const serving = await db
+      .select({ ministryId: actuallyServes.ministryId })
+      .from(actuallyServes)
+      .where(eq(actuallyServes.eventTimeBlockId, block.id));
+    expect(serving).toEqual([{ ministryId: fixture.kidsId }]);
+  });
+
   it('keeps an archived Ministry out of fresh Cycle seeding', async () => {
     const db = schedulingTestDb;
     signIn('admin');
@@ -856,11 +1081,13 @@ describe('POST /ministries/:ministryId/archive', () => {
       status: 'draft',
     });
 
-    await new DrizzlePlanningEventRepository({ db }).seedParticipations({
-      churchId: CHURCH_A as never,
-      cycleId: eventRow.cycleId as never,
-      eventId: eventRow.id as never,
-    });
+    await new DrizzleMinistryParticipationRepository({ db }).seedParticipations(
+      {
+        churchId: CHURCH_A as never,
+        cycleId: eventRow.cycleId as never,
+        eventId: eventRow.id as never,
+      },
+    );
 
     const seededMinistries = await db
       .select({ ministryId: ministryParticipation.ministryId })

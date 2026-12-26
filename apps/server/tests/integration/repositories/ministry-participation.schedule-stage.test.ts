@@ -1,12 +1,12 @@
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId } from '@/domain/branded-ids';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import {
   deriveScheduleStage,
   PARTICIPATION_STATE_OPTIONS,
   type ParticipationState,
-} from '@/domain/entities/ministry-participation';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+} from '@/modules/scheduling/domain/entities/ministry-participation';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import {
   buildEvent,
@@ -19,6 +19,7 @@ import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { schedulesOfAdmin } from '@/tests/test-support/list-access';
 
 /** Every subset of the serving states, the empty one included. */
 const COMBINATIONS: ParticipationState[][] = Array.from(
@@ -40,7 +41,7 @@ describe('Schedule stage in SQL', () => {
       name: 'October 2026',
       startDate: new Date('2026-10-01T00:00:00.000Z'),
       endDate: new Date('2026-10-31T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const expected = new Map<string, string>();
     for (const [index, states] of COMBINATIONS.entries()) {
@@ -85,7 +86,8 @@ describe('Schedule stage in SQL', () => {
       db,
     }).listScheduleRows({
       churchId: ChurchId.from(churchId),
-      cycleStates: ['sent'],
+      visibleTo: schedulesOfAdmin({ churchId: ChurchId.from(churchId) }),
+      cycleStates: ['open'],
       limit: 50,
     });
 

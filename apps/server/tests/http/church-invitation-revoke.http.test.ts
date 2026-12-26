@@ -13,7 +13,7 @@ import {
   resetClock,
   setTestClock,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -25,15 +25,16 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { InvitationController } from '@/api/controllers/invitation-controller';
+import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { InvitationController } from '@/modules/core/api/controllers/invitation-controller';
 import {
   revokeChurchOffer,
   revokeMinistryHalf,
-} from '@/application/invitation-revocation';
-import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
-import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+} from '@/modules/core/application/invitation-revocation';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry, buildRole } from '@/seeds/builders/ministry';
@@ -41,6 +42,7 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -204,7 +206,8 @@ async function churchOffer(input: ChurchOfferInput = {}) {
     id,
     organizationId: CHURCH_A,
     email: input.email ?? `${id}@invitee.test`,
-    role: input.role ?? 'admin',
+    betterAuthRole: 'member',
+    offeredAccessRole: (input.role ?? 'admin') === 'admin' ? 'admin' : null,
     status: input.status ?? 'pending',
     expiresAt: input.expiresAt ?? FUTURE,
     inviterId: userIds.admin,
@@ -355,7 +358,7 @@ describe('POST /invitations/church/:invitationId/revoke — authority', () => {
     expect(res.statusCode).toBe(204);
     expect(await churchRow(id)).toMatchObject({
       ...revokedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
       inviterId: userIds.admin,
       expiresAt: PAST,
     });
@@ -432,7 +435,7 @@ describe('POST /invitations/church/:invitationId/revoke — shared offer', () =>
     expect(res.statusCode).toBe(204);
     expect(await churchRow(id)).toMatchObject({
       ...revokedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
     expect(await ministryRow(worshipHalf)).toMatchObject({
       ...revokedBy('admin'),

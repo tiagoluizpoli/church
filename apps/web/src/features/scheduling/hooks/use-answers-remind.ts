@@ -5,7 +5,7 @@ import {
   millisecondsBetween,
   now,
   parseInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { useEffect, useState } from 'react';
@@ -73,6 +73,7 @@ export function useAnswersRemind({
   ]
     .filter((value) => value != null)
     .map((value) => parseInstant({ value }));
+  // list-order: cooldown instants from three places, to pick the latest
   const remindAvailableAt = cooldownInstants
     .sort((left, right) => compareInstants({ left, right }))
     .at(-1);

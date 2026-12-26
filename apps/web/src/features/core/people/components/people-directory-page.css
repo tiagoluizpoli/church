@@ -1,0 +1,35 @@
+/* The People table (DESIGN.md, Lists & Tables). Loaded with the route chunk, out of the entry stylesheet's budget. */
+
+/* The floors keep one long row from spoiling the others: two access badges and a first name, */
+.people-table .people-name {
+  min-width: 19rem;
+}
+/* an ordinary address, */
+.people-table .people-email {
+  min-width: 15rem;
+}
+/* and two short Ministries. */
+.people-table .people-ministries {
+  min-width: 14rem;
+}
+
+/* The actions column takes its buttons and no more. */
+.people-table tr > :last-child {
+  width: 52px;
+}
+
+/* Below 1024px the sidebar leaves no room for the floors above, mouse or not. */
+@media (pointer: coarse), (max-width: 63.98rem) {
+  /* Wrapped text needs less room: with these floors the table fits from 768px. */
+  .people-table .people-name {
+    min-width: 11rem;
+    flex-wrap: wrap;
+  }
+  .people-table .people-ministries {
+    min-width: 10rem;
+    flex-wrap: wrap;
+  }
+  .people-table .people-ministries > * {
+    height: auto;
+  }
+}

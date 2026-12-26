@@ -50,7 +50,7 @@ const getCycleBuilderData = (
       );
     }
   /**
- * List a Ministry's Assignment audit entries across an entire Cycle.
+ * List a Ministry's Assignment audit entries across an entire Cycle. Parked: answers 404 until `appConfig.parked.auditPanel` is turned on.
  * @summary Get a Ministry's Assignment audit log for a cycle
  */
 const getCycleAuditLog = (
@@ -152,7 +152,7 @@ const createParticipationAssignment = (
       );
     }
   /**
- * Remove a Volunteer Assignment from its Shift.
+ * Remove a Volunteer Assignment from its Shift. A cancelled one is kept for history.
  * @summary Delete an Assignment
  */
 const deleteParticipationAssignment = (

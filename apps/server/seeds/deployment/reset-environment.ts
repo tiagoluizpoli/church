@@ -1,11 +1,11 @@
 import { spawnSync } from 'node:child_process';
 import { resolve } from 'node:path';
 import * as schema from '@church/db';
-import { now, today } from '@church/time';
+import { s3Bucket } from '@lunalabs/file-storage';
+import { now, today } from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
-import { s3Bucket } from '../../src/infrastructure/storage/s3-bucket-admin';
 import {
   assertConnectedTo,
   CONNECTED_IDENTITY_QUERY,
@@ -19,18 +19,27 @@ import { createDevelopmentRecipe } from '../recipes/development';
 const RESET_MODES = ['demo', 'clean'] as const;
 type ResetMode = (typeof RESET_MODES)[number];
 
-const RESETTABLE_ENVIRONMENTS = ['development', 'staging'] as const;
+// modules: develop-modules' deploy target until the #1534 landing removes it.
+const RESETTABLE_ENVIRONMENTS = ['development', 'staging', 'modules'] as const;
 type ResettableEnvironment = (typeof RESETTABLE_ENVIRONMENTS)[number];
 
-/** Operator configuration a reset keeps; every other `public` table is emptied. */
-export const PRESERVED_TABLES = ['runtime_configuration'];
+/**
+ * Operator configuration and platform data a reset keeps: the Price Table and
+ * the Terms versions are written once by a migration, and without them no paid
+ * Module could turn on. Every other `public` table is emptied.
+ */
+export const PRESERVED_TABLES = [
+  'runtime_configuration',
+  'price_table',
+  'terms_version',
+];
 
 /** The deployed server's connections carry this name (deployment/compose.yml PGAPPNAME). */
 export const SERVER_APPLICATION_NAME = 'church-server';
 const RESET_APPLICATION_NAME = 'church-reset';
 
 const USAGE =
-  'Usage: environment:reset <demo|clean> --environment <development|staging>';
+  'Usage: environment:reset <demo|clean> --environment <development|staging|modules>';
 
 export interface BackupTarget {
   environment: ResettableEnvironment;
@@ -60,7 +69,7 @@ export interface ResetEnvironmentInput {
   /** Resolves only once the target backup has succeeded. */
   backup: (target: BackupTarget) => Promise<void>;
   capturedMessages: CapturedMessages;
-  /** Emptied on a development reset only; staging keeps its objects. */
+  /** Emptied on a development or modules reset; staging keeps its objects. */
   storedObjects: StoredObjects;
 }
 
@@ -186,8 +195,10 @@ export async function resetEnvironment({
   const { mode, environment: requested } = parseResetArguments({ argv });
   const environment = assertResettableTarget({ requested, connected });
   await assertServerStopped({ pool });
-  await capturedMessages.assertReachable();
-  const emptiesStorage = environment === 'development';
+  // modules sends into development's shared inbox; only development empties it.
+  const emptiesInbox = environment !== 'modules';
+  if (emptiesInbox) await capturedMessages.assertReachable();
+  const emptiesStorage = environment !== 'staging';
   if (emptiesStorage) await storedObjects.assertReachable();
   const { database } = connected;
 
@@ -195,7 +206,7 @@ export async function resetEnvironment({
 
   await resetDatabase({ pool, mode });
   try {
-    await capturedMessages.deleteAll();
+    if (emptiesInbox) await capturedMessages.deleteAll();
   } catch (error) {
     throw new Error(
       `The database was reset, but Mailpit's captured messages were not deleted: ${String(error)}. Delete them in the Mailpit inbox (Delete all) before restarting the server.`,

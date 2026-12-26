@@ -1,23 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
+import type { SchedulingBreadcrumbInput } from '@/features/scheduling/hooks/scheduling-breadcrumb.types';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
+import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
 import { adminApi } from '@/utils/api-instances';
 
-export interface PreparationBreadcrumbOverride {
-  segment: string;
-  label: string | null;
-}
-
 /** Direct-id preparation uses only the caller-scoped Schedule and prepare reads. */
-export function usePreparationBlockBreadcrumbs(): PreparationBreadcrumbOverride[] {
+export function usePreparationBlockBreadcrumbs({
+  schedulingReads = true,
+}: SchedulingBreadcrumbInput = {}): BreadcrumbSegmentOverride[] {
   const { ministryId, cycleId, timeSlotId } = useParams({ strict: false });
   const { churchTimezone } = useTimezone();
-  const enabled =
+  const onBlockPage =
     ministryId !== undefined &&
     cycleId !== undefined &&
     timeSlotId !== undefined;
+  const enabled = schedulingReads && onBlockPage;
   const schedules = useSchedule({ ministryId, cycleId, enabled });
   const participation = useQuery({
     queryKey: ['prepare-cycle-participation', ministryId, cycleId],
@@ -27,12 +27,15 @@ export function usePreparationBlockBreadcrumbs(): PreparationBreadcrumbOverride[
       }),
     enabled,
   });
-  if (!enabled || schedules.isError || participation.isError) return [];
+  if (!onBlockPage) return [];
+  // "slots" has no page of its own: hide it even while the block loads, fails or is unknown.
+  const hiddenSlots = { segment: 'slots', label: null };
+  if (schedules.isError || participation.isError) return [hiddenSlots];
   const schedule = schedules.data;
   const block = participation.data?.events
     .flatMap((event) => event.eventTimeBlocks)
     .find((candidate) => candidate.eventTimeBlock.id === timeSlotId);
-  if (!schedule || !block) return [];
+  if (!schedule || !block) return [hiddenSlots];
   const { startTime, endTime } = block.eventTimeBlock;
   const label = formatInstantRangeOf({
     start: startTime,
@@ -42,7 +45,7 @@ export function usePreparationBlockBreadcrumbs(): PreparationBreadcrumbOverride[
   return [
     { segment: ministryId, label: schedule.ministry.name },
     { segment: cycleId, label: schedule.cycle.name },
-    { segment: 'slots', label: null },
+    hiddenSlots,
     { segment: timeSlotId, label },
   ];
 }

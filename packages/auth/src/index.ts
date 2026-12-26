@@ -1,5 +1,18 @@
-import * as authSchema from '@church/db/schema/auth';
-import * as organizationSchema from '@church/db/schema/organization';
+import {
+  account,
+  accountRelations,
+  invitation,
+  invitationRelations,
+  member,
+  memberRelations,
+  organizationRelations,
+  organization as organizationTable,
+  session,
+  sessionRelations,
+  user,
+  userRelations,
+  verification,
+} from '@church/db/schema';
 import { env } from '@church/env/server';
 import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
@@ -12,7 +25,23 @@ import {
   organizationRoles,
 } from './organization/roles';
 
-const schema = { ...authSchema, ...organizationSchema };
+// The auth and organization tables the adapter reads, named through the schema
+// entry so no deep path depends on where the table files live.
+const schema = {
+  account,
+  accountRelations,
+  session,
+  sessionRelations,
+  user,
+  userRelations,
+  verification,
+  invitation,
+  invitationRelations,
+  member,
+  memberRelations,
+  organization: organizationTable,
+  organizationRelations,
+};
 
 type AuthDatabase = Parameters<typeof drizzleAdapter>[0];
 
@@ -45,6 +74,27 @@ export function createAuth({
   const isSecureOrigin = env.BETTER_AUTH_URL.startsWith('https://');
   const organizationPlugin = organization({
     roles: organizationRoles,
+    schema: {
+      member: { fields: { role: 'betterAuthRole' } },
+      invitation: {
+        fields: { role: 'betterAuthRole' },
+        additionalFields: {
+          // The plugin declares `inviterId` required, but `inviter_id` is
+          // nullable: it empties once the sender deletes their account and
+          // the invitation stays valid (spec #1545). An additional field of
+          // the same name replaces the built-in one. `input: false` makes the
+          // invite body's validation drop it at runtime (its type still lists
+          // it), so the plugin still writes the session user as the inviter
+          // of every invitation it creates. Types still read it as a string.
+          inviterId: {
+            type: 'string',
+            required: false,
+            input: false,
+            references: { model: 'user', field: 'id', onDelete: 'restrict' },
+          },
+        },
+      },
+    },
     creatorRole: organizationCreatorRole,
     // Churches are provisioned by the Platform Operator, never over HTTP,
     // so the plugin's create-organization route stays shut.
@@ -59,10 +109,10 @@ export function createAuth({
     // No invitation mailer: the plugin therefore sends nothing and mints no
     // token or link. Invitation delivery is the application's own concern.
     organizationHooks: {
-      // The plugin's own role validation still accepts its built-in
-      // `owner`, and `add-member` validates nothing. These close it.
-      beforeAddMember: async ({ member }) => {
-        assertConfiguredRole({ role: member.role });
+      // The plugin's own role validation still accepts its built-in `admin`
+      // and `owner`, and `add-member` validates nothing. These close it.
+      beforeAddMember: async ({ member: newMember }) => {
+        assertConfiguredRole({ role: newMember.role });
       },
       beforeUpdateMemberRole: async ({ newRole }) => {
         assertConfiguredRole({ role: newRole });
@@ -90,9 +140,12 @@ export function createAuth({
     // organization route the app does not call (an allowlist): membership
     // data and changes go through the app's own API (ADR 0009). Redemption,
     // app-managed access changes and Church Settings use trusted server APIs,
-    // which do not traverse these HTTP routes.
+    // which do not traverse these HTTP routes. `update-user` would let any
+    // signed-in User write their own `name` and `image`; only the app's
+    // Account photo operations write `image` (spec #1773, section 2).
     disabledPaths: [
       '/sign-up/email',
+      '/update-user',
       ...closedOrganizationPaths({ endpoints: organizationPlugin.endpoints }),
     ],
     secret: env.BETTER_AUTH_SECRET,

@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatRecency, parseInstant } from '@church/time';
+import { formatRecency, parseInstant } from '@lunalabs/time';
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import {
@@ -18,11 +18,11 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RetryAlert } from '@/features/scheduling/components/planning-admin/retry-alert';
 import type { ListActiveChurchOptions200ChurchesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 import { ChurchBanner } from '@/shared/components/church-banner';
 import { ChurchOpeningScreen } from '@/shared/components/church-opening-screen';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { useChooseChurch } from '@/shared/hooks/use-choose-church';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { releaseBootOpening } from '@/shared/utils/church-opening';

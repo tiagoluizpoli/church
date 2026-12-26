@@ -1,19 +1,18 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { notification } from '@church/db';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { asc, sql } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { notificationMinistryIds } from '@/domain/notification-kinds';
+import { notificationMinistryIds } from '@/main/di/notification-kinds';
 import { buildChurch } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildNotification } from '@/seeds/builders/notification';
+import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 import {
-  legacyEventCancelledCase,
   type NotificationKindCase,
   notificationKindCases,
-} from '@/tests/domain/notification-kind-cases';
-import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+} from '@/tests/main/di/notification-kind-cases';
 
 // The backfill of each stored row's Ministry ids (spec #1425), run as shipped.
 const MIGRATION = readFileSync(
@@ -32,11 +31,10 @@ const BACKFILL = MIGRATION.split('--> statement-breakpoint').filter(
 const CHURCH = 'a2222222-2222-4222-8222-222222222222';
 const MEMBER = 'member';
 
-/** Every stored kind, plus an Event cancelled queued before Shifts named a Ministry. */
-const CASES: [string, NotificationKindCase][] = [
-  ...Object.entries(notificationKindCases),
-  ['legacy event_cancelled', legacyEventCancelledCase],
-];
+/** Every stored kind. */
+const CASES: [string, NotificationKindCase][] = Object.entries(
+  notificationKindCases,
+);
 
 /** Stores each case as a row from before the column existed: no Ministry ids yet. */
 async function storeRowsBeforeTheColumn(): Promise<Map<string, string>> {

@@ -3,10 +3,10 @@ import {
   dropDevelopmentSchema,
   migrateDevelopmentSchema,
 } from '@church/db/development-database-reset';
-import type { CalendarDay } from '@church/time';
+import type { ObjectStorage } from '@lunalabs/file-storage';
+import type { CalendarDay } from '@lunalabs/time';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import type pg from 'pg';
-import type { ObjectStorage } from '../../src/domain/contracts/infrastructure/object-storage';
 import { runSeedRecipe } from '../recipe';
 import {
   createDevelopmentRecipe,
@@ -41,8 +41,8 @@ export function createDevelopmentReseedPhases({
         recipe: createDevelopmentRecipe({ anchor, objectStorage }),
       }),
     verify: ({ seeded }) => verifyDevelopmentGraph({ db, seeded }),
-    // After verification: the graph invariants describe the sent history
-    // alone. This sent Cycle is the large one for the suggestion dialog.
+    // After verification: the graph invariants describe the opened history
+    // alone. This open Cycle is the large one for the suggestion dialog.
     upcoming: async ({ seeded }) => {
       await runSeedRecipe({
         db,

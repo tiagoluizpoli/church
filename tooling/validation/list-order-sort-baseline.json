@@ -1,0 +1,8 @@
+{
+  "mode": "clean-on-touch",
+  "files": {
+    "apps/web/src/components/auth-scenes/gathering-scene.tsx": 3,
+    "apps/web/src/features/scheduling/components/builder/assignment-proposal-preview.tsx": 5,
+    "apps/web/src/features/scheduling/utils/builder/volunteer-pool-groups.ts": 2
+  }
+}

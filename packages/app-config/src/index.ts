@@ -32,7 +32,29 @@ export const appConfigSchema = z.object({
     maxAttempts: positiveInt,
   }),
   passwordReset: z.object({ ttlMs: positiveInt }),
+  /** Where a person writes about their data; the Account deletion screen and email name it. */
+  privacyEmail: z.email(),
+  /** The names an Account deletion leaves in the logs, kept for a year (spec #1545). */
+  logNames: z.object({
+    /** How often the `logs.clear-expired-names` timed job runs. */
+    clearIntervalMs: positiveInt,
+    /** How many entries of one log a statement clears; a run clears every batch. */
+    clearBatchSize: positiveInt,
+  }),
+  /** Invitation links: limits follow the person, not the network (#1583). */
   redemptionRateLimit: z.object({
+    /** Per invitation and action, or per account once signed in. */
+    perPerson: z.object({ windowMs: positiveInt, maxRequests: positiveInt }),
+    /** Loose flood guard per client IP, above a congregation on one Wi-Fi. */
+    perIp: z.object({ windowMs: positiveInt, maxRequests: positiveInt }),
+  }),
+  /** Volunteer Transfer reviews and confirms, per signed-in account. */
+  volunteerTransferRateLimit: z.object({
+    windowMs: positiveInt,
+    maxRequests: positiveInt,
+  }),
+  /** Account photo uploads, per signed-in account; removing is never limited (#1773). */
+  accountPhotoUploadRateLimit: z.object({
     windowMs: positiveInt,
     maxRequests: positiveInt,
   }),
@@ -66,6 +88,142 @@ export const appConfigSchema = z.object({
      * `notification` row or an Invitation's delivery history still reads them.
      */
     sentRetentionMs: positiveInt,
+    /** How often the `outbox.prune-sent` timed job deletes sent rows past their retention. */
+    sentPruneIntervalMs: positiveInt,
+  }),
+  /** Timed work: the app's repeating jobs, run on their own loop (spec #1548). */
+  timedWork: z.object({
+    /** How often the loop looks for due jobs; a job runs at most this late. */
+    pollIntervalMs: positiveInt,
+    /** A run past this counts as failed, and a claim this old is a lost run. */
+    runLimitMs: positiveInt,
+    /** The longest wait before a failed job is tried again. */
+    backoffCapMinutes: positiveInt,
+    /** The failure in a row that sends the one error report. */
+    reportAfterFailures: positiveInt,
+  }),
+  /** A Module turned off while a time block runs (spec #1549). */
+  moduleTurnOff: z.object({
+    /**
+     * The longest a turn-off waits for a running time block when the Platform
+     * Operator set none: the row `module_turn_off_max_wait` in
+     * `runtime_configuration` overrides it.
+     */
+    defaultMaxWaitHours: positiveInt,
+    /** How often the `modules.apply-turn-offs` timed job looks at the waiting ones. */
+    applyIntervalMs: positiveInt,
+    /** How many Churches the job reads at a time; a run reads every batch. */
+    applyBatchSize: positiveInt,
+    /**
+     * How long the job waits for a lock. Past it that Church fails, is tried
+     * again on the next run, and the job goes on to the next one.
+     */
+    applyLockWaitMs: positiveInt,
+  }),
+  /** An off Module's data, kept for a period then deleted (spec #1555). */
+  moduleRetention: z.object({
+    /** How often the `modules.retain-off-data` timed job looks at the off Modules. */
+    intervalMs: positiveInt,
+    /** How many off Modules the job reads at a time; a run reads every batch. */
+    batchSize: positiveInt,
+    /** How long a deletion waits for each of its locks before that Church fails alone. */
+    lockWaitMs: positiveInt,
+  }),
+  /** Billing (spec #1550). */
+  billing: z.object({
+    /** A paid Module's Trial: its start day and the days after it, in the Church's time zone. */
+    trialDays: positiveInt,
+    /** The Trial-ending notices, by the days before its last day they go out. */
+    trialNoticeDays: z.array(positiveInt),
+    /** How often the `billing.notify-trial-ending` timed job looks for a notice due. */
+    trialNoticeIntervalMs: positiveInt,
+    /** How often the `billing.notify-courtesy-ending` timed job looks for a Courtesy's ending notice due. */
+    courtesyNoticeIntervalMs: positiveInt,
+    /** How often the `billing.count-members` timed job counts the Churches' members. */
+    memberCountIntervalMs: positiveInt,
+    /** The share of a Member Range's upper boundary whose reach sends the approaching notice. */
+    rangeApproachingRatio: z.number().gt(0).lt(1),
+    /** How often the `billing.issue-bills` timed job issues the month's Bills. */
+    issueBillsIntervalMs: positiveInt,
+    /** How often the `billing.create-charges` timed job charges unpaid Bills. */
+    createChargesIntervalMs: positiveInt,
+    /** How often the `billing.process-payment-events` timed job applies webhook hints. */
+    processPaymentEventsIntervalMs: positiveInt,
+    /** How often the `billing.reconcile-payments` timed job reads every charge again. */
+    reconcileIntervalMs: positiveInt,
+    /** How far back reconciliation lists refunded and charged-back charges, in days. */
+    reconcileReversalDays: positiveInt,
+    /**
+     * How often the `billing.clean-provider` timed job makes the provider calls
+     * owed: a deleted Church's customers and authorization, and the charges
+     * no Bill keeps.
+     */
+    cleanProviderIntervalMs: positiveInt,
+    /** How often the `billing.notify-bills-issued` timed job tells of issued Bills. */
+    notifyBillsIssuedIntervalMs: positiveInt,
+    /**
+     * How long a run of `billing.create-charges`, `billing.process-payment-events`,
+     * `billing.notify-bills-issued`, `billing.issue-invoices`,
+     * `billing.check-invoices` or `billing.notify-payments-confirmed` starts
+     * new provider work; the rest is the next run's. Well below `timedWork.runLimitMs`: the last row may still take
+     * several calls.
+     */
+    providerRunLimitMs: positiveInt,
+    /** How often the `billing.apply-grace` timed job sends the Grace Period notices. */
+    applyGraceIntervalMs: positiveInt,
+    /** How often the `billing.issue-invoices` timed job sends invoices and follows the last day's. */
+    issueInvoicesIntervalMs: positiveInt,
+    /** How often the `billing.check-invoices` timed job checks older invoices and the provider's list. */
+    checkInvoicesIntervalMs: positiveInt,
+    /** How often the `billing.notify-payments-confirmed` timed job sends what waited for an invoice. */
+    notifyPaymentsConfirmedIntervalMs: positiveInt,
+    /** Hours after issue with no charge before "Bill issued" goes without the link. */
+    billIssuedFallbackHours: positiveInt,
+    /**
+     * Pix Automático (spec #1551 section 8), per deployment. Off everywhere:
+     * it may not be turned on before ticket 12 (#1796) proves it on the
+     * Asaas sandbox. While off, `startPixAutomatic` and `cancelPixAutomatic`
+     * are refused and every charge is an ordinary one.
+     */
+    pixAutomaticEnabled: z.boolean(),
+    /**
+     * The days after a Pix Automático charge's due day its failed attempt is
+     * tried again: at most three, within the 7 days Banco Central allows
+     * (Asaas's `ALLOW_THREE_IN_SEVEN_DAYS`).
+     */
+    pixAutomaticRetryDays: z
+      .array(z.number().int().min(1).max(7))
+      .min(1)
+      .max(3)
+      .refine(
+        (days) => days.every((day, index) => day > (days[index - 1] ?? 0)),
+        { message: 'retry days go up' },
+      ),
+    /** How often the `billing.check-pix-automatic` timed job reads Pix Automático charges again. */
+    checkPixAutomaticIntervalMs: positiveInt,
+    /** The payment provider's webhook (spec #1551 section 7), outside `/api/v1`. */
+    paymentWebhook: z.object({
+      path: z.string().startsWith('/'),
+      windowMs: positiveInt,
+      maxRequests: positiveInt,
+    }),
+  }),
+  /** The Owner handing the Church on (spec #1544). */
+  ownershipTransfer: z.object({
+    /**
+     * The wait when the Platform Operator set none: the row
+     * `ownership_transfer_wait` in `runtime_configuration` overrides it.
+     */
+    defaultWaitHours: positiveInt,
+    /** How often the `ownership.complete-transfers` timed job completes due ones. */
+    completionIntervalMs: positiveInt,
+    /** How many due transfers the job reads at a time; a run reads every batch. */
+    completionBatchSize: positiveInt,
+    /**
+     * How long a completion waits for a lock. Past it the transfer fails, is
+     * tried again on the next run, and the job goes on to the next one.
+     */
+    completionLockWaitMs: positiveInt,
   }),
   swapRequest: z.object({
     /** The reason (the request's note) needs at least this many trimmed characters. */
@@ -145,7 +303,15 @@ export const appConfig = appConfigSchema.parse({
     maxAttempts: 5,
   },
   passwordReset: { ttlMs: HOUR_MS },
-  redemptionRateLimit: { windowMs: MINUTE_MS, maxRequests: 30 },
+  // shortcut: a placeholder address; the real one comes with the platform domain (#1371), before launch.
+  privacyEmail: 'privacidade@church.local',
+  logNames: { clearIntervalMs: DAY_MS, clearBatchSize: 500 },
+  redemptionRateLimit: {
+    perPerson: { windowMs: MINUTE_MS, maxRequests: 30 },
+    perIp: { windowMs: MINUTE_MS, maxRequests: 1_000 },
+  },
+  volunteerTransferRateLimit: { windowMs: MINUTE_MS, maxRequests: 30 },
+  accountPhotoUploadRateLimit: { windowMs: HOUR_MS, maxRequests: 10 },
   publicProfileRateLimit: { windowMs: MINUTE_MS, maxRequests: 60 },
   errorReportTunnel: {
     path: '/api/error-reports',
@@ -159,6 +325,59 @@ export const appConfig = appConfigSchema.parse({
     processingLeaseMs: 10 * MINUTE_MS,
     emailIdempotencyRetentionMs: DAY_MS,
     sentRetentionMs: 30 * DAY_MS,
+    sentPruneIntervalMs: HOUR_MS,
+  },
+  timedWork: {
+    pollIntervalMs: 10 * SECOND_MS,
+    runLimitMs: 10 * MINUTE_MS,
+    backoffCapMinutes: 60,
+    reportAfterFailures: 5,
+  },
+  moduleTurnOff: {
+    defaultMaxWaitHours: 24,
+    applyIntervalMs: MINUTE_MS,
+    applyBatchSize: 20,
+    applyLockWaitMs: 5 * SECOND_MS,
+  },
+  moduleRetention: {
+    intervalMs: HOUR_MS,
+    batchSize: 10,
+    lockWaitMs: 5 * SECOND_MS,
+  },
+  billing: {
+    trialDays: 30,
+    trialNoticeDays: [7, 1],
+    trialNoticeIntervalMs: HOUR_MS,
+    courtesyNoticeIntervalMs: HOUR_MS,
+    memberCountIntervalMs: 6 * HOUR_MS,
+    rangeApproachingRatio: 0.9,
+    issueBillsIntervalMs: 15 * MINUTE_MS,
+    createChargesIntervalMs: MINUTE_MS,
+    processPaymentEventsIntervalMs: MINUTE_MS,
+    reconcileIntervalMs: DAY_MS,
+    reconcileReversalDays: 180,
+    cleanProviderIntervalMs: MINUTE_MS,
+    notifyBillsIssuedIntervalMs: MINUTE_MS,
+    providerRunLimitMs: 2 * MINUTE_MS,
+    applyGraceIntervalMs: MINUTE_MS,
+    issueInvoicesIntervalMs: 10 * MINUTE_MS,
+    checkInvoicesIntervalMs: DAY_MS,
+    notifyPaymentsConfirmedIntervalMs: MINUTE_MS,
+    billIssuedFallbackHours: 6,
+    pixAutomaticEnabled: false,
+    pixAutomaticRetryDays: [1, 3, 6],
+    checkPixAutomaticIntervalMs: HOUR_MS,
+    paymentWebhook: {
+      path: '/webhooks/payments/asaas',
+      windowMs: MINUTE_MS,
+      maxRequests: 600,
+    },
+  },
+  ownershipTransfer: {
+    defaultWaitHours: 24,
+    completionIntervalMs: MINUTE_MS,
+    completionBatchSize: 20,
+    completionLockWaitMs: 5 * SECOND_MS,
   },
   swapRequest: { noteMinLength: 10, noteMaxLength: 500 },
   undoWindow: { lengthMs: 10 * SECOND_MS },

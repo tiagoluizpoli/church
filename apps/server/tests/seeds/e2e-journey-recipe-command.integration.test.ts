@@ -5,7 +5,7 @@ import { migrateDevelopmentSchema } from '@church/db/development-database-reset'
 import { dropDatabase } from '@church/db/drop-databases';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { declaredScopedWorktree } from '@church/db/machine-scope';
-import { fromDate, today } from '@church/time';
+import { fromDate, today } from '@lunalabs/time';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { z } from 'zod';

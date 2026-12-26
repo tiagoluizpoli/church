@@ -4,7 +4,7 @@ import { exportPerAllowed } from '@church/domain-rules/schedule-export-per';
 import { exportDayRange } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ChevronDownIcon, DownloadIcon } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
@@ -19,8 +19,6 @@ import {
 } from '@/components/ui/collapsible';
 import { Label } from '@/components/ui/label';
 import { RadioGroup } from '@/components/ui/radio-group';
-import { useEventGroups } from '@/features/ministries/ministry-queries';
-import { useMinistryRoles } from '@/features/ministries/role-queries';
 import type {
   AppliedExport,
   ExportDates,
@@ -54,9 +52,11 @@ import { useScheduleExportFiles } from '@/features/scheduling/hooks/use-schedule
 import { useScheduleExportWorkbook } from '@/features/scheduling/hooks/use-schedule-export-workbook';
 import { readAllExportParts } from '@/features/scheduling/utils/export/read-all-export-parts';
 import { exportFileGroups } from '@/features/scheduling/utils/export/schedule-export-part-name';
-import { useOnlineState } from '@/features/volunteers/hooks/use-online-state';
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
+import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { useTimezone } from '@/shared/hooks/use-timezone';
+import { useEventGroups } from '@/shared/queries/ministry-queries';
+import { useMinistryRoles } from '@/shared/queries/role-queries';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { exportApi } from '@/utils/api-instances';
 import './schedule-export.css';

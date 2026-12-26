@@ -1,13 +1,13 @@
-import { NotFoundError } from '@church/core';
-import type { ChurchId } from '@/domain/branded-ids';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type {
   ChurchRepository,
   GetChurchByIdInput,
   GetChurchBySlugInput,
   PublicContactDetails,
-} from '@/domain/contracts/infrastructure/church.repository';
-import { Church, type ChurchSlug } from '@/domain/entities/church';
-import { runChurchRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/church.contract-spec';
+} from '@/modules/core/domain/contracts/infrastructure/church.repository';
+import { Church, type ChurchSlug } from '@/modules/core/domain/entities/church';
+import { runChurchRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/church.contract-spec';
 
 class MockChurchRepository implements ChurchRepository {
   private churches = new Map<string, Church>();
@@ -44,6 +44,10 @@ class MockChurchRepository implements ChurchRepository {
     return [];
   }
 
+  async listTimeZones(): Promise<string[]> {
+    return [];
+  }
+
   async findMemberEmail(): Promise<string | null> {
     return null;
   }
@@ -65,7 +69,9 @@ class MockChurchRepository implements ChurchRepository {
     return 'free';
   }
 
-  async saveLogoKey(): Promise<void> {}
+  async saveLogoKey(): Promise<boolean> {
+    return true;
+  }
 
   async findPublicAddresses(): Promise<{
     addresses: [];
@@ -76,6 +82,10 @@ class MockChurchRepository implements ChurchRepository {
 
   async getAddressUsage(): Promise<null> {
     return null;
+  }
+
+  async legalDocumentHeldElsewhere(): Promise<boolean> {
+    return false;
   }
 
   async findPublicIdentityBySlug(): Promise<null> {

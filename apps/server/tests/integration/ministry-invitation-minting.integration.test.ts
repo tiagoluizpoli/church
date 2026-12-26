@@ -13,33 +13,35 @@ import {
   parseInstant,
   resetClock,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
-import { ChurchId, MinistryId, RoleId, UserId } from '@/domain/branded-ids';
-import { AddChurchMemberInsteadError } from '@/domain/errors/add-church-member-instead';
-import { InsufficientInvitationAuthorityError } from '@/domain/errors/insufficient-invitation-authority';
-import { InvalidInvitationRoleError } from '@/domain/errors/invalid-invitation-role';
-import { InviteeAlreadyMinistryMemberError } from '@/domain/errors/invitee-already-ministry-member';
-import { MinistryInvitationNotFoundError } from '@/domain/errors/ministry-invitation-not-found';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import {
-  DrizzleEventRepository,
-  DrizzleEventTimeBlockRepository,
-  DrizzleMinistryInvitationRepository,
-  DrizzleMinistryRepository,
-  DrizzleOutboxRepository,
-  DrizzleRoleRepository,
-  DrizzleUnitOfWork,
-} from '@/infrastructure/repositories';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryInvitationManager } from '@/modules/core/application/db-ministry-invitation-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { AddChurchMemberInsteadError } from '@/modules/core/domain/errors/add-church-member-instead';
+import { InsufficientInvitationAuthorityError } from '@/modules/core/domain/errors/insufficient-invitation-authority';
+import { InvalidInvitationRoleError } from '@/modules/core/domain/errors/invalid-invitation-role';
+import { InviteeAlreadyMinistryMemberError } from '@/modules/core/domain/errors/invitee-already-ministry-member';
+import { MinistryInvitationNotFoundError } from '@/modules/core/domain/errors/ministry-invitation-not-found';
+import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryInvitationRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-invitation.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
 import { buildRole } from '@/seeds/builders/ministry';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   seedTwoChurchIdentityFixture,
@@ -51,12 +53,13 @@ const ministryInvitationRepository = new DrizzleMinistryInvitationRepository({
   config: appConfig,
 });
 const roleRepository = new DrizzleRoleRepository({ db: testDb });
-const ministryRepository = new DrizzleMinistryRepository({ db: testDb });
+const ministryRepository = new DrizzleMinistryRepository({
+  db: testDb,
+  reviewAnswers: [],
+});
 const authorityManager = new DbAuthorityManager({
   actorRepository: new DrizzleAuthorityActorResolver({ db: testDb }),
   scopeRepository: new DrizzleSchedulingScopeResolver({ db: testDb }),
-  eventRepository: new DrizzleEventRepository({ db: testDb }),
-  eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db: testDb }),
   ministryRepository: ministryRepository,
 });
 const unitOfWork = new DrizzleUnitOfWork({ db: testDb });
@@ -67,12 +70,14 @@ const manager = new DbMinistryInvitationManager({
   repo: ministryInvitationRepository,
   roleRepository,
   ministryRepository,
+  churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
   authorityManager,
   unitOfWork,
-  outboxRepository,
   notifications: new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
     outboxRepository,
     churchIdentity: nullChurchIdentity,
+    namedFields: notificationNamedFields,
   }),
   config: appConfig,
 });
@@ -85,25 +90,25 @@ function createOneConnectionManager() {
     connectionTimeoutMillis: 2_000,
   });
   const db = drizzle(pool, { schema });
-  const ministries = new DrizzleMinistryRepository({ db });
+  const ministries = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   const outbox = new DrizzleOutboxRepository({ db });
   const oneConnectionManager = new DbMinistryInvitationManager({
     churchIdentity: nullChurchIdentity,
     repo: new DrizzleMinistryInvitationRepository({ db, config: appConfig }),
     roleRepository: new DrizzleRoleRepository({ db }),
     ministryRepository: ministries,
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     authorityManager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-      eventRepository: new DrizzleEventRepository({ db }),
-      eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
       ministryRepository: ministries,
     }),
     unitOfWork: new DrizzleUnitOfWork({ db }),
-    outboxRepository: outbox,
     notifications: new ChurchNotifications({
+      schemas: coreNotificationRequestDataSchemas,
       outboxRepository: outbox,
       churchIdentity: nullChurchIdentity,
+      namedFields: notificationNamedFields,
     }),
     config: appConfig,
   });
@@ -416,12 +421,14 @@ function createManagerWithChurchTtl({
     repo: new DrizzleMinistryInvitationRepository({ db: testDb, config }),
     roleRepository,
     ministryRepository,
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
     authorityManager,
     unitOfWork,
-    outboxRepository,
     notifications: new ChurchNotifications({
+      schemas: coreNotificationRequestDataSchemas,
       outboxRepository,
       churchIdentity: nullChurchIdentity,
+      namedFields: notificationNamedFields,
     }),
     config,
   });

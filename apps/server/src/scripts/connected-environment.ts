@@ -25,7 +25,9 @@ export function assertConnectedTo({
   requested,
   connected,
 }: AssertConnectedToInput): void {
-  if (requested !== connected.environment) {
+  // modules runs the development app on its own database (#1567).
+  const runtime = requested === 'modules' ? 'development' : requested;
+  if (runtime !== connected.environment) {
     throw new Error(
       `Refusing target "${requested}": this process is connected to "${connected.environment}".`,
     );

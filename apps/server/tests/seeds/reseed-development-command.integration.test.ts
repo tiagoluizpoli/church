@@ -13,12 +13,11 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { declaredScopedWorktree } from '@church/db/machine-scope';
 import { scratchDatabaseName } from '@church/db/scratch-database-name';
 import { env } from '@church/env/server';
-import { fromDate, today } from '@church/time';
+import { s3Bucket, s3Client } from '@lunalabs/file-storage';
+import { fromDate, today } from '@lunalabs/time';
 import { verifyPassword } from 'better-auth/crypto';
 import pg from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { s3Bucket } from '@/infrastructure/storage/s3-bucket-admin';
-import { s3Client } from '@/infrastructure/storage/s3-client';
 import { SEED_PERSONA_PASSWORD } from '@/seeds/blueprints/credentials';
 import { DEVELOPMENT_CHURCH_TIMEZONE } from '@/seeds/blueprints/development';
 
@@ -70,7 +69,23 @@ const TIME_DERIVED_OR_AUDIT_COLUMNS = new Set([
   'updated_at',
   'expires_at',
   'joined_at',
+  'changed_at',
+  // operator_action: when provisioning ran.
+  'at',
 ]);
+
+/**
+ * The Price Table and the Terms versions are written by their migrations, not
+ * the seed: each rebuild gives their rows a new id and the migration's own
+ * time. Their prices and versions still compare.
+ */
+const MIGRATION_STAMPED_COLUMNS = new Set([
+  'id',
+  'effective_from',
+  'announced_at',
+]);
+
+const MIGRATION_STAMPED_TABLES = ['price_table', 'terms_version'];
 
 const integrationDatabaseUrl = getIntegrationDatabaseUrl();
 
@@ -239,6 +254,12 @@ async function snapshotGraph({
           const kept: Record<string, unknown> = {};
           for (const [column, value] of Object.entries(row)) {
             if (TIME_DERIVED_OR_AUDIT_COLUMNS.has(column)) continue;
+            if (
+              MIGRATION_STAMPED_TABLES.includes(tablename) &&
+              MIGRATION_STAMPED_COLUMNS.has(column)
+            ) {
+              continue;
+            }
             kept[column] =
               tablename === 'account' && column === 'password'
                 ? await verifiesPassword({ hash: String(value) })

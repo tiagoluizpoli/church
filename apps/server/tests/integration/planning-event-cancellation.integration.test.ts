@@ -9,68 +9,79 @@ import {
   swapRequest,
   unavailableShift,
 } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { DbSwapRequestManager } from '@/application/db-swap-request-manager';
-import { UndoWindows } from '@/application/undo-windows';
-import {
-  AssignmentId,
-  ChurchId,
-  EventTimeBlockId,
-  UserId,
-} from '@/domain/branded-ids';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
+import { permissionCatalog } from '@/main/di/permission-catalog';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { ChurchRecipients } from '@/modules/core/application/church-recipients';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { UndoWindows } from '@/modules/core/application/undo-windows';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { AdminCancellationWindowClosedError } from '@/modules/core/domain/errors/admin-cancellation-window-closed';
+import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-event.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { DbSwapRequestManager } from '@/modules/scheduling/application/db-swap-request-manager';
+import { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
 import type {
   CloseOpenSwapRequestInput,
   CreateSwapRequestInput,
-} from '@/domain/contracts/infrastructure/swap-request.repository';
-import { AdminCancellationWindowClosedError } from '@/domain/errors/admin-cancellation-window-closed';
-import { IllegalStateTransitionError } from '@/domain/errors/illegal-state-transition';
-import { SwapRequestUnpublishedError } from '@/domain/errors/swap-request';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzleAssignmentAuditRepository } from '@/infrastructure/repositories/drizzle-assignment-audit.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleSwapRequestRepository } from '@/infrastructure/repositories/drizzle-swap-request.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+} from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
+import { SwapRequestUnpublishedError } from '@/modules/scheduling/domain/errors/swap-request';
+import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleAssignmentAuditRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment-audit.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
+import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
+import { DrizzleUnavailableShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-unavailable-shift.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import {
   at,
   CHURCH_OCTOBER_1_NOON,
-  seedSentSunday,
+  seedOpenSunday,
 } from '@/tests/test-support/cancellation-fixture';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { buildDrizzleSwapRequestCoverDependencies } from '@/tests/test-support/swap-request-cover-notices';
 
 const db = schedulingTestDb;
 const eventRepository = new DrizzlePlanningEventRepository({ db });
+const assignmentRepository = new DrizzleAssignmentRepository({ db });
+const unavailableShiftRepository = new DrizzleUnavailableShiftRepository({
+  db,
+});
+const participationRepository = new DrizzleMinistryParticipationRepository({
+  db,
+});
 const churchRepository = new DrizzleChurchRepository({ db });
 const unitOfWork = new DrizzleUnitOfWork({ db });
 const managerDependencies = {
   cycleEventGenerator: new CycleEventGenerator(),
+  calendarChanges: buildDrizzleCalendarChanges({ db }),
   cycleRepository: new DrizzleCycleRepository({ db }),
   eventRepository,
   precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -78,16 +89,6 @@ const managerDependencies = {
   churchRepository,
   unitOfWork,
   eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-  assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-    .assignmentLifecycle,
-  recipients: new ChurchRecipients({
-    churchRepository,
-    volunteerRepository: new DrizzleVolunteerRepository({ db }),
-  }),
-  notifications: new ChurchNotifications({
-    churchIdentity: nullChurchIdentity,
-    outboxRepository: new DrizzleOutboxRepository({ db }),
-  }),
 };
 const manager = new DbPlanningEventManager(managerDependencies);
 
@@ -118,22 +119,24 @@ async function statusOf(assignmentId: string) {
 
 describe('cancellation repository operations', () => {
   it('lists the scope active Assignments with published, open-request and Shift-line facts', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     const { churchId, eventId, welcomeId } = sunday;
 
-    const whole = await eventRepository.listCancellationScopeAssignments({
+    const whole = await assignmentRepository.listCancellationScopeAssignments({
       churchId,
       eventId,
     });
-    const block = await eventRepository.listCancellationScopeAssignments({
+    const block = await assignmentRepository.listCancellationScopeAssignments({
       churchId,
       eventId,
       eventTimeBlockId: welcomeId,
     });
-    const foreign = await eventRepository.listCancellationScopeAssignments({
-      churchId: ChurchId.from(sunday.seed.churchBId),
-      eventId,
-    });
+    const foreign = await assignmentRepository.listCancellationScopeAssignments(
+      {
+        churchId: ChurchId.from(sunday.seed.churchBId),
+        eventId,
+      },
+    );
 
     const brief = whole.map(({ assignmentId, published, openSwapRequest }) => ({
       assignmentId,
@@ -176,17 +179,17 @@ describe('cancellation repository operations', () => {
   });
 
   it('deletes only the cancelled blocks UnavailableShifts, inside the Church', async () => {
-    const { churchId, welcomeId, seed, biaService } = await seedSentSunday();
+    const { churchId, welcomeId, seed, biaService } = await seedOpenSunday();
 
     const foreign = await unitOfWork.run((tx) =>
-      eventRepository.deleteScopeUnavailableShifts({
+      unavailableShiftRepository.deleteScopeUnavailableShifts({
         churchId: ChurchId.from(seed.churchBId),
         eventTimeBlockIds: [welcomeId],
         tx,
       }),
     );
     const deleted = await unitOfWork.run((tx) =>
-      eventRepository.deleteScopeUnavailableShifts({
+      unavailableShiftRepository.deleteScopeUnavailableShifts({
         churchId,
         eventTimeBlockIds: [welcomeId],
         tx,
@@ -200,7 +203,7 @@ describe('cancellation repository operations', () => {
   });
 
   it('drops only the cancelled entries from last-told snapshots and keeps rows and toldAt', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     const { churchId, cycleId, ana, bia, unrelated, toldAt } = sunday;
     const cancelled = [
       AssignmentId.from(sunday.anaWelcome.assignment.id),
@@ -208,7 +211,7 @@ describe('cancellation repository operations', () => {
     ];
 
     await unitOfWork.run((tx) =>
-      eventRepository.removeLastToldAssignments({
+      participationRepository.removeLastToldAssignments({
         churchId: ChurchId.from(sunday.seed.churchBId),
         cycleId,
         assignmentIds: cancelled,
@@ -218,7 +221,7 @@ describe('cancellation repository operations', () => {
     expect((await lastToldOf(bia.volunteer.id))?.assignments).toHaveLength(1);
 
     await unitOfWork.run((tx) =>
-      eventRepository.removeLastToldAssignments({
+      participationRepository.removeLastToldAssignments({
         churchId,
         cycleId,
         assignmentIds: cancelled,
@@ -237,7 +240,7 @@ describe('cancellation repository operations', () => {
   });
 
   it('cancels one EventTimeBlock and leaves its sibling active', async () => {
-    const { churchId, welcomeId, serviceId } = await seedSentSunday();
+    const { churchId, welcomeId, serviceId } = await seedOpenSunday();
 
     await unitOfWork.run((tx) =>
       eventRepository.cancelEventTimeBlock({
@@ -258,7 +261,7 @@ describe('cancellation repository operations', () => {
 
 describe('DbPlanningEventManager cancellation', () => {
   it('previews the whole Event impact without writing', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     const { churchId, cycleId, eventId } = sunday;
     const snapshot = () =>
       Promise.all([
@@ -274,6 +277,7 @@ describe('DbPlanningEventManager cancellation', () => {
     const before = await snapshot();
 
     const impact = await manager.previewCancellation({
+      modulesOn: ['scheduling'],
       churchId,
       cycleId,
       eventId,
@@ -301,17 +305,19 @@ describe('DbPlanningEventManager cancellation', () => {
         },
       ],
       openSwapRequestCount: 1,
+      peopleAssignedNotTold: false,
     });
     expect(await snapshot()).toEqual(before);
   });
 
   it('confirms one block: soft-cancels, audits, covers, unmarks and untells only its scope', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     const { churchId, cycleId, eventId, welcomeId, serviceId } = sunday;
     const actingUserId = UserId.from(sunday.seed.adminUserId);
     const anaAssignmentId = sunday.anaWelcome.assignment.id;
 
     const impact = await manager.confirmCancellation({
+      modulesOn: ['scheduling'],
       churchId,
       cycleId,
       eventId,
@@ -366,6 +372,7 @@ describe('DbPlanningEventManager cancellation', () => {
 
     await expect(
       manager.confirmCancellation({
+        modulesOn: ['scheduling'],
         churchId,
         cycleId,
         eventId,
@@ -376,10 +383,11 @@ describe('DbPlanningEventManager cancellation', () => {
   });
 
   it('confirms the whole Event: every active Assignment, published or not, and nothing twice', async () => {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     const { churchId, cycleId, eventId } = sunday;
     const input = {
       churchId,
+      modulesOn: ['scheduling'],
       cycleId,
       eventId,
       scope: { kind: 'event' as const },
@@ -408,12 +416,19 @@ describe('DbPlanningEventManager cancellation', () => {
     );
   });
 
-  it('refuses a started scope, a foreign block and a non-Sent Cycle', async () => {
-    const sunday = await seedSentSunday();
+  it('refuses a started scope, a foreign block and a non-Open Cycle', async () => {
+    const sunday = await seedOpenSunday();
     const { churchId, cycleId, eventId, welcomeId, serviceId } = sunday;
     const preview = (
       scope: Parameters<typeof manager.previewCancellation>[0]['scope'],
-    ) => manager.previewCancellation({ churchId, cycleId, eventId, scope });
+    ) =>
+      manager.previewCancellation({
+        modulesOn: ['scheduling'],
+        churchId,
+        cycleId,
+        eventId,
+        scope,
+      });
 
     setTestClock({ instant: at('09:30') });
     await expect(preview({ kind: 'event' })).rejects.toBeInstanceOf(
@@ -464,7 +479,7 @@ async function waitForLockWait() {
 /** Bia's own SwapRequest raise, with every real repository. */
 function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
   const plainEventRepo = new DrizzleEventRepository({ db });
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   return new DbSwapRequestManager({
     swapRequestRepo,
     assignmentRepo: new DrizzleAssignmentRepository({ db }),
@@ -480,8 +495,10 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
       volunteerRepository: new DrizzleVolunteerRepository({ db }),
     }),
     notifications: new ChurchNotifications({
+      schemas: schedulingNotificationRequestDataSchemas,
       churchIdentity: nullChurchIdentity,
       outboxRepository: new DrizzleOutboxRepository({ db }),
+      namedFields: notificationNamedFields,
     }),
     undoWindows: new UndoWindows({
       outboxRepository: new DrizzleOutboxRepository({ db: db }),
@@ -491,15 +508,16 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
     ...buildDrizzleSwapRequestCoverDependencies({
       db: db,
       notifications: new ChurchNotifications({
+        schemas: schedulingNotificationRequestDataSchemas,
         churchIdentity: nullChurchIdentity,
         outboxRepository: new DrizzleOutboxRepository({ db: db }),
+        namedFields: notificationNamedFields,
       }),
     }),
     authorityManager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-      eventRepository: plainEventRepo,
-      eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
       ministryRepository: ministryRepo,
     }),
     unitOfWork,
@@ -514,7 +532,7 @@ function swapRequestManager(swapRequestRepo: DrizzleSwapRequestRepository) {
  */
 describe('a SwapRequest raised while confirm runs', () => {
   async function seedRace() {
-    const sunday = await seedSentSunday();
+    const sunday = await seedOpenSunday();
     await buildChurchMembership({
       db,
       churchId: sunday.churchId,
@@ -528,6 +546,7 @@ describe('a SwapRequest raised while confirm runs', () => {
       note: 'Vou viajar nesse domingo',
     };
     const confirm = {
+      modulesOn: ['scheduling'],
       churchId: sunday.churchId,
       cycleId: sunday.cycleId,
       eventId: sunday.eventId,
@@ -590,10 +609,13 @@ describe('a SwapRequest raised while confirm runs', () => {
     }
     const pausedManager = new DbPlanningEventManager({
       ...managerDependencies,
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({
+      calendarChanges: buildDrizzleCalendarChanges({
         db,
-        overrides: { swapRequestRepository: new PausedClose({ db }) },
-      }).assignmentLifecycle,
+        assignmentLifecycle: buildDrizzleAssignmentLifecycle({
+          db,
+          overrides: { swapRequestRepository: new PausedClose({ db }) },
+        }).assignmentLifecycle,
+      }),
     });
     const confirming = pausedManager.confirmCancellation(confirm);
     await reached.opened;

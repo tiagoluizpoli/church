@@ -39,11 +39,12 @@ const EMAIL_FIELDS = new Set([
   'text',
 ]);
 const EMAIL_LIST_FIELDS = new Set(['facts', 'list']);
-// A rendered notification: an object literal with both `title` and `body`
-// (notification-render.ts); these of its fields hold copy.
+// A rendered notification: an object literal with `title` and `body` (or
+// `summary`, as a notice's words have it); these of its fields hold copy.
 const NOTIFICATION_FIELDS = new Set([
   'title',
   'body',
+  'summary',
   'actionLabel',
   'kindLabel',
 ]);
@@ -328,7 +329,8 @@ function notificationFields(
 ): ts.PropertyAssignment[] {
   const assignments = object.properties.filter(ts.isPropertyAssignment);
   const names = new Set(assignments.map(({ name }) => propertyName(name)));
-  if (!names.has('title') || !names.has('body')) return [];
+  const hasText = names.has('body') || names.has('summary');
+  if (!names.has('title') || !hasText) return [];
   return assignments.filter(({ name }) => {
     const field = propertyName(name);
     return field !== undefined && NOTIFICATION_FIELDS.has(field);

@@ -32,6 +32,20 @@ const FORMATTED = 'Rua das Flores, 120, Centro, Campinas - SP, 13010-000';
 afterEach(() => vi.clearAllMocks());
 
 describe('AddressActions', () => {
+  it('makes both actions 44px high on a phone', () => {
+    render(<AddressActions address={ADDRESS} />);
+
+    for (const action of [
+      screen.getByRole('link', {
+        name: m.church_settings_preview_directions(),
+      }),
+      screen.getByRole('button', {
+        name: m.church_settings_preview_copy_address(),
+      }),
+    ])
+      expect(action).toHaveClass('max-md:min-h-11');
+  });
+
   it('copies the formatted address', async () => {
     const user = userEvent.setup();
     render(<AddressActions address={ADDRESS} />);

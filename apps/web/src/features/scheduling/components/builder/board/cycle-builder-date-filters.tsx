@@ -1,11 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatWeekdayPluralOfIndex } from '@church/time';
+import { formatWeekdayPluralOfIndex } from '@lunalabs/time';
 import { ChevronDownIcon, ChevronUpIcon, FilterIcon } from 'lucide-react';
 import type {
   DateMode,
   DateSpanMode,
-} from '../../../utils/builder/cycle-builder-date.utils';
+} from '../../../utils/builder/cycle-builder-date.utils.types';
 import { DatePickerField } from '@/components/date-picker-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';

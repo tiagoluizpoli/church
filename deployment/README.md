@@ -72,6 +72,9 @@ contract in `packages/env/src/server.ts`.
 | `SENTRY_DSN` | no | error tracker (GlitchTip) DSN, reachable over the tailnet; unset, no error is reported and the browser tunnel `/api/error-reports` answers 204 |
 | `ERROR_REPORTING_ENABLED` | no | `false` turns error reporting off even with `SENTRY_DSN` set (default `true`) |
 | `UNDO_WINDOW_SECONDS` | no | the undo window ("Desfazer") in whole seconds (default `10`): how long a reversible change can be taken back while its Notifications wait; a malformed value fails startup, and a restart applies a change |
+| `BILLING_PROVIDER` | yes | who takes payments: `fake` on development, modules and staging, `off` on production; `asaas` arrives at the launch gate. Never inferred from a key; the server refuses to start without it, and production refuses `fake`. Before changing it, read [billing-switch.md](../docs/operations/billing-switch.md): one start with `off` opens every Lock |
+| `ASAAS_API_KEY` | no | Asaas's API key, required at startup only with `BILLING_PROVIDER=asaas`; only in Dokploy, never in the repo. Asaas keys start with `$aact_hmlg_` and Compose expands `$`, so the value goes in single quotes: `ASAAS_API_KEY='$aact_hmlg_…'` |
+| `ASAAS_WEBHOOK_TOKEN` | no | the token Asaas sends back as `asaas-access-token` on every webhook, required at startup only with `BILLING_PROVIDER=asaas`; only in Dokploy, never in the repo. Put it in single quotes like `ASAAS_API_KEY` if it holds a `$` |
 | `DATABASE_NETWORK` | no | Docker network that reaches the host's PostgreSQL (default `dokploy-network`) |
 
 The images set `NODE_ENV=production` for every environment, so debug
@@ -111,9 +114,12 @@ under Bun.
 
 ## Topology
 
-- `migrate` runs the read-only migration preflights, then `drizzle-kit
-  migrate` once, and exits. `server` starts only
-  after it succeeds, so a failed migration stops the deployment.
+- `migrate` runs the read-only migration preflights, then the pending
+  migrations once, and exits. `server` starts only
+  after it succeeds. Compose has replaced the previous containers by then. When
+  a migration fails and it is certain that nothing was applied, the rollout
+  puts the previous version back; otherwise the site stays down
+  ([what to do](../docs/operations/deployments.md#after-a-failed-migration)).
 - `server` is not routed publicly. Its healthcheck calls `/api/health`.
 - `web` routes a slug-shaped single root segment that is not an app route
   (`/{slug}`, see [Caddyfile](Caddyfile)) to the server, which reads
@@ -140,7 +146,11 @@ Startup never seeds, provisions a Church or creates users. It keeps all data.
 Migrations only change the schema. A migration with its own preflight, such as
 `0028` in `docs/agents/backend.md`, has it run by `migrate` while that
 migration is pending (`packages/db/src/deployment-preflight.ts`). A failed
-preflight stops the deployment before any migration runs.
+preflight stops the deployment before any migration runs, and the rollout puts
+the previous version back.
+While the Access Roles migrations run, nothing of the previous version may run;
+a deployment takes care of that
+([deployments](../docs/operations/deployments.md#the-access-roles-migrations-0104-to-0108)).
 
 ## Readiness
 
@@ -186,17 +196,30 @@ container (it already has that environment's `DATABASE_URL` and
 docker compose exec server bun run operator setup-identity --environment staging
 docker compose exec server bun run operator provision-church --environment staging \
   --name '<Church name>' --slug '<slug>' --admin-email '<admin email>' \
-  --base-url 'https://<environment origin>'
+  --base-url 'https://<environment origin>' --reason '<why>'
 ```
 
-- `--environment` is required and must be `development`, `staging` or
-  `production` **and** equal the container's `CHURCH_ENVIRONMENT`, and the
-  live connection must be database and role `church_<environment>`. Any other
-  value, including `local`, or a `DATABASE_URL` reaching another
+- `--environment` is required and must be `development`, `modules`,
+  `staging` or `production` **and** equal the container's
+  `CHURCH_ENVIRONMENT`, and the live connection must be database and role
+  `church_<environment>`. `modules` runs as `development` on `church_modules`
+  ([the modules target](../docs/operations/environment-reset.md#the-modules-target)).
+  Any other value, including `local`, or a `DATABASE_URL` reaching another
   environment, is refused before a write.
 - `setup-identity` is idempotent. It creates the Platform Operator User with
-  no credentials, password or Church Membership. `provision-church` refuses
-  until it has run.
+  no credentials, password or Church Membership. `provision-church`,
+  `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy`, `waive`,
+  `issue-invoice` and `cancel-invoice` refuse until it has run.
+- `--reason` is required on every changing command (`provision-church`,
+  `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy`, `waive`,
+  `issue-invoice`, `cancel-invoice`): at most 500 characters, kept for good in the
+  Operator Action log with who, when and what. Never write a name, CPF, CNPJ
+  or contact in it ([runbook](../docs/operations/billing-operator.md)).
+- `operator billing-status --environment <env>` prints one row per Church and
+  writes nothing ([runbook](../docs/operations/billing-operator.md#billing-status)).
+- `operator issue-invoice` and `operator cancel-invoice` ask for a Bill's
+  Service Invoice or its cancellation; their flags are in the
+  [runbook](../docs/operations/billing-operator.md#the-two-commands).
 - `provision-church` reuses Church provisioning: one Church and one pending
   ChurchAdmin invitation. Nobody is created with a password; the invited admin
   redeems the printed `/invitations/church/<id>` link through normal

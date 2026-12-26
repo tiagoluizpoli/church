@@ -1,12 +1,17 @@
-import { CaptureEmailSender } from '../../infrastructure/services/capture-email-sender';
-import { DeliveryModeEmailSender } from '../../infrastructure/services/delivery-mode-email-sender';
-import { ResendEmailSender } from '../../infrastructure/services/resend-email-sender';
-import { SmtpEmailSender } from '../../infrastructure/services/smtp-email-sender';
+import {
+  DeliveryModeEmailTransport,
+  ResendEmailTransport,
+  SmtpEmailTransport,
+} from '@lunalabs/email';
 import type {
   EmailSenderConfig,
   EmailSenders,
   SenderChoice,
 } from './email-senders.types';
+import { emailTemplates } from './email-templates';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import { PreparingEmailSender } from '@/modules/core/infrastructure/services/preparing-email-sender';
+import { TemplateEmailPreparer } from '@/modules/core/infrastructure/services/template-email-preparer';
 
 /**
  * Exactly one sender, chosen once: tests are capture, a production
@@ -30,29 +35,40 @@ export function createEmailSenders(config: EmailSenderConfig): EmailSenders {
             : (devSender ?? 'smtp');
 
   if (choice === 'capture') {
-    const capture = new CaptureEmailSender({ appName, platform });
+    const capture = new CaptureEmailSender({
+      appName,
+      platform,
+      templates: emailTemplates,
+    });
     return { serverEmailSender: capture, captureEmailSender: capture };
   }
   if (choice !== 'resend' && Boolean(smtp.user) !== Boolean(smtp.password)) {
     throw new Error('SMTP_USER and SMTP_PASSWORD must be set together.');
   }
-  const resendSender = () =>
-    new ResendEmailSender({
-      apiKey: resend.apiKey ?? '',
-      from: resend.from,
-      appName,
-      platform,
-    });
-  const smtpSender = () => new SmtpEmailSender({ ...smtp, appName, platform });
-  const serverEmailSender =
+  const resendTransport = () =>
+    new ResendEmailTransport({ apiKey: resend.apiKey ?? '' });
+  const { from: smtpFrom, ...smtpTransportOptions } = smtp;
+  const smtpTransport = () => new SmtpEmailTransport(smtpTransportOptions);
+  // Delivery mode prepares with Resend's verified sender; Mailpit accepts any.
+  const from = choice === 'smtp' ? smtpFrom : resend.from;
+  const transport =
     choice === 'resend'
-      ? resendSender()
+      ? resendTransport()
       : choice === 'smtp'
-        ? smtpSender()
-        : new DeliveryModeEmailSender({
-            mailpit: smtpSender(),
-            resend: resendSender(),
+        ? smtpTransport()
+        : new DeliveryModeEmailTransport({
+            mailpit: smtpTransport(),
+            resend: resendTransport(),
             runtimeConfiguration: config.runtimeConfiguration,
           });
+  const serverEmailSender = new PreparingEmailSender({
+    preparer: new TemplateEmailPreparer({
+      from,
+      appName,
+      platform,
+      templates: emailTemplates,
+    }),
+    transport,
+  });
   return { serverEmailSender, captureEmailSender: undefined };
 }

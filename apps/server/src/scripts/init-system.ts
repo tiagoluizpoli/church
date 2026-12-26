@@ -5,15 +5,19 @@ import {
   type ChurchRecord,
   createDb,
   findChurchBySlug,
+  grantMinistryLeader,
   ministry,
   ministryMembership,
+  ministrySchedulingSettings,
   user,
   volunteer,
 } from '@church/db';
 import { SystemInitializationInputSchema } from '@church/db/schemas/system-initialization';
+import { nowAsDate } from '@lunalabs/time';
 import { and, eq, type InferSelectModel, isNull } from 'drizzle-orm';
 import { ensurePlatformOperator } from './ensure-platform-operator';
 import { provisionChurch } from './provision-church';
+import { SCHEDULING_SERVES_NEW_MINISTRIES } from '@/modules/scheduling/application/scheduling-served-module';
 
 const db = createDb();
 
@@ -54,6 +58,7 @@ export async function runInitSystem({
         churchSlug: seedData.churchSlug,
         adminEmail: seedData.adminEmail,
         operatorUserId: operator.id,
+        reason: 'Local init-system',
       });
       church = provisioned.church;
     } else {
@@ -135,6 +140,12 @@ export async function runInitSystem({
         .returning();
 
       if (!newMinistry) throw new Error('Failed to create ministry');
+      // Every Ministry has Scheduling's part, as Ministry creation writes it.
+      await tx.insert(ministrySchedulingSettings).values({
+        ministryId: newMinistry.id,
+        churchId: church.id,
+        stopRequestedAt: SCHEDULING_SERVES_NEW_MINISTRIES ? null : nowAsDate(),
+      });
       adminMinistry = newMinistry;
     }
 
@@ -152,7 +163,12 @@ export async function runInitSystem({
         churchId: church.id,
         ministryId: adminMinistry.id,
         volunteerId: userVolunteer.id,
-        ministryAccessLevel: 'leader',
+      });
+      await grantMinistryLeader({
+        db: tx,
+        churchId: church.id,
+        ministryId: adminMinistry.id,
+        userId: adminUser.id,
       });
     }
 

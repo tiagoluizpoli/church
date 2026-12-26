@@ -6,25 +6,23 @@ import {
   resetClock,
   setTestClock,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { SchedulingNotificationFacts } from '@/application/scheduling-notification-facts';
-import {
-  AvailabilityCheckId,
-  ChurchId,
-  CycleId,
-  EventId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzlePublicEventRepository } from '@/infrastructure/repositories/drizzle-public-event.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzlePublicEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-public-event.repository';
+import { SchedulingNotificationFacts } from '@/modules/scheduling/application/scheduling-notification-facts';
+import { AvailabilityCheckId } from '@/modules/scheduling/domain/branded-ids/availability-check-id';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
 import {
   buildAssignment,
@@ -38,18 +36,19 @@ import {
 import { buildConfirmedAvailabilityCheck } from '@/seeds/builders/unavailable-shift';
 import { buildVolunteerWithMembership } from '@/seeds/builders/volunteer';
 import {
-  createSchedulingManagers,
-  seedRole,
-} from '@/tests/application/scheduling-schedule.helpers';
-import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { schedulesOfAdmin } from '@/tests/test-support/list-access';
+import {
+  createSchedulingManagers,
+  seedRole,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 
 /**
  * Pins what every surface shows or counts for a cancelled Event and for a
- * cancelled EventTimeBlock inside a live Event (#1123): the one Sent Cycle
+ * cancelled EventTimeBlock inside a live Event (#1123): the one Open Cycle
  * below, read through each surface's use case or repository.
  */
 
@@ -118,7 +117,7 @@ async function staffedShift({
 }
 
 /**
- * One Sent October Cycle:
+ * One Open October Cycle:
  * - Retreat (Sat 17, 09–10), a cancelled Event whose one public block stays active.
  * - Sunday (Sun 18, 18–21), live: Live block 18–19 and a cancelled block 19–21, both public.
  * - Vigil (Mon 19, 19–20), live, whose only public block is cancelled.
@@ -135,7 +134,7 @@ async function seedLiveBlockCycle() {
     db,
     churchId,
     name: 'October',
-    state: 'sent',
+    state: 'open',
     startDate: calendarDay('2026-10-12'),
     endDate: calendarDay('2026-10-25'),
   });
@@ -396,6 +395,7 @@ describe('Schedules list: stages, counts, gaps and needs attention', () => {
 
     const counts = await participationRepo.countCurrentSchedulesByStage({
       churchId,
+      visibleTo: schedulesOfAdmin({ churchId }),
     });
 
     expect(counts).toEqual([
@@ -410,12 +410,14 @@ describe('Schedules list: stages, counts, gaps and needs attention', () => {
 
     const page = await participationModules.scheduleReadModel.listSchedules({
       churchId,
+      visibleTo: schedulesOfAdmin({ churchId }),
       filters: { period: 'current' },
       limit: 20,
     });
     const needingAttention =
       await participationModules.scheduleReadModel.listSchedules({
         churchId,
+        visibleTo: schedulesOfAdmin({ churchId }),
         filters: { period: 'current', attention: true },
         limit: 20,
       });
@@ -494,14 +496,14 @@ describe('Schedules list: stages, counts, gaps and needs attention', () => {
     });
     const eventId = EventId.from(added.id);
 
-    await planningEventRepo.seedParticipations({ churchId, cycleId, eventId });
+    await participationRepo.seedParticipations({ churchId, cycleId, eventId });
 
     const states = await Promise.all(
       [ministryId, kidsId].map(async (id) => {
-        const row = await participationRepo.findByMinistryEvent({
+        const [row] = await participationRepo.listByMinistryEvents({
           churchId,
           ministryId: id,
-          eventId,
+          eventIds: [eventId],
         });
         return row?.state;
       }),
@@ -517,11 +519,13 @@ describe('coverage and staffing', () => {
 
     const staffing = await participationRepo.listMinistryStaffing({
       churchId,
+      visibleTo: schedulesOfAdmin({ churchId }),
       cycleId,
     });
     const insights =
       await participationModules.scheduleReadModel.getScheduleInsights({
         churchId,
+        visibleTo: schedulesOfAdmin({ churchId }),
       });
 
     expect(
@@ -791,8 +795,9 @@ describe('availability checks', () => {
       })),
     ).toEqual([
       {
+        // Its open spot stays answerable after publishing (#1600).
         date: '2026-10-18',
-        state: 'published',
+        state: 'open',
         shifts: [
           {
             eventTitle: 'Sunday',
@@ -802,10 +807,10 @@ describe('availability checks', () => {
       },
     ]);
     expect(check.counts).toEqual({
-      openDays: 0,
+      openDays: 1,
       pastDays: 0,
-      publishedDays: 1,
-      openShifts: 0,
+      publishedDays: 0,
+      openShifts: 1,
     });
   });
 });
@@ -813,7 +818,8 @@ describe('availability checks', () => {
 describe('Volunteer views', () => {
   it('marks cancelled work on My schedule and the Ministry Schedule, and keeps it off the dashboard', async () => {
     const { churchId, ministryId, cycleId } = seeded;
-    const { volunteerManager } = createSchedulingManagers();
+    const { volunteerHomeManager, volunteerManager } =
+      createSchedulingManagers();
     const volunteerId = VolunteerId.from(seeded.ana.volunteer.id);
     const liveStart = on({ day: '2026-10-18', time: '18:00' });
 
@@ -821,7 +827,8 @@ describe('Volunteer views', () => {
       churchId,
       volunteerId,
     });
-    const dashboard = await volunteerManager.getDashboard({
+    const dashboard = await volunteerHomeManager.getDashboard({
+      modulesOn: ['scheduling'],
       churchId,
       volunteerId,
       userId: UserId.from(seeded.ana.user.id),
@@ -911,7 +918,10 @@ describe('notification facts and Cycle counts', () => {
     const { churchId, ministryId, cycleId } = seeded;
     const facts = new SchedulingNotificationFacts({
       churchRepository: new DrizzleChurchRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       cycleRepository: cycleRepo,
       eventRepository: planningEventRepo,
       availabilityCheckRepository: availabilityCheckRepo,

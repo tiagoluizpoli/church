@@ -1,7 +1,9 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
 import {
   callerCapabilitiesApiMock,
@@ -11,6 +13,18 @@ import { renderRoute } from '@/tests/setup/render-route';
 
 interface SignOutOptions {
   fetchOptions: { onSuccess: () => void };
+}
+
+interface RefusalFixture {
+  status: number;
+  code: string;
+}
+
+function refused({ status, code }: RefusalFixture): AxiosError {
+  return new AxiosError('refused', String(status), undefined, undefined, {
+    status,
+    data: { error: code, message: 'server sentence' },
+  } as AxiosResponse);
 }
 
 const getSession = vi.fn();
@@ -24,6 +38,13 @@ const listActiveChurchOptions = vi.fn();
 const selectActiveChurch = vi.fn();
 const getActiveChurchStatus = vi.fn();
 const getNotifications = vi.fn();
+
+// Home's notice travels outside the URL; the test reads what was left for it.
+vi.mock('@/shared/utils/home-notice', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/shared/utils/home-notice')>();
+  return { ...actual, leaveHomeNotice: vi.fn(actual.leaveHomeNotice) };
+});
 
 vi.mock('@/components/ui/sonner', () => ({ Toaster: () => null }));
 
@@ -399,6 +420,31 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeNull();
   });
 
+  it('names a sender who deleted their account as Conta excluída, muted, and still accepts', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    const [ministry] = REDEEMABLE.ministries;
+    getMinistryInvitationStatus.mockResolvedValue({
+      ...REDEEMABLE,
+      ministries: [{ ...ministry, inviterName: null }],
+    });
+    acceptMinistryInvitation.mockReturnValue(new Promise(() => {}));
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+
+    const name = await screen.findByText(m.person_deleted_account());
+    expect(name).toHaveClass('text-muted-foreground');
+    expect(name.closest('a')).toBeNull();
+    expect(name.closest('dd')).not.toBeNull();
+    const user = userEvent.setup();
+    await user.click(
+      screen.getByRole('button', { name: m.ministry_invitation_accept() }),
+    );
+    expect(acceptMinistryInvitation).toHaveBeenCalledWith('invitation-1', {
+      idempotencyKey: expect.any(String),
+      reviewToken: 'token-1',
+    });
+  });
+
   it('accepts with the review token of the offer on screen', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
     getMinistryInvitationStatus.mockResolvedValue(BUNDLE);
@@ -479,14 +525,23 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeNull();
   });
 
-  it('on accept, continues to Home with the destination Church active', async () => {
+  it("on accept, lands on Home of the invitation's Church, made active even when another one was (#1574)", async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
+    getActiveChurchStatus.mockResolvedValue(
+      resolvedActiveChurchStatus({ churchId: 'church-2' }),
+    );
     getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
     acceptMinistryInvitation.mockResolvedValue({
       kind: 'full-success',
       volunteerId: 'volunteer-1',
+      churchId: 'church-1',
     });
-    listActiveChurchOptions.mockResolvedValue({ churches: [CHURCH_OPTION] });
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [
+        CHURCH_OPTION,
+        { ...CHURCH_OPTION, churchId: 'church-2', name: 'Other' },
+      ],
+    });
     selectActiveChurch.mockResolvedValue({ churchId: 'church-1' });
 
     const { router } = renderRoute({
@@ -503,10 +558,8 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
-    expect(router.state.location.search).toMatchObject({
-      joinedMinistry: 'Care',
-    });
-    expect(selectActiveChurch).not.toHaveBeenCalled();
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ joinedMinistry: 'Care' });
+    expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-1' });
   });
 
   it('on the cross-Church split, renders the Volunteer Transfer flow naming both Churches', async () => {
@@ -665,7 +718,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     return { router, user };
   }
 
-  it('after the transfer commits, continues to Home with the destination Church active', async () => {
+  it('after the transfer commits, continues to Home with the destination Church active and the joined Ministry announced', async () => {
     getVolunteerTransferPreview.mockResolvedValue({
       kind: 'reviewable',
       sourceChurchName: 'Riverside Fellowship',
@@ -708,6 +761,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
       expect(router.state.location.pathname).toBe('/app');
     });
     expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-1' });
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ joinedMinistry: 'Care' });
   });
 
   it('continuing as a member continues to Home with the destination Church active', async () => {
@@ -725,6 +779,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
       expect(router.state.location.pathname).toBe('/app');
     });
     expect(selectActiveChurch).toHaveBeenCalledWith({ churchId: 'church-1' });
+    expect(leaveHomeNotice).not.toHaveBeenCalled();
   });
 
   it('falls back to Home, selecting nothing, when an explicit Church is not among the caller options', async () => {
@@ -808,13 +863,73 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeEnabled();
   });
 
-  it('on a terminal failure, says to ask for a new invitation, with no sign-in, and disables Accept', async () => {
+  it.each([
+    [
+      'a server error',
+      new AxiosError('boom', '500', undefined, undefined, {
+        status: 500,
+        data: {},
+      } as never),
+    ],
+    ['no answer', new AxiosError('Network Error', 'ERR_NETWORK')],
+  ])('when the accept request fails with %s, says so and keeps Accept usable (#1578)', async (_label, error) => {
     const { default: userEvent } = await import('@testing-library/user-event');
     getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
-    acceptMinistryInvitation.mockResolvedValue({
-      kind: 'terminal-failure',
-      reason: 'INVITATION_UNAVAILABLE',
-    });
+    acceptMinistryInvitation.mockRejectedValue(error);
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_accept(),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.common_generic_error(),
+    );
+    expect(
+      screen.getByRole('button', { name: m.ministry_invitation_accept() }),
+    ).toBeEnabled();
+  });
+
+  it('when the decline request fails, says so and keeps "Sim, recusar" usable (#1578)', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    declineMinistryInvitation.mockRejectedValue(
+      new AxiosError('Network Error', 'ERR_NETWORK'),
+    );
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_decline(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.common_generic_error(),
+    );
+    expect(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    ).toBeEnabled();
+  });
+
+  it.each([
+    [404, 'INVITATION_UNAVAILABLE'],
+    [403, 'FORBIDDEN'],
+  ])('on a %i %s, says to ask for a new invitation, with no sign-in, and disables Accept', async (status, code) => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    acceptMinistryInvitation.mockRejectedValue(refused({ status, code }));
 
     renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
     const user = userEvent.setup();
@@ -833,6 +948,40 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     expect(
       screen.getByRole('button', { name: m.ministry_invitation_accept() }),
     ).toBeDisabled();
+  });
+
+  it.each([
+    [
+      404,
+      'INVITATION_UNAVAILABLE',
+      () => m.ministry_invitation_unavailable_title(),
+    ],
+    [403, 'FORBIDDEN', () => m.ministry_invitation_wrong_login_title()],
+  ])('on a decline refused with %i %s, says why and closes the confirmation', async (status, code, title) => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    declineMinistryInvitation.mockRejectedValue(refused({ status, code }));
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_decline(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(title());
+    expect(screen.queryByText('server sentence')).toBeNull();
+    expect(
+      screen.queryByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    ).toBeNull();
   });
 
   it('requires explicit confirmation before declining, then continues Home with the declined result', async () => {
@@ -869,8 +1018,81 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
-    expect(router.state.location.search).toMatchObject({
-      invitationDeclined: true,
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ invitationDeclined: true });
+  });
+
+  it.each([
+    ['no Church at all', 'no_membership', m.ministry_invitation_logout()],
+    [
+      'several Churches and none chosen',
+      'selection_required',
+      m.invitation_declined_choose_church(),
+    ],
+  ] as const)('with %s, confirms the decline in place with one button home (#1575)', async (_label, gateStatus, buttonName) => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getActiveChurchStatus.mockResolvedValue({ status: gateStatus });
+    getMinistryInvitationStatus.mockResolvedValue({
+      ...REDEEMABLE,
+      invitationKind: 'chained',
+    });
+    declineMinistryInvitation.mockResolvedValue({ kind: 'declined' });
+
+    const { router } = renderRoute({
+      initialPath: '/app/invitations/ministry/invitation-1',
+    });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_decline(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    );
+
+    expect(
+      await screen.findByText(
+        m.invitation_declined_description({ churchName: 'St. Peter' }),
+      ),
+    ).toBeVisible();
+    expect(screen.getByText(m.join_declined_title())).toBeVisible();
+    expect(screen.getByRole('button', { name: buttonName })).toBeVisible();
+    expect(router.state.location.pathname).toBe(
+      '/app/invitations/ministry/invitation-1',
+    );
+  });
+
+  it('from the in-place decline, "Escolher igreja" opens the Church lobby (#1575)', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getActiveChurchStatus.mockResolvedValue({ status: 'selection_required' });
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    declineMinistryInvitation.mockResolvedValue({ kind: 'declined' });
+    listActiveChurchOptions.mockResolvedValue({ churches: [CHURCH_OPTION] });
+
+    const { router } = renderRoute({
+      initialPath: '/app/invitations/ministry/invitation-1',
+    });
+    const user = userEvent.setup();
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_decline(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    );
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.invitation_declined_choose_church(),
+      }),
+    );
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/select-church');
     });
   });
 
@@ -954,7 +1176,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     expect(terms).toEqual([
       m.ministry_invitation_ministry_label(),
       m.ministry_invitation_accepted_joins_as(),
-      m.ministry_invitation_accepted_roles_label(),
+      m.ministry_invitation_roles_label(),
     ]);
     const values = screen
       .getAllByRole('definition')
@@ -967,7 +1189,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     expect(
       within(
         screen.getByRole('list', {
-          name: m.ministry_invitation_accepted_roles_label(),
+          name: m.ministry_invitation_roles_label(),
         }),
       )
         .getAllByRole('listitem')
@@ -993,6 +1215,25 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     });
   });
 
+  it('says an accepted invitation came from Conta excluída once its sender deleted their account', async () => {
+    getMinistryInvitationStatus.mockResolvedValue({
+      ...ACCEPTED,
+      inviterName: null,
+    });
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+
+    expect(
+      await screen.findByText(
+        m.ministry_invitation_accepted_from({
+          inviterName: m.person_deleted_account(),
+          ministryName: 'Recepção',
+        }),
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/null/)).toBeNull();
+  });
+
   it('says a volunteer acceptance granted no Roles rather than leaving the field empty', async () => {
     getMinistryInvitationStatus.mockResolvedValue({
       ...ACCEPTED,
@@ -1002,12 +1243,12 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
 
     expect(
-      await screen.findByText(m.ministry_invitation_accepted_roles_label()),
+      await screen.findByText(m.ministry_invitation_roles_label()),
     ).toBeVisible();
     expect(screen.getByText(m.ministry_invitation_roles_none())).toBeVisible();
   });
 
-  it('shows an invitation accepted as leader without Roles on the schedule', async () => {
+  it('shows an invitation accepted as leader without Roles', async () => {
     getMinistryInvitationStatus.mockResolvedValue({
       ...ACCEPTED,
       ministryAccessLevel: 'leader',
@@ -1020,7 +1261,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
       await screen.findByText(m.ministry_invitation_accepted_leader()),
     ).toBeVisible();
     expect(
-      screen.queryByText(m.ministry_invitation_accepted_roles_label()),
+      screen.queryByText(m.ministry_invitation_roles_label()),
     ).not.toBeInTheDocument();
     expect(
       screen.getByRole('button', {

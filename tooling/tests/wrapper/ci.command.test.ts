@@ -16,7 +16,9 @@ import { afterEach, beforeEach, describe, expect, it } from 'bun:test';
 /**
  * Drives the real `wrapper:ci` script with `gh` replaced on PATH by a fake
  * that answers each check-runs read from a recorded list of answers, one per
- * call, repeating the last, and logs every call.
+ * call, repeating the last, and logs every call. The script runs on a fake
+ * clock that only its own sleeps move, so a slow machine never spends the
+ * time limit.
  */
 
 const REPO_ROOT = resolve(import.meta.dir, '../../..');
@@ -74,16 +76,30 @@ function serve(answers: Answer[]): void {
   writeFileSync(join(sandbox, 'answers.json'), JSON.stringify(answers));
 }
 
+const FAKE_CLOCK = `
+let now = 0;
+performance.now = () => now;
+Bun.sleepSync = (ms) => {
+  now += ms;
+};
+`;
+
 interface RunOptions {
+  pollMs?: number;
   timeoutMs?: number;
 }
 
-function run(args: string[], { timeoutMs = 1000 }: RunOptions = {}) {
-  return spawnSync(process.execPath, [CI, ...args], {
+function run(
+  args: string[],
+  { pollMs = 1, timeoutMs = 1000 }: RunOptions = {},
+) {
+  const clock = join(sandbox, 'fake-clock.ts');
+  writeFileSync(clock, FAKE_CLOCK);
+  return spawnSync(process.execPath, ['--preload', clock, CI, ...args], {
     cwd: sandbox,
     encoding: 'utf8',
     env: {
-      CHURCH_CI_POLL_MS: '1',
+      CHURCH_CI_POLL_MS: String(pollMs),
       CHURCH_CI_TIMEOUT_MS: String(timeoutMs),
       CHURCH_GH_RETRY_BASE_MS: '1',
       FAKE_GH_DIR: sandbox,
@@ -243,12 +259,13 @@ describe('wrapper:ci', () => {
   it('fails once the time limit is reached, printing the checks it waited on', () => {
     serve([checkRuns(check({ name: 'test', status: 'in_progress' }))]);
 
-    const result = run([SHA], { timeoutMs: 30 });
+    const result = run([SHA], { pollMs: 10_000, timeoutMs: 30_000 });
 
     expect(result.status).toBe(1);
     expect(result.stdout).toBe(`pending  test  ${link('test')}\n`);
-    expect(result.stderr).toBe(`✖ CI on ${SHA} did not finish within 0.03 s\n`);
-    expect(ghCalls().length).toBeGreaterThan(1);
+    expect(result.stderr).toBe(`✖ CI on ${SHA} did not finish within 30 s\n`);
+    // Read at 0, 10, 20 and 30 s.
+    expect(ghCalls()).toHaveLength(4);
   });
 
   it('still waits when gh answers once with a secondary rate limit', () => {

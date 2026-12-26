@@ -110,7 +110,7 @@ export const roleTemplateItem = pgTable('role_template_item', {
 **File**: `apps/server/src/domain/entities/role-template.ts` *(new file)*
 
 ```typescript
-import type { Brand } from '@church/core';
+import type { Brand } from '@church/building-blocks';
 import type { ChurchId } from './church';
 import type { MinistryId } from './ministry';
 import type { RoleId } from './role';

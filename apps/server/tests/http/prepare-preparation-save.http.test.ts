@@ -1,14 +1,13 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { NotFoundError } from '@church/core';
 import {
+  actuallyServes,
   assignment,
   cycle as cycleTable,
   event as eventTable,
   eventTimeBlock,
   ministry,
   ministryParticipation,
-  participationEventTimeBlockInclusion,
   role as roleTable,
   sector as sectorTable,
   shift,
@@ -16,7 +15,8 @@ import {
   unavailableShift,
 } from '@church/db';
 import { m } from '@church/i18n/messages';
-import { parseTimeOfDay } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -28,37 +28,39 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import {
-  AvailabilityCheckId,
-  ChurchId,
-  CycleId,
-  MinistryId,
-  ShiftId,
-  ShiftRequirementId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import { CrossMinistryScopeError } from '@/domain/errors/cross-ministry-scope';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleUnavailableShiftRepository } from '@/infrastructure/repositories/drizzle-unavailable-shift.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { CrossMinistryScopeError } from '@/modules/core/domain/errors/cross-ministry-scope';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DbSchedulingAuthority } from '@/modules/scheduling/application/db-scheduling-authority';
+import { AvailabilityCheckId } from '@/modules/scheduling/domain/branded-ids/availability-check-id';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '@/modules/scheduling/domain/branded-ids/shift-requirement-id';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSchedulingMinistryRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-ministry.repository';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
+import { DrizzleUnavailableShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-unavailable-shift.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
 import { buildUsualSetup } from '@/seeds/builders/planning';
-import { buildAssignment } from '@/seeds/builders/scheduling';
+import {
+  buildAssignment,
+  buildParticipationInclusions,
+} from '@/seeds/builders/scheduling';
 import {
   buildAvailabilityCheck,
   buildUnavailableShift,
@@ -67,14 +69,8 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedRoleQualification,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -91,6 +87,14 @@ import {
   waitForLockWaiter,
 } from '@/tests/test-support/paused-calls';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedRoleQualification,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -115,6 +119,15 @@ beforeAll(async () => {
   // Real managers, repositories, resolver and AuthorityService: only the
   // Better Auth session is a seam.
   const actorRepository = new DrizzleAuthorityActorResolver({ db });
+  const authorityManager = new DbAuthorityManager({
+    permissionCatalog,
+    actorRepository,
+    scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
+  });
   const controller = new PrepareControllers({
     sessionGateway: testSessionGateway(),
     config: appConfig,
@@ -126,14 +139,10 @@ beforeAll(async () => {
       churchRepository: new DrizzleChurchRepository({ db }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
     }),
-    authorityGuard: new AuthorityGuard({
-      manager: new DbAuthorityManager({
-        actorRepository,
-        scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
-        ministryRepository: new DrizzleMinistryRepository({ db }),
-      }),
+    authorityGuard: new AuthorityGuard({ manager: authorityManager }),
+    schedulingAuthority: new DbSchedulingAuthority({
+      ministryRepository: new DrizzleSchedulingMinistryRepository({ db }),
+      authorityManager,
     }),
   });
   await app.register(
@@ -173,7 +182,7 @@ function signIn({ userId, churchId }: SignInInput) {
   } as never);
 }
 
-/** A Sent Cycle's block of Ministry A, signed in as an admin with no Volunteer profile. */
+/** An Open Cycle's block of Ministry A, signed in as an admin with no Volunteer profile. */
 async function seedPreparation() {
   const seed = await seedSchedulingPhase3Base();
   const churchId = seed.churchAId;
@@ -197,7 +206,7 @@ async function seedPreparation() {
     name: 'March 2099',
     startDate: new Date('2099-03-01T00:00:00.000Z'),
     endDate: new Date('2099-03-31T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId,
@@ -270,13 +279,8 @@ function shiftRequirements(shiftId: string) {
 function blockInclusions(eventTimeBlockId: string) {
   return db
     .select()
-    .from(participationEventTimeBlockInclusion)
-    .where(
-      eq(
-        participationEventTimeBlockInclusion.eventTimeBlockId,
-        eventTimeBlockId,
-      ),
-    );
+    .from(actuallyServes)
+    .where(eq(actuallyServes.eventTimeBlockId, eventTimeBlockId));
 }
 
 type Base = Awaited<ReturnType<typeof seedPreparation>>;
@@ -314,10 +318,11 @@ async function seedBlockShift({
     sectorId,
     peopleNeeded,
   });
-  await db.insert(participationEventTimeBlockInclusion).values({
-    churchId,
-    participationId,
-    eventTimeBlockId,
+  await buildParticipationInclusions({
+    db: db,
+    churchId: churchId,
+    participationId: participationId,
+    eventTimeBlockIds: [eventTimeBlockId],
   });
   return { shift: seeded, requirement };
 }
@@ -1127,7 +1132,7 @@ describe('PUT .../event-time-blocks/:eventTimeBlockId/preparation', () => {
       await db
         .update(cycleTable)
         .set({
-          state: 'sent',
+          state: 'open',
           startDate: new Date('2020-01-01T00:00:00.000Z'),
           endDate: new Date('2020-01-31T00:00:00.000Z'),
         })
@@ -1142,7 +1147,7 @@ describe('PUT .../event-time-blocks/:eventTimeBlockId/preparation', () => {
       expect(await blockShifts(base.eventTimeBlockId)).toEqual([]);
     });
 
-    it('refuses a Cycle that was not sent', async () => {
+    it('refuses a Cycle that was not opened', async () => {
       const base = await seedPreparation();
       await db
         .update(cycleTable)

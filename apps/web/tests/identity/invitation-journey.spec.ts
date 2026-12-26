@@ -20,10 +20,17 @@ import { loadInvitationJourney } from '@/tests/fixtures/journeys/invitation-jour
 const PT = { locale: 'pt-BR' } as const;
 const PASSWORD = 'correct-horse-battery-staple';
 
+/** The capabilities answer's rules: each permission held, with its conditions. */
 interface CallerCapabilities {
-  isChurchAdmin: boolean;
-  ledMinistries: { ministryId: string; name: string }[];
+  rules: {
+    held: { permission: string; conditions: Record<string, unknown>[] }[];
+  };
 }
+
+/** Only an Owner or Admin holds it, for the whole Church. */
+const CHURCH_ADMIN_PERMISSION = 'core:church-settings.view';
+/** A leader holds it in each Ministry they lead, and nowhere else. */
+const LED_MINISTRY_PERMISSION = 'core:ministries.view';
 
 interface InviteInput {
   page: Page;
@@ -94,6 +101,10 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
       .getByRole('link', { name: m.people_tab_invitations({}, PT) })
       .click();
     await expect(page).toHaveURL(/\/app\/people\/invitations$/);
+    // The URL changes before the page: wait for Convites itself (#1655).
+    await expect(
+      page.getByLabel(m.invitations_filter_status({}, PT)),
+    ).toBeVisible();
     await invite({
       page,
       email: journey.leaderEmail,
@@ -141,10 +152,14 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
         request: leaderPage.request,
         path: '/api/v1/caller-capabilities',
       });
-      expect(capabilities.isChurchAdmin).toBe(false);
-      expect(capabilities.ledMinistries.map((x) => x.ministryId)).toEqual([
-        worship.id,
-      ]);
+      const held = capabilities.rules.held;
+      expect(held.map(({ permission }) => permission)).not.toContain(
+        CHURCH_ADMIN_PERMISSION,
+      );
+      expect(
+        held.find(({ permission }) => permission === LED_MINISTRY_PERMISSION)
+          ?.conditions,
+      ).toEqual([{ churchId: journey.church.id, ministryId: worship.id }]);
 
       // The leader invites a Volunteer into their own Ministry with a Role.
       await leaderPage.goto('/app/people/invitations');
@@ -210,5 +225,50 @@ test.describe('J4 — invite a leader, who invites a Volunteer, and both join', 
       await leaderContext.close();
       await volunteerContext.close();
     }
+  });
+});
+
+// #1655: the router keeps the old page on screen while the next route's code
+// loads, so the old page's own "Convidar pessoa" must not open there.
+test.describe('J4 — the invite dialog across the Convites page swap', () => {
+  test('no dialog opens on the page being left while Convites loads (#1655)', async ({
+    page,
+  }, testInfo) => {
+    const journey = loadInvitationJourney({ testInfo });
+    await signInPersonaPage({ page, persona: journey.personas.admin });
+    let release = () => {};
+    const released = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    let held = false;
+    // Holds back the Invitations page's module until the test releases it.
+    await page.route(/invitation-list-page\.tsx/, async (route) => {
+      held = true;
+      await released;
+      await route.continue();
+    });
+    await page.goto('/app/people');
+    const search = page.getByLabel(m.people_filter_search({}, PT));
+    await expect(search).toBeVisible();
+    await page
+      .getByRole('navigation', { name: m.people_tabs_label({}, PT) })
+      .getByRole('link', { name: m.people_tab_invitations({}, PT) })
+      .click();
+    await expect(page).toHaveURL(/\/app\/people\/invitations$/);
+    await expect.poll(() => held).toBe(true);
+    // Still the old Members page, whose dialog would vanish with it.
+    await expect(search).toBeVisible();
+    const open = page.getByRole('button', {
+      name: m.invitations_invite_open({}, PT),
+    });
+    await expect(open).toBeDisabled();
+    release();
+    await expect(
+      page.getByLabel(m.invitations_filter_status({}, PT)),
+    ).toBeVisible();
+    await open.click();
+    await expect(
+      page.getByRole('dialog', { name: m.invitations_invite_title({}, PT) }),
+    ).toBeVisible();
   });
 });

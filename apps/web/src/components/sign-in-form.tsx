@@ -4,18 +4,15 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import { CircleAlert, Eye, EyeOff, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import z from 'zod';
+import type {
+  FieldErrorsProps,
+  SignInFormProps,
+} from '@/components/sign-in-form.types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth-client';
 import { authErrorMessage } from '@/lib/auth-error-message';
-
-export interface SignInFormProps {
-  onSwitchToSignUp?: () => void;
-  redirectTo?: string;
-  /** Set by the password-reset flow when it returns here. */
-  notice?: 'password-changed';
-}
 
 export default function SignInForm({
   onSwitchToSignUp,
@@ -70,14 +67,16 @@ export default function SignInForm({
         {m.auth_sign_in_invitation_only()}
       </p>
 
-      {notice === 'password-changed' && (
+      {notice ? (
         <p
           role="status"
           className="surface-subtle mb-6 px-3 py-2.5 text-foreground text-sm"
         >
-          {m.password_recovery_password_changed()}
+          {notice === 'password-changed'
+            ? m.password_recovery_password_changed()
+            : m.account_deleted_notice()}
         </p>
-      )}
+      ) : null}
 
       <form
         onSubmit={(e) => {
@@ -217,11 +216,6 @@ export default function SignInForm({
       )}
     </div>
   );
-}
-
-interface FieldErrorsProps {
-  id: string;
-  errors: ({ message?: string } | undefined)[];
 }
 
 function FieldErrors({ id, errors }: FieldErrorsProps) {

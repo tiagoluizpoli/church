@@ -1,5 +1,5 @@
 import type { CycleBuilderQueryData } from '@/features/scheduling/hooks/use-cycle-builder.optimistic';
-import type { CountedEventTimeBlock } from '@/features/scheduling/utils/shift-verdict';
+import type { CountedEventTimeBlock } from '@/features/scheduling/utils/shift-verdict.types';
 import type {
   CreateParticipationAssignmentBody,
   GetCycleBuilderData200EventsItemEventTimeBlocksItemShiftsItemAssignmentsItem,
@@ -55,6 +55,7 @@ export interface CycleBuilderRequirementSummary {
 export interface CycleBuilderEligibleVolunteerSummary {
   volunteerId: string;
   volunteerName: string;
+  photoUrl?: string | null;
   answerState: 'available' | 'unanswered' | 'not_asked' | 'unavailable';
   conflict: {
     assignmentId: string;
@@ -71,6 +72,13 @@ export interface CycleBuilderEligibleVolunteerSummary {
 export interface CycleBuilderAssignmentDetails {
   volunteerName?: string;
   membership?: AssigneeMembership;
+}
+
+export interface AssignmentDetailsOfInput {
+  /** Null: the Person who held the place deleted their account. */
+  volunteerId: string | null;
+  volunteerNames: Map<string, string>;
+  volunteerMemberships: Map<string, AssigneeMembership>;
 }
 
 export interface PeopleNeededShift {

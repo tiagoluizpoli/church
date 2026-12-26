@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
-import { AvailabilityListPage } from '@/features/volunteers/components/availability-list-page';
+import { AvailabilityListPage } from '@/features/scheduling/volunteers/components/availability-list-page';
 
 const availabilitySearchSchema = z.object({
   answered: z.string().optional(),

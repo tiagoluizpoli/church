@@ -12,7 +12,7 @@ import type {
 import { switchActiveChurch } from '@/shared/utils/active-church-switch';
 import { rememberGiveUp, rememberOpening } from '@/shared/utils/church-opening';
 import { reloadInto } from '@/shared/utils/reload-into';
-import { activeChurchApi } from '@/utils/api-instances';
+import { selectActiveChurch } from '@/shared/utils/select-active-church';
 
 /** Past this, the opening screen offers a way out instead of spinning on. */
 const STALL_AFTER_MS = 8000;
@@ -23,7 +23,10 @@ const STALL_AFTER_MS = 8000;
  * stays up through the reload (the boot script repaints it) until the new
  * Church is on screen.
  */
-export function useChooseChurch({ destination }: UseChooseChurchInput) {
+export function useChooseChurch({
+  destination,
+  destinationInChurch,
+}: UseChooseChurchInput) {
   const queryClient = useQueryClient();
   const [opening, setOpening] =
     useState<ListActiveChurchOptions200ChurchesItem>();
@@ -43,6 +46,7 @@ export function useChooseChurch({ destination }: UseChooseChurchInput) {
         churchId: church.churchId,
         churchName: church.name,
         destination,
+        destinationInChurch,
         navigate: async ({ destination: next }) => {
           // Leaving mid-morph would cut the one gesture short.
           await morphed;
@@ -54,7 +58,7 @@ export function useChooseChurch({ destination }: UseChooseChurchInput) {
         },
         queryClient,
         selectActiveChurch: async ({ churchId }) => {
-          await activeChurchApi.selectActiveChurch({ churchId });
+          await selectActiveChurch({ churchId });
         },
       }),
     // The screen goes up a frame after `mutate` (inside the View Transition):

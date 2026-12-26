@@ -1,4 +1,4 @@
-import type { ChurchContact } from '../../../src/domain/church-contact';
+import type { ChurchContact } from '@/modules/core/domain/church-contact';
 /** A fixed fake person. The email is the sign-in identity and must end in `.test`. */
 export interface Person {
   name: string;
@@ -98,7 +98,7 @@ export interface ChurchIdentity {
   addresses?: readonly ChurchAddressBlueprint[];
   /** In display order; the network is detected from each URL. */
   socialLinks?: readonly ChurchSocialLinkBlueprint[];
-  /** The Church Legal Profile; the CNPJ is its 14 digits. */
+  /** The Church Legal Profile; the CNPJ is its 14 characters, no mask. */
   legalProfile?: {
     legalName: string;
     cnpj: string;

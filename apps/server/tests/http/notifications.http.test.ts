@@ -1,6 +1,7 @@
 import { ministry } from '@church/db';
 import { m } from '@church/i18n/messages';
-import { parseInstant } from '@church/time';
+import { InboxNotificationManager } from '@lunalabs/notifications';
+import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -11,30 +12,32 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { NotificationController } from '@/api/controllers/notification-controller';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbNotificationManager } from '@/application/db-notification-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleNotificationRepository } from '@/infrastructure/repositories/drizzle-notification.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { NotificationController } from '@/modules/core/api/controllers/notification-controller';
+import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbNotificationManager } from '@/modules/core/application/db-notification-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleNotificationRepository } from '@/modules/core/infrastructure/repositories/drizzle-notification.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import { buildNotification } from '@/seeds/builders/notification';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   notificationKindCases as cases,
   KIDS_ID,
-  legacyEventCancelledCase,
   MEDIA_ID,
   type NotificationKindCase,
   WORSHIP_ID,
-} from '@/tests/domain/notification-kind-cases';
+} from '@/tests/main/di/notification-kind-cases';
 import {
   schedulingTestDb as db,
   resetSchedulingPhase3Db,
@@ -42,6 +45,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { schedulingInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -66,8 +70,20 @@ beforeAll(async () => {
   const controller = new NotificationController({
     sessionGateway: testSessionGateway(),
     notificationManager: new DbNotificationManager({
-      notificationRepository: new DrizzleNotificationRepository({ db }),
-      defaultPageSize: PAGE_SIZE,
+      inbox: new InboxNotificationManager({
+        notificationRepository: new DrizzleNotificationRepository({
+          db,
+          inboxKinds,
+        }),
+        defaultPageSize: PAGE_SIZE,
+      }),
+      notificationKinds: schedulingInboxPage({ db }),
+      inboxKinds,
+      churchRepository: new DrizzleChurchRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
     }),
     activeChurchResolver: new DbActiveChurchResolver({
       actorRepository,
@@ -79,12 +95,11 @@ beforeAll(async () => {
       manager: new DbAuthorityManager({
         actorRepository,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),
     maxPageSize: PAGE_SIZE,
+    memberNotifications: memberNotificationSchemas({ inboxKinds }),
   });
   await app.register(
     async (instance) => {
@@ -119,8 +134,8 @@ interface InboxRow {
 }
 
 /**
- * The caller's inbox in Church A (America/Sao_Paulo, UTC-3): one row per kind
- * plus a legacy cancellation naming no Ministry. Row 1 is the last instant of
+ * The caller's inbox in Church A (America/Sao_Paulo, UTC-3): one row per
+ * kind. Row 1 is the last instant of
  * 2026-12-02 there, row 2 the first of 2026-12-03, row 4 the last of
  * 2026-12-03 and row 5 the first of 2026-12-04; rows 6-8 share one Instant.
  */
@@ -189,10 +204,9 @@ const inbox: InboxRow[] = [
     at: '2026-12-06T13:00:00.000Z',
     read: true,
   },
-  { n: 16, kindCase: legacyEventCancelledCase, at: '2026-12-06T14:00:00.000Z' },
 ];
 
-const UNREAD_COUNT = 11;
+const UNREAD_COUNT = 10;
 
 /**
  * The caller's inbox, plus rows that must never show: another User's in the
@@ -259,6 +273,14 @@ async function seedInbox() {
         ministryInvitationId: '5b000000-0000-4000-8000-000000000001',
         ministryId: CHOIR_ID,
         ministryName: 'Coral',
+        churchName: 'Igreja Graça',
+        churchLogoUrl: null,
+        churchAccent: null,
+        churchTimezone: 'America/Sao_Paulo',
+        inviterName: 'Lídia',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Recepção'],
+        expiresAt: parseInstant({ value: '2026-12-20T13:00:00.000Z' }),
       },
     },
   });
@@ -273,6 +295,14 @@ async function seedInbox() {
         ministryInvitationId: '5b000000-0000-4000-8000-000000000002',
         ministryId: ministryBId,
         ministryName: 'Scheduling Ministry B',
+        churchName: 'Igreja Graça',
+        churchLogoUrl: null,
+        churchAccent: null,
+        churchTimezone: 'America/Sao_Paulo',
+        inviterName: 'Lídia',
+        ministryAccessLevel: 'volunteer',
+        roleNames: ['Recepção'],
+        expiresAt: parseInstant({ value: '2026-12-20T13:00:00.000Z' }),
       },
     },
   });
@@ -304,7 +334,7 @@ async function rows(query: string): Promise<number[]> {
   return page.items.map(({ id }) => Number(id.slice(-12)));
 }
 
-const NEWEST_FIRST = [16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
+const NEWEST_FIRST = [15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1];
 
 describe('GET /notifications filters', () => {
   it('lists the whole inbox newest first, equal Instants by id, each with its category', async () => {
@@ -328,7 +358,7 @@ describe('GET /notifications filters', () => {
     await seedInbox();
 
     expect(await rows('unread=true')).toEqual([
-      16, 14, 13, 12, 10, 8, 7, 5, 4, 3, 1,
+      14, 13, 12, 10, 8, 7, 5, 4, 3, 1,
     ]);
     expect(await rows('unread=false')).toEqual(NEWEST_FIRST);
   });
@@ -338,7 +368,7 @@ describe('GET /notifications filters', () => {
     ['availability', [3, 2]],
     ['swaps', [7, 6]],
     ['ministries', [13, 12, 11, 10]],
-    ['events', [16, 15, 14]],
+    ['events', [15, 14]],
   ])('keeps only the %s category', async (category, expected) => {
     await seedInbox();
 
@@ -359,7 +389,7 @@ describe('GET /notifications filters', () => {
     expect(await rows('from=2026-12-02&to=2026-12-02')).toEqual([1]);
     expect(await rows('from=2026-12-03&to=2026-12-03')).toEqual([4, 3, 2]);
     expect(await rows('from=2026-12-04')).toEqual([
-      16, 15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5,
+      15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5,
     ]);
     expect(await rows('to=2026-12-03')).toEqual([4, 3, 2, 1]);
     expect(await rows('from=2026-12-07')).toEqual([]);
@@ -407,7 +437,7 @@ describe('GET /notifications filters', () => {
 
     expect(await pageThrough('category=schedules')).toEqual([9, 8, 5, 4, 1]);
     expect(await pageThrough('unread=true&from=2026-12-04')).toEqual([
-      16, 14, 13, 12, 10, 8, 7, 5,
+      14, 13, 12, 10, 8, 7, 5,
     ]);
     expect(await pageThrough(`ministryId=${WORSHIP_ID}`)).toEqual([
       15, 14, 11, 8, 6, 5, 2, 1,

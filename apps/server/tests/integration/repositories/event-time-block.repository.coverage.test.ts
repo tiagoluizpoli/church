@@ -1,22 +1,13 @@
-import { NotFoundError } from '@church/core';
 import { shift as shiftTable } from '@church/db';
-import { fromDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  RoleId,
-} from '@/domain/branded-ids';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { buildRole } from '@/seeds/builders/ministry';
-import {
-  buildAssignment,
-  buildEvent,
-  buildShift,
-} from '@/seeds/builders/scheduling';
-import { seedRequirement } from '@/tests/application/scheduling-schedule.helpers';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { buildEvent } from '@/seeds/builders/scheduling';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -57,32 +48,6 @@ describe('DrizzleEventTimeBlockRepository (extra coverage)', () => {
         eventTimeBlockId: EventTimeBlockId.from('not-a-uuid'),
       }),
     ).rejects.toThrow(NotFoundError);
-  });
-
-  it('create() attaches shifts for every existing participation on the event', async () => {
-    const seed = await seedSchedulingPhase3Base();
-    const graph = await seedEventGraph(seed.churchAId, seed.ministryAId);
-    const repo = new DrizzleEventTimeBlockRepository({ db: schedulingTestDb });
-    const churchId = ChurchId.from(seed.churchAId);
-    const eventId = EventId.from(graph.event.id);
-
-    const created = await repo.create({
-      churchId,
-      input: {
-        eventId,
-        startTime: new Date('2026-08-02T11:00:00.000Z'),
-        endTime: new Date('2026-08-02T12:00:00.000Z'),
-        label: 'Extra event time block',
-      },
-    });
-
-    expect(created.label).toBe('Extra event time block');
-    const shifts = await schedulingTestDb
-      .select()
-      .from(shiftTable)
-      .where(eq(shiftTable.eventTimeBlockId, created.id));
-    expect(shifts).toHaveLength(1);
-    expect(shifts[0]?.participationId).toBe(graph.participation.id);
   });
 
   it('update() applies only provided fields and throws NotFoundError when missing', async () => {
@@ -191,56 +156,5 @@ describe('DrizzleEventTimeBlockRepository (extra coverage)', () => {
     expect(updated.startTime).toEqual(fromDate({ date: newStart }));
     expect(updated.endTime).toEqual(fromDate({ date: newEnd }));
     expect(updated.label).toBe(graph.eventTimeBlock.label ?? undefined);
-  });
-
-  it('countActiveAssignments counts only pending assignments for the role on the event time block', async () => {
-    const seed = await seedSchedulingPhase3Base();
-    const graph = await seedEventGraph(seed.churchAId, seed.ministryAId);
-    const repo = new DrizzleEventTimeBlockRepository({ db: schedulingTestDb });
-    const churchId = ChurchId.from(seed.churchAId);
-    const eventTimeBlockId = EventTimeBlockId.from(graph.eventTimeBlock.id);
-
-    const shiftRow = await buildShift({
-      db: schedulingTestDb,
-      churchId: seed.churchAId,
-      participationId: graph.participation.id,
-      eventTimeBlockId: graph.eventTimeBlock.id,
-      start: fromDate({ date: graph.eventTimeBlock.startTime }),
-      end: fromDate({ date: graph.eventTimeBlock.endTime }),
-    });
-
-    const roleRow = await buildRole({
-      db: schedulingTestDb,
-      churchId: seed.churchAId,
-      ministryId: seed.ministryAId,
-      name: 'Greeter',
-    });
-    const roleId = RoleId.from(roleRow.id);
-
-    expect(
-      await repo.countActiveAssignments({ churchId, eventTimeBlockId, roleId }),
-    ).toBe(0);
-
-    const requirement = await seedRequirement({
-      churchId: seed.churchAId,
-      participationId: graph.participation.id,
-      shiftId: shiftRow.id,
-      roleId: roleRow.id,
-      peopleNeeded: 1,
-    });
-    await buildAssignment({
-      db: schedulingTestDb,
-      churchId: seed.churchAId,
-      participationId: graph.participation.id,
-      shiftId: shiftRow.id,
-      shiftRequirementId: requirement.id,
-      volunteerId: seed.adminVolunteerId,
-      roleId: roleRow.id,
-      status: 'pending',
-    });
-
-    expect(
-      await repo.countActiveAssignments({ churchId, eventTimeBlockId, roleId }),
-    ).toBe(1);
   });
 });

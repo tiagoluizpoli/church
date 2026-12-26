@@ -79,7 +79,7 @@ export function LeadershipSection(props: LeadershipSectionProps) {
     >
       {schedules.length ? (
         // Two columns when the card has the row to itself, so a short row does not stretch across the page.
-        <ul className="grid @3xl:grid-cols-2 @3xl:gap-x-8">
+        <ul className="grid @3xl:grid-cols-2 grid-cols-1 @3xl:gap-x-8">
           {schedules.map((row) => {
             const { Icon, tone } = STAGE_LOOK[row.stage];
             return (
@@ -102,18 +102,21 @@ export function LeadershipSection(props: LeadershipSectionProps) {
                   >
                     <Icon className="size-4" />
                   </span>
-                  {/* One line on a wide card; ministry over cycle on a phone. */}
-                  <span className="flex min-w-0 flex-1 @lg:flex-row flex-col @lg:items-baseline @lg:gap-1.5">
-                    {/* The spaces and the dot keep the link's name "Kids · Janeiro 2027" when the dot is hidden on a phone. */}
-                    <span className="font-semibold">{row.ministry.name}</span>{' '}
-                    <span className="@lg:inline hidden text-muted-foreground">
-                      ·
-                    </span>{' '}
-                    <span className="@lg:text-base text-muted-foreground text-sm">
-                      {row.cycle.name}
+                  {/* The status goes under the name when both don't fit. */}
+                  <span className="flex min-w-0 flex-1 flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                    {/* One line on a wide card; ministry over cycle on a phone. */}
+                    <span className="flex min-w-0 @lg:flex-row flex-col @lg:items-baseline @lg:gap-1.5">
+                      {/* The spaces and the dot keep the link's name "Kids · Janeiro 2027" when the dot is hidden on a phone. */}
+                      <span className="font-semibold">{row.ministry.name}</span>{' '}
+                      <span className="@lg:inline hidden text-muted-foreground">
+                        ·
+                      </span>{' '}
+                      <span className="@lg:text-base text-muted-foreground text-sm">
+                        {row.cycle.name}
+                      </span>
                     </span>
+                    <ScheduleStatus row={row} showOutstanding />
                   </span>
-                  <ScheduleStatus row={row} showOutstanding />
                   <ChevronRight
                     aria-hidden
                     className="size-4 shrink-0 text-muted-foreground"

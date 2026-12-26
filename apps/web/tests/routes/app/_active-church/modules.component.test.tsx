@@ -1703,6 +1703,7 @@ describe.each([
     open();
 
     const item = await row();
+    expect(within(item).queryByRole('status')).toBeNull();
     expect(item).toHaveTextContent(text.off(12));
     expect(item).not.toHaveTextContent(/\d{2}\/\d{2}\/\d{4}/);
     expect(item).not.toHaveTextContent(text.promise);
@@ -1729,7 +1730,7 @@ describe.each([
     open();
 
     const item = await row();
-    expect(item).toHaveTextContent(text.told);
+    expect(within(item).getByRole('status')).toHaveTextContent(text.told);
     expect(item).not.toHaveTextContent(text.off(12));
   });
 

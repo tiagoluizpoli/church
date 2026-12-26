@@ -77,6 +77,7 @@ interface Part {
   stopWouldWait: boolean;
   prepMinutes?: number;
   wrapUpMinutes?: number;
+  stoppingAfter?: { lastEnd: string; cycleNames: string[] } | null;
 }
 
 interface PatchBody {
@@ -237,6 +238,27 @@ describe('the Módulos card in Configurações', () => {
     const toggle = await findSwitch(card);
     expect(toggle).toBeChecked();
     expect(toggle).toHaveFocus();
+  });
+
+  it('says what a stopping Ministry waits for', async () => {
+    part = {
+      state: 'stopping',
+      stopWouldWait: true,
+      stoppingAfter: {
+        lastEnd: '2027-02-28T15:00:00.000Z',
+        cycleNames: ['Janeiro', 'Fevereiro'],
+      },
+    };
+    const card = await openCard();
+
+    expect(
+      await card.findByText(
+        m.ministry_module_stopping_until({
+          date: '28/02/2027',
+          cycles: 'Janeiro e Fevereiro',
+        }),
+      ),
+    ).toBeVisible();
   });
 
   it.each<State>([

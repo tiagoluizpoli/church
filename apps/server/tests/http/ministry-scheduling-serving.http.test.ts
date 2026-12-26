@@ -238,6 +238,7 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(response.json()).toEqual({
       state: 'serving',
       stopWouldWait: false,
+      stoppingAfter: null,
       prepMinutes: 0,
       wrapUpMinutes: 0,
     });
@@ -253,6 +254,7 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(response.json()).toEqual({
       state: 'serving',
       stopWouldWait: false,
+      stoppingAfter: null,
       prepMinutes: 0,
       wrapUpMinutes: 0,
     });
@@ -275,6 +277,7 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(stopped.json()).toEqual({
       state: 'stopped',
       stopWouldWait: false,
+      stoppingAfter: null,
       prepMinutes: 0,
       wrapUpMinutes: 10,
     });
@@ -282,6 +285,7 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(timed.json()).toEqual({
       state: 'serving',
       stopWouldWait: false,
+      stoppingAfter: null,
       prepMinutes: 15,
       wrapUpMinutes: 0,
     });
@@ -351,6 +355,10 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(await stop(fixture.kidsId)).toEqual({
       state: 'stopping',
       stopWouldWait: true,
+      stoppingAfter: {
+        lastEnd: at(120).toString(),
+        cycleNames: ['June'],
+      },
       prepMinutes: 0,
       wrapUpMinutes: 0,
     });

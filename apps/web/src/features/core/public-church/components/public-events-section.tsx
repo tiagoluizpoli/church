@@ -125,7 +125,7 @@ function BlockTime({ start, movePath, timeZone, cancelled }: BlockTimeProps) {
         type="button"
         variant="link"
         size="sm"
-        className="h-auto p-0"
+        className="h-auto p-0 max-md:min-h-11"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
       >

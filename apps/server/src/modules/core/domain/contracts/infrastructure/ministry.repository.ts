@@ -146,6 +146,8 @@ export interface ListUnendedParticipationCyclesInput {
 export interface ParticipationCycle {
   cycleId: CycleId;
   cycleName: string;
+  /** When the last Event the Ministry serves in it ends. */
+  lastEnd: Instant;
 }
 
 export interface ArchiveMinistryRecordInput {

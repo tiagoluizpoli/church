@@ -61,7 +61,8 @@ export const churchModulesResponseSchema = z.object({
       chargeableFrom: calendarDaySchema.nullable(),
       /**
        * Its data while it is off (spec #1555); null for a Module with no
-       * retention share, whose data is never counted or deleted.
+       * retention share, whose data is never counted or deleted, and for one
+       * never turned on.
        */
       dataRetention: z
         .object({

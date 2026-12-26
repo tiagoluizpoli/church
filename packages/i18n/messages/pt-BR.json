@@ -137,7 +137,7 @@
   "error_forbidden": "Você não tem permissão para fazer isso.",
   "error_module_off": "Este módulo está desligado nesta igreja.",
   "error_module_locked": "Este módulo está em modo somente leitura. Fale com a liderança da igreja.",
-  "billing_lock_read_only_line": "A {module} está em modo somente leitura. Fale com a liderança da igreja.",
+  "billing_lock_read_only_line": "O módulo {module} está em modo somente leitura. Fale com a liderança da igreja.",
   "error_scheduling_read_only": "A escala está em modo somente leitura agora.",
   "error_module_not_switchable": "Este módulo não pode ser ligado nem desligado.",
   "error_module_turn_off_not_pending": "Este módulo não está mais esperando para ser desligado.",

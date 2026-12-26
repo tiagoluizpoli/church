@@ -547,7 +547,7 @@ describe('filters and grouping', () => {
     });
   });
 
-  it('drops the extra indent of a shift when the table is narrow, so the row fits', async () => {
+  it('puts the Role under the Event name when the table is narrow, so the row fits', async () => {
     const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(
       (query) =>
         ({
@@ -562,6 +562,15 @@ describe('filters and grouping', () => {
     const table = await screen.findByRole('grid', {
       name: m.nav_my_schedule(),
     });
+    expect(
+      within(table).queryByRole('columnheader', {
+        name: m.my_schedule_column_role(),
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(table).getAllByRole('rowheader', { name: /Sunday.*Teacher/ })
+        .length,
+    ).toBeGreaterThan(0);
     expect(
       within(table).getAllByText('10:30–12:00', { exact: false })[0],
     ).toHaveClass('pl-16');

@@ -380,7 +380,7 @@ function termsVersionContent({
     instant: payload.effectiveFrom,
     timeZone: payload.churchTimezone,
   });
-  // The bell's titles name the version; the email names it by its day.
+  // The bell names the version; the email names the Terms by their day.
   const subject =
     payload.moment === 'announced'
       ? m.email_terms_announced_subject({ date }, options)
@@ -391,8 +391,8 @@ function termsVersionContent({
     heading: subject,
     facts: [
       payload.moment === 'announced'
-        ? m.notification_terms_announced_body({ date }, options)
-        : m.notification_terms_effective_body({}, options),
+        ? m.email_terms_announced_body({ date }, options)
+        : m.email_terms_effective_body({}, options),
     ],
     ...modulesAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_terms({ churchName: payload.churchName }, options),

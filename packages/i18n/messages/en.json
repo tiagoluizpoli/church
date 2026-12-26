@@ -2121,6 +2121,8 @@
   "notification_terms_effective_body": "It hasn't been accepted yet. Modules that are on keep working; to turn on a paid Module, accept it in Modules.",
   "email_terms_announced_subject": "New Terms of Use, dated {date}",
   "email_terms_effective_subject": "The Terms of Use of {date} apply from today",
+  "email_terms_announced_body": "They take effect on {date}. From then on, to turn on a paid Module, accept them in Modules.",
+  "email_terms_effective_body": "They haven't been accepted yet. Modules that are on keep working; to turn on a paid Module, accept them in Modules.",
   "email_footer_terms": "You're getting this because you are {churchName}'s Owner.",
   "notification_ownership_started_requester_title": "Handing over to {receiverName}",
   "notification_ownership_started_requester_body": "Owner on {effectiveAt}. Until then, you can cancel it.",

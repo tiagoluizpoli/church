@@ -233,6 +233,31 @@ describe('the days an email names', () => {
     );
   });
 
+  it.each([
+    [
+      'pt-BR',
+      'announced',
+      'Eles valem a partir de 24/01/2027. Depois disso, para ligar um módulo pago, aceite-os em Módulos.',
+    ],
+    [
+      'pt-BR',
+      'effective',
+      'Eles ainda não foram aceitos. Os módulos ligados continuam funcionando; para ligar um módulo pago, aceite-os em Módulos.',
+    ],
+    [
+      'en',
+      'announced',
+      'They take effect on 24/01/2027. From then on, to turn on a paid Module, accept them in Modules.',
+    ],
+    [
+      'en',
+      'effective',
+      "They haven't been accepted yet. Modules that are on keep working; to turn on a paid Module, accept them in Modules.",
+    ],
+  ] as const)('speaks of the Terms, not of a version (%s, %s)', (locale, moment, body) => {
+    expect(render({ ...terms, moment }, locale).text).toContain(body);
+  });
+
   it('says the day of the Lock and of the turn-off, with no hour', () => {
     // 02:00 UTC on 22/12 is 23:00 on 21/12 in São Paulo.
     const at = instant('2026-12-22T02:00:00.000Z');

@@ -2121,6 +2121,8 @@
   "notification_terms_effective_body": "Ela ainda não foi aceita. Os módulos ligados continuam funcionando; para ligar um módulo pago, aceite-a em Módulos.",
   "email_terms_announced_subject": "Novos Termos de uso, de {date}",
   "email_terms_effective_subject": "Os Termos de uso de {date} valem a partir de hoje",
+  "email_terms_announced_body": "Eles valem a partir de {date}. Depois disso, para ligar um módulo pago, aceite-os em Módulos.",
+  "email_terms_effective_body": "Eles ainda não foram aceitos. Os módulos ligados continuam funcionando; para ligar um módulo pago, aceite-os em Módulos.",
   "email_footer_terms": "Você recebeu este e-mail porque é o Responsável por {churchName}.",
   "notification_ownership_started_requester_title": "Passagem para {receiverName}",
   "notification_ownership_started_requester_body": "Responsável em {effectiveAt}. Até lá, você pode cancelar.",

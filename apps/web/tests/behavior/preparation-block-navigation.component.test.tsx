@@ -102,11 +102,37 @@ it('loads a deep link with Home-first Schedule and Church-Timezone block breadcr
     ),
   ).toEqual([m.nav_home(), m.nav_schedules()]);
   expect(
-    within(breadcrumbs).getByText('03/01/2027 22:00 – 04/01/2027 02:00'),
-  ).toHaveAttribute('aria-current', 'page');
+    within(breadcrumbs).getByRole('link', { current: 'page' }),
+  ).toHaveTextContent('03/01/2027 22:00 – 04/01/2027 02:00');
   expect(api.listMinistries).not.toHaveBeenCalled();
   expect(api.listScheduleSummaries).not.toHaveBeenCalled();
   expect(screen.getByRole('heading', { name: 'Sunday · Night' })).toBeVisible();
+});
+
+it('lets focus reach a cut breadcrumb name, so its tooltip shows the whole of it', async () => {
+  // jsdom has no layout: every `data-cut` text reports two lines where one fits.
+  const measured = vi
+    .spyOn(Element.prototype, 'scrollHeight', 'get')
+    .mockImplementation(function (this: Element) {
+      return this.hasAttribute('data-cut') ? 40 : 0;
+    });
+  renderRoute({
+    initialPath: EDITOR_PATH,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  await screen.findByRole('checkbox', { name: m.usual_setup_serves_label() });
+  const breadcrumbs = screen.getByTestId('breadcrumbs');
+  await waitFor(() =>
+    expect(
+      within(breadcrumbs)
+        .getByText('Worship · January 2027')
+        .closest('[tabindex="0"]'),
+    ).not.toBeNull(),
+  );
+  expect(
+    within(breadcrumbs).getByText(m.nav_home()).closest('[tabindex="0"]'),
+  ).toBeNull();
+  measured.mockRestore();
 });
 
 const MORNING_ID = '66666666-6666-4666-8666-666666666666';

@@ -23,6 +23,7 @@ import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { useSchedulingLocked } from '@/features/scheduling/hooks/use-scheduling-locked';
 import type { ListAvailabilityChecks200ChecksItem as Check } from '@/infrastructure/api/churchAPI.schemas';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -190,6 +191,7 @@ function AvailabilityListContent({
   answeredCheckId,
 }: AvailabilityListPageProps) {
   const { churchTimezone } = useTimezone();
+  const locked = useSchedulingLocked();
   const churchDay = today({ instant: now(), timeZone: churchTimezone });
   // The server orders the checks: pending first by Deadline, then answered.
   const checksQuery = useQuery({
@@ -214,7 +216,9 @@ function AvailabilityListContent({
             : m.availability_list_pending_count({ count: pendingCount })
         } ${m.availability_list_help()}`
       : checks.length > 0
-        ? m.availability_list_all_answered()
+        ? locked
+          ? m.availability_list_all_answered_locked()
+          : m.availability_list_all_answered()
         : checksQuery.isSuccess
           ? undefined
           : m.availability_list_description();

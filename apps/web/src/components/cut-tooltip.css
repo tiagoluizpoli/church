@@ -1,5 +1,5 @@
 /* A text CutTooltip may cut: one line that may break anywhere, so its column can shrink to a floor the table
-   sets. Loaded with the tables that use it, out of the entry stylesheet's budget. */
+   sets. In the entry stylesheet: the breadcrumb cuts names on every page. */
 [data-cut] {
   display: -webkit-box;
   -webkit-box-orient: vertical;

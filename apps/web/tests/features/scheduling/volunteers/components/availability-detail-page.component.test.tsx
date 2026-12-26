@@ -292,6 +292,20 @@ describe('Availability check page', () => {
     expect(screen.queryByRole('switch')).not.toBeInTheDocument();
   });
 
+  it('shows no card under the message of a request with no days', async () => {
+    api.getAvailabilityCheck.mockResolvedValue({
+      ...CHECK,
+      shifts: [],
+    });
+    const { container } = renderPage();
+    expect(
+      await screen.findByText(m.availability_detail_nothing_open()),
+    ).toBeVisible();
+    expect(
+      container.querySelector('.surface-panel .workspace-panel-lg'),
+    ).toBeNull();
+  });
+
   it('shows a past day as its answers only, without switches or a place in the counts', async () => {
     // Sunday's Shifts have ended; Monday's has not.
     setTestClock({ instant: parseInstant({ value: '2026-10-05T03:00:00Z' }) });

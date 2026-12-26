@@ -21,10 +21,10 @@ import {
   timeBlockCountLabel,
 } from './planning-admin.utils';
 import { CancelledBadge } from '@/components/cancelled-badge';
-import { CutTooltip } from '@/components/cut-tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
+import { CutTooltip } from '@/components/ui/tooltip';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import {

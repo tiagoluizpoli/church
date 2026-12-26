@@ -547,6 +547,36 @@ describe('filters and grouping', () => {
     });
   });
 
+  it('puts the Role under the Event name when the table is narrow, so the row fits', async () => {
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query !== '(min-width: 64rem)',
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    api.getPublishedVolunteerSchedule.mockResolvedValue(FULL);
+    renderPage();
+    const table = await screen.findByRole('grid', {
+      name: m.nav_my_schedule(),
+    });
+    expect(
+      within(table).queryByRole('columnheader', {
+        name: m.my_schedule_column_role(),
+      }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(table).getAllByRole('rowheader', { name: /Sunday.*Teacher/ })
+        .length,
+    ).toBeGreaterThan(0);
+    expect(
+      within(table).getAllByText('10:30–12:00', { exact: false })[0],
+    ).toHaveClass('pl-16');
+    matchMedia.mockRestore();
+  });
+
   it('folds any group and everything inside it, and opens them all again', async () => {
     api.getPublishedVolunteerSchedule.mockResolvedValue(FULL);
     renderPage();

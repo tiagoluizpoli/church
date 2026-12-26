@@ -42,6 +42,7 @@ export function formatCycleDateRange({
  */
 export function CycleBuilderHeader({
   cycleName,
+  ministryName,
   cycleStartDate,
   cycleEndDate,
   counts,
@@ -65,7 +66,14 @@ export function CycleBuilderHeader({
   return (
     <div data-testid="cycle-builder-header">
       <WorkspaceIntroPanel
-        title={cycleName ?? m.builder_header_title()}
+        title={
+          cycleName && ministryName
+            ? m.prepare_schedule_title({
+                ministry: ministryName,
+                cycle: cycleName,
+              })
+            : (cycleName ?? m.builder_header_title())
+        }
         description={description}
         autoFocusTitle
         aside={

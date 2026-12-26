@@ -6,7 +6,7 @@ import { RowActions } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { DataTable } from '@/components/ui/data-table';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
@@ -18,6 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CutTooltip } from '@/components/ui/tooltip';
 import {
   WorkspaceIntroPanel,
   WorkspacePage,
@@ -30,6 +31,7 @@ import type {
 } from '@/features/scheduling/components/prepare/schedules-list-page.types';
 import { useScheduleList } from '@/features/scheduling/hooks/use-schedule';
 import type { ScheduleFilters } from '@/features/scheduling/hooks/use-schedule.types';
+import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import {
   type ListSchedules200SchedulesItem,
   ListSchedulesPeriod,
@@ -79,7 +81,10 @@ function CycleCell({ cycle }: ListSchedules200SchedulesItem) {
     <span className="flex items-baseline gap-2">
       {cycle.name}
       {range ? (
-        <span className="text-muted-foreground text-xs">{range}</span>
+        // The Schedule's own page says the dates, so a narrow table leaves them out.
+        <span className="text-muted-foreground text-xs max-xl:hidden">
+          {range}
+        </span>
       ) : null}
     </span>
   );
@@ -143,7 +148,7 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
   return (
     <form
       aria-label={m.schedules_filters_label()}
-      className="flex flex-col gap-3 md:flex-row md:items-end"
+      className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end"
       onSubmit={(event) => {
         event.preventDefault();
         commitNow();
@@ -274,12 +279,22 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
   );
 }
 
+function scheduleColumns(): DataTableColumn[] {
+  return [
+    { id: 'ministry', name: m.schedules_filter(), isRowHeader: true },
+    { id: 'cycle', name: m.schedules_column_cycle() },
+    { id: 'status', name: m.schedules_filter_status() },
+    { id: 'actions', name: m.people_column_actions() },
+  ];
+}
+
 /** The caller's Schedules in server order: actionable stages first, Past behind the Period filter. */
 export function SchedulesListPage({
   filters,
   onFiltersChange,
 }: SchedulesListPageProps) {
   const query = useScheduleList({ filters });
+  const showStatus = useMediaQuery(LG_MEDIA_QUERY);
   // A failed background refresh keeps the loaded list, as the prepare page does;
   // only a read that never loaded shows the error.
   const { data } = query;
@@ -293,6 +308,10 @@ export function SchedulesListPage({
     filters.search || filters.ministryId || filters.stage || filters.attention,
   );
   const period = filters.period ?? 'current';
+  // Too narrow for all four from md to lg: the stage is on the Schedule's own page.
+  const columns = scheduleColumns().filter(
+    (column) => column.id !== 'status' || showStatus,
+  );
   // A new filter set shows the previous rows only as placeholder data.
   const loading = query.isLoading || query.isPlaceholderData;
   // The server defaults to current, so the default period stays off the request.
@@ -401,25 +420,19 @@ export function SchedulesListPage({
               <CardContent className="space-y-3">
                 <DataTable<ListSchedules200SchedulesItem>
                   aria-label={m.schedules_title()}
-                  columns={[
-                    {
-                      id: 'ministry',
-                      name: m.schedules_filter(),
-                      isRowHeader: true,
-                    },
-                    { id: 'cycle', name: m.schedules_column_cycle() },
-                    { id: 'status', name: m.schedules_filter_status() },
-                    { id: 'actions', name: m.people_column_actions() },
-                  ]}
+                  columns={columns}
                   items={rows}
                   rowId={({ item }) => rowIdOf(item)}
                   renderCell={({ item, column }) => {
                     switch (column.id) {
                       case 'ministry':
                         return (
-                          <span className="font-medium">
-                            {item.ministry.name}
-                          </span>
+                          <CutTooltip
+                            content={item.ministry.name}
+                            className="min-w-24 font-medium"
+                          >
+                            <span data-cut>{item.ministry.name}</span>
+                          </CutTooltip>
                         );
                       case 'cycle':
                         return <CycleCell {...item} />;

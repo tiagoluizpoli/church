@@ -189,6 +189,27 @@ describe('Schedules list', () => {
       ).not.toBeInTheDocument();
   });
 
+  it('leaves the stage column to the Schedule page when the table is narrow', async () => {
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query !== '(min-width: 64rem)',
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    listSchedules.mockResolvedValue(page([schedule()]));
+    renderPrepareIndex();
+    await scheduleList();
+    expect(
+      screen.queryByRole('columnheader', {
+        name: m.schedules_filter_status(),
+      }),
+    ).not.toBeInTheDocument();
+    matchMedia.mockRestore();
+  });
+
   it('shows the server stage counts in the header', async () => {
     listSchedules.mockResolvedValue(
       page([schedule()], {

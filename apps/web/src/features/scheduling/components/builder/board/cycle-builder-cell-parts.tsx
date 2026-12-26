@@ -352,6 +352,7 @@ export function RoleFocusButton({
           'min-w-0 truncate font-medium text-foreground text-xs',
           isTouch && 'text-sm',
         )}
+        title={roleLabel}
       >
         {roleLabel}
       </span>
@@ -370,6 +371,7 @@ export function RoleFocusButton({
           : m.builder_ui_focus_role({ role: roleLabel })
       }
       data-testid={`cycle-requirement-focus-${shiftRequirementId}`}
+      title={roleLabel}
       onClick={onToggleFocus}
       className={cn(
         '-my-1 -ml-1 h-auto min-w-0 gap-1.5 rounded-md px-1 py-1 font-medium text-foreground text-xs aria-pressed:text-primary',

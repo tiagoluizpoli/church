@@ -150,6 +150,16 @@ describe('CycleBuilderCell', () => {
     expect(chips[0]).toHaveTextContent(m.person_deleted_account());
   });
 
+  it.each([
+    true,
+    false,
+  ])('keeps the whole Role name in a title, editable %s', (isEditable) => {
+    renderCell({ isEditable });
+
+    expect(screen.getAllByTitle('Greeter')).toHaveLength(1);
+    expect(screen.getByTitle('Greeter')).toHaveTextContent('Greeter');
+  });
+
   it('renders started shifts without assignment actions or drop targets', () => {
     setTestClock({
       instant: parseInstant({ value: '2026-08-02T09:00:00.000Z' }),

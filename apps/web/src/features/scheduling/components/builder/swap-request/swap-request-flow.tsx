@@ -547,11 +547,12 @@ function ConfirmStep({ flow }: SwapRequestFlowProps) {
 export function SwapRequestFlow({ flow, anchored }: SwapRequestFlowProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const { request, step, setStep } = flow;
+  const { canResolve = true } = useSwapRequestBoard();
   const small = useFormControlSize() === 'touch' ? 'text-sm' : 'text-xs';
-  if (step === 'keep') return <KeepStep flow={flow} />;
-  if (step === 'confirm') return <ConfirmStep flow={flow} />;
+  if (canResolve && step === 'keep') return <KeepStep flow={flow} />;
+  if (canResolve && step === 'confirm') return <ConfirmStep flow={flow} />;
   // The balloon shows its own strip; only the phone sheet reaches this step here.
-  if (step === 'covering') return <SheetCovering flow={flow} />;
+  if (canResolve && step === 'covering') return <SheetCovering flow={flow} />;
   const first = firstName(request.volunteerName);
   return (
     <div className="space-y-4" data-testid="swap-request-balloon">
@@ -584,28 +585,32 @@ export function SwapRequestFlow({ flow, anchored }: SwapRequestFlowProps) {
           })}
         </p>
       ) : null}
-      <div className="flex flex-wrap gap-2">
-        <Button
-          type="button"
-          variant="outline"
-          data-swap-step="keep"
-          onClick={() => setStep('keep')}
-        >
-          <UserRoundCheck />
-          {m.swap_board_keep_action({ name: first })}
-        </Button>
-        {anchored ? (
-          <Button
-            type="button"
-            data-swap-step="covering"
-            onClick={() => setStep('covering')}
-          >
-            <ArrowLeftRight />
-            {m.swap_board_cover_action({ name: first })}
-          </Button>
-        ) : null}
-      </div>
-      <LookingMark request={request} />
+      {canResolve ? (
+        <>
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              data-swap-step="keep"
+              onClick={() => setStep('keep')}
+            >
+              <UserRoundCheck />
+              {m.swap_board_keep_action({ name: first })}
+            </Button>
+            {anchored ? (
+              <Button
+                type="button"
+                data-swap-step="covering"
+                onClick={() => setStep('covering')}
+              >
+                <ArrowLeftRight />
+                {m.swap_board_cover_action({ name: first })}
+              </Button>
+            ) : null}
+          </div>
+          <LookingMark request={request} />
+        </>
+      ) : null}
     </div>
   );
 }

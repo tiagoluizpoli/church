@@ -1611,17 +1611,13 @@ for (const locale of ['en', 'pt-BR'] as const) {
     it.each([
       '2026-08-02T09:00:00Z',
       '2026-08-03T09:00:00Z',
-    ])('shows no Assign action when a Shift is focused at %s', (clock) => {
+    ])('lists no Volunteers once every Shift has started, at %s', (clock) => {
       setTestClock({ instant: parseInstant({ value: clock }) });
-      const { rail } = renderFocusedRail();
-      expect(
-        screen.getByTestId('cycle-requirement-focus-requirement-role-1'),
-      ).toHaveAttribute('aria-pressed', 'true');
-      expect(
-        rail.queryByRole('button', {
-          name: m.builder_ui_pick_me_person({ name: 'Grace Hopper' }),
-        }),
-      ).not.toBeInTheDocument();
+      overwriteGetLocale(() => locale);
+      renderWithProviders(
+        <CycleBuilderMatrix data={boardData} {...refreshProps} />,
+      );
+      expect(screen.queryByTestId('volunteer-pool')).not.toBeInTheDocument();
     });
 
     it('removes Assign while focus is retained across the Shift start', () => {

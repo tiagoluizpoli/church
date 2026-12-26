@@ -89,6 +89,7 @@ const BoardCell = memo(function BoardCell({
   isFocused,
   railIsBeside,
   handlers,
+  readOnly = false,
 }: BoardCellProps) {
   const assignments = useMemo(
     () =>
@@ -133,6 +134,7 @@ const BoardCell = memo(function BoardCell({
       selectedVolunteerName={selectedVolunteerName}
       isFocused={isFocused}
       railIsBeside={railIsBeside}
+      isEditable={!readOnly}
       onFocus={focusOnRequirement}
       onToggleFocus={() =>
         isFocused ? handlers.onClearFocus() : focusOnRequirement()
@@ -175,6 +177,7 @@ export function CycleBuilderBoardGrid({
   onClearFilters,
   dragScroll,
   blockAvailability,
+  readOnly,
 }: CycleBuilderBoardGridProps) {
   // The board's callbacks change on each of its renders; the cells get stable
   // ones that call the latest, so a memoised cell re-renders only for its data.
@@ -392,7 +395,7 @@ export function CycleBuilderBoardGrid({
                                       ].map((sectorKey) => (
                                         <fieldset
                                           key={sectorKey}
-                                          className="space-y-2"
+                                          className="min-w-0 space-y-2"
                                         >
                                           <legend className="px-1 font-semibold text-foreground">
                                             {
@@ -447,6 +450,7 @@ export function CycleBuilderBoardGrid({
                                                   isFocused={focusedKey === key}
                                                   railIsBeside={railIsBeside}
                                                   handlers={handlers}
+                                                  readOnly={readOnly}
                                                 />
                                               );
                                             })}

@@ -1,8 +1,8 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useCallback, useMemo, useState } from 'react';
+import { isForbiddenError } from './is-forbidden-error';
 import {
   getSelectedCycleIdOrThrow,
-  isForbiddenError,
   isNotFoundError,
 } from './planning-admin.utils';
 import { TEMPLATE_LIST_QUERY_KEY } from './template-query-keys';

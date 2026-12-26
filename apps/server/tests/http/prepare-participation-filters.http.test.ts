@@ -268,6 +268,20 @@ describe('GET /prepare/cycles/:cycleId/participation filters', () => {
     expect(titles(await getView({ scope, query: '&q=nothing' }))).toEqual([]);
   });
 
+  it('ignores accents in the Event title search', async () => {
+    const scope = await seedCycle();
+    await schedulingTestDb
+      .update(event)
+      .set({ title: 'Sílvia Conceição' })
+      .where(eq(event.title, 'Night Vigil'));
+
+    for (const q of ['silvia', 'S%C3%ADlvia', 'conceicao']) {
+      expect(titles(await getView({ scope, query: `&q=${q}` })), q).toEqual([
+        'Sílvia Conceição',
+      ]);
+    }
+  });
+
   it('filters by time window in the church timezone for each mode', async () => {
     const scope = await seedCycle();
     const starts = await getView({

@@ -3,6 +3,7 @@ import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import type {
   GetCallerCapabilities200,
   ListInvitations200,
@@ -157,6 +158,31 @@ beforeEach(() => {
 });
 
 describe('Invitations page', () => {
+  it.each([
+    { width: 'from 1280px', narrow: false },
+    { width: 'below 1280px', narrow: true },
+  ])('shows the date column only $width it has room', async ({ narrow }) => {
+    const matchMedia = window.matchMedia.bind(window);
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query) => ({
+      ...matchMedia(query),
+      matches: !(narrow && query === XL_MEDIA_QUERY),
+    }));
+
+    listInvitations.mockResolvedValue(page([row({})]));
+
+    renderInvitations();
+
+    const table = await screen.findByRole('grid', {
+      name: m.invitations_list_label(),
+    });
+    expect(
+      within(table).queryAllByRole('columnheader', {
+        name: m.invitations_column_end(),
+      }),
+    ).toHaveLength(narrow ? 0 : 1);
+    spy.mockRestore();
+  });
+
   it('shows a skeleton on first load, then keeps the data during a refetch', async () => {
     let release: (value: unknown) => void = () => undefined;
     listInvitations.mockReturnValueOnce(

@@ -1,6 +1,12 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { assignment, ministry, outboxMessage, swapRequest } from '@church/db';
+import {
+  assignment,
+  cycle,
+  ministry,
+  outboxMessage,
+  swapRequest,
+} from '@church/db';
 import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -1077,6 +1083,26 @@ describe('GET /prepare/schedules filters, counts and pages', () => {
       'September 2026 · Scheduling Ministry A',
     ]);
     expect(await labels({ search: '%' })).toEqual([]);
+  });
+
+  it('ignores accents in a Ministry or Cycle name search', async () => {
+    const seed = await seedList();
+    await signInAdmin(seed.churchId);
+    await db
+      .update(ministry)
+      .set({ name: 'Sílvia' })
+      .where(eq(ministry.id, seed.alpha.id));
+    await db
+      .update(cycle)
+      .set({ name: 'Conceição 2026' })
+      .where(eq(cycle.id, seed.september.id));
+
+    for (const search of ['silvia', 'Sílvia']) {
+      expect(await labels({ search })).toEqual(['October 2026 · Sílvia']);
+    }
+    expect(await labels({ period: 'all', search: 'conceicao' })).toContain(
+      'Conceição 2026 · Sílvia',
+    );
   });
 
   it('matches %, _ and \\ in a search literally', async () => {

@@ -1,4 +1,5 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import './cut-tooltip.css';
 import type { CutTooltipProps } from './cut-tooltip.types';
 import {
   Tooltip,

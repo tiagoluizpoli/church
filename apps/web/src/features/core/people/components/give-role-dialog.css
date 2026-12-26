@@ -24,9 +24,12 @@
     padding: 0.25rem;
   }
 }
-/* A role that can't be given stays readable: only its radio fades. */
+/* A role that can't be given looks muted; why it can't stays at full contrast. */
 .give-role-option[data-unavailable],
 .give-role-option[data-unavailable]:hover {
   background-color: color-mix(in oklab, var(--muted) 45%, transparent);
   cursor: not-allowed;
+}
+.give-role-option[data-unavailable] [data-muted] {
+  opacity: 0.6;
 }

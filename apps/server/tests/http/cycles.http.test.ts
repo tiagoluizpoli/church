@@ -1010,6 +1010,39 @@ describe('GET /admin/cycles', () => {
     ]);
   });
 
+  it('ignores accents in a search, in the list and in the Past count', async () => {
+    const seed = await signIn();
+    const past = await seedCycle({
+      churchId: seed.churchAId,
+      name: 'Conceição 2026',
+      startDate: '2026-08-01',
+      endDate: '2026-08-31',
+    });
+    const current = await seedCycle({
+      churchId: seed.churchAId,
+      name: 'Sílvia 2026',
+      startDate: '2026-11-01',
+      endDate: '2026-11-30',
+    });
+    const read = async (query: string) =>
+      (
+        await app.inject({
+          method: 'GET',
+          url: `/api/v1/admin/cycles?${query}`,
+        })
+      ).json();
+
+    for (const search of ['silvia', 'S%C3%ADlvia']) {
+      const found = await read(`search=${search}`);
+      expect(found.cycles.map((c: { id: string }) => c.id)).toEqual([
+        current.id,
+      ]);
+    }
+    const searched = await read('period=current&search=conceicao');
+    expect(searched.pastMatching).toBe(1);
+    expect((await read('search=conceicao')).cycles[0].id).toBe(past.id);
+  });
+
   it('counts the Past Cycles a search matches, whatever the state filter', async () => {
     const seed = await signIn();
     await seedCycle({

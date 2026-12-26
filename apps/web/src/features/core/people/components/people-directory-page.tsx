@@ -8,6 +8,7 @@ import type {
   PersonMinistry,
   PersonProps,
 } from './people-directory-page.types';
+import { CutTooltip } from '@/components/cut-tooltip';
 import {
   FILTER_TOOLBAR_FILTERS,
   FILTER_TOOLBAR_SEARCH,
@@ -40,7 +41,6 @@ import {
   accessRoleName,
   CHURCH_WIDE_ROLE_ORDER,
 } from '@/features/core/people/components/access-roles';
-import { CutTooltip } from '@/features/core/people/components/cut-tooltip';
 import {
   PEOPLE_SEARCH_MAX_LENGTH,
   usePeopleList,
@@ -453,15 +453,17 @@ export function PeopleDirectoryPage({
                 return null;
               }}
               renderMobileCard={({ item }) => (
-                <div className="surface-subtle workspace-panel flex flex-wrap items-end gap-x-3 gap-y-2">
-                  <div className="min-w-0 flex-1 basis-40 space-y-2">
+                <div className="surface-subtle flex items-start gap-3 p-3">
+                  <div className="min-w-0 flex-1 space-y-1">
                     <PersonName person={item} />
                     <p className="break-all text-muted-foreground text-sm">
                       {item.email}
                     </p>
                     <PersonMinistries person={item} />
                   </div>
-                  <PersonAction person={item} />
+                  <div className="-my-2 -mr-2">
+                    <PersonAction person={item} />
+                  </div>
                 </div>
               )}
             />

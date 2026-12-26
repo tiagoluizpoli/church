@@ -110,15 +110,19 @@ function RoleOptionCard({ option, addToMinistryOf }: RoleOptionCardProps) {
         />
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="flex items-baseline justify-between gap-2">
-            <span id={`${id}-name`} className="font-medium">
+            <span id={`${id}-name`} data-muted className="font-medium">
               {option.name}
             </span>
-            <span className="text-muted-foreground text-xs">
-              {option.module}
-            </span>
+            {/* "Igreja" sits on every Core role, so it tells nothing apart. */}
+            {option.module !== m.access_role_module_core() ? (
+              <span data-muted className="text-muted-foreground text-xs">
+                {option.module}
+              </span>
+            ) : null}
           </span>
           <span
             id={`${id}-allows`}
+            data-muted
             className="block text-muted-foreground text-xs leading-snug"
           >
             {option.allows}
@@ -173,14 +177,11 @@ function PlaceChoice({ ministries, value, onChange }: PlaceChoiceProps) {
               aria-describedby={leads ? `${nameId}-reason` : undefined}
             />
             <span className="min-w-0 space-y-0.5">
-              <span id={nameId} className="block font-medium">
+              <span id={nameId} data-muted className="block font-medium">
                 {card.ministryName}
               </span>
               {leads ? (
-                <span
-                  id={`${nameId}-reason`}
-                  className="block text-muted-foreground text-xs"
-                >
+                <span id={`${nameId}-reason`} className="block text-xs">
                   {m.person_access_give_leads_here()}
                 </span>
               ) : null}

@@ -13,7 +13,6 @@ import {
   count,
   eq,
   exists,
-  ilike,
   inArray,
   isNull,
   ne,
@@ -61,7 +60,7 @@ import type {
   VisibleMembershipInput,
   VisibleScopeInput,
 } from './drizzle-people-list.repository.types';
-import { containsPattern, getClient } from './helpers';
+import { getClient, searchMatches } from './helpers';
 import { permissionFilter } from './permission-filter';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -384,8 +383,8 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     return and(
       search
         ? or(
-            ilike(user.name, containsPattern({ value: search })),
-            ilike(user.email, containsPattern({ value: search })),
+            searchMatches({ column: user.name, search }),
+            searchMatches({ column: user.email, search }),
           )
         : undefined,
       churchWide ? rowHolds({ churchId, role: churchWide }) : undefined,

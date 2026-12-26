@@ -19,6 +19,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import './cycle-builder.css';
+import { useBoardAccess } from '../../hooks/use-board-access';
 import { CYCLE_BUILDER_QUERY_KEY } from '../../hooks/use-cycle-builder';
 import type { CycleBuilderData } from '../../hooks/use-cycle-builder.types';
 import {
@@ -89,6 +90,8 @@ interface CycleBuilderProps {
   cycleId: string;
   ministryId: string;
   cycleName?: string;
+  /** Named in the title beside the Cycle, as on Horários. */
+  ministryName?: string;
   cycleStartDate?: string;
   cycleEndDate?: string;
   createAssignment: CycleBuilderMutations['createAssignment'];
@@ -127,6 +130,7 @@ export function CycleBuilder({
   cycleId,
   ministryId,
   cycleName,
+  ministryName,
   cycleStartDate,
   cycleEndDate,
   createAssignment,
@@ -175,9 +179,11 @@ export function CycleBuilder({
     ),
     past: pastCycle,
   });
-  // A past Cycle is a record: nothing that writes shows, Sugerir included.
+  const boardAccess = useBoardAccess({ ministryId });
+  // A past Cycle is a record, a locked Module read-only: nothing that writes shows.
+  const readOnly = pastCycle || !boardAccess.changesSchedule;
   const proposalHidden =
-    pastCycle || (publishableEvents.length === 0 && published);
+    readOnly || (publishableEvents.length === 0 && published);
   const proposalDisabledReason =
     publishableEvents.length === 0
       ? m.builder_proposal_disabled_no_availability()
@@ -412,10 +418,12 @@ export function CycleBuilder({
   );
   const outcomeOnBoard =
     outcomeAnchor !== undefined && anchoredIds.has(outcomeAnchor);
+  const canResolve = !pastCycle && boardAccess.resolvesSwaps;
   const swapRequestContext = useMemo(
     () => ({
       ...cover,
       ministryId,
+      canResolve,
       openRequestByAssignment,
       selectedSwapRequestId,
       coveringAssignmentId,
@@ -433,6 +441,7 @@ export function CycleBuilder({
     [
       cover,
       ministryId,
+      canResolve,
       openRequestByAssignment,
       selectedSwapRequestId,
       coveringAssignmentId,
@@ -482,10 +491,10 @@ export function CycleBuilder({
 
   // The action row's Schedule actions, in row order; one primary at its end.
   const hasPublish =
-    !pastCycle && publishableEvents.length > 0 && Boolean(publishAction);
+    !readOnly && publishableEvents.length > 0 && Boolean(publishAction);
   const unsentCount = data.affectedVolunteerCount ?? 0;
-  // Enviar atualizações never shows on a past Cycle.
-  const sendableCount = pastCycle ? 0 : unsentCount;
+  // Enviar atualizações never shows on a read-only board.
+  const sendableCount = readOnly ? 0 : unsentCount;
   const sendUpdatesLabel =
     unsentCount === 1
       ? m.builder_send_updates_one()
@@ -543,6 +552,7 @@ export function CycleBuilder({
 
   // Published, or past: the answers are a record.
   const answersReadOnly = pastCycle || publishableEvents.length === 0;
+  const changesAnswers = !pastCycle && boardAccess.changesAvailability;
   return (
     <SwapRequestBoardProvider value={swapRequestContext}>
       <RecentlyAddedProvider value={recentlyAdded}>
@@ -556,6 +566,7 @@ export function CycleBuilder({
           </p>
           <CycleBuilderHeader
             cycleName={cycleName}
+            ministryName={ministryName}
             cycleStartDate={cycleStartDate}
             cycleEndDate={cycleEndDate}
             counts={counts}
@@ -579,10 +590,10 @@ export function CycleBuilder({
                 cycleId={cycleId}
                 ministryId={ministryId}
                 asked={asked}
-                readOnly={answersReadOnly}
+                readOnly={answersReadOnly || !changesAnswers}
                 compact={compact}
                 // After publishing Remind reaches who can still fill an open spot.
-                remindable={!pastCycle}
+                remindable={changesAnswers}
               />
             }
             meters={
@@ -604,6 +615,7 @@ export function CycleBuilder({
 
           <CycleBuilderMatrix
             data={data}
+            readOnly={readOnly}
             blockAvailability={blockAvailability}
             cycleStartDate={cycleStartDate}
             cycleEndDate={cycleEndDate}

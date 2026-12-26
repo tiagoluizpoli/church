@@ -743,6 +743,14 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/data', () => {
     expect(body.parts[0].groups[0].events).toEqual(OCTOBER_EVENTS);
   });
 
+  it('dashes a service nobody fills on the phone cards, never a blank card', async () => {
+    await db.delete(assignment);
+
+    const { pages } = await readCardsPdf();
+
+    expect(pages.join(' ')).toContain('—');
+  });
+
   it('flags names that clash ignoring case, accents and extra spaces', async () => {
     await db
       .update(user)

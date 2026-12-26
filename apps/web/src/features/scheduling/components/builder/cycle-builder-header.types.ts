@@ -9,6 +9,7 @@ export interface FormatCycleDateRangeInput {
 
 export interface CycleBuilderHeaderProps {
   cycleName?: string;
+  ministryName?: string;
   cycleStartDate?: string;
   cycleEndDate?: string;
   counts: CycleCountsSummary;

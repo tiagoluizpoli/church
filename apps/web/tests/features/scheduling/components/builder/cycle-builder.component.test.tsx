@@ -34,6 +34,16 @@ import * as volunteerInitials from '@/utils/format-volunteer-initials';
 
 beforeEachLocale(() => overwriteGetLocale(() => 'en'));
 
+// A leader who may change everything; the locked and past boards are their own tests.
+const boardAccess = vi.hoisted(() => ({
+  changesSchedule: true,
+  changesAvailability: true,
+  resolvesSwaps: true,
+}));
+vi.mock('@/features/scheduling/hooks/use-board-access', () => ({
+  useBoardAccess: () => boardAccess,
+}));
+
 const parked = vi.hoisted(() => ({ auditPanel: true }));
 
 vi.mock('@church/app-config', async (importOriginal) => {
@@ -2019,6 +2029,41 @@ describe('Swap requests on the board', () => {
   const data = boardData({ state: 'published' });
   const soon = () =>
     startsIn({ startTime: request.startsAt, timeZone: 'UTC' }) ?? '';
+
+  it('offers no change on a locked board, and reads the request only', async () => {
+    Object.assign(boardAccess, {
+      changesSchedule: false,
+      changesAvailability: false,
+      resolvesSwaps: false,
+    });
+    try {
+      renderBuilder({
+        data,
+        swapRequests: [request],
+        selectedSwapRequestId: request.id,
+        onSelectSwapRequest: vi.fn(),
+      });
+      expect(
+        await screen.findByTestId('swap-request-balloon'),
+      ).toHaveTextContent('Family trip that weekend');
+      for (const name of [
+        m.swap_board_keep_action({ name: 'Grace' }),
+        m.swap_board_cover_action({ name: 'Grace' }),
+        m.swap_board_mark(),
+        m.builder_ui_add(),
+        m.builder_proposal_open(),
+        m.builder_ui_publish(),
+      ])
+        expect(screen.queryByRole('button', { name, hidden: true })).toBeNull();
+      expect(screen.queryByTestId('volunteer-pool')).toBeNull();
+    } finally {
+      Object.assign(boardAccess, {
+        changesSchedule: true,
+        changesAvailability: true,
+        resolvesSwaps: true,
+      });
+    }
+  });
 
   it('keeps context-only consumers quiet on unrelated renders and updates them for swap changes', () => {
     const requests = [request];

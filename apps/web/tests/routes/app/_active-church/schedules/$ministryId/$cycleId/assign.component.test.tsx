@@ -27,6 +27,15 @@ import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderRoute } from '@/tests/setup/render-route';
 
+// A leader who may change everything; the locked and past boards are their own tests.
+vi.mock('@/features/scheduling/hooks/use-board-access', () => ({
+  useBoardAccess: () => ({
+    changesSchedule: true,
+    changesAvailability: true,
+    resolvesSwaps: true,
+  }),
+}));
+
 const getCycleBuilderData = vi.fn();
 const listMinistrySwapRequests = vi.fn();
 const getMinistrySwapRequest = vi.fn();

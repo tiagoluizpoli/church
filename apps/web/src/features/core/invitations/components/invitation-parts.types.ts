@@ -23,4 +23,6 @@ export interface GrantsProps {
     ListInvitations200ItemsItem,
     'churchAccessLevel' | 'ministryName' | 'ministryAccessLevel'
   >;
+  /** A desktop table cell: the Ministry badge may be cut (`CutTooltip`). */
+  cut?: boolean;
 }

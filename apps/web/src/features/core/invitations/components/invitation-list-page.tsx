@@ -15,6 +15,7 @@ import {
   RevokeDialog,
   useResend,
 } from './invitation-parts';
+import { CutTooltip } from '@/components/cut-tooltip';
 import {
   FILTER_TOOLBAR_FILTERS,
   FILTER_TOOLBAR_SEARCH,
@@ -60,6 +61,7 @@ import {
   parseInvitationStatuses,
 } from '@/features/core/invitations/invitation-status';
 import type { InvitationStatus } from '@/features/core/invitations/invitation-status.types';
+import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import type { ListInvitations200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { MinistrySelect } from '@/shared/components/ministry-select';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
@@ -67,6 +69,7 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 import { PeopleTabs } from '@/shared/people/people-tabs';
 import { useDropUnknownMinistry } from '@/shared/people/use-drop-unknown-ministry';
 import { formatInstantOf } from '@/shared/utils/church-time';
+import './invitation-list-page.css';
 
 function statusLabel(status: InvitationStatus): string {
   return {
@@ -307,6 +310,8 @@ export function InvitationListPage({
   onFiltersChange,
 }: InvitationListPageProps) {
   const { churchTimezone } = useTimezone();
+  // Below 1280px the desktop table has no room for the date; the invitation's own page has it.
+  const showDate = useMediaQuery(XL_MEDIA_QUERY);
   const query = useInvitationList({ filters });
   useDropUnknownMinistry({ error: query.error, filters, onFiltersChange });
   const data =
@@ -410,6 +415,7 @@ export function InvitationListPage({
           <CardContent className="space-y-3">
             <DataTable<ListInvitations200ItemsItem>
               aria-label={m.invitations_list_label()}
+              className="invitations-table"
               columns={[
                 {
                   id: 'invitation',
@@ -418,7 +424,9 @@ export function InvitationListPage({
                 },
                 { id: 'grants', name: m.invitations_column_grants() },
                 { id: 'status', name: m.invitations_column_status() },
-                { id: 'end', name: m.invitations_column_end() },
+                ...(showDate
+                  ? [{ id: 'end', name: m.invitations_column_end() }]
+                  : []),
                 { id: 'actions', name: m.invitations_column_actions() },
               ]}
               items={items}
@@ -430,7 +438,15 @@ export function InvitationListPage({
                       {statusLabel(item.displayStatus)}
                     </Badge>
                   );
-                if (column.id === 'grants') return <Grants item={item} />;
+                if (column.id === 'grants')
+                  return (
+                    <CutTooltip
+                      content={<Grants item={item} />}
+                      className="invitations-grants"
+                    >
+                      <Grants item={item} cut />
+                    </CutTooltip>
+                  );
                 if (column.id === 'actions')
                   return <InvitationActions item={item} />;
                 if (column.id === 'end') {
@@ -440,9 +456,14 @@ export function InvitationListPage({
                     : null;
                 }
                 return (
-                  <span className="font-medium [overflow-wrap:anywhere]">
-                    <Addressee email={item.email} />
-                  </span>
+                  <CutTooltip
+                    content={<Addressee email={item.email} />}
+                    className="invitations-email font-medium"
+                  >
+                    <span data-cut>
+                      <Addressee email={item.email} />
+                    </span>
+                  </CutTooltip>
                 );
               }}
               renderMobileCard={({ item }) => (

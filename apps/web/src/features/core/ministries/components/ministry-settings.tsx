@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
+import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import { Spinner } from '@/components/ui/spinner';
 import { MinistryArchive } from '@/features/core/ministries/components/ministry-archive';
 import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
@@ -9,6 +10,7 @@ import type {
   MinistrySettingsProps,
   SaveInput,
 } from '@/features/core/ministries/components/ministry-settings.types';
+import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -29,6 +31,7 @@ export function MinistrySettings({
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
 
   const { modulesOn } = useCallerCapabilities();
+  const isPhone = !useMediaQuery(MD_MEDIA_QUERY);
   const shownModules = modules.filter(
     ({ module }) => !isModuleOff({ module, modulesOn }),
   );
@@ -50,44 +53,46 @@ export function MinistrySettings({
       refusal="no-access"
     >
       {ministry ? (
-        <div className="space-y-4">
-          <section className="surface-panel space-y-4 p-4">
-            <h2 className="font-semibold text-lg">
-              {m.ministry_settings_name_title()}
-            </h2>
-            <div className="max-w-sm">
-              <MinistryNameForm
-                key={ministry.id}
-                initialName={ministry.name}
-                onSave={rename}
-                renderActions={(pending) => (
-                  <Button type="submit" disabled={pending}>
-                    {pending ? <Spinner /> : null}
-                    {pending
-                      ? m.ministry_settings_saving()
-                      : m.ministry_settings_save()}
-                  </Button>
-                )}
-              />
-            </div>
-          </section>
-          {shownModules.length > 0 ? (
-            <section className="surface-panel max-w-xl space-y-4 p-4">
+        <FormControlSizeProvider size={isPhone ? 'touch' : 'default'}>
+          <div className="space-y-4">
+            <section className="surface-panel space-y-4 p-4">
               <h2 className="font-semibold text-lg">
-                {m.ministry_modules_title()}
+                {m.ministry_settings_name_title()}
               </h2>
-              <ul className="divide-y divide-border">
-                {shownModules.map(({ module, Row }) => (
-                  <li key={module} className="py-4 first:pt-0 last:pb-0">
-                    {/* Keyed by Ministry: another Ministry's settings start clean. */}
-                    <Row key={ministry.id} ministryId={ministry.id} />
-                  </li>
-                ))}
-              </ul>
+              <div className="max-w-sm">
+                <MinistryNameForm
+                  key={ministry.id}
+                  initialName={ministry.name}
+                  onSave={rename}
+                  renderActions={(pending) => (
+                    <Button type="submit" disabled={pending}>
+                      {pending ? <Spinner /> : null}
+                      {pending
+                        ? m.ministry_settings_saving()
+                        : m.ministry_settings_save()}
+                    </Button>
+                  )}
+                />
+              </div>
             </section>
-          ) : null}
-          <MinistryArchive ministryId={ministry.id} name={ministry.name} />
-        </div>
+            {shownModules.length > 0 ? (
+              <section className="surface-panel max-w-xl space-y-4 p-4">
+                <h2 className="font-semibold text-lg">
+                  {m.ministry_modules_title()}
+                </h2>
+                <ul className="divide-y divide-border">
+                  {shownModules.map(({ module, Row }) => (
+                    <li key={module} className="py-4 first:pt-0 last:pb-0">
+                      {/* Keyed by Ministry: another Ministry's settings start clean. */}
+                      <Row key={ministry.id} ministryId={ministry.id} />
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            ) : null}
+            <MinistryArchive ministryId={ministry.id} name={ministry.name} />
+          </div>
+        </FormControlSizeProvider>
       ) : null}
     </CapabilityGate>
   );

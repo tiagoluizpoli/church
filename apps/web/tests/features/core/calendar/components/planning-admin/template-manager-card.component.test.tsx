@@ -1,3 +1,4 @@
+import { m } from '@church/i18n/messages';
 import { QueryClient } from '@tanstack/react-query';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -335,11 +336,25 @@ describe('TemplateManagerCard table view (US1)', () => {
         'Nenhum modelo de evento ainda. Crie seu primeiro encontro reutilizável.',
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Novo modelo' })).toHaveAttribute(
+    expect(screen.getByTestId('empty-new-template-button')).toHaveAttribute(
       'href',
       '/app/event-templates/new',
     );
     expect(screen.queryByRole('grid')).not.toBeInTheDocument();
+  });
+
+  it('offers New template on the heading row, without repeating the intro', async () => {
+    listEventTemplates.mockResolvedValue({ templates: [] });
+
+    render();
+
+    expect(screen.getByTestId('new-template-button')).toHaveAttribute(
+      'href',
+      '/app/event-templates/new',
+    );
+    expect(
+      screen.queryByText(m.event_templates_description()),
+    ).not.toBeInTheDocument();
   });
 
   it('shows a load failure with retry that refetches the list', async () => {

@@ -454,6 +454,12 @@ describe('GET /volunteer/schedule (database-backed)', () => {
       'Culto de domingo',
       'Culto de quarta',
     ]);
+    for (const search of ['conferencia', 'Conf%C3%A9rencia']) {
+      const unaccented = await titles(`search=${search}`);
+      expect(unaccented.assignments.map((a) => a.eventTitle)).toEqual([
+        'Conferência',
+      ]);
+    }
     const april = await titles('month=2030-04');
     expect(april.assignments.map((a) => a.eventTitle)).toEqual(['Conferência']);
     expect(april.next?.eventTitle).toBe('Culto de domingo');

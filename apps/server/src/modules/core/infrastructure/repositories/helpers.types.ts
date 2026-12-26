@@ -24,6 +24,13 @@ export interface ContainsPatternInput {
   value: string;
 }
 
+export interface SearchMatchesInput {
+  /** The text column, or an expression of it. */
+  column: SQLWrapper;
+  /** What the person typed. */
+  search: string;
+}
+
 export interface AssertPlaceAddressesInput {
   db: AnyDrizzleDb;
   churchId: string;

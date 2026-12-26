@@ -18,6 +18,8 @@ export interface TrialEndingEmail {
   daysBefore: number;
   /** Whole reais a month; null with no price in effect. */
   priceReais: number | null;
+  /** The button: Módulos; null for who may not open it, as Finance. */
+  actionUrl: string | null;
 }
 
 /** Who a Billing email is for, and the Church it speaks for. */
@@ -50,6 +52,8 @@ export interface MemberRangeApproachingEmail extends BillingEmailBase {
   nextRange: BillingEmailRange;
   /** Each paid Module on, priced at the next Range. */
   modules: BillingEmailModulePrice[];
+  /** The button: Faturamento. */
+  actionUrl: string;
 }
 
 export interface BillingEmailModulePriceChange extends BillingEmailModulePrice {
@@ -64,6 +68,8 @@ export interface MemberRangeCrossedEmail extends BillingEmailBase {
   memberRange: BillingEmailRange;
   previousRange: BillingEmailRange;
   modules: BillingEmailModulePriceChange[];
+  /** The button: Faturamento. */
+  actionUrl: string;
 }
 
 /** A new price for the Church's Member Range, 30 days ahead. */
@@ -74,6 +80,8 @@ export interface PriceChangeEmail extends BillingEmailBase {
   priceReais: number;
   previousPriceReais: number | null;
   firstBillOn: CalendarDay;
+  /** The button: Faturamento. */
+  actionUrl: string;
 }
 
 /** A new Terms of Use version, announced or now in effect. */
@@ -83,6 +91,8 @@ export interface TermsVersionEmail extends BillingEmailBase {
   effectiveFrom: Instant;
   churchTimezone: string;
   moment: 'announced' | 'effective';
+  /** The button: Módulos, which the Owner may open. */
+  actionUrl: string;
 }
 
 /** An off Module's data is deleted on a day: 30 days before, then 7 (spec #1555). */
@@ -92,6 +102,8 @@ export interface ModuleDataDeletionEmail extends BillingEmailBase {
   warning: RetentionWarning;
   deletionOn: CalendarDay;
   hasOverdueBill: boolean;
+  /** The button: Módulos; null for who may not open it, as Finance. */
+  actionUrl: string | null;
 }
 
 /**
@@ -142,6 +154,8 @@ export interface PaymentAttemptFailedEmail extends BillingMoneyEmailBase {
 export interface PixAutomaticUnavailableEmail extends BillingEmailBase {
   kind: 'billing.pix-automatic-unavailable';
   dueOn: CalendarDay;
+  /** The button: Faturamento. */
+  actionUrl: string;
 }
 
 /** The method on file stopped working: back to Pix or boleto each month. */
@@ -217,6 +231,8 @@ export interface CourtesyEndingEmail extends BillingEmailBase {
   /** Each paid Module on, priced on the first Bill's day; empty with none on. */
   modules: BillingEmailModulePrice[];
   hasBillingProfile: boolean;
+  /** The button: Faturamento. */
+  actionUrl: string;
 }
 
 export type BillingEmailPayload =

@@ -14,7 +14,6 @@ import {
   count,
   eq,
   exists,
-  ilike,
   inArray,
   isNull,
   ne,
@@ -53,7 +52,7 @@ import type {
   NameSearchInput,
   RolesOfInput,
 } from './drizzle-ministry-members.repository.types';
-import { containsPattern, getClient } from './helpers';
+import { getClient, searchMatches } from './helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 // Both lists page by (name, member id), compared byte-wise.
@@ -418,11 +417,13 @@ function activeMembership({
   ];
 }
 
-/** Name or email containing the search, case ignored. */
+/** Name or email containing the search. */
 function nameSearch({ search }: NameSearchInput): SQL | undefined {
   if (!search) return undefined;
-  const pattern = containsPattern({ value: search });
-  return or(ilike(user.name, pattern), ilike(user.email, pattern));
+  return or(
+    searchMatches({ column: user.name, search }),
+    searchMatches({ column: user.email, search }),
+  );
 }
 
 /** Rows after the cursor's (name, member id) position in the list. */

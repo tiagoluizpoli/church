@@ -452,6 +452,21 @@ describe('GET /ministries/:ministryId/members', () => {
     expect((await members({ query: '?search=_' })).items).toEqual([]);
   });
 
+  it('ignores accents in a search', async () => {
+    signIn('admin');
+    await person({
+      key: 'acc',
+      name: 'Sílvia Conceição',
+      memberships: [{ ministryId: worshipId, level: 'volunteer' }],
+    });
+    for (const search of ['silvia', 'S%C3%ADlvia', 'conceicao']) {
+      expect(
+        ids((await members({ query: `?search=${search}` })).items),
+        search,
+      ).toEqual(['m-acc-a1']);
+    }
+  });
+
   it('filters by level and by a held Role, and combines the filters', async () => {
     signIn('admin');
     expect(ids((await members({ query: '?level=leader' })).items)).toEqual([

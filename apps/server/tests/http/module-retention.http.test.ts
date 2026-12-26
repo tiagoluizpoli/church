@@ -943,6 +943,17 @@ WHERE status IN ('pending', 'processing')
       'fin@modules.test',
       'olga@modules.test',
     ]);
+    // Only who may open Módulos gets its button, so not Finance.
+    const buttons = Object.fromEntries(
+      emails.map((payload) => [
+        payload.to,
+        'actionUrl' in payload ? payload.actionUrl : undefined,
+      ]),
+    );
+    expect(buttons).toEqual({
+      'olga@modules.test': expect.stringMatching(/\/app\/modules$/),
+      'fin@modules.test': null,
+    });
     for (const as of ['olga', 'fin']) {
       const res = await server.call({
         as,

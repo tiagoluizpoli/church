@@ -1,6 +1,6 @@
 import { createFileRoute, redirect } from '@tanstack/react-router';
 import { PlanningAdmin } from '@/features/core/calendar/components/planning-admin';
-import { isForbiddenError } from '@/features/core/calendar/components/planning-admin/planning-admin.utils';
+import { isForbiddenError } from '@/features/core/calendar/components/planning-admin/is-forbidden-error';
 import { schedulingCalendarChangeReads } from '@/features/scheduling/utils/calendar-change-reads';
 import { CalendarChangeReadsProvider } from '@/shared/components/calendar-change-reads';
 import { ENTRY_GATE_STALE_TIME_MS } from '@/shared/utils/entry-gate-cache';

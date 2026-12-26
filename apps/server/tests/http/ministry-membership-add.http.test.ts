@@ -1472,6 +1472,17 @@ describe('GET /ministries/:ministryId/members/candidates', () => {
     expect(none.body).toEqual({ items: [], hasCandidates: true });
   });
 
+  it('ignores accents in a search', async () => {
+    await person({ key: 'acc', name: 'Sílvia Conceição' });
+    for (const search of ['silvia', 'S%C3%ADlvia', 'conceicao']) {
+      const found = await candidates({ query: `?search=${search}` });
+      expect(
+        found.items.map((i) => i.id),
+        search,
+      ).toEqual([memberId('acc')]);
+    }
+  });
+
   it('says so when the whole Church is already in the Ministry', async () => {
     await db.delete(member).where(eq(member.id, memberId('bo')));
     for (const key of ['ada', 'eve', 'kim', 'pat', 'sid']) {

@@ -170,6 +170,14 @@ const trialEmail = (to: string) => ({
   ),
 });
 
+/** Each email's button link, by whom it went to; null without a button. */
+const buttons = () =>
+  server.emailSender.delivered.map(({ payload, request }) => ({
+    to: payload.to,
+    url: request.text.match(/https?:\/\/\S+\/app\/\w+/)?.[0] ?? null,
+  }));
+const MODULES_BUTTON = expect.stringMatching(/\/app\/modules$/);
+
 /** The job as the composition root builds it, apart from Timed work's claim. */
 function buildTrialJob() {
   const outboxRepository = new DrizzleOutboxRepository({ db });
@@ -235,6 +243,18 @@ describe('job billing.notify-trial-ending', () => {
       trialEmail('fin'),
       trialEmail('olga'),
       trialEmail('olga'),
+    ]);
+    // Finance can't open Módulos, so gets no button.
+    expect(buttons()).toEqual(
+      expect.arrayContaining([
+        { to: 'olga@modules.test', url: MODULES_BUTTON },
+        { to: 'bea@modules.test', url: MODULES_BUTTON },
+        { to: 'fin@modules.test', url: null },
+      ]),
+    );
+    expect(buttons().filter(({ to }) => to === 'fin@modules.test')).toEqual([
+      { to: 'fin@modules.test', url: null },
+      { to: 'fin@modules.test', url: null },
     ]);
   });
 
@@ -693,11 +713,15 @@ describe('the Terms notice on its effective day, from billing.notify-trial-endin
       {
         to: 'olga@modules.test',
         kind: 'billing.terms-version',
-        subject: m.notification_terms_effective_title(
-          { version: '2' },
+        // 03:00 UTC on 10/11 is that day's first instant in São Paulo.
+        subject: m.email_terms_effective_subject(
+          { date: '10/11/2026' },
           { locale: 'pt-BR' },
         ),
       },
+    ]);
+    expect(buttons()).toEqual([
+      { to: 'olga@modules.test', url: MODULES_BUTTON },
     ]);
   });
 

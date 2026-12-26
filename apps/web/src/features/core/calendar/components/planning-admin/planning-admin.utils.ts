@@ -39,7 +39,6 @@ import type {
   EventSpanLabelInput,
   EventStatusLabelInput,
   EventStatusVariantInput,
-  ForbiddenErrorInput,
   GroupRowsByWeekInput,
   HasStartedInput,
   OutsideEvent,
@@ -111,10 +110,6 @@ export function createTemplateFormFromTemplate({
       placeAddressId: block.placeAddressId,
     })),
   };
-}
-
-export function isForbiddenError({ error }: ForbiddenErrorInput): boolean {
-  return isAxiosError(error) && error.response?.status === 403;
 }
 
 export function getSelectedCycleIdOrThrow({

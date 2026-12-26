@@ -499,10 +499,7 @@ function ownershipTransferStartedContent({
     instant: payload.effectiveAt,
     timeZone: payload.churchTimezone,
   });
-  const subject = m.email_ownership_started_subject(
-    { churchName, receiverName },
-    options,
-  );
+  const subject = m.email_ownership_started_subject({ receiverName }, options);
   return {
     subject,
     greeting: greetingOf({ recipientFirstName, locale }),
@@ -525,7 +522,7 @@ function ownershipTransferCompletedContent({
   const options = { locale };
   const { churchName, receiverName, recipientFirstName } = payload;
   const subject = m.email_ownership_completed_subject(
-    { churchName, receiverName },
+    { receiverName },
     options,
   );
   return {
@@ -547,7 +544,7 @@ function ownershipTransferCancelledContent({
   const { churchName, receiverName, cancelledByName, recipientFirstName } =
     payload;
   const subject = m.email_ownership_cancelled_subject(
-    { churchName, receiverName },
+    { receiverName },
     options,
   );
   const why = {

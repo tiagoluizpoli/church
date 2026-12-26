@@ -35,12 +35,13 @@ export const peopleListResponseSchema = z.object({
     .object({
       total: z.number().int(),
       admins: z.number().int(),
+      finance: z.number().int(),
       leaders: z.number().int(),
       volunteers: z.number().int(),
       withoutMinistry: z.number().int(),
     })
     .describe(
-      "Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.",
+      "Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), Finance (a Finance grant), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.",
     ),
   /** Pickers limited to the Ministries the caller may see. */
   options: z.object({

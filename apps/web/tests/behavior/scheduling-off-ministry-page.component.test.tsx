@@ -174,6 +174,19 @@ describe('a Ministry page while Scheduling is off', () => {
       name: m.scheduling_off_title(),
     });
     expect(heading).toHaveFocus();
+    const panel = screen.getByRole('region', {
+      name: m.scheduling_off_title(),
+    });
+    // Who may turn it on gets the button here too; the others only Início.
+    expect(
+      within(panel)
+        .getAllByRole('link')
+        .map((link) => link.textContent),
+    ).toEqual(
+      persona === ADMIN
+        ? [m.scheduling_off_open_modules(), m.shell_error_go_home()]
+        : [m.shell_error_go_home()],
+    );
     // The page stays around it, with its own title and tabs.
     expect(
       screen.getByRole('heading', { level: 1, name: 'Louvor' }),

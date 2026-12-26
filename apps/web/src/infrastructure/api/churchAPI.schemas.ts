@@ -15078,7 +15078,7 @@ export type ListPeople200ItemsItem = {
 };
 
 /**
- * Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.
+ * Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), Finance (a Finance grant), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar.
  */
 export type ListPeople200Counts = {
   /**
@@ -15091,6 +15091,11 @@ export type ListPeople200Counts = {
      * @maximum 9007199254740991
      */
   admins: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  finance: number;
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991
@@ -15120,7 +15125,7 @@ export type ListPeople200Options = {
 export type ListPeople200 = {
   items: ListPeople200ItemsItem[];
   nextCursor?: string;
-  /** Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar. */
+  /** Members in the caller's scope, ignoring the filters and the cursor. Admins (an Admin grant, never the Owner), Finance (a Finance grant), leaders and volunteers are counted independently and overlap (a person can be in several), so never sum or stack them into one 100% bar. */
   counts: ListPeople200Counts;
   options: ListPeople200Options;
 };

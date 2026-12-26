@@ -34862,6 +34862,10 @@ paths:
                         type: integer
                         minimum: -9007199254740991
                         maximum: 9007199254740991
+                      finance:
+                        type: integer
+                        minimum: -9007199254740991
+                        maximum: 9007199254740991
                       leaders:
                         type: integer
                         minimum: -9007199254740991
@@ -34877,15 +34881,16 @@ paths:
                     required:
                       - total
                       - admins
+                      - finance
                       - leaders
                       - volunteers
                       - withoutMinistry
                     additionalProperties: false
                     description: Members in the caller's scope, ignoring the filters and the cursor.
-                      Admins (an Admin grant, never the Owner), leaders and
-                      volunteers are counted independently and overlap (a person
-                      can be in several), so never sum or stack them into one
-                      100% bar.
+                      Admins (an Admin grant, never the Owner), Finance (a
+                      Finance grant), leaders and volunteers are counted
+                      independently and overlap (a person can be in several), so
+                      never sum or stack them into one 100% bar.
                   options:
                     type: object
                     properties:

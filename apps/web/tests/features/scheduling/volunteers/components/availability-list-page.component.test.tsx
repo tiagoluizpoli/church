@@ -294,6 +294,26 @@ describe('Availability checks list', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('does not ask a locked Church to review its answers', async () => {
+    api.getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({
+        hasVolunteerMembership: true,
+        churchId: 'church',
+        schedulingLocked: true,
+      }),
+    );
+    api.listAvailabilityChecks.mockResolvedValue(
+      listOf([{ ...CHECK, state: 'confirmed' }]),
+    );
+    renderPage();
+    expect(
+      await screen.findByText(m.availability_list_all_answered_locked()),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(m.availability_list_all_answered()),
+    ).not.toBeInTheDocument();
+  });
+
   it('says every check is answered when none is pending', async () => {
     api.listAvailabilityChecks.mockResolvedValue(
       listOf([

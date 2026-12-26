@@ -8,7 +8,6 @@ import type {
   PersonMinistry,
   PersonProps,
 } from './people-directory-page.types';
-import { CutTooltip } from '@/components/cut-tooltip';
 import {
   FILTER_TOOLBAR_FILTERS,
   FILTER_TOOLBAR_SEARCH,
@@ -33,6 +32,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { CutTooltip } from '@/components/ui/tooltip';
 import {
   WorkspaceIntroPanel,
   WorkspacePage,

@@ -61,7 +61,6 @@ import type {
   UnlistedPage,
   UnlistedPageNameInput,
 } from '@/components/app-shell.types';
-import { CutTooltip } from '@/components/cut-tooltip';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -73,6 +72,7 @@ import {
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
+  CutTooltip,
   Tooltip,
   TooltipContent,
   TooltipProvider,

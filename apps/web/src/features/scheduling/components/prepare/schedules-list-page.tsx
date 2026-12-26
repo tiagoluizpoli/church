@@ -1,8 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
-import './schedules-list-page.css';
-import { CutTooltip } from '@/components/cut-tooltip';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { RowActions } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -20,6 +18,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CutTooltip } from '@/components/ui/tooltip';
 import {
   WorkspaceIntroPanel,
   WorkspacePage,
@@ -420,7 +419,6 @@ export function SchedulesListPage({
             <Card className="surface-panel">
               <CardContent className="space-y-3">
                 <DataTable<ListSchedules200SchedulesItem>
-                  className="schedules-table"
                   aria-label={m.schedules_title()}
                   columns={columns}
                   items={rows}
@@ -431,7 +429,7 @@ export function SchedulesListPage({
                         return (
                           <CutTooltip
                             content={item.ministry.name}
-                            className="schedules-ministry font-medium"
+                            className="min-w-24 font-medium"
                           >
                             <span data-cut>{item.ministry.name}</span>
                           </CutTooltip>

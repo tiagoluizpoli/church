@@ -3,6 +3,7 @@
 @import "./shadcn-tailwind.css";
 /* Theme colours, page background and AuthShell's frame, shared with index.html's boot shell. */
 @import "./first-paint.css";
+@import "./components/cut-tooltip.css";
 
 @source "./**/*.{ts,tsx}";
 /* Words our comments use, not classes: no screen uses these utilities, and

@@ -106,7 +106,7 @@ export function LockNotice() {
     !seesBills && !managesModules && lock.locked && onSchedulingScreen;
 
   const readOnlyLine = m.billing_lock_read_only_line({
-    module: m.church_modules_scheduling_name(),
+    module: m.nav_group_volunteer_scheduling(),
   });
 
   const [announcement, setAnnouncement] = useState('');

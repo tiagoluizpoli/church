@@ -348,7 +348,7 @@ it('counts the served days, blocks of all and Shifts beside the stage and "preci
   );
   // Served of every block not cancelled.
   expect(screen.getByTestId('prepare-stat-blocks')).toHaveTextContent(
-    `${m.builder_header_time_blocks()}${m.prepare_stat_served_of({ served: 2, total: 3 })}`,
+    `${m.prepare_stat_blocks()}${m.prepare_stat_served_of({ served: 2, total: 3 })}`,
   );
   expect(screen.getByTestId('prepare-stat-shifts')).toHaveTextContent(
     `${m.builder_header_shifts()}3`,
@@ -408,7 +408,7 @@ it("keeps the whole Schedule's counts in the header while a list filter is activ
     `${m.prepare_stat_days()}2`,
   );
   expect(screen.getByTestId('prepare-stat-blocks')).toHaveTextContent(
-    `${m.builder_header_time_blocks()}${m.prepare_stat_served_of({ served: 2, total: 2 })}`,
+    `${m.prepare_stat_blocks()}${m.prepare_stat_served_of({ served: 2, total: 2 })}`,
   );
   expect(screen.getByTestId('prepare-stat-shifts')).toHaveTextContent(
     `${m.builder_header_shifts()}3`,

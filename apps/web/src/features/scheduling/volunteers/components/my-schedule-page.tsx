@@ -100,6 +100,7 @@ import {
   arrivalLabel,
   withArrival,
 } from '@/features/scheduling/utils/arrival-label';
+import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
@@ -288,6 +289,13 @@ function groupName({ item, level }: GroupLabelProps): string {
   return [item.leaf.relative, item.leaf.date].filter(Boolean).join(' ');
 }
 
+/** Below lg, what the Event column can take at 768px with the sidebar open. */
+function narrowEventCap(levels: GroupLevel[]): string {
+  if (levels.includes('day'))
+    return levels.length > 2 ? 'max-w-40' : 'max-w-48';
+  return levels.length > 1 ? 'max-w-24' : 'max-w-28';
+}
+
 function UpcomingTable({
   rows,
   levels,
@@ -297,6 +305,8 @@ function UpcomingTable({
   const { setCollapsed, toggle, visible } = useGroupCollapse();
   const context: RowContext = { timeZone, showMinistry };
   const byDay = levels.includes('day');
+  // Below lg Role and tags go under the Event name and leaves lose an indent step.
+  const wide = useMediaQuery(LG_MEDIA_QUERY);
   const groupKeys = rows.flatMap((row) =>
     row.kind === 'group' ? [row.key] : [],
   );
@@ -335,12 +345,16 @@ function UpcomingTable({
             name: m.assignment_field_event(),
             isRowHeader: true,
           },
-          {
-            id: 'role',
-            name: showMinistry
-              ? m.my_schedule_column_role_ministry()
-              : m.my_schedule_column_role(),
-          },
+          ...(wide
+            ? [
+                {
+                  id: 'role',
+                  name: showMinistry
+                    ? m.my_schedule_column_role_ministry()
+                    : m.my_schedule_column_role(),
+                },
+              ]
+            : []),
           { id: 'actions', name: m.people_column_actions() },
         ]}
         items={visible({ rows })}
@@ -350,8 +364,9 @@ function UpcomingTable({
             : item.leaf.assignment.assignmentId
         }
         // Group rows span the row, so a long label never widens a column.
+        dependencies={[wide]}
         {...groupedRowProps<DayRow>({
-          nestLeaves: true,
+          nestLeaves: wide,
           groupClassName: (group) =>
             levels[group.depth] === 'month'
               ? 'font-semibold text-sm'
@@ -377,7 +392,7 @@ function UpcomingTable({
                   className={cn(
                     'block',
                     GROUP_INDENT[
-                      leafIndentStep({ depth: row.depth, nested: true })
+                      leafIndentStep({ depth: row.depth, nested: wide })
                     ],
                   )}
                 >
@@ -393,15 +408,41 @@ function UpcomingTable({
                     assignment.cancelled && STRUCK,
                     byDay &&
                       GROUP_INDENT[
-                        leafIndentStep({ depth: row.depth, nested: true })
+                        leafIndentStep({ depth: row.depth, nested: wide })
                       ],
                   )}
                 >
                   {assignmentTimeRange({ assignment, timeZone })}
-                  {withArrival({ ...assignment, timeZone })}
+                  <span className="max-lg:hidden">
+                    {withArrival({ ...assignment, timeZone })}
+                  </span>
                 </span>
               );
             case 'event':
+              if (!wide)
+                return (
+                  <span
+                    // The day column and a third group level each leave less room.
+                    className={cn('flex flex-col', narrowEventCap(levels))}
+                  >
+                    <span
+                      className={cn('truncate', assignment.cancelled && STRUCK)}
+                      title={assignment.eventTitle}
+                    >
+                      {assignment.eventTitle}
+                    </span>
+                    {/* A tag with no room beside the Role wraps, so the Role is never squeezed out. */}
+                    <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground text-sm">
+                      <span
+                        className="max-w-full truncate"
+                        title={assignmentRoleLine({ assignment, showMinistry })}
+                      >
+                        {assignmentRoleLine({ assignment, showMinistry })}
+                      </span>
+                      <AssignmentBadges assignment={assignment} />
+                    </span>
+                  </span>
+                );
               return (
                 <span className="flex items-center gap-2">
                   {/* Rows stay one line: long titles truncate, the full title is one tap away. */}
@@ -552,7 +593,7 @@ function FilterBar({ filters, options, disabled, onChange }: FilterBarProps) {
         commitNow();
       }}
     >
-      <div className="flex min-w-48 flex-1 flex-col gap-1">
+      <div className="flex min-w-48 flex-1 flex-col gap-1 md:w-64 md:flex-none">
         <Label htmlFor="my-schedule-filter-search">
           {m.my_schedule_filter_search()}
         </Label>

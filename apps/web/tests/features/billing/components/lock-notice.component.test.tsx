@@ -255,6 +255,10 @@ const openBilling = () =>
   renderRoute({ initialPath: '/app/billing', queryClient });
 
 const banner = () => screen.findByTestId('lock-banner');
+const readOnlyLine = () =>
+  m.billing_lock_read_only_line({
+    module: m.nav_group_volunteer_scheduling(),
+  });
 /** The standing can answer after the capabilities have shown a banner. */
 const expectBanner = (text: string) =>
   waitFor(async () =>
@@ -477,7 +481,7 @@ describe('who may not see the bills', () => {
     state = 'locked';
     openScheduleScreen();
     expect(await screen.findByTestId('read-only-line')).toHaveTextContent(
-      m.error_module_locked(),
+      readOnlyLine(),
     );
     expect(screen.queryByTestId('lock-banner')).toBeNull();
     expect(standingReads).toBe(0);
@@ -496,7 +500,7 @@ describe('who may not see the bills', () => {
     const announced = () =>
       screen
         .getAllByRole('status')
-        .filter((region) => region.textContent === m.error_module_locked());
+        .filter((region) => region.textContent === readOnlyLine());
 
     await waitFor(() => expect(announced()).toHaveLength(1));
     await act(() => vi.advanceTimersByTimeAsync(10_000));

@@ -18,7 +18,8 @@
   width: 52px;
 }
 
-@media (pointer: coarse) {
+/* Below 1024px the sidebar leaves no room for the floors above, mouse or not. */
+@media (pointer: coarse), (max-width: 63.98rem) {
   /* Wrapped text needs less room: with these floors the table fits from 768px. */
   .people-table .people-name {
     min-width: 11rem;

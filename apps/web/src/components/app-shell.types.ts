@@ -105,6 +105,8 @@ export interface BreadcrumbItemModel {
   isLast: boolean;
   /** False for a crumb that names where you are without navigating. */
   linked: boolean;
+  /** A name from the data (a Ministry, an Event), cut when the top bar is narrow. */
+  named?: boolean;
 }
 
 export interface GetSelectChurchDestinationInput {

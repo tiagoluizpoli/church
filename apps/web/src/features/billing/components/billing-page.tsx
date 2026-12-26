@@ -15,6 +15,7 @@ import { PastBillsPanel } from './past-bills-panel';
 import { PaymentMethodPanel } from './payment-method-panel';
 import { RangeAlerts } from './range-alerts';
 import { RangeChips } from './range-chips';
+import { TitledPanel } from './titled-panel';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -50,15 +51,16 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
         title={m.nav_billing()}
         description={m.billing_description()}
         autoFocusTitle
-      >
-        {range.data ? (
-          <RangeChips
-            {...range.data}
-            testIdPrefix="billing"
-            courtesy={billing.data?.courtesy}
-          />
-        ) : null}
-      </WorkspaceIntroPanel>
+        aside={
+          range.data ? (
+            <RangeChips
+              {...range.data}
+              testIdPrefix="billing"
+              courtesy={billing.data?.courtesy}
+            />
+          ) : null
+        }
+      />
       <OverdueSection />
       <MissingProfileAlert />
       {/* It says the Bills come back: untrue while billing is off (#1912). */}
@@ -68,7 +70,8 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
         <CourtesyEndingAlert until={billing.data.courtesy.until} />
       ) : null}
       {billing.data ? <RangeAlerts alerts={billing.data.alerts} /> : null}
-      <div className={COLUMNS}>
+      {/* Placed by grid: on a phone the source order, from lg two stacks. */}
+      <div className={`${COLUMNS} lg:grid-rows-[auto_1fr]`}>
         {billing.data ? (
           <CurrentBillPanel
             bill={billing.data.currentBill}
@@ -76,34 +79,42 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
             showsServiceInvoices={billing.data.showsServiceInvoices}
             nameOf={nameOf}
           />
-        ) : billing.isError ? (
-          <RetryAlert
-            message={m.billing_current_load_error()}
-            testId="billing-error"
-            onRetry={() => void billing.refetch()}
-            disabled={billing.isFetching}
-          />
         ) : (
-          <Pending label={m.billing_current_loading()}>
-            <Skeleton className="h-40 w-full" />
-          </Pending>
+          <TitledPanel title={m.billing_current_title()}>
+            {billing.isError ? (
+              <RetryAlert
+                message={m.billing_current_load_error()}
+                testId="billing-error"
+                onRetry={() => void billing.refetch()}
+                disabled={billing.isFetching}
+              />
+            ) : (
+              <Pending label={m.billing_current_loading()}>
+                <Skeleton className="h-40 w-full" />
+              </Pending>
+            )}
+          </TitledPanel>
         )}
-        <NextBillPanel changes={NO_CHANGES} nameOf={nameOf} />
-      </div>
-      <div className={COLUMNS}>
+        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <NextBillPanel changes={NO_CHANGES} nameOf={nameOf} />
+        </div>
         <div className="space-y-4">
           {billing.data ? <PaymentMethodPanel billing={billing.data} /> : null}
           {data ? (
             <BillingProfilePanel profile={data} />
-          ) : profile.isError ? (
-            <RetryAlert
-              message={m.billing_profile_load_error()}
-              testId="billing-profile-error"
-              onRetry={() => void profile.refetch()}
-              disabled={profile.isFetching}
-            />
           ) : (
-            <Skeleton className="h-40 w-full" />
+            <TitledPanel title={m.billing_profile_title()}>
+              {profile.isError ? (
+                <RetryAlert
+                  message={m.billing_profile_load_error()}
+                  testId="billing-profile-error"
+                  onRetry={() => void profile.refetch()}
+                  disabled={profile.isFetching}
+                />
+              ) : (
+                <Skeleton className="h-40 w-full" />
+              )}
+            </TitledPanel>
           )}
         </div>
       </div>

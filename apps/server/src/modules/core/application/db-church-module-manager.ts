@@ -485,6 +485,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
       churchId,
       states: ['open'],
       from: toDateColumn({ day: churchToday }),
+      oldestFirst: true,
       tx,
     });
     const { switchableModules: modules } = this;

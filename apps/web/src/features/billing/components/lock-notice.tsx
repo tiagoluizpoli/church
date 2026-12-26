@@ -17,6 +17,8 @@ import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilit
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { isSchedulingScreen } from '@/shared/utils/scheduling-screens';
 
+const BILLING_ROUTE_ID = '/app/_active-church/billing';
+
 /** How long the once-only announcement stays in the live region. */
 const ANNOUNCEMENT_MS = 5000;
 
@@ -78,13 +80,18 @@ export function LockNotice() {
     select: (matches) =>
       matches.some(({ routeId }) => isSchedulingScreen({ routeId })),
   });
+  const onBillingScreen = useMatches({
+    select: (matches) =>
+      matches.some(({ routeId }) => routeId === BILLING_ROUTE_ID),
+  });
   const stripRef = useStripHeight();
 
   // Money words are only for who may see the bills; an empty answer means paid.
   const bills = overdueBills ?? [];
   const paid = overdueBills !== undefined && bills.length === 0;
+  // Faturamento says it all itself, in its own alert.
   const banner = seesBills
-    ? paid
+    ? paid || onBillingScreen
       ? null
       : overdueBannerText({
           ...lock,
@@ -113,7 +120,7 @@ export function LockNotice() {
       <div role="status" data-testid="lock-banner-region">
         {banner ? (
           <div
-            className="px-(--workspace-pad-x) pt-2"
+            className="px-(--workspace-pad-x) pt-(--workspace-gap)"
             data-testid="lock-banner"
           >
             <Alert role="none">

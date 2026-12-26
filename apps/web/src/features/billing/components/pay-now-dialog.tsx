@@ -3,6 +3,7 @@ import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
 import { useState } from 'react';
 import { BILLING_KEY, BILLS_KEY, useBillPayment } from '../billing-queries';
+import { useIsInOverdueAlert } from '../billing-standing';
 import { billDay, billMonth, billPastDue } from './bill-text';
 import type { PayNowButtonProps, PayNowDialogProps } from './bills.types';
 import { PixSection } from './pix-section';
@@ -138,16 +139,20 @@ export function PayNowDialog({
 /** Pagar agora, only on a Bill the server says can be paid. */
 export function PayNowButton({ bill }: PayNowButtonProps) {
   const [open, setOpen] = useState(false);
+  const isInAlert = useIsInOverdueAlert({ billId: bill.id });
   if (!bill.canPay) return null;
   return (
     <>
-      <Button
-        type="button"
-        className="min-h-11 md:min-h-0"
-        onClick={() => setOpen(true)}
-      >
-        {m.billing_pay_now()}
-      </Button>
+      {/* The alert's button is the Bill's one; an open dialog stays. */}
+      {isInAlert ? null : (
+        <Button
+          type="button"
+          className="min-h-11 md:min-h-0"
+          onClick={() => setOpen(true)}
+        >
+          {m.billing_pay_now()}
+        </Button>
+      )}
       {open ? (
         <PayNowDialog bill={bill} onClose={() => setOpen(false)} />
       ) : null}
@@ -158,19 +163,22 @@ export function PayNowButton({ bill }: PayNowButtonProps) {
 /** A past Bill's row actions (DESIGN.md, Row actions): no page of its own, so the ⋯ menu alone. */
 export function PayNowRowAction({ bill }: PayNowButtonProps) {
   const [open, setOpen] = useState(false);
-  if (!bill.canPay) return null;
+  const isInAlert = useIsInOverdueAlert({ billId: bill.id });
+  if (!bill.canPay || (isInAlert && !open)) return null;
   return (
     <RowActions className="max-md:ml-auto md:w-full">
-      <RowActionsMenu
-        label={m.row_actions_menu_label({ name: billMonth(bill.month) })}
-      >
-        <DropdownMenuItem
-          className="min-h-11 md:min-h-0"
-          onClick={() => setOpen(true)}
+      {isInAlert ? null : (
+        <RowActionsMenu
+          label={m.row_actions_menu_label({ name: billMonth(bill.month) })}
         >
-          {m.billing_pay_now()}
-        </DropdownMenuItem>
-      </RowActionsMenu>
+          <DropdownMenuItem
+            className="min-h-11 md:min-h-0"
+            onClick={() => setOpen(true)}
+          >
+            {m.billing_pay_now()}
+          </DropdownMenuItem>
+        </RowActionsMenu>
+      )}
       {open ? (
         <PayNowDialog bill={bill} onClose={() => setOpen(false)} />
       ) : null}

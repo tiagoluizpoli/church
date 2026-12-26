@@ -1,9 +1,11 @@
 import { m } from '@church/i18n/messages';
 import type { HeldAnywhere } from '@lunalabs/permissions';
+import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
+import { FallbackPanel } from '@/shared/components/full-screen-fallback';
 import { ModuleOffScreen } from '@/shared/components/module-off-screen';
 import type { CallerAccess } from '@/shared/hooks/caller-access.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -67,9 +69,21 @@ export function CapabilityGate({
   }
 
   if (!allow(capabilities.access)) {
+    if (refusal === 'no-access') {
+      return (
+        <FallbackPanel
+          title={m.shell_no_access_title()}
+          description={m.shell_no_access()}
+        >
+          <Link to="/app" className={buttonVariants({ className: 'min-h-11' })}>
+            {m.shell_error_go_home()}
+          </Link>
+        </FallbackPanel>
+      );
+    }
     return (
       <p className="text-muted-foreground" role="status">
-        {refusal === 'no-access' ? m.shell_no_access() : m.shell_not_serving()}
+        {m.shell_not_serving()}
       </p>
     );
   }

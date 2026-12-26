@@ -16,26 +16,29 @@ export function AccountPage({
 }: AccountPageProps) {
   return (
     <WorkspacePage>
-      <WorkspaceIntroPanel
-        title={m.account_page_title()}
-        description={m.account_page_description()}
-      >
-        <dl className="flex flex-wrap gap-x-10 gap-y-3">
-          <div className="min-w-0 space-y-1">
-            <dt className="text-muted-foreground text-xs">
-              {m.account_name_label()}
-            </dt>
-            <dd className="break-words font-medium text-sm">{name}</dd>
-          </div>
-          <div className="min-w-0 space-y-1">
-            <dt className="text-muted-foreground text-xs">
-              {m.account_email_label()}
-            </dt>
-            <dd className="break-all font-medium text-sm">{email}</dd>
-          </div>
-        </dl>
-      </WorkspaceIntroPanel>
-      <AccountPhotoSection userId={userId} name={name} />
+      {/* From lg up, who you are and the photo share a row. */}
+      <div className="grid gap-4 lg:grid-cols-2">
+        <WorkspaceIntroPanel
+          title={m.account_page_title()}
+          description={m.account_page_description()}
+        >
+          <dl className="flex flex-wrap gap-x-10 gap-y-3">
+            <div className="min-w-0 space-y-1">
+              <dt className="text-muted-foreground text-xs">
+                {m.account_name_label()}
+              </dt>
+              <dd className="break-words font-medium text-sm">{name}</dd>
+            </div>
+            <div className="min-w-0 space-y-1">
+              <dt className="text-muted-foreground text-xs">
+                {m.account_email_label()}
+              </dt>
+              <dd className="break-all font-medium text-sm">{email}</dd>
+            </div>
+          </dl>
+        </WorkspaceIntroPanel>
+        <AccountPhotoSection userId={userId} name={name} />
+      </div>
       <AccountDeletionSection onDeleted={onDeleted} />
     </WorkspacePage>
   );

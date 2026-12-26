@@ -36,10 +36,14 @@ const Toaster = ({ ...props }: ToasterProps) => {
           '--normal-text': 'var(--popover-foreground)',
           '--normal-border': 'var(--border)',
           '--border-radius': 'var(--radius)',
-          // Sonner's light warning amber reads at 3.1:1 on its background;
-          // the app's warning amber reaches AA. Dark keeps sonner's own.
+          // Sonner's light warning amber reads at 3.1:1 on its background and
+          // its success green at 4.25:1; the app's own reach AA. Dark keeps
+          // sonner's own.
           ...(resolvedTheme === 'light'
-            ? { '--warning-text': 'var(--color-amber-700)' }
+            ? {
+                '--success-text': 'var(--color-green-700)',
+                '--warning-text': 'var(--color-amber-700)',
+              }
             : {}),
         } as React.CSSProperties
       }

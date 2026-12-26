@@ -34,6 +34,18 @@ describe('no-access route (F10)', () => {
     expect(screen.getByText(m.no_access_generic_body())).toBeVisible();
   });
 
+  it('shows in the centred full-screen panel, the focus on its heading (#1987)', async () => {
+    renderRoute({ initialPath: '/app/no-access' });
+
+    const panel = await screen.findByRole('region', {
+      name: m.no_access_title(),
+    });
+    expect(panel).toHaveClass('mx-auto', 'text-center');
+    expect(
+      screen.getByRole('heading', { level: 1, name: m.no_access_title() }),
+    ).toHaveFocus();
+  });
+
   it('names the former Church when redirected here with removedFrom', async () => {
     renderRoute({ initialPath: '/app/no-access?removedFrom=Igreja+Central' });
 

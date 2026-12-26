@@ -294,6 +294,15 @@ describe('who opens Módulos', () => {
     open();
 
     expect(await screen.findByText(m.shell_no_access())).toBeVisible();
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: m.shell_no_access_title(),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: m.shell_error_go_home() }),
+    ).toHaveAttribute('href', '/app');
     expect(screen.queryByRole('switch')).toBeNull();
     expect(reads).toBe(0);
   });

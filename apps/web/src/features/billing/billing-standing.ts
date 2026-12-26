@@ -8,6 +8,7 @@ import {
 } from './billing-queries';
 import type {
   ModuleLockState,
+  OverdueAlertBillInput,
   OverdueBill,
   RefreshWhenPaidInput,
 } from './billing-standing.types';
@@ -41,6 +42,12 @@ export function useSeesBills(): boolean {
     permission: 'billing:bills.view',
     record: { churchId },
   });
+}
+
+/** Whether the overdue alert already offers to pay this Bill. */
+export function useIsInOverdueAlert({ billId }: OverdueAlertBillInput) {
+  const { data } = useBillingStanding();
+  return data?.overdueBills.some((bill) => bill.billId === billId) ?? false;
 }
 
 /**

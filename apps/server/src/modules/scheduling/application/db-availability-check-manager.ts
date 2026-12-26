@@ -63,6 +63,7 @@ import type { CycleRepository } from '@/modules/core/domain/contracts/infrastruc
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import { IllegalStateTransitionError } from '@/modules/core/domain/errors/illegal-state-transition';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
+import { foldName } from '@/shared/domain/fold-name';
 
 const ASK_TRANSITION = 'ask_availability';
 const DEADLINE_TRANSITION = 'set_deadline';
@@ -129,7 +130,7 @@ function pageStatuses({
   cursor,
   limit,
 }: PageStatusesInput): PagedStatuses {
-  const needle = q?.trim().toLowerCase();
+  const needle = q ? foldName({ value: q.trim() }) : undefined;
   const position = cursor ? decodeAnswersListCursor({ cursor }) : undefined;
   const after = position
     ? ({
@@ -142,7 +143,8 @@ function pageStatuses({
   const matching = statuses
     .filter((row) => !status || answerStatusOf(row) === status)
     .filter(
-      (row) => !needle || row.volunteerName.toLowerCase().includes(needle),
+      (row) =>
+        !needle || foldName({ value: row.volunteerName }).includes(needle),
     )
     .sort((left, right) => compareRows({ left, right }))
     .filter((row) => !after || compareRows({ left: row, right: after }) > 0);

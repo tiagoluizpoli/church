@@ -9,6 +9,7 @@ import type {
   DialogContentProps,
   DialogFooterProps,
 } from '@/components/ui/dialog.types';
+import { useFormControlSize } from '@/components/ui/form-control-size';
 import { cn } from '@/lib/utils';
 
 function Dialog({ ...props }: DialogPrimitive.Root.Props) {
@@ -81,6 +82,7 @@ function DialogContent({
   onKeyDown,
   ...props
 }: DialogContentProps) {
+  const touch = useFormControlSize() === 'touch';
   return (
     <DialogPortal>
       <DialogOverlay />
@@ -105,7 +107,7 @@ function DialogContent({
               <Button
                 variant="ghost"
                 className="absolute top-2 right-2"
-                size="icon"
+                size={touch ? 'icon-touch' : 'icon'}
               />
             }
           >

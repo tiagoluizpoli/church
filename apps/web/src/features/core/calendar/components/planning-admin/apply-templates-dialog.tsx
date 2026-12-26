@@ -198,6 +198,7 @@ export function ApplyTemplatesDialog({
                 type="button"
                 variant="outline"
                 size="sm"
+                className="max-md:h-11"
                 onClick={() => void templatesQuery.refetch()}
               >
                 {m.cycle_apply_retry()}

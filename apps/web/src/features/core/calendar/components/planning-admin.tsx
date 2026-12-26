@@ -19,6 +19,7 @@ import {
 } from './planning-admin/planning-admin-context';
 import type {
   CyclesActionsProps,
+  DescribeCycleInput,
   DescribePlanningIntroInput,
   PathnameInput,
   PlanningIntroContent,
@@ -31,15 +32,33 @@ import {
   CardTitle,
 } from '@/components/ui/card';
 import {
+  FormControlSizeProvider,
+  useFormControlSize,
+} from '@/components/ui/form-control-size';
+import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
+import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { useModuleOff } from '@/shared/hooks/use-module-off';
 
 const CYCLES_PATH = '/app/cycles';
 
 function isTemplatesPath({ pathname }: PathnameInput): boolean {
   return pathname.includes('/app/event-templates');
+}
+
+function isEventCreatePath({ pathname }: PathnameInput): boolean {
+  return pathname.endsWith('/events/new');
+}
+
+/** The intro speaks of the state the Cycle is in. */
+function describeCycle({ state, schedulingOff }: DescribeCycleInput): string {
+  if (state === 'open') return m.cycle_review_description_open();
+  if (state === 'past') return m.cycle_review_description_past();
+  return schedulingOff
+    ? m.cycle_review_description_scheduling_off()
+    : m.cycle_review_description();
 }
 
 /** A nested Event page under a Cycle, e.g. `/app/cycles/:id/events/new`. */
@@ -58,9 +77,16 @@ function isReviewingCyclePath({ pathname }: PathnameInput): boolean {
 
 function describePlanningIntro({
   pathname,
-  selectedCycleName,
+  selectedCycle,
   schedulingOff,
 }: DescribePlanningIntroInput): PlanningIntroContent {
+  if (isEventCreatePath({ pathname })) {
+    return {
+      title: m.event_editor_create_title(),
+      description: m.event_editor_create_description(),
+    };
+  }
+
   if (isTemplatesPath({ pathname })) {
     return {
       title: m.nav_event_templates(),
@@ -68,12 +94,13 @@ function describePlanningIntro({
     };
   }
 
-  if (isReviewingCyclePath({ pathname }) && selectedCycleName) {
+  if (isReviewingCyclePath({ pathname }) && selectedCycle) {
     return {
-      title: selectedCycleName,
-      description: schedulingOff
-        ? m.cycle_review_description_scheduling_off()
-        : m.cycle_review_description(),
+      title: selectedCycle.name,
+      description: describeCycle({
+        state: selectedCycle.status,
+        schedulingOff,
+      }),
     };
   }
 
@@ -95,6 +122,7 @@ function PlanningAdminLayout() {
   const isAccessDenied = useIsPlanningAccessDenied();
   const schedulingOff = useModuleOff({ module: 'scheduling' });
   const location = useLocation();
+  const isPhone = !useMediaQuery(MD_MEDIA_QUERY);
 
   if (isAccessDenied) {
     return (
@@ -118,41 +146,44 @@ function PlanningAdminLayout() {
   const { nameAndStatus } = useCycleHeader();
   const intro = describePlanningIntro({
     pathname,
-    selectedCycleName: nameAndStatus?.name ?? null,
+    selectedCycle: nameAndStatus,
     schedulingOff,
   });
 
   return (
-    <WorkspacePage data-testid="planning-admin-page">
-      <WorkspaceIntroPanel
-        key={pathname}
-        title={intro.title}
-        titleTestId={
-          nameAndStatus && intro.title === nameAndStatus.name
-            ? 'selected-cycle-name'
-            : undefined
-        }
-        description={intro.description}
-        autoFocusTitle
-        aside={
-          isReviewingCyclePath({ pathname }) ? (
-            <CycleHeader showName={false} />
-          ) : isTemplatesView ? (
-            <PlanningTemplateLibraryStats />
-          ) : isPlainListView ? (
-            <CycleListStats />
-          ) : null
-        }
-      />
+    // Dialogs inherit it through their portals: 44px controls on a phone.
+    <FormControlSizeProvider size={isPhone ? 'touch' : 'default'}>
+      <WorkspacePage data-testid="planning-admin-page">
+        <WorkspaceIntroPanel
+          key={pathname}
+          title={intro.title}
+          titleTestId={
+            nameAndStatus && intro.title === nameAndStatus.name
+              ? 'selected-cycle-name'
+              : undefined
+          }
+          description={intro.description}
+          autoFocusTitle
+          aside={
+            isReviewingCyclePath({ pathname }) ? (
+              <CycleHeader showName={false} />
+            ) : isTemplatesView ? (
+              <PlanningTemplateLibraryStats />
+            ) : isPlainListView ? (
+              <CycleListStats />
+            ) : null
+          }
+        />
 
-      {isTemplatesView ||
-      isPlainListView ||
-      isEventEditorPath({ pathname }) ? null : (
-        <CyclesActions pathname={pathname} />
-      )}
+        {isTemplatesView ||
+        isPlainListView ||
+        isEventEditorPath({ pathname }) ? null : (
+          <CyclesActions pathname={pathname} />
+        )}
 
-      <Outlet />
-    </WorkspacePage>
+        <Outlet />
+      </WorkspacePage>
+    </FormControlSizeProvider>
   );
 }
 
@@ -164,6 +195,7 @@ function CyclesActions({ pathname }: CyclesActionsProps) {
   const [editCycleOpen, setEditCycleOpen] = useState(false);
   const [applyTemplatesOpen, setApplyTemplatesOpen] = useState(false);
   const isReviewingCycle = isReviewingCyclePath({ pathname });
+  const linkSize = useFormControlSize();
   const canMutateCalendar =
     isReviewingCycle &&
     Boolean(selectedCycle) &&
@@ -172,6 +204,9 @@ function CyclesActions({ pathname }: CyclesActionsProps) {
   const canAddEvent =
     isReviewingCycle &&
     (selectedCycle?.state === 'draft' || selectedCycle?.state === 'open');
+
+  // On a Draft "Abrir ciclo" is the one main button.
+  const variant = canEditDraft ? 'outline' : 'default';
 
   return (
     <>
@@ -182,6 +217,7 @@ function CyclesActions({ pathname }: CyclesActionsProps) {
         {canMutateCalendar ? (
           <Button
             type="button"
+            variant={variant}
             data-testid="open-apply-templates-dialog-button"
             onClick={() => setApplyTemplatesOpen(true)}
           >
@@ -193,7 +229,7 @@ function CyclesActions({ pathname }: CyclesActionsProps) {
             to="/app/cycles/$cycleId/events/new"
             params={{ cycleId: selectedCycle.id }}
             data-testid="add-event-link"
-            className={buttonVariants()}
+            className={buttonVariants({ variant, size: linkSize })}
           >
             {m.cycles_add_event_button()}
           </Link>

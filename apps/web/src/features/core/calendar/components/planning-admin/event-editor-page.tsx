@@ -16,6 +16,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/components/ui/card';
+import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { RetryAlert } from '@/shared/components/retry-alert';
@@ -37,11 +38,12 @@ export function BackToCycle({ cycleId }: BackToCycleProps) {
 
 /** Leaves the editor without a write. */
 export function CancelToCycle({ cycleId }: CancelToCycleProps) {
+  const size = useFormControlSize();
   return (
     <Link
       to="/app/cycles/$cycleId"
       params={{ cycleId }}
-      className={buttonVariants({ variant: 'outline' })}
+      className={buttonVariants({ variant: 'outline', size })}
     >
       {m.event_editor_cancel()}
     </Link>
@@ -70,22 +72,26 @@ export function EventEditorPage({
     typeof title === 'string'
       ? title
       : details
-        ? title(details)
+        ? title?.(details)
         : m.event_editor_loading();
   const shownDescription =
     typeof description === 'string'
       ? description
-      : details && description(details);
+      : details && description?.(details);
 
   return (
     <Card className="surface-panel" data-testid={`${testId}-page`}>
-      <CardHeader>
-        <CardTitle>{shownTitle}</CardTitle>
-        {shownDescription ? (
-          <CardDescription>{shownDescription}</CardDescription>
-        ) : null}
-        {details && action ? <CardAction>{action(details)}</CardAction> : null}
-      </CardHeader>
+      {title === undefined ? null : (
+        <CardHeader>
+          <CardTitle>{shownTitle}</CardTitle>
+          {shownDescription ? (
+            <CardDescription>{shownDescription}</CardDescription>
+          ) : null}
+          {details && action ? (
+            <CardAction>{action(details)}</CardAction>
+          ) : null}
+        </CardHeader>
+      )}
       <CardContent>
         {cycleQuery.data ? (
           children(cycleQuery.data)

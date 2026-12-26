@@ -12,6 +12,7 @@ import {
   useCycleSelection,
 } from '@/features/core/calendar/components/planning-admin/planning-admin-context';
 import { renderWithProviders } from '@/tests/setup/render';
+import { atViewportWidth } from '@/tests/setup/viewport';
 
 const listCycles = vi.fn();
 const listEventTemplates = vi.fn().mockResolvedValue({ templates: [] });
@@ -264,6 +265,46 @@ describe('CycleReviewCard timezone-aware date/time split (US2)', () => {
     for (const cell of eventTimeBlockTimeCells) {
       expect(cell.textContent).not.toMatch(/Z/);
     }
+  });
+
+  it('below lg leaves out the date and horários columns and puts the date under the name', async () => {
+    atViewportWidth(768);
+    listCycles.mockResolvedValue({
+      cycles: [
+        {
+          id: 'cycle-1',
+          name: 'August 2026',
+          startDate: '2026-08-01',
+          endDate: '2026-08-31',
+          state: 'draft',
+        },
+      ],
+    });
+    getCycle.mockResolvedValue(twoEventCycleResponse({ state: 'draft' }));
+
+    render({ churchTimezone: 'UTC' });
+    const user = await selectTheOnlyCycle();
+
+    const table = await screen.findByRole('grid', {
+      name: m.cycle_review_title(),
+    });
+    const headers = within(table)
+      .getAllByRole('columnheader')
+      .map((header) => header.textContent);
+    expect(headers).toEqual([
+      m.cycle_review_column_event(),
+      m.cycle_review_column_status(),
+      m.cycle_review_column_actions(),
+    ]);
+    expect(within(table).getAllByText(isTimeRangeText)).toHaveLength(2);
+
+    await user.click(
+      within(table).getByRole('button', { name: 'Expandir Sunday Service' }),
+    );
+
+    expect(within(table).getAllByText(isTimeRangeText).length).toBeGreaterThan(
+      2,
+    );
   });
 
   it('changes every displayed date/time with the Church Timezone', async () => {

@@ -4,6 +4,7 @@ import type {
   BuildVisibleCalendarRowsInput,
   CalendarRowEventIdInput,
   CalendarRowKeyInput,
+  CalendarTableColumnsInput,
   CalendarVisibleRow,
   EventTimeBlockRowCellProps,
   ParentRowCellProps,
@@ -20,6 +21,7 @@ import {
   timeBlockCountLabel,
 } from './planning-admin.utils';
 import { CancelledBadge } from '@/components/cancelled-badge';
+import { CutTooltip } from '@/components/cut-tooltip';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableColumn } from '@/components/ui/data-table';
@@ -42,15 +44,21 @@ export type {
   VisibleRowIdInput,
 } from './calendar-row.types';
 
-/** Built per render so the headers follow the active locale. */
-export function calendarTableColumns(): DataTableColumn[] {
-  return [
+/** Built per render so the headers follow the active locale. `compact` (below
+ * `lg`) leaves out date and horários; the date moves under the name. */
+export function calendarTableColumns({
+  compact,
+}: CalendarTableColumnsInput): DataTableColumn[] {
+  const columns: DataTableColumn[] = [
     { id: 'event', name: m.cycle_review_column_event(), isRowHeader: true },
     { id: 'window', name: m.cycle_review_column_when() },
     { id: 'eventTimeBlocks', name: m.cycle_review_column_time_blocks() },
     { id: 'status', name: m.cycle_review_column_status() },
     { id: 'actions', name: m.cycle_review_column_actions() },
   ];
+  return compact
+    ? columns.filter(({ id }) => id !== 'window' && id !== 'eventTimeBlocks')
+    : columns;
 }
 
 export function buildVisibleCalendarRows({
@@ -157,6 +165,7 @@ export function renderCalendarCell({
   isConfirmingDeleteEventTimeBlock,
   deleteEventTimeBlockPending,
   timeZone,
+  compact,
   onToggleExpand,
   onDeleteEventTimeBlockOpenChange,
   onDeleteEventTimeBlockConfirm,
@@ -178,6 +187,7 @@ export function renderCalendarCell({
       canEdit={canEdit}
       canCancel={canCancel}
       timeZone={timeZone}
+      compact={compact}
       onToggleExpand={onToggleExpand}
     />
   ) : (
@@ -195,6 +205,7 @@ export function renderCalendarCell({
       isConfirmingDelete={isConfirmingDeleteEventTimeBlock}
       deletePending={deleteEventTimeBlockPending}
       timeZone={timeZone}
+      compact={compact}
       onDeleteOpenChange={onDeleteEventTimeBlockOpenChange}
       onDeleteConfirm={onDeleteEventTimeBlockConfirm}
     />
@@ -211,8 +222,13 @@ function ParentRowCell({
   canEdit,
   canCancel,
   timeZone,
+  compact,
   onToggleExpand,
 }: ParentRowCellProps) {
+  const titleClassName = cn(
+    row.status === 'cancelled' && STRUCK,
+    row.isHidden && 'opacity-70',
+  );
   return (
     <>
       {column.id === 'event' ? (
@@ -230,15 +246,23 @@ function ParentRowCell({
           >
             {isExpanded ? <ChevronDown /> : <ChevronRight />}
           </Button>
-          <span className="flex flex-col">
-            <span
-              className={cn(
-                row.status === 'cancelled' && STRUCK,
-                row.isHidden && 'opacity-70',
-              )}
-            >
-              {row.title}
-            </span>
+          <span className="flex min-w-0 flex-col">
+            {compact ? (
+              <CutTooltip content={row.title} className={titleClassName}>
+                <span data-cut>{row.title}</span>
+              </CutTooltip>
+            ) : (
+              <span className={titleClassName}>{row.title}</span>
+            )}
+            {compact ? (
+              <span className="whitespace-normal font-normal text-muted-foreground text-xs">
+                {formatInstantRangeOf({
+                  start: row.start,
+                  end: row.end,
+                  timeZone,
+                })}
+              </span>
+            ) : null}
             {row.location ? (
               <span className="font-normal text-muted-foreground text-xs">
                 {m.cycle_review_location({ location: row.location })}
@@ -285,6 +309,7 @@ function EventTimeBlockRowCell({
   isConfirmingDelete,
   deletePending,
   timeZone,
+  compact,
   onDeleteOpenChange,
   onDeleteConfirm,
 }: EventTimeBlockRowCellProps) {
@@ -299,6 +324,15 @@ function EventTimeBlockRowCell({
           )}
         >
           {visibleRow.label}
+          {compact ? (
+            <span className="block whitespace-normal text-xs">
+              {formatInstantRangeOf({
+                start: visibleRow.startTime,
+                end: visibleRow.endTime,
+                timeZone,
+              })}
+            </span>
+          ) : null}
         </span>
       ) : null}
       {column.id === 'window' ? (

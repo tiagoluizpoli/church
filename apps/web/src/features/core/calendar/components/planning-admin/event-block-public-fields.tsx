@@ -47,7 +47,10 @@ export function EventBlockPublicFields({
           disabled={locked}
           onCheckedChange={onIsPublicChange}
         />
-        <Label htmlFor={`${idPrefix}-public`}>
+        <Label
+          htmlFor={`${idPrefix}-public`}
+          className="max-md:min-h-11 max-md:flex-1"
+        >
           {m.event_editor_block_public()}
         </Label>
       </div>

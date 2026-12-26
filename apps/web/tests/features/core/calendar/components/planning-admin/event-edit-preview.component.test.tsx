@@ -382,6 +382,10 @@ describe('EventEditPreview', () => {
     await waitFor(() =>
       expect(refreshed.map(isStale)).toEqual(refreshed.map(() => true)),
     );
+    // The name is a visible label, not only an accessible one.
+    expect(
+      screen.getByText(m.event_edit_preview_block_label({ position: 1 })),
+    ).toBeVisible();
     expect(untouched.map(isStale)).toEqual(untouched.map(() => false));
   });
 

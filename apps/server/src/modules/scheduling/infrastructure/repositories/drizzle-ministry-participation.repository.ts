@@ -28,7 +28,6 @@ import {
   getTableColumns,
   gt,
   gte,
-  ilike,
   inArray,
   isNull,
   min,
@@ -124,11 +123,11 @@ import { mapCycle } from '@/modules/core/infrastructure/mappers/cycle.mapper';
 import { mapEvent } from '@/modules/core/infrastructure/mappers/event.mapper';
 import { mapMinistry } from '@/modules/core/infrastructure/mappers/ministry.mapper';
 import {
-  containsPattern,
   getClient,
   isValidUuid,
   lockActiveMinistries,
   nameOrder,
+  searchMatches,
   withChurchIsolation,
 } from '@/modules/core/infrastructure/repositories/helpers';
 import { liveEventTimeBlock } from '@/modules/core/infrastructure/repositories/live-event-time-block';
@@ -1194,7 +1193,6 @@ export class DrizzleMinistryParticipationRepository
       within: participations,
       tx,
     }).as('swaps');
-    const pattern = search && containsPattern({ value: search });
     return client
       .select({
         ministryId: sql<string>`${ministry.id}`.as('schedule_ministry_id'),
@@ -1233,8 +1231,11 @@ export class DrizzleMinistryParticipationRepository
           ministryId ? eq(ministry.id, ministryId) : undefined,
           cycleId ? eq(cycle.id, cycleId) : undefined,
           inArray(cycle.state, cycleStates),
-          pattern
-            ? or(ilike(ministry.name, pattern), ilike(cycle.name, pattern))
+          search
+            ? or(
+                searchMatches({ column: ministry.name, search }),
+                searchMatches({ column: cycle.name, search }),
+              )
             : undefined,
         ),
       )

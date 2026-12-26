@@ -86,6 +86,7 @@ import { ModuleOffError } from '@/modules/core/domain/errors/module-off';
 import { isEventTimeBlockCancelled } from '@/modules/core/domain/event-time-block-cancellation';
 import type { SchedulingPermissionQuestion } from '@/modules/scheduling/domain/permissions/scheduling-access';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
+import { foldName } from '@/shared/domain/fold-name';
 
 /** Cancelled work: its Event or its own EventTimeBlock is cancelled. */
 function inCancelledScope({
@@ -146,14 +147,6 @@ function inVolunteerOrder({
   ];
 }
 
-/** Lowercase without accents, so "jose" finds "José". */
-function foldName(value: string): string {
-  return value
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLocaleLowerCase();
-}
-
 /**
  * The full schedule narrowed by its filters.
  * shortcut: filters run over the assembled schedule, not in SQL; one Ministry's Cycle stays small. Move into the repository read if a Cycle ever pages.
@@ -165,13 +158,14 @@ function filterMinistrySchedule({
   filters = {},
 }: FilterMinistryScheduleInput): MinistryScheduleEvent[] {
   const { eventId, sectorId, mine, search } = filters;
-  const needle = search ? foldName(search) : undefined;
+  const needle = search ? foldName({ value: search }) : undefined;
   const servedBy = new Map(
     eventData.map(({ event, assignments }) => [
       event.id as string,
-      assignments.map(({ volunteerId }) =>
-        foldName(volunteerNames.get(volunteerId as string) ?? ''),
-      ),
+      assignments.map(({ volunteerId }) => {
+        const name = volunteerNames.get(volunteerId as string) ?? '';
+        return foldName({ value: name });
+      }),
     ]),
   );
   return events
@@ -428,11 +422,11 @@ export class DbVolunteerManager implements IVolunteerManager {
     // Counters and the next shift are about serving, so cancelled work is out.
     const serving = listed.filter((item) => !item.cancelled);
     const { search, month, ministryId } = input.filters ?? {};
-    const needle = search?.toLocaleLowerCase();
+    const needle = search ? foldName({ value: search }) : undefined;
     // shortcut: filters run over the assembled list, not in SQL; a Volunteer's own upcoming Assignments stay few. Move into the repository read if that list ever pages.
     const filtered = listed.filter(
       (item) =>
-        (!needle || item.eventTitle.toLocaleLowerCase().includes(needle)) &&
+        (!needle || foldName({ value: item.eventTitle }).includes(needle)) &&
         (!month || monthOf(item) === month) &&
         (!ministryId || item.ministryId === ministryId),
     );

@@ -406,6 +406,31 @@ describe('GET /people', () => {
     }
   });
 
+  it('ignores accents, with pages and counts agreeing', async () => {
+    signIn('admin');
+    await person({ key: 'acc1', name: 'Sílvia Conceição' });
+    await person({ key: 'acc2', name: 'Silvia Souza' });
+
+    for (const search of ['silvia', 'S%C3%ADlvia']) {
+      expect(names((await list(`?search=${search}`)).items), search).toEqual([
+        'Silvia Souza',
+        'Sílvia Conceição',
+      ]);
+    }
+    expect(names((await list('?search=conceicao')).items)).toEqual([
+      'Sílvia Conceição',
+    ]);
+    const first = await list('?limit=1&search=silvia');
+    const second = await list(
+      `?limit=1&search=silvia&cursor=${first.body.nextCursor}`,
+    );
+    expect(names([...first.items, ...second.items])).toEqual([
+      'Silvia Souza',
+      'Sílvia Conceição',
+    ]);
+    expect(second.body.nextCursor).toBeUndefined();
+  });
+
   it('combines Ministry and Access on the same membership', async () => {
     signIn('admin');
     expect(names((await list(`?ministryId=${worshipId}`)).items)).toEqual([

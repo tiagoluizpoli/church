@@ -6,6 +6,7 @@ import type {
   FilteredCycleParticipation,
 } from '../domain/contracts/application/participation-view-filter';
 import type { ParticipationEventTimeBlockView } from '../domain/contracts/application/prepare-manager';
+import { foldName } from '@/shared/domain/fold-name';
 
 /** A served, uncancelled block with a Shift lacking a ShiftRequirement: the prepare list's "needs headcount". */
 export function blockNeedsAttention(
@@ -27,13 +28,11 @@ function blockMatches({
   const { day, q, timeWindow, needsAttention } = filters;
   const { startTime, endTime, label } = block.eventTimeBlock;
   if (day && today({ instant: startTime, timeZone }) !== day) return false;
-  const needle = q?.trim().toLowerCase();
-  if (
-    needle &&
-    !(label ?? '').toLowerCase().includes(needle) &&
-    !eventTitle.toLowerCase().includes(needle)
-  ) {
-    return false;
+  const needle = q ? foldName({ value: q.trim() }) : undefined;
+  if (needle) {
+    const texts = [label ?? '', eventTitle];
+    const found = texts.some((value) => foldName({ value }).includes(needle));
+    if (!found) return false;
   }
   if (timeWindow && (timeWindow.start || timeWindow.end)) {
     const { mode, start, end } = timeWindow;

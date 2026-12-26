@@ -14,7 +14,6 @@ import {
   asc,
   desc,
   eq,
-  ilike,
   inArray,
   isNull,
   or,
@@ -64,7 +63,7 @@ import type {
   RolesByInvitationInput,
   StateConditionsInput,
 } from './drizzle-invitation-list.repository.types';
-import { containsPattern, getClient } from './helpers';
+import { getClient, searchMatches } from './helpers';
 import { permissionFilter } from './permission-filter';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -597,10 +596,10 @@ export class DrizzleInvitationListRepository
             ? eq(ministryInvitation.ministryAccessLevel, filters.invitedAs)
             : undefined,
           filters.email
-            ? ilike(
-                sql`COALESCE(${invitee.email}, ${churchInvitation.email})`,
-                containsPattern({ value: filters.email }),
-              )
+            ? searchMatches({
+                column: sql`COALESCE(${invitee.email}, ${churchInvitation.email})`,
+                search: filters.email,
+              })
             : undefined,
         ),
       );
@@ -670,10 +669,10 @@ export class DrizzleInvitationListRepository
               }),
           eq(churchInvitation.offeredAccessRole, 'admin'),
           filters.email
-            ? ilike(
-                churchInvitation.email,
-                containsPattern({ value: filters.email }),
-              )
+            ? searchMatches({
+                column: churchInvitation.email,
+                search: filters.email,
+              })
             : undefined,
         ),
       );

@@ -296,7 +296,7 @@ describe('the Ownership Transfer Notifications', () => {
 
     const [sent] = server.emailSender.delivered;
     expect(sent?.request.subject).toBe(
-      'Você pediu para passar Igreja da Paz para pat Silva',
+      'Você pediu para passar a igreja para pat Silva',
     );
     // 12:00 UTC is 09:00 in São Paulo.
     expect(sent?.request.text).toContain('04/11/2026 09:00');

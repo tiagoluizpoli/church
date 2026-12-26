@@ -15,7 +15,6 @@ import {
   count,
   eq,
   exists,
-  ilike,
   inArray,
   isNull,
   max,
@@ -60,9 +59,9 @@ import type {
   RefuseNameInUseInput,
 } from './drizzle-ministry.repository.types';
 import {
-  containsPattern,
   getClient,
   isValidUuid,
+  searchMatches,
   withChurchIsolation,
 } from './helpers';
 import { permissionFilter } from './permission-filter';
@@ -240,9 +239,7 @@ export class DrizzleMinistryRepository implements MinistryRepository {
       .where(
         and(
           inScope,
-          search
-            ? ilike(ministry.name, containsPattern({ value: search }))
-            : undefined,
+          search ? searchMatches({ column: ministry.name, search }) : undefined,
           status === 'review' ? needsReview : undefined,
           status === 'no-sectors' ? withoutSectors : undefined,
           position &&

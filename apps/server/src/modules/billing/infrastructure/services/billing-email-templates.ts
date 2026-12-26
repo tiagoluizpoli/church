@@ -6,15 +6,11 @@ import {
   sumPrices,
 } from '@church/domain-rules/billing-wording';
 import { m } from '@church/i18n/messages';
-import {
-  formatCalendarDay,
-  formatInstant,
-  formatMonthYear,
-  today,
-} from '@lunalabs/time';
+import { formatCalendarDay, formatMonthYear, today } from '@lunalabs/time';
 import type { BillingEmailPayload } from '../../domain/contracts/infrastructure/billing-email-sender';
 import type {
   BillIssuedContentInput,
+  BillingActionInput,
   BillingGreetingInput,
   BillingLockAppliedContentInput,
   BillingModuleNameInput,
@@ -22,6 +18,7 @@ import type {
   BillingRangeInput,
   BillOverdueContentInput,
   BillReopenedContentInput,
+  ChurchDayInput,
   CourtesyEndingContentInput,
   DebtStillOwedContentInput,
   GraceLinesInput,
@@ -33,6 +30,7 @@ import type {
   MoneyEmailActionInput,
   MoneyEmailFrame,
   MoneyEmailFrameInput,
+  PageActionInput,
   PaymentAttemptFailedContentInput,
   PaymentConfirmedContentInput,
   PaymentMethodOnFileContentInput,
@@ -42,7 +40,10 @@ import type {
   TermsVersionContentInput,
   TrialEndingContentInput,
 } from '../../domain/contracts/infrastructure/billing-email-templates';
-import type { EmailContent } from '@/modules/core/domain/contracts/infrastructure/email-layout';
+import type {
+  EmailAction,
+  EmailContent,
+} from '@/modules/core/domain/contracts/infrastructure/email-layout';
 import type { EmailTemplates } from '@/modules/core/domain/contracts/infrastructure/email-templates';
 
 /** Billing's wording, one template per kind it emails. */
@@ -81,6 +82,30 @@ export function billingModuleName({
     : module;
 }
 
+/** The button to Módulos; none without a URL. */
+function modulesAction({
+  actionUrl,
+  locale,
+}: PageActionInput): Pick<EmailContent, 'action'> {
+  if (actionUrl === null) {
+    return {};
+  }
+  const label = m.email_action_open_modules({}, { locale });
+  return { action: { label, url: actionUrl } };
+}
+
+/** The button to Faturamento. */
+function billingAction({ actionUrl, locale }: BillingActionInput): EmailAction {
+  const label = m.email_action_open_billing({}, { locale });
+  return { label, url: actionUrl };
+}
+
+/** An instant's day in the Church's time zone: an email names no hour. */
+function churchDay({ instant, timeZone }: ChurchDayInput): string {
+  const day = today({ instant, timeZone });
+  return formatCalendarDay({ day });
+}
+
 /** Title and body reuse the bell's catalog keys, so both channels agree. */
 function trialEndingContent({
   payload,
@@ -108,6 +133,7 @@ function trialEndingContent({
             options,
           ),
     ],
+    ...modulesAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_billing({ churchName }, options),
   };
 }
@@ -150,6 +176,7 @@ function moduleDataDeletionContent({
       ...moduleDataWhatGoes({ module, locale }),
       ...overdue,
     ],
+    ...modulesAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_billing({ churchName }, options),
   };
 }
@@ -189,6 +216,7 @@ function courtesyEndingContent({
         ? []
         : [m.notification_courtesy_ending_add_profile({}, options)]),
     ],
+    action: billingAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_billing({ churchName: payload.churchName }, options),
   };
 }
@@ -258,6 +286,7 @@ function rangeApproachingContent({
         options,
       ),
     ],
+    action: billingAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_billing({ churchName: payload.churchName }, options),
   };
 }
@@ -293,6 +322,7 @@ function rangeCrossedContent({
         options,
       ),
     ],
+    action: billingAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_billing({ churchName: payload.churchName }, options),
   };
 }
@@ -335,6 +365,7 @@ function priceChangeContent({
             options,
           ),
     ],
+    action: billingAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_billing({ churchName: payload.churchName }, options),
   };
 }
@@ -345,26 +376,25 @@ function termsVersionContent({
   locale,
 }: TermsVersionContentInput): EmailContent {
   const options = { locale };
-  const { version } = payload;
-  const date = formatCalendarDay({
-    day: today({
-      instant: payload.effectiveFrom,
-      timeZone: payload.churchTimezone,
-    }),
+  const date = churchDay({
+    instant: payload.effectiveFrom,
+    timeZone: payload.churchTimezone,
   });
+  // The bell names the version; the email names the Terms by their day.
   const subject =
     payload.moment === 'announced'
-      ? m.notification_terms_announced_title({ version }, options)
-      : m.notification_terms_effective_title({ version }, options);
+      ? m.email_terms_announced_subject({ date }, options)
+      : m.email_terms_effective_subject({ date }, options);
   return {
     subject,
     greeting: greetingOf({ ...payload, locale }),
     heading: subject,
     facts: [
       payload.moment === 'announced'
-        ? m.notification_terms_announced_body({ date }, options)
-        : m.notification_terms_effective_body({}, options),
+        ? m.email_terms_announced_body({ date }, options)
+        : m.email_terms_effective_body({}, options),
     ],
+    ...modulesAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_terms({ churchName: payload.churchName }, options),
   };
 }
@@ -543,6 +573,7 @@ function pixAutomaticUnavailableContent({
         options,
       ),
     ],
+    action: billingAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_billing({ churchName: payload.churchName }, options),
   };
 }
@@ -703,7 +734,7 @@ function lockAppliedContent({
   const options = { locale };
   const { churchName, actionUrl } = payload;
   const subject = m.notification_billing_lock_applied_title({}, options);
-  const when = formatInstant({
+  const when = churchDay({
     instant: payload.lockedAt,
     timeZone: payload.churchTimezone,
   });
@@ -715,7 +746,7 @@ function lockAppliedContent({
       m.notification_billing_lock_applied_body({ when }, options),
       m.notification_billing_lock_applied_pay({}, options),
     ],
-    action: { label: m.email_action_open_billing({}, options), url: actionUrl },
+    action: billingAction({ actionUrl, locale }),
     footer: m.email_footer_billing({ churchName }, options),
   };
 }
@@ -731,7 +762,7 @@ function moduleTurnedOffAutomaticallyContent({
     { moduleName: billingModuleName({ module, locale }) },
     options,
   );
-  const when = formatInstant({
+  const when = churchDay({
     instant: payload.appliedAt,
     timeZone: payload.churchTimezone,
   });
@@ -751,7 +782,7 @@ function moduleTurnedOffAutomaticallyContent({
             ),
           ]),
     ],
-    action: { label: m.email_action_open_billing({}, options), url: actionUrl },
+    action: billingAction({ actionUrl, locale }),
     footer: m.email_footer_billing({ churchName }, options),
   };
 }

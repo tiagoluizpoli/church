@@ -106,9 +106,13 @@ export function CycleBuilderCell({
   const canAssign = editable && allowsAdding({ verdict });
   const isTouch = useFormControlSize() === 'touch';
   const { churchTimezone } = useTimezone();
+  const shiftTimes = `${timeLabel({ instant: shift.startTime, timeZone: churchTimezone })} – ${timeLabel({ instant: shift.endTime, timeZone: churchTimezone })}`;
+  // A block with no name is labelled by its times already: said once.
   const shiftLabel =
     shift.label ??
-    `${eventTimeBlockLabel} · ${timeLabel({ instant: shift.startTime, timeZone: churchTimezone })} – ${timeLabel({ instant: shift.endTime, timeZone: churchTimezone })}`;
+    (eventTimeBlockLabel === shiftTimes
+      ? shiftTimes
+      : `${eventTimeBlockLabel} · ${shiftTimes}`);
   const [addPickerOpen, setAddPickerOpen] = useState(false);
   const showsNoRoleHolder =
     verdict !== 'cancelled' &&
@@ -251,6 +255,7 @@ export function CycleBuilderCell({
       <SwapRequestOutcomeAnchor shiftRequirementId={shiftRequirementId} />
       <div className="flex items-center justify-between gap-2">
         <RoleFocusButton
+          readOnly={!editable}
           roleLabel={displayRoleLabel ?? roleLabel}
           shiftRequirementId={shiftRequirementId}
           isFocused={isFocused ?? false}
@@ -273,7 +278,8 @@ export function CycleBuilderCell({
         </span>
       </div>
 
-      {verdict === 'started' ? (
+      {/* A read-only board says why once, above it. */}
+      {verdict === 'started' && editable ? (
         <p className="mt-2 text-muted-foreground text-xs">
           {m.builder_shift_started({
             shift: shiftLabel,
@@ -371,6 +377,7 @@ export function CycleBuilderCell({
 
         {canAssign ? (
           <AssignmentPicker
+            title={roleLabel}
             open={addPickerOpen}
             onOpenChange={(open) => {
               setAddPickerOpen(open);

@@ -289,6 +289,13 @@ function groupName({ item, level }: GroupLabelProps): string {
   return [item.leaf.relative, item.leaf.date].filter(Boolean).join(' ');
 }
 
+/** Below lg, what the Event column can take at 768px with the sidebar open. */
+function narrowEventCap(levels: GroupLevel[]): string {
+  if (levels.includes('day'))
+    return levels.length > 2 ? 'max-w-40' : 'max-w-48';
+  return levels.length > 1 ? 'max-w-24' : 'max-w-28';
+}
+
 function UpcomingTable({
   rows,
   levels,
@@ -298,8 +305,8 @@ function UpcomingTable({
   const { setCollapsed, toggle, visible } = useGroupCollapse();
   const context: RowContext = { timeZone, showMinistry };
   const byDay = levels.includes('day');
-  // Below lg the leaves take no extra indent step, so the eye stays in view.
-  const nested = useMediaQuery(LG_MEDIA_QUERY);
+  // Below lg Role and tags go under the Event name and leaves lose an indent step.
+  const wide = useMediaQuery(LG_MEDIA_QUERY);
   const groupKeys = rows.flatMap((row) =>
     row.kind === 'group' ? [row.key] : [],
   );
@@ -338,12 +345,16 @@ function UpcomingTable({
             name: m.assignment_field_event(),
             isRowHeader: true,
           },
-          {
-            id: 'role',
-            name: showMinistry
-              ? m.my_schedule_column_role_ministry()
-              : m.my_schedule_column_role(),
-          },
+          ...(wide
+            ? [
+                {
+                  id: 'role',
+                  name: showMinistry
+                    ? m.my_schedule_column_role_ministry()
+                    : m.my_schedule_column_role(),
+                },
+              ]
+            : []),
           { id: 'actions', name: m.people_column_actions() },
         ]}
         items={visible({ rows })}
@@ -353,9 +364,9 @@ function UpcomingTable({
             : item.leaf.assignment.assignmentId
         }
         // Group rows span the row, so a long label never widens a column.
-        dependencies={[nested]}
+        dependencies={[wide]}
         {...groupedRowProps<DayRow>({
-          nestLeaves: nested,
+          nestLeaves: wide,
           groupClassName: (group) =>
             levels[group.depth] === 'month'
               ? 'font-semibold text-sm'
@@ -380,7 +391,9 @@ function UpcomingTable({
                 <span
                   className={cn(
                     'block',
-                    GROUP_INDENT[leafIndentStep({ depth: row.depth, nested })],
+                    GROUP_INDENT[
+                      leafIndentStep({ depth: row.depth, nested: wide })
+                    ],
                   )}
                 >
                   <DayName row={item} compact />
@@ -395,7 +408,7 @@ function UpcomingTable({
                     assignment.cancelled && STRUCK,
                     byDay &&
                       GROUP_INDENT[
-                        leafIndentStep({ depth: row.depth, nested })
+                        leafIndentStep({ depth: row.depth, nested: wide })
                       ],
                   )}
                 >
@@ -406,12 +419,36 @@ function UpcomingTable({
                 </span>
               );
             case 'event':
+              if (!wide)
+                return (
+                  <span
+                    // The day column and a third group level each leave less room.
+                    className={cn('flex flex-col', narrowEventCap(levels))}
+                  >
+                    <span
+                      className={cn('truncate', assignment.cancelled && STRUCK)}
+                      title={assignment.eventTitle}
+                    >
+                      {assignment.eventTitle}
+                    </span>
+                    {/* A tag with no room beside the Role wraps, so the Role is never squeezed out. */}
+                    <span className="flex flex-wrap items-center gap-x-2 text-muted-foreground text-sm">
+                      <span
+                        className="max-w-full truncate"
+                        title={assignmentRoleLine({ assignment, showMinistry })}
+                      >
+                        {assignmentRoleLine({ assignment, showMinistry })}
+                      </span>
+                      <AssignmentBadges assignment={assignment} />
+                    </span>
+                  </span>
+                );
               return (
                 <span className="flex items-center gap-2">
                   {/* Rows stay one line: long titles truncate, the full title is one tap away. */}
                   <span
                     className={cn(
-                      'block max-w-18 truncate lg:max-w-24 xl:max-w-56 2xl:max-w-52 min-[1800px]:max-w-96',
+                      'block max-w-24 truncate xl:max-w-56 2xl:max-w-52 min-[1800px]:max-w-96',
                       assignment.cancelled && STRUCK,
                     )}
                     title={assignment.eventTitle}

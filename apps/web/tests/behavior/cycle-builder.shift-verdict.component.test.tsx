@@ -9,6 +9,15 @@ import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-bui
 import { renderWithProviders } from '@/tests/setup/render';
 import { adminApi } from '@/utils/api-instances';
 
+// A leader who may change everything; the locked and past boards are their own tests.
+vi.mock('@/features/scheduling/hooks/use-board-access', () => ({
+  useBoardAccess: () => ({
+    changesSchedule: true,
+    changesAvailability: true,
+    resolvesSwaps: true,
+  }),
+}));
+
 interface ShiftCase {
   name: string;
   startTime?: string;
@@ -266,6 +275,11 @@ describe.each(cases)('Schedule builder: $name', (shiftCase, expected) => {
 
   it('allows this from the side rail', async () => {
     renderBuilder(boardData(shiftCase));
+    // A board where no Shift takes changes lists no Volunteers (ticket #1988).
+    if (shiftCase.cancelled || shiftCase.startTime === STARTED) {
+      expect(screen.queryByTestId('volunteer-pool')).not.toBeInTheDocument();
+      return;
+    }
     await userEvent.click(
       screen.getByTestId('cycle-requirement-focus-requirement-1'),
     );

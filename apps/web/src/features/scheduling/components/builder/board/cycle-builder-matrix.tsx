@@ -85,6 +85,7 @@ import { CycleBuilderDateStrip } from './cycle-builder-date-strip';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import type { BlockAvailability } from '@/features/scheduling/hooks/use-block-availability.types';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { toCycleDayKey } from '@/shared/utils/date';
 
@@ -111,6 +112,8 @@ interface Props {
   onDismissFailedWrite?: (failedWriteId: string) => void;
   /** Who answered available per block; absent before asking. */
   blockAvailability?: BlockAvailability;
+  /** A past Cycle or a locked Module: nothing on the board changes. */
+  readOnly?: boolean;
 }
 
 export function CycleBuilderMatrix(props: Props) {
@@ -341,13 +344,22 @@ export function CycleBuilderMatrix(props: Props) {
       pool({ data: props.data, shift: focusedShift, timeZone: churchTimezone }),
     [props.data, focusedShift, churchTimezone],
   );
-  const canManageAnyRequirement = props.data.events.some((event) =>
-    event.eventTimeBlocks.some(
-      (eventTimeBlock) =>
-        isStaffedEventTimeBlock(eventTimeBlock) &&
-        eventTimeBlock.shifts.some((shift) => shift.requirements.length > 0),
-    ),
-  );
+  // The rail is only for assigning: it goes when no Shift can take a change.
+  const canAssignAnywhere =
+    !props.readOnly &&
+    props.data.events.some((event) =>
+      event.eventTimeBlocks.some(
+        (eventTimeBlock) =>
+          isStaffedEventTimeBlock(eventTimeBlock) &&
+          eventTimeBlock.shifts.some(
+            (shift) =>
+              shift.requirements.length > 0 &&
+              allowsChanges({
+                verdict: shiftVerdict({ shift, currentInstant }),
+              }),
+          ),
+      ),
+    );
   const activeAssignments = useMemo(
     () =>
       props.data.assignments.filter((assignment) =>
@@ -458,34 +470,30 @@ export function CycleBuilderMatrix(props: Props) {
     });
     setFocused(null);
   };
-  const rail = (
-    <fieldset disabled={!canManageAnyRequirement} className="contents">
-      <VolunteerPoolSidebar
-        volunteers={volunteers}
-        assignments={activeAssignments}
-        roles={props.data.roles}
-        selectedVolunteerId={props.selectedVolunteerId}
-        onSelectVolunteer={
-          canManageAnyRequirement ? props.onSelectVolunteer : undefined
-        }
-        focusedVolunteerIds={focusedRanking?.ids}
-        focusLabel={railFocus?.label}
-        idealVolunteerId={focusedRanking?.idealVolunteerId}
-        assignableVolunteerFits={assignableFocusedVolunteerFits}
-        onAssignFocusedVolunteer={
-          railFocus && focusedRoleCanTakeAssignment
-            ? assignFocusedVolunteer
-            : undefined
-        }
-        onClearFocus={focused ? () => setFocused(null) : undefined}
-        coverHeading={
-          covering && coveringRequest ? (
-            <SwapRequestRailHeading request={coveringRequest} />
-          ) : undefined
-        }
-      />
-    </fieldset>
-  );
+  const rail = canAssignAnywhere ? (
+    <VolunteerPoolSidebar
+      volunteers={volunteers}
+      assignments={activeAssignments}
+      roles={props.data.roles}
+      selectedVolunteerId={props.selectedVolunteerId}
+      onSelectVolunteer={props.onSelectVolunteer}
+      focusedVolunteerIds={focusedRanking?.ids}
+      focusLabel={railFocus?.label}
+      idealVolunteerId={focusedRanking?.idealVolunteerId}
+      assignableVolunteerFits={assignableFocusedVolunteerFits}
+      onAssignFocusedVolunteer={
+        railFocus && focusedRoleCanTakeAssignment
+          ? assignFocusedVolunteer
+          : undefined
+      }
+      onClearFocus={focused ? () => setFocused(null) : undefined}
+      coverHeading={
+        covering && coveringRequest ? (
+          <SwapRequestRailHeading request={coveringRequest} />
+        ) : undefined
+      }
+    />
+  ) : null;
   return (
     <FormControlSizeProvider size={isMobile ? 'touch' : 'default'}>
       <div className="surface-panel space-y-4 p-4">
@@ -617,10 +625,16 @@ export function CycleBuilderMatrix(props: Props) {
               columns each keep their own band instead of the roles line and
               the recency block fighting for the same width. */}
           <BoardDragIdentityContext.Provider value={dragIdentity}>
-            <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1fr)_23.75rem]">
+            <div
+              className={cn(
+                'grid grid-cols-1 items-stretch gap-5',
+                rail && 'xl:grid-cols-[minmax(0,1fr)_23.75rem]',
+              )}
+            >
               <BoardPickerIndexContext.Provider value={shiftAssignmentIndex}>
                 <CycleBuilderBoardGrid
                   currentInstant={currentInstant}
+                  readOnly={props.readOnly}
                   blockAvailability={props.blockAvailability}
                   data={props.data}
                   timeZone={churchTimezone}
@@ -644,7 +658,9 @@ export function CycleBuilderMatrix(props: Props) {
                 />
               </BoardPickerIndexContext.Provider>
               {/* On a phone, while covering, the sheet holds the rail: no list far below. */}
-              {covering && sheetRail ? createPortal(rail, sheetRail) : rail}
+              {covering && sheetRail && rail
+                ? createPortal(rail, sheetRail)
+                : rail}
             </div>
           </BoardDragIdentityContext.Provider>
           {/* The drag ghost lives in a portal above the whole layout, so it

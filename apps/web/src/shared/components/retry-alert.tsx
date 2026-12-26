@@ -29,6 +29,7 @@ export function RetryAlert({
         type="button"
         size="sm"
         variant="outline"
+        className="max-md:min-h-11"
         disabled={disabled}
         onClick={onRetry}
       >

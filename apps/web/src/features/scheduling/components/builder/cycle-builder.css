@@ -128,6 +128,21 @@
     height: auto;
   }
 }
+/* A narrow list (a phone) can't hold the name beside the status and the action: they take a row
+   under it, so the name stays whole. */
+.builder-rail-list {
+  container-type: inline-size;
+}
+@container (width < 20rem) {
+  .builder-rail-card {
+    flex-wrap: wrap;
+  }
+  .builder-rail-card-side {
+    flex-basis: 100%;
+    flex-direction: row;
+    align-items: center;
+  }
+}
 .builder-rail-count {
   background-color: var(--color-primary);
 }

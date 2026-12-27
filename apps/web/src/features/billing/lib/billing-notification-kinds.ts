@@ -12,6 +12,7 @@ import { ReceiptText } from 'lucide-react';
 import type { BillingNoticeModulePrice } from '@/features/billing/lib/billing-notice-module-price.types';
 import type {
   BillingNotificationKind,
+  ChurchDayInput,
   DeletionWordsInput,
   GraceLinesInput,
   WhatGoesInput,
@@ -25,7 +26,6 @@ import type {
   NotificationNavigationTarget,
   NotificationWords,
 } from '@/shared/components/notification-catalog.types';
-import { formatInstantOf } from '@/shared/utils/church-time';
 
 /**
  * Faturamento: billing notices, which can't be muted. The Tipo filter offers it
@@ -40,8 +40,11 @@ export const billingNotificationCategory: NotificationCategoryDisplay = {
     access.can({ permission: 'billing:bills.view', record: { churchId } }),
 };
 
-/** The money events open Faturamento, where the Bill and its payment are. */
+/** The money notices open Faturamento, as their emails' button does. */
 const BILLING: NotificationNavigationTarget = { to: '/app/billing' };
+
+/** Only for a notice its reader can act on there: the Owner's. */
+const MODULES: NotificationNavigationTarget = { to: '/app/modules' };
 
 /** A paid Module's name as Módulos shows it; its prefix for one this build doesn't know. */
 function moduleName(module: string): string {
@@ -64,6 +67,12 @@ function modulePrices(modules: readonly BillingNoticeModulePrice[]): string {
     .join('; ');
 }
 
+/** An instant's day in the Church's time zone, as the email names it: no hour. */
+const churchDay = ({ instant, timeZone }: ChurchDayInput) =>
+  formatCalendarDay({
+    day: today({ instant: parseInstant({ value: instant }), timeZone }),
+  });
+
 /** `Abril 2027`: a Bill's month, from its 1st. */
 const monthOf = (month: string) =>
   formatMonthYear({
@@ -78,7 +87,7 @@ function graceLines({
   nothingToLock,
   hasPayer,
 }: GraceLinesInput): string[] {
-  const lines = firstNotice ? [m.notification_bill_overdue_already_paid()] : [];
+  const lines: string[] = [];
   if (nothingToLock) {
     lines.push(m.notification_grace_nothing_to_lock());
   } else if (lockOn) {
@@ -92,6 +101,8 @@ function graceLines({
     lines.push(m.notification_grace_lock_threat());
   }
   if (!hasPayer) lines.push(m.notification_bill_issued_no_profile());
+  // Last: what to do about the Bill comes before the excuse for ignoring this.
+  if (firstNotice) lines.push(m.notification_bill_overdue_already_paid());
   return lines;
 }
 
@@ -132,8 +143,8 @@ function whatGoes({ module }: WhatGoesInput): string[] {
 }
 
 /**
- * Billing's notice kinds. None opens a place: Finance can't open Módulos, and
- * the words say who can act.
+ * Billing's notice kinds. Those that name Módulos and reach Finance open
+ * nothing: Finance can't open it, and the words say who can act.
  */
 export const billingNotificationKinds: NotificationKinds<BillingNotificationKind> =
   {
@@ -159,8 +170,8 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     module_turned_off: {
       words: ({ data }) => {
-        const when = formatInstantOf({
-          value: data.appliedAt,
+        const when = churchDay({
+          instant: data.appliedAt,
           timeZone: data.churchTimezone,
         });
         const automatic = data.reason === 'automatic';
@@ -201,7 +212,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
         }),
         details: [],
       }),
-      destination: () => null,
+      destination: () => BILLING,
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     member_range_crossed: {
@@ -226,7 +237,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
         }),
         details: [],
       }),
-      destination: () => null,
+      destination: () => BILLING,
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     price_change: {
@@ -255,18 +266,16 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           details: [],
         };
       },
-      destination: () => null,
+      destination: () => BILLING,
     },
     // The Owner's alone; Módulos keeps its alert until the version is accepted.
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     terms_version: {
       words: ({ data }) => {
         const { version } = data;
-        const date = formatCalendarDay({
-          day: today({
-            instant: parseInstant({ value: data.effectiveFrom }),
-            timeZone: data.churchTimezone,
-          }),
+        const date = churchDay({
+          instant: data.effectiveFrom,
+          timeZone: data.churchTimezone,
         });
         return data.moment === 'announced'
           ? {
@@ -280,7 +289,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
               details: [],
             };
       },
-      destination: () => null,
+      destination: () => MODULES,
     },
     // Owner and Finance, 30 and 7 days before an off Module's data goes (#1555).
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
@@ -473,8 +482,8 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     billing_lock_applied: {
       words: ({ data }) => {
-        const when = formatInstantOf({
-          value: data.lockedAt,
+        const when = churchDay({
+          instant: data.lockedAt,
           timeZone: data.churchTimezone,
         });
         // A manager's copy says nothing of money or of what is unpaid.

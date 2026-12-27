@@ -232,7 +232,7 @@ describe('retained scheduling Notifications', () => {
     );
     expect(rendered.summary).toBe(
       m.notification_schedule_published_body(
-        { cycleName: 'Dezembro 2026', ministryName: 'Louvor' },
+        { cycleName: 'Dezembro 2026' },
         options,
       ),
     );
@@ -291,7 +291,7 @@ describe('retained scheduling Notifications', () => {
     const service = `${sat} · 09:00–10:00 · Culto · Voz · Coro`;
     expect(rendered.summary).toBe(
       m.notification_schedule_updated_body(
-        { cycleName: 'Dezembro 2026', ministryName: 'Louvor' },
+        { cycleName: 'Dezembro 2026' },
         options,
       ),
     );
@@ -553,7 +553,10 @@ describe('Event cancelled Notifications (N9 and N10 cancel)', () => {
 
     // 02:30Z on the 25th is 23:30 on the 24th in São Paulo.
     expect(title).toBe('Cancelado: Vigília de Natal · qui 24 dez');
-    expect(summary).toBe('Por isso você não serve mais em:');
+    // The row and the bell show the summary alone: it names what was lost.
+    expect(summary).toBe(
+      'Por isso você não serve mais em: qui 24 dez · 23:30–01:00 · Vigília de Natal · Violão · Palco; sáb 26 dez · 09:00–10:00 · Culto · Voz · Coro',
+    );
     expect(details).toEqual([
       {
         change: 'removed',
@@ -854,9 +857,10 @@ describe('Notices about a hidden Event', () => {
   it('lists the Volunteer own Ministry and Role on each N9 line', () => {
     overwriteGetLocale(() => 'en');
 
-    expect(renderNotification(n9({})).details).toEqual([
-      { change: 'removed', text: 'Thu 24 Dec · 23:30–01:00 · Som · Violão' },
-    ]);
+    // One line finishes the body's sentence, so no details repeat it.
+    const { summary, details } = renderNotification(n9({}));
+    expect(summary).toContain(': Thu 24 Dec · 23:30–01:00 · Som · Violão');
+    expect(details).toEqual([]);
   });
 
   it('calls the Event by its weekday in an older add notice', () => {
@@ -1291,5 +1295,18 @@ describe('verb tags and a kind this build does not know', () => {
       details: [],
       unknownKind: true,
     });
+  });
+});
+
+describe('Billing Notifications that open a page', () => {
+  it.each([
+    ['member_range_approaching', '/app/billing'],
+    ['member_range_crossed', '/app/billing'],
+    ['price_change', '/app/billing'],
+    ['terms_version', '/app/modules'],
+  ])('opens %s where its email button does', (kind, to) => {
+    const item = { ...base, kind, data: {} } as GetNotifications200ItemsItem;
+
+    expect(resolveNotificationDestination(item).target).toEqual({ to });
   });
 });

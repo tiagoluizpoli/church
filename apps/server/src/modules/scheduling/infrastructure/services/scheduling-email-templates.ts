@@ -116,7 +116,7 @@ function memberNotificationContent({
       heading: title,
       facts: [
         m.notification_schedule_updated_body(
-          { cycleName: payload.cycleName, ministryName },
+          { cycleName: payload.cycleName },
           options,
         ),
       ],
@@ -133,7 +133,7 @@ function memberNotificationContent({
       options,
     );
     const body = m.notification_schedule_published_body(
-      { cycleName: payload.cycleName, ministryName },
+      { cycleName: payload.cycleName },
       options,
     );
     return {

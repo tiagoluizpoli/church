@@ -294,7 +294,8 @@ it('offers full names by default, and first and last name for the preview, data 
   expect(
     exportSetting({ dialog, setting: m.export_names_label() }),
   ).toHaveTextContent(m.export_names_full());
-  expect(within(dialog).getByText(m.export_names_hint())).toBeVisible();
+  // The hint describes the short option, so it shows only while that is chosen.
+  expect(within(dialog).queryByText(m.export_names_hint())).toBeNull();
   expect(
     await exportOptions({ dialog, setting: m.export_names_label() }),
   ).toEqual([m.export_names_full(), m.export_names_short()]);
@@ -311,6 +312,7 @@ it('offers full names by default, and first and last name for the preview, data 
     setting: m.export_names_label(),
     option: m.export_names_short(),
   });
+  expect(within(dialog).getByText(m.export_names_hint())).toBeVisible();
   await clickDownload(dialog);
 
   await waitFor(() =>

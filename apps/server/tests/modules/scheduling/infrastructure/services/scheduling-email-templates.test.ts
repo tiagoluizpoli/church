@@ -272,7 +272,7 @@ describe('prepareEmail — retained scheduling Notifications (N3–N5)', () => {
     );
     expect(email.request.text).toContain(
       m.notification_schedule_published_body(
-        { cycleName: 'Dezembro 2026', ministryName: 'Louvor' },
+        { cycleName: 'Dezembro 2026' },
         options,
       ),
     );

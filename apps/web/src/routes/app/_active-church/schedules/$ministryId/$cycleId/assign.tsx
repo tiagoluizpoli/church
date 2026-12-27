@@ -19,6 +19,7 @@ import { ScheduleScreenSwitch } from '@/features/scheduling/components/schedule-
 import { useCycleBuilder } from '@/features/scheduling/hooks/use-cycle-builder';
 import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { FallbackPanel } from '@/shared/components/full-screen-fallback';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { NotFoundScreen } from '@/shared/components/route-fallbacks';
 import { adminApi } from '@/utils/api-instances';
 
@@ -137,7 +138,15 @@ function EventBuilderRoute() {
       );
     }
     if (status === 404) throw notFound();
-    throw query.error;
+    // Said in place with a retry, as Horários does, not the crash screen.
+    return (
+      <RetryAlert
+        message={m.prepare_schedule_error()}
+        testId="builder-retryable-error-state"
+        disabled={query.isFetching}
+        onRetry={() => void query.refetch()}
+      />
+    );
   }
 
   if (query.isLoading || !query.data || !data) {

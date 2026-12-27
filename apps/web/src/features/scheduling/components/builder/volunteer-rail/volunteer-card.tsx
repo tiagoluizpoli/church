@@ -286,7 +286,7 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
         // No root font-size: every line here sets its own, and a `text-xs`
         // here would also clamp the inherited line-height, tightening the
         // three text rows below what the approved layout uses.
-        'flex items-stretch gap-3 rounded-lg border bg-card p-3',
+        'builder-rail-card flex items-stretch gap-3 rounded-lg border bg-card p-3',
         isSelected && 'border-primary bg-primary/5 ring-1 ring-primary',
         (isDragging || volunteer.conflictReason) && 'opacity-50',
         isOverlay && 'shadow-lg',
@@ -413,7 +413,7 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
 
       {/* Status top, action bottom — the column spans the card height, so the
           button lands on the last content line instead of adding a row. */}
-      <div className="flex shrink-0 flex-col items-end justify-between gap-2">
+      <div className="builder-rail-card-side flex shrink-0 flex-col items-end justify-between gap-2">
         {/* Flush to the card's top padding, matching its side padding — the
             11px status and 14px name carry near-identical half-leading, so
             flush already reads as aligned. No nudge. */}

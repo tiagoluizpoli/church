@@ -80,9 +80,18 @@
   box-shadow: none;
   padding: 0;
 }
+/* A flex column, so the capped list scrolls: a viewport 100% of an `auto` height overflows the cap. */
 .swap-request-sheet-rail .builder-rail-list {
+  display: flex;
+  flex-direction: column;
   height: auto;
   max-height: 20rem;
+}
+.swap-request-sheet-rail
+  .builder-rail-list
+  > [data-slot="scroll-area-viewport"] {
+  height: auto;
+  min-height: 0;
 }
 .swap-request-sheet-rail .builder-rail-grip-touch {
   display: none;

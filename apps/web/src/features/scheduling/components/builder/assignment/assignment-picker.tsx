@@ -27,7 +27,10 @@ import type {
   RankedPickerRows,
   SuggestionGroups,
 } from './assignment-picker.types';
-import { BoardPickerIndexContext } from './assignment-picker-index';
+import {
+  BoardPickerIndexContext,
+  PickerSlotContext,
+} from './assignment-picker-index';
 import { SuggestionList } from './suggestion-list';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Badge } from '@/components/ui/badge';
@@ -98,6 +101,7 @@ export function AssignmentPicker({
 
   const isDesktop = useMediaQuery(MD_MEDIA_QUERY);
 
+  const slot = useContext(PickerSlotContext);
   // Not on a phone: the keyboard would open over the drawer.
   useLayoutEffect(() => {
     if (!open || !isDesktop) return;
@@ -150,6 +154,7 @@ export function AssignmentPicker({
           open={open}
           onOpenChange={actions.onOpenChange}
           title={title ?? m.builder_ui_search_volunteers()}
+          description={slot}
           data-testid="assignment-picker"
         >
           {body}

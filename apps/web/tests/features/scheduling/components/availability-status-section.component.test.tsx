@@ -391,6 +391,29 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
     expect(screen.queryByText('Ana')).not.toBeInTheDocument();
   });
 
+  it.each([
+    1, 2,
+  ])('words the %i Shifts a partial Volunteer is off', async (off) => {
+    overwriteGetLocale(() => locale);
+    api.getCycleAvailabilityStatus.mockResolvedValue({
+      ...ANSWERS,
+      statuses: [{ ...ANSWERS.statuses[0], unavailableShiftCount: off }],
+    });
+    renderWithProviders(
+      <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: m.answers_view_roster() }),
+    );
+    expect(
+      await screen.findByText(
+        off === 1
+          ? m.answers_partial_short_one({ count: off })
+          : m.answers_partial_short({ count: off }),
+      ),
+    ).toBeVisible();
+  });
+
   it('lists someone off every Shift as unavailable and someone off some as partial (#1614)', async () => {
     overwriteGetLocale(() => locale);
     api.getCycleAvailabilityStatus.mockResolvedValue({

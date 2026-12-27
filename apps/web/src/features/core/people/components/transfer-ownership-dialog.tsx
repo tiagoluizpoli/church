@@ -41,7 +41,7 @@ function TransferChanges({ who, changes }: TransferChangesProps) {
   );
 }
 
-/** Passar a posse: what changes for each of the two, and when; the wait and the email are the safety net. */
+/** Tornar Responsável: what changes for each of the two, and when; the wait and the email are the safety net. */
 export function TransferOwnershipDialog({
   person,
   access,

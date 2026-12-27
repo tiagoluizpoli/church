@@ -171,7 +171,7 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
               initialName=""
               autoFocus
               onSave={add}
-              renderActions={(pending) => (
+              renderActions={({ pending }) => (
                 <DialogFooter>
                   <Button
                     type="button"
@@ -201,7 +201,7 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
               initialName={dialog.sector.name}
               autoFocus
               onSave={rename(dialog.sector)}
-              renderActions={(pending) => (
+              renderActions={({ pending }) => (
                 <DialogFooter className="sm:justify-between">
                   <Button
                     type="button"

@@ -78,7 +78,11 @@ export function ChurchModulesPage({
               {m.church_modules_list_title()}
             </h2>
             {data?.terms && !data.terms.isAccepted ? (
-              <TermsAlert terms={data.terms} ownerNeededId={ownerNeededId} />
+              <TermsAlert
+                terms={data.terms}
+                hasModuleOn={data.modules.some(({ isOn }) => isOn)}
+                ownerNeededId={ownerNeededId}
+              />
             ) : null}
             {data?.terms?.announced ? (
               <AnnouncedTermsLine announced={data.terms.announced} />
@@ -89,6 +93,7 @@ export function ChurchModulesPage({
                 openCycles={data.openCycles}
                 terms={data.terms}
                 turnOnBlocked={data.turnOnBlocked}
+                seesBills={billPanel !== null}
                 ownerNeededId={ownerNeededId}
                 onChanges={onChanges}
                 proRated={proRated}

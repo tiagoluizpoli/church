@@ -5,6 +5,7 @@ export type ChurchTerms = GetChurchModules200['terms'];
 
 export interface TermsAlertProps {
   terms: NonNullable<ChurchTerms>;
+  hasModuleOn: boolean;
   ownerNeededId: string;
 }
 

@@ -20,6 +20,7 @@ import {
   offDataText,
   pricePerMonth,
   trialMeaning,
+  trialRunning,
 } from '@/features/core/church-settings/components/module-state-meaning';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -40,6 +41,7 @@ function TurnOffMeaning({
   texts,
   dataRetention,
   openCycles,
+  owesBill,
 }: TurnOffMeaningProps) {
   return (
     <ul className="list-disc space-y-1 ps-5">
@@ -67,6 +69,7 @@ function TurnOffMeaning({
           </ul>
         </li>
       ) : null}
+      {owesBill ? <li>{m.church_modules_turn_off_still_owed()}</li> : null}
     </ul>
   );
 }
@@ -81,6 +84,7 @@ export function ModuleRow({
   onFlip,
   onNotice,
   turnOnBlocked,
+  seesBills,
   onModulesChanged,
 }: ModuleRowProps) {
   const { module, isOn, turningOff, listPriceReais, dataRetention } = item;
@@ -96,10 +100,23 @@ export function ModuleRow({
   const { churchTimezone } = useTimezone();
   // Under a Courtesy the off row says so before the flip, and never "teste".
   const courtesyText = isOn || cannotTurnOn ? null : courtesyMeaning(item);
-  const trialText =
-    unsaved && !courtesyText
-      ? trialMeaning({ item, timeZone: churchTimezone, proRatedCentavos })
+  // A first turn-on starts the Trial, so it is offered before the flip too.
+  const offersTrial = !isOn && !cannotTurnOn && item.trial === null;
+  const flipText =
+    (unsaved || offersTrial) && !courtesyText
+      ? trialMeaning({
+          item,
+          timeZone: churchTimezone,
+          proRatedCentavos,
+          owes: turnOnBlocked,
+        })
       : null;
+  // Said once: the next Bill beside the list tells it to who may see bills.
+  const runningText =
+    unsaved || turningOff || seesBills
+      ? null
+      : trialRunning({ item, timeZone: churchTimezone });
+  const trialText = flipText ?? runningText;
   const appliesNotBefore =
     turningOff && parseInstant({ value: turningOff.appliesNotBefore });
   // The day it turns off, while it waits for the month's end; past it only a
@@ -215,6 +232,7 @@ export function ModuleRow({
               texts={texts}
               dataRetention={dataRetention}
               openCycles={openCycles}
+              owesBill={seesBills && turnOnBlocked}
             />
           ) : null}
           {unsaved && !isOn ? (
@@ -225,14 +243,18 @@ export function ModuleRow({
                   ? texts.turnOnDeleted({
                       day: formatCalendarDateOnly({ value: deletedOn }),
                     })
-                  : texts.turnOnKept()}
+                  : dataRetention
+                    ? texts.turnOnKept()
+                    : texts.turnOnFirst()}
               </li>
             </ul>
           ) : null}
           {turningOff ? (
             <p>
               {turnsOffOn
-                ? m.church_modules_month_end_waiting({ date: turnsOffOn })
+                ? (item.locked
+                    ? m.church_modules_month_end_waiting_locked
+                    : m.church_modules_month_end_waiting)({ date: turnsOffOn })
                 : (isAutomaticOff ? texts.automaticWaiting : texts.waiting)({
                     time: formatInstantOf({
                       value: turningOff.latestAt,

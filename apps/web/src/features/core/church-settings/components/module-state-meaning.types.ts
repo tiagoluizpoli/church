@@ -11,6 +11,12 @@ export interface TrialMeaningInput {
   item: ChurchModule;
   timeZone: string;
   proRatedCentavos: number | undefined;
+  /** A Bill is overdue, so the month isn't one already paid for. */
+  owes: boolean;
+}
+
+export interface TrialStateInput extends Pick<TrialMeaningInput, 'timeZone'> {
+  item: Pick<ChurchModule, 'isOn' | 'trial' | 'free' | 'listPriceReais'>;
 }
 
 export interface OffDataTextInput {

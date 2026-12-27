@@ -716,6 +716,22 @@ describe('Ministry Settings', () => {
     );
   });
 
+  it('rests Salvar while the name is the saved one, and sends nothing', async () => {
+    asAdmin();
+    const user = userEvent.setup();
+    renderWorkspace('/settings');
+
+    const input = await screen.findByLabelText(m.ministries_name_label());
+    const save = nameSaveButton(input);
+    expect(save).toBeEnabled();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.click(save);
+    expect(renameMinistry).not.toHaveBeenCalled();
+
+    await user.type(input, ' team');
+    expect(save).not.toHaveAttribute('aria-disabled');
+  });
+
   it('shows a name conflict inline and keeps the typed name', async () => {
     asAdmin();
     renameMinistry.mockRejectedValue(

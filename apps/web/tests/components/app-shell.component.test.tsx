@@ -206,18 +206,21 @@ const CHURCH = m.nav_group_church();
 const MODULE = m.nav_group_volunteer_scheduling();
 const MANAGEMENT = m.nav_group_management();
 const SERVING = [m.nav_my_schedule(), m.nav_availability()];
+// Igreja's top items, which a leader opens too.
 const CHURCH_LEADER = [m.nav_ministries(), m.nav_people()];
-const CHURCH_ADMIN = [m.nav_church_identity(), ...CHURCH_LEADER];
-// The Owner and Admins only, and last in Igreja.
+// Under Igreja's Gerenciar: the Owner and Admins only.
+const CHURCH_MANAGE = [
+  m.nav_church_identity(),
+  m.nav_event_templates(),
+  m.nav_cycles(),
+];
 const MODULES = m.nav_modules();
 // The Owner and Finance only, just before Módulos.
 const BILLING = m.nav_billing();
-const ADMIN_MANAGE = [
-  m.nav_event_templates(),
-  m.nav_cycles(),
-  m.nav_schedules(),
-];
-const HEADINGS = [CHURCH, MODULE, MANAGEMENT];
+// Everything an Admin sees in Igreja, top items first.
+const CHURCH_ADMIN = [...CHURCH_LEADER, ...CHURCH_MANAGE, MODULES];
+// An Admin who serves: both sides in Igreja and in the Module.
+const HEADINGS = [CHURCH, MANAGEMENT, MODULE, MANAGEMENT];
 
 // h-12 = 12 * 4px = 48px and h-11 = 44px against this repo's unmodified
 // default Tailwind spacing scale, at or above the 44px touch-target minimum.
@@ -290,26 +293,28 @@ const PERSONAS: {
       ...under([MODULE], SERVING),
       ...under([MODULE, MANAGEMENT], [m.nav_schedules()]),
     ],
-    headings: HEADINGS,
+    headings: [CHURCH, MODULE, MANAGEMENT],
   },
   {
     name: 'admin only',
     persona: { isChurchAdmin: true },
     outline: [
       HOME,
-      ...under([CHURCH], [...CHURCH_ADMIN, MODULES]),
-      ...under([MODULE], ADMIN_MANAGE),
+      ...under([CHURCH], CHURCH_LEADER),
+      ...under([CHURCH, MANAGEMENT], [...CHURCH_MANAGE, MODULES]),
+      ...under([MODULE], [m.nav_schedules()]),
     ],
-    headings: [CHURCH, MODULE],
+    headings: [CHURCH, MANAGEMENT, MODULE],
   },
   {
     name: 'admin who serves',
     persona: { isChurchAdmin: true, hasVolunteerMembership: true },
     outline: [
       HOME,
-      ...under([CHURCH], [...CHURCH_ADMIN, MODULES]),
+      ...under([CHURCH], CHURCH_LEADER),
+      ...under([CHURCH, MANAGEMENT], [...CHURCH_MANAGE, MODULES]),
       ...under([MODULE], SERVING),
-      ...under([MODULE, MANAGEMENT], ADMIN_MANAGE),
+      ...under([MODULE, MANAGEMENT], [m.nav_schedules()]),
     ],
     headings: HEADINGS,
   },
@@ -318,10 +323,11 @@ const PERSONAS: {
     persona: { isChurchAdmin: true, seesBills: true },
     outline: [
       HOME,
-      ...under([CHURCH], [...CHURCH_ADMIN, BILLING, MODULES]),
-      ...under([MODULE], ADMIN_MANAGE),
+      ...under([CHURCH], CHURCH_LEADER),
+      ...under([CHURCH, MANAGEMENT], [...CHURCH_MANAGE, BILLING, MODULES]),
+      ...under([MODULE], [m.nav_schedules()]),
     ],
-    headings: [CHURCH, MODULE],
+    headings: [CHURCH, MANAGEMENT, MODULE],
   },
   {
     name: 'Finance only',
@@ -331,7 +337,7 @@ const PERSONAS: {
   },
 ];
 
-// While Volunteer Scheduling is off its group goes, and the Church's Events stay reachable under Igreja.
+// While Volunteer Scheduling is off its group goes, and no Core item moves.
 const SCHEDULING_OFF_PERSONAS: {
   name: string;
   persona: PersonaInput;
@@ -356,11 +362,15 @@ const SCHEDULING_OFF_PERSONAS: {
     persona: { isChurchAdmin: true, hasVolunteerMembership: true },
     outline: [
       HOME,
-      ...under(
-        [CHURCH],
-        [...CHURCH_ADMIN, m.nav_event_templates(), m.nav_cycles(), MODULES],
-      ),
+      ...under([CHURCH], CHURCH_LEADER),
+      ...under([CHURCH, MANAGEMENT], [...CHURCH_MANAGE, MODULES]),
     ],
+    headings: [CHURCH, MANAGEMENT],
+  },
+  {
+    name: 'Finance only',
+    persona: { seesBills: true },
+    outline: [HOME, ...under([CHURCH], [BILLING])],
     headings: [CHURCH],
   },
 ];
@@ -400,9 +410,10 @@ describe('AppShell Module nav per persona (#1431)', () => {
     expect(navOutline(sidebar)).toEqual(outline);
     expect(navHeadings(sidebar)).toEqual(headings);
     for (const heading of headings) {
+      // Igreja and a Module each have a Gerenciar of their own.
       expect(
-        within(sidebar).getByRole('list', { name: heading }),
-      ).toBeInTheDocument();
+        within(sidebar).getAllByRole('list', { name: heading }),
+      ).not.toEqual([]);
     }
     for (const retired of ['Servindo', 'Liderança', 'Escalação']) {
       expect(within(sidebar).queryByText(retired)).not.toBeInTheDocument();
@@ -741,7 +752,7 @@ describe('AppShell Module nav per persona (#1431)', () => {
 
   it('folds the groups that arrive after the menu was opened, and keeps what was tapped (#1898)', async () => {
     const user = userEvent.setup();
-    mockPathname = '/app/cycles';
+    mockPathname = '/app/schedules';
     asPersona({ isResolving: true });
     const view = renderShell();
     const trigger = screen.getByTestId('mobile-drawer-trigger');
@@ -753,7 +764,7 @@ describe('AppShell Module nav per persona (#1431)', () => {
         .map((button) => button.getAttribute('aria-expanded'));
     expect(headings()).toEqual([]);
 
-    // Church folded; Scheduling and its Manage hold the current page.
+    // Church folded; Scheduling holds the current page.
     asPersona({ isChurchAdmin: true, hasVolunteerMembership: false });
     view.rerender(shellTree());
     expect(headings()).toEqual(['false', 'true']);
@@ -764,13 +775,13 @@ describe('AppShell Module nav per persona (#1431)', () => {
     // Serving loads later and brings a Manage sub-group under the folded Module.
     asPersona({ isChurchAdmin: true, hasVolunteerMembership: true });
     view.rerender(shellTree());
-    expect(headings()).toEqual(['true', 'false']);
+    expect(headings()).toEqual(['true', 'false', 'false']);
     await user.click(
       within(drawer).getByRole('button', {
         name: new RegExp(m.nav_group_volunteer_scheduling()),
       }),
     );
-    expect(headings()).toEqual(['true', 'true', 'true']);
+    expect(headings()).toEqual(['true', 'false', 'true', 'true']);
 
     // The next opening starts from the rule again.
     await user.click(screen.getByRole('button', { name: m.shell_close() }));
@@ -1051,6 +1062,12 @@ describe('AppShell group folding (#1432)', () => {
   };
   const foldButton = (nav: HTMLElement, name: string) =>
     within(nav).getByRole('button', { name });
+  // Igreja and a Module each have a Gerenciar: found inside its group's list.
+  const manageButton = (
+    nav: HTMLElement,
+    group: string,
+    name: string = MANAGEMENT,
+  ) => foldButton(within(nav).getByRole('list', { name: group }), name);
   const linkNames = (nav: HTMLElement) =>
     within(nav)
       .queryAllByRole('link')
@@ -1078,30 +1095,39 @@ describe('AppShell group folding (#1432)', () => {
 
     const sidebar = screen.getByTestId('sidebar');
     for (const heading of HEADINGS) {
-      expect(foldButton(sidebar, heading)).toHaveAttribute(
-        'aria-expanded',
-        'true',
-      );
+      for (const button of within(sidebar).getAllByRole('button', {
+        name: heading,
+      })) {
+        expect(button).toHaveAttribute('aria-expanded', 'true');
+      }
     }
   });
 
   it.each([
     { heading: CHURCH, items: CHURCH_ADMIN },
-    { heading: MODULE, items: [...SERVING, ...ADMIN_MANAGE] },
-    { heading: MANAGEMENT, items: ADMIN_MANAGE },
+    { heading: MODULE, items: [...SERVING, m.nav_schedules()] },
+    {
+      heading: MANAGEMENT,
+      group: CHURCH,
+      items: [...CHURCH_MANAGE, MODULES],
+    },
   ])('folds and unfolds $heading with its own chevron button', async ({
     heading,
+    group,
     items,
   }) => {
     asPersona(ADMIN_WHO_SERVES);
     renderShell();
     const user = userEvent.setup();
     const sidebar = screen.getByTestId('sidebar');
-    const button = foldButton(sidebar, heading);
+    const scope = group
+      ? within(sidebar).getByRole('list', { name: group })
+      : sidebar;
+    const button = foldButton(scope, heading);
     const list = document.getElementById(
       button.getAttribute('aria-controls') ?? '',
     );
-    expect(list).toBe(within(sidebar).getByRole('list', { name: heading }));
+    expect(list).toBe(within(scope).getByRole('list', { name: heading }));
     expect(button.querySelector('svg.lucide-chevron-down')).not.toBeNull();
 
     await user.click(button);
@@ -1127,7 +1153,7 @@ describe('AppShell group folding (#1432)', () => {
     const user = userEvent.setup();
     let sidebar = screen.getByTestId('sidebar');
     await user.click(foldButton(sidebar, CHURCH));
-    await user.click(foldButton(sidebar, MANAGEMENT));
+    await user.click(manageButton(sidebar, MODULE));
 
     unmount();
     renderShell();
@@ -1141,7 +1167,7 @@ describe('AppShell group folding (#1432)', () => {
       'aria-expanded',
       'true',
     );
-    expect(foldButton(sidebar, MANAGEMENT)).toHaveAttribute(
+    expect(manageButton(sidebar, MODULE)).toHaveAttribute(
       'aria-expanded',
       'false',
     );
@@ -1176,10 +1202,10 @@ describe('AppShell group folding (#1432)', () => {
 
     expect(linkNames(sidebar)).toEqual([
       HOME,
-      ...CHURCH_ADMIN,
-      MODULES,
+      ...CHURCH_LEADER,
+      ...[...CHURCH_MANAGE, MODULES].map((item) => `${MANAGEMENT}: ${item}`),
       ...SERVING,
-      ...ADMIN_MANAGE.map((item) => `${MANAGEMENT}: ${item}`),
+      `${MANAGEMENT}: ${m.nav_schedules()}`,
     ]);
   });
 
@@ -1191,14 +1217,20 @@ describe('AppShell group folding (#1432)', () => {
     const sidebar = screen.getByTestId('sidebar');
     expect(within(sidebar).queryByText(HINT)).not.toBeInTheDocument();
 
-    await user.click(foldButton(sidebar, MANAGEMENT));
+    await user.click(manageButton(sidebar, CHURCH));
+
+    expect(
+      manageButton(sidebar, CHURCH, `${MANAGEMENT} ${HINT}`),
+    ).toHaveAttribute('aria-expanded', 'false');
+    expect(within(sidebar).getAllByText(HINT)).toHaveLength(1);
+
+    await user.click(manageButton(sidebar, CHURCH, `${MANAGEMENT} ${HINT}`));
+
+    expect(within(sidebar).queryByText(HINT)).not.toBeInTheDocument();
+
     await user.click(foldButton(sidebar, CHURCH));
 
-    expect(foldButton(sidebar, `${MANAGEMENT} ${HINT}`)).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(foldButton(sidebar, CHURCH)).toHaveAttribute(
+    expect(foldButton(sidebar, `${CHURCH} ${HINT}`)).toHaveAttribute(
       'aria-expanded',
       'false',
     );
@@ -1207,10 +1239,6 @@ describe('AppShell group folding (#1432)', () => {
       'true',
     );
     expect(within(sidebar).getAllByText(HINT)).toHaveLength(1);
-
-    await user.click(foldButton(sidebar, `${MANAGEMENT} ${HINT}`));
-
-    expect(within(sidebar).queryByText(HINT)).not.toBeInTheDocument();
   });
 
   it('opens the drawer on the current page path only, ignoring the desktop memory', async () => {
@@ -1219,36 +1247,42 @@ describe('AppShell group folding (#1432)', () => {
     renderShell();
     const user = userEvent.setup();
     const sidebar = screen.getByTestId('sidebar');
-    // Remembered on desktop: the Module folded, Igreja open.
-    await user.click(foldButton(sidebar, MODULE));
+    // Remembered on desktop: Igreja folded, the Module open.
+    await user.click(foldButton(sidebar, CHURCH));
 
     await user.click(screen.getByTestId('mobile-drawer-trigger'));
     const drawer = await findDrawerNav();
 
-    expect(foldButton(drawer, CHURCH)).toHaveAttribute(
-      'aria-expanded',
-      'false',
-    );
-    expect(foldButton(drawer, MODULE)).toHaveAttribute('aria-expanded', 'true');
-    expect(foldButton(drawer, MANAGEMENT)).toHaveAttribute(
+    expect(foldButton(drawer, CHURCH)).toHaveAttribute('aria-expanded', 'true');
+    expect(manageButton(drawer, CHURCH)).toHaveAttribute(
       'aria-expanded',
       'true',
     );
-    expect(navOutline(drawer)).toEqual([
+    expect(foldButton(drawer, MODULE)).toHaveAttribute(
+      'aria-expanded',
+      'false',
+    );
+    const igreja = [
       HOME,
-      ...under([MODULE], SERVING),
-      ...under([MODULE, MANAGEMENT], ADMIN_MANAGE),
-    ]);
+      ...under([CHURCH], CHURCH_LEADER),
+      ...under([CHURCH, MANAGEMENT], [...CHURCH_MANAGE, MODULES]),
+    ];
+    expect(navOutline(drawer)).toEqual(igreja);
 
     // Any other group opens with one tap.
-    await user.click(foldButton(drawer, CHURCH));
+    await user.click(foldButton(drawer, MODULE));
+    expect(navOutline(drawer)).toEqual([
+      ...igreja,
+      ...under([MODULE], SERVING),
+    ]);
+    await user.click(manageButton(drawer, MODULE));
     expect(navOutline(drawer)).toEqual(PERSONAS[5].outline);
 
     // Each opening starts again from the current path. The closing drawer
     // still blocks pointer events in jsdom, where its animation never ends.
     await user.click(within(drawer).getByRole('link', { name: HOME }));
     fireEvent.click(screen.getByTestId('mobile-drawer-trigger'));
-    expect(foldButton(await findDrawerNav(), CHURCH)).toHaveAttribute(
+    expect(foldButton(await findDrawerNav(), MODULE)).toHaveAttribute(
       'aria-expanded',
       'false',
     );

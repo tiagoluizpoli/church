@@ -156,6 +156,9 @@ test('a draft assignment persists through publish and can be reassigned', async 
     .first()
     .click();
   await expect(firstRequirement.getByTestId('assignment-chip')).toHaveCount(1);
+  // A phone drawer stays in the page while it slides shut: wait, or the next
+  // cell's picker makes two.
+  await expect(page.getByTestId('assignment-picker')).toHaveCount(0);
 
   await page
     .getByRole('button', { name: dayFilterName({ day: teamService.day }) })

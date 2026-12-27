@@ -703,6 +703,7 @@ export function buildManagers({
     overrides.scheduleReadModel ??
     new DbScheduleReadModel({
       churchRepository,
+      eventRepository: planningEventRepository,
       ministryRepository,
       participationRepository: ministryParticipationRepository,
       unitOfWork,

@@ -105,6 +105,7 @@ function schedule(
     lateMarkCount: 0,
     openSwapRequestCount: 0,
     gapCount: 0,
+    canAssemble: true,
     affectedVolunteerCount: 0,
     ...rest,
   };

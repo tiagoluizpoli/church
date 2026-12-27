@@ -2,10 +2,10 @@ import type { IScheduleReadModel } from '../../domain/contracts/application/sche
 import type { SchedulingPermissionQuestion } from '../../domain/permissions/scheduling-access';
 import {
   participationMapper,
+  scheduleDetailResponseSchema,
   scheduleInsightsResponseSchema,
   scheduleListQuerystringSchema,
   scheduleListResponseSchema,
-  scheduleResponseSchema,
   scheduleRouteParamsSchema,
 } from '../dtos/participation.dto';
 import type { PrepareScheduleControllerDependencies } from './prepare-schedule-controller.types';
@@ -150,7 +150,7 @@ export class PrepareScheduleController implements FastifyController {
             "Read one Ministry's Schedule of one Open or Past Cycle, shaped as a `listSchedules` row. 404 when the Ministry is archived or outside the caller's led Ministries (a ChurchAdmin reaches every active one), the Cycle is a Draft, or either is unknown.",
           params: scheduleRouteParamsSchema,
           response: {
-            200: scheduleResponseSchema,
+            200: scheduleDetailResponseSchema,
             ...authErrorResponses,
             404: errorResponseSchema,
           },
@@ -170,7 +170,9 @@ export class PrepareScheduleController implements FastifyController {
           ministryId,
           cycleId,
         });
-        return reply.send(participationMapper.scheduleToResponse(schedule));
+        return reply.send(
+          participationMapper.scheduleDetailToResponse(schedule),
+        );
       },
     );
   }

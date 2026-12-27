@@ -9451,6 +9451,7 @@ export type ListSchedules200SchedulesItem = {
   openSwapRequestCount: number;
   gapCount: number;
   asking?: ListSchedules200SchedulesItemAsking;
+  canAssemble: boolean;
 };
 
 export type ListSchedules200Counts = {
@@ -9677,6 +9678,12 @@ export type GetSchedule200 = {
   openSwapRequestCount: number;
   gapCount: number;
   asking?: GetSchedule200Asking;
+  canAssemble: boolean;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  assignedCount: number;
 };
 
 export type GetSchedule401 = {

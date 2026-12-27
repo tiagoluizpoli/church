@@ -216,6 +216,7 @@ export function CycleBuilderCell({
           fitExplanation ? `${assignLabel} — ${fitExplanation}` : undefined
         }
         data-fit-tier={selectedFit.tier}
+        data-pick-assign
         onClick={() => commit({ volunteerId: selectedVolunteerId })}
       >
         {selectedFit.tier === 'ready' ? null : (

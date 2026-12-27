@@ -106,6 +106,7 @@ function schedule(
     lateMarkCount: 0,
     openSwapRequestCount: 0,
     gapCount: 0,
+    canAssemble: true,
     ...overrides,
   };
 }
@@ -271,6 +272,19 @@ describe('Schedules list', () => {
     ).toHaveAttribute('href', '/app/schedules/ministry-1/cycle-1/assign');
     // One click each: the Escalas table is the row-actions exception, no ⋯ menu.
     expect(within(row).queryByRole('button')).not.toBeInTheDocument();
+  });
+
+  it('offers only Horários when there is nothing to assemble', async () => {
+    listSchedules.mockResolvedValue(
+      page([schedule({ stage: 'not_serving', canAssemble: false })]),
+    );
+    renderPrepareIndex();
+    const row = await scheduleItem(/Kids · Outubro/);
+    const links = within(row).getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName(
+      m.schedules_open_prepare_label({ name: 'Kids · Outubro 2026' }),
+    );
   });
 
   it('shows a late-mark count on the Schedule row', async () => {

@@ -478,15 +478,22 @@ describe('AsaasInvoiceProvider', () => {
     });
   });
 
+  // A request's signal stops hearing its timeout once the Request is collected.
+  const unanswered: Request[] = [];
+
   it('gives up on a request Asaas never answers, refusing nothing', async () => {
     const hanging = new AsaasInvoiceProvider({
       client: new AsaasClient({
         apiKey: DOCS_API_KEY,
         timeoutMs: 5,
-        http: async ({ signal }) =>
-          await new Promise((_, reject) => {
+        http: async (request) => {
+          unanswered.push(request);
+          const { signal } = request;
+          return await new Promise((_, reject) => {
+            if (signal.aborted) reject(signal.reason);
             signal.addEventListener('abort', () => reject(signal.reason));
-          }),
+          });
+        },
       }),
     });
     expect(await thrownBy(hanging.issue(INVOICE))).toMatchObject({

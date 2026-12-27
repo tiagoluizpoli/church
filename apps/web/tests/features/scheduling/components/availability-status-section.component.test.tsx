@@ -664,6 +664,24 @@ it('drops Remind from a read-only Schedule when nobody not confirmed has an open
   expect(screen.queryByTestId('answers-remind')).not.toBeInTheDocument();
 });
 
+it('turns Remind off at zero, says why and sends nothing', async () => {
+  api.getCycleAvailabilityStatus.mockResolvedValue({
+    ...ANSWERS,
+    remindable: 0,
+  });
+  renderWithProviders(
+    <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
+  );
+  const remind = await screen.findByRole('button', {
+    name: m.answers_remind({ count: 0 }),
+  });
+  expect(remind).toHaveAttribute('aria-disabled', 'true');
+  expect(remind).toHaveAccessibleDescription(m.answers_remind_nobody());
+  expect(screen.getByText(m.answers_remind_nobody())).toBeVisible();
+  await userEvent.click(remind);
+  expect(api.remindSchedule).not.toHaveBeenCalled();
+});
+
 it('keeps the Answers on screen while a refetch is in flight', async () => {
   const queryClient = new QueryClient();
   renderWithProviders(

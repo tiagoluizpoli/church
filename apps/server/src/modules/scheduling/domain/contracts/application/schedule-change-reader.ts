@@ -54,6 +54,12 @@ export interface ParticipationStaffingView extends ParticipationCompletionView {
   gapCount: number;
 }
 
+export interface CountActiveAssignmentsInput {
+  churchId: ChurchId;
+  participations: MinistryParticipation[];
+  tx: TransactionContext;
+}
+
 export interface ScheduleScopeInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -153,4 +159,6 @@ export interface IScheduleChangeReader {
   compareScheduleAssignments(
     input: CompareScheduleAssignmentsInput,
   ): ScheduleVolunteerChanges[];
+  /** Active Assignments of these participations, in one read. */
+  countActiveAssignments(input: CountActiveAssignmentsInput): Promise<number>;
 }

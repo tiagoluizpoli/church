@@ -19,6 +19,7 @@ import type {
   ListSchedulesInput,
   LoadScheduleListFactsInput,
   ParticipationCompletionView,
+  ScheduleDetailView,
   ScheduleInsightsView,
   ScheduleKeyInput,
   ScheduleListFacts,
@@ -33,6 +34,7 @@ import type {
   MinistryParticipationRepository,
   ScheduleCountRow,
 } from '../domain/contracts/infrastructure/ministry-participation.repository';
+import { selectPublishParticipations } from '../domain/publish-participations';
 import {
   decodeScheduleListCursor,
   encodeScheduleListCursor,
@@ -40,6 +42,7 @@ import {
 import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
 import type { CycleState } from '@/modules/core/domain/entities/cycle';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -69,6 +72,7 @@ function toCompletionView({
 
 export class DbScheduleReadModel implements IScheduleReadModel {
   private readonly churchRepository: ChurchRepository;
+  private readonly eventRepository: PlanningEventRepository;
   private readonly ministryRepository: MinistryRepository;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly unitOfWork: UnitOfWork;
@@ -76,12 +80,14 @@ export class DbScheduleReadModel implements IScheduleReadModel {
 
   constructor({
     churchRepository,
+    eventRepository,
     ministryRepository,
     participationRepository,
     unitOfWork,
     scheduleChangeReader,
   }: DbScheduleReadModelDependencies) {
     this.churchRepository = churchRepository;
+    this.eventRepository = eventRepository;
     this.ministryRepository = ministryRepository;
     this.participationRepository = participationRepository;
     this.unitOfWork = unitOfWork;
@@ -224,7 +230,7 @@ export class DbScheduleReadModel implements IScheduleReadModel {
     visibleTo,
     ministryId,
     cycleId,
-  }: GetScheduleInput): Promise<ScheduleView> {
+  }: GetScheduleInput): Promise<ScheduleDetailView> {
     const {
       rows: [row],
     } = await this.participationRepository.listScheduleRows({
@@ -240,7 +246,39 @@ export class DbScheduleReadModel implements IScheduleReadModel {
       churchId,
       schedules: [{ ministryId, cycleId }],
     });
-    return this.toScheduleView({ ...row, facts });
+    const assignedCount = await this.countToPublish({
+      churchId,
+      ministryId,
+      cycleId,
+    });
+    return { ...this.toScheduleView({ ...row, facts }), assignedCount };
+  }
+
+  /** Counted over the publisher's own selection, at a fixed number of reads. */
+  private countToPublish({
+    churchId,
+    ministryId,
+    cycleId,
+  }: Pick<GetScheduleInput, 'churchId' | 'ministryId' | 'cycleId'>) {
+    return this.unitOfWork.run(async (tx) => {
+      const events = await this.eventRepository.listCycleEvents({
+        churchId,
+        cycleId,
+        tx,
+      });
+      const participations =
+        await this.participationRepository.listByMinistryEvents({
+          churchId,
+          ministryId,
+          eventIds: events.map(({ event }) => event.id),
+          tx,
+        });
+      return this.scheduleChangeReader.countActiveAssignments({
+        churchId,
+        participations: selectPublishParticipations({ events, participations }),
+        tx,
+      });
+    });
   }
 
   private toScheduleView({
@@ -250,6 +288,7 @@ export class DbScheduleReadModel implements IScheduleReadModel {
     facts,
   }: ToScheduleViewInput): ScheduleView {
     const key = scheduleKey({ ministryId: ministry.id, cycleId: cycle.id });
+    const affectedVolunteerCount = facts.changeCountBySchedule.get(key) ?? 0;
     const view: ScheduleView = {
       ministry,
       cycle,
@@ -257,7 +296,11 @@ export class DbScheduleReadModel implements IScheduleReadModel {
       lateMarkCount: facts.lateMarksBySchedule.get(key) ?? 0,
       openSwapRequestCount: facts.swapCountBySchedule.get(key) ?? 0,
       gapCount: facts.gapCountBySchedule.get(key) ?? 0,
-      affectedVolunteerCount: facts.changeCountBySchedule.get(key) ?? 0,
+      affectedVolunteerCount,
+      canAssemble:
+        stage !== 'not_serving' ||
+        affectedVolunteerCount > 0 ||
+        (facts.assignmentCountBySchedule.get(key) ?? 0) > 0,
     };
     if (stage !== 'asking') return view;
     const { confirmed = 0, asked = 0 } =
@@ -274,19 +317,27 @@ export class DbScheduleReadModel implements IScheduleReadModel {
       ministryIds: schedules.map(({ ministryId }) => ministryId),
       cycleIds: schedules.map(({ cycleId }) => cycleId),
     };
-    const [checkCounts, lateMarkCounts, swapCounts, gapCounts, changeCounts] =
+    const [
+      checkCounts,
+      lateMarkCounts,
+      swapCounts,
+      gapCounts,
+      assignmentCounts,
+      changeCounts,
+    ] =
       schedules.length > 0
         ? await Promise.all([
             this.participationRepository.countScheduleChecks(scope),
             this.participationRepository.countScheduleLateMarks(scope),
             this.participationRepository.countScheduleOpenSwapRequests(scope),
             this.participationRepository.countScheduleGaps(scope),
+            this.participationRepository.countScheduleAssignments(scope),
             this.scheduleChangeReader.countScheduleChangesBySchedules({
               churchId,
               schedules,
             }),
           ])
-        : [[], [], [], [], []];
+        : [[], [], [], [], [], []];
     const countEntry = (row: ScheduleCountRow): [string, number] => [
       scheduleKey(row),
       row.count,
@@ -298,6 +349,7 @@ export class DbScheduleReadModel implements IScheduleReadModel {
       lateMarksBySchedule: new Map(lateMarkCounts.map(countEntry)),
       swapCountBySchedule: new Map(swapCounts.map(countEntry)),
       gapCountBySchedule: new Map(gapCounts.map(countEntry)),
+      assignmentCountBySchedule: new Map(assignmentCounts.map(countEntry)),
       changeCountBySchedule: new Map(changeCounts.map(countEntry)),
     };
   }

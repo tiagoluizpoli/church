@@ -1,3 +1,4 @@
+import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -73,11 +74,19 @@ function ModulesWithNextBill() {
         </>
       }
       renderRange={(range) => (
-        <RangeChips
-          {...range}
-          testIdPrefix="modules"
-          courtesy={isFree ? billing.data?.courtesy : null}
-        />
+        <div className="space-y-2">
+          <RangeChips
+            {...range}
+            testIdPrefix="modules"
+            courtesy={isFree ? billing.data?.courtesy : null}
+          />
+          <p
+            className="text-pretty text-muted-foreground text-sm xl:ml-auto xl:max-w-sm xl:text-right"
+            data-testid="modules-count-note"
+          >
+            {m.church_modules_highest_note()}
+          </p>
+        </div>
       )}
       onModulesChanged={() => {
         // The alert, Fatura atual and past Bills follow the Modules too.

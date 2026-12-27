@@ -14,7 +14,10 @@ import type {
   RevokeAccessRoleBody,
   SaveBillingProfileBody,
 } from '@/infrastructure/api/churchAPI.schemas';
-import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
+import {
+  DEFAULT_CHURCH_ID,
+  resolvedActiveChurchStatus,
+} from '@/tests/setup/active-church';
 import {
   CALLER_MEMBER_ID,
   callerCapabilitiesFixture,
@@ -776,6 +779,156 @@ describe('a panel that is loading or failed (#1984)', () => {
         { timeout: 10_000 },
       ),
     ).toBeVisible();
+  });
+});
+
+describe('Enviar para quem paga, inside Pagar agora (#2007)', () => {
+  const CHURCH_NAME = 'Ministério Semente';
+  const TEXT = `${CHURCH_NAME}: fatura de Novembro 2026, R$\u00a099,00, vence em 10/11. Para pagar: ${PAYMENT.cardPageUrl}`;
+
+  const stub = (name: 'share' | 'clipboard', value: unknown) =>
+    Object.defineProperty(navigator, name, { value, configurable: true });
+
+  /** user-event sets its own clipboard, so the stubs come after its setup. */
+  const send = async ({
+    share,
+    writeText,
+    name = 'Enviar para quem paga',
+  }: {
+    share?: () => Promise<void>;
+    writeText: () => Promise<void>;
+    name?: string;
+  }) => {
+    const user = userEvent.setup();
+    stub('share', share);
+    stub('clipboard', { writeText });
+    open();
+    await user.click(
+      within(await screen.findByTestId('current-bill')).getByRole('button', {
+        name: m.billing_pay_now(),
+      }),
+    );
+    await user.click(await screen.findByRole('button', { name }));
+  };
+
+  const ok = () => vi.fn().mockResolvedValue(undefined);
+  const refusing = (name: string) =>
+    vi.fn().mockRejectedValue(new DOMException('no', name));
+
+  const churchNamed = (name: string | null) =>
+    mswServer.use(
+      http.get(`${API}/active-church/options`, () =>
+        HttpResponse.json({
+          churches: name ? [{ churchId: DEFAULT_CHURCH_ID, name }] : [],
+        }),
+      ),
+    );
+
+  beforeEach(() => churchNamed(CHURCH_NAME));
+  afterEach(() => stub('share', undefined));
+
+  it('is not offered while the Church’s name is unknown', async () => {
+    churchNamed(null);
+    open();
+    await userEvent.setup().click(
+      within(await screen.findByTestId('current-bill')).getByRole('button', {
+        name: 'Pagar agora',
+      }),
+    );
+
+    expect(await screen.findByTestId('pix-code')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Enviar para quem paga' }),
+    ).toBeNull();
+  });
+
+  it('opens the share sheet with the amount, the due day and the payment page', async () => {
+    const [share, writeText] = [ok(), ok()];
+    await send({ share, writeText });
+
+    expect(share).toHaveBeenCalledExactlyOnceWith({ text: TEXT });
+    expect(writeText).not.toHaveBeenCalled();
+  });
+
+  it('says nothing when the person closes the share sheet', async () => {
+    const writeText = ok();
+    await send({ share: refusing('AbortError'), writeText });
+
+    expect(writeText).not.toHaveBeenCalled();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it.each([
+    ['there is no share sheet', undefined],
+    ['the share sheet is refused', refusing('NotAllowedError')],
+  ])('copies the text and says so where %s', async (_when, share) => {
+    const writeText = ok();
+    await send({ share, writeText });
+
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(TEXT);
+    expect(
+      await screen.findByText('Texto copiado. Cole na conversa com quem paga.'),
+    ).toBeVisible();
+  });
+
+  it('shows the text to copy by hand where the clipboard refuses', async () => {
+    await send({ writeText: refusing('NotAllowedError') });
+
+    const alert = await screen.findByRole('alert');
+    expect(alert).toHaveTextContent('Não foi possível copiar.');
+    expect(within(alert).getByTestId('send-bill-text').textContent).toBe(TEXT);
+  });
+
+  it('says venceu em on an overdue Bill, and stays where there is no boleto', async () => {
+    vi.setSystemTime(new Date('2026-11-11T15:00:00.000Z'));
+    billing = { ...billing, currentBill: bill({ standing: 'overdue' }) };
+    payment = { ...PAYMENT, boleto: null };
+    const writeText = ok();
+    await send({ writeText });
+
+    expect(writeText).toHaveBeenCalledWith(
+      TEXT.replace('vence em', 'venceu em'),
+    );
+  });
+
+  it('reads in English', async () => {
+    overwriteGetLocale(() => 'en');
+    const writeText = ok();
+    await send({ writeText, name: 'Send to whoever pays' });
+
+    expect(writeText).toHaveBeenCalledWith(
+      expect.stringMatching(
+        /^Ministério Semente: bill for November 2026, .*99.*, due on .+\. To pay: https:\/\/sandbox\.asaas\.com\/i\/1790$/,
+      ),
+    );
+    expect(
+      await screen.findByText(
+        'Text copied. Paste it in a message to whoever pays.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('is not offered without a payment page, nor for a Bill that can’t be paid', async () => {
+    const user = userEvent.setup();
+    payment = { ...PAYMENT, cardPageUrl: null };
+    open();
+    await user.click(
+      within(await screen.findByTestId('current-bill')).getByRole('button', {
+        name: 'Pagar agora',
+      }),
+    );
+    expect(await screen.findByTestId('pix-code')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Enviar para quem paga' }),
+    ).toBeNull();
+
+    paymentRefusal = { status: 409, error: 'BILL_NOT_PAYABLE' };
+    payment = PAYMENT;
+    await queryClient.refetchQueries({ queryKey: ['bill-payment'] });
+    expect(await screen.findByTestId('pay-now-not-payable')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Enviar para quem paga' }),
+    ).toBeNull();
   });
 });
 

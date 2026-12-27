@@ -40,6 +40,7 @@ import {
   WorkspacePage,
 } from '@/components/workspace-page';
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
+import { useCycleAction } from '@/shared/components/cycle-actions';
 import { useModuleOff } from '@/shared/hooks/use-module-off';
 
 const CYCLES_PATH = '/app/cycles';
@@ -196,6 +197,7 @@ function CyclesActions({ pathname }: CyclesActionsProps) {
   const [applyTemplatesOpen, setApplyTemplatesOpen] = useState(false);
   const isReviewingCycle = isReviewingCyclePath({ pathname });
   const linkSize = useFormControlSize();
+  const ModuleCycleAction = useCycleAction();
   const canMutateCalendar =
     isReviewingCycle &&
     Boolean(selectedCycle) &&
@@ -214,6 +216,12 @@ function CyclesActions({ pathname }: CyclesActionsProps) {
         className="flex flex-wrap items-center justify-end gap-2"
         data-testid="cycles-actions-row"
       >
+        {isReviewingCycle && selectedCycle && ModuleCycleAction ? (
+          <ModuleCycleAction
+            name={selectedCycle.name}
+            state={selectedCycle.state}
+          />
+        ) : null}
         {canMutateCalendar ? (
           <Button
             type="button"

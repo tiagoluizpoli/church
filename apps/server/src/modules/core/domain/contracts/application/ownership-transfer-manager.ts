@@ -14,10 +14,13 @@ import type {
   IChurchNotifications,
 } from './church-notifications';
 import type { IOwnershipTransferBilling } from './ownership-transfer-billing';
+import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
+import type { OperatorActionRepository } from '@/modules/core/domain/contracts/infrastructure/operator-action.repository';
 import type {
   DueOwnershipTransfer,
   OwnershipTransferRepository,
+  ReassignmentPerson,
 } from '@/modules/core/domain/contracts/infrastructure/ownership-transfer.repository';
 import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -90,6 +93,46 @@ export interface CancelPendingOwnershipTransferInput {
   tx: TransactionContext;
 }
 
+export interface FinishOwnershipTransferInput {
+  transfer: OwnershipTransfer;
+  receiverIsAdmin: boolean;
+  /** Who asked: the Owner, or the Platform Operator. */
+  actorId: UserId;
+  completedAt: Instant;
+  tx: TransactionContext;
+}
+
+export interface ReassignOwnerInput {
+  /** The Church's slug. */
+  church: string;
+  /** The new Owner's address; they must be a Church Member. */
+  email: string;
+  /** The Platform Operator's User. */
+  operatorId: string;
+  /** Already checked by the operator script. */
+  reason: string;
+  /** Without it nothing is written. */
+  confirm: boolean;
+}
+
+export interface ReassignOwnerPlan {
+  churchName: string;
+  ownerNow: ReassignmentPerson;
+  ownerAfter: ReassignmentPerson;
+  /** A pending Ownership Transfer is cancelled with it. */
+  cancelsPending: boolean;
+}
+
+export type ReassignOwnerOutcome =
+  | { kind: 'not-a-member' }
+  | { kind: 'already-owner' }
+  | { kind: 'no-owner' }
+  | { kind: 'planned'; plan: ReassignOwnerPlan }
+  | { kind: 'done'; plan: ReassignOwnerPlan };
+
+/** `operator reassign-owner`'s side of the manager. */
+export type IOwnerReassigner = Pick<IOwnershipTransferManager, 'reassign'>;
+
 export interface IOwnershipTransferManager {
   start(
     input: StartOwnershipTransferRequest,
@@ -103,6 +146,12 @@ export interface IOwnershipTransferManager {
    * for one no longer pending or not yet due.
    */
   complete(input: DueOwnershipTransfer): Promise<void>;
+  /**
+   * The Platform Operator gives a Church whose Owner is gone for good a new one
+   * (#2015): a transfer in the Owner's name that takes effect at once, with its
+   * Operator Action. A pending one is cancelled first. Throws for an unknown Church.
+   */
+  reassign(input: ReassignOwnerInput): Promise<ReassignOwnerOutcome>;
   /**
    * Cancels the Church's pending transfer if this person would receive it.
    * Whoever ends a Church Membership calls it in that same transaction, under
@@ -119,9 +168,11 @@ export interface IOwnershipTransferManager {
 
 export interface DbOwnershipTransferManagerDependencies {
   authorityManager: IAuthorityManager;
+  churchRepository: ChurchRepository;
   churchAccessRepository: ChurchAccessRepository;
   ownershipTransferRepository: OwnershipTransferRepository;
   platformSettingsRepository: PlatformSettingsRepository;
+  operatorActions: OperatorActionRepository;
   unitOfWork: UnitOfWork;
   /** Queues the notices and the Owner's email in the change's own transaction. */
   notifications: IChurchNotifications<CoreNotificationRequestSchemas>;

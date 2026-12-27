@@ -55,6 +55,8 @@ export interface ChurchRunInput {
   at: Instant;
   timeZone: string;
   today: CalendarDay;
+  /** From 08:00 the Church's time: before it, a notice due today waits (#2007). */
+  isNoticeTime: boolean;
   nothingToLock: boolean;
   graceDays: number;
   backOnAt: Instant | null;

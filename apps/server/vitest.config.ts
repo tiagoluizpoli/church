@@ -142,6 +142,7 @@ export default defineConfig({
             'tests/tenancy/ensure-platform-operator.test.ts',
             'tests/tenancy/operator.test.ts',
             'tests/tenancy/operator-delete-account.test.ts',
+            'tests/tenancy/operator-reassign-owner.test.ts',
           ],
         },
       },

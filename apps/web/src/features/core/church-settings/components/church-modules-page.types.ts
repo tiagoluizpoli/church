@@ -11,7 +11,7 @@ export type ChurchRange = Pick<
 export interface ChurchModulesPageProps
   extends Pick<
     ModulesListProps,
-    'onChanges' | 'proRated' | 'onModulesChanged'
+    'onChanges' | 'proRated' | 'setupProgress' | 'onModulesChanged'
   > {
   /** The next Bill beside the list; null for who may not see the Church's bills. */
   billPanel: ReactNode;

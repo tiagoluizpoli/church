@@ -46,7 +46,7 @@ export function CycleOpenAction({
   const [isConfirming, setIsConfirming] = useState(false);
   const isEmpty = eventCount === 0;
   return (
-    <div className="flex flex-col items-end gap-1">
+    <div className="flex flex-col gap-1 sm:items-end">
       <Button
         type="button"
         data-testid="open-cycle-button"

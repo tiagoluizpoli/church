@@ -390,7 +390,7 @@ const saveUsualSetupBlock = (
       );
     }
   /**
- * Whether the Ministry serves Volunteer Scheduling (serving, stopping while its work under way finishes, or stopped), whether switching it off now would wait for work under way, and its Prep and Wrap-up minutes.
+ * Whether the Ministry serves Volunteer Scheduling (serving, stopping while its work under way finishes, or stopped), whether switching it off now would wait for work under way (and, for a caller who may switch it, until when and for which Cycles), and its Prep and Wrap-up minutes.
  * @summary Read a Ministry's Volunteer Scheduling part
  */
 const getMinistryScheduling = (

@@ -278,6 +278,13 @@ export function EventEditorForm({
         </p>
       ) : null}
 
+      {form.title.trim() === '' ||
+      form.blocks.some((block) => block.label.trim() === '') ? (
+        <p className="text-muted-foreground text-xs">
+          {m.event_editor_save_blocked_hint()}
+        </p>
+      ) : null}
+
       <div className="flex flex-wrap gap-2">
         <Button type="submit" disabled={!canSave || pending}>
           {pending ? m.event_editor_saving() : m.event_editor_create_submit()}

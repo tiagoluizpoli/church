@@ -12438,6 +12438,11 @@ paths:
                               type: integer
                               minimum: -9007199254740991
                               maximum: 9007199254740991
+                            deletionOn:
+                              nullable: true
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                             toldDeletionOn:
                               nullable: true
                               type: string
@@ -12450,6 +12455,7 @@ paths:
                               pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                           required:
                             - periodMonths
+                            - deletionOn
                             - toldDeletionOn
                             - deletedOn
                           additionalProperties: false
@@ -12761,6 +12767,11 @@ paths:
                               type: integer
                               minimum: -9007199254740991
                               maximum: 9007199254740991
+                            deletionOn:
+                              nullable: true
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                             toldDeletionOn:
                               nullable: true
                               type: string
@@ -12773,6 +12784,7 @@ paths:
                               pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                           required:
                             - periodMonths
+                            - deletionOn
                             - toldDeletionOn
                             - deletedOn
                           additionalProperties: false
@@ -13390,13 +13402,14 @@ paths:
         cancelled, or a QR code nobody paid), pending its first payment, active,
         or stopped (the bank refused it, or it expired or was revoked at the
         bank after it worked). The Member Range alerts (approaching the next
-        Range, crossed into a higher one) while a paid Module is on. The next
-        Bill is `previewNextBill`'s. `isBillingOff` says the deployment has no
-        payment provider: then no Bill is overdue and Pagar agora is never
-        offered. Each Bill's Service Invoice (nota fiscal) by its last saved
-        state; `showsServiceInvoices` is false while invoices are off and no
-        Bill of the Church has one. Calls no provider. Only who may see the
-        Church's bills: the Owner and Finance."
+        Range, with what each paid Module costs now and there; crossed into a
+        higher one) while a paid Module is on. The next Bill is
+        `previewNextBill`'s. `isBillingOff` says the deployment has no payment
+        provider: then no Bill is overdue and Pagar agora is never offered. Each
+        Bill's Service Invoice (nota fiscal) by its last saved state;
+        `showsServiceInvoices` is false while invoices are off and no Bill of
+        the Church has one. Calls no provider. Only who may see the Church's
+        bills: the Owner and Finance."
       responses:
         "200":
           description: Default Response
@@ -13439,6 +13452,11 @@ paths:
                           - paid
                           - nothing-to-pay
                           - no-payer
+                      paidOn:
+                        nullable: true
+                        type: string
+                        format: date
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                       forgivenReason:
                         nullable: true
                         type: string
@@ -13512,6 +13530,7 @@ paths:
                       - dueOn
                       - totalCentavos
                       - standing
+                      - paidOn
                       - forgivenReason
                       - canPay
                       - serviceInvoice
@@ -13556,9 +13575,30 @@ paths:
                                 - from
                                 - upTo
                               additionalProperties: false
+                            modules:
+                              type: array
+                              items:
+                                type: object
+                                properties:
+                                  module:
+                                    type: string
+                                  priceReais:
+                                    type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                  nextPriceReais:
+                                    type: integer
+                                    minimum: -9007199254740991
+                                    maximum: 9007199254740991
+                                required:
+                                  - module
+                                  - priceReais
+                                  - nextPriceReais
+                                additionalProperties: false
                           required:
                             - kind
                             - nextRange
+                            - modules
                           additionalProperties: false
                         - type: object
                           properties:
@@ -13774,6 +13814,11 @@ paths:
                             - paid
                             - nothing-to-pay
                             - no-payer
+                        paidOn:
+                          nullable: true
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                         forgivenReason:
                           nullable: true
                           type: string
@@ -13847,6 +13892,7 @@ paths:
                         - dueOn
                         - totalCentavos
                         - standing
+                        - paidOn
                         - forgivenReason
                         - canPay
                         - serviceInvoice
@@ -13878,6 +13924,164 @@ paths:
                   - message
                 additionalProperties: false
         "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+  /api/v1/billing/bills/{billId}/status:
+    get:
+      operationId: getBillStatus
+      summary: Whether one of the Active Church's Bills is paid
+      tags:
+        - billing
+      description: "The Bill's stored status and nothing else, for a window that waits
+        for a payment to ask again every few seconds. Calls no provider. A Bill
+        of another Church is not found. Only who may see the Church's bills: the
+        Owner and Finance."
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: billId
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    enum:
+                      - unpaid
+                      - paid
+                      - nothing-to-pay
+                      - forgiven
+                required:
+                  - status
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
           description: Default Response
           content:
             application/json:
@@ -20111,7 +20315,8 @@ paths:
         - ministries
       description: Whether the Ministry serves Volunteer Scheduling (serving, stopping
         while its work under way finishes, or stopped), whether switching it off
-        now would wait for work under way, and its Prep and Wrap-up minutes.
+        now would wait for work under way (and, for a caller who may switch it,
+        until when and for which Cycles), and its Prep and Wrap-up minutes.
       parameters:
         - schema:
             type: string
@@ -20136,6 +20341,22 @@ paths:
                       - stopped
                   stopWouldWait:
                     type: boolean
+                  stopWouldEndAfter:
+                    nullable: true
+                    type: object
+                    properties:
+                      lastEnd:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      cycleNames:
+                        type: array
+                        items:
+                          type: string
+                    required:
+                      - lastEnd
+                      - cycleNames
+                    additionalProperties: false
                   stoppingAfter:
                     nullable: true
                     type: object
@@ -20163,6 +20384,7 @@ paths:
                 required:
                   - state
                   - stopWouldWait
+                  - stopWouldEndAfter
                   - stoppingAfter
                   - prepMinutes
                   - wrapUpMinutes
@@ -20342,6 +20564,22 @@ paths:
                       - stopped
                   stopWouldWait:
                     type: boolean
+                  stopWouldEndAfter:
+                    nullable: true
+                    type: object
+                    properties:
+                      lastEnd:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      cycleNames:
+                        type: array
+                        items:
+                          type: string
+                    required:
+                      - lastEnd
+                      - cycleNames
+                    additionalProperties: false
                   stoppingAfter:
                     nullable: true
                     type: object
@@ -20369,6 +20607,7 @@ paths:
                 required:
                   - state
                   - stopWouldWait
+                  - stopWouldEndAfter
                   - stoppingAfter
                   - prepMinutes
                   - wrapUpMinutes

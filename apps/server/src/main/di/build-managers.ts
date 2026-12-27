@@ -900,6 +900,7 @@ export function buildManagers({
       billRepository,
       memberCountRepository,
       churchModuleRepository,
+      priceTableRepository,
       pixAutomaticRepository,
       platformSettingsRepository,
       billInvoiceReader,

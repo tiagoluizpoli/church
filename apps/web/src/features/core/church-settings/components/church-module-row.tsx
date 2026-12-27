@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { compareInstants, now, parseInstant, today } from '@lunalabs/time';
+import { Link } from '@tanstack/react-router';
 import { TriangleAlert } from 'lucide-react';
 import { useId, useRef } from 'react';
 import { toast } from 'sonner';
@@ -17,6 +18,7 @@ import type {
 import {
   courtesyMeaning,
   dayAndMonth,
+  nextStepText,
   offDataText,
   pricePerMonth,
   trialMeaning,
@@ -85,6 +87,7 @@ export function ModuleRow({
   onNotice,
   turnOnBlocked,
   seesBills,
+  setupProgress,
   onModulesChanged,
 }: ModuleRowProps) {
   const { module, isOn, turningOff, listPriceReais, dataRetention } = item;
@@ -117,6 +120,9 @@ export function ModuleRow({
       ? null
       : trialRunning({ item, timeZone: churchTimezone });
   const trialText = flipText ?? runningText;
+  const nextStep = unsaved
+    ? null
+    : nextStepText({ item, texts, setupProgress });
   const appliesNotBefore =
     turningOff && parseInstant({ value: turningOff.appliesNotBefore });
   // The day it turns off, while it waits for the month's end; past it only a
@@ -227,6 +233,18 @@ export function ModuleRow({
             </p>
           ) : null}
           {trialText ? <p className="font-medium">{trialText}</p> : null}
+          {nextStep ? (
+            <p>
+              {nextStep}{' '}
+              <Link
+                to="/app"
+                hash="home-setup"
+                className="font-medium text-primary underline underline-offset-4 max-md:inline-block max-md:py-3"
+              >
+                {m.church_modules_next_link()}
+              </Link>
+            </p>
+          ) : null}
           {unsaved && isOn ? (
             <TurnOffMeaning
               texts={texts}

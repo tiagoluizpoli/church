@@ -56,7 +56,7 @@ export function SetupChecklist({ progress }: SetupChecklistProps) {
               href={href}
               target="_blank"
               rel="noopener noreferrer"
-              className="underline-offset-4 hover:underline"
+              className="underline-offset-4 hover:underline max-md:flex max-md:min-h-11 max-md:items-center max-md:gap-1"
             >
               {label} <span className="sr-only">{m.home_opens_new_tab()}</span>
             </a>

@@ -11,6 +11,8 @@ export interface NextBillPanelProps {
   changes: PreviewNextBillBody['changes'];
   /** A Module's name on screen. */
   nameOf: (module: string) => string;
+  /** The page already says the Range and count that price it. */
+  rangeIsAbove?: boolean;
 }
 
 export interface LineDetailInput {

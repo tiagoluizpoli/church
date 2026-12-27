@@ -20,6 +20,10 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { MinistrySchedulingMinutes } from '@/features/scheduling/components/ministry-scheduling-minutes';
+import type {
+  StopEnd,
+  StopEndInput,
+} from '@/features/scheduling/components/ministry-scheduling-row.types';
 import {
   useMinistryScheduling,
   useSaveMinistryServing,
@@ -30,6 +34,19 @@ import type { MinistryModuleRowProps } from '@/shared/components/ministry-sectio
 import { RetryAlert } from '@/shared/components/retry-alert';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useTimezone } from '@/shared/hooks/use-timezone';
+
+/** The last day a stop waits for, in the Church's time zone, and its Cycles. */
+function stopEnd({
+  after: { lastEnd, cycleNames },
+  timeZone,
+}: StopEndInput): StopEnd {
+  const instant = parseInstant({ value: lastEnd });
+  const cycles = new Intl.ListFormat(getLocale(), { type: 'conjunction' });
+  return {
+    date: formatCalendarDay({ day: today({ instant, timeZone }) }),
+    cycles: cycles.format(cycleNames),
+  };
+}
 
 /** Scheduling's row of the Módulos card: whether the Ministry serves it, saved at once (only a stop that has to wait asks first), and its minutes, saved with Save. */
 export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
@@ -73,8 +90,19 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
     );
   }
 
-  const { state, stopWouldWait, stoppingAfter, prepMinutes, wrapUpMinutes } =
-    scheduling.data;
+  const {
+    state,
+    stopWouldWait,
+    stopWouldEndAfter,
+    stoppingAfter,
+    prepMinutes,
+    wrapUpMinutes,
+  } = scheduling.data;
+  // The same answer before and after the stop, so the dialog keeps its text as it closes.
+  const endsAfter = stoppingAfter ?? stopWouldEndAfter;
+  const end = endsAfter
+    ? stopEnd({ after: endsAfter, timeZone: churchTimezone })
+    : null;
   const isStopping = state === 'stopping';
   // The switch answers at once; a failed save puts it back.
   const isOn = save.isPending ? save.variables.serving : state === 'serving';
@@ -117,21 +145,14 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
               {m.ministry_module_who_switches()}
             </p>
           ) : null}
-          {isStopping && stoppingAfter ? (
-            <p className="font-medium text-sm">
-              {m.ministry_module_stopping_until({
-                date: formatCalendarDay({
-                  day: today({
-                    instant: parseInstant({ value: stoppingAfter.lastEnd }),
-                    timeZone: churchTimezone,
-                  }),
-                }),
-                cycles: new Intl.ListFormat(getLocale(), {
-                  type: 'conjunction',
-                }).format(stoppingAfter.cycleNames),
-              })}
-            </p>
-          ) : null}
+          {/* Announced: a stop confirmed after its day changed says the new one here. */}
+          <div aria-live="polite" className="empty:hidden">
+            {isStopping && end ? (
+              <p className="font-medium text-sm">
+                {m.ministry_module_stopping_until(end)}
+              </p>
+            ) : null}
+          </div>
         </div>
         <Switch
           ref={switchRef}
@@ -181,7 +202,11 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
               {m.ministry_module_volunteer_scheduling_stop_title()}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {m.ministry_module_volunteer_scheduling_stop_description()}
+              {end
+                ? m.ministry_module_volunteer_scheduling_stop_description_until(
+                    end,
+                  )
+                : m.ministry_module_volunteer_scheduling_stop_description()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

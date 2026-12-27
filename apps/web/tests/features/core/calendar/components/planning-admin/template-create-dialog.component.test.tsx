@@ -99,7 +99,7 @@ describe('TemplateCreateDialog', () => {
     const save = screen.getByTestId('create-template-button');
     expect(save).toBeDisabled();
     expect(save).toHaveAccessibleDescription(
-      'Preencha o nome do modelo e o nome, o início e o término de cada bloco.',
+      'Preencha o nome do modelo e o nome, o início e o término de cada horário.',
     );
     expect(
       within(dialog).queryByTestId('delete-template-button'),

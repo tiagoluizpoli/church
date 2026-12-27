@@ -73,7 +73,9 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
       billing.data.courtesy.until ? (
         <CourtesyEndingAlert until={billing.data.courtesy.until} />
       ) : null}
-      {billing.data ? <RangeAlerts alerts={billing.data.alerts} /> : null}
+      {billing.data ? (
+        <RangeAlerts alerts={billing.data.alerts} nameOf={nameOf} />
+      ) : null}
       {/* Placed by grid: on a phone the source order, from lg two stacks. */}
       <div className={`${COLUMNS} lg:grid-rows-[auto_1fr]`}>
         {billing.data ? (

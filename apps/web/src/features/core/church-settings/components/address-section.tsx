@@ -54,11 +54,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import {
-  lookupCep,
-  normalizeCep,
-} from '@/features/core/church-settings/cep-client';
-import type { CepAddress } from '@/features/core/church-settings/cep-client.types';
 import type { AddressDraft } from '@/features/core/church-settings/church-settings-form.types';
 import {
   createPlaceSearch,
@@ -71,6 +66,8 @@ import type {
   PinMap,
   PlaceSuggestion,
 } from '@/features/core/church-settings/google-maps.types';
+import { lookupCep, normalizeCep } from '@/shared/church-settings/cep-client';
+import type { CepAddress } from '@/shared/church-settings/cep-client.types';
 import { addressSummary } from '@/shared/church-settings/church-settings-format';
 import { useControlSizes } from '@/shared/hooks/use-control-sizes';
 import { useTimezone } from '@/shared/hooks/use-timezone';

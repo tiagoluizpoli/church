@@ -34,6 +34,7 @@ import {
   buildWaitingChurches,
   CHURCH,
   DAY_MS,
+  dataRetentionTo,
   dateAfter,
   expectAuditTellsTheState,
   HOUR_MS,
@@ -101,6 +102,8 @@ const OFF = {
   turningOff: null,
   ...UNLOCKED,
   ...PRICED,
+  // Off on 01/11/2026: 12 months, and never on a 1st.
+  ...dataRetentionTo('2027-11-02'),
 };
 const RANGE = { memberCount: 4, memberRange: { from: 0, upTo: 150 } };
 /** Accepted by the seed builder; Ada, an Admin, may not accept them. */

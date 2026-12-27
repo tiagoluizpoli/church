@@ -27,12 +27,14 @@ export function NewCycleDialog({
 
   async function createCycle({ values }: CycleFormSubmitInput) {
     const cycle = await adminApi.createCycle(values);
+    toast.success(m.cycles_created());
+    // Closed first: the refreshed list moves the suggested days to the month
+    // after, which would show in the open form.
+    onOpenChange(false);
     await Promise.all([
       queryClient.invalidateQueries({ queryKey: ['cycles'] }),
       queryClient.invalidateQueries({ queryKey: ['cycle-details', cycle.id] }),
     ]);
-    toast.success(m.cycles_created());
-    onOpenChange(false);
     await navigate({
       to: '/app/cycles/$cycleId',
       params: { cycleId: cycle.id },

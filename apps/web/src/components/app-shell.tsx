@@ -1189,7 +1189,7 @@ export function AppShell({
       >
         <div className="flex flex-col space-y-4">
           <div className="flex justify-end border-sidebar-border border-b pb-2">
-            <ModeToggle />
+            <ModeToggle className="size-11" />
           </div>
 
           {canSwitchChurch ? (

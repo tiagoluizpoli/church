@@ -13,7 +13,7 @@ export type BillStanding = ChurchBill['standing'];
 export type RangeAlert = GetBilling200['alerts'][number];
 
 export interface BillStandingBadgeProps {
-  bill: Pick<ChurchBill, 'standing' | 'forgivenReason'>;
+  bill: Pick<ChurchBill, 'standing' | 'paidOn' | 'forgivenReason'>;
 }
 
 export interface BillPanelProps {
@@ -46,8 +46,16 @@ export interface PayNowDialogProps {
   onClose: () => void;
 }
 
+export interface PaymentConfirmedProps {
+  isPaid: boolean;
+  /** The Bill's month, its 1st. */
+  month: string;
+}
+
 export interface RangeAlertsProps {
   alerts: RangeAlert[];
+  /** A Module's name on screen. */
+  nameOf: (module: string) => string;
 }
 
 export interface CourtesyEndingAlertProps {

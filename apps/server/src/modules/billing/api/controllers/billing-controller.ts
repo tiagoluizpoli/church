@@ -1,5 +1,7 @@
 import {
   billingResponseSchema,
+  billStatusParamsSchema,
+  billStatusResponseSchema,
   billsPageResponseSchema,
   listBillsQuerystringSchema,
 } from '../dtos/billing.dto';
@@ -14,7 +16,11 @@ import type { IAuthorityGuard } from '@/modules/core/domain/contracts/applicatio
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
-import { authErrorResponses } from '@/shared/api/dtos/error-response.dto';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
 
 const ONLY_OWNER_AND_FINANCE =
   "Only who may see the Church's bills: the Owner and Finance.";
@@ -57,7 +63,7 @@ export class BillingController implements FastifyController {
           tags: ['billing'],
           operationId: 'getBilling',
           summary: "The Active Church's Faturamento",
-          description: `This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method (Pix Automático while it is active) and Pix Automático's state, null while the deployment's setting is off or it has no payment provider: not set up (never, cancelled, or a QR code nobody paid), pending its first payment, active, or stopped (the bank refused it, or it expired or was revoked at the bank after it worked). The Member Range alerts (approaching the next Range, crossed into a higher one) while a paid Module is on. The next Bill is \`previewNextBill\`'s. \`isBillingOff\` says the deployment has no payment provider: then no Bill is overdue and Pagar agora is never offered. Each Bill's Service Invoice (nota fiscal) by its last saved state; \`showsServiceInvoices\` is false while invoices are off and no Bill of the Church has one. Calls no provider. ${ONLY_OWNER_AND_FINANCE}`,
+          description: `This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method (Pix Automático while it is active) and Pix Automático's state, null while the deployment's setting is off or it has no payment provider: not set up (never, cancelled, or a QR code nobody paid), pending its first payment, active, or stopped (the bank refused it, or it expired or was revoked at the bank after it worked). The Member Range alerts (approaching the next Range, with what each paid Module costs now and there; crossed into a higher one) while a paid Module is on. The next Bill is \`previewNextBill\`'s. \`isBillingOff\` says the deployment has no payment provider: then no Bill is overdue and Pagar agora is never offered. Each Bill's Service Invoice (nota fiscal) by its last saved state; \`showsServiceInvoices\` is false while invoices are off and no Bill of the Church has one. Calls no provider. ${ONLY_OWNER_AND_FINANCE}`,
           response: {
             200: billingResponseSchema,
             ...authErrorResponses,
@@ -81,6 +87,7 @@ export class BillingController implements FastifyController {
                   from: notice.nextRange.from,
                   upTo: notice.nextRange.upTo,
                 },
+                modules: notice.modules,
               }
             : {
                 kind: notice.kind,
@@ -127,6 +134,39 @@ export class BillingController implements FastifyController {
           ...(cursor && { cursor }),
         });
         return reply.send(page);
+      },
+    );
+    app.get(
+      '/bills/:billId/status',
+      {
+        schema: {
+          tags: ['billing'],
+          operationId: 'getBillStatus',
+          summary: "Whether one of the Active Church's Bills is paid",
+          description: `The Bill's stored status and nothing else, for a window that waits for a payment to ask again every few seconds. Calls no provider. A Bill of another Church is not found. ${ONLY_OWNER_AND_FINANCE}`,
+          params: billStatusParamsSchema,
+          response: {
+            200: billStatusResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { churchId } = requestCaller({ request });
+        const { authorityGuard } = this;
+        const question = {
+          permission: 'billing:bills.view',
+          record: { churchId },
+        } as const;
+        await assertPermission({ authorityGuard, request, question });
+        const { billId } = request.params;
+        const status = await this.billingReader.findBillStatus({
+          churchId,
+          billId,
+        });
+        if (status === null) throw new RefusalError({ code: 'NOT_FOUND' });
+        return reply.send({ status });
       },
     );
   }

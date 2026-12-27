@@ -5745,6 +5745,11 @@ export type GetChurchModules200ModulesItemDataRetention = {
      * @nullable
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
      */
+  deletionOn: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
   toldDeletionOn: string | null;
   /**
      * @nullable
@@ -5936,6 +5941,11 @@ export type UpdateChurchModules200ModulesItemDataRetention = {
      * @maximum 9007199254740991
      */
   periodMonths: number;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  deletionOn: string | null;
   /**
      * @nullable
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
@@ -6329,6 +6339,11 @@ export type GetBilling200CurrentBill = {
      */
   totalCentavos: number;
   standing: GetBilling200CurrentBillStanding;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  paidOn: string | null;
   /** @nullable */
   forgivenReason: GetBilling200CurrentBillForgivenReason;
   canPay: boolean;
@@ -6373,6 +6388,19 @@ export type GetBilling200AlertsItem = {
      */
   upTo: number | null;
 };
+  modules: {
+  module: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  priceReais: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  nextPriceReais: number;
+}[];
 } | {
   kind: 'crossed';
   memberRange: {
@@ -6556,6 +6584,11 @@ export type ListBills200BillsItem = {
      */
   totalCentavos: number;
   standing: ListBills200BillsItemStanding;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  paidOn: string | null;
   /** @nullable */
   forgivenReason: ListBills200BillsItemForgivenReason;
   canPay: boolean;
@@ -6609,6 +6642,66 @@ export const ListBills503Error = {
 
 export type ListBills503 = {
   error: ListBills503Error;
+  message: string;
+};
+
+export type GetBillStatus200Status = typeof GetBillStatus200Status[keyof typeof GetBillStatus200Status];
+
+
+export const GetBillStatus200Status = {
+  unpaid: 'unpaid',
+  paid: 'paid',
+  'nothing-to-pay': 'nothing-to-pay',
+  forgiven: 'forgiven',
+} as const;
+
+export type GetBillStatus200 = {
+  status: GetBillStatus200Status;
+};
+
+export type GetBillStatus401 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillStatus403 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillStatus404 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillStatus409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetBillStatus422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetBillStatus503Error = typeof GetBillStatus503Error[keyof typeof GetBillStatus503Error];
+
+
+export const GetBillStatus503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetBillStatus503 = {
+  error: GetBillStatus503Error;
   message: string;
 };
 
@@ -9084,6 +9177,15 @@ export const GetMinistryScheduling200State = {
 /**
  * @nullable
  */
+export type GetMinistryScheduling200StopWouldEndAfter = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  lastEnd: string;
+  cycleNames: string[];
+} | null;
+
+/**
+ * @nullable
+ */
 export type GetMinistryScheduling200StoppingAfter = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   lastEnd: string;
@@ -9093,6 +9195,8 @@ export type GetMinistryScheduling200StoppingAfter = {
 export type GetMinistryScheduling200 = {
   state: GetMinistryScheduling200State;
   stopWouldWait: boolean;
+  /** @nullable */
+  stopWouldEndAfter: GetMinistryScheduling200StopWouldEndAfter;
   /** @nullable */
   stoppingAfter: GetMinistryScheduling200StoppingAfter;
   /**
@@ -9179,6 +9283,15 @@ export const UpdateMinistryScheduling200State = {
 /**
  * @nullable
  */
+export type UpdateMinistryScheduling200StopWouldEndAfter = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  lastEnd: string;
+  cycleNames: string[];
+} | null;
+
+/**
+ * @nullable
+ */
 export type UpdateMinistryScheduling200StoppingAfter = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   lastEnd: string;
@@ -9188,6 +9301,8 @@ export type UpdateMinistryScheduling200StoppingAfter = {
 export type UpdateMinistryScheduling200 = {
   state: UpdateMinistryScheduling200State;
   stopWouldWait: boolean;
+  /** @nullable */
+  stopWouldEndAfter: UpdateMinistryScheduling200StopWouldEndAfter;
   /** @nullable */
   stoppingAfter: UpdateMinistryScheduling200StoppingAfter;
   /**

@@ -25,6 +25,7 @@ import {
   buildBlock,
   buildModuleChurches,
   DAY_MS,
+  dataRetentionTo,
   expectAuditTellsTheState,
   HOUR_MS,
   holdChurchLock,
@@ -79,6 +80,8 @@ const OFF = {
   turningOff: null,
   ...UNLOCKED,
   ...PRICED,
+  // Off on 30/11/2026 in São Paulo, already 01/12 in UTC.
+  ...dataRetentionTo('2027-11-30'),
 };
 const WAITING = {
   ...ON,

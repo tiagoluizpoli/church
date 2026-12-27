@@ -60,7 +60,7 @@ describe('Event template validation reasons', () => {
     [new DuplicateTemplateNameError(), 'en', 'already has this name'],
     [new DuplicateTemplateNameError(), 'pt-BR', 'com este nome'],
     [new DuplicateTemplateBlockLabelError(), 'en', 'same label'],
-    [new DuplicateTemplateBlockLabelError(), 'pt-BR', 'mesmo rótulo'],
+    [new DuplicateTemplateBlockLabelError(), 'pt-BR', 'mesmo nome'],
   ] as const)('words %s in %s', (error, locale, fragment) => {
     expect(domainErrorMessage({ error, locale })).toContain(fragment);
   });

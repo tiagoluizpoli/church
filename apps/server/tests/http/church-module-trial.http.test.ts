@@ -20,6 +20,7 @@ import { payUnpaidBills } from '@/tests/test-support/bills';
 import {
   buildModuleChurches,
   CHURCH,
+  dataRetentionTo,
   moduleCalls,
   modulesOnWithoutTrial,
   NO_DATA_RETENTION,
@@ -137,6 +138,7 @@ describe("a paid Module's Trial", () => {
     expect(await scheduling(read())).toMatchObject({
       isOn: false,
       ...FIRST_TRIAL,
+      ...dataRetentionTo('2027-11-10'),
     });
 
     // 23:30 on 30/11 in São Paulo, its last day; already 01/12 in UTC.

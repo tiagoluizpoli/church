@@ -102,7 +102,7 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
     .getByTestId('saved-template-row')
     .filter({ hasText: renamed });
   await expect(editedRow).toBeVisible();
-  await expect(editedRow).toContainText(/sexta-feira · 2 blocos/i);
+  await expect(editedRow).toContainText(/sexta-feira · 2 horários/i);
 
   // Delete lives in the list row's ⋯ menu: confirmation first, then gone from the list.
   const rowMenu = editedRow.getByRole('button', {

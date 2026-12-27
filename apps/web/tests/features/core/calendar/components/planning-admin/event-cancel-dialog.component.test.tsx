@@ -41,6 +41,15 @@ interface ImpactInput {
   openSwapRequestCount?: number;
 }
 
+/** Told Ministries, plus one that takes part and has nobody to tell. */
+function ministryRows(names: string[]) {
+  return [...names, 'Mídia'].map((ministryName) => ({
+    ministryId: ministryName,
+    ministryName,
+    volunteerCount: ministryName === 'Mídia' ? 0 : 1,
+  }));
+}
+
 function impact({
   volunteerCount = 3,
   ministryCount = 2,
@@ -54,7 +63,7 @@ function impact({
     end: '2026-10-18T15:00:00.000Z',
     volunteerCount,
     ministryCount,
-    ministries: [],
+    ministries: ministryRows(['Kids', 'Louvor'].slice(0, ministryCount)),
     openSwapRequestCount,
   };
 }
@@ -118,12 +127,53 @@ describe('EventCancelDialog', () => {
     expect(shown).toHaveTextContent(
       m.event_cancel_volunteers_other({ count: 3 }),
     );
-    expect(shown).toHaveTextContent(
-      m.event_cancel_ministries_other({ count: 2 }),
-    );
+    expect(shown).toHaveTextContent('Eles servem em Kids e Louvor.');
+    expect(shown).not.toHaveTextContent('Mídia');
+    expect(
+      screen.queryByRole('button', { name: m.event_cancel_ministries_all() }),
+    ).toBeNull();
     expect(shown).toHaveTextContent(m.event_cancel_swap_requests_one());
     expect(shown).toHaveTextContent(m.event_cancel_warning());
     expect(screen.getByText(/09:00/)).toBeInTheDocument();
+  });
+
+  it('names three Ministries in full', async () => {
+    previewPlanningEventCancellation.mockResolvedValue({
+      ...impact(),
+      ministries: ministryRows(['Kids', 'Louvor', 'Recepção']),
+    });
+
+    await open();
+
+    expect(await screen.findByTestId('event-cancel-impact')).toHaveTextContent(
+      'Eles servem em Kids, Louvor e Recepção.',
+    );
+    expect(
+      screen.queryByRole('button', { name: m.event_cancel_ministries_all() }),
+    ).toBeNull();
+  });
+
+  it('counts the rest past three and lists all of them on request', async () => {
+    previewPlanningEventCancellation.mockResolvedValue({
+      ...impact(),
+      ministries: ministryRows(['Kids', 'Louvor', 'Recepção', 'Som']),
+    });
+
+    const user = await open();
+
+    const shown = await screen.findByTestId('event-cancel-impact');
+    expect(shown).toHaveTextContent(
+      'Eles servem em Kids, Louvor, Recepção e mais 1 ministério.',
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.event_cancel_ministries_all() }),
+    );
+    expect(shown).toHaveTextContent('Eles servem em 4 ministérios.');
+    expect(
+      within(shown)
+        .getAllByRole('listitem')
+        .map((row) => row.textContent),
+    ).toEqual(expect.arrayContaining(['Kids', 'Louvor', 'Recepção', 'Som']));
   });
 
   it('shows a busy skeleton while the impact preview loads', async () => {
@@ -304,7 +354,7 @@ describe('EventCancelDialog', () => {
 describe('EventCancelDialog for one EventTimeBlock', () => {
   it.each([
     ['en', 'cancel', 'Cancel time block'],
-    ['pt-BR', 'cancelar', 'Cancelar bloco'],
+    ['pt-BR', 'cancelar', 'Cancelar horário'],
   ] as const)('uses the nested endpoints and the %s word', async (locale, word, confirmName) => {
     overwriteGetLocale(() => locale);
     previewPlanningEventTimeBlockCancellation.mockResolvedValue(impact());

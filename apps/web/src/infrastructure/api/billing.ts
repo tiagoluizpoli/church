@@ -6,6 +6,7 @@
  */
 import type {
   GetBillPayment200,
+  GetBillStatus200,
   GetBilling200,
   GetBillingProfile200,
   GetBillingStanding200,
@@ -24,7 +25,7 @@ import { apiClient } from '../../utils/api-client';
 
   export const getBilling = () => {
 /**
- * This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method (Pix Automático while it is active) and Pix Automático's state, null while the deployment's setting is off or it has no payment provider: not set up (never, cancelled, or a QR code nobody paid), pending its first payment, active, or stopped (the bank refused it, or it expired or was revoked at the bank after it worked). The Member Range alerts (approaching the next Range, crossed into a higher one) while a paid Module is on. The next Bill is `previewNextBill`'s. `isBillingOff` says the deployment has no payment provider: then no Bill is overdue and Pagar agora is never offered. Each Bill's Service Invoice (nota fiscal) by its last saved state; `showsServiceInvoices` is false while invoices are off and no Bill of the Church has one. Calls no provider. Only who may see the Church's bills: the Owner and Finance.
+ * This month's Bill in the Church's time zone, or null: its total, month, issued and due days, lines, standing and whether Pagar agora is offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue is unpaid past its due day. The payment method (Pix Automático while it is active) and Pix Automático's state, null while the deployment's setting is off or it has no payment provider: not set up (never, cancelled, or a QR code nobody paid), pending its first payment, active, or stopped (the bank refused it, or it expired or was revoked at the bank after it worked). The Member Range alerts (approaching the next Range, with what each paid Module costs now and there; crossed into a higher one) while a paid Module is on. The next Bill is `previewNextBill`'s. `isBillingOff` says the deployment has no payment provider: then no Bill is overdue and Pagar agora is never offered. Each Bill's Service Invoice (nota fiscal) by its last saved state; `showsServiceInvoices` is false while invoices are off and no Bill of the Church has one. Calls no provider. Only who may see the Church's bills: the Owner and Finance.
  * @summary The Active Church's Faturamento
  */
 const getBilling = (
@@ -45,6 +46,18 @@ const listBills = (
       return apiClient<ListBills200>(
       {url: `/api/v1/billing/bills`, method: 'GET',
         params
+    },
+      );
+    }
+  /**
+ * The Bill's stored status and nothing else, for a window that waits for a payment to ask again every few seconds. Calls no provider. A Bill of another Church is not found. Only who may see the Church's bills: the Owner and Finance.
+ * @summary Whether one of the Active Church's Bills is paid
+ */
+const getBillStatus = (
+    billId: string,
+ ) => {
+      return apiClient<GetBillStatus200>(
+      {url: `/api/v1/billing/bills/${billId}/status`, method: 'GET'
     },
       );
     }
@@ -134,9 +147,10 @@ const cancelPixAutomatic = (
     },
       );
     }
-  return {getBilling,listBills,getBillPayment,getServiceInvoiceDownload,getBillingProfile,saveBillingProfile,getBillingStanding,startPixAutomatic,cancelPixAutomatic}};
+  return {getBilling,listBills,getBillStatus,getBillPayment,getServiceInvoiceDownload,getBillingProfile,saveBillingProfile,getBillingStanding,startPixAutomatic,cancelPixAutomatic}};
 export type GetBillingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBilling']>>>
 export type ListBillsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['listBills']>>>
+export type GetBillStatusResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillStatus']>>>
 export type GetBillPaymentResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillPayment']>>>
 export type GetServiceInvoiceDownloadResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getServiceInvoiceDownload']>>>
 export type GetBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingProfile']>>>

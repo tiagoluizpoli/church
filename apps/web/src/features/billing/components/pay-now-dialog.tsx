@@ -1,12 +1,19 @@
 import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { ExternalLink } from 'lucide-react';
-import { useState } from 'react';
-import { BILLING_KEY, BILLS_KEY, useBillPayment } from '../billing-queries';
+import { useCallback, useEffect, useState } from 'react';
+import {
+  BILL_PAYMENT_KEY,
+  BILLING_KEY,
+  BILLS_KEY,
+  useBillPayment,
+  useBillStatus,
+} from '../billing-queries';
 import { useIsInOverdueAlert } from '../billing-standing';
 import { billDay, billMonth, billPastDue } from './bill-text';
 import type { PayNowButtonProps, PayNowDialogProps } from './bills.types';
 import { copyCode } from './copy-code';
+import { PaymentConfirmed } from './payment-confirmed';
 import { PixSection } from './pix-section';
 import { SendBillButton } from './send-bill-button';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
@@ -33,7 +40,8 @@ const LINK_BUTTON = buttonVariants({
  * Pagar agora (spec #1551, section 10): the amount and due day, Pix copia e
  * cola with its QR, the boleto line with Baixar boleto, and Pagar com cartão
  * on the provider's page, which can also be sent to whoever pays. A button the provider gives nothing for isn't shown,
- * nor the boleto part of a Pix Automático charge, which is Pix only.
+ * nor the boleto part of a Pix Automático charge, which is Pix only. While it
+ * is open it asks whether the Bill is paid, and then says so by itself.
  */
 export function PayNowDialog({
   bill,
@@ -43,6 +51,8 @@ export function PayNowDialog({
   const queryClient = useQueryClient();
   const { churchTimezone: timeZone } = useTimezone();
   const payment = useBillPayment({ billId: bill.id });
+  const status = useBillStatus({ billId: bill.id }).data?.status;
+  const isPaid = status === 'paid';
   // A refetch after the bank app answers BILL_NOT_PAYABLE once paid: the old codes must go.
   const notPayable =
     payment.isError &&
@@ -51,11 +61,26 @@ export function PayNowDialog({
   const codesAreOld = notPayable || (noLongerOverdue && payment.isError);
   const data = codesAreOld ? undefined : payment.data;
   const boletoLine = data?.boleto?.line ?? '';
-  const close = () => {
+  const readPageAgain = useCallback(() => {
     void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
     void queryClient.invalidateQueries({ queryKey: BILLS_KEY });
+  }, [queryClient]);
+  const close = () => {
+    readPageAgain();
     onClose();
   };
+
+  // The page behind says it too, and its alerts and banner go.
+  useEffect(() => {
+    if (isPaid) readPageAgain();
+  }, [isPaid, readPageAgain]);
+
+  // Forgiven meanwhile: reading the payment again takes the old codes away.
+  const isOwed = status === undefined || status === 'unpaid' || isPaid;
+  useEffect(() => {
+    if (isOwed) return;
+    void queryClient.invalidateQueries({ queryKey: BILL_PAYMENT_KEY });
+  }, [isOwed, queryClient]);
 
   return (
     <ResponsiveFormSurface
@@ -71,99 +96,103 @@ export function PayNowDialog({
       })}
       data-testid="pay-now-dialog"
     >
-      {data ? (
-        <div className="grid gap-6 pt-2 sm:grid-cols-2 md:pt-0">
-          <PixSection pix={data.pix} />
-          <div className="space-y-6">
-            {data.boleto ? (
-              <section className="space-y-3">
-                <h3 className="font-semibold text-base">
-                  {m.billing_pay_boleto_title()}
-                </h3>
-                <div className="space-y-1">
-                  <p className="text-muted-foreground text-sm">
-                    {m.billing_pay_boleto_line()}
-                  </p>
-                  <p
-                    className="break-all font-mono text-sm"
-                    data-testid="boleto-line"
+      {/* One child: the empty region takes no gap of the window's. */}
+      <div>
+        <PaymentConfirmed isPaid={isPaid} month={bill.month} />
+        {isPaid ? null : data ? (
+          <div className="grid gap-6 pt-2 sm:grid-cols-2 md:pt-0">
+            <PixSection pix={data.pix} />
+            <div className="space-y-6">
+              {data.boleto ? (
+                <section className="space-y-3">
+                  <h3 className="font-semibold text-base">
+                    {m.billing_pay_boleto_title()}
+                  </h3>
+                  <div className="space-y-1">
+                    <p className="text-muted-foreground text-sm">
+                      {m.billing_pay_boleto_line()}
+                    </p>
+                    <p
+                      className="break-all font-mono text-sm"
+                      data-testid="boleto-line"
+                    >
+                      {boletoLine}
+                    </p>
+                  </div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="min-h-11 w-full md:min-h-0"
+                    onClick={() =>
+                      void copyCode({
+                        code: boletoLine,
+                        copied: m.billing_pay_boleto_copied(),
+                      })
+                    }
                   >
-                    {boletoLine}
+                    {m.billing_pay_boleto_copy()}
+                  </Button>
+                  {data.boleto.pdfUrl ? (
+                    <a
+                      href={data.boleto.pdfUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className={LINK_BUTTON}
+                    >
+                      <ExternalLink aria-hidden />{' '}
+                      {m.billing_pay_boleto_download()}
+                    </a>
+                  ) : null}
+                  <p className="text-pretty text-muted-foreground text-sm">
+                    {m.billing_pay_boleto_clearing()}
                   </p>
-                </div>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="min-h-11 w-full md:min-h-0"
-                  onClick={() =>
-                    void copyCode({
-                      code: boletoLine,
-                      copied: m.billing_pay_boleto_copied(),
-                    })
-                  }
-                >
-                  {m.billing_pay_boleto_copy()}
-                </Button>
-                {data.boleto.pdfUrl ? (
+                </section>
+              ) : null}
+              {data.cardPageUrl ? (
+                <section className="space-y-3">
+                  <h3 className="font-semibold text-base">
+                    {m.billing_pay_card_title()}
+                  </h3>
                   <a
-                    href={data.boleto.pdfUrl}
+                    href={data.cardPageUrl}
                     target="_blank"
                     rel="noopener noreferrer"
                     className={LINK_BUTTON}
                   >
-                    <ExternalLink aria-hidden />{' '}
-                    {m.billing_pay_boleto_download()}
+                    <ExternalLink aria-hidden /> {m.billing_pay_card()}
                   </a>
-                ) : null}
-                <p className="text-pretty text-muted-foreground text-sm">
-                  {m.billing_pay_boleto_clearing()}
-                </p>
-              </section>
-            ) : null}
+                </section>
+              ) : null}
+            </div>
             {data.cardPageUrl ? (
-              <section className="space-y-3">
-                <h3 className="font-semibold text-base">
-                  {m.billing_pay_card_title()}
-                </h3>
-                <a
-                  href={data.cardPageUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className={LINK_BUTTON}
-                >
-                  <ExternalLink aria-hidden /> {m.billing_pay_card()}
-                </a>
-              </section>
+              <SendBillButton bill={bill} pageUrl={data.cardPageUrl} />
             ) : null}
+            <p className="text-pretty text-muted-foreground text-sm sm:col-span-2">
+              {m.billing_pay_next()}
+            </p>
           </div>
-          {data.cardPageUrl ? (
-            <SendBillButton bill={bill} pageUrl={data.cardPageUrl} />
-          ) : null}
-          <p className="text-pretty text-muted-foreground text-sm sm:col-span-2">
-            {m.billing_pay_next()}
+        ) : notPayable ? (
+          <p
+            className="text-pretty text-muted-foreground text-sm"
+            data-testid="pay-now-not-payable"
+          >
+            {payment.data
+              ? m.billing_pay_codes_gone()
+              : requestErrorMessage(payment.error)}
           </p>
-        </div>
-      ) : notPayable ? (
-        <p
-          className="text-pretty text-muted-foreground text-sm"
-          data-testid="pay-now-not-payable"
-        >
-          {payment.data
-            ? m.billing_pay_codes_gone()
-            : requestErrorMessage(payment.error)}
-        </p>
-      ) : payment.isError ? (
-        <RetryAlert
-          testId="pay-now-error"
-          message={`${m.billing_pay_load_error()} ${requestErrorMessage(payment.error)}`}
-          onRetry={() => void payment.refetch()}
-          disabled={payment.isFetching}
-        />
-      ) : (
-        <Pending label={m.billing_pay_loading()}>
-          <Skeleton className="h-40 w-full" />
-        </Pending>
-      )}
+        ) : payment.isError ? (
+          <RetryAlert
+            testId="pay-now-error"
+            message={`${m.billing_pay_load_error()} ${requestErrorMessage(payment.error)}`}
+            onRetry={() => void payment.refetch()}
+            disabled={payment.isFetching}
+          />
+        ) : (
+          <Pending label={m.billing_pay_loading()}>
+            <Skeleton className="h-40 w-full" />
+          </Pending>
+        )}
+      </div>
     </ResponsiveFormSurface>
   );
 }
@@ -172,11 +201,12 @@ export function PayNowDialog({
 export function PayNowButton({ bill }: PayNowButtonProps) {
   const [open, setOpen] = useState(false);
   const isInAlert = useIsInOverdueAlert({ billId: bill.id });
-  if (!bill.canPay) return null;
+  // An open dialog stays: it is saying that the payment came.
+  if (!bill.canPay && !open) return null;
   return (
     <>
-      {/* The alert's button is the Bill's one; an open dialog stays. */}
-      {isInAlert ? null : (
+      {/* The alert's button is the Bill's one. */}
+      {isInAlert || !bill.canPay ? null : (
         <Button
           type="button"
           className="min-h-11 md:min-h-0"
@@ -196,10 +226,12 @@ export function PayNowButton({ bill }: PayNowButtonProps) {
 export function PayNowRowAction({ bill }: PayNowButtonProps) {
   const [open, setOpen] = useState(false);
   const isInAlert = useIsInOverdueAlert({ billId: bill.id });
-  if (!bill.canPay || (isInAlert && !open)) return null;
+  const isOffered = bill.canPay && !isInAlert;
+  // An open dialog stays: it is saying that the payment came.
+  if (!isOffered && !open) return null;
   return (
     <RowActions className="max-md:ml-auto md:w-full">
-      {isInAlert ? null : (
+      {isOffered ? (
         <RowActionsMenu
           label={m.row_actions_menu_label({ name: billMonth(bill.month) })}
         >
@@ -210,7 +242,7 @@ export function PayNowRowAction({ bill }: PayNowButtonProps) {
             {m.billing_pay_now()}
           </DropdownMenuItem>
         </RowActionsMenu>
-      )}
+      ) : null}
       {open ? (
         <PayNowDialog bill={bill} onClose={() => setOpen(false)} />
       ) : null}

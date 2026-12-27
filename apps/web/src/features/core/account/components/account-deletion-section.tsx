@@ -89,9 +89,12 @@ export function AccountDeletionSection({
         <h2 id={TITLE_ID} className="workspace-section-title">
           {m.account_delete_title()}
         </h2>
-        <p className="workspace-section-description">
-          {m.account_delete_description()}
-        </p>
+        {/* Blocked, there is nothing to confirm: the refusal says what comes first. */}
+        {query.data?.refusals.length ? null : (
+          <p className="workspace-section-description">
+            {m.account_delete_description()}
+          </p>
+        )}
       </div>
       {query.isPending ? (
         <Pending
@@ -241,13 +244,18 @@ function DeletionConsequences({ consequences }: DeletionConsequencesProps) {
               {m.account_delete_no_church()}
             </p>
           ) : (
-            <ul className="space-y-3">
-              {churches.map((church) => (
-                <li key={church.churchId} className="surface-subtle p-4">
-                  <ChurchConsequences church={church} />
-                </li>
-              ))}
-            </ul>
+            <>
+              <p className="text-muted-foreground text-sm">
+                {m.account_delete_church_data()}
+              </p>
+              <ul className="space-y-3">
+                {churches.map((church) => (
+                  <li key={church.churchId} className="surface-subtle p-4">
+                    <ChurchConsequences church={church} />
+                  </li>
+                ))}
+              </ul>
+            </>
           )}
         </section>
         <section aria-labelledby="account-delete-stays" className="space-y-3">
@@ -280,12 +288,7 @@ function ChurchConsequences({ church }: ChurchConsequencesProps) {
   } = church;
   return (
     <div className="space-y-3">
-      <div className="space-y-1">
-        <h4 className="font-semibold text-sm">{churchName}</h4>
-        <p className="text-muted-foreground text-sm">
-          {m.account_delete_church_data()}
-        </p>
-      </div>
+      <h4 className="font-semibold text-sm">{churchName}</h4>
       {endedMinistries.length > 0 ? (
         <div className="space-y-1">
           <p className="font-medium text-sm">

@@ -317,6 +317,8 @@ describe('the "Minha conta" route', () => {
     expect(
       await screen.findByText(m.account_delete_blocked_title()),
     ).toBeVisible();
+    // Nothing to confirm, so nothing asks to be read first (#2009).
+    expect(screen.queryByText(m.account_delete_description())).toBeNull();
     expect(
       screen.getByText(
         m.account_delete_blocked_owner({ churchName: 'Igreja Alfa' }),

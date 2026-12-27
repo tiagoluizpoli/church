@@ -72,7 +72,7 @@ interface EligibleVolunteerListResponse {
 }
 
 interface ReassignedAssignmentResponse {
-  volunteerId: string;
+  assignment: { volunteerId: string };
 }
 
 interface LiveChangesFixture {
@@ -305,6 +305,6 @@ test('the leader reassigns a still-open assignment mid-cycle', async ({
   expect(reassignResponse.ok()).toBeTruthy();
   const reassigned = (
     (await reassignResponse.json()) as ReassignedAssignmentResponse
-  ).volunteerId;
+  ).assignment.volunteerId;
   expect(reassigned).toBe(volunteer.volunteerId);
 });

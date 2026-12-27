@@ -10,7 +10,7 @@ const HOME_PATH = '/app';
 const loginSearchSchema = z.object({
   redirect: z.string().optional(),
   notice: z
-    .enum(['password-changed', 'account-deleted'])
+    .enum(['password-changed', 'account-deleted', 'session-expired'])
     .optional()
     .catch(undefined),
 });

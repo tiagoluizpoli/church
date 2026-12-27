@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { QueryClient } from '@tanstack/react-query';
 import {
   createMemoryHistory,
@@ -8,7 +9,7 @@ import {
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { type ReactElement, useState } from 'react';
-import { expect, it } from 'vitest';
+import { beforeEach, expect, it } from 'vitest';
 import {
   BLOCK,
   CYCLE_ID,
@@ -21,6 +22,13 @@ import { PrepareEventTimeBlockList } from '@/features/scheduling/components/prep
 import type { PrepareEventTimeBlockListProps } from '@/features/scheduling/components/prepare/prepare-event-time-block-list.types';
 import { routeTree } from '@/routeTree.gen';
 import { TimezoneProvider } from '@/shared/components/timezone-provider';
+
+// The fixtures are dated: pin now() before them, whatever day the suite runs.
+beforeEach(() => {
+  setTestClock({
+    instant: parseInstant({ value: '2026-12-26T12:00:00.000Z' }),
+  });
+});
 
 function renderList(ui: ReactElement) {
   const router = createRouter({

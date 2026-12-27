@@ -14,6 +14,12 @@ import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth-client';
 import { authErrorMessage } from '@/lib/auth-error-message';
 
+const NOTICES = {
+  'password-changed': () => m.password_recovery_password_changed(),
+  'account-deleted': () => m.account_deleted_notice(),
+  'session-expired': () => m.auth_session_expired_notice(),
+};
+
 export default function SignInForm({
   onSwitchToSignUp,
   redirectTo,
@@ -72,9 +78,7 @@ export default function SignInForm({
           role="status"
           className="surface-subtle mb-6 px-3 py-2.5 text-foreground text-sm"
         >
-          {notice === 'password-changed'
-            ? m.password_recovery_password_changed()
-            : m.account_deleted_notice()}
+          {NOTICES[notice]()}
         </p>
       ) : null}
 

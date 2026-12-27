@@ -1553,7 +1553,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     expect(rowOf(/Carla Dias/).querySelector('img')).toHaveAttribute('alt', '');
     expect(
       rowOf(/Carla Dias/).querySelector('[data-slot="avatar"]'),
-    ).toHaveClass('rounded-full');
+    ).toHaveClass('rounded-md');
     expect(within(rowOf(/Carla Dias/)).queryByText('CD')).toBeNull();
     for (const [name, initials] of [
       [/Eva Faria/, 'EF'],

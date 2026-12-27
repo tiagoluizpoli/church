@@ -1,10 +1,12 @@
 import { m } from '@church/i18n/messages';
-import { render, screen } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { waitForDialogFocus } from '@/tests/setup/dialog';
 
 const mockUseMediaQuery = vi.fn();
 
@@ -16,7 +18,116 @@ afterEach(() => {
   vi.clearAllMocks();
 });
 
+/** The callers' shape: a button of their own and a controlled surface. */
+function Opener({ removesOpener = false }: { removesOpener?: boolean }) {
+  const [open, setOpen] = useState(false);
+  const [done, setDone] = useState(false);
+  return (
+    <main>
+      <h1>Schedule</h1>
+      {removesOpener && done ? null : (
+        <Button onClick={() => setOpen(true)}>Open</Button>
+      )}
+      <ResponsiveFormSurface
+        open={open}
+        onOpenChange={setOpen}
+        title="New Event"
+        footer={
+          <>
+            <Button variant="outline" onClick={() => setOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              onClick={() => {
+                setOpen(false);
+                setDone(true);
+              }}
+            >
+              Save
+            </Button>
+          </>
+        }
+      >
+        <Input aria-label="Title" />
+      </ResponsiveFormSurface>
+    </main>
+  );
+}
+
+function Nested() {
+  const [open, setOpen] = useState(false);
+  const [inner, setInner] = useState(false);
+  return (
+    <>
+      <Button onClick={() => setOpen(true)}>Open</Button>
+      <ResponsiveFormSurface open={open} onOpenChange={setOpen} title="Outer">
+        <Button onClick={() => setInner(true)}>Deeper</Button>
+        <ResponsiveFormSurface
+          open={inner}
+          onOpenChange={setInner}
+          title="Inner"
+        >
+          <Input aria-label="Title" />
+        </ResponsiveFormSurface>
+      </ResponsiveFormSurface>
+    </>
+  );
+}
+
 describe('ResponsiveFormSurface', () => {
+  describe.each([
+    true,
+    false,
+  ])('focus after closing (desktop=%s)', (desktop) => {
+    it.each([
+      'Cancel',
+      'Escape',
+      'Save',
+    ])('returns to the opener on %s', async (way) => {
+      mockUseMediaQuery.mockReturnValue(desktop);
+      const user = userEvent.setup();
+      render(<Opener />);
+      const opener = screen.getByRole('button', { name: 'Open' });
+
+      await user.click(opener);
+      await waitForDialogFocus();
+      if (way === 'Escape') await user.keyboard('{Escape}');
+      else await user.click(screen.getByRole('button', { name: way }));
+
+      await waitFor(() => expect(opener).toHaveFocus());
+    });
+
+    it('returns to the control inside the surface that opened another', async () => {
+      mockUseMediaQuery.mockReturnValue(desktop);
+      const user = userEvent.setup();
+      render(<Nested />);
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await waitForDialogFocus();
+      const deeper = screen.getByRole('button', { name: 'Deeper' });
+      await user.click(deeper);
+      await screen.findByRole('dialog', { name: 'Inner' });
+      await waitForDialogFocus();
+      await user.keyboard('{Escape}');
+
+      await waitFor(() => expect(deeper).toHaveFocus());
+    });
+
+    it('goes to the page heading when the action removes the opener', async () => {
+      mockUseMediaQuery.mockReturnValue(desktop);
+      const user = userEvent.setup();
+      render(<Opener removesOpener />);
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await waitForDialogFocus();
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(screen.getByRole('heading', { name: 'Schedule' })).toHaveFocus(),
+      );
+    });
+  });
+
   it('renders the Dialog shell at a mocked desktop viewport', () => {
     mockUseMediaQuery.mockReturnValue(true);
 

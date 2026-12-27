@@ -31,6 +31,12 @@ export interface ModulesOverdueAlertProps {
 
 export interface GraceRulerProps {
   bill: OverdueBill;
+  /** The title then says which Bill the dates are of. */
+  isOneOfSeveral: boolean;
+  /** Its day came, but it waits for a running time block. */
+  lockWaiting: boolean;
+  /** The 1st on which the locked Modules are turned off; null while none is locked. */
+  modulesOffOn: string | null;
 }
 
 export interface OverdueBannerTextInput {

@@ -4,11 +4,15 @@ import { useId } from 'react';
 import { BillInvoice } from './bill-invoice';
 import { BillStandingBadge } from './bill-standing-badge';
 import { billDay, billLineText, billMonth, billPastDue } from './bill-text';
-import type { CurrentBillPanelProps } from './bills.types';
+import type { BillStanding, CurrentBillPanelProps } from './bills.types';
 import { NoPayerLine } from './no-payer-line';
 import { PayNowButton } from './pay-now-dialog';
+import { cn } from '@/lib/utils';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { useTimezone } from '@/shared/hooks/use-timezone';
+
+/** The standings whose due day is still to be met. */
+const OWED = new Set<BillStanding>(['open', 'overdue', 'no-payer']);
 
 /**
  * Fatura atual: this month's Bill with its status and lines, and Pagar agora
@@ -22,6 +26,8 @@ export function CurrentBillPanel({
 }: CurrentBillPanelProps) {
   const titleId = useId();
   const { churchTimezone: timeZone } = useTimezone();
+  const isPastDue = bill ? billPastDue({ dueOn: bill.dueOn, timeZone }) : false;
+  const isOwed = bill ? OWED.has(bill.standing) : false;
 
   return (
     <section
@@ -40,17 +46,25 @@ export function CurrentBillPanel({
           <p className="text-muted-foreground text-sm">
             <span>{billMonth(bill.month)}</span>
             {' · '}
-            {(billPastDue({ dueOn: bill.dueOn, timeZone })
-              ? m.billing_bill_dates_overdue
-              : m.next_bill_dates)({
+            {m.billing_bill_issued({
               issued: billDay(
                 today({
                   instant: parseInstant({ value: bill.issuedAt }),
                   timeZone,
                 }),
               ),
-              due: billDay(bill.dueOn),
             })}
+            {' · '}
+            <span
+              className={cn(
+                'whitespace-nowrap',
+                isOwed && 'font-semibold text-foreground',
+              )}
+            >
+              {(isPastDue ? m.billing_bill_due_past : m.billing_bill_due)({
+                due: billDay(bill.dueOn),
+              })}
+            </span>
           </p>
         ) : null}
       </div>
@@ -100,6 +114,12 @@ export function CurrentBillPanel({
               data-testid="current-bill-preparing"
             >
               {m.billing_pay_preparing()}
+            </p>
+          ) : null}
+          {/* Overdue has the same line in the alert above. */}
+          {bill.standing === 'open' && isPastDue && bill.canPay ? (
+            <p className="text-pretty text-muted-foreground text-sm">
+              {m.billing_bill_clearing()}
             </p>
           ) : null}
           {showsServiceInvoices && bill.serviceInvoice ? (

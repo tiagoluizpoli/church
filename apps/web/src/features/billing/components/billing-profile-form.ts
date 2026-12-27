@@ -1,9 +1,11 @@
+import { m } from '@church/i18n/messages';
 import type {
   AddressLineInput,
   BillingProfileDraft,
   BodyOfInput,
   DraftOfInput,
   MaskedDocumentInput,
+  MissingFieldsInput,
 } from './billing-profile.types';
 import type { SaveBillingProfileBody } from '@/infrastructure/api/churchAPI.schemas';
 import { formatCnpj } from '@/shared/church-settings/church-settings-format';
@@ -16,7 +18,9 @@ export function draftOf({ profile }: DraftOfInput): BillingProfileDraft {
   return {
     legalName: profile.legalName ?? '',
     documentType: profile.documentType ?? '',
-    document: profile.document ?? '',
+    document: profile.document
+      ? maskedDocument({ document: profile.document })
+      : '',
     email: profile.email ?? '',
     street: address?.street ?? '',
     number: address?.number ?? '',
@@ -24,27 +28,41 @@ export function draftOf({ profile }: DraftOfInput): BillingProfileDraft {
     bairro: address?.bairro ?? '',
     city: address?.city ?? '',
     uf: address?.uf ?? '',
-    cep: address?.cep ?? '',
+    cep: address?.cep ? maskedCep(address.cep) : '',
   };
 }
 
+const maskedCep = (cep: string) => `${cep.slice(0, 5)}-${cep.slice(5)}`;
+
 const digitsOf = (value: string) => value.replace(/\D/g, '');
+
+/** The labels of the required fields still to fill, in the form's order. */
+export function missingFields({ draft }: MissingFieldsInput): string[] {
+  const required = [
+    [m.billing_profile_legal_name(), draft.legalName],
+    [m.billing_profile_document_type(), draft.documentType],
+    [m.billing_profile_document(), draft.document],
+    [m.billing_profile_email(), draft.email],
+    [m.church_settings_address_street(), draft.street],
+    [m.church_settings_address_number(), draft.number],
+    [m.church_settings_address_bairro(), draft.bairro],
+    [m.church_settings_address_city(), draft.city],
+    [m.church_settings_address_uf(), draft.uf],
+  ] as const;
+  const missing: string[] = required
+    .filter(([, value]) => value.trim() === '')
+    .map(([label]) => label);
+  if (digitsOf(draft.cep).length !== CEP_DIGITS) {
+    missing.push(m.church_settings_address_cep());
+  }
+  return missing;
+}
 
 /** The body to save, or null while a required field is empty. */
 export function bodyOf({ draft }: BodyOfInput): SaveBillingProfileBody | null {
   const { documentType, uf } = draft;
-  const required = [
-    draft.legalName,
-    draft.document,
-    draft.email,
-    draft.street,
-    draft.number,
-    draft.bairro,
-    draft.city,
-  ];
   if (documentType === '' || uf === '') return null;
-  if (required.some((value) => value.trim() === '')) return null;
-  if (digitsOf(draft.cep).length !== CEP_DIGITS) return null;
+  if (missingFields({ draft }).length > 0) return null;
   return {
     legalName: draft.legalName.trim(),
     documentType,
@@ -74,7 +92,7 @@ export function addressLine({ address }: AddressLineInput): string {
     cep,
   } = address;
   const place = [street, number, complement].filter(Boolean).join(', ');
-  const postal = cep ? `${cep.slice(0, 5)}-${cep.slice(5)}` : null;
+  const postal = cep ? maskedCep(cep) : null;
   return [place, neighborhood, `${city}/${uf}`, postal]
     .filter(Boolean)
     .join(' · ');

@@ -1,6 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { getLocale, overwriteGetLocale } from '@church/i18n/runtime';
-import { formatWeekdayShort, parseCalendarDay } from '@lunalabs/time';
+import {
+  formatWeekdayShort,
+  parseCalendarDay,
+  parseInstant,
+  setTestClock,
+} from '@lunalabs/time';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -18,6 +23,13 @@ import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { startHangingRefetch } from '@/tests/setup/refetch';
 import { renderRoute } from '@/tests/setup/render-route';
+
+// The fixtures are dated: pin now() before them, whatever day the suite runs.
+beforeEach(() => {
+  setTestClock({
+    instant: parseInstant({ value: '2026-12-26T12:00:00.000Z' }),
+  });
+});
 
 const api = vi.hoisted(() => ({
   getAskPreview: vi.fn(),

@@ -21,6 +21,7 @@ import {
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 
 export interface ResponsiveFormSurfaceProps {
   open: boolean;
@@ -73,6 +74,7 @@ export function ResponsiveFormSurface({
   // A review opens on its title, not with a focus ring on its first control.
   const titleRef = useRef<HTMLHeadingElement>(null);
   const wideForm = wide && !reviewSummary;
+  const returnFocus = useReturnFocus({ open });
   // `closeDisabled` holds for every way out (Escape, overlay, swipe), not just ×.
   const requestOpenChange = (next: boolean) => {
     if (closeDisabled && !next) return;
@@ -83,6 +85,7 @@ export function ResponsiveFormSurface({
     return (
       <Dialog open={open} onOpenChange={requestOpenChange}>
         <DialogContent
+          {...returnFocus}
           initialFocus={reviewSummary ? titleRef : undefined}
           closeDisabled={closeDisabled}
           closeLabel={closeLabel}
@@ -190,6 +193,7 @@ export function ResponsiveFormSurface({
   return (
     <Drawer open={open} onOpenChange={requestOpenChange} showSwipeHandle>
       <DrawerContent
+        {...returnFocus}
         data-testid={dataTestId}
         className={
           reviewSummary

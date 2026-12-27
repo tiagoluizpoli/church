@@ -22,6 +22,13 @@ import { mswServer } from '@/tests/setup/msw';
 import { renderRoute } from '@/tests/setup/render-route';
 import { queryClient } from '@/utils/api';
 
+// The fixtures are dated: pin now() before them, whatever day the suite runs.
+beforeEach(() => {
+  setTestClock({
+    instant: parseInstant({ value: '2026-12-26T12:00:00.000Z' }),
+  });
+});
+
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
     getSession: vi

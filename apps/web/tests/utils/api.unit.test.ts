@@ -16,6 +16,32 @@ function serverError(status: number) {
   });
 }
 
+describe('a session that ended (#2009)', () => {
+  it.each([
+    ['/app/account', '&notice=session-expired'],
+    ['/invitations/church/1', ''],
+  ])('leaves %s for sign-in, to come back to it', async (pathname, notice) => {
+    const assign = vi.fn();
+    vi.stubGlobal('window', {
+      location: { pathname, search: '', hash: '', assign },
+    });
+    const client = createQueryClient();
+
+    await client
+      .fetchQuery({
+        queryKey: ['thing'],
+        queryFn: () => Promise.reject(serverError(401)),
+        retry: false,
+      })
+      .catch(() => undefined);
+
+    expect(assign).toHaveBeenCalledWith(
+      `/login?redirect=${encodeURIComponent(pathname)}${notice}`,
+    );
+    vi.unstubAllGlobals();
+  });
+});
+
 describe('query error policy', () => {
   it('retries a server error once for a query that shows its own error', () => {
     const once = { serverErrorRetries: 1 };

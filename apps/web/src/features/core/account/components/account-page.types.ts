@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import type { GetAccountDeletion200 } from '@/infrastructure/api/churchAPI.schemas';
 
 export interface AccountPageProps {
@@ -32,6 +33,8 @@ export interface RefusalLineProps {
 
 export interface DeletionConsequencesProps {
   consequences: GetAccountDeletion200;
+  /** Where focus lands when the person opens the deletion. */
+  headingRef: RefObject<HTMLHeadingElement | null>;
 }
 
 export interface ChurchConsequencesProps {
@@ -44,6 +47,7 @@ export interface DeletionConfirmFormProps {
   onRefused: (refusals: AccountDeletionRefusal[]) => void;
   /** What deleting does may have changed: read it again. */
   onChanged: () => void;
+  onClose: () => void;
 }
 
 export interface DescribeDeleteErrorInput {

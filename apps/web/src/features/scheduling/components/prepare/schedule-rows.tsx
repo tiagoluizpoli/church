@@ -22,7 +22,9 @@ function stageLabel({ row, showOutstanding }: StageLabelInput): string {
       if (!asking) return m.schedules_asking_stage();
       if (!showOutstanding) return m.schedules_asking(asking);
       const unanswered = asking.asked - asking.confirmed;
-      return m.schedules_asking_outstanding({ count: unanswered });
+      return unanswered === 0
+        ? m.schedules_asking_answered()
+        : m.schedules_asking_outstanding({ count: unanswered });
     }
     case 'assigning':
       return showOutstanding

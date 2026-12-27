@@ -65,9 +65,12 @@ export function PlanningEventCard({
       )}
       data-testid="planning-event-card"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
+      <div className="flex items-start justify-between gap-3">
         <div
-          className={cn('space-y-1', row.isHidden && 'text-muted-foreground')}
+          className={cn(
+            'min-w-0 space-y-1',
+            row.isHidden && 'text-muted-foreground',
+          )}
         >
           <div
             className={cn(
@@ -92,12 +95,15 @@ export function PlanningEventCard({
           <div className="text-muted-foreground text-xs">
             {timeBlockCountLabel({ count: row.eventTimeBlocks.length })}
           </div>
+          {/* Under the facts, so a long name keeps the actions top right. */}
+          <div className="flex flex-wrap items-center gap-1">
+            <Badge variant={eventStatusBadgeVariant({ status: row.status })}>
+              {eventStatusLabel({ status: row.status })}
+            </Badge>
+            {row.isHidden ? <HiddenBadge /> : null}
+          </div>
         </div>
-        <div className="flex flex-wrap items-center gap-1">
-          <Badge variant={eventStatusBadgeVariant({ status: row.status })}>
-            {eventStatusLabel({ status: row.status })}
-          </Badge>
-          {row.isHidden ? <HiddenBadge /> : null}
+        <div className="shrink-0">
           <EventRowActions
             cycleId={cycleId}
             row={row}
@@ -115,9 +121,9 @@ export function PlanningEventCard({
             <li
               key={eventTimeBlock.eventTimeBlockId}
               data-testid="planning-event-time-block-item"
-              className="flex flex-wrap items-center justify-between gap-2"
+              className="flex items-center justify-between gap-2"
             >
-              <span className="flex flex-wrap items-center gap-2">
+              <span className="flex min-w-0 flex-wrap items-center gap-2">
                 <span
                   className={cn(
                     eventTimeBlock.status === 'cancelled' && 'line-through',

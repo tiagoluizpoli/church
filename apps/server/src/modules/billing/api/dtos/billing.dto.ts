@@ -28,6 +28,11 @@ export const billSchema = z.object({
    * Billing Profile at issue).
    */
   standing: z.enum(['open', 'overdue', 'paid', 'nothing-to-pay', 'no-payer']),
+  /**
+   * The day its payment counts, in the Church's time zone. Null for a Bill
+   * that isn't paid, and for a paid one with no such day kept.
+   */
+  paidOn: calendarDaySchema.nullable(),
   /** Why a forgiven Bill has nothing to pay; null for any other. */
   forgivenReason: z.enum(['below_minimum', 'waived']).nullable(),
   /** Pagar agora: unpaid, with a payable charge; never R$ 0 or forgiven. */
@@ -81,6 +86,18 @@ export const billingResponseSchema = z.object({
         kind: z.literal('approaching'),
         /** The Range the count would move into. */
         nextRange: memberRangeSchema,
+        /**
+         * Each paid Module on whose price the next Range changes, per month
+         * in whole reais, at the prices in effect on next month's 1st. Empty
+         * under a Courtesy; a Module that is free now isn't in it.
+         */
+        modules: z.array(
+          z.object({
+            module: z.string(),
+            priceReais: z.number().int(),
+            nextPriceReais: z.number().int(),
+          }),
+        ),
       }),
       z.object({
         kind: z.literal('crossed'),
@@ -100,6 +117,14 @@ export const billingResponseSchema = z.object({
     })
     .nullable(),
   showsServiceInvoices: showsServiceInvoicesSchema,
+});
+
+export const billStatusParamsSchema = z.object({
+  billId: z.uuid(),
+});
+
+export const billStatusResponseSchema = z.object({
+  status: z.enum(['unpaid', 'paid', 'nothing-to-pay', 'forgiven']),
 });
 
 export const listBillsQuerystringSchema = withDefaultPageLimit({

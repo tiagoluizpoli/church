@@ -10,12 +10,20 @@ import type {
 } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { MemberCountRepository } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
+import type { ModuleTrial } from '@/modules/billing/domain/contracts/infrastructure/module-trial.repository';
 import type { PaymentProviderName } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { PixAutomaticRepository } from '@/modules/billing/domain/contracts/infrastructure/pix-automatic.repository';
-import type { BillStanding } from '@/modules/billing/domain/services/bill/bill-standing.types';
+import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
+import type {
+  BillStanding,
+  StoredBillStatus,
+} from '@/modules/billing/domain/services/bill/bill-standing.types';
 import type { CourtesyPeriod } from '@/modules/billing/domain/services/courtesy/courtesy.types';
 import type { PixAutomaticState } from '@/modules/billing/domain/services/payment/pix-automatic-state.types';
-import type { RangeNotice } from '@/modules/billing/domain/services/pricing/range-notice.types';
+import type {
+  ApproachingRangeNotice,
+  CrossedRangeNotice,
+} from '@/modules/billing/domain/services/pricing/range-notice.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { PlatformSettingsRepository } from '@/modules/core/domain/contracts/infrastructure/platform-settings.repository';
@@ -37,6 +45,24 @@ export interface ChurchBillView
   /** Its Service Invoice; null with none and none coming. */
   serviceInvoice: BillInvoiceView | null;
 }
+
+/** What a Module costs a month now and in the next Member Range, whole reais. */
+export interface ModuleRangePrices {
+  module: string;
+  priceReais: number;
+  nextPriceReais: number;
+}
+
+/** "Near the next Range", with what changes there. */
+export interface ApproachingRangeAlert extends ApproachingRangeNotice {
+  /**
+   * The paid Modules on whose price the next Range changes. Empty under a
+   * Courtesy, and without a Module that is free now or has no price.
+   */
+  modules: ModuleRangePrices[];
+}
+
+export type RangeAlert = ApproachingRangeAlert | CrossedRangeNotice;
 
 /** How the Church pays: Pix or boleto each month, or Pix Automático while it is active. */
 export type BillingPaymentMethod = 'pix-or-boleto-monthly' | 'pix-automatic';
@@ -61,7 +87,7 @@ export interface BillingOverview {
    * Member Range alerts, only while a paid Module is on, and not while a
    * Courtesy waits for its ending notice (spec #1554, section 6).
    */
-  alerts: RangeNotice[];
+  alerts: RangeAlert[];
   /** The Courtesy in force now; null with none. */
   courtesy: BillingCourtesyView | null;
   /** Service Invoices are on, or a Bill of the Church has one (spec #1553). */
@@ -72,6 +98,11 @@ export interface BillingCourtesyView {
   /** Its last day, in the Church's time zone; null is open-ended. */
   until: CalendarDay | null;
   endingNoticeSent: boolean;
+}
+
+export interface FindBillStatusInput {
+  churchId: ChurchId;
+  billId: string;
 }
 
 export interface ListBillsInput {
@@ -113,11 +144,12 @@ export interface IsLateInput {
   backOnAt: Instant | null;
 }
 
-/** Today in the Church's time zone, and that time zone. */
+/** Today in the Church's time zone, that time zone, and what may be free. */
 export interface ChurchToday {
   day: CalendarDay;
   timeZone: string;
   periods: CourtesyPeriod[];
+  trials: ModuleTrial[];
 }
 
 export interface PixAutomaticOfInput {
@@ -132,12 +164,21 @@ export interface AlertsOfInput {
   churchId: ChurchId;
   /** This month's 1st, in the Church's time zone. */
   month: CalendarDay;
+  facts: ChurchToday;
+}
+
+export interface RangePricesOfInput extends AlertsOfInput {
+  modules: readonly string[];
+  /** The next Range's position, from 2. */
+  nextPosition: number;
 }
 
 /** Faturamento's reads; it writes nothing and calls no provider. */
 export interface IBillingReader {
   read(input: ReadBillingInput): Promise<BillingOverview>;
   listBills(input: ListBillsInput): Promise<BillsPage>;
+  /** One Bill's stored status, a single read; null for no such Bill of the Church. */
+  findBillStatus(input: FindBillStatusInput): Promise<StoredBillStatus | null>;
 }
 
 export interface BillingReaderDependencies {
@@ -145,11 +186,13 @@ export interface BillingReaderDependencies {
   courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   billRepository: Pick<
     BillRepository,
-    'findChurchBillOfMonth' | 'listChurchBills'
+    'findChurchBillOfMonth' | 'findChurchBillStatus' | 'listChurchBills'
   >;
   memberCountRepository: Pick<MemberCountRepository, 'findHighest'>;
   /** Which paid Modules are on: Range alerts show only with one. */
   churchModuleRepository: Pick<ChurchModuleRepository, 'listOn'>;
+  /** Read only for a Church near the next Range. */
+  priceTableRepository: Pick<PriceTableRepository, 'findPriceInEffect'>;
   pixAutomaticRepository: Pick<
     PixAutomaticRepository,
     'findLatestAuthorization'

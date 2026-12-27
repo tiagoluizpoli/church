@@ -1,22 +1,24 @@
 import type { MemberRange } from './member-range.types';
 
+export interface ApproachingRangeNotice {
+  kind: 'approaching';
+  /** `approaching:<range>`, the Range whose upper boundary is near. */
+  key: string;
+  /** The Range the count would move into. */
+  nextRange: MemberRange;
+}
+
+export interface CrossedRangeNotice {
+  kind: 'crossed';
+  /** `crossed:<range>`, the Range the count moved into. */
+  key: string;
+  memberRange: MemberRange;
+  /** Last month's Range. */
+  previousRange: MemberRange;
+}
+
 /** A Member Range notice due, with the key it is recorded under on the count row. */
-export type RangeNotice =
-  | {
-      kind: 'approaching';
-      /** `approaching:<range>`, the Range whose upper boundary is near. */
-      key: string;
-      /** The Range the count would move into. */
-      nextRange: MemberRange;
-    }
-  | {
-      kind: 'crossed';
-      /** `crossed:<range>`, the Range the count moved into. */
-      key: string;
-      memberRange: MemberRange;
-      /** Last month's Range. */
-      previousRange: MemberRange;
-    };
+export type RangeNotice = ApproachingRangeNotice | CrossedRangeNotice;
 
 export interface DueRangeNoticesInput {
   /** This month's highest count so far. */

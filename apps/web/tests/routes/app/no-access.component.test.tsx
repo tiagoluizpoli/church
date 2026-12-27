@@ -23,7 +23,7 @@ describe('no-access route (F10)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getSession.mockResolvedValue({
-      data: { user: { id: 'u1' }, session: {} },
+      data: { user: { id: 'u1', email: 'marta@example.test' }, session: {} },
     });
   });
 
@@ -53,6 +53,19 @@ describe('no-access route (F10)', () => {
     expect(
       screen.getByText(
         m.no_access_removed_from({ churchName: 'Igreja Central' }),
+      ),
+    ).toBeVisible();
+  });
+
+  it.each([
+    '/app/no-access',
+    '/app/no-access?removedFrom=Igreja+Central',
+  ])('says which e-mail is signed in, at %s (#2009)', async (initialPath) => {
+    renderRoute({ initialPath });
+
+    expect(
+      await screen.findByText(
+        m.no_access_signed_in_as({ email: 'marta@example.test' }),
       ),
     ).toBeVisible();
   });

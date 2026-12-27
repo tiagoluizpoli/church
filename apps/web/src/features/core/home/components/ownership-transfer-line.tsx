@@ -15,7 +15,7 @@ import { peopleApi } from '@/utils/api-instances';
  * the notification still tells both.
  */
 export function OwnershipTransferLine({ churchId, userId }: HomeSectionProps) {
-  const { access, memberId } = useCallerCapabilities();
+  const { access, memberId } = useCallerCapabilities({ onlyWatches: true });
   const { churchTimezone: timeZone } = useTimezone();
   const { data } = useQuery({
     queryKey: ownOwnershipTransferQueryKey({ churchId, userId }),

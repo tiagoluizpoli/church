@@ -26,6 +26,8 @@ export interface ModulesListProps {
   onChanges: (changes: ModuleChange[]) => void;
   /** Only for who may see the Church's bills. */
   proRated: ProRatedAmounts;
+  /** Whether the next Bill shows beside the list. */
+  seesBills: boolean;
   onModulesChanged: () => void;
 }
 

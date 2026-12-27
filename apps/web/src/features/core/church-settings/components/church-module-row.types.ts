@@ -19,6 +19,8 @@ export interface ModuleRowProps {
   proRatedCentavos: number | undefined;
   /** While a Bill is overdue no off Module can be turned on. */
   turnOnBlocked: boolean;
+  /** Has the next Bill beside the list, which tells the Trial and what is owed. */
+  seesBills: boolean;
   onFlip: () => void;
   onNotice: (notice: ModuleNotice | undefined) => void;
   onModulesChanged: () => void;
@@ -27,4 +29,6 @@ export interface ModuleRowProps {
 export interface TurnOffMeaningProps
   extends Pick<OffDataTextInput, 'texts' | 'dataRetention'> {
   openCycles: OpenCycle[];
+  /** Whoever may see bills is told that turning off forgives none. */
+  owesBill: boolean;
 }

@@ -487,7 +487,7 @@ describe('MySchedulePage', () => {
       ),
     ).toBeVisible();
     expect(
-      screen.getByRole('link', { name: 'Answer availability' }),
+      screen.getByRole('link', { name: 'View availability' }),
     ).toHaveAttribute('href', '/app/availability');
   });
 

@@ -361,6 +361,14 @@ async function mintInvitation({
   return { id: minted.id, churchInvitationId: minted.churchInvitationId };
 }
 
+async function nameOf(userId: string): Promise<string | undefined> {
+  const [found] = await testDb
+    .select({ name: user.name })
+    .from(user)
+    .where(eq(user.id, userId));
+  return found?.name;
+}
+
 function redemptionUrl({ invitationId }: RedemptionUrlInput): string {
   return `/api/v1/redemption/church/${invitationId}`;
 }
@@ -381,6 +389,7 @@ describe('Church invitation redemption HTTP boundary', () => {
       churchName: fixture.churchA.name,
       churchAccessLevel: 'member',
       expiresAt: expect.any(String),
+      inviterName: await nameOf(fixture.adminA),
       ministry: {
         invitationId: invitation.id,
         name: expect.stringMatching(/^Worship /),
@@ -395,6 +404,30 @@ describe('Church invitation redemption HTTP boundary', () => {
           roleNames: [expect.stringMatching(/^Vocalist /)],
         },
       ],
+    });
+  });
+
+  it('names no inviter who has left the Church, and still answers the invitation', async () => {
+    const invitation = await mintInvitation();
+    await testDb
+      .delete(member)
+      .where(
+        and(
+          eq(member.organizationId, fixture.churchA.id),
+          eq(member.userId, fixture.adminA),
+        ),
+      );
+    const { app } = await createHarness();
+
+    const response = await app.inject({
+      method: 'GET',
+      url: redemptionUrl({ invitationId: invitation.churchInvitationId }),
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json()).toMatchObject({
+      churchName: fixture.churchA.name,
+      inviterName: null,
     });
   });
 
@@ -1486,6 +1519,8 @@ describe('plain first-admin Church Invitation over HTTP', () => {
       churchName: plain.churchName,
       churchAccessLevel: 'admin',
       expiresAt: expect.any(String),
+      // The Platform Operator who set the Church up is nobody the invitee knows.
+      inviterName: null,
       ministries: [],
     });
   });

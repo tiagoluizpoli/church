@@ -95,6 +95,10 @@ const personOwnershipTransferSchema = z.object({
     .nullable(),
 });
 
+/** The pending Ownership Transfer that concerns the caller, as their own page tells it. */
+export const ownOwnershipTransferResponseSchema =
+  personOwnershipTransferSchema.pick({ pending: true });
+
 export const personDetailResponseSchema = z.object({
   /** Church Membership id: opaque, not a Volunteer or User id. */
   id: z.string(),

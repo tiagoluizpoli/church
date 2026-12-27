@@ -251,6 +251,10 @@ describe('Invitation page', () => {
     expect(fact(m.invitations_fact_closure())).toHaveTextContent(
       /Revogado por Ana Admin em 05\/11\/2026 10:00$/,
     );
+    // How it ended comes before every other fact.
+    expect(screen.getAllByRole('term')[0]).toHaveTextContent(
+      m.invitations_fact_closure(),
+    );
     expect(
       screen.getByText(m.invitations_status_revoked()),
     ).toBeInTheDocument();

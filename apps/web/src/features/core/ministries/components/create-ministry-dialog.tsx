@@ -54,7 +54,7 @@ export function CreateMinistryDialog() {
             initialName=""
             autoFocus
             onSave={create}
-            renderActions={(pending) => (
+            renderActions={({ pending }) => (
               <DialogFooter>
                 <Button
                   type="button"

@@ -24,6 +24,7 @@ import {
   ministryMembershipParamsSchema,
   ownershipTransferParamsSchema,
   ownershipTransferResponseSchema,
+  ownOwnershipTransferResponseSchema,
   peopleListQuerystringSchema,
   peopleListResponseSchema,
   personDetailResponseSchema,
@@ -339,6 +340,46 @@ export class PeopleController implements FastifyController {
         request,
         permission: 'core:ownership.change',
       });
+
+    app.get(
+      '/ownership-transfer',
+      {
+        schema: {
+          tags: ['people'],
+          operationId: 'getOwnOwnershipTransfer',
+          summary: "Get the caller's pending Ownership Transfer",
+          description:
+            'The pending Ownership Transfer of the Active Church, for the Owner, who may cancel it, and for the person who will receive it. Null for anyone else, as with none pending.',
+          response: {
+            200: ownOwnershipTransferResponseSchema,
+            ...authErrorResponses,
+          },
+        },
+        // What the Notification of the start already told the same two people.
+        preHandler: (request) =>
+          assertPermissionHeld({
+            authorityGuard: this.authorityGuard,
+            request,
+            permission: 'core:own-notifications.view',
+          }),
+      },
+      async (request, reply) => {
+        const caller = requestCaller({ request });
+        const { churchId, userId } = caller;
+        const { allowed: mayTransfer } =
+          await this.authorityGuard.decidePermissionAnywhere({
+            ...caller,
+            permission: 'core:ownership.change',
+          });
+        const { pending } = await this.ownershipTransferManager.describe({
+          churchId,
+          userId,
+          isOwner: mayTransfer,
+          callerMayTransfer: mayTransfer,
+        });
+        return reply.send({ pending });
+      },
+    );
 
     app.post(
       '/:memberId/ownership-transfer',

@@ -32,6 +32,7 @@ export type NotificationNavigationTarget =
   | { to: '/app/notifications' }
   | { to: '/app' }
   | { to: '/app/billing' }
+  | { to: '/app/modules' }
   | { to: '/app/my-schedule' }
   | { to: '/app/my-schedule/$assignmentId'; params: { assignmentId: string } }
   | {

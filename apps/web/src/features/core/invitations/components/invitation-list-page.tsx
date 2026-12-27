@@ -4,6 +4,7 @@ import { useState } from 'react';
 import type {
   FilterBarProps,
   InvitationListPageProps,
+  InvitationOutcome,
   InvitationRowProps,
   RowActionProps,
 } from './invitation-list-page.types';
@@ -90,16 +91,41 @@ function endDate({ item }: RowActionProps): string | null | undefined {
   return item.displayStatus === 'closed' ? item.closure?.at : item.expiresAt;
 }
 
-/** The date with what it is: the same column holds the end of three different states. */
+/** How a closed offer ended; the filter keeps the one word for all of them. */
+const OUTCOMES: Record<
+  Exclude<ListInvitations200ItemsItem['status'], 'pending'>,
+  InvitationOutcome
+> = {
+  accepted: {
+    label: m.invitations_status_accepted,
+    on: m.invitations_accepted_on,
+  },
+  rejected: {
+    label: m.invitations_status_declined,
+    on: m.invitations_declined_on,
+  },
+  canceled: {
+    label: m.invitations_status_revoked,
+    on: m.invitations_revoked_on,
+  },
+};
+
+/** The row's own word: a closed one says how it ended. */
+function rowStatusLabel({ item }: RowActionProps): string {
+  return item.status === 'pending'
+    ? statusLabel(item.displayStatus)
+    : OUTCOMES[item.status].label();
+}
+
+/** The date with what it is: the same column holds the end of different states. */
 function endLabel({ item, timeZone }: InvitationRowProps): string | null {
   const value = endDate({ item });
   if (!value) return null;
   const date = formatInstantOf({ value, timeZone });
-  return {
-    pending: m.invitations_expires,
-    expired: m.invitations_expired_on,
-    closed: m.invitations_closed_on,
-  }[item.displayStatus]({ date });
+  if (item.status !== 'pending') return OUTCOMES[item.status].on({ date });
+  return item.displayStatus === 'expired'
+    ? m.invitations_expired_on({ date })
+    : m.invitations_expires({ date });
 }
 
 function invitationRowId(item: ListInvitations200ItemsItem): string {
@@ -169,7 +195,7 @@ function InvitationCard({ item, timeZone }: InvitationRowProps) {
           <span className="min-w-0 font-medium text-sm [overflow-wrap:anywhere]">
             <Addressee email={item.email} />
           </span>
-          <Badge variant="outline">{statusLabel(item.displayStatus)}</Badge>
+          <Badge variant="outline">{rowStatusLabel({ item })}</Badge>
         </div>
         <div className="-my-2 -mr-2">
           <InvitationActions item={item} />
@@ -444,9 +470,7 @@ export function InvitationListPage({
               renderCell={({ item, column }) => {
                 if (column.id === 'status')
                   return (
-                    <Badge variant="outline">
-                      {statusLabel(item.displayStatus)}
-                    </Badge>
+                    <Badge variant="outline">{rowStatusLabel({ item })}</Badge>
                   );
                 if (column.id === 'grants')
                   return (

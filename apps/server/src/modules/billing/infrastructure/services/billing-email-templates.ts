@@ -624,17 +624,14 @@ const OVERDUE_TITLES = {
 
 /**
  * What a Grace Period notice adds below the amount (spec #1552, section 11):
- * "se você já pagou" on the first notice (O1); the Lock threat, its date and
- * that Pix counts at once on the last; or, with nothing to lock, that no
- * Module can be turned on; and the Dados de cobrança without a payer.
+ * the Lock threat, its date and that Pix counts at once on the last; or, with
+ * nothing to lock, that no Module can be turned on; the Dados de cobrança
+ * without a payer; and "se você já pagou" on the first notice (O1).
  */
 export function graceLines({ payload, locale }: GraceLinesInput): string[] {
   const options = { locale };
   const { stage, lockOn, nothingToLock, hasPayer } = payload;
   const lines: string[] = [];
-  if (stage === 'first') {
-    lines.push(m.notification_bill_overdue_already_paid({}, options));
-  }
   if (nothingToLock) {
     lines.push(m.notification_grace_nothing_to_lock({}, options));
   } else if (lockOn) {
@@ -648,6 +645,10 @@ export function graceLines({ payload, locale }: GraceLinesInput): string[] {
   }
   if (!hasPayer) {
     lines.push(m.notification_bill_issued_no_profile({}, options));
+  }
+  // Last: what to do about the Bill comes before the excuse for ignoring this.
+  if (stage === 'first') {
+    lines.push(m.notification_bill_overdue_already_paid({}, options));
   }
   return lines;
 }

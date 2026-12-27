@@ -436,12 +436,22 @@ export class DrizzleMinistryInvitationRepository
         offeredAccessRole: churchInvitation.offeredAccessRole,
         churchName: organization.name,
         expiresAt: churchInvitation.expiresAt,
+        inviterName: user.name,
       })
       .from(churchInvitation)
       .innerJoin(
         organization,
         eq(organization.id, churchInvitation.organizationId),
       )
+      // Only a Church Member is named: never the Platform Operator, who invites the first Admin.
+      .leftJoin(
+        member,
+        and(
+          eq(member.organizationId, churchInvitation.organizationId),
+          eq(member.userId, churchInvitation.inviterId),
+        ),
+      )
+      .leftJoin(user, eq(user.id, member.userId))
       .where(
         and(
           eq(churchInvitation.id, churchInvitationId),
@@ -457,6 +467,7 @@ export class DrizzleMinistryInvitationRepository
       churchName: found.churchName,
       churchAccessLevel: churchAccessLevelOf(found),
       expiresAt: found.expiresAt,
+      inviterName: found.inviterName,
       ministries: await this.findPendingPairedMinistries({
         churchInvitationId,
         now,

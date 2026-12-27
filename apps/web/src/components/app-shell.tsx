@@ -57,6 +57,7 @@ import type {
   RailSlot,
   RailWalkInput,
   ResolveBreadcrumbLabelInput,
+  SplitByManageInput,
   ToggleIdInput,
   UnlistedPage,
   UnlistedPageNameInput,
@@ -94,14 +95,7 @@ const HOME_ENTRY: NavEntry = {
 };
 
 // The Core: add or retarget a Church entry here. Order is render order.
-const CHURCH_ENTRIES: NavEntry[] = [
-  {
-    label: () => m.nav_church_identity(),
-    to: '/app/church-identity',
-    icon: Church,
-    isVisible: (access) =>
-      access.heldAnywhere({ permission: 'core:church-settings.view' }),
-  },
+const CHURCH_TOP_ENTRIES: NavEntry[] = [
   {
     label: () => m.nav_ministries(),
     to: '/app/ministries',
@@ -118,26 +112,15 @@ const CHURCH_ENTRIES: NavEntry[] = [
   },
 ];
 
-// Who pays the Church's Bills: the Owner and Finance, just before Módulos.
-const BILLING_ENTRY: NavEntry = {
-  label: () => m.nav_billing(),
-  to: '/app/billing',
-  icon: Receipt,
-  isVisible: (access) =>
-    access.heldAnywhere({ permission: 'billing:bills.view' }),
-};
-
-// Last in Igreja, whatever else is there.
-const MODULES_ENTRY: NavEntry = {
-  label: () => m.nav_modules(),
-  to: '/app/modules',
-  icon: Blocks,
-  isVisible: (access) =>
-    access.heldAnywhere({ permission: 'core:modules.view' }),
-};
-
-// The Church's Events: under Scheduling's Gerenciar, or Igreja while that Module is off.
-const EVENT_ENTRIES: NavEntry[] = [
+// The Church's own setup and calendar, whatever Modules are on. Bills before Módulos, last.
+const CHURCH_MANAGE_ENTRIES: NavEntry[] = [
+  {
+    label: () => m.nav_church_identity(),
+    to: '/app/church-identity',
+    icon: Church,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:church-settings.view' }),
+  },
   {
     label: () => m.nav_event_templates(),
     to: '/app/event-templates',
@@ -151,6 +134,21 @@ const EVENT_ENTRIES: NavEntry[] = [
     icon: CalendarRange,
     isVisible: (access) =>
       access.heldAnywhere({ permission: 'core:calendar.view' }),
+  },
+  // Who pays the Church's Bills: the Owner and Finance.
+  {
+    label: () => m.nav_billing(),
+    to: '/app/billing',
+    icon: Receipt,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'billing:bills.view' }),
+  },
+  {
+    label: () => m.nav_modules(),
+    to: '/app/modules',
+    icon: Blocks,
+    isVisible: (access) =>
+      access.heldAnywhere({ permission: 'core:modules.view' }),
   },
 ];
 
@@ -179,7 +177,6 @@ const NAV_MODULES: NavModule[] = [
       },
     ],
     manage: [
-      ...EVENT_ENTRIES,
       {
         label: () => m.nav_schedules(),
         to: '/app/schedules',
@@ -196,49 +193,62 @@ function groupOf(group: NavGroupNode): NavGroupNode[] {
   return group.children.length > 0 ? [group] : [];
 }
 
-// The one nav tree: Início, the Core, then one group per Module that is on.
-function buildNavTree({ access, modulesOn }: BuildNavTreeInput): NavNode[] {
-  const schedulingOff = isModuleOff({ module: 'scheduling', modulesOn });
+// A group's visible items: the top ones, then the managing ones under Gerenciar.
+// With one side only there is nothing to tell apart: no sub-heading.
+function splitByManage({
+  groupId,
+  top,
+  manage,
+  access,
+}: SplitByManageInput): NavNode[] {
   const visible = (entries: NavEntry[]) =>
     entries.filter((entry) => entry.isVisible(access));
+  const open = visible(top);
+  const managing = visible(manage);
+  if (open.length === 0 || managing.length === 0) {
+    return [...open, ...managing];
+  }
+  return [
+    ...open,
+    {
+      id: `${groupId}-manage`,
+      label: () => m.nav_group_management(),
+      level: 2,
+      children: managing,
+    },
+  ];
+}
+
+// The one nav tree: Início, the Core, then one group per Module that is on.
+function buildNavTree({ access, modulesOn }: BuildNavTreeInput): NavNode[] {
   return [
     HOME_ENTRY,
     ...groupOf({
       id: 'church',
       label: () => m.nav_group_church(),
       level: 1,
-      children: visible([
-        ...CHURCH_ENTRIES,
-        ...(schedulingOff ? EVENT_ENTRIES : []),
-        BILLING_ENTRY,
-        MODULES_ENTRY,
-      ]),
+      children: splitByManage({
+        groupId: 'church',
+        top: CHURCH_TOP_ENTRIES,
+        manage: CHURCH_MANAGE_ENTRIES,
+        access,
+      }),
     }),
     ...NAV_MODULES.filter(
       ({ module }) => !isModuleOff({ module, modulesOn }),
-    ).flatMap((module) => {
-      const mine = visible(module.mine);
-      const manage = visible(module.manage);
-      // With one side only there is nothing to tell apart: no sub-heading.
-      const children =
-        mine.length > 0 && manage.length > 0
-          ? [
-              ...mine,
-              ...groupOf({
-                id: `${module.id}-manage`,
-                label: () => m.nav_group_management(),
-                level: 2,
-                children: manage,
-              }),
-            ]
-          : [...mine, ...manage];
-      return groupOf({
+    ).flatMap((module) =>
+      groupOf({
         id: module.id,
         label: module.label,
         level: 1,
-        children,
-      });
-    }),
+        children: splitByManage({
+          groupId: module.id,
+          top: module.mine,
+          manage: module.manage,
+          access,
+        }),
+      }),
+    ),
   ];
 }
 

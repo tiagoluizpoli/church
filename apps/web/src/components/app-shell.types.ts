@@ -50,6 +50,14 @@ export interface NavModule {
   manage: NavEntry[];
 }
 
+export interface SplitByManageInput {
+  /** The group's `id`, which names its Gerenciar sub-group. */
+  groupId: string;
+  top: NavEntry[];
+  manage: NavEntry[];
+  access: CallerAccess;
+}
+
 /** One rail slot: an item (with its sub-group, if any) or a separator line. */
 export type RailSlot =
   | { kind: 'item'; entry: NavEntry; subGroup: string | null }

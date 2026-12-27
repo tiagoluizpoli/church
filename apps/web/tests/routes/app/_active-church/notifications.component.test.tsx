@@ -1420,6 +1420,109 @@ describe('Notifications page', () => {
       );
     });
 
+    it.each([
+      {
+        name: 'the Lock ahead, as the last notice says it',
+        data: {
+          stage: 'last',
+          lockOn: '2027-01-05',
+          toPay: { by: '2027-01-04', locked: false, hasOthers: false },
+        },
+        summary:
+          'Pague R$ 99,00 até 04/01/2027 para os módulos pagos continuarem liberados.',
+        details: [
+          'R$ 99,00, com vencimento em 10/12/2026.',
+          'Se ela não for paga antes de 05/01/2027, os módulos pagos ficam só para leitura a partir desse dia.',
+          'O Pix conta na hora; o boleto pode levar alguns dias úteis.',
+        ],
+      },
+      {
+        name: 'its Lock day come, not locked yet',
+        data: { toPay: { by: null, locked: false, hasOthers: false } },
+        summary:
+          'Pague R$ 99,00 agora para os módulos pagos não ficarem só para leitura.',
+        details: [
+          'R$ 99,00, com vencimento em 10/12/2026.',
+          'Se ela não for paga, os módulos pagos vão ficar só para leitura.',
+          'Se você já pagou, desconsidere este aviso.',
+        ],
+      },
+      {
+        name: 'locked, with another Bill late',
+        data: { toPay: { by: null, locked: true, hasOthers: true } },
+        summary:
+          'Pague R$ 99,00 para os módulos pagos voltarem ao normal. Pague também as outras faturas atrasadas.',
+        details: [
+          'R$ 99,00, com vencimento em 10/12/2026.',
+          'Se você já pagou, desconsidere este aviso.',
+        ],
+      },
+      {
+        name: 'nothing to lock',
+        data: {
+          nothingToLock: true,
+          toPay: { by: null, locked: false, hasOthers: false },
+        },
+        summary: 'Pague R$ 99,00 para poder ligar módulos de novo.',
+        details: [
+          'R$ 99,00, com vencimento em 10/12/2026.',
+          'Nenhum módulo pode ser ligado até a fatura ser paga.',
+          'Se você já pagou, desconsidere este aviso.',
+        ],
+      },
+      {
+        name: 'no payer',
+        data: {
+          hasPayer: false,
+          toPay: { by: '2027-01-04', locked: false, hasOthers: false },
+        },
+        summary:
+          'Para pagar, adicione os dados de cobrança em Faturamento. Pague R$ 99,00 até 04/01/2027 para os módulos pagos continuarem liberados.',
+        details: [
+          'R$ 99,00, com vencimento em 10/12/2026.',
+          'Se ela não for paga, os módulos pagos vão ficar só para leitura.',
+          'Se você já pagou, desconsidere este aviso.',
+        ],
+      },
+    ])('starts an unpaid Bill’s notice with what to do: $name', async ({
+      data,
+      summary,
+      details,
+    }) => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(
+        page([
+          moneyEvent('bill_overdue', {
+            month: '2026-12-01',
+            dueOn: '2026-12-10',
+            stage: 'first',
+            lockOn: null,
+            nothingToLock: false,
+            hasPayer: true,
+            ...data,
+          }),
+        ]),
+      );
+      renderPage();
+
+      const list = await mobileList();
+      expect(within(list).getByText(summary)).toBeVisible();
+      expect(within(list).getByText('Pagar')).toBeVisible();
+      await userEvent.click(
+        within(list).getByRole('button', {
+          name: m.notification_details_expand(),
+        }),
+      );
+      const [first = ''] = details;
+      const shown = (await within(list).findByText(first)).closest('.grid');
+      const lines = [...(shown?.children ?? [])].map((line) =>
+        line.textContent?.replaceAll('\u00a0', ' '),
+      );
+      expect(lines).toEqual(details);
+    });
+
     it('words a waived Bill with its month and amount, and nothing owed (spec #1554)', async () => {
       callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
         callerCapabilitiesFixture({ isChurchAdmin: true, seesBills: true }),

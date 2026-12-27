@@ -15,6 +15,8 @@ import type {
   ChurchDayInput,
   DeletionWordsInput,
   GraceLinesInput,
+  OverdueWordsInput,
+  PayLineInput,
   WhatGoesInput,
 } from '@/features/billing/lib/billing-notification-kinds.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
@@ -108,6 +110,54 @@ function graceLines({
   // Last: what to do about the Bill comes before the excuse for ignoring this.
   if (firstNotice) lines.push(m.notification_bill_overdue_already_paid());
   return lines;
+}
+
+/** What paying a late Bill does as things stand now, by the server's answer. */
+function payLine({ data, toPay }: PayLineInput): string {
+  const amount = formatCentavos({ centavos: data.amountCentavos });
+  if (toPay.locked)
+    return m.notification_bill_overdue_pay_to_unlock({ amount });
+  if (data.nothingToLock) {
+    return m.notification_bill_overdue_pay_to_turn_on({ amount });
+  }
+  if (!toPay.by) return m.notification_bill_overdue_pay_now({ amount });
+  return m.notification_bill_overdue_pay_by({
+    amount,
+    date: formatCalendarDay({ day: parseCalendarDay({ value: toPay.by }) }),
+  });
+}
+
+/**
+ * An overdue Bill's notice (#2036): while it is owed, what to do first and the
+ * rest under the details; once it is not, the words it was sent with.
+ */
+function overdueWords({
+  data,
+}: OverdueWordsInput): Pick<NotificationWords, 'summary' | 'details'> {
+  const { toPay, stage, lockOn, nothingToLock, hasPayer } = data;
+  const body = m.notification_bill_overdue_body({
+    amount: formatCentavos({ centavos: data.amountCentavos }),
+    date: formatCalendarDay({ day: parseCalendarDay({ value: data.dueOn }) }),
+  });
+  const firstNotice = stage === 'first';
+  if (!toPay) {
+    const rest = graceLines({ firstNotice, lockOn, nothingToLock, hasPayer });
+    return { summary: [body, ...rest].join(' '), details: [] };
+  }
+  const summary = [
+    // Without a payer there is nothing to pay with yet: that comes first.
+    ...(hasPayer ? [] : [m.notification_bill_issued_no_profile()]),
+    payLine({ data, toPay }),
+    ...(toPay.hasOthers ? [m.notification_bill_overdue_pay_others()] : []),
+  ].join(' ');
+  // Locked: the summary says so, and "vão ficar" would no longer be true.
+  const rest = toPay.locked
+    ? [
+        ...(lockOn ? [m.notification_bill_overdue_pix_counts()] : []),
+        ...(firstNotice ? [m.notification_bill_overdue_already_paid()] : []),
+      ]
+    : graceLines({ firstNotice, lockOn, nothingToLock, hasPayer: true });
+  return { summary, details: [body, ...rest].map((text) => ({ text })) };
 }
 
 const OVERDUE_TITLES = {
@@ -429,22 +479,9 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
     bill_overdue: {
       words: ({ data }) => ({
         title: OVERDUE_TITLES[data.stage]({ month: monthOf(data.month) }),
-        summary: [
-          m.notification_bill_overdue_body({
-            amount: formatCentavos({ centavos: data.amountCentavos }),
-            date: formatCalendarDay({
-              day: parseCalendarDay({ value: data.dueOn }),
-            }),
-          }),
-          ...graceLines({
-            firstNotice: data.stage === 'first',
-            lockOn: data.lockOn,
-            nothingToLock: data.nothingToLock,
-            hasPayer: data.hasPayer,
-          }),
-        ].join(' '),
-        details: [],
+        ...overdueWords({ data }),
       }),
+      action: () => m.notification_action_pay(),
       destination: () => BILLING,
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case

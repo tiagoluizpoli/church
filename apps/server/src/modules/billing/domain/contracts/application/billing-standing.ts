@@ -29,6 +29,8 @@ export interface OverdueBillView extends GraceDates {
   month: CalendarDay;
   amountCentavos: number;
   dueOn: CalendarDay;
+  /** False without a payer: it can't be paid before the Dados de cobrança. */
+  hasPayer: boolean;
   /** Days since its timeline start, in the Church's time zone. */
   daysLate: number;
 }

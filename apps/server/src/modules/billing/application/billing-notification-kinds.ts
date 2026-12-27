@@ -1,4 +1,10 @@
-import { type CalendarDay, now } from '@lunalabs/time';
+import {
+  addCalendarDays,
+  type CalendarDay,
+  compareCalendarDays,
+  now,
+  today,
+} from '@lunalabs/time';
 import {
   type BillIssuedDeliveryFacts,
   type BillingLockAppliedDeliveryFacts,
@@ -13,6 +19,7 @@ import {
   billingNotificationDeliveryFactsSchemas,
   billingNotificationRequestDataSchemas,
   billingUnlockedNotificationDataSchema,
+  billOverdueInboxDataSchema,
   billOverdueNotificationDataSchema,
   billReopenedNotificationDataSchema,
   billWaivedNotificationDataSchema,
@@ -74,12 +81,14 @@ import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { ChurchRecipient } from '@/modules/core/domain/contracts/application/church-notifications';
 import type {
   EmailMessageHandler,
+  InboxPageInput,
   NotificationKindHandler,
 } from '@/modules/core/domain/contracts/application/notification-kind-registry';
 import type {
   BillingTransactionalOutboxMessage,
   OutboxMessage,
 } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
+import { Notification } from '@/modules/core/domain/entities/notification';
 import { recipientLocale } from '@/modules/core/domain/services/notifications/recipient-locale';
 import { webLink } from '@/modules/core/domain/services/notifications/web-link';
 import { retentionWarningDay } from '@/modules/core/domain/services/retention/retention-rule';
@@ -594,6 +603,12 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         hasPayer: data.hasPayer,
         actionUrl: this.billingUrl,
       }),
+      rewordInbox: (input) => this.overdueNoticesNow(input),
+      needsAction: async (input) =>
+        (await this.overdueNoticesNow(input)).map(
+          ({ payload }) =>
+            billOverdueInboxDataSchema.parse(payload.data).toPay !== undefined,
+        ),
       inbox: ({ data }) => ({
         kind: 'bill_overdue',
         data: billOverdueNotificationDataSchema.parse(data),
@@ -1170,6 +1185,72 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
     });
     const overdue = overdueBills.find((bill) => bill.billId === billId);
     return overdue?.lockOn ?? lockOn;
+  }
+
+  /**
+   * A Church's overdue notices as they read now (#2036): what paying still
+   * does, with the banner's own dates. One about a Bill no longer late, or
+   * read by who may no longer see the bills, stays as stored.
+   */
+  private async overdueNoticesNow({
+    owner: { churchId, userId },
+    notices,
+  }: InboxPageInput<ChurchRecipient>): Promise<Notification[]> {
+    const { allowed } = await this.authorityManager.decidePermission({
+      churchId,
+      userId,
+      question: { permission: 'billing:bills.view', record: { churchId } },
+    });
+    if (!allowed) return notices;
+    const { overdueBills, nothingToLock } =
+      await this.billingStanding.getStanding({
+        churchId,
+        // An invalid Grace Period is reported by the Grace Period's job, not here.
+        logError: () => undefined,
+      });
+    if (overdueBills.length === 0) return notices;
+    const [church, modules] = await Promise.all([
+      this.churchRepository.getById({ id: churchId }),
+      this.churchModuleRepository.list({ churchId }),
+    ]);
+    const churchToday = today({ instant: now(), timeZone: church.timezone });
+    const locked = modules.some(
+      ({ isOn, lockedSince }) => isOn && lockedSince !== null,
+    );
+    return notices.map((notice) => {
+      const data = billOverdueNotificationDataSchema.parse(notice.payload.data);
+      const overdue = overdueBills.find(({ billId }) => billId === data.billId);
+      if (!overdue) return notice;
+      const { hasPayer, lockOn } = overdue;
+      const lockAhead =
+        !nothingToLock &&
+        !locked &&
+        compareCalendarDays({ left: lockOn, right: churchToday }) > 0;
+      const { recipientId, scopeId, sourceOutboxId, readAt } = notice;
+      return new Notification({
+        props: {
+          kind: notice.payload.kind,
+          data: {
+            ...data,
+            nothingToLock,
+            hasPayer,
+            // A copy that names the Lock day names the one the banner shows.
+            lockOn: data.lockOn && lockOn,
+            toPay: {
+              by: lockAhead ? addCalendarDays({ day: lockOn, days: -1 }) : null,
+              locked,
+              hasOthers: overdueBills.length > 1,
+            },
+          },
+          recipientId,
+          scopeId,
+          sourceOutboxId,
+          readAt,
+        },
+        id: notice.id,
+        createdAt: notice.createdAt,
+      });
+    });
   }
 
   /** The Church's name, read at delivery. */

@@ -6,6 +6,7 @@ import { BILLING_KEY, BILLS_KEY, useBillPayment } from '../billing-queries';
 import { useIsInOverdueAlert } from '../billing-standing';
 import { billDay, billMonth, billPastDue } from './bill-text';
 import type { PayNowButtonProps, PayNowDialogProps } from './bills.types';
+import { copyCode } from './copy-code';
 import { PixSection } from './pix-section';
 import { SendBillButton } from './send-bill-button';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
@@ -21,6 +22,12 @@ import {
   requestErrorCode,
   requestErrorMessage,
 } from '@/shared/utils/request-error-message';
+
+/** A link beside the dialog's buttons, at their size: 44px on a phone. */
+const LINK_BUTTON = buttonVariants({
+  variant: 'outline',
+  className: 'min-h-11 w-full text-sm md:min-h-0 md:text-xs',
+});
 
 /**
  * Pagar agora (spec #1551, section 10): the amount and due day, Pix copia e
@@ -43,6 +50,7 @@ export function PayNowDialog({
   // On any other failed read the codes stay (#1790), unless the Bill left the overdue ones (#1918).
   const codesAreOld = notPayable || (noLongerOverdue && payment.isError);
   const data = codesAreOld ? undefined : payment.data;
+  const boletoLine = data?.boleto?.line ?? '';
   const close = () => {
     void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
     void queryClient.invalidateQueries({ queryKey: BILLS_KEY });
@@ -66,9 +74,9 @@ export function PayNowDialog({
       {data ? (
         <div className="grid gap-6 pt-2 sm:grid-cols-2 md:pt-0">
           <PixSection pix={data.pix} />
-          <section className="space-y-3">
+          <div className="space-y-6">
             {data.boleto ? (
-              <>
+              <section className="space-y-3">
                 <h3 className="font-semibold text-base">
                   {m.billing_pay_boleto_title()}
                 </h3>
@@ -80,49 +88,69 @@ export function PayNowDialog({
                     className="break-all font-mono text-sm"
                     data-testid="boleto-line"
                   >
-                    {data.boleto.line}
+                    {boletoLine}
                   </p>
                 </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  className="min-h-11 w-full md:min-h-0"
+                  onClick={() =>
+                    void copyCode({
+                      code: boletoLine,
+                      copied: m.billing_pay_boleto_copied(),
+                    })
+                  }
+                >
+                  {m.billing_pay_boleto_copy()}
+                </Button>
                 {data.boleto.pdfUrl ? (
                   <a
                     href={data.boleto.pdfUrl}
                     target="_blank"
                     rel="noopener noreferrer"
-                    className={buttonVariants({
-                      variant: 'outline',
-                      className: 'min-h-11 w-full md:min-h-0',
-                    })}
+                    className={LINK_BUTTON}
                   >
                     <ExternalLink aria-hidden />{' '}
                     {m.billing_pay_boleto_download()}
                   </a>
                 ) : null}
-              </>
+                <p className="text-pretty text-muted-foreground text-sm">
+                  {m.billing_pay_boleto_clearing()}
+                </p>
+              </section>
             ) : null}
             {data.cardPageUrl ? (
-              <a
-                href={data.cardPageUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants({
-                  variant: 'outline',
-                  className: 'min-h-11 w-full md:min-h-0',
-                })}
-              >
-                <ExternalLink aria-hidden /> {m.billing_pay_card()}
-              </a>
+              <section className="space-y-3">
+                <h3 className="font-semibold text-base">
+                  {m.billing_pay_card_title()}
+                </h3>
+                <a
+                  href={data.cardPageUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={LINK_BUTTON}
+                >
+                  <ExternalLink aria-hidden /> {m.billing_pay_card()}
+                </a>
+              </section>
             ) : null}
-          </section>
+          </div>
           {data.cardPageUrl ? (
             <SendBillButton bill={bill} pageUrl={data.cardPageUrl} />
           ) : null}
+          <p className="text-pretty text-muted-foreground text-sm sm:col-span-2">
+            {m.billing_pay_next()}
+          </p>
         </div>
       ) : notPayable ? (
         <p
           className="text-pretty text-muted-foreground text-sm"
           data-testid="pay-now-not-payable"
         >
-          {requestErrorMessage(payment.error)}
+          {payment.data
+            ? m.billing_pay_codes_gone()
+            : requestErrorMessage(payment.error)}
         </p>
       ) : payment.isError ? (
         <RetryAlert

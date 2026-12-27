@@ -16,6 +16,7 @@ import type {
   ChurchModule,
   OffDataTextInput,
   TrialMeaningInput,
+  TrialStateInput,
 } from '@/features/core/church-settings/components/module-state-meaning.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatListPrice } from '@/shared/billing/format-list-price';
@@ -67,6 +68,23 @@ export function offDataText({
   return cannotTurnOn ? texts.offToldRefused({ day }) : texts.offTold({ day });
 }
 
+/** An on Module still inside its Trial: free to its last day, then its price. */
+export function trialRunning({
+  item: { isOn, trial, free, listPriceReais },
+  timeZone,
+}: TrialStateInput): string | null {
+  if (!isOn || !trial || free || listPriceReais === null) return null;
+  const lastDay = parseCalendarDay({ value: trial.lastDay });
+  const churchToday = today({ instant: now(), timeZone });
+  if (compareCalendarDays({ left: churchToday, right: lastDay }) > 0) {
+    return null;
+  }
+  return m.church_modules_trial_running({
+    date: dayAndMonth(lastDay),
+    price: pricePerMonth({ priceReais: listPriceReais }),
+  });
+}
+
 /**
  * What a flipped switch means for the Module's Trial, in the Church's days: a
  * first turn-on starts it, one inside it is free to its last day, one after it
@@ -74,9 +92,10 @@ export function offDataText({
  * it waits for the end of the month already paid for.
  */
 export function trialMeaning({
-  item: { isOn, trial, free, listPriceReais },
+  item: { isOn, locked, trial, free, listPriceReais },
   timeZone,
   proRatedCentavos,
+  owes,
 }: TrialMeaningInput): string | null {
   const churchToday = today({ instant: now(), timeZone });
   if (isOn) {
@@ -92,8 +111,9 @@ export function trialMeaning({
     const nextMonth = addCalendarMonths({ day: churchToday, months: 1 });
     const monthEnd = addCalendarDays({ day: nextMonth, days: -1 });
     const date = dayAndMonth(monthEnd);
-    // Under a Courtesy no month is paid, so nothing speaks of money.
-    return free
+    if (locked) return m.church_modules_month_end_off_locked({ date });
+    // Under a Courtesy, or with a Bill overdue, no month is paid.
+    return free || owes
       ? m.church_modules_month_end_off_courtesy({ date })
       : m.church_modules_month_end_off({ date });
   }

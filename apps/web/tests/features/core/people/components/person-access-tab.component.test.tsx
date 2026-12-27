@@ -296,28 +296,28 @@ describe('the Acesso tab', () => {
       reader: 'the Owner',
       isSelf: true,
       owner: 'Responsável',
-      note: 'Só você pode passar a posse da igreja: abra a página de quem vai receber e use Passar a posse.',
+      note: 'Só você pode passar essa responsabilidade: abra a página de quem vai receber e use Tornar Responsável.',
     },
     {
       locale: 'pt-BR',
       reader: 'an Admin',
       isSelf: false,
       owner: 'Responsável',
-      note: 'Só o Responsável pode passar a posse a outra pessoa.',
+      note: 'Só o Responsável pode tornar outra pessoa Responsável.',
     },
     {
       locale: 'en',
       reader: 'the Owner',
       isSelf: true,
       owner: 'Owner',
-      note: 'Only you can hand over ownership of the Church: open the page of the person who will receive it and use Hand over ownership.',
+      note: 'Only you can hand on this responsibility: open the page of the person who will receive it and use Make Owner.',
     },
     {
       locale: 'en',
       reader: 'an Admin',
       isSelf: false,
       owner: 'Owner',
-      note: 'Only the Owner can hand ownership over to someone else.',
+      note: 'Only the Owner can make someone else the Owner.',
     },
   ] as const)('shows $reader who the Owner is, why, and no button, in $locale', async ({
     locale,
@@ -344,6 +344,50 @@ describe('the Acesso tab', () => {
       within(church).queryByText(m.access_role_admin()),
     ).not.toBeInTheDocument();
     expect(within(church).queryByRole('button')).not.toBeInTheDocument();
+  });
+});
+
+describe('what each role held allows', () => {
+  const said = async () => {
+    await line();
+    return screen
+      .queryAllByRole('listitem')
+      .map((item) => item.textContent)
+      .filter((text) => text?.includes(':'));
+  };
+
+  it('is one line per role, in Dar perfil’s words, a leader’s once', async () => {
+    getPerson.mockResolvedValue(
+      detail({ roles: [ADMIN, { role: 'finance', canTakeAway: false }] }, [
+        card({ ministryAccessLevel: 'leader' }),
+        card({
+          membershipId: 'mm-kids',
+          ministryId: 'm-kids',
+          ministryName: 'Kids',
+          ministryAccessLevel: 'leader',
+        }),
+      ]),
+    );
+    open();
+
+    expect(await said()).toEqual([
+      `Administrador: ${m.access_role_admin_allows()}`,
+      `Financeiro: ${m.access_role_finance_allows()}`,
+      `Líder do ministério: ${m.access_role_leader_allows()}`,
+    ]);
+  });
+
+  it('says it of the Owner, and nothing of a Membro and Voluntário', async () => {
+    getPerson.mockResolvedValue(detail({ isOwner: true, roles: [OWNER] }));
+    const { unmount } = open();
+    expect(await said()).toEqual([
+      `Responsável: ${m.access_role_owner_allows()}`,
+    ]);
+    unmount();
+
+    getPerson.mockResolvedValue(detail());
+    open();
+    expect(await said()).toEqual([]);
   });
 });
 
@@ -838,7 +882,9 @@ describe('taking a role away', () => {
     );
     expect(await within(await line()).findByText('Responsável')).toBeVisible();
     expect(
-      screen.getByText('Só o Responsável pode passar a posse a outra pessoa.'),
+      screen.getByText(
+        'Só o Responsável pode tornar outra pessoa Responsável.',
+      ),
     ).toBeVisible();
     expect(within(await line()).queryByRole('button')).not.toBeInTheDocument();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
@@ -1171,7 +1217,7 @@ const openInSaoPaulo = () =>
   });
 
 const transferButton = () =>
-  screen.findByRole('button', { name: 'Passar a posse' });
+  screen.findByRole('button', { name: 'Tornar Responsável' });
 const cancelButton = (name = NAME) =>
   screen.findByRole('button', { name: `Cancelar passagem para ${name}` });
 
@@ -1185,14 +1231,14 @@ async function askToTransfer(user: User) {
 const tab = () =>
   screen.findByRole('region', { name: m.person_access_title() });
 
-describe('Passar a posse', () => {
+describe('Tornar Responsável', () => {
   it('is only for who the server says may start one', async () => {
     getPerson.mockResolvedValue(detail());
     openInSaoPaulo();
 
     await line();
     expect(
-      screen.queryByRole('button', { name: 'Passar a posse' }),
+      screen.queryByRole('button', { name: 'Tornar Responsável' }),
     ).not.toBeInTheDocument();
   });
 
@@ -1210,7 +1256,7 @@ describe('Passar a posse', () => {
     openInSaoPaulo();
 
     const dialog = await askToTransfer(user);
-    expect(dialog).toHaveAccessibleName('Passar a posse para Ana Souza?');
+    expect(dialog).toHaveAccessibleName('Tornar Ana Souza Responsável?');
     expect(dialog).toHaveAccessibleDescription(
       'Vale por volta de 21/12/2026 08:30. Até lá, nada muda e você pode cancelar.',
     );
@@ -1219,18 +1265,18 @@ describe('Passar a posse', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent);
     expect(linesFor(NAME)).toEqual([
-      'Passa a ser Responsável: cuida da igreja inteira, vê as cobranças e pode passar a posse.',
+      'Passa a ser Responsável: cuida da igreja inteira, vê as cobranças e pode passar a igreja a outra pessoa.',
       'Os outros perfis continuam.',
     ]);
     expect(linesFor('Você')).toEqual([
       'Deixa de ser Responsável e passa a ser Administrador. Os outros perfis continuam.',
       'Só continua vendo as cobranças se tiver o perfil Financeiro.',
-      'Só volta a ser Responsável se receber a posse de volta.',
+      'Só volta a ser Responsável se passarem a igreja de volta para você.',
     ]);
     expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();
     expect(startOwnershipTransfer).not.toHaveBeenCalled();
 
-    await press(user, dialog, 'Passar a posse');
+    await press(user, dialog, 'Tornar Responsável');
 
     expect(
       await within(await tab()).findByText(
@@ -1300,6 +1346,28 @@ describe('Passar a posse', () => {
     ).toHaveAttribute('href', `/app/people/${CALLER_MEMBER_ID}/access`);
   });
 
+  it('has a line of its own below the roles, and none for who may not start one', async () => {
+    getPerson.mockResolvedValue(detail({ ownershipTransfer: canStart }));
+    const { unmount } = openInSaoPaulo();
+
+    const title = await screen.findByRole('heading', {
+      name: 'Responsável pela igreja',
+    });
+    expect(
+      screen.getByText('Só você pode passar essa responsabilidade a Ana.'),
+    ).toBeVisible();
+    expect(
+      (await line()).compareDocumentPosition(title) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    unmount();
+
+    getPerson.mockResolvedValue(detail());
+    openInSaoPaulo();
+    await line();
+    expect(screen.queryByText('Responsável pela igreja')).toBeNull();
+  });
+
   it.each([
     [
       409,
@@ -1319,7 +1387,7 @@ describe('Passar a posse', () => {
     });
     openInSaoPaulo();
 
-    await press(user, await askToTransfer(user), 'Passar a posse');
+    await press(user, await askToTransfer(user), 'Tornar Responsável');
 
     await waitFor(() => expect(toastError).toHaveBeenCalledWith(message));
     await waitFor(() =>
@@ -1329,7 +1397,7 @@ describe('Passar a posse', () => {
       await within(await line()).findByText('Administrador'),
     ).toBeVisible();
     expect(
-      screen.queryByRole('button', { name: 'Passar a posse' }),
+      screen.queryByRole('button', { name: 'Tornar Responsável' }),
     ).not.toBeInTheDocument();
   });
 
@@ -1340,13 +1408,13 @@ describe('Passar a posse', () => {
     openInSaoPaulo();
 
     const dialog = await askToTransfer(user);
-    await press(user, dialog, 'Passar a posse');
+    await press(user, dialog, 'Tornar Responsável');
 
     expect(await within(dialog).findByRole('alert')).toHaveTextContent(
       m.people_access_failed(),
     );
     expect(
-      within(dialog).getByRole('button', { name: 'Passar a posse' }),
+      within(dialog).getByRole('button', { name: 'Tornar Responsável' }),
     ).toBeEnabled();
   });
 });

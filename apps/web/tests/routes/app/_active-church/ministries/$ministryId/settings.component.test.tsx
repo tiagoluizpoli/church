@@ -897,7 +897,7 @@ describe('Configurações of a Ministry the caller leads', () => {
     expect(toggle).toHaveAttribute('aria-checked', String(state === 'serving'));
     expect(toggle).toHaveAttribute('aria-disabled', 'true');
     expect(toggle).toHaveAccessibleDescription(
-      `${m.ministry_module_volunteer_scheduling_description()} ${m.ministry_module_who_switches()}`,
+      `${state === 'stopped' ? m.ministry_module_volunteer_scheduling_stopped() : m.ministry_module_volunteer_scheduling_description()} ${m.ministry_module_who_switches()}`,
     );
     expect(card.queryByRole('button', cancelStop())).toBeNull();
     await userEvent.setup().click(toggle);
@@ -921,14 +921,15 @@ describe('Configurações of a Ministry the caller leads', () => {
     expect(card.queryByText(m.ministry_module_who_switches())).toBeNull();
   });
 
-  it('is refused, with no tab, while the Church has Scheduling off', async () => {
+  it('says the Module is off, with no tab, while the Church has Scheduling off', async () => {
     signInAs({ ...leader, schedulingOff: true });
     renderRoute({
       initialPath: `/app/ministries/${MINISTRY_ID}/settings`,
       churchTimezone: 'UTC',
     });
 
-    expect(await screen.findByText(m.shell_no_access())).toBeVisible();
+    expect(await screen.findByText(m.scheduling_off_title())).toBeVisible();
+    expect(screen.queryByText(m.shell_no_access())).toBeNull();
     expect(tabNames()).not.toContain(m.ministry_tab_settings());
   });
 

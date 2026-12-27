@@ -87,8 +87,6 @@ export interface TransferChangesProps {
 }
 
 export interface PendingOwnershipTransferProps {
-  /** Of the sentence, which says why Passar a posse is off beside it. */
-  id: string;
   /** Whose tab it is on. */
   memberId: string;
   /** The reader is the one who receives it. */
@@ -105,9 +103,19 @@ export interface GiveRoleDialogProps extends PersonAccessPanelProps {
   onLead: (card: GetPerson200MinistriesItem) => void;
 }
 
-export interface RoleOptionsInput extends PersonAccessPanelProps {
+export interface LeaderAllowsInput {
   /** Scheduling is off in the Church: no word on schedules. */
   schedulingOff: boolean;
+}
+
+export interface RoleOptionsInput
+  extends PersonAccessPanelProps,
+    LeaderAllowsInput {}
+
+/** A role the person holds, with what it allows. */
+export interface HeldRoleLine {
+  name: string;
+  allows: string;
 }
 
 /** A role the dialog lists; `reason` says why it can't be given, and disables it. */

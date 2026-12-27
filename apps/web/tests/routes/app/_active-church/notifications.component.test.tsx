@@ -3,7 +3,7 @@ import { parseInstant, setTestClock } from '@lunalabs/time';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { toast } from 'sonner';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import type {
   GetNotifications200,
   GetNotifications200ItemsItem,
@@ -16,6 +16,13 @@ import type { ChildrenProps } from '@/tests/setup/children-props';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { renderRoute } from '@/tests/setup/render-route';
 import { notificationsApi } from '@/utils/api-instances';
+
+// The fixtures are dated: pin now() before them, whatever day the suite runs.
+beforeEach(() => {
+  setTestClock({
+    instant: parseInstant({ value: '2026-12-26T12:00:00.000Z' }),
+  });
+});
 
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
@@ -882,6 +889,10 @@ describe('Notifications page', () => {
     });
 
     it("can't pick an Até before De, nor a De after Até", async () => {
+      // The calendar opens on the runtime's own month, which now() cannot pin.
+      vi.useFakeTimers({ toFake: ['Date'] });
+      vi.setSystemTime(new Date('2026-12-26T12:00:00.000Z'));
+      onTestFinished(() => void vi.useRealTimers());
       getNotifications.mockResolvedValue(page([updated]));
       const { router } = renderPage();
 

@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
-import { useMatches } from '@tanstack/react-router';
+import { Link, useMatches } from '@tanstack/react-router';
 import { CircleAlert, Lock } from 'lucide-react';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import {
@@ -10,9 +10,14 @@ import {
   useRefreshWhenPaid,
   useSeesBills,
 } from '../billing-standing';
+import {
+  ATTENTION_ALERT_CLASS,
+  ATTENTION_DESCRIPTION_CLASS,
+} from './attention-alert';
 import { OverduePayButton } from './overdue-pay-button';
 import { overdueBannerText } from './overdue-text';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { isSchedulingScreen } from '@/shared/utils/scheduling-screens';
@@ -127,11 +132,27 @@ export function LockNotice() {
             className="px-(--workspace-pad-x) pt-(--workspace-gap)"
             data-testid="lock-banner"
           >
-            <Alert role="none">
+            <Alert role="none" className={ATTENTION_ALERT_CLASS}>
               <CircleAlert aria-hidden />
-              <AlertDescription className="flex flex-wrap items-center justify-between gap-2 text-sm">
+              <AlertDescription
+                className={cn(
+                  'flex flex-wrap items-center justify-between gap-2',
+                  ATTENTION_DESCRIPTION_CLASS,
+                )}
+              >
                 <p className="min-w-0 flex-1 basis-60">{banner}</p>
-                {oldest ? <OverduePayButton bill={oldest} /> : null}
+                {seesBills ? (
+                  <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                    {/* Every late Bill, what being late does and the dates. */}
+                    <Link
+                      to="/app/billing"
+                      className="inline-flex min-h-11 items-center font-medium md:min-h-0"
+                    >
+                      {m.billing_profile_alert_open()}
+                    </Link>
+                    {oldest ? <OverduePayButton bill={oldest} /> : null}
+                  </div>
+                ) : null}
               </AlertDescription>
             </Alert>
           </div>

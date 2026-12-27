@@ -98,6 +98,7 @@ export const coreOperations: OperationDeclarations<CorePermission> = {
     permission: 'core:access-roles.change',
     onYourself: 'core:own-access-roles.change',
   },
+  getOwnOwnershipTransfer: { permission: 'core:own-notifications.view' },
   startOwnershipTransfer: { permission: 'core:ownership.change' },
   cancelOwnershipTransfer: { permission: 'core:ownership.change' },
   changeMinistryAccess: {

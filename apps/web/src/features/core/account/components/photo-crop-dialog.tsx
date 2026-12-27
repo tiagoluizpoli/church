@@ -55,7 +55,7 @@ function drawSquare({ source, rect, side }: DrawSquareInput) {
 
 /**
  * Frames a picked photo before upload: the logo's crop editor with a fixed
- * square and a round frame, and the result as it will show. The plain
+ * square, and the result as it will show. The plain
  * `Dialog` on every width: a bottom-sheet drawer would read a vertical drag
  * as swipe-to-close.
  */
@@ -141,7 +141,6 @@ function PhotoCropEditor({
             editor.start({ image: loaded, aspect: SQUARE })
           }
           testIdPrefix="photo-crop"
-          round
         />
         <section
           data-testid="photo-crop-previews"
@@ -159,11 +158,9 @@ function PhotoCropEditor({
           </Avatar>
           <figure className="grid gap-1">
             <div className="radius-control flex items-center gap-2 border bg-card p-2">
-              <Avatar className="size-9 rounded-md after:rounded-md">
-                {preview ? (
-                  <AvatarImage src={preview} alt="" className="rounded-md" />
-                ) : null}
-                <AvatarFallback className="rounded-md bg-primary/12 font-medium text-primary">
+              <Avatar className="size-9">
+                {preview ? <AvatarImage src={preview} alt="" /> : null}
+                <AvatarFallback className="bg-primary/12 font-medium text-primary">
                   {initials}
                 </AvatarFallback>
               </Avatar>

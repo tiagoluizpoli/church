@@ -92,6 +92,7 @@ function createHarness({
     churchName: 'St. Peter',
     churchAccessLevel: 'member',
     expiresAt: new Date('2026-08-03T12:00:00.000Z'),
+    inviterName: 'Maria Souza',
     ministries: [
       {
         ministryInvitationId: MINISTRY_INVITATION_ID,

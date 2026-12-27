@@ -16,6 +16,7 @@ import { Spinner } from '@/components/ui/spinner';
 import {
   CHURCH_ROLES,
   isChurchRole,
+  leaderAllows,
 } from '@/features/core/people/components/access-roles';
 import type {
   ChurchRole,
@@ -84,9 +85,7 @@ function roleOptions({
       id: 'leader',
       name: m.ministry_access_level_leader(),
       module: m.access_role_module_core(),
-      allows: schedulingOff
-        ? m.access_role_leader_allows_scheduling_off()
-        : m.access_role_leader_allows(),
+      allows: leaderAllows({ schedulingOff }),
       reason: leaderReason(panel),
     },
   ];

@@ -20,7 +20,9 @@ function redirectToLogin() {
   const { pathname, search, hash } = window.location;
   if (pathname === '/login') return;
   const redirect = encodeURIComponent(`${pathname}${search}${hash}`);
-  window.location.assign(`/login?redirect=${redirect}`);
+  // Only a signed-in page can say the session ended.
+  const notice = pathname.startsWith('/app') ? '&notice=session-expired' : '';
+  window.location.assign(`/login?redirect=${redirect}${notice}`);
 }
 
 /** Outages retry forever (React Query's default backoff caps at 30s) and

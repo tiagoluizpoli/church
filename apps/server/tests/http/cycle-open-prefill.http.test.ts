@@ -15,7 +15,12 @@ import {
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
-import { parseCalendarDay, parseInstant, parseTimeOfDay } from '@lunalabs/time';
+import {
+  parseCalendarDay,
+  parseInstant,
+  parseTimeOfDay,
+  setTestClock,
+} from '@lunalabs/time';
 import { and, asc, eq } from 'drizzle-orm';
 import pg from 'pg';
 import {
@@ -193,6 +198,13 @@ beforeAll(async () => {
 
 afterAll(async () => {
   await app.close();
+});
+
+// The fixtures are dated: pin now() before them, whatever day the suite runs.
+beforeEach(() => {
+  setTestClock({
+    instant: parseInstant({ value: '2026-12-20T12:00:00.000Z' }),
+  });
 });
 
 beforeEach(async () => {

@@ -353,6 +353,53 @@ async function startPending(target: string) {
   return res.json().id as string;
 }
 
+describe('the waiting transfer as Início reads it', () => {
+  const read = async (as: string, church = CHURCH) => {
+    const res = await server.call({
+      as,
+      church,
+      method: 'GET',
+      path: '/people/ownership-transfer',
+    });
+    expect([as, res.statusCode]).toEqual([as, 200]);
+    return res.json();
+  };
+  const waiting = (id: string, target: string, canCancel: boolean) => ({
+    pending: {
+      id,
+      receiver: { memberId: memberId(target), name: target },
+      effectiveAt: '2026-11-04T12:00:00.000Z',
+      canCancel,
+    },
+  });
+
+  it('is only for the Owner, who can stop it, and the person who receives it', async () => {
+    await person({ key: 'mia' });
+    const id = await startPending('pat');
+
+    expect(await read('olga')).toEqual(waiting(id, 'pat', true));
+    expect(await read('pat')).toEqual(waiting(id, 'pat', false));
+    // An Admin and a member who aren't in it, and another Church's Owner.
+    expect(await read('ada')).toEqual({ pending: null });
+    expect(await read('mia')).toEqual({ pending: null });
+    expect(await read('bea', OTHER_CHURCH)).toEqual({ pending: null });
+  });
+
+  it('answers a receiver who is an Admin, still without the way to stop it', async () => {
+    const id = await startPending('ada');
+
+    expect(await read('ada')).toEqual(waiting(id, 'ada', false));
+  });
+
+  it('answers nobody once it is cancelled', async () => {
+    const id = await startPending('pat');
+    await cancel({ target: 'pat', id });
+
+    expect(await read('olga')).toEqual({ pending: null });
+    expect(await read('pat')).toEqual({ pending: null });
+  });
+});
+
 const setWait = (value: unknown) =>
   db
     .insert(runtimeConfiguration)

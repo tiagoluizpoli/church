@@ -1,4 +1,5 @@
 import { ChurchSection } from '@/features/core/home/components/church-section';
+import { OwnershipTransferLine } from '@/features/core/home/components/ownership-transfer-line';
 import { PriorityLine } from '@/features/core/home/components/priority-line';
 import { AdminSummary } from '@/features/core/home/components/summary-widgets';
 import { useChurchPriority } from '@/features/core/home/hooks/use-church-priority';
@@ -55,7 +56,16 @@ function Leadership({ capacities, ...props }: WidgetProps) {
 
 /** To add a widget: write a component on `HomeWidget` that queries via `homeSectionQueryKey`, then add one entry here or to its Module's list (rendered in order, grouped by `role`). */
 export const homeWidgets: WidgetDefinition[] = [
-  // A slim unread line first, right under the page header; the shell bell carries the same count.
+  // Only the two people a waiting Ownership Transfer names get an answer; it shows nothing otherwise.
+  {
+    id: 'ownership-transfer',
+    capacity: () => true,
+    span: 12,
+    role: 'page',
+    Component: OwnershipTransferLine,
+    universal: true,
+  },
+  // A slim unread line, right under the page header; the shell bell carries the same count.
   {
     id: 'notifications',
     // A serving caller reads their notifications in the serving block's "O que mudou".

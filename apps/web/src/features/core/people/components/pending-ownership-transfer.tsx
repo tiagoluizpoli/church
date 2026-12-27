@@ -20,7 +20,6 @@ const MAYBE_IN_EFFECT = ['FORBIDDEN', 'OWNERSHIP_TRANSFER_NOT_PENDING'];
 
 /** The pending Ownership Transfer on the Owner's and the receiver's tab: who, when, and Cancelar for the Owner. */
 export function PendingOwnershipTransfer({
-  id,
   memberId,
   isReceiver,
   transfer,
@@ -82,7 +81,7 @@ export function PendingOwnershipTransfer({
           aria-hidden="true"
           className="mt-0.5 size-4 shrink-0 text-muted-foreground"
         />
-        <p id={id} className="min-w-0">
+        <p className="min-w-0">
           <span className="font-medium">
             {isReceiver
               ? m.person_transfer_pending_self({ when })

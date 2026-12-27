@@ -188,7 +188,7 @@ export function MinistryRoles({ ministryId }: MinistryRolesProps) {
             }
             autoFocus
             onSave={save}
-            renderActions={(pending) => (
+            renderActions={({ pending }) => (
               <DialogFooter>
                 <Button
                   type="button"

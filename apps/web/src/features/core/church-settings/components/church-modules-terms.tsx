@@ -19,7 +19,7 @@ export function TermsLink({ version }: TermsLinkProps) {
       params={{ version }}
       target="_blank"
       rel="noopener noreferrer"
-      className="font-medium text-primary underline underline-offset-4"
+      className="font-medium text-primary underline underline-offset-4 max-md:py-4"
     >
       {m.church_modules_terms_read()}
       <span className="sr-only"> {m.home_opens_new_tab()}</span>
@@ -30,6 +30,7 @@ export function TermsLink({ version }: TermsLinkProps) {
 /** Stays while the Terms in effect aren't accepted: no paid Module turns on. */
 export function TermsAlert({
   terms: { version, mayAccept },
+  hasModuleOn,
   ownerNeededId,
 }: TermsAlertProps) {
   const titleId = useId();
@@ -47,8 +48,8 @@ export function TermsAlert({
             <span id={ownerNeededId}>
               {m.church_modules_terms_owner_needed()}
             </span>
-          )}{' '}
-          {m.church_modules_terms_kept()}
+          )}
+          {hasModuleOn ? ` ${m.church_modules_terms_kept()}` : null}
         </p>
         <TermsLink version={version} />
       </AlertDescription>

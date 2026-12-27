@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { overwriteGetLocale } from '@church/i18n/runtime';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
@@ -154,6 +155,7 @@ function desktopRow(email: string) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  overwriteGetLocale(() => 'pt-BR');
   signInAs(callerCapabilitiesFixture({ isChurchAdmin: true }));
 });
 
@@ -471,15 +473,43 @@ describe('Invitations page', () => {
     ]);
     expect(cellsOf('gone@example.com')).toEqual([
       'Administrador',
-      'Encerrado',
-      'Encerrado em 15/10/2026 18:30',
+      'Revogado',
+      'Revogado em 15/10/2026 18:30',
     ]);
     // A close time that was never recorded shows no date, never the expiry.
     expect(cellsOf('old@example.com')).toEqual([
       'Worship · Voluntário',
-      'Encerrado',
+      'Recusado',
       '',
     ]);
+  });
+
+  it.each([
+    ['pt-BR', 'accepted', 'Aceito', 'Aceito em 15/10/2026 18:30'],
+    ['pt-BR', 'rejected', 'Recusado', 'Recusado em 15/10/2026 18:30'],
+    ['pt-BR', 'canceled', 'Revogado', 'Revogado em 15/10/2026 18:30'],
+    ['en', 'rejected', 'Declined', /^Declined on /],
+  ] as const)('says in %s how a closed invitation ended: %s', async (locale, status, word, date) => {
+    overwriteGetLocale(() => locale);
+    listInvitations.mockResolvedValue(
+      page([
+        row({
+          status,
+          displayStatus: 'closed',
+          closure: { at: '2026-10-15T18:30:00Z' },
+        }),
+      ]),
+    );
+    renderInvitations();
+
+    const [closed] = await rows();
+    for (const place of [
+      closed as HTMLElement,
+      desktopRow('ana@example.com'),
+    ]) {
+      expect(within(place).getByText(word)).toBeInTheDocument();
+      expect(within(place).getByText(date)).toBeInTheDocument();
+    }
   });
 
   it('puts the allowed actions in a ⋯ menu on the desktop row, and none when nothing applies', async () => {

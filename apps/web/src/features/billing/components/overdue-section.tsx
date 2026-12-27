@@ -8,10 +8,15 @@ import {
   useBillingStanding,
   useModuleLock,
 } from '../billing-standing';
+import {
+  ATTENTION_ALERT_CLASS,
+  ATTENTION_DESCRIPTION_CLASS,
+} from './attention-alert';
 import { billDay, billMonth } from './bill-text';
 import { GraceRuler } from './grace-ruler';
 import { OverduePayButton } from './overdue-pay-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { cn } from '@/lib/utils';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 
 /**
@@ -37,10 +42,9 @@ export function OverdueSection() {
         })
       : '',
   };
-  const overdueTitle = several
+  const title = several
     ? m.billing_overdue_title_many()
     : m.billing_overdue_title_one();
-  const title = locked ? m.billing_lock_banner_locked() : overdueTitle;
   const body = locked
     ? several
       ? m.billing_overdue_unlock_many(unlocking)
@@ -53,12 +57,18 @@ export function OverdueSection() {
 
   return (
     <>
-      <Alert role="status" aria-labelledby={titleId}>
+      <Alert
+        role="status"
+        aria-labelledby={titleId}
+        className={ATTENTION_ALERT_CLASS}
+      >
         <CircleAlert aria-hidden />
         <AlertTitle id={titleId} className="text-sm">
           {title}
         </AlertTitle>
-        <AlertDescription className="space-y-2 text-sm">
+        <AlertDescription
+          className={cn('space-y-2', ATTENTION_DESCRIPTION_CLASS)}
+        >
           <p>{body}</p>
           <ul className="divide-y divide-border">
             {bills.map((overdue) => {
@@ -90,9 +100,17 @@ export function OverdueSection() {
               );
             })}
           </ul>
+          <p>{m.billing_bill_clearing()}</p>
         </AlertDescription>
       </Alert>
-      {data.nothingToLock ? null : <GraceRuler bill={bill} />}
+      {data.nothingToLock ? null : (
+        <GraceRuler
+          bill={bill}
+          isOneOfSeveral={several}
+          lockWaiting={lockWaiting && !locked}
+          modulesOffOn={locked ? lockedModulesOffOn : null}
+        />
+      )}
     </>
   );
 }

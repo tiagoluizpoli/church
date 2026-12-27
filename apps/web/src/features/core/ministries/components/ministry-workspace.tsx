@@ -35,7 +35,7 @@ export function MinistryWorkspace({
   const { access } = useCallerCapabilities();
   const schedulingOff = useModuleOff({ module: 'scheduling' });
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
-  // The Settings tab is for who may change the Church's Ministries.
+  // An adminOnly tab is for who may change the Church's Ministries.
   const changesMinistries = access.can({
     permission: 'core:ministries.change',
     record: { churchId },

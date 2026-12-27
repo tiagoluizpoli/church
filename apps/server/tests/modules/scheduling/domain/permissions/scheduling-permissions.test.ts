@@ -69,6 +69,7 @@ const LED = [
   'scheduling:usual-setup.change',
   'scheduling:swap-requests.view',
   'scheduling:swap-requests.change',
+  'scheduling:ministry-minutes.change',
 ] as const;
 const OWN = [
   'scheduling:own-schedule.view',
@@ -148,7 +149,7 @@ describe.each(OWN)('%s comes only from serving', (permission) => {
   });
 });
 
-it('only an admin sets a Ministry’s default direction', () => {
+it('only an admin sets a Ministry’s default direction, and whether it serves', () => {
   const permission = 'scheduling:ministry-settings.change';
   const question = {
     permission,

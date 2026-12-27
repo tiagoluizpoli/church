@@ -16,6 +16,8 @@ interface CallerCapabilitiesFixtureInput {
   isChurchAdmin?: boolean;
   /** How many Ministries the caller leads; each gets a stand-in Ministry. */
   ledMinistries?: number;
+  /** The Ministries the caller leads, by id, in place of the stand-ins. */
+  ledMinistryIds?: string[];
   hasVolunteerMembership?: boolean;
   /** The Active Church the answer is for. */
   churchId?: string;
@@ -64,6 +66,7 @@ const ADMIN_HELD: HeldPermission[] = [
   'scheduling:swap-requests.view',
   'scheduling:swap-requests.change',
   'scheduling:ministry-settings.change',
+  'scheduling:ministry-minutes.change',
 ];
 
 /** What a Ministry Leader holds in each Ministry they lead. */
@@ -82,6 +85,7 @@ const LEADER_HELD: HeldPermission[] = [
   'scheduling:usual-setup.change',
   'scheduling:swap-requests.view',
   'scheduling:swap-requests.change',
+  'scheduling:ministry-minutes.change',
 ];
 
 const MEMBER_OWN: OwnPermission[] = [
@@ -198,6 +202,7 @@ function withoutSchedulingChanges(
 export function callerCapabilitiesFixture({
   isChurchAdmin = false,
   ledMinistries = 0,
+  ledMinistryIds,
   hasVolunteerMembership = false,
   churchId = DEFAULT_CHURCH_ID,
   rules,
@@ -207,10 +212,12 @@ export function callerCapabilitiesFixture({
   seesBills = false,
   memberId = CALLER_MEMBER_ID,
 }: CallerCapabilitiesFixtureInput = {}): GetCallerCapabilities200 {
-  const ministryIds = Array.from(
-    { length: ledMinistries },
-    (_, index) => `ministry-${index + 1}`,
-  );
+  const ministryIds =
+    ledMinistryIds ??
+    Array.from(
+      { length: ledMinistries },
+      (_, index) => `ministry-${index + 1}`,
+    );
   const sent =
     rules ??
     fixtureRules({

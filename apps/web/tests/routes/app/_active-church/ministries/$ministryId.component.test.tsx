@@ -135,6 +135,8 @@ function signInAs(capabilities: GetCallerCapabilities200) {
 const asAdmin = () =>
   signInAs(callerCapabilitiesFixture({ isChurchAdmin: true }));
 const asLeader = () =>
+  signInAs(callerCapabilitiesFixture({ ledMinistryIds: [MINISTRY_ID] }));
+const asOtherLeader = () =>
   signInAs(callerCapabilitiesFixture({ ledMinistries: 1 }));
 
 beforeEach(() => {
@@ -440,8 +442,8 @@ describe('/app/ministries/$ministryId workspace', () => {
     localStorage.clear();
   });
 
-  it('hides Settings from a leader and refuses its direct URL', async () => {
-    asLeader();
+  it('hides Settings from the leader of another Ministry and refuses its direct URL', async () => {
+    asOtherLeader();
 
     renderWorkspace('/settings');
 
@@ -515,12 +517,13 @@ describe('Ministry setup guide and tab bar', () => {
       m.ministry_tab_members(),
       m.ministry_tab_usual_setup(),
       m.ministry_tab_event_groups(),
+      m.ministry_tab_settings(),
     ]);
   });
 
   it.each([
     ['a ChurchAdmin', asAdmin, [m.ministry_tab_settings()]],
-    ['its leader', asLeader, []],
+    ['its leader', asLeader, [m.ministry_tab_settings()]],
   ] as const)("hides Scheduling's tabs and guide step of a stopped Ministry from %s", async (_who, signIn, ownTabs) => {
     signIn();
     getMinistryScheduling.mockResolvedValue(scheduling('stopped'));
@@ -561,6 +564,7 @@ describe('Ministry setup guide and tab bar', () => {
       m.ministry_tab_members(),
       m.ministry_tab_usual_setup(),
       m.ministry_tab_event_groups(),
+      m.ministry_tab_settings(),
     ]);
     expect(
       await screen.findByText(m.ministry_setup_guide_step_usual_setup()),

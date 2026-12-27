@@ -90,6 +90,18 @@ function endDate({ item }: RowActionProps): string | null | undefined {
   return item.displayStatus === 'closed' ? item.closure?.at : item.expiresAt;
 }
 
+/** The date with what it is: the same column holds the end of three different states. */
+function endLabel({ item, timeZone }: InvitationRowProps): string | null {
+  const value = endDate({ item });
+  if (!value) return null;
+  const date = formatInstantOf({ value, timeZone });
+  return {
+    pending: m.invitations_expires,
+    expired: m.invitations_expired_on,
+    closed: m.invitations_closed_on,
+  }[item.displayStatus]({ date });
+}
+
 function invitationRowId(item: ListInvitations200ItemsItem): string {
   return `${item.kind}:${item.id}`;
 }
@@ -149,12 +161,12 @@ function InvitationActions({ item }: RowActionProps) {
 }
 
 function InvitationCard({ item, timeZone }: InvitationRowProps) {
-  const date = endDate({ item });
+  const end = endLabel({ item, timeZone });
   return (
     <div className="surface-subtle workspace-panel space-y-1">
       <div className="flex items-start gap-2">
         <div className="flex min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
-          <span className="min-w-0 font-medium [overflow-wrap:anywhere]">
+          <span className="min-w-0 font-medium text-sm [overflow-wrap:anywhere]">
             <Addressee email={item.email} />
           </span>
           <Badge variant="outline">{statusLabel(item.displayStatus)}</Badge>
@@ -165,10 +177,8 @@ function InvitationCard({ item, timeZone }: InvitationRowProps) {
       </div>
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Grants item={item} />
-        {date ? (
-          <span className="text-muted-foreground text-sm">
-            {formatInstantOf({ value: date, timeZone })}
-          </span>
+        {end ? (
+          <span className="text-muted-foreground text-sm">{end}</span>
         ) : null}
       </div>
     </div>
@@ -449,12 +459,8 @@ export function InvitationListPage({
                   );
                 if (column.id === 'actions')
                   return <InvitationActions item={item} />;
-                if (column.id === 'end') {
-                  const date = endDate({ item });
-                  return date
-                    ? formatInstantOf({ value: date, timeZone: churchTimezone })
-                    : null;
-                }
+                if (column.id === 'end')
+                  return endLabel({ item, timeZone: churchTimezone });
                 return (
                   <CutTooltip
                     content={<Addressee email={item.email} />}

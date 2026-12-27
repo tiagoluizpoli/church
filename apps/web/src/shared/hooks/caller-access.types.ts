@@ -83,6 +83,7 @@ export interface CallerRecords {
   'scheduling:swap-requests.view': MinistryScoped;
   'scheduling:swap-requests.change': MinistryScoped;
   'scheduling:ministry-settings.change': MinistryScoped;
+  'scheduling:ministry-minutes.change': MinistryScoped;
   'billing:bills.view': ChurchScoped;
   'billing:bills.change': ChurchScoped;
 }

@@ -988,6 +988,13 @@
       "when": 1798146037672,
       "tag": "0140_operator_action_invoice_kinds",
       "breakpoints": true
+    },
+    {
+      "idx": 141,
+      "version": "7",
+      "when": 1798331840828,
+      "tag": "0141_operator_action_owner_reassigned",
+      "breakpoints": true
     }
   ]
 }

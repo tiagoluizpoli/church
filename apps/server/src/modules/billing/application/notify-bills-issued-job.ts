@@ -1,3 +1,4 @@
+import { now } from '@lunalabs/time';
 import type { TimedJob } from '@lunalabs/timed-work';
 import type { IBillMoneyNotices } from '../domain/contracts/application/bill-money-notices';
 import type { LogError } from '../domain/contracts/application/charge-failure-line';
@@ -11,6 +12,7 @@ import type {
   BillToTell,
 } from '../domain/contracts/infrastructure/bill-notice.repository';
 import type { PaymentProvider } from '../domain/contracts/infrastructure/payment-provider';
+import { isBillNoticeTime } from '../domain/services/calendar/bill-notice-hours';
 import { chargeFailureLine } from './charge-failure-line';
 import { runWithinLimit } from './limited-run';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
@@ -26,6 +28,8 @@ export const NOTIFY_BILLS_ISSUED_BATCH_SIZE = 20;
  * `billing.billIssuedFallbackHours` after issue without one. Then the billing
  * email, with the payable charge's provider page, read before its
  * transaction; while that charge has no page, the email waits for a later run.
+ * Both wait for 08:00 in the Church's time zone (#2007): the Bill stays owed
+ * its notice until then, and one issued later in the day is told at once.
  * A run reads batch after batch; one that stops at
  * `billing.providerRunLimitMs` is continued by the next from there. A Bill
  * whose page can't be read keeps its email for a later run, and the run then
@@ -81,6 +85,8 @@ export class NotifyBillsIssuedJob implements TimedJob {
           after: after?.billId,
         }),
       handle: async (bill) => {
+        const { timeZone } = bill;
+        if (!isBillNoticeTime({ instant: now(), timeZone })) return;
         try {
           await this.tellOne({ bill });
         } catch (error) {

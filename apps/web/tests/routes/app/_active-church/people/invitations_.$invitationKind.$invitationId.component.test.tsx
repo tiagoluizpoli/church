@@ -249,7 +249,7 @@ describe('Invitation page', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'ana@example.com' });
     expect(fact(m.invitations_fact_closure())).toHaveTextContent(
-      `${m.invitations_revoked_by_on({ name: 'Ana Admin', date: '05/11/2026 10:00' })} · ${m.invitations_revoke_reason_manual()}`,
+      /Revogado por Ana Admin em 05\/11\/2026 10:00$/,
     );
     expect(
       screen.getByText(m.invitations_status_revoked()),
@@ -287,7 +287,7 @@ describe('Invitation page', () => {
     ).toHaveClass('text-muted-foreground');
     expect(within(inviter as HTMLElement).queryByRole('link')).toBeNull();
     expect(fact(m.invitations_fact_closure())).toHaveTextContent(
-      `${m.invitations_revoked_by_on({ name: m.person_deleted_account(), date: '05/11/2026 10:00' })} · ${m.invitations_revoke_reason_manual()}`,
+      /Revogado por Conta excluída em 05\/11\/2026 10:00$/,
     );
   });
 

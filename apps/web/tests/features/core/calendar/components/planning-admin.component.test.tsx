@@ -176,6 +176,50 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
     expect(await screen.findByText(description)).toBeVisible();
   });
 
+  it.each([
+    { state: 'open', schedulingOff: false, linked: true },
+    { state: 'past', schedulingOff: false, linked: true },
+    { state: 'draft', schedulingOff: false, linked: false },
+    { state: 'open', schedulingOff: true, linked: false },
+  ])('links a Cycle to the Ministries’ Schedules: $state, Scheduling off $schedulingOff', async ({
+    state,
+    schedulingOff,
+    linked,
+  }) => {
+    church.schedulingOff = schedulingOff;
+    onTestFinished(() => {
+      church.schedulingOff = false;
+    });
+    const cycle = {
+      id: 'cycle-1',
+      name: 'August 2026',
+      startDate: '2026-08-01T00:00:00.000Z',
+      endDate: '2026-08-31T00:00:00.000Z',
+      state,
+    };
+    listCycles.mockResolvedValue({ cycles: [cycle] });
+    getCycle.mockResolvedValue({
+      cycle,
+      events: [],
+      counts: { eventCount: 0, eventTimeBlockCount: 0 },
+    });
+    renderCycles('/app/cycles/cycle-1');
+
+    expect(await screen.findByText(m.cycle_review_title())).toBeVisible();
+    const name = m.cycle_review_ministry_schedules();
+    if (!linked) {
+      expect(screen.queryByRole('link', { name })).not.toBeInTheDocument();
+      return;
+    }
+    const href = (await screen.findByRole('link', { name })).getAttribute(
+      'href',
+    );
+    const target = new URL(href ?? '', 'http://app.test');
+    expect(target.pathname).toBe('/app/schedules');
+    expect(target.searchParams.get('search')).toBe('August 2026');
+    expect(target.searchParams.get('period')).toBe('all');
+  });
+
   it("titles the new-Event page, and keeps a Draft's other actions outlined with 44px controls on a phone", async () => {
     atViewportWidth(390);
     const cycle = {

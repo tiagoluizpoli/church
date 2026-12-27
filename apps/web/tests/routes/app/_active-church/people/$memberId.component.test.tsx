@@ -470,7 +470,7 @@ describe('Member detail', () => {
     });
     expect(
       within(access).getByRole('row', { name: m.person_access_church() }),
-    ).toHaveTextContent(m.person_access_none());
+    ).toHaveTextContent(m.access_role_member());
     expect(
       within(access).getByRole('row', { name: 'Worship' }),
     ).toHaveTextContent(m.ministry_access_level_leader());

@@ -2,6 +2,7 @@ import {
   bill,
   billingProfile,
   charge,
+  church,
   outboxMessage,
   serviceInvoice,
 } from '@church/db';
@@ -58,14 +59,15 @@ export class DrizzleBillNoticeRepository implements BillNoticeRepository {
     const rows = await getClient({ db: this.db })
       .select({
         billId: bill.id,
+        timeZone: church.timezone,
         chargeReference: charge.reference,
         issuedEmailedAt: bill.issuedEmailedAt,
       })
       .from(bill)
+      .innerJoin(church, eq(church.id, bill.churchId))
       .leftJoin(charge, payableCharge)
       .where(
         and(
-          isNotNull(bill.churchId),
           eq(bill.status, 'unpaid'),
           gt(bill.totalCentavos, 0),
           or(
@@ -77,11 +79,14 @@ export class DrizzleBillNoticeRepository implements BillNoticeRepository {
       )
       .orderBy(asc(bill.id))
       .limit(limit);
-    return rows.map(({ billId, chargeReference, issuedEmailedAt }) => ({
-      billId,
-      chargeReference,
-      emailOwed: chargeReference !== null && issuedEmailedAt === null,
-    }));
+    return rows.map(
+      ({ billId, timeZone, chargeReference, issuedEmailedAt }) => ({
+        billId,
+        timeZone,
+        chargeReference,
+        emailOwed: chargeReference !== null && issuedEmailedAt === null,
+      }),
+    );
   }
 
   async lockBillNotice({

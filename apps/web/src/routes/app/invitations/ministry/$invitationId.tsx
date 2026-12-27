@@ -3,7 +3,6 @@ import { getLocale } from '@church/i18n/runtime';
 import { formatRelative, parseInstant } from '@lunalabs/time';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
-import { isAxiosError } from 'axios';
 import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useState } from 'react';
 import { DeletedAccountName } from '@/components/deleted-account-name';
@@ -18,8 +17,7 @@ import {
   DeclinedNotice,
   InvitationFact,
   RequestFailedAlert,
-  THROTTLED_STATUS,
-  ThrottledNotice,
+  StatusFailedNotice,
   UnavailableNotice,
   WrongLoginNotice,
 } from '@/features/core/invitations/components/invitation-review-parts';
@@ -42,6 +40,7 @@ import { formatDayOf } from '@/shared/utils/church-time';
 import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
 import { randomId } from '@/shared/utils/id';
 import { invitationRefusalOf } from '@/shared/utils/invitation-refusal';
+import { shouldRetry } from '@/utils/api';
 import { redemptionApi } from '@/utils/api-instances';
 
 export const Route = createFileRoute('/app/invitations/ministry/$invitationId')(
@@ -110,6 +109,10 @@ function MinistryInvitationContent({
   const statusQuery = useQuery({
     queryKey: ['redemption', 'ministry-invitation', invitationId],
     queryFn: () => redemptionApi.getMinistryInvitationStatus(invitationId),
+    // The page shows its own error and Retry, so nobody waits on a skeleton.
+    retry: (failureCount, error) =>
+      shouldRetry({ failureCount, error, serverErrorRetries: 1 }),
+    meta: { showsOwnError: true },
   });
 
   const continueToChurch = useContinueToChurch();
@@ -183,13 +186,12 @@ function MinistryInvitationContent({
   }
 
   if (statusQuery.isError) {
-    const throttled =
-      isAxiosError(statusQuery.error) &&
-      statusQuery.error.response?.status === THROTTLED_STATUS;
-    return throttled ? (
-      <ThrottledNotice onRetry={() => statusQuery.refetch()} />
-    ) : (
-      <UnavailableNotice />
+    return (
+      <StatusFailedNotice
+        error={statusQuery.error}
+        isRetrying={statusQuery.isFetching}
+        onRetry={() => statusQuery.refetch()}
+      />
     );
   }
 
@@ -394,7 +396,7 @@ function ReviewedMinistryGrant({ ministry }: ReviewedMinistryGrantProps) {
           value={ministry.ministryName}
         />
         <InvitationFact
-          label={m.ministry_invitation_access_level_label()}
+          label={m.ministry_invitation_accepted_joins_as()}
           value={accessLevelLabel}
         />
         <InvitationFact
@@ -466,10 +468,6 @@ function RedeemableInvitationCard({
 
       <dl className="space-y-2">
         <InvitationFact
-          label={m.ministry_invitation_church_label()}
-          value={churchName}
-        />
-        <InvitationFact
           label={m.ministry_invitation_church_access_label()}
           value={churchAccessLabel}
         />
@@ -522,7 +520,7 @@ function RedeemableInvitationCard({
       {confirmingDecline ? (
         <div className="space-y-3 rounded-lg border border-border bg-muted/30 p-3">
           <p className="text-sm">{declineNotice}</p>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               variant="outline"
               disabled={isDeclining}

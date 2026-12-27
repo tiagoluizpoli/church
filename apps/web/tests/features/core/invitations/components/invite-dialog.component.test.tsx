@@ -580,6 +580,11 @@ describe('Invite dialog', () => {
         'Esta pessoa já faz parte da igreja. Adicione-a ao ministério em vez de convidá-la.',
       ),
     ).toBeVisible();
+    expect(
+      within(dialog).getByRole('link', {
+        name: /^Abrir os membros do ministério/,
+      }),
+    ).toHaveAttribute('href', '/app/ministries/m-worship/members');
   });
 
   it('invites an Admin by email alone, dropping Ministry and Roles chosen before switching', async () => {
@@ -651,12 +656,17 @@ describe('Invite dialog', () => {
   });
 
   it.each([
-    ['INVITEE_ALREADY_CHURCH_MEMBER', m.error_invitee_already_church_member],
+    [
+      'INVITEE_ALREADY_CHURCH_MEMBER',
+      m.error_invitee_already_church_member,
+      ['/app/people?search=member%40example.com'],
+    ],
     [
       'PENDING_CHURCH_INVITATION_EXISTS',
       m.error_pending_church_invitation_exists,
+      [],
     ],
-  ])('keeps the Admin form and explains %s', async (code, message) => {
+  ])('keeps the Admin form, explains %s and links to a person who is here already', async (code, message, links) => {
     mintAdminInvitation.mockRejectedValue(
       refusal(409, { error: code, message: 'server text' }),
     );
@@ -677,6 +687,11 @@ describe('Invite dialog', () => {
     );
 
     expect(await within(dialog).findByText(message())).toBeVisible();
+    expect(
+      within(within(dialog).getByRole('alert'))
+        .queryAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(links);
     expect(email).toHaveValue('member@example.com');
     expect(
       within(dialog).getByRole('radio', {

@@ -396,7 +396,7 @@ export function AddMinistryMemberDialog({
       <Button
         type="button"
         onClick={() => setOpen(true)}
-        className="min-h-11 md:min-h-0"
+        className="min-h-11 max-md:text-sm md:min-h-0"
       >
         <UserPlus aria-hidden="true" />
         {m.ministry_add_member_open()}

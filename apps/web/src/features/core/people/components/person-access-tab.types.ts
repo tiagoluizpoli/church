@@ -58,8 +58,6 @@ export interface AccessRoleChipProps {
 export type AccessDialog =
   | {
       kind: 'give';
-      /** The Ministry whose "+" opened it. */
-      ministryId?: string;
       /** A new id each time, so every opening starts clean. */
       opening: string;
     }
@@ -101,7 +99,6 @@ export interface PendingOwnershipTransferProps {
 }
 
 export interface GiveRoleDialogProps extends PersonAccessPanelProps {
-  initialMinistryId?: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** Líder do ministério goes on in the change-level dialog. */

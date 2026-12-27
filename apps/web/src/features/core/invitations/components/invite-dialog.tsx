@@ -13,6 +13,7 @@ import type {
   InviteDialogProps,
   NewTabLinkProps,
   RefusalBody,
+  RefusalLinkProps,
   RefusalMessageInput,
 } from './invite-dialog.types';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
@@ -66,7 +67,7 @@ function refusalMessage({ error, timeZone }: RefusalMessageInput): string {
   return known ? known() : m.invitations_invite_failed();
 }
 
-/** A setup shortcut that keeps the half-filled form open in this tab. */
+/** A link that keeps the half-filled form open in this tab. */
 function NewTabLink({ href, label }: NewTabLinkProps) {
   return (
     <a
@@ -77,6 +78,30 @@ function NewTabLink({ href, label }: NewTabLinkProps) {
     >
       {label} <span className="sr-only">{m.invitations_invite_new_tab()}</span>
     </a>
+  );
+}
+
+/** Where the person is who is here already, or where a leader adds them from. */
+function RefusalLink({ code, email, ministryId }: RefusalLinkProps) {
+  if (code === 'ADD_CHURCH_MEMBER_INSTEAD') {
+    return (
+      <NewTabLink
+        href={`/app/ministries/${ministryId}/members`}
+        label={m.invitations_refusal_open_members()}
+      />
+    );
+  }
+  if (
+    code !== 'INVITEE_ALREADY_CHURCH_MEMBER' &&
+    code !== 'INVITEE_ALREADY_MINISTRY_MEMBER'
+  ) {
+    return null;
+  }
+  return (
+    <NewTabLink
+      href={`/app/people?search=${encodeURIComponent(email)}`}
+      label={m.invitations_refusal_open_people()}
+    />
   );
 }
 
@@ -181,6 +206,7 @@ export function InviteDialog({
   const [roleIds, setRoleIds] = useState<string[]>([]);
   const [errors, setErrors] = useState<FieldErrors>({});
   const [formError, setFormError] = useState<string>();
+  const [refusalCode, setRefusalCode] = useState<string>();
   const [pending, setPending] = useState(false);
   // Bumped by each send the form refuses, so focus follows even a repeat refusal.
   const [refusedSends, setRefusedSends] = useState(0);
@@ -302,6 +328,11 @@ export function InviteDialog({
       onSuccess?.();
     } catch (error) {
       setFormError(refusalMessage({ error, timeZone: churchTimezone }));
+      setRefusalCode(
+        isAxiosError<RefusalBody>(error)
+          ? error.response?.data?.error
+          : undefined,
+      );
     } finally {
       setPending(false);
     }
@@ -310,7 +341,14 @@ export function InviteDialog({
   const isMobile = useMediaQuery('(max-width: 767px)');
   const failure = formError ? (
     <Alert variant="destructive">
-      <AlertDescription>{formError}</AlertDescription>
+      <AlertDescription>
+        {formError}{' '}
+        <RefusalLink
+          code={refusalCode}
+          email={email.trim()}
+          ministryId={ministryId}
+        />
+      </AlertDescription>
     </Alert>
   ) : null;
   const noMinistry =

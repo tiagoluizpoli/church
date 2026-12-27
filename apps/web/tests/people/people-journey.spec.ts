@@ -166,7 +166,7 @@ test.describe('J2 — maintain People after joining', () => {
     const cancel = page.getByRole('button', {
       name: m.person_transfer_cancel_named({ name }, PT),
     });
-    await expect(cancel).toHaveText(m.people_access_cancel({}, PT));
+    await expect(cancel).toHaveText(m.person_transfer_cancel({}, PT));
     await expect(page.getByRole('button', { name: transfer })).toBeDisabled();
     await cancel.click();
 

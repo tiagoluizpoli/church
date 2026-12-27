@@ -51,7 +51,8 @@ function useLandOnSteps() {
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     const follow = new ResizeObserver(() => steps.scrollIntoView());
     const stop = () => follow.disconnect();
-    follow.observe(document.body);
+    // On a desktop `main` scrolls and the body never grows: watch what is inside it.
+    follow.observe(steps.closest('main > *') ?? document.body);
     for (const move of PERSON_MOVES) {
       window.addEventListener(move, stop, { once: true, passive: true });
     }

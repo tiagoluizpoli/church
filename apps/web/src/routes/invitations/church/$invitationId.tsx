@@ -381,6 +381,9 @@ function ChurchInvitationJoinRoute() {
               }
             />
           ) : null}
+          <p className="text-pretty text-muted-foreground text-sm">
+            {m.join_send_code_hint()}
+          </p>
           <Button
             type="button"
             className="w-full"
@@ -415,13 +418,16 @@ function ChurchInvitationJoinRoute() {
                   {m.join_decline_confirm_title()}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  {m.join_decline_confirm_description()}
+                  {m.join_decline_confirm_description({
+                    churchName: preview.churchName,
+                  })}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{m.join_decline_cancel()}</AlertDialogCancel>
                 <Button
                   variant="destructive"
+                  size="touch"
                   disabled={declineMutation.isPending}
                   onClick={() => declineMutation.mutate()}
                 >

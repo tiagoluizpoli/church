@@ -43,8 +43,10 @@ const STATUS_LABELS = {
   revoked: () => m.invitations_status_revoked(),
 } as const;
 
+/** "Revogado por … em …" already says a person did it. */
+const MANUAL_REVOCATION = 'manual';
+
 const REVOCATION_REASONS: Record<string, () => string> = {
-  manual: () => m.invitations_revoke_reason_manual(),
   'ministry-archived': () => m.invitations_revoke_reason_ministry_archived(),
   'replaced-by-direct-add': () =>
     m.invitations_revoke_reason_replaced_by_direct_add(),
@@ -87,6 +89,7 @@ function closureFact({ invitation, timeZone }: InvitationFactInput): string {
       : m.invitations_revoked_on({ date });
   }
   if (!fact) return m.invitations_closure_unavailable();
+  if (reason === MANUAL_REVOCATION) return fact;
   const revocationReason = reason ? REVOCATION_REASONS[reason] : undefined;
   if (revocationReason) return `${fact} · ${revocationReason()}`;
   return reason

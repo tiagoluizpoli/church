@@ -9,7 +9,10 @@ import type {
   GetPerson200,
   GetPerson200MinistriesItem,
 } from '@/infrastructure/api/churchAPI.schemas';
-import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
+import {
+  CALLER_MEMBER_ID,
+  callerCapabilitiesFixture,
+} from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderRoute } from '@/tests/setup/render-route';
@@ -267,7 +270,7 @@ describe('the Acesso tab', () => {
       within(kids)
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
-    ).toEqual(['Dar perfil em Kids']);
+    ).toEqual(['Tornar líder em Kids']);
     expect(screen.getByText(m.person_access_note())).toBeVisible();
   });
 
@@ -281,7 +284,7 @@ describe('the Acesso tab', () => {
         .getAllByRole('button')
         .map((button) => button.textContent),
     ).toEqual(['Largar']);
-    expect(await line()).toHaveTextContent(m.person_access_none());
+    expect(await line()).toHaveTextContent(m.access_role_member());
     expect(
       screen.queryByRole('button', { name: m.person_access_give() }),
     ).not.toBeInTheDocument();
@@ -293,7 +296,7 @@ describe('the Acesso tab', () => {
       reader: 'the Owner',
       isSelf: true,
       owner: 'Responsável',
-      note: 'Toda igreja tem uma pessoa responsável. Para passar essa responsabilidade, abra a página de outra pessoa e use Passar a posse.',
+      note: 'Só você pode passar a posse da igreja: abra a página de quem vai receber e use Passar a posse.',
     },
     {
       locale: 'pt-BR',
@@ -307,7 +310,7 @@ describe('the Acesso tab', () => {
       reader: 'the Owner',
       isSelf: true,
       owner: 'Owner',
-      note: "Every Church has one Owner. To hand that over, open another person's page and use Hand over ownership.",
+      note: 'Only you can hand over ownership of the Church: open the page of the person who will receive it and use Hand over ownership.',
     },
     {
       locale: 'en',
@@ -331,6 +334,12 @@ describe('the Acesso tab', () => {
     const church = await line();
     expect(within(church).getByText(owner)).toBeVisible();
     expect(screen.getByText(note)).toBeVisible();
+    // Only the Owner has somebody to go and find there.
+    expect(
+      screen
+        .queryAllByRole('link', { name: m.person_access_open_people() })
+        .map((link) => link.getAttribute('href')),
+    ).toEqual(isSelf ? ['/app/people'] : []);
     expect(
       within(church).queryByText(m.access_role_admin()),
     ).not.toBeInTheDocument();
@@ -592,7 +601,7 @@ describe('Dar perfil', () => {
     expect(grantAccessRole).not.toHaveBeenCalled();
   });
 
-  it('opens from a Ministry’s + with Líder and that Ministry chosen', async () => {
+  it('goes from a Ministry’s Tornar líder straight to the confirmation', async () => {
     const user = userEvent.setup();
     getPerson.mockResolvedValue(
       detail({}, [
@@ -605,20 +614,18 @@ describe('Dar perfil', () => {
       ]),
     );
     open();
-    await line('Kids');
-    await user.click(
-      within(await line('Kids')).getByRole('button', {
-        name: m.person_access_give_in({ ministry: 'Kids' }),
-      }),
-    );
-    const dialog = await screen.findByRole('dialog');
-    expect(role(dialog, 'Líder do ministério')).toBeChecked();
-    expect(role(dialog, 'Kids')).toBeChecked();
+    const button = within(await line('Kids')).getByRole('button', {
+      name: 'Tornar líder em Kids',
+    });
+    expect(button).toHaveTextContent(/^Tornar líder$/);
+    await user.click(button);
+
     expect(
-      within(dialog).getByRole('button', {
-        name: m.person_access_give_continue(),
+      await screen.findByRole('dialog', {
+        name: 'Tornar Ana Souza líder de Kids?',
       }),
-    ).toBeEnabled();
+    ).toBeVisible();
+    expect(changeMinistryAccess).not.toHaveBeenCalled();
   });
 
   it('is driven by the keyboard alone', async () => {
@@ -742,7 +749,7 @@ describe('taking a role away', () => {
 
     const first = await askToTake(user);
     expect(
-      within(first).getByText('Tirar Administrador de Ana Souza?'),
+      within(first).getByText('Tirar o perfil Administrador de Ana Souza?'),
     ).toBeVisible();
     await press(user, first, m.people_access_cancel());
     expect(revokeAccessRole).not.toHaveBeenCalled();
@@ -762,7 +769,7 @@ describe('taking a role away', () => {
       ),
     );
     await waitFor(async () =>
-      expect(await line()).toHaveTextContent(m.person_access_none()),
+      expect(await line()).toHaveTextContent(m.access_role_member()),
     );
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
     // The button that had focus is gone; the reader stays in the tab.
@@ -909,7 +916,9 @@ describe('Largar', () => {
     queryClient.setQueryData(['ministries', 'c', 'list'], { ministries: [1] });
     queryClient.setQueryData(['invitations', 'c'], { items: [1] });
     const dialog = await screen.findByRole('alertdialog');
-    expect(within(dialog).getByText('Largar Administrador?')).toBeVisible();
+    expect(
+      within(dialog).getByText('Largar o perfil Administrador?'),
+    ).toBeVisible();
     expect(
       within(dialog).getByText(/Só outra pessoa pode devolver este perfil\.$/),
     ).toBeVisible();
@@ -1007,7 +1016,7 @@ describe('Largar', () => {
       }),
     );
     const dialog = await screen.findByRole('dialog', {
-      name: 'Largar Líder do ministério em Worship?',
+      name: 'Largar o perfil Líder do ministério em Worship?',
     });
     expect(
       within(dialog).getByText(/Só outra pessoa pode devolver este perfil\.$/),
@@ -1110,7 +1119,9 @@ describe('Largar', () => {
         name: 'Drop Administrator',
       }),
     );
-    expect(await screen.findByText('Drop Administrator?')).toBeVisible();
+    expect(
+      await screen.findByText('Drop the Administrator role?'),
+    ).toBeVisible();
   });
 });
 
@@ -1230,7 +1241,7 @@ describe('Passar a posse', () => {
     expect(toastSuccess).toHaveBeenCalledWith(
       `Ana Souza passa a ser Responsável em ${WHEN}.`,
     );
-    expect(await cancelButton()).toHaveTextContent(/^Cancelar$/);
+    expect(await cancelButton()).toHaveTextContent(/^Cancelar passagem$/);
     expect(await transferButton()).toBeDisabled();
     // The button that opened the dialog is off now: the reader stays in the tab.
     await waitFor(async () => expect(await tab()).toHaveFocus());
@@ -1282,8 +1293,11 @@ describe('Passar a posse', () => {
     const button = await transferButton();
     expect(button).toBeDisabled();
     expect(button).toHaveAccessibleDescription(
-      'Já há uma passagem em andamento. Para escolher outra pessoa, cancele antes na sua página.',
+      'Já há uma passagem em andamento. Para escolher outra pessoa, cancele antes a atual. Ver a passagem',
     );
+    expect(
+      screen.getByRole('link', { name: 'Ver a passagem' }),
+    ).toHaveAttribute('href', `/app/people/${CALLER_MEMBER_ID}/access`);
   });
 
   it.each([

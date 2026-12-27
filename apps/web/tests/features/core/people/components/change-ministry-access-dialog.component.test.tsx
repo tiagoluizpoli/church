@@ -532,34 +532,12 @@ describe('Make leader / Make volunteer', () => {
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('names the current and the new level when promoting', async () => {
+  it('says once, in the title, what a promotion changes', async () => {
     getPerson.mockResolvedValue(detail([card()]));
     const { dialog } = await openDialog('leader');
 
-    expect(
-      within(dialog).getByText('De Voluntário para Líder do ministério'),
-    ).toBeVisible();
-  });
-
-  it('names the current and the new level when demoting', async () => {
-    getPerson.mockResolvedValue(
-      demoted([{ id: 'r1', name: 'Singer', archived: false }]),
-    );
-    const { dialog } = await openDialog('volunteer');
-
-    expect(
-      within(dialog).getByText('De Líder do ministério para Voluntário'),
-    ).toBeVisible();
-  });
-
-  it('names both levels in English', async () => {
-    overwriteGetLocale(() => 'en');
-    getPerson.mockResolvedValue(detail([card()]));
-    const { dialog } = await openDialog('leader');
-
-    expect(
-      within(dialog).getByText('From Volunteer to Ministry leader'),
-    ).toBeVisible();
+    expect(dialog).toHaveAccessibleName('Tornar Ana Souza líder de Worship?');
+    expect(within(dialog).queryByText(/^De .+ para /)).toBeNull();
   });
 
   it('speaks English when the locale is English', async () => {

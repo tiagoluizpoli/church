@@ -200,7 +200,6 @@ function PlaceChoice({ ministries, value, onChange }: PlaceChoiceProps) {
 export function GiveRoleDialog({
   person,
   access,
-  initialMinistryId,
   open,
   onOpenChange,
   onLead,
@@ -209,10 +208,8 @@ export function GiveRoleDialog({
   const { isSelf } = access;
   const legendId = useId();
   const { refresh, closeIfStale } = useMembershipChange({ memberId });
-  const [picked, setPicked] = useState<string>(
-    initialMinistryId ? 'leader' : '',
-  );
-  const [ministryId, setMinistryId] = useState(initialMinistryId ?? '');
+  const [picked, setPicked] = useState('');
+  const [ministryId, setMinistryId] = useState('');
   const [failure, setFailure] = useState<string>();
   const close = () => onOpenChange(false);
 

@@ -91,6 +91,8 @@ describe('useScheduleCycleBreadcrumb', () => {
       lateMarkCount: 0,
       openSwapRequestCount: 0,
       gapCount: 0,
+      canAssemble: true,
+      assignedCount: 0,
     });
 
     const { result } = renderScheduleCycleBreadcrumb();

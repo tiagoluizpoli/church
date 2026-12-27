@@ -116,6 +116,8 @@ export function createAvailabilityCheckRepositoryFake() {
     getCheckContext: vi.fn<AvailabilityCheckRepository['getCheckContext']>(),
     listByVolunteer: vi.fn<AvailabilityCheckRepository['listByVolunteer']>(),
     countByVolunteer: vi.fn<AvailabilityCheckRepository['countByVolunteer']>(),
+    listUnansweredIds:
+      vi.fn<AvailabilityCheckRepository['listUnansweredIds']>(),
     listCheckShifts: vi.fn<AvailabilityCheckRepository['listCheckShifts']>(),
     listCheckShiftsByChecks:
       vi.fn<AvailabilityCheckRepository['listCheckShiftsByChecks']>(),
@@ -304,6 +306,8 @@ export function createMinistryParticipationRepositoryFake() {
       vi.fn<MinistryParticipationRepository['listScheduleRows']>(),
     countCurrentSchedulesByStage:
       vi.fn<MinistryParticipationRepository['countCurrentSchedulesByStage']>(),
+    listUntouchedSchedules:
+      vi.fn<MinistryParticipationRepository['listUntouchedSchedules']>(),
     listScheduleServingStates:
       vi.fn<MinistryParticipationRepository['listScheduleServingStates']>(),
     listPublishedScheduleCycles:
@@ -314,6 +318,8 @@ export function createMinistryParticipationRepositoryFake() {
       vi.fn<MinistryParticipationRepository['countScheduleOpenSwapRequests']>(),
     countScheduleGaps:
       vi.fn<MinistryParticipationRepository['countScheduleGaps']>(),
+    countScheduleAssignments:
+      vi.fn<MinistryParticipationRepository['countScheduleAssignments']>(),
     countScheduleChecks:
       vi.fn<MinistryParticipationRepository['countScheduleChecks']>(),
     listCycleStaffing:
@@ -471,6 +477,7 @@ export function createSwapRequestRepositoryFake() {
     setMarkIfOpen: vi.fn<SwapRequestRepository['setMarkIfOpen']>(),
     clearOwnMarkIfOpen: vi.fn<SwapRequestRepository['clearOwnMarkIfOpen']>(),
     findForLeader: vi.fn<SwapRequestRepository['findForLeader']>(),
+    listAnswerableIds: vi.fn<SwapRequestRepository['listAnswerableIds']>(),
   } satisfies SwapRequestRepository;
 }
 

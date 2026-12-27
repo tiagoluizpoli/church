@@ -20,7 +20,18 @@ import {
   nowAsDate,
   toDate,
 } from '@lunalabs/time';
-import { and, asc, desc, eq, gt, isNull, ne, or, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  gt,
+  inArray,
+  isNull,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import type { ChurchId } from '../../domain/branded-ids/church-id';
 import { ChurchInvitationId } from '../../domain/branded-ids/church-invitation-id';
@@ -57,6 +68,7 @@ import type {
   HasActiveMinistryMembershipInput,
   IsChurchInvitationAddressedToUserInput,
   IsInvitationAddressedToUserInput,
+  ListOpenInvitationIdsInput,
   ListPendingInMinistryInput,
   LockChurchInvitationInput,
   LockedChurchInvitation,
@@ -374,6 +386,25 @@ export class DrizzleMinistryInvitationRepository
         sql`${ministryInvitation.churchInvitationId} NULLS LAST`,
         ministryInvitation.id,
       );
+  }
+
+  async listOpenIds({
+    churchId,
+    ministryInvitationIds,
+  }: ListOpenInvitationIdsInput): Promise<string[]> {
+    const rows = await this.db
+      .select({ id: ministryInvitation.id })
+      .from(ministryInvitation)
+      .where(
+        and(
+          withChurchIsolation({ table: ministryInvitation, churchId }),
+          inArray(ministryInvitation.id, ministryInvitationIds),
+          eq(ministryInvitation.status, 'pending'),
+          gt(ministryInvitation.expiresAt, nowAsDate()),
+        ),
+      )
+      .orderBy(asc(ministryInvitation.id));
+    return rows.map(({ id }) => id);
   }
 
   async findById(input: FindByIdInput) {

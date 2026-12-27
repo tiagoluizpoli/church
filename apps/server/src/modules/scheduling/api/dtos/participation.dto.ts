@@ -20,6 +20,7 @@ import type {
 } from '../../domain/contracts/application/prepare-manager';
 import { TIME_WINDOW_MODE_OPTIONS } from '../../domain/contracts/application/prepare-manager';
 import type {
+  ScheduleDetailView,
   ScheduleListPage,
   ScheduleSummaryView,
   ScheduleView,
@@ -359,8 +360,13 @@ export const scheduleResponseSchema = z.object({
   openSwapRequestCount: z.number(),
   gapCount: z.number(),
   asking: z.object({ confirmed: z.number(), asked: z.number() }).optional(),
+  canAssemble: z.boolean(),
 });
 export type ScheduleResponse = z.infer<typeof scheduleResponseSchema>;
+
+export const scheduleDetailResponseSchema = scheduleResponseSchema.extend({
+  assignedCount: z.number().int(),
+});
 
 export const scheduleListResponseSchema = z.object({
   schedules: z.array(scheduleResponseSchema),
@@ -605,6 +611,7 @@ function toScheduleResponse({
   openSwapRequestCount,
   gapCount,
   asking,
+  canAssemble,
 }: ScheduleView): ScheduleResponse {
   return {
     ministry: { id: ministry.id as string, name: ministry.name },
@@ -621,6 +628,7 @@ function toScheduleResponse({
     gapCount,
     affectedVolunteerCount,
     asking,
+    canAssemble,
   };
 }
 
@@ -653,6 +661,12 @@ export const participationMapper = {
     views: ScheduleSummaryView[],
   ): ScheduleSummaryListResponse {
     return { cycles: views.map(toScheduleSummaryResponse) };
+  },
+  scheduleDetailToResponse(view: ScheduleDetailView) {
+    return {
+      ...toScheduleResponse(view),
+      assignedCount: view.assignedCount,
+    };
   },
   scheduleToResponse: toScheduleResponse,
   scheduleListToResponse(page: ScheduleListPage): ScheduleListResponse {

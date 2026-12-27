@@ -128,6 +128,11 @@ export class SchedulingNotificationKinds
         kind: 'cycle_ready_to_prepare',
         data: cycleReadyToPrepareNotificationDataSchema.parse(data),
       }),
+      needsAction: ({ owner, notices }) =>
+        this.schedulingFacts.cycleUnprepared({
+          churchId: owner.churchId,
+          notices,
+        }),
     };
 
     const schedulePublished: NotificationKindHandler<
@@ -323,6 +328,11 @@ export class SchedulingNotificationKinds
         kind: 'swap_request',
         data: swapRequestNotificationDataSchema.parse(data),
       }),
+      needsAction: ({ owner, notices }) =>
+        this.schedulingFacts.swapRequestOpen({
+          churchId: owner.churchId,
+          notices,
+        }),
     };
 
     const swapRequestAnswered: NotificationKindHandler<
@@ -493,6 +503,11 @@ export class SchedulingNotificationKinds
         kind,
         data: availabilityNotificationDataSchema.parse(data),
       }),
+      needsAction: ({ owner, notices }) =>
+        this.schedulingFacts.availabilityUnanswered({
+          churchId: owner.churchId,
+          notices,
+        }),
     };
   }
 

@@ -243,7 +243,7 @@ export function MinistryMembersTab({
       {/* In the body, never in the intro panel (which carries the counts): invite someone new, or add a Church Member. */}
       <FilterToolbar
         action={
-          <div className="flex items-stretch justify-end gap-2 md:max-lg:flex-col">
+          <div className="flex items-stretch justify-end gap-2 max-md:flex-wrap md:max-lg:flex-col">
             {invite}
             <AddMinistryMemberDialog
               ministryId={ministryId}

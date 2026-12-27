@@ -15,6 +15,8 @@ import type {
   ChurchDayInput,
   DeletionWordsInput,
   GraceLinesInput,
+  OverdueWordsInput,
+  PayLineInput,
   WhatGoesInput,
 } from '@/features/billing/lib/billing-notification-kinds.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
@@ -26,6 +28,7 @@ import type {
   NotificationNavigationTarget,
   NotificationWords,
 } from '@/shared/components/notification-catalog.types';
+import type { CallerAccess } from '@/shared/hooks/caller-access.types';
 
 /**
  * Faturamento: billing notices, which can't be muted. The Tipo filter offers it
@@ -43,8 +46,11 @@ export const billingNotificationCategory: NotificationCategoryDisplay = {
 /** The money notices open Faturamento, as their emails' button does. */
 const BILLING: NotificationNavigationTarget = { to: '/app/billing' };
 
-/** Only for a notice its reader can act on there: the Owner's. */
 const MODULES: NotificationNavigationTarget = { to: '/app/modules' };
+
+/** Módulos for a reader who may open it, asked as its page does; Finance gets these notices and may not. */
+const modulesIfAllowed = (access: CallerAccess) =>
+  access.heldAnywhere({ permission: 'core:modules.view' }) ? MODULES : null;
 
 /** A paid Module's name as Módulos shows it; its prefix for one this build doesn't know. */
 function moduleName(module: string): string {
@@ -106,6 +112,54 @@ function graceLines({
   return lines;
 }
 
+/** What paying a late Bill does as things stand now, by the server's answer. */
+function payLine({ data, toPay }: PayLineInput): string {
+  const amount = formatCentavos({ centavos: data.amountCentavos });
+  if (toPay.locked)
+    return m.notification_bill_overdue_pay_to_unlock({ amount });
+  if (data.nothingToLock) {
+    return m.notification_bill_overdue_pay_to_turn_on({ amount });
+  }
+  if (!toPay.by) return m.notification_bill_overdue_pay_now({ amount });
+  return m.notification_bill_overdue_pay_by({
+    amount,
+    date: formatCalendarDay({ day: parseCalendarDay({ value: toPay.by }) }),
+  });
+}
+
+/**
+ * An overdue Bill's notice (#2036): while it is owed, what to do first and the
+ * rest under the details; once it is not, the words it was sent with.
+ */
+function overdueWords({
+  data,
+}: OverdueWordsInput): Pick<NotificationWords, 'summary' | 'details'> {
+  const { toPay, stage, lockOn, nothingToLock, hasPayer } = data;
+  const body = m.notification_bill_overdue_body({
+    amount: formatCentavos({ centavos: data.amountCentavos }),
+    date: formatCalendarDay({ day: parseCalendarDay({ value: data.dueOn }) }),
+  });
+  const firstNotice = stage === 'first';
+  if (!toPay) {
+    const rest = graceLines({ firstNotice, lockOn, nothingToLock, hasPayer });
+    return { summary: [body, ...rest].join(' '), details: [] };
+  }
+  const summary = [
+    // Without a payer there is nothing to pay with yet: that comes first.
+    ...(hasPayer ? [] : [m.notification_bill_issued_no_profile()]),
+    payLine({ data, toPay }),
+    ...(toPay.hasOthers ? [m.notification_bill_overdue_pay_others()] : []),
+  ].join(' ');
+  // Locked: the summary says so, and "vão ficar" would no longer be true.
+  const rest = toPay.locked
+    ? [
+        ...(lockOn ? [m.notification_bill_overdue_pix_counts()] : []),
+        ...(firstNotice ? [m.notification_bill_overdue_already_paid()] : []),
+      ]
+    : graceLines({ firstNotice, lockOn, nothingToLock, hasPayer: true });
+  return { summary, details: [body, ...rest].map((text) => ({ text })) };
+}
+
 const OVERDUE_TITLES = {
   first: m.notification_bill_overdue_first_title,
   reminder: m.notification_bill_overdue_reminder_title,
@@ -143,8 +197,8 @@ function whatGoes({ module }: WhatGoesInput): string[] {
 }
 
 /**
- * Billing's notice kinds. Those that name Módulos and reach Finance open
- * nothing: Finance can't open it, and the words say who can act.
+ * Billing's notice kinds. Those that name Módulos and reach Finance open it
+ * only for who may: to the others the words say who can act.
  */
 export const billingNotificationKinds: NotificationKinds<BillingNotificationKind> =
   {
@@ -165,7 +219,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
               }),
         details: [],
       }),
-      destination: () => null,
+      destination: ({ access }) => modulesIfAllowed(access),
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     module_turned_off: {
@@ -299,7 +353,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           data,
           title: m.notification_module_data_deletion_soon_title,
         }),
-      destination: () => null,
+      destination: ({ access }) => modulesIfAllowed(access),
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     module_data_deletion_week: {
@@ -308,7 +362,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           data,
           title: m.notification_module_data_deletion_week_title,
         }),
-      destination: () => null,
+      destination: ({ access }) => modulesIfAllowed(access),
     },
     // Money events (spec #1551 section 9): the payment link is in the email.
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
@@ -425,22 +479,9 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
     bill_overdue: {
       words: ({ data }) => ({
         title: OVERDUE_TITLES[data.stage]({ month: monthOf(data.month) }),
-        summary: [
-          m.notification_bill_overdue_body({
-            amount: formatCentavos({ centavos: data.amountCentavos }),
-            date: formatCalendarDay({
-              day: parseCalendarDay({ value: data.dueOn }),
-            }),
-          }),
-          ...graceLines({
-            firstNotice: data.stage === 'first',
-            lockOn: data.lockOn,
-            nothingToLock: data.nothingToLock,
-            hasPayer: data.hasPayer,
-          }),
-        ].join(' '),
-        details: [],
+        ...overdueWords({ data }),
       }),
+      action: () => m.notification_action_pay(),
       destination: () => BILLING,
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case

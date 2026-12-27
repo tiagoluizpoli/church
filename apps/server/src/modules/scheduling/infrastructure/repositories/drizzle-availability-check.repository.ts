@@ -64,6 +64,7 @@ import type {
   ListChecksByVolunteerInput,
   ListEligibleMembershipsInput,
   ListMembershipChecksInput,
+  ListUnansweredCheckIdsInput,
   MembershipCheckRow,
   MovedCheckRow,
   MoveWithdrawnChecksInput,
@@ -837,6 +838,31 @@ export class DrizzleAvailabilityCheckRepository
       answerBy: row.answerBy ? parseCalendarDay({ value: row.answerBy }) : null,
       timeZone: row.timeZone,
     }));
+  }
+
+  async listUnansweredIds({
+    churchId,
+    checkIds,
+  }: ListUnansweredCheckIdsInput): Promise<AvailabilityCheckId[]> {
+    const rows = await this.db
+      .select({ id: availabilityCheck.id })
+      .from(availabilityCheck)
+      .innerJoin(
+        ministryMembership,
+        eq(ministryMembership.id, availabilityCheck.ministryMembershipId),
+      )
+      .innerJoin(cycle, eq(cycle.id, availabilityCheck.cycleId))
+      .where(
+        and(
+          withChurchIsolation({ table: availabilityCheck, churchId }),
+          inArray(availabilityCheck.id, checkIds),
+          eq(availabilityCheck.state, 'pending'),
+          ne(cycle.state, 'past'),
+          actionable(),
+        ),
+      )
+      .orderBy(asc(availabilityCheck.id));
+    return rows.map(({ id }) => id as AvailabilityCheckId);
   }
 
   async countByVolunteer(

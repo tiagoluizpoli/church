@@ -40,6 +40,8 @@ import { DrizzleVolunteerTransferRepository } from '@/modules/core/infrastructur
 import { SchedulingNotificationFacts } from '@/modules/scheduling/application/scheduling-notification-facts';
 import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { buildBillingStanding } from '@/tests/test-support/billing-standing';
@@ -123,6 +125,8 @@ export function createMinistryInvitationTestHarness({
     cycleRepository: new DrizzleCycleRepository({ db }),
     eventRepository: new DrizzlePlanningEventRepository({ db }),
     availabilityCheckRepository: new DrizzleAvailabilityCheckRepository({ db }),
+    participationRepository: new DrizzleMinistryParticipationRepository({ db }),
+    swapRequestRepository: new DrizzleSwapRequestRepository({ db }),
     webBaseUrl: 'https://app.test',
   });
   const manager = new DbMinistryInvitationManager({

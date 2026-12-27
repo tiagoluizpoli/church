@@ -1,10 +1,10 @@
 import type {
   EmailMessageHandler,
   INotificationKindRegistry,
+  InboxPageInput,
   KindLookupInput,
   NotificationKindHandler,
   NotificationKindRegistryInput,
-  RewordInboxInput,
 } from '../domain/contracts/application/notification-kind-registry';
 import type { Notification } from '../domain/entities/notification';
 
@@ -60,7 +60,7 @@ export class NotificationKindRegistry<TRecipient, TMessage>
   async rewordInboxPage({
     owner,
     notices,
-  }: RewordInboxInput<TRecipient>): Promise<Notification[]> {
+  }: InboxPageInput<TRecipient>): Promise<Notification[]> {
     const reworded = new Map<Notification, Notification>();
     await Promise.all(
       [...this.byNotificationKind.values()].map(async (handler) => {
@@ -75,5 +75,22 @@ export class NotificationKindRegistry<TRecipient, TMessage>
       }),
     );
     return notices.map((notice) => reworded.get(notice) ?? notice);
+  }
+
+  async listNeedingAction({
+    owner,
+    notices,
+  }: InboxPageInput<TRecipient>): Promise<ReadonlySet<Notification['id']>> {
+    const asking = await Promise.all(
+      [...this.byNotificationKind.values()].map(async (handler) => {
+        const own = notices.filter(
+          (notice) => notice.payload.kind === handler.kind,
+        );
+        if (!handler.needsAction || own.length === 0) return [];
+        const open = await handler.needsAction({ owner, notices: own });
+        return own.filter((_, index) => open[index]);
+      }),
+    );
+    return new Set(asking.flat().map((notice) => notice.id));
   }
 }

@@ -66,6 +66,11 @@ export interface NotificationLink {
   target: NotificationNavigationTarget;
 }
 
+/** The Notification asked about, with who reads it. */
+export type NotificationDestinationQuestion<
+  Item extends GetNotifications200ItemsItem,
+> = Item & { access: CallerAccess };
+
 /**
  * What a Module supplies for one of its kinds. Methods, so a Module's entry
  * reads its own kind's data exactly and the catalog still holds them all.
@@ -73,13 +78,16 @@ export interface NotificationLink {
 export interface NotificationKind<Item extends GetNotifications200ItemsItem> {
   /** Rendered at read time from the frozen data, so a locale change follows. */
   words(item: Item): NotificationWords;
-  /** The fixed verb for a kind that needs the person; never says it is done. */
+  /** The fixed verb for a kind that needs the person, shown while its request is open; never says it is done. */
   action?(): string;
   /**
    * Where opening it goes; the destination checks access itself. `null` opens
-   * nothing: a place the reader can't open would only refuse them.
+   * nothing: a place the reader can't open would only refuse them. `access` is
+   * the reader's, for a kind that also reaches people who can't open its place.
    */
-  destination(item: Item): NotificationNavigationTarget | null;
+  destination(
+    input: NotificationDestinationQuestion<Item>,
+  ): NotificationNavigationTarget | null;
   /** The lines that each open a place of their own. */
   links?(item: Item): NotificationLink[];
 }

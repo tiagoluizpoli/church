@@ -116,14 +116,16 @@ function OpenAction(row: ListSchedules200SchedulesItem) {
       >
         {m.schedule_switch_prepare()}
       </Link>
-      <Link
-        to="/app/schedules/$ministryId/$cycleId/assign"
-        params={params}
-        aria-label={m.schedules_open_assign_label({ name })}
-        className={screenLink}
-      >
-        {m.schedule_switch_assign()}
-      </Link>
+      {row.canAssemble ? (
+        <Link
+          to="/app/schedules/$ministryId/$cycleId/assign"
+          params={params}
+          aria-label={m.schedules_open_assign_label({ name })}
+          className={screenLink}
+        >
+          {m.schedule_switch_assign()}
+        </Link>
+      ) : null}
     </RowActions>
   );
 }

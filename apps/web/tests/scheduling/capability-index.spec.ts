@@ -58,7 +58,7 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
       name: m.schedules_title({}, { locale: 'pt-BR' }),
     }),
   ).toBeVisible();
-  // Each row links both screens of its Schedule, one click each: Horários and Montar escala.
+  // Nobody has set the Ministry's Horários yet: the row offers them, not Montar escala.
   const name = `${worship.name} · ${cycleName}`;
   const worshipSchedule = page.getByRole('link', {
     name: m.schedules_open_prepare_label({ name }, { locale: 'pt-BR' }),
@@ -73,11 +73,7 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
     cycleId: cycle.id,
   });
   await expect(worshipSchedule).toHaveCount(1);
-  await expect(worshipAssign).toHaveCount(1);
-  await expect(worshipAssign).toHaveAttribute(
-    'href',
-    `${assignPreparePath({ ministryId: worship.id, cycleId: cycle.id })}/assign`,
-  );
+  await expect(worshipAssign).toHaveCount(0);
   await expect(page.locator(`a[href^="${carePath}"]`)).toHaveCount(0);
   await worshipSchedule.click();
   await expect(page).toHaveURL(

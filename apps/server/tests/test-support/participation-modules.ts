@@ -164,6 +164,7 @@ export function buildParticipationModules(
   });
   const scheduleReadModel = new DbScheduleReadModel({
     churchRepository: repositories.churchRepository,
+    eventRepository: repositories.eventRepository,
     ministryRepository: repositories.ministryRepository,
     participationRepository: repositories.participationRepository,
     unitOfWork: repositories.unitOfWork,

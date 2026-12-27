@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
@@ -37,6 +37,7 @@ export function SchedulePublish({
   // The server refused the publish as below target, with this many places open.
   const [refusedGapCount, setRefusedGapCount] = useState<number>();
   const isRefused = refusedGapCount !== undefined;
+  const nobodyReasonId = useId();
   const closeConfirmation = () => {
     setOpen(false);
     setRefusedGapCount(undefined);
@@ -86,10 +87,13 @@ export function SchedulePublish({
       closeConfirmation();
       toast.success(m.builder_logic_cycle_published());
     },
-    onError: (error) =>
+    onError: (error) => {
+      // Somebody may have been taken off while this was open: read it again.
+      void schedule.refetch();
       toast.error(
         builderErrorMessage({ error, fallback: m.common_publish_failed() }),
-      ),
+      );
+    },
   });
   // The board changes the open places as the leader works; the summary does not
   // follow it, so the confirmation reads it again and waits for that read.
@@ -104,6 +108,12 @@ export function SchedulePublish({
     ? answers.data.asked - answers.data.confirmed
     : 0;
   const openPlaces = refusedGapCount ?? data.gapCount;
+  // The server's count: it refuses to publish a Schedule with nobody on it.
+  const nobody = !reading && data.assignedCount === 0;
+  const places =
+    openPlaces > 0
+      ? publishGapsMessage({ count: openPlaces })
+      : m.builder_ui_publish_full();
   return (
     <>
       <Button
@@ -123,11 +133,7 @@ export function SchedulePublish({
           else closeConfirmation();
         }}
         title={m.builder_ui_publish_title()}
-        description={
-          openPlaces > 0
-            ? publishGapsMessage({ count: openPlaces })
-            : m.builder_ui_publish_full()
-        }
+        description={nobody ? m.builder_ui_publish_nobody() : places}
         footer={
           <>
             <Button
@@ -139,7 +145,13 @@ export function SchedulePublish({
             </Button>
             <Button
               disabled={publish.isPending || reading}
-              onClick={() => publish.mutate()}
+              // With nobody to tell, off but focusable, so its reason is read.
+              className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
+              aria-disabled={nobody || undefined}
+              aria-describedby={nobody ? nobodyReasonId : undefined}
+              onClick={() => {
+                if (!nobody) publish.mutate();
+              }}
             >
               {publish.isPending ? <Spinner /> : null}
               {m.builder_ui_publish()}
@@ -147,12 +159,20 @@ export function SchedulePublish({
           </>
         }
       >
-        <p className="text-sm">{m.prepare_publish_notifications()}</p>
-        {pending > 0 ? (
-          <p className="text-sm">
-            {publishUnansweredMessage({ count: pending })}
+        {nobody ? (
+          <p id={nobodyReasonId} className="text-sm">
+            {m.builder_ui_publish_nobody_reason()}
           </p>
-        ) : null}
+        ) : (
+          <>
+            <p className="text-sm">{m.prepare_publish_notifications()}</p>
+            {pending > 0 ? (
+              <p className="text-sm">
+                {publishUnansweredMessage({ count: pending })}
+              </p>
+            ) : null}
+          </>
+        )}
       </ResponsiveFormSurface>
     </>
   );

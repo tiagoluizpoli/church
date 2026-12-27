@@ -8,12 +8,18 @@ import {
 import { renderNotification as renderIn } from '@/features/core/notifications/lib/notification-render';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { notificationCatalog as catalog } from '@/routes/app/-notification-catalog';
+import { callerCapabilitiesState } from '@/tests/setup/caller-capabilities';
+
+const { access } = callerCapabilitiesState();
 
 // The catalog the `/app` route hands down.
 const renderNotification = (item: GetNotifications200ItemsItem) =>
-  renderIn({ item, catalog });
+  renderIn({
+    item: { ...item, needsAction: item.needsAction ?? true },
+    catalog,
+  });
 const resolveNotificationDestination = (item: GetNotifications200ItemsItem) =>
-  destinationIn({ item, catalog });
+  destinationIn({ item, catalog, access });
 const resolveNotificationLinks = (item: GetNotifications200ItemsItem) =>
   linksIn({ item, catalog });
 
@@ -262,6 +268,7 @@ describe('retained scheduling Notifications', () => {
       ...base,
       kind: 'schedule_updated',
       category: 'schedules',
+      needsAction: false,
       data: {
         cycleId: ID,
         cycleName: published.cycleName,
@@ -314,6 +321,7 @@ describe('retained scheduling Notifications', () => {
       ...base,
       kind,
       category: 'availability',
+      needsAction: true,
       data: { ...availability, checkId: ID },
     };
     expect(resolveNotificationDestination(item)).toEqual({
@@ -1237,6 +1245,14 @@ describe('added to a Ministry', () => {
 describe('verb tags and a kind this build does not know', () => {
   const pt = { locale: 'pt-BR' } as const;
 
+  it('drops the tag once what it asks for is settled, and keeps the words', () => {
+    const open = renderNotification({ ...opened, needsAction: true });
+    const settled = renderNotification({ ...opened, needsAction: false });
+
+    expect(open.action).toBe(m.notification_action_answer());
+    expect(settled).toEqual({ ...open, action: undefined });
+  });
+
   it('tags only the four kinds that need the person, with a fixed verb', () => {
     overwriteGetLocale(() => 'pt-BR');
     const tagOf = (kind: string, data: object) =>
@@ -1286,6 +1302,7 @@ describe('verb tags and a kind this build does not know', () => {
       ...base,
       kind: 'from_a_later_build',
       category: 'schedules',
+      needsAction: false,
       data: {},
     } as unknown as GetNotifications200ItemsItem;
 

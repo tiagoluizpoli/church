@@ -226,6 +226,7 @@ describe('getBillingStanding', () => {
           amountCentavos: 9900,
           dueOn: '2027-01-10',
           daysLate: 4,
+          hasPayer: false,
           firstNoticeOn: '2027-01-14',
           reminderOn: '2027-01-17',
           lastNoticeOn: '2027-01-22',

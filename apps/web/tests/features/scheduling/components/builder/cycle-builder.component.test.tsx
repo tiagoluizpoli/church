@@ -29,6 +29,7 @@ import { startsIn } from '@/features/scheduling/volunteers/lib/assignment-day-la
 import { LG_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';
+import { atViewportWidth } from '@/tests/setup/viewport';
 import { adminApi } from '@/utils/api-instances';
 import * as volunteerInitials from '@/utils/format-volunteer-initials';
 
@@ -659,6 +660,46 @@ describe('CycleBuilder rail selection wiring (#217)', () => {
     await user.click(selectShift);
 
     expect(cell).toHaveAttribute('data-selected-fit', 'none');
+  });
+});
+
+describe('CycleBuilder pick on a stacked layout', () => {
+  async function pickFirstPerson(width: number) {
+    atViewportWidth(width);
+    const user = userEvent.setup();
+    renderBuilder();
+    const selectShift = screen.getAllByTestId('volunteer-select-shift')[0];
+    await user.click(selectShift);
+    return { user, selectShift };
+  }
+
+  it('takes the focus to the Shifts, and Escape or Cancelar brings it back', async () => {
+    const { user, selectShift } = await pickFirstPerson(390);
+
+    const line = screen.getByTestId('pick-shift-line');
+    const assign = document.querySelector('[data-pick-assign]');
+    expect(assign).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(line).not.toBeInTheDocument();
+    expect(selectShift).toHaveFocus();
+    expect(selectShift).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(selectShift);
+    await user.click(
+      within(screen.getByTestId('pick-shift-line')).getByRole('button', {
+        name: m.builder_ui_cancel(),
+      }),
+    );
+    expect(screen.queryByTestId('pick-shift-line')).toBeNull();
+    expect(selectShift).toHaveFocus();
+  });
+
+  it('shows no line where the list sits beside the board', async () => {
+    const { selectShift } = await pickFirstPerson(1440);
+
+    expect(screen.queryByTestId('pick-shift-line')).toBeNull();
+    expect(selectShift).toHaveFocus();
   });
 });
 

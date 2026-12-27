@@ -11,6 +11,8 @@ import type { PlanningEventRepository } from '@/modules/core/domain/contracts/in
 import type { Notification } from '@/modules/core/domain/entities/notification';
 import type { ResolvedDeliveryFacts } from '@/modules/core/domain/notification-kinds';
 import type { AvailabilityCheckRepository } from '@/modules/scheduling/domain/contracts/infrastructure/availability-check.repository';
+import type { MinistryParticipationRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-participation.repository';
+import type { SwapRequestRepository } from '@/modules/scheduling/domain/contracts/infrastructure/swap-request.repository';
 
 export interface SchedulingNotificationFactsDependencies {
   churchRepository: ChurchRepository;
@@ -18,6 +20,8 @@ export interface SchedulingNotificationFactsDependencies {
   cycleRepository: CycleRepository;
   eventRepository: PlanningEventRepository;
   availabilityCheckRepository: AvailabilityCheckRepository;
+  participationRepository: MinistryParticipationRepository;
+  swapRequestRepository: SwapRequestRepository;
   /** Base URL of the web app, for deep links. */
   webBaseUrl: string;
 }
@@ -33,17 +37,27 @@ export interface ResolveCycleReadyToPrepareInput {
   data: SchedulingNotificationRequestDataOf<'cycle_ready_to_prepare'>;
 }
 
-export interface WordedForHiddenChoiceInput {
+export interface InboxNoticesInput {
   churchId: ChurchRecipient['churchId'];
   /** A loaded inbox page's notices. */
   notices: Notification[];
 }
 
+/** Which Schedule a read row is about. */
+export interface ScheduleRowKey {
+  ministryId: string;
+  cycleId: string;
+}
+
 export interface ISchedulingNotificationFacts {
   /** The notices as they read now: without the titles of a now-hidden Event or block. */
-  wordedForHiddenChoice(
-    input: WordedForHiddenChoiceInput,
-  ): Promise<Notification[]>;
+  wordedForHiddenChoice(input: InboxNoticesInput): Promise<Notification[]>;
+  /** Per notice of an ask or its reminder: whether its reader still has a Shift to answer in it. */
+  availabilityUnanswered(input: InboxNoticesInput): Promise<boolean[]>;
+  /** Per notice: whether one of its Ministries' Schedules is still to prepare, in a Cycle that is not Past. */
+  cycleUnprepared(input: InboxNoticesInput): Promise<boolean[]>;
+  /** Per notice: whether the request is open, its Shift not started. */
+  swapRequestOpen(input: InboxNoticesInput): Promise<boolean[]>;
   availability(
     input: ResolveAvailabilityInput,
   ): Promise<ResolvedDeliveryFacts<AvailabilityDeliveryFacts> | null>;

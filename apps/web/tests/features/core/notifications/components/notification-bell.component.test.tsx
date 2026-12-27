@@ -56,6 +56,7 @@ const invitation: GetNotifications200ItemsItem = {
   id: 'notification-1',
   kind: 'ministry_invitation',
   category: 'ministries',
+  needsAction: true,
   data: {
     ministryInvitationId: INVITATION_ID,
     ministryId: MINISTRY_ID,
@@ -77,6 +78,7 @@ const published: GetNotifications200ItemsItem = {
   id: 'notification-2',
   kind: 'schedule_published',
   category: 'schedules',
+  needsAction: false,
   data: {
     cycleId: MINISTRY_ID,
     cycleName: 'Dezembro',
@@ -164,6 +166,21 @@ describe('NotificationBell', () => {
     expect(
       screen.getByRole('link', { name: m.home_updates_see_all() }),
     ).toHaveAttribute('href', '/app/notifications');
+  });
+
+  it('drops the verb tag of an open row once it is answered elsewhere', async () => {
+    getNotifications.mockResolvedValue(page([invitation]));
+    const { queryClient } = renderBell();
+    await openBell();
+    const row = () => screen.getByRole('button', { name: /servir em Louvor/ });
+    await waitFor(() => expect(row()).toHaveTextContent('Aceitar'));
+
+    getNotifications.mockResolvedValue(
+      page([{ ...invitation, needsAction: false }]),
+    );
+    await queryClient.refetchQueries({ queryKey: ['notifications'] });
+
+    await waitFor(() => expect(row()).not.toHaveTextContent('Aceitar'));
   });
 
   it('separates the title, summary, time and tag in what the row says', async () => {
@@ -285,6 +302,7 @@ describe('NotificationBell', () => {
           id: 'notification-3',
           kind: 'cycle_ready_to_prepare',
           category: 'schedules',
+          needsAction: true,
           data: {
             cycleId,
             cycleName: 'Outubro',

@@ -82,6 +82,7 @@ function invitation({
     id,
     kind: 'ministry_invitation',
     category: 'ministries',
+    needsAction: true,
     data: {
       ministryInvitationId: `invitation-${id}`,
       ministryId: MINISTRY_ID,

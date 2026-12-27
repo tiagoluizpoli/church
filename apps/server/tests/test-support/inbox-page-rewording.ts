@@ -1,5 +1,8 @@
 import { NotificationKindRegistry } from '@/modules/core/application/notification-kind-registry';
-import type { IInboxPageRewording } from '@/modules/core/domain/contracts/application/notification-kind-registry';
+import type {
+  IInboxPageActions,
+  IInboxPageRewording,
+} from '@/modules/core/domain/contracts/application/notification-kind-registry';
 import type { NotificationOwner } from '@/modules/core/domain/entities/notification';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
@@ -9,6 +12,8 @@ import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/re
 import { SchedulingNotificationFacts } from '@/modules/scheduling/application/scheduling-notification-facts';
 import { SchedulingNotificationKinds } from '@/modules/scheduling/application/scheduling-notification-kinds';
 import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** For suites over a fake inbox: every notice reads as stored. */
@@ -20,10 +25,11 @@ interface SchedulingInboxPageInput {
   db: AnyDrizzleDb;
 }
 
-/** Scheduling's inbox rewording (the hidden-Event choice) over the database. */
+/** Scheduling's say on an inbox page (the hidden-Event choice, what is still open) over the database. */
 export function schedulingInboxPage({
   db,
-}: SchedulingInboxPageInput): IInboxPageRewording<NotificationOwner> {
+}: SchedulingInboxPageInput): IInboxPageRewording<NotificationOwner> &
+  IInboxPageActions<NotificationOwner> {
   const schedulingFacts = new SchedulingNotificationFacts({
     churchRepository: new DrizzleChurchRepository({ db }),
     ministryRepository: new DrizzleMinistryRepository({
@@ -33,6 +39,8 @@ export function schedulingInboxPage({
     cycleRepository: new DrizzleCycleRepository({ db }),
     eventRepository: new DrizzlePlanningEventRepository({ db }),
     availabilityCheckRepository: new DrizzleAvailabilityCheckRepository({ db }),
+    participationRepository: new DrizzleMinistryParticipationRepository({ db }),
+    swapRequestRepository: new DrizzleSwapRequestRepository({ db }),
     webBaseUrl: 'https://app.test',
   });
   return new NotificationKindRegistry({

@@ -477,11 +477,19 @@ export interface MinistryParticipationRepository {
   listScheduleServingStates(
     input: ListSchedulesFactsInput,
   ): Promise<ScheduleServingStateRow[]>;
+  /** Schedules no leader has started: every MinistryParticipation, outside cancelled Events, `preparing` and never saved, whatever it serves. */
+  listUntouchedSchedules(
+    input: ListSchedulesFactsInput,
+  ): Promise<SchedulePair[]>;
   /** Cycles where every serving MinistryParticipation of the Ministry is published, earliest Cycle first, then id. */
   listPublishedScheduleCycles(
     input: ListPublishedScheduleCyclesInput,
   ): Promise<PublishedScheduleCycleRow[]>;
   countScheduleLateMarks(
+    input: ListSchedulesFactsInput,
+  ): Promise<ScheduleCountRow[]>;
+  /** Active Assignments on shown blocks, cancelled ones included, per Schedule. */
+  countScheduleAssignments(
     input: ListSchedulesFactsInput,
   ): Promise<ScheduleCountRow[]>;
   /** Persisted-open requests whose Shift has not started, per Schedule. */

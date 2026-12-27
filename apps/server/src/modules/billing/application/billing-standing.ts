@@ -154,6 +154,7 @@ export class BillingStanding implements IBillingStanding {
       month: bill.month,
       amountCentavos: bill.totalCentavos,
       dueOn: bill.dueOn,
+      hasPayer: bill.hasPayer,
       daysLate: calendarDaysBetween({
         start: start.startsOn,
         end: churchToday,

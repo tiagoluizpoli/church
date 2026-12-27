@@ -6,6 +6,7 @@ import type {
   CollectScheduleAssignmentsInput,
   CompareLiveScheduleAssignmentsInput,
   CompareScheduleAssignmentsInput,
+  CountActiveAssignmentsInput,
   CountScheduleChangesBySchedulesInput,
   CountScheduleChangesInput,
   DbScheduleChangeReaderDependencies,
@@ -257,6 +258,20 @@ export class DbScheduleChangeReader implements IScheduleChangeReader {
         peopleNeeded,
       }),
     };
+  }
+
+  async countActiveAssignments({
+    churchId,
+    participations,
+    tx,
+  }: CountActiveAssignmentsInput): Promise<number> {
+    const assignments = await this.assignmentRepository.listByParticipations({
+      churchId,
+      participationIds: participations.map(({ id }) => id),
+      tx,
+    });
+    return assignments.filter(({ status }) => isActiveAssignmentStatus(status))
+      .length;
   }
 
   // SQL twin: `listCycleCancellations` (drizzle-shift.repository.ts).

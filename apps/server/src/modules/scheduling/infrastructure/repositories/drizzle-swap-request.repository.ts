@@ -36,6 +36,7 @@ import type {
   FindSwapRequestForLeaderInput,
   LeaderSwapRequestReadRow,
   LeaderSwapRequestRow,
+  ListAnswerableSwapRequestIdsInput,
   ListLeaderSwapRequestsInput,
   ListOpenAssignmentIdsInput,
   ListReplacementAssignmentIdsInput,
@@ -351,6 +352,27 @@ export class DrizzleSwapRequestRepository implements SwapRequestRepository {
         ),
       );
     return row ? mapSwapRequest({ row }) : null;
+  }
+
+  async listAnswerableIds({
+    churchId,
+    swapRequestIds,
+  }: ListAnswerableSwapRequestIdsInput): Promise<SwapRequestId[]> {
+    const rows = await this.db
+      .select({ id: swapRequest.id })
+      .from(swapRequest)
+      .innerJoin(assignment, eq(assignment.id, swapRequest.assignmentId))
+      .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .where(
+        and(
+          withChurchIsolation({ table: swapRequest, churchId }),
+          inArray(swapRequest.id, swapRequestIds),
+          eq(swapRequest.status, 'open'),
+          gt(shift.startTime, nowAsDate()),
+        ),
+      )
+      .orderBy(asc(swapRequest.id));
+    return rows.map(({ id }) => id as SwapRequestId);
   }
 
   async findById({

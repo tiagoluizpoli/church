@@ -74,3 +74,29 @@ describe('NotificationKindRegistry.rewordInboxPage', () => {
     expect(cancelled).not.toHaveBeenCalled();
   });
 });
+
+describe('NotificationKindRegistry.listNeedingAction', () => {
+  it('asks each kind once about its own notices; one with no answer asks nothing', async () => {
+    const needsAction = vi.fn(async () => [true, false]);
+    const registry = new NotificationKindRegistry({
+      notificationKinds: [
+        { ...handler('swap_request'), needsAction },
+        handler('schedule_published'),
+      ],
+      emailMessageKinds: [],
+    });
+    const page = [
+      notice('a', 'swap_request'),
+      notice('b', 'schedule_published'),
+      notice('c', 'swap_request'),
+    ];
+
+    expect(await registry.listNeedingAction({ owner, notices: page })).toEqual(
+      new Set(['a']),
+    );
+    expect(needsAction).toHaveBeenCalledExactlyOnceWith({
+      owner,
+      notices: [page[0], page[2]],
+    });
+  });
+});

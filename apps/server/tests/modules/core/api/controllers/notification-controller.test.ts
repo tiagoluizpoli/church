@@ -275,6 +275,7 @@ describe('Notification routes for a member without a Volunteer profile', () => {
     });
     notificationManager.list.mockResolvedValue({
       items: [invitation()],
+      needingAction: new Set([NOTIFICATION_ID]),
       nextCursor: cursor,
       unreadCount: 7,
     });
@@ -305,6 +306,7 @@ describe('Notification routes for a member without a Volunteer profile', () => {
             expiresAt: '2026-12-20T13:00:00.000Z',
           },
           createdAt: '2026-07-01T10:00:00.000Z',
+          needsAction: true,
         },
       ],
       nextCursor: cursor,

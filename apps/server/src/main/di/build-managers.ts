@@ -456,6 +456,8 @@ export function buildManagers({
       cycleRepository,
       eventRepository: planningEventRepository,
       availabilityCheckRepository,
+      participationRepository: ministryParticipationRepository,
+      swapRequestRepository,
       webBaseUrl: env.CORS_ORIGIN,
     }),
     emailPreparer: emailSender,
@@ -701,6 +703,7 @@ export function buildManagers({
     overrides.scheduleReadModel ??
     new DbScheduleReadModel({
       churchRepository,
+      eventRepository: planningEventRepository,
       ministryRepository,
       participationRepository: ministryParticipationRepository,
       unitOfWork,

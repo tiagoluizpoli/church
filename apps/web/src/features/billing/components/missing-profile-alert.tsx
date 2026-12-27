@@ -1,8 +1,9 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { CreditCard } from 'lucide-react';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import { useBillingProfile } from '../billing-queries';
+import { AddProfileButton } from './add-profile-button';
 import type { MissingProfileAlertProps } from './billing-profile.types';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 
@@ -10,16 +11,18 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
  * "Adicione os dados de cobrança", on Faturamento and Módulos: only while a
  * paid Module is on and no Billing Profile is saved, and not while a Courtesy
  * waits for its ending notice. Mount it only for who may see the Church's bills.
- * Away from Faturamento it links there.
+ * Away from Faturamento it links there; on it, its button opens the dialog.
  */
 export function MissingProfileAlert({
   linksToBilling = false,
 }: MissingProfileAlertProps) {
   const titleId = useId();
+  // Saving takes the reason away; the dialog still has to close and say so.
+  const [editing, setEditing] = useState(false);
   const { data } = useBillingProfile();
-  if (!data || data.saved || !data.paidModuleOn || data.courtesyHidesAlert) {
-    return null;
-  }
+  const isMissing =
+    data && !data.saved && data.paidModuleOn && !data.courtesyHidesAlert;
+  if (!isMissing && !editing) return null;
   return (
     <Alert role="status" aria-labelledby={titleId}>
       <CreditCard aria-hidden />
@@ -35,7 +38,9 @@ export function MissingProfileAlert({
           >
             {m.billing_profile_alert_open()}
           </Link>
-        ) : null}
+        ) : (
+          <AddProfileButton onEditingChange={setEditing} />
+        )}
       </AlertDescription>
     </Alert>
   );

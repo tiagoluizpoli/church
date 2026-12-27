@@ -23,6 +23,11 @@ function openerChain(): HTMLElement[] {
     menu?.getAttribute('aria-labelledby') ?? '',
   );
   if (trigger) chain.push(trigger);
+  // The nearest region that takes focus: closer than the page heading.
+  const region = (trigger ?? active).parentElement?.closest<HTMLElement>(
+    '[tabindex]',
+  );
+  if (region) chain.push(region);
   const surface = active.closest<HTMLElement>(SURFACE);
   if (surface) chain.push(surface, ...(chains.get(surface) ?? []));
   return chain;

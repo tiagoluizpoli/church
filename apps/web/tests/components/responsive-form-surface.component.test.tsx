@@ -19,15 +19,23 @@ afterEach(() => {
 });
 
 /** The callers' shape: a button of their own and a controlled surface. */
-function Opener({ removesOpener = false }: { removesOpener?: boolean }) {
+function Opener({
+  removesOpener = false,
+  inRegion = false,
+}: {
+  removesOpener?: boolean;
+  inRegion?: boolean;
+}) {
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState(false);
   return (
     <main>
       <h1>Schedule</h1>
-      {removesOpener && done ? null : (
-        <Button onClick={() => setOpen(true)}>Open</Button>
-      )}
+      <section aria-label="Access" tabIndex={inRegion ? -1 : undefined}>
+        {removesOpener && done ? null : (
+          <Button onClick={() => setOpen(true)}>Open</Button>
+        )}
+      </section>
       <ResponsiveFormSurface
         open={open}
         onOpenChange={setOpen}
@@ -124,6 +132,20 @@ describe('ResponsiveFormSurface', () => {
 
       await waitFor(() =>
         expect(screen.getByRole('heading', { name: 'Schedule' })).toHaveFocus(),
+      );
+    });
+
+    it('prefers a focusable region the removed opener was in', async () => {
+      mockUseMediaQuery.mockReturnValue(desktop);
+      const user = userEvent.setup();
+      render(<Opener removesOpener inRegion />);
+
+      await user.click(screen.getByRole('button', { name: 'Open' }));
+      await waitForDialogFocus();
+      await user.click(screen.getByRole('button', { name: 'Save' }));
+
+      await waitFor(() =>
+        expect(screen.getByRole('region', { name: 'Access' })).toHaveFocus(),
       );
     });
   });

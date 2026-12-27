@@ -283,7 +283,9 @@ function renderBuilder({
   const mutateAsync = vi.fn(
     createAssignment ?? (() => Promise.resolve({ warnings: [] })),
   );
-  const move = vi.fn(moveAssignment ?? (() => Promise.resolve({})));
+  const move = vi.fn(
+    moveAssignment ?? (() => Promise.resolve({ warnings: [] })),
+  );
   const onOpenExport = vi.fn();
   renderWithProviders(
     <CycleBuilder
@@ -461,6 +463,7 @@ describe('moving assignments', () => {
               next.assignments[0].shiftRequirementId =
                 input.body.shiftRequirementId;
               setBoard(next);
+              return { warnings: [] };
             },
           }}
         />
@@ -579,6 +582,54 @@ describe('moving assignments', () => {
     ).toBeVisible();
     await user.click(screen.getByTestId('cycle-failed-assignment-retry'));
     await waitFor(() => expect(move).toHaveBeenCalledTimes(2));
+  });
+});
+
+describe('CycleBuilder move with every other place full (#1637)', () => {
+  function boardWithFullSide() {
+    const data = structuredClone(builderData);
+    const shift = data.events[0].eventTimeBlocks[0].shifts[0];
+    shift.requirements.push({
+      id: 'side',
+      roleId: 'role-1',
+      sectorName: 'Side',
+      peopleNeeded: 0,
+    });
+    shift.assignments.push(existingAssignment);
+    data.assignments.push(existingAssignment);
+    return data;
+  }
+
+  it('keeps Move, with the full place marked, disabled and reachable', async () => {
+    const { move } = renderBuilder({ data: boardWithFullSide() });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId('assignment-chip'));
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    const target = screen.getByRole('button', { name: /Side\s*Full/ });
+
+    expect(target).toHaveAttribute('aria-disabled', 'true');
+    target.focus();
+    expect(target).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.click(target);
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it('keeps the grip and refuses a drop on the full place', async () => {
+    setupDragGeometry();
+    const { move } = renderBuilder({ data: boardWithFullSide() });
+    const source = screen.getByRole('button', {
+      name: 'Drag Grace Hopper to another sector',
+    });
+
+    fireEvent.pointerDown(source, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(document, { clientX: 20, clientY: 10 });
+    await waitFor(() => expect(source).toHaveAttribute('aria-pressed', 'true'));
+    fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
+    fireEvent.pointerUp(document, { clientX: 120, clientY: 10 });
+
+    expect(move).not.toHaveBeenCalled();
   });
 });
 
@@ -973,6 +1024,35 @@ describe('CycleBuilder Wrap-up warning (#1740)', () => {
     expect(toast.warning).toHaveBeenCalledTimes(1);
     expect(toast.warning).toHaveBeenCalledWith(
       text,
+      expect.objectContaining({ duration: expect.any(Number) }),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('warns after a move, in the same toast place', async () => {
+    const data = structuredClone(builderData);
+    const shift = data.events[0].eventTimeBlocks[0].shifts[0];
+    shift.requirements.push({
+      id: 'side',
+      roleId: 'role-1',
+      sectorName: 'Side',
+      peopleNeeded: 1,
+    });
+    shift.assignments.push(existingAssignment);
+    data.assignments.push(existingAssignment);
+    renderBuilder({
+      data,
+      moveAssignment: () => Promise.resolve(wrapUpAnswer),
+    });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId('assignment-chip'));
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    await user.click(screen.getByRole('button', { name: 'Side' }));
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining("Louvor's wrap-up time"),
       expect.objectContaining({ duration: expect.any(Number) }),
     );
     expect(toast.success).not.toHaveBeenCalled();

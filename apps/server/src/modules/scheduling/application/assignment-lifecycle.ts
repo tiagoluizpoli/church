@@ -17,6 +17,7 @@ import type {
   LoadAssignFactsInput,
   LoadMoveFactsInput,
   MoveAssignmentInput,
+  MoveFacts,
   RefuseInput,
   ReplaceAssignmentInput,
   ShiftStartGuardInput,
@@ -26,7 +27,10 @@ import type { CreateParticipationAssignmentResult } from '../domain/contracts/ap
 import type { AssignmentRepository } from '../domain/contracts/infrastructure/assignment.repository';
 import type { AssignmentAuditRepository } from '../domain/contracts/infrastructure/assignment-audit.repository';
 import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
-import type { ShiftRepository } from '../domain/contracts/infrastructure/shift.repository';
+import type {
+  ShiftRepository,
+  WrapUpShifts,
+} from '../domain/contracts/infrastructure/shift.repository';
 import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
 import type { UnavailableShiftRepository } from '../domain/contracts/infrastructure/unavailable-shift.repository';
 import {
@@ -262,7 +266,7 @@ export class AssignmentFactsReader implements IAssignmentFactsReader {
     current,
     shiftRequirementId,
     tx,
-  }: LoadMoveFactsInput): Promise<AssignmentEligibility> {
+  }: LoadMoveFactsInput): Promise<MoveFacts> {
     if (!current.participationId || !current.shiftId)
       throw new Error('Assignment is missing its schedule reference');
     const shift = await this.shiftRepository.getById({
@@ -288,7 +292,17 @@ export class AssignmentFactsReader implements IAssignmentFactsReader {
       shiftId: shift.id,
       tx,
     });
-    return {
+    // A deleted account's place (spec #1545) has nobody to warn about.
+    const wrapUp =
+      current.volunteerId === null
+        ? null
+        : await this.shiftRepository.listWrapUpShifts({
+            churchId,
+            target: shift,
+            volunteerId: current.volunteerId,
+            tx,
+          });
+    const eligibility: AssignmentEligibility = {
       now: now(),
       shift,
       requirement: target,
@@ -317,6 +331,7 @@ export class AssignmentFactsReader implements IAssignmentFactsReader {
           : 0,
       },
     };
+    return { eligibility, wrapUp };
   }
 
   /** The Shifts of the Volunteer's active Assignments on this Shift and on any overlapping one. */
@@ -352,6 +367,15 @@ export class AssignmentFactsReader implements IAssignmentFactsReader {
       );
     return [...onShift, ...elsewhere];
   }
+}
+
+function wrapUpWarnings(wrapUp: WrapUpShifts) {
+  return findWrapUpWindows(wrapUp).map(({ ministryName, until }) => ({
+    type: 'WRAP_UP' as const,
+    details: `Volunteer is still in ${ministryName}'s wrap-up time until ${until}`,
+    ministryName,
+    until,
+  }));
 }
 
 // ── Writes ──────────────────────────────────────────────────────────────────
@@ -426,12 +450,7 @@ export class AssignmentLifecycle implements IAssignmentLifecycle {
               },
             ]
           : []),
-        ...findWrapUpWindows(wrapUp).map(({ ministryName, until }) => ({
-          type: 'WRAP_UP' as const,
-          details: `Volunteer is still in ${ministryName}'s wrap-up time until ${until}`,
-          ministryName,
-          until,
-        })),
+        ...wrapUpWarnings(wrapUp),
       ],
     };
   }
@@ -515,14 +534,18 @@ export class AssignmentLifecycle implements IAssignmentLifecycle {
     });
   }
 
-  /** Rebinds the Assignment to another need; a move never carries its request along. */
+  /**
+   * Rebinds the Assignment to another need; a move never carries its request
+   * along. Warns about a Wrap-up time as an assign does.
+   */
   async move({
     churchId,
     assignmentId,
     shiftRequirementId,
     actorId,
+    wrapUp,
     tx,
-  }: MoveAssignmentInput): Promise<Assignment> {
+  }: MoveAssignmentInput): Promise<CreateParticipationAssignmentResult> {
     await this.swapRequestRepository.closeOpenByAssignment({
       churchId,
       assignmentId,
@@ -547,7 +570,10 @@ export class AssignmentLifecycle implements IAssignmentLifecycle {
       input: { assignmentId, actorId, action: 'updated' },
       tx,
     });
-    return moved;
+    return {
+      assignment: moved,
+      warnings: wrapUp ? wrapUpWarnings(wrapUp) : [],
+    };
   }
 
   /**

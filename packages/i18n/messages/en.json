@@ -1727,6 +1727,7 @@
   "builder_last_month_many": "last served {count} months ago",
   "builder_header_filled_one": "{filled} of 1 place filled",
   "builder_ui_move": "Move",
+  "builder_ui_move_full": "Full",
   "builder_ui_drag_assignment": "Drag {name} to another sector",
   "builder_ui_moved": "Moved {name}",
   "builder_late_mark_tooltip": "Unavailable after assignment: {shift}",

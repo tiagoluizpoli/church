@@ -17,7 +17,7 @@ import {
   vi,
 } from 'vitest';
 import { createFastify } from '@/main/fastify/setup';
-import { buildMinistry } from '@/seeds/builders/ministry';
+import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
@@ -116,6 +116,11 @@ interface BookInput {
   volunteerId: string;
   place: Place;
   status?: 'draft' | 'pending' | 'cancelled';
+}
+
+interface MoveInput {
+  assignmentId: string;
+  place: Place;
 }
 
 interface SetWrapUpInput {
@@ -253,7 +258,49 @@ async function seedWrapUp() {
       },
     });
 
+  /** A second need of the same Role on the Shift, to move to. */
+  const sibling = async (target: Place): Promise<Place> => {
+    const [requirement] = await schedulingTestDb
+      .select()
+      .from(shiftRequirement)
+      .where(eq(shiftRequirement.id, target.requirementId));
+    const added = await seedRequirement({
+      churchId,
+      participationId: requirement?.participationId as string,
+      shiftId: target.shiftId,
+      roleId: requirement?.roleId as string,
+      peopleNeeded: 5,
+      sectorId: (
+        await buildSector({
+          db: schedulingTestDb,
+          churchId,
+          ministryId: seed.ministryAId,
+          name: 'Side',
+        })
+      ).id,
+    });
+    return { shiftId: target.shiftId, requirementId: added.id };
+  };
+
+  const move = async ({ assignmentId, place }: MoveInput) =>
+    app.inject({
+      method: 'PATCH',
+      url: `/api/v1/assign/assignments/${assignmentId}/move`,
+      payload: { shiftRequirementId: place.requirementId },
+    });
+
+  const reassign = async (assignmentId: string) =>
+    app.inject({
+      method: 'PATCH',
+      url: `/api/v1/assign/assignments/${assignmentId}/reassign`,
+      payload: { volunteerId: person.volunteer.id },
+    });
+
   return {
+    sibling,
+    move,
+    reassign,
+    adminVolunteerId: seed.adminVolunteerId,
     churchId,
     ministryAId: seed.ministryAId,
     louvorId: louvor.id,
@@ -632,5 +679,63 @@ describe('WRAP_UP warning on manual assign', () => {
     expect(large.response.statusCode).toBe(201);
     expect(large.response.json().warnings).toHaveLength(4);
     expect(large.statements).toBe(small.statements);
+  });
+});
+
+describe('WRAP_UP warning on move and replace', () => {
+  async function seedInLouvorWindow() {
+    const seed = await seedWrapUp();
+    await setWrapUp({ ministryId: seed.louvorId, minutes: 30 });
+    const [last] = await seed.place({
+      ministryId: seed.louvorId,
+      shifts: [['13:00', '14:00']],
+    });
+    await seed.book({ volunteerId: seed.personId, place: last as Place });
+    const [target] = await seed.place({
+      ministryId: seed.ministryAId,
+      shifts: [['14:10', '16:00']],
+    });
+    return { ...seed, target: target as Place };
+  }
+
+  const expected = [
+    wrapUpWarning({
+      ministryName: 'Louvor',
+      until: '2026-09-13T14:30:00.000Z',
+    }),
+  ];
+
+  it('moving someone to another place warns, and still moves', async () => {
+    const seed = await seedInLouvorWindow();
+    const other = await seed.sibling(seed.target);
+    const booked = await seed.book({
+      volunteerId: seed.personId,
+      place: seed.target,
+    });
+
+    const response = await seed.move({
+      assignmentId: booked.id,
+      place: other,
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().assignment.shiftRequirementId).toBe(
+      other.requirementId,
+    );
+    expect(response.json().warnings).toEqual(expected);
+  });
+
+  it('replacing someone warns about the new person', async () => {
+    const seed = await seedInLouvorWindow();
+    const booked = await seed.book({
+      volunteerId: seed.adminVolunteerId,
+      place: seed.target,
+    });
+
+    const response = await seed.reassign(booked.id);
+
+    expect(response.statusCode).toBe(200);
+    expect(response.json().assignment.volunteerId).toBe(seed.personId);
+    expect(response.json().warnings).toEqual(expected);
   });
 });

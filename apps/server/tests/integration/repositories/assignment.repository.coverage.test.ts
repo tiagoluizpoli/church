@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { assignment, shiftRequirement } from '@church/db';
 import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
@@ -430,5 +431,72 @@ describe('DrizzleAssignmentRepository (extra coverage)', () => {
           : row,
       ),
     );
+  });
+
+  it('lists people placed at the same moment by placement time, then name', async () => {
+    const seed = await seedSchedulingPhase3Base();
+    const graph = await seedEventGraph(seed.churchAId, seed.ministryAId);
+    const churchId = ChurchId.from(seed.churchAId);
+    const role = await buildRole({
+      db: schedulingTestDb,
+      churchId,
+      ministryId: seed.ministryAId,
+      name: 'Usher',
+    });
+    const shift = await buildShift({
+      db: schedulingTestDb,
+      churchId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      start: fromDate({ date: graph.eventTimeBlock.startTime }),
+      end: fromDate({ date: graph.eventTimeBlock.endTime }),
+    });
+    const requirement = await seedRequirement({
+      churchId,
+      participationId: graph.participation.id,
+      shiftId: shift.id,
+      roleId: role.id,
+      peopleNeeded: 5,
+    });
+    // Ids run against the expected order, so an id-only tie break fails.
+    const rows = [
+      { name: 'Zoe', id: '1', at: '10:00' },
+      { name: 'Carla', id: '2', at: '10:00' },
+      { name: 'Bruno', id: '3', at: '10:00' },
+      { name: 'Alice', id: '4', at: '11:00' },
+    ];
+    for (const { name, id, at } of rows) {
+      const account = await buildUser({
+        db: schedulingTestDb,
+        id: randomUUID(),
+        name,
+        email: `${name}-order@test.com`,
+      });
+      const person = await buildVolunteer({
+        db: schedulingTestDb,
+        churchId,
+        userId: account.id,
+      });
+      const booked = await buildAssignment({
+        db: schedulingTestDb,
+        id: `00000000-0000-4000-8000-00000000000${id}`,
+        churchId,
+        participationId: graph.participation.id,
+        shiftId: shift.id,
+        volunteerId: person.id,
+        roleId: role.id,
+        shiftRequirementId: requirement.id,
+      });
+      await schedulingTestDb
+        .update(assignment)
+        .set({ assignedAt: new Date(`2026-07-01T${at}:00.000Z`) })
+        .where(eq(assignment.id, booked.id));
+    }
+
+    const listed = await new DrizzleAssignmentRepository({
+      db: schedulingTestDb,
+    }).listByShift({ churchId, shiftId: ShiftId.from(shift.id) });
+
+    expect(listed.map(({ id }) => id.slice(-1))).toEqual(['3', '2', '1', '4']);
   });
 });

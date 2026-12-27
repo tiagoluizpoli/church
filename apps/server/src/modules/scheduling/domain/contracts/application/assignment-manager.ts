@@ -75,10 +75,10 @@ export interface IAssignmentManager {
   ): Promise<CreateParticipationAssignmentResult>;
   reassignParticipationAssignment(
     input: ReassignParticipationAssignmentInput,
-  ): Promise<Assignment>;
+  ): Promise<CreateParticipationAssignmentResult>;
   moveParticipationAssignment(
     input: MoveParticipationAssignmentInput,
-  ): Promise<Assignment>;
+  ): Promise<CreateParticipationAssignmentResult>;
   deleteAssignment(input: DeleteAssignmentInput): Promise<void>;
   listAuditLogForCycle(
     input: ListCycleAuditLogInput,

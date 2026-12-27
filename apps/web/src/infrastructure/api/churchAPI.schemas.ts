@@ -11463,16 +11463,16 @@ export type MoveParticipationAssignmentBody = {
   shiftRequirementId: string;
 };
 
-export type MoveParticipationAssignment200Status = typeof MoveParticipationAssignment200Status[keyof typeof MoveParticipationAssignment200Status];
+export type MoveParticipationAssignment200AssignmentStatus = typeof MoveParticipationAssignment200AssignmentStatus[keyof typeof MoveParticipationAssignment200AssignmentStatus];
 
 
-export const MoveParticipationAssignment200Status = {
+export const MoveParticipationAssignment200AssignmentStatus = {
   draft: 'draft',
   pending: 'pending',
   cancelled: 'cancelled',
 } as const;
 
-export type MoveParticipationAssignment200 = {
+export type MoveParticipationAssignment200Assignment = {
   id: string;
   churchId: string;
   eventTimeBlockId: string;
@@ -11482,11 +11482,28 @@ export type MoveParticipationAssignment200 = {
   volunteerId: string | null;
   roleId: string;
   shiftRequirementId: string;
-  status: MoveParticipationAssignment200Status;
+  status: MoveParticipationAssignment200AssignmentStatus;
   reason?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   assignedAt: string;
   assignedBy?: string;
+};
+
+export type MoveParticipationAssignment200WarningsItem = {
+  type: 'UNAVAILABLE' | 'DOUBLE_BOOKED';
+  details: string;
+  conflictingId?: string;
+} | {
+  type: 'WRAP_UP';
+  details: string;
+  ministryName: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  until: string;
+};
+
+export type MoveParticipationAssignment200 = {
+  assignment: MoveParticipationAssignment200Assignment;
+  warnings: MoveParticipationAssignment200WarningsItem[];
 };
 
 export type MoveParticipationAssignment401 = {
@@ -11539,16 +11556,16 @@ export type ReassignParticipationAssignmentBody = {
   volunteerId: string;
 };
 
-export type ReassignParticipationAssignment200Status = typeof ReassignParticipationAssignment200Status[keyof typeof ReassignParticipationAssignment200Status];
+export type ReassignParticipationAssignment200AssignmentStatus = typeof ReassignParticipationAssignment200AssignmentStatus[keyof typeof ReassignParticipationAssignment200AssignmentStatus];
 
 
-export const ReassignParticipationAssignment200Status = {
+export const ReassignParticipationAssignment200AssignmentStatus = {
   draft: 'draft',
   pending: 'pending',
   cancelled: 'cancelled',
 } as const;
 
-export type ReassignParticipationAssignment200 = {
+export type ReassignParticipationAssignment200Assignment = {
   id: string;
   churchId: string;
   eventTimeBlockId: string;
@@ -11558,11 +11575,28 @@ export type ReassignParticipationAssignment200 = {
   volunteerId: string | null;
   roleId: string;
   shiftRequirementId: string;
-  status: ReassignParticipationAssignment200Status;
+  status: ReassignParticipationAssignment200AssignmentStatus;
   reason?: string;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   assignedAt: string;
   assignedBy?: string;
+};
+
+export type ReassignParticipationAssignment200WarningsItem = {
+  type: 'UNAVAILABLE' | 'DOUBLE_BOOKED';
+  details: string;
+  conflictingId?: string;
+} | {
+  type: 'WRAP_UP';
+  details: string;
+  ministryName: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  until: string;
+};
+
+export type ReassignParticipationAssignment200 = {
+  assignment: ReassignParticipationAssignment200Assignment;
+  warnings: ReassignParticipationAssignment200WarningsItem[];
 };
 
 export type ReassignParticipationAssignment401 = {

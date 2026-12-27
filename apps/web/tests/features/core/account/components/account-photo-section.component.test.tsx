@@ -154,7 +154,7 @@ describe('the Foto section on "Minha conta"', () => {
     expect(screen.getByText(m.account_photo_formats())).toBeVisible();
   });
 
-  it('crops a square with a round frame and sends at most 256 px; the menu follows without a reload', async () => {
+  it('crops a square and sends at most 256 px; the menu follows without a reload', async () => {
     const user = userEvent.setup();
     api.uploadAccountPhoto.mockResolvedValue({ photoUrl: FIRST_PHOTO });
     renderPage();
@@ -164,7 +164,7 @@ describe('the Foto section on "Minha conta"', () => {
     // The section and the menu each read once on mount; the upload adds none.
     const reads = api.getAccountPhoto.mock.calls.length;
     await openCrop();
-    expect(await screen.findByTestId('photo-crop-frame')).toHaveClass(
+    expect(await screen.findByTestId('photo-crop-frame')).not.toHaveClass(
       'rounded-full',
     );
     await user.click(
@@ -193,15 +193,6 @@ describe('the Foto section on "Minha conta"', () => {
       screen.getByRole('button', { name: m.account_photo_replace() }),
     ).toBeVisible();
     expect(api.getAccountPhoto).toHaveBeenCalledTimes(reads);
-  });
-
-  it('outlines the whole square the crop saves around its round frame, and says so', async () => {
-    renderPage();
-
-    await openCrop();
-
-    expect(await screen.findByTestId('photo-crop-square')).toBeInTheDocument();
-    expect(screen.getByText(m.account_photo_crop_description())).toBeVisible();
   });
 
   it('changes the photo, and the menu shows the new one', async () => {

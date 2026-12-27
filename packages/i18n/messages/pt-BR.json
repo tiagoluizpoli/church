@@ -3417,7 +3417,7 @@
   "account_photo_signed_in_elsewhere": "Outra pessoa entrou neste navegador. Nada foi alterado.",
   "account_photo_load_error": "Não foi possível carregar sua foto.",
   "account_photo_crop_title": "Enquadrar a foto",
-  "account_photo_crop_description": "Arraste e aproxime até o rosto ficar no centro do círculo. O quadrado em volta também fica salvo, e alguns lugares mostram os cantos.",
+  "account_photo_crop_description": "Arraste e aproxime até o rosto ficar no centro do quadrado.",
   "account_photo_crop_area": "Área do recorte: arraste ou use as setas para mover; + e − para o zoom",
   "account_photo_crop_hint": "Arraste para mover. Use a roda do mouse ou dois dedos para aproximar. No teclado: as setas movem, + e − aproximam.",
   "account_photo_crop_zoom": "Zoom",

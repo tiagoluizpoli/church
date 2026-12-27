@@ -7,7 +7,7 @@ import {
   user,
 } from '@church/db';
 import { fromDate, toDate } from '@lunalabs/time';
-import { and, asc, eq, exists, isNull, lte, sql } from 'drizzle-orm';
+import { and, asc, eq, exists, isNull, lte, or, sql } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/pg-core';
 import { ChurchId } from '../../domain/branded-ids/church-id';
 import { UserId } from '../../domain/branded-ids/user-id';
@@ -19,10 +19,12 @@ import type {
   FindOwnershipTransferPartiesInput,
   FindOwnershipTransferReceiverInput,
   FindPendingOwnershipTransferInput,
+  FindReassignmentPeopleInput,
   OwnershipTransferNotice,
   OwnershipTransferParties,
   OwnershipTransferReceiver,
   OwnershipTransferRepository,
+  ReassignmentPeople,
   SaveOwnershipTransferCancellationInput,
   SaveOwnershipTransferCompletionInput,
   SaveOwnershipTransferStartInput,
@@ -224,10 +226,42 @@ export class DrizzleOwnershipTransferRepository
     return parties;
   }
 
+  async findReassignmentPeople({
+    churchId,
+    email,
+    tx,
+  }: FindReassignmentPeopleInput): Promise<ReassignmentPeople> {
+    const person = { userId: member.userId, churchId };
+    const isOwner = isChurchOwner(person);
+    const hasEmail = sql<boolean>`lower(${user.email}) = lower(${email})`;
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        userId: member.userId,
+        name: user.name,
+        email: user.email,
+        isOwner,
+        isAdmin: holdsChurchRole({ ...person, roles: ['admin'] }),
+        hasEmail: hasEmail.mapWith(Boolean),
+      })
+      .from(member)
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(and(eq(member.organizationId, churchId), or(isOwner, hasEmail)))
+      .orderBy(asc(member.id));
+    const people = rows.map((row) => ({
+      ...row,
+      userId: UserId.from(row.userId),
+    }));
+    return {
+      owner: people.find((row) => row.isOwner),
+      receiver: people.find((row) => row.hasEmail),
+    };
+  }
+
   async saveStart({
     churchId,
     requestedById,
     receiverId,
+    actorId,
     requestedAt,
     effectiveAt,
     tx,
@@ -251,7 +285,7 @@ export class DrizzleOwnershipTransferRepository
     await this.writeAudit({
       db,
       transfer,
-      actorId: requestedById,
+      actorId,
       action,
       at,
     });
@@ -261,6 +295,7 @@ export class DrizzleOwnershipTransferRepository
   async saveCompletion({
     transfer,
     receiverIsAdmin,
+    actorId,
     completedAt,
     tx,
   }: SaveOwnershipTransferCompletionInput): Promise<void> {
@@ -280,7 +315,7 @@ export class DrizzleOwnershipTransferRepository
     await this.writeAudit({
       db,
       transfer,
-      actorId: requestedById,
+      actorId,
       action: 'ownership_transfer_completed',
       at,
       facts: { receiverLostAdmin: receiverIsAdmin },

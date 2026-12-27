@@ -32,7 +32,6 @@ import { ClearExpiredLogNamesJob } from '@/modules/core/application/clear-expire
 import { CompleteOwnershipTransfersJob } from '@/modules/core/application/complete-ownership-transfers-job';
 import { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
 import { DrizzleExpiredLogNameRepository } from '@/modules/core/infrastructure/repositories/drizzle-expired-log-name.repository';
-import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { DrizzleSchedulingExpiredLogNameRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-expired-log-name.repository';
 
 export type { CompositionRootDependencies } from './dependencies.types';
@@ -269,6 +268,7 @@ export function createCompositionRoot(
     churchDeletionBilling: managers.churchDeletionBilling,
     sessionGateway: services.sessionGateway,
     operatorAccountDeletion: managers.accountDeletionManager,
+    ownerReassigner: managers.ownershipTransferManager,
     billWaiver: new BillWaiver({
       churchRepository: repositories.churchRepository,
       billRepository,
@@ -278,7 +278,7 @@ export function createCompositionRoot(
       paymentApplier: billingPayments?.paymentApplier ?? null,
       provider: paymentProvider?.provider ?? 'off',
       paymentProvider: paymentProvider ?? null,
-      operatorActions: new DrizzleOperatorActionRepository(),
+      operatorActions: repositories.operatorActionRepository,
       billingAudienceRepository,
       notifications: managers.billingNotifications,
       billSettler: managers.billSettler,

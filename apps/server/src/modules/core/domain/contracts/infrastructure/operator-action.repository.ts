@@ -10,7 +10,8 @@ export type OperatorActionKind =
   | 'courtesy_granted'
   | 'courtesy_ended'
   | 'invoice_requested'
-  | 'invoice_cancel_requested';
+  | 'invoice_cancel_requested'
+  | 'owner_reassigned';
 
 /** The facts a change touched, as plain values; never a person's data. */
 export type OperatorActionFacts = Readonly<Record<string, string | number>>;

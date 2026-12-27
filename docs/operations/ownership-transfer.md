@@ -50,3 +50,25 @@ ORDER BY effective_at, id;
 
 Never move the Owner by hand: the Owner may cancel a late transfer, and the job
 completes it once the cause is gone.
+
+## When the Owner is gone for good
+
+An Owner who can no longer sign in or hand the Church on, such as one who died,
+can't start a transfer. The Platform Operator gives the Church a new Owner:
+
+```sh
+docker compose exec server bun run operator reassign-owner --environment production \
+  --church '<slug>' --email '<new Owner email>' --reason '<why>'
+```
+
+- Without `--confirm` it changes nothing and prints the Church, the Owner now
+  and the Owner after. Check them, then run it again with `--confirm`.
+- The new Owner must already be a Church Member: invite them first if not.
+- It takes effect at once, with no waiting time. Everything else is as when a
+  transfer takes effect: the previous Owner becomes a ChurchAdmin, and both
+  people are told. A pending transfer of that Church is cancelled first.
+- The previous Owner's account stays, with its Admin access. If somebody else
+  may hold it, the new Owner takes Administrador away on that person's page.
+- It leaves an Operator Action with its reason. Never write a name or contact
+  in the reason: "The Owner died" is enough
+  ([reasons](billing-operator.md#reasons)).

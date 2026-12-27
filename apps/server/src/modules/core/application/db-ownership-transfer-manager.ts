@@ -1,4 +1,5 @@
 import { addMilliseconds, compareInstants, now } from '@lunalabs/time';
+import { UserId } from '../domain/branded-ids/user-id';
 import type { IAuthorityManager } from '../domain/contracts/application/authority-manager';
 import type { IChurchNotifications } from '../domain/contracts/application/church-notifications';
 import type { IOwnershipTransferBilling } from '../domain/contracts/application/ownership-transfer-billing';
@@ -9,20 +10,26 @@ import type {
   CancelPendingOwnershipTransferInput,
   DbOwnershipTransferManagerDependencies,
   DescribeOwnershipTransferInput,
+  FinishOwnershipTransferInput,
   IOwnershipTransferManager,
   MayChangeOwnershipInput,
   OwnershipTransferRecipients,
   ReadOwnershipTransferWaitInput,
+  ReassignOwnerInput,
+  ReassignOwnerOutcome,
   StartOwnershipTransferOutcome,
   StartOwnershipTransferRequest,
   TellOwnershipTransferInput,
 } from '../domain/contracts/application/ownership-transfer-manager';
+import type { ChurchRepository } from '../domain/contracts/infrastructure/church.repository';
 import type { ChurchAccessRepository } from '../domain/contracts/infrastructure/church-access.repository';
+import type { OperatorActionRepository } from '../domain/contracts/infrastructure/operator-action.repository';
 import type {
   DueOwnershipTransfer,
   OwnershipTransferRepository,
 } from '../domain/contracts/infrastructure/ownership-transfer.repository';
 import type { PlatformSettingsRepository } from '../domain/contracts/infrastructure/platform-settings.repository';
+import type { ChurchSlug } from '../domain/entities/church';
 import type {
   OwnershipTransfer,
   PersonOwnershipTransfer,
@@ -44,9 +51,11 @@ import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-o
  */
 export class DbOwnershipTransferManager implements IOwnershipTransferManager {
   private readonly authorityManager: IAuthorityManager;
+  private readonly churchRepository: ChurchRepository;
   private readonly churchAccessRepository: ChurchAccessRepository;
   private readonly ownershipTransferRepository: OwnershipTransferRepository;
   private readonly platformSettingsRepository: PlatformSettingsRepository;
+  private readonly operatorActions: OperatorActionRepository;
   private readonly unitOfWork: UnitOfWork;
   private readonly notifications: IChurchNotifications<CoreNotificationRequestSchemas>;
   private readonly defaultWaitHours: number;
@@ -57,18 +66,22 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
 
   constructor({
     authorityManager,
+    churchRepository,
     churchAccessRepository,
     ownershipTransferRepository,
     platformSettingsRepository,
+    operatorActions,
     unitOfWork,
     notifications,
     config,
     ownershipTransferBilling,
   }: DbOwnershipTransferManagerDependencies) {
     this.authorityManager = authorityManager;
+    this.churchRepository = churchRepository;
     this.churchAccessRepository = churchAccessRepository;
     this.ownershipTransferRepository = ownershipTransferRepository;
     this.platformSettingsRepository = platformSettingsRepository;
+    this.operatorActions = operatorActions;
     this.unitOfWork = unitOfWork;
     this.notifications = notifications;
     const { defaultWaitHours, completionLockWaitMs } = config.ownershipTransfer;
@@ -113,6 +126,7 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
         churchId,
         requestedById: actorId,
         receiverId: target.userId,
+        actorId,
         requestedAt,
         effectiveAt: addMilliseconds({
           instant: requestedAt,
@@ -188,18 +202,86 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
       if (!receiverIsMember) {
         return this.cancelPending({ transfer, reason: 'receiver_left', tx });
       }
-      await this.ownershipTransferRepository.saveCompletion({
+      await this.finish({
         transfer,
         receiverIsAdmin,
+        actorId: transfer.requestedById,
         completedAt,
         tx,
       });
-      await this.tell({ transfer, moment: 'completed', tx });
-      await this.ownershipTransferBilling?.afterOwnershipTransferred({
+    });
+  }
+
+  async reassign({
+    church,
+    email,
+    operatorId,
+    reason,
+    confirm,
+  }: ReassignOwnerInput): Promise<ReassignOwnerOutcome> {
+    const { id: churchId, name: churchName } =
+      await this.churchRepository.getBySlug({ slug: church as ChurchSlug });
+    return this.unitOfWork.run(async (tx) => {
+      await this.churchAccessRepository.lockChurch({ churchId, tx });
+      const { owner, receiver } =
+        await this.ownershipTransferRepository.findReassignmentPeople({
+          churchId,
+          email,
+          tx,
+        });
+      if (!receiver) return { kind: 'not-a-member' };
+      if (receiver.isOwner) return { kind: 'already-owner' };
+      if (!owner) return { kind: 'no-owner' };
+      const pending = await this.ownershipTransferRepository.findPending({
         churchId,
-        ownerId: transfer.receiverId,
         tx,
       });
+      const plan = {
+        churchName,
+        ownerNow: owner,
+        ownerAfter: receiver,
+        cancelsPending: pending !== undefined,
+      };
+      if (!confirm) return { kind: 'planned', plan };
+
+      // First: a Church has at most one pending transfer, and this makes one.
+      if (pending) {
+        await this.cancelPending({
+          transfer: pending,
+          reason: 'owner_changed',
+          tx,
+        });
+      }
+      const at = now();
+      const actorId = UserId.from(operatorId);
+      const transfer = await this.ownershipTransferRepository.saveStart({
+        churchId,
+        requestedById: owner.userId,
+        receiverId: receiver.userId,
+        actorId,
+        requestedAt: at,
+        effectiveAt: at,
+        tx,
+      });
+      await this.finish({
+        transfer,
+        receiverIsAdmin: receiver.isAdmin,
+        actorId,
+        completedAt: at,
+        tx,
+      });
+      // The transfer names both people until they delete their accounts; the log never does.
+      await this.operatorActions.record({
+        at,
+        operatorId,
+        church: { id: churchId, name: churchName },
+        kind: 'owner_reassigned',
+        reason,
+        before: pending ? { cancelledOwnershipTransferId: pending.id } : {},
+        after: { ownershipTransferId: transfer.id },
+        tx,
+      });
+      return { kind: 'done', plan };
     });
   }
 
@@ -244,6 +326,30 @@ export class DbOwnershipTransferManager implements IOwnershipTransferManager {
           : null,
       start: wait ? { canStart: !transfer, waitHours: wait.waitHours } : null,
     };
+  }
+
+  /** The one way a transfer takes effect, under the Church lock: both people told, and Billing. */
+  private async finish({
+    transfer,
+    receiverIsAdmin,
+    actorId,
+    completedAt,
+    tx,
+  }: FinishOwnershipTransferInput): Promise<void> {
+    await this.ownershipTransferRepository.saveCompletion({
+      transfer,
+      receiverIsAdmin,
+      actorId,
+      completedAt,
+      tx,
+    });
+    await this.tell({ transfer, moment: 'completed', tx });
+    const { churchId, receiverId } = transfer;
+    await this.ownershipTransferBilling?.afterOwnershipTransferred({
+      churchId,
+      ownerId: receiverId,
+      tx,
+    });
   }
 
   /** The one way a transfer is cancelled, under the Church lock, and both people told. */

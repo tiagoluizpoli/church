@@ -1,0 +1,2 @@
+-- rollback-compatible: only adds a value to an enum. Older code never writes it; its one read of operator_action (when a Bill was waived) asks for kind bill_waived alone, and no screen reads a kind, so a row with the new value is never met.
+ALTER TYPE "public"."operator_action_kind" ADD VALUE 'owner_reassigned';

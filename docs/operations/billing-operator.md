@@ -8,7 +8,8 @@ and their flags are in the
 ## Reasons
 
 Every changing command (`provision-church`, `set-price`, `announce-terms`,
-`grant-courtesy`, `end-courtesy`, `waive`, `issue-invoice`, `cancel-invoice`)
+`grant-courtesy`, `end-courtesy`, `waive`, `issue-invoice`, `cancel-invoice`,
+[`reassign-owner`](ownership-transfer.md#when-the-owner-is-gone-for-good))
 needs `--reason`: why you are making the change, at most 500 characters. It is
 kept for good in the Operator Action log, with who, when and what changed, and
 no Church ever sees it.

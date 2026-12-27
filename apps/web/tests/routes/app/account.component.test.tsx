@@ -92,8 +92,15 @@ function renderAccount() {
   return renderRoute({ initialPath: '/app/account' });
 }
 
+async function openDeletion() {
+  await userEvent.click(
+    await screen.findByRole('button', { name: m.account_delete_open() }),
+  );
+}
+
 async function fillConfirmation(password = PASSWORD) {
   const user = userEvent.setup();
+  await openDeletion();
   await user.type(
     await screen.findByLabelText(m.account_delete_password_label()),
     password,
@@ -152,6 +159,7 @@ describe('the "Minha conta" route', () => {
   it('lists the photo among what the deletion removes (#1803)', async () => {
     renderAccount();
 
+    await openDeletion();
     expect(await screen.findByText(m.account_delete_photo())).toBeVisible();
   });
 
@@ -171,6 +179,7 @@ describe('the "Minha conta" route', () => {
   it('says that issued invoices stay as they are (#1977)', async () => {
     renderAccount();
 
+    await openDeletion();
     const line = await screen.findByText(m.account_delete_stays_invoices());
     expect(line).toBeVisible();
     const portuguese = m.account_delete_stays_invoices({}, { locale: 'pt-BR' });
@@ -189,6 +198,7 @@ describe('the "Minha conta" route', () => {
     expect(screen.getByText('marta@example.test')).toBeVisible();
     expect(screen.queryByRole('textbox', { name: /Marta/ })).toBeNull();
 
+    await openDeletion();
     expect(await screen.findByText('Igreja Alfa')).toBeVisible();
     expect(screen.getByText('Louvor')).toBeVisible();
     expect(screen.getByText('27/12/2026 09:00')).toBeVisible();
@@ -234,6 +244,7 @@ describe('the "Minha conta" route', () => {
     });
     renderAccount();
 
+    await openDeletion();
     expect(await screen.findByText('27/12/2026 09:00')).toBeVisible();
     expect(screen.getByText('27/12/2026 10:30')).toBeVisible();
     expect(screen.getAllByText(/Culto de domingo/)).toHaveLength(2);
@@ -243,6 +254,7 @@ describe('the "Minha conta" route', () => {
     renderAccount();
     const user = userEvent.setup();
 
+    await openDeletion();
     const password = await screen.findByLabelText(
       m.account_delete_password_label(),
     );
@@ -291,6 +303,7 @@ describe('the "Minha conta" route', () => {
     expect(failed).toHaveTextContent(m.account_delete_load_error());
     await userEvent.click(within(failed).getByRole('button'));
 
+    await openDeletion();
     expect(await screen.findByText('Igreja Alfa')).toBeVisible();
   });
 
@@ -460,6 +473,7 @@ describe('the "Minha conta" route', () => {
     });
     renderAccount();
 
+    await openDeletion();
     expect(await screen.findByText(m.account_delete_no_church())).toBeVisible();
     expect(deleteButton()).toBeDisabled();
   });
@@ -525,5 +539,81 @@ describe('the "Minha conta" route', () => {
     expect(localStorage.getItem('notifications:v2:u1:church-a')).toBeNull();
     expect(localStorage.getItem('availability-draft:u1:check-1')).toBeNull();
     expect(localStorage.getItem('vite-ui-theme')).toBe('dark');
+  });
+
+  it('keeps the form closed until asked for, focus into what opened (#2009)', async () => {
+    renderAccount();
+    const user = userEvent.setup();
+
+    const opener = await screen.findByRole('button', {
+      name: m.account_delete_open(),
+    });
+    expect(screen.getByText(m.account_delete_description())).toBeVisible();
+    expect(screen.queryByText('Igreja Alfa')).toBeNull();
+    expect(
+      screen.queryByLabelText(m.account_delete_password_label()),
+    ).toBeNull();
+
+    await user.click(opener);
+
+    expect(
+      screen.getByRole('heading', {
+        name: m.account_delete_per_church_title(),
+      }),
+    ).toHaveFocus();
+  });
+
+  it('closes again, emptying the password and the word (#2009)', async () => {
+    renderAccount();
+    const user = await fillConfirmation();
+
+    await user.click(
+      screen.getByRole('button', { name: m.account_delete_cancel() }),
+    );
+
+    expect(
+      screen.getByRole('button', { name: m.account_delete_open() }),
+    ).toHaveFocus();
+    await openDeletion();
+    expect(
+      screen.getByLabelText(m.account_delete_password_label()),
+    ).toHaveValue('');
+    expect(deleteButton()).toBeDisabled();
+  });
+
+  it("shows a church's first 5 upcoming shifts, then 5 more at a time (#2009)", async () => {
+    const [church] = MEMBER.churches;
+    if (!church) throw new Error('one Church');
+    accountApiMock.getAccountDeletion.mockResolvedValue({
+      ...MEMBER,
+      churches: [
+        {
+          ...church,
+          withdrawnAssignments: Array.from({ length: 11 }, (_, index) => ({
+            assignmentId: `assignment-${index}`,
+            eventName: 'Culto de domingo',
+            shiftStart: '2026-12-27T12:00:00Z',
+            roleName: 'Violão',
+          })),
+        },
+      ],
+    });
+    renderAccount();
+    await openDeletion();
+    const user = userEvent.setup();
+
+    expect(screen.getAllByText(/Culto de domingo/)).toHaveLength(5);
+    await user.click(
+      screen.getByRole('button', {
+        name: m.account_delete_more_shifts_other({ count: 6 }),
+      }),
+    );
+    expect(screen.getAllByText(/Culto de domingo/)).toHaveLength(10);
+    await user.click(
+      screen.getByRole('button', {
+        name: m.account_delete_more_shifts_one(),
+      }),
+    );
+    expect(screen.getAllByText(/Culto de domingo/)).toHaveLength(11);
   });
 });

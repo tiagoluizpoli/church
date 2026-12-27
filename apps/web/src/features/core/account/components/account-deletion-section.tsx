@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import { ArrowRight, CircleAlert, Mail, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { z } from 'zod';
 import type {
   AccountDeletionRefusal,
@@ -35,6 +36,9 @@ const ACCOUNT_DELETION_QUERY_KEY = ['account', 'deletion'] as const;
 const MOBILE_QUERY = '(max-width: 767px)';
 /** Checked as Volunteer Transfer checks it: shorter can't be a password. */
 const MIN_PASSWORD_LENGTH = 8;
+const SHIFTS_PER_PAGE = 5;
+/** 44px on a phone, the compact 28px from md. */
+const PHONE_TARGET = 'min-h-11 md:min-h-0';
 const TITLE_ID = 'account-delete-title';
 const ERROR_ID = 'account-delete-error';
 
@@ -60,6 +64,9 @@ export function AccountDeletionSection({
 }: AccountDeletionSectionProps) {
   const queryClient = useQueryClient();
   const [changedSinceOpened, setChangedSinceOpened] = useState(false);
+  const [open, setOpen] = useState(false);
+  const openerRef = useRef<HTMLButtonElement>(null);
+  const openedRef = useRef<HTMLHeadingElement>(null);
   const query = useQuery({
     queryKey: ACCOUNT_DELETION_QUERY_KEY,
     queryFn: () => accountApi.getAccountDeletion(),
@@ -80,6 +87,17 @@ export function AccountDeletionSection({
     );
   };
 
+  // Rendered at once, so focus has somewhere to land.
+  const openForm = () => {
+    flushSync(() => setOpen(true));
+    openedRef.current?.focus();
+  };
+  // Closing unmounts the form, so the password and the word are gone with it.
+  const closeForm = () => {
+    flushSync(() => setOpen(false));
+    openerRef.current?.focus();
+  };
+
   return (
     <section
       aria-labelledby={TITLE_ID}
@@ -97,12 +115,8 @@ export function AccountDeletionSection({
         )}
       </div>
       {query.isPending ? (
-        <Pending
-          label={m.account_delete_loading()}
-          className="grid gap-5 lg:grid-cols-2"
-        >
-          <Skeleton className="radius-surface h-40" />
-          <Skeleton className="radius-surface h-40" />
+        <Pending label={m.account_delete_loading()}>
+          <Skeleton className="radius-control h-11 w-44 md:h-7" />
         </Pending>
       ) : !query.data ? (
         // Only a first read that failed: a later one keeps what was shown,
@@ -119,15 +133,29 @@ export function AccountDeletionSection({
           privacyEmail={query.data.privacyEmail}
           changedSinceOpened={changedSinceOpened}
         />
-      ) : (
+      ) : open ? (
         <>
-          <DeletionConsequences consequences={query.data} />
+          <DeletionConsequences
+            consequences={query.data}
+            headingRef={openedRef}
+          />
           <DeletionConfirmForm
             onDeleted={onDeleted}
             onRefused={onRefused}
             onChanged={readAgain}
+            onClose={closeForm}
           />
         </>
+      ) : (
+        <Button
+          ref={openerRef}
+          type="button"
+          variant="destructive"
+          className={PHONE_TARGET}
+          onClick={openForm}
+        >
+          {m.account_delete_open()}
+        </Button>
       )}
     </section>
   );
@@ -226,7 +254,10 @@ function RefusalLine({ refusal, privacyEmail }: RefusalLineProps) {
   );
 }
 
-function DeletionConsequences({ consequences }: DeletionConsequencesProps) {
+function DeletionConsequences({
+  consequences,
+  headingRef,
+}: DeletionConsequencesProps) {
   const { churches } = consequences;
   return (
     <div className="space-y-5">
@@ -236,7 +267,12 @@ function DeletionConsequences({ consequences }: DeletionConsequencesProps) {
           aria-labelledby="account-delete-churches"
           className="space-y-3"
         >
-          <h3 id="account-delete-churches" className="font-semibold text-sm">
+          <h3
+            ref={headingRef}
+            tabIndex={-1}
+            id="account-delete-churches"
+            className="font-semibold text-sm outline-none"
+          >
             {m.account_delete_per_church_title()}
           </h3>
           {churches.length === 0 ? (
@@ -286,6 +322,8 @@ function ChurchConsequences({ church }: ChurchConsequencesProps) {
     withdrawnAssignments,
     leaderlessMinistries,
   } = church;
+  const [shown, setShown] = useState(SHIFTS_PER_PAGE);
+  const remaining = withdrawnAssignments.length - shown;
   return (
     <div className="space-y-3">
       <h4 className="font-semibold text-sm">{churchName}</h4>
@@ -307,7 +345,7 @@ function ChurchConsequences({ church }: ChurchConsequencesProps) {
             {m.account_delete_withdrawn_assignments()}
           </p>
           <ul className="space-y-1 text-muted-foreground text-sm">
-            {withdrawnAssignments.map((assignment) => {
+            {withdrawnAssignments.slice(0, shown).map((assignment) => {
               const { assignmentId, eventName, shiftStart, roleName } =
                 assignment;
               const instant = parseInstant({ value: shiftStart });
@@ -320,6 +358,19 @@ function ChurchConsequences({ church }: ChurchConsequencesProps) {
               );
             })}
           </ul>
+          {remaining > 0 ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              className={PHONE_TARGET}
+              onClick={() => setShown((count) => count + SHIFTS_PER_PAGE)}
+            >
+              {remaining === 1
+                ? m.account_delete_more_shifts_one()
+                : m.account_delete_more_shifts_other({ count: remaining })}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {leaderlessMinistries.map((ministryName) => (
@@ -336,6 +387,7 @@ function DeletionConfirmForm({
   onDeleted,
   onRefused,
   onChanged,
+  onClose,
 }: DeletionConfirmFormProps) {
   const isMobile = useMediaQuery(MOBILE_QUERY);
   const [password, setPassword] = useState('');
@@ -424,17 +476,28 @@ function DeletionConfirmForm({
             </p>
           </div>
         ) : null}
-        <Button
-          type="submit"
-          variant="destructive"
-          className={cn(isMobile && 'w-full')}
-          disabled={!ready || mutation.isPending}
-        >
-          {mutation.isPending ? <Spinner /> : null}
-          {mutation.isPending
-            ? m.account_delete_deleting()
-            : m.account_delete_title()}
-        </Button>
+        <div className="flex flex-col gap-2 sm:flex-row">
+          <Button
+            type="button"
+            variant="outline"
+            className={cn(isMobile && 'w-full')}
+            disabled={mutation.isPending}
+            onClick={onClose}
+          >
+            {m.account_delete_cancel()}
+          </Button>
+          <Button
+            type="submit"
+            variant="destructive"
+            className={cn(isMobile && 'w-full')}
+            disabled={!ready || mutation.isPending}
+          >
+            {mutation.isPending ? <Spinner /> : null}
+            {mutation.isPending
+              ? m.account_delete_deleting()
+              : m.account_delete_title()}
+          </Button>
+        </div>
       </form>
     </FormControlSizeProvider>
   );

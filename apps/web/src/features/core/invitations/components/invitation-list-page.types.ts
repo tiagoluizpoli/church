@@ -23,3 +23,12 @@ export interface InvitationListPageProps {
   filters: InvitationFilters;
   onFiltersChange: (filters: InvitationFilters) => void;
 }
+
+export interface OutcomeDateInput {
+  date: string;
+}
+
+export interface InvitationOutcome {
+  label: () => string;
+  on: (input: OutcomeDateInput) => string;
+}

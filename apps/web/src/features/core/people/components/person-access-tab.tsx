@@ -10,7 +10,9 @@ import { DataTable } from '@/components/ui/data-table';
 import { AccessRoleChip } from '@/features/core/people/components/access-role-chip';
 import {
   accessRoleName,
+  churchRoleAllows,
   isChurchRole,
+  leaderAllows,
 } from '@/features/core/people/components/access-roles';
 import { ChangeMinistryAccessDialog } from '@/features/core/people/components/change-ministry-access-dialog';
 import { GiveRoleDialog } from '@/features/core/people/components/give-role-dialog';
@@ -19,11 +21,14 @@ import { PendingOwnershipTransfer } from '@/features/core/people/components/pend
 import type {
   AccessDialog,
   AccessPlace,
+  HeldRoleLine,
   PersonAccessPanelProps,
+  RoleOptionsInput,
 } from '@/features/core/people/components/person-access-tab.types';
 import { TakeRoleDialog } from '@/features/core/people/components/take-role-dialog';
 import { TransferOwnershipDialog } from '@/features/core/people/components/transfer-ownership-dialog';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { randomId } from '@/shared/utils/id';
 
 const CHURCH_LINE = 'church';
@@ -38,6 +43,27 @@ export function PersonAccessTab({ person }: MemberDetailProps) {
   return access ? <PersonAccessPanel person={person} access={access} /> : null;
 }
 
+/** One line per role held, in Dar perfil's words; Membro and Voluntário come with belonging and say nothing. */
+function heldRoleLines({
+  person,
+  access,
+  schedulingOff,
+}: RoleOptionsInput): HeldRoleLine[] {
+  const lines = access.roles.flatMap(({ role }) => {
+    const allows = churchRoleAllows(role);
+    return allows ? [{ name: accessRoleName(role), allows }] : [];
+  });
+  return person.ministries.some((card) => card.ministryAccessLevel === 'leader')
+    ? [
+        ...lines,
+        {
+          name: m.ministry_access_level_leader(),
+          allows: leaderAllows({ schedulingOff }),
+        },
+      ]
+    : lines;
+}
+
 function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
   const { name, ministries } = person;
   const { canGiveRoles, isOwner, isSelf, roles, ownershipTransfer } = access;
@@ -49,6 +75,7 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
   const acted = useRef(false);
   const transferReasonId = useId();
   const { memberId: ownMemberId } = useCallerCapabilities();
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
 
   const show = (next: AccessDialog) => {
     acted.current = true;
@@ -154,6 +181,7 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
       card,
     })),
   ];
+  const held = heldRoleLines({ person, access, schedulingOff });
   const dialogProps = { person, access, open, onOpenChange: setOpen };
 
   return (
@@ -184,67 +212,21 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
           ) : null}
           <p>{m.person_access_note()}</p>
         </div>
-        <div className="ms-auto space-y-1 max-md:w-full">
-          <div className="flex flex-wrap justify-end gap-2">
-            {start ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 md:min-h-0"
-                disabled={!start.canStart}
-                aria-describedby={start.canStart ? undefined : transferReasonId}
-                onClick={() =>
-                  show({
-                    kind: 'transfer',
-                    waitHours: start.waitHours,
-                    opening: randomId(),
-                  })
-                }
-              >
-                {m.person_transfer_action()}
-              </Button>
-            ) : null}
-            {canGiveRoles ? (
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                className="min-h-11 md:min-h-0"
-                onClick={() => show({ kind: 'give', opening: randomId() })}
-              >
-                <Plus aria-hidden="true" />
-                {m.person_access_give()}
-              </Button>
-            ) : null}
-          </div>
-          {/* On the receiver's own tab the line below is the reason. */}
-          {start && !start.canStart && !transfer ? (
-            <p
-              id={transferReasonId}
-              className="flex items-start gap-1 font-medium text-xs"
-            >
-              <Ban aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-              <span>
-                {m.person_transfer_reason_pending()}{' '}
-                {/* The pending one, with its cancel button, waits on the Owner's own tab. */}
-                {ownMemberId ? (
-                  <Link
-                    to="/app/people/$memberId/access"
-                    params={{ memberId: ownMemberId }}
-                    className={HELP_LINK}
-                  >
-                    {m.person_transfer_open_pending()}
-                  </Link>
-                ) : null}
-              </span>
-            </p>
-          ) : null}
-        </div>
+        {canGiveRoles ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="ms-auto min-h-11 md:min-h-0"
+            onClick={() => show({ kind: 'give', opening: randomId() })}
+          >
+            <Plus aria-hidden="true" />
+            {m.person_access_give()}
+          </Button>
+        ) : null}
       </div>
       {transfer ? (
         <PendingOwnershipTransfer
-          id={transferReasonId}
           memberId={person.id}
           isReceiver={isSelf && !isOwner}
           transfer={transfer}
@@ -282,8 +264,66 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
               </div>
             )}
           />
+          {held.length > 0 ? (
+            <ul className="mt-4 max-w-[72ch] space-y-1 text-muted-foreground text-sm">
+              {held.map(({ name: role, allows }) => (
+                <li key={role}>
+                  <span className="font-medium text-foreground">{role}:</span>{' '}
+                  {allows}
+                </li>
+              ))}
+            </ul>
+          ) : null}
         </CardContent>
       </Card>
+      {start ? (
+        <div className="surface-subtle workspace-panel flex flex-wrap items-center justify-between gap-3">
+          <div className="min-w-0 space-y-1 text-sm">
+            <h3 className="font-medium">{m.person_transfer_line_title()}</h3>
+            <p className="text-muted-foreground">
+              {m.person_transfer_line({ name: name.split(' ')[0] ?? name })}
+            </p>
+            {start.canStart ? null : (
+              <p
+                id={transferReasonId}
+                className="flex items-start gap-1 font-medium text-xs"
+              >
+                <Ban aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
+                <span>
+                  {m.person_transfer_reason_pending()}{' '}
+                  {/* On the receiver's tab it already stands above, with its cancel button. */}
+                  {ownMemberId && !transfer ? (
+                    <Link
+                      to="/app/people/$memberId/access"
+                      params={{ memberId: ownMemberId }}
+                      className={HELP_LINK}
+                    >
+                      {m.person_transfer_open_pending()}
+                    </Link>
+                  ) : null}
+                </span>
+              </p>
+            )}
+          </div>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            className="min-h-11 max-md:w-full md:min-h-0"
+            disabled={!start.canStart}
+            aria-describedby={start.canStart ? undefined : transferReasonId}
+            onClick={() =>
+              show({
+                kind: 'transfer',
+                waitHours: start.waitHours,
+                opening: randomId(),
+              })
+            }
+          >
+            {m.person_transfer_action()}
+          </Button>
+        </div>
+      ) : null}
       {dialog?.kind === 'give' ? (
         <GiveRoleDialog
           key={dialog.opening}

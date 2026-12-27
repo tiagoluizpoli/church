@@ -9,6 +9,7 @@ import type {
   ChangeMinistryAccessBody,
   EndMinistryMembership200,
   EndMinistryMembershipBody,
+  GetOwnOwnershipTransfer200,
   GetPerson200,
   GrantAccessRole200,
   GrantAccessRoleBody,
@@ -54,6 +55,18 @@ const revokeAccessRole = (
       {url: `/api/v1/people/${memberId}/access-roles`, method: 'DELETE',
       headers: {'Content-Type': 'application/json', },
       data: revokeAccessRoleBody
+    },
+      );
+    }
+  /**
+ * The pending Ownership Transfer of the Active Church, for the Owner, who may cancel it, and for the person who will receive it. Null for anyone else, as with none pending.
+ * @summary Get the caller's pending Ownership Transfer
+ */
+const getOwnOwnershipTransfer = (
+
+ ) => {
+      return apiClient<GetOwnOwnershipTransfer200>(
+      {url: `/api/v1/people/ownership-transfer`, method: 'GET'
     },
       );
     }
@@ -155,9 +168,10 @@ const listPeople = (
     },
       );
     }
-  return {grantAccessRole,revokeAccessRole,startOwnershipTransfer,cancelOwnershipTransfer,setMinistryRoles,changeMinistryAccess,endMinistryMembership,getPerson,listPeople}};
+  return {grantAccessRole,revokeAccessRole,getOwnOwnershipTransfer,startOwnershipTransfer,cancelOwnershipTransfer,setMinistryRoles,changeMinistryAccess,endMinistryMembership,getPerson,listPeople}};
 export type GrantAccessRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['grantAccessRole']>>>
 export type RevokeAccessRoleResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['revokeAccessRole']>>>
+export type GetOwnOwnershipTransferResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['getOwnOwnershipTransfer']>>>
 export type StartOwnershipTransferResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['startOwnershipTransfer']>>>
 export type CancelOwnershipTransferResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['cancelOwnershipTransfer']>>>
 export type SetMinistryRolesResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getPeople>['setMinistryRoles']>>>

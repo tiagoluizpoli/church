@@ -16,6 +16,11 @@ export interface MissingProfileAlertProps {
   linksToBilling?: boolean;
 }
 
+export interface AddProfileButtonProps {
+  /** Tells what holds the button to stay while its dialog is open. */
+  onEditingChange?: (editing: boolean) => void;
+}
+
 export interface BillingProfilePanelProps {
   profile: GetBillingProfile200;
 }
@@ -45,6 +50,10 @@ export interface DraftOfInput {
 }
 
 export interface BodyOfInput {
+  draft: BillingProfileDraft;
+}
+
+export interface MissingFieldsInput {
   draft: BillingProfileDraft;
 }
 

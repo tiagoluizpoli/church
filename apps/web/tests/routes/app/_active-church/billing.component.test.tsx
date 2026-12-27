@@ -316,6 +316,71 @@ describe('Dados de cobrança', () => {
     expect(within(alert).queryByRole('link')).toBeNull();
   });
 
+  it('opens the dialog from the alert, which leaves once the details are saved', async () => {
+    const user = userEvent.setup();
+    profile = {
+      ...PREFILL,
+      document: '12ABC34501DE35',
+      email: 'tesouraria@semente.test',
+    };
+    open();
+
+    await panel();
+    await user.click(
+      within(screen.getByRole('status', { name: ALERT })).getByRole('button', {
+        name: 'Adicionar dados de cobrança',
+      }),
+    );
+    await user.click(
+      within(
+        await screen.findByRole('dialog', { name: 'Dados de cobrança' }),
+      ).getByRole('button', { name: 'Salvar' }),
+    );
+
+    expect(await screen.findByText('Dados de cobrança salvos.')).toBeVisible();
+    await waitFor(() =>
+      expect(screen.queryByRole('status', { name: ALERT })).toBeNull(),
+    );
+  });
+
+  it('asks once: not in the alert while Fatura atual asks', async () => {
+    billing = {
+      ...billing,
+      currentBill: bill({ standing: 'no-payer', canPay: false }),
+    };
+    open();
+
+    await panel();
+    expect(
+      within(await screen.findByTestId('current-bill')).getByRole('button', {
+        name: 'Adicionar dados de cobrança',
+      }),
+    ).toBeVisible();
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+  });
+
+  it('names no single field while most are empty', async () => {
+    profile = {
+      ...PREFILL,
+      legalName: null,
+      documentType: null,
+      document: null,
+      address: null,
+    };
+    open();
+
+    await userEvent.click(
+      within(await panel()).getByRole('button', {
+        name: 'Adicionar dados de cobrança',
+      }),
+    );
+    expect(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: 'Salvar',
+      }),
+    ).toHaveAccessibleDescription(m.billing_profile_missing_many());
+  });
+
   it('asks for nothing while no paid Module is on', async () => {
     profile = { ...PREFILL, paidModuleOn: false };
     open();
@@ -353,16 +418,21 @@ describe('Dados de cobrança', () => {
     await waitForDialogFocus();
     const dialog = screen.getByRole('dialog', { name: 'Dados de cobrança' });
     const document = within(dialog).getByLabelText('CNPJ');
-    expect(document).toHaveValue('11222333000181');
-    expect(within(dialog).getByLabelText('CEP')).toHaveValue('13020000');
+    expect(document).toHaveValue('11.222.333/0001-81');
+    expect(within(dialog).getByLabelText('CEP')).toHaveValue('13020-000');
 
     const save = within(dialog).getByRole('button', { name: 'Salvar' });
     // No billing email yet: nothing to save.
     expect(save).toBeDisabled();
+    expect(save).toHaveAccessibleDescription(
+      m.billing_profile_missing_fields({ fields: m.billing_profile_email() }),
+    );
     await user.type(
       within(dialog).getByLabelText('E-mail de cobrança'),
       'tesouraria@semente.test',
     );
+    expect(save).toBeEnabled();
+    expect(within(dialog).queryByTestId('billing-profile-missing')).toBeNull();
     await user.click(save);
 
     expect(
@@ -538,7 +608,7 @@ describe('Fatura atual', () => {
   });
 
   it.each([
-    ['overdue', true, 'Vencida'],
+    ['overdue', true, 'Atrasada'],
     ['paid', false, 'Paga'],
     ['no-payer', false, 'Sem dados de cobrança'],
   ] as const)('reads %s as "%s"', async (standing, canPay, label) => {
@@ -661,6 +731,18 @@ describe('Fatura atual', () => {
     expect(await current()).toHaveTextContent(
       'Emitida em 01/11 · venceu em 10/11',
     );
+  });
+
+  it('says a boleto can still be confirming, only on an open Bill past its due day', async () => {
+    vi.setSystemTime(new Date('2026-11-10T15:00:00.000Z'));
+    const first = open();
+    expect(await current()).not.toHaveTextContent(m.billing_bill_clearing());
+    first.unmount();
+    queryClient.clear();
+
+    vi.setSystemTime(new Date('2026-11-11T15:00:00.000Z'));
+    open();
+    expect(await current()).toHaveTextContent(m.billing_bill_clearing());
   });
 
   it.each([
@@ -982,6 +1064,12 @@ describe('the Pagar agora dialog', () => {
     );
     expect(writeText).toHaveBeenCalledWith('PIX-COPIA-E-COLA-1790');
     expect(await screen.findByText('Pix copia e cola copiado.')).toBeVisible();
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Copiar linha digitável' }),
+    );
+    expect(writeText).toHaveBeenLastCalledWith(BOLETO.line);
+    expect(await screen.findByText('Linha digitável copiada.')).toBeVisible();
+    expect(dialog).toHaveTextContent(m.billing_pay_next());
     expect(paymentReads).toEqual([bill().id]);
   });
 
@@ -1035,7 +1123,7 @@ describe('the Pagar agora dialog', () => {
     );
   });
 
-  it('drops the codes for the server’s message once a read answers that the Bill cannot be paid', async () => {
+  it('says the codes no longer work once a read answers that the Bill cannot be paid', async () => {
     open();
     const dialog = await openDialog(userEvent.setup());
     expect(await within(dialog).findByTestId('pix-code')).toBeVisible();
@@ -1044,10 +1132,20 @@ describe('the Pagar agora dialog', () => {
     paymentRefusal = { status: 409, error: 'BILL_NOT_PAYABLE' };
     await queryClient.refetchQueries({ queryKey: ['bill-payment'] });
 
-    expect(await within(dialog).findByText('do servidor')).toBeVisible();
+    expect(
+      await within(dialog).findByText(m.billing_pay_codes_gone()),
+    ).toBeVisible();
     expect(within(dialog).queryByTestId('pix-code')).toBeNull();
     expect(within(dialog).queryByTestId('boleto-line')).toBeNull();
     expect(within(dialog).queryByRole('img')).toBeNull();
+  });
+
+  it('gives the server’s message where no code was shown yet', async () => {
+    paymentRefusal = { status: 409, error: 'BILL_NOT_PAYABLE' };
+    open();
+    const dialog = await openDialog(userEvent.setup());
+
+    expect(await within(dialog).findByText('do servidor')).toBeVisible();
   });
 
   it('keeps the codes when a later read fails for any other reason', async () => {
@@ -1523,7 +1621,7 @@ describe('Faturas anteriores', () => {
     const rows = () => within(grid).getAllByRole('row').slice(1);
     expect(rows()).toHaveLength(2);
     expect(rows()[0]).toHaveTextContent(
-      'Outubro 2026Escala de voluntáriosR$ 99,00Vencida',
+      'Outubro 2026Escala de voluntáriosR$ 99,00Atrasada',
     );
     expect(rows()[1]).toHaveTextContent(
       'Setembro 2026Escala de voluntáriosR$ 99,00Paga',

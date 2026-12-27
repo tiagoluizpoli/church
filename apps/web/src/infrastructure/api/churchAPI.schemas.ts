@@ -14572,6 +14572,58 @@ export type RevokeAccessRole503 = {
   message: string;
 };
 
+export type GetOwnOwnershipTransfer200PendingReceiver = {
+  memberId: string;
+  name: string;
+};
+
+/**
+ * @nullable
+ */
+export type GetOwnOwnershipTransfer200Pending = {
+  id: string;
+  receiver: GetOwnOwnershipTransfer200PendingReceiver;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  effectiveAt: string;
+  canCancel: boolean;
+} | null;
+
+export type GetOwnOwnershipTransfer200 = {
+  /** @nullable */
+  pending: GetOwnOwnershipTransfer200Pending;
+};
+
+export type GetOwnOwnershipTransfer401 = {
+  error: string;
+  message: string;
+};
+
+export type GetOwnOwnershipTransfer403 = {
+  error: string;
+  message: string;
+};
+
+export type GetOwnOwnershipTransfer409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetOwnOwnershipTransfer503Error = typeof GetOwnOwnershipTransfer503Error[keyof typeof GetOwnOwnershipTransfer503Error];
+
+
+export const GetOwnOwnershipTransfer503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetOwnOwnershipTransfer503 = {
+  error: GetOwnOwnershipTransfer503Error;
+  message: string;
+};
+
 export type StartOwnershipTransfer201 = {
   id: string;
   memberId: string;
@@ -15290,6 +15342,8 @@ export type PreviewChurchInvitation200 = {
   email: string;
   churchName: string;
   churchAccessLevel: PreviewChurchInvitation200ChurchAccessLevel;
+  /** @nullable */
+  inviterName: string | null;
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   expiresAt: string;
   ministry?: PreviewChurchInvitation200Ministry;

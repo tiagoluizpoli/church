@@ -1,12 +1,12 @@
 import { m } from '@church/i18n/messages';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import { useSaveBillingProfile } from '../billing-queries';
 import type {
   BillingProfileDialogProps,
   BillingProfileDraft,
 } from './billing-profile.types';
-import { bodyOf, draftOf } from './billing-profile-form';
+import { bodyOf, draftOf, missingFields } from './billing-profile-form';
 import { IconInputField } from '@/components/icon-input-field';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
@@ -30,6 +30,9 @@ const DOCUMENT_TYPES = [
   { value: 'cpf', label: () => m.billing_profile_cpf() },
 ] as const;
 
+/** With more left than these, naming each would repeat the form. */
+const NAMED_MISSING_FIELDS = 3;
+
 /** The Billing Profile's edit dialog: who pays beside the address on a desktop. */
 export function BillingProfileDialog({
   profile,
@@ -39,6 +42,8 @@ export function BillingProfileDialog({
   const [documentRefused, setDocumentRefused] = useState(false);
   const save = useSaveBillingProfile();
   const body = bodyOf({ draft });
+  const missing = missingFields({ draft });
+  const missingId = useId();
   const set = (fields: Partial<BillingProfileDraft>) => {
     setDraft((current) => ({ ...current, ...fields }));
     if ('document' in fields || 'documentType' in fields) {
@@ -80,10 +85,27 @@ export function BillingProfileDialog({
       }
       footer={
         <>
+          {missing.length > 0 ? (
+            <p
+              id={missingId}
+              className="text-pretty text-muted-foreground text-sm sm:mr-auto sm:self-center"
+              data-testid="billing-profile-missing"
+            >
+              {missing.length > NAMED_MISSING_FIELDS
+                ? m.billing_profile_missing_many()
+                : m.billing_profile_missing_fields({
+                    fields: missing.join(', '),
+                  })}
+            </p>
+          ) : null}
           <Button variant="ghost" onClick={onClose} disabled={save.isPending}>
             {m.church_settings_address_cancel()}
           </Button>
-          <Button disabled={!body || save.isPending} onClick={submit}>
+          <Button
+            disabled={!body || save.isPending}
+            aria-describedby={missing.length > 0 ? missingId : undefined}
+            onClick={submit}
+          >
             {m.billing_profile_save()}
           </Button>
         </>

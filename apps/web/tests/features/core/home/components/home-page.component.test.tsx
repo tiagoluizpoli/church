@@ -17,6 +17,7 @@ import {
   DEFAULT_CHURCH_ID,
 } from '@/tests/setup/active-church';
 import {
+  CALLER_MEMBER_ID,
   callerCapabilitiesApiMock,
   callerCapabilitiesFixture,
 } from '@/tests/setup/caller-capabilities';
@@ -51,6 +52,7 @@ vi.mock('@/utils/api-instances', async () => ({
     getSetupProgress: vi.fn().mockResolvedValue({ hasEverOpenedCycle: true }),
   },
   peopleApi: {
+    getOwnOwnershipTransfer: vi.fn().mockResolvedValue({ pending: null }),
     listPeople: vi.fn().mockResolvedValue({
       counts: {
         total: 12,
@@ -901,5 +903,71 @@ describe('HomePage assembled from a Module’s parts', () => {
     expect(
       screen.getAllByText(/Module widget/).map((cell) => cell.textContent),
     ).toEqual(['Module widget one', 'Module widget two']);
+  });
+});
+
+describe('the waiting Ownership Transfer', () => {
+  const getOwnOwnershipTransfer = peopleApi.getOwnOwnershipTransfer as Mock;
+  const pending = (canCancel: boolean) => ({
+    pending: {
+      id: 'transfer-1',
+      receiver: { memberId: 'mem-nina', name: 'Nina Novaes' },
+      effectiveAt: '2026-12-21T12:00:00.000Z',
+      canCancel,
+    },
+  });
+  const line = (says: string) =>
+    screen.findByText(
+      (_, element) => element?.tagName === 'P' && element.textContent === says,
+    );
+  const link = () => screen.queryByRole('link', { name: 'Ver a passagem' });
+
+  beforeEach(() => {
+    getOwnOwnershipTransfer.mockResolvedValue({ pending: null });
+  });
+
+  it('tells the Owner who becomes Responsável and when, with the way to it', async () => {
+    getOwnOwnershipTransfer.mockResolvedValue(pending(true));
+    givenCapabilities({ isChurchAdmin: true });
+    renderHomePage();
+
+    expect(
+      await line(
+        'Nina Novaes passa a ser Responsável em 21/12/2026 09:00. Até lá, nada muda.',
+      ),
+    ).toBeVisible();
+    expect(link()).toHaveAttribute(
+      'href',
+      `/app/people/${CALLER_MEMBER_ID}/access`,
+    );
+  });
+
+  it.each([
+    ['who has no page of their own in Pessoas', {}, false],
+    ['who is an Admin', { isChurchAdmin: true }, true],
+  ])('speaks to the receiver %s', async (_name, capabilities, hasLink) => {
+    getOwnOwnershipTransfer.mockResolvedValue(pending(false));
+    givenCapabilities(capabilities);
+    renderHomePage();
+
+    expect(
+      await line(
+        'Você passa a ser Responsável em 21/12/2026 09:00. Até lá, nada muda.',
+      ),
+    ).toBeVisible();
+    expect(Boolean(link())).toBe(hasLink);
+  });
+
+  it('says nothing to anybody else, nor when it can’t be read', async () => {
+    givenCapabilities({ isChurchAdmin: true });
+    const { unmount } = renderHomePage();
+    await screen.findByRole('heading', { name: m.home_people_group() });
+    expect(screen.queryByText(/Até lá, nada muda/)).toBeNull();
+    unmount();
+
+    getOwnOwnershipTransfer.mockRejectedValue(new Error('down'));
+    renderHomePage();
+    await screen.findByRole('heading', { name: m.home_people_group() });
+    expect(screen.queryByText(/Até lá, nada muda/)).toBeNull();
   });
 });

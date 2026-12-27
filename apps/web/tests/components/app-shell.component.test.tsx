@@ -970,6 +970,30 @@ describe('AppShell Module nav per persona (#1431)', () => {
     ).toEqual([HOME, m.nav_ministries(), 'Worship', label()]);
   });
 
+  it.each([
+    ['Kids', false],
+    ['Louvor e Adoração', true],
+  ])('keeps room for a cut name only where one can be cut (%s)', (name, hasFloor) => {
+    asPersona({ isChurchAdmin: true });
+    const ministryId = '33333333-3333-4333-8333-333333333331';
+    mockPathname = `/app/ministries/${ministryId}/members`;
+
+    renderWithProviders(
+      <AppShell
+        notificationBell={null}
+        breadcrumbOverrides={[{ segment: ministryId, label: name }]}
+      >
+        content
+      </AppShell>,
+    );
+
+    const item = within(screen.getByTestId('breadcrumbs'))
+      .getByText(name)
+      .closest('li') as HTMLElement;
+    expect(item.classList.contains('min-w-0')).toBe(hasFloor);
+    expect(item.querySelector('.min-w-12') !== null).toBe(hasFloor);
+  });
+
   it('reads Home › Ministries › name › Usual setup › block on a nested Usual setup page', () => {
     asPersona({ leadsMinistries: true });
     const ministryId = '33333333-3333-4333-8333-333333333331';

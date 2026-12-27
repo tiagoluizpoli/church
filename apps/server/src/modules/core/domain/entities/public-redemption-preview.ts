@@ -18,6 +18,8 @@ export interface PublicRedemptionPreview {
   email: string;
   churchName: string;
   churchAccessLevel: ChurchAccessLevel;
+  /** Null once they deleted their account or left, and for the Platform Operator, who is in no Church. */
+  inviterName: string | null;
   expiresAt: Date;
   /** Every still-pending Ministry half, newest first; empty for a plain Church Invitation. */
   ministries: PublicRedemptionMinistry[];

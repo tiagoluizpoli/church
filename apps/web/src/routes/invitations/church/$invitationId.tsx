@@ -630,15 +630,17 @@ function SignedInReviewPrompt(props: SignedInReviewLinkProps) {
 }
 
 function InvitationSummary({ preview }: InvitationSummaryProps) {
+  const { inviterName } = preview;
+  const accessLevel = CHURCH_ACCESS_LABELS[preview.churchAccessLevel]();
   return (
     <div className="space-y-1.5 border-border border-b pb-4">
       <h1 className="text-balance font-semibold text-2xl tracking-tight">
         {m.join_title({ churchName: preview.churchName })}
       </h1>
       <p className="text-pretty text-muted-foreground text-sm">
-        {m.join_church_access({
-          accessLevel: CHURCH_ACCESS_LABELS[preview.churchAccessLevel](),
-        })}
+        {inviterName
+          ? m.join_church_access_by({ name: inviterName, accessLevel })
+          : m.join_church_access({ accessLevel })}
       </p>
       {preview.ministries.map((ministry) => (
         <div key={ministry.invitationId} className="space-y-0.5 text-sm">

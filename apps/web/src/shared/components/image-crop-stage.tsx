@@ -47,7 +47,6 @@ export function ImageCropStage({
   testIdPrefix,
   letterbox = false,
   paint = null,
-  round = false,
 }: ImageCropStageProps) {
   const { imageRef, url, image, crop, update, reset, isReset } = editor;
   const stageRef = React.useRef<HTMLDivElement>(null);
@@ -188,18 +187,7 @@ export function ImageCropStage({
           // shadow; a foreground outline on a background ring reads over any image.
           <div
             data-testid={`${testIdPrefix}-frame`}
-            className={cn(
-              'pointer-events-none absolute shadow-[0_0_0_9999px_var(--color-background)] shadow-background/70 outline-2 outline-foreground ring-1 ring-background',
-              round && 'rounded-full',
-            )}
-            style={placed(layout.frame)}
-          />
-        ) : null}
-        {layout && round ? (
-          // The whole square is saved, and some places show its corners: mark its edge.
-          <div
-            data-testid={`${testIdPrefix}-square`}
-            className="pointer-events-none absolute border border-foreground/60"
+            className="pointer-events-none absolute shadow-[0_0_0_9999px_var(--color-background)] shadow-background/70 outline-2 outline-foreground ring-1 ring-background"
             style={placed(layout.frame)}
           />
         ) : null}

@@ -256,7 +256,7 @@ afterEach(() => {
 
 interface RenderBuilderInput {
   createAssignment?: () => Promise<CreateAssignmentAnswer>;
-  moveAssignment?: () => Promise<unknown>;
+  moveAssignment?: () => Promise<CreateAssignmentAnswer>;
   data?: CycleBuilderData;
   swapRequests?: LeaderSwapRequest[];
   selectedSwapRequestId?: string;

@@ -167,6 +167,18 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
         kind: 'ministry_invitation',
         data: ministryInvitationNotificationDataSchema.parse(data),
       }),
+      needsAction: async ({ owner, notices }) => {
+        const invitationIds = notices.map(
+          ({ payload }) =>
+            ministryInvitationNotificationDataSchema.parse(payload.data)
+              .ministryInvitationId,
+        );
+        const open = await this.invitationRepository.listOpenIds({
+          churchId: owner.churchId,
+          ministryInvitationIds: invitationIds,
+        });
+        return invitationIds.map((id) => open.includes(id));
+      },
     };
 
     const ministryAdded: NotificationKindHandler<

@@ -1,21 +1,31 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { compareCalendarDays, now, today } from '@lunalabs/time';
+import { AvailabilityCheckId } from '../domain/branded-ids/availability-check-id';
+import { SwapRequestId } from '../domain/branded-ids/swap-request-id';
 import type {
+  InboxNoticesInput,
   ISchedulingNotificationFacts,
   ResolveAvailabilityInput,
   ResolveCycleReadyToPrepareInput,
+  ScheduleRowKey,
   SchedulingNotificationFactsDependencies,
-  WordedForHiddenChoiceInput,
 } from '../domain/contracts/application/scheduling-notification-facts';
 import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
-import type {
-  AvailabilityDeliveryFacts,
-  CycleReadyToPrepareDeliveryFacts,
+import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
+import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
+import { deriveScheduleStage } from '../domain/entities/ministry-participation';
+import {
+  type AvailabilityDeliveryFacts,
+  availabilityNotificationDataSchema,
+  type CycleReadyToPrepareDeliveryFacts,
+  cycleReadyToPrepareNotificationDataSchema,
+  swapRequestNotificationDataSchema,
 } from '../domain/scheduling-notification-kinds';
 import {
   noticeScope,
   wordedForHiddenChoice,
 } from '../domain/services/notifications/hidden-notice';
+import { isShiftAnswerable } from '../domain/services/scheduling/availability-check-days';
 import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -40,6 +50,8 @@ export class SchedulingNotificationFacts
   private readonly cycleRepository: CycleRepository;
   private readonly eventRepository: PlanningEventRepository;
   private readonly availabilityCheckRepository: AvailabilityCheckRepository;
+  private readonly participationRepository: MinistryParticipationRepository;
+  private readonly swapRequestRepository: SwapRequestRepository;
   private readonly webBaseUrl: string;
 
   constructor({
@@ -48,6 +60,8 @@ export class SchedulingNotificationFacts
     cycleRepository,
     eventRepository,
     availabilityCheckRepository,
+    participationRepository,
+    swapRequestRepository,
     webBaseUrl,
   }: SchedulingNotificationFactsDependencies) {
     this.churchRepository = churchRepository;
@@ -55,6 +69,8 @@ export class SchedulingNotificationFacts
     this.cycleRepository = cycleRepository;
     this.eventRepository = eventRepository;
     this.availabilityCheckRepository = availabilityCheckRepository;
+    this.participationRepository = participationRepository;
+    this.swapRequestRepository = swapRequestRepository;
     this.webBaseUrl = webBaseUrl;
   }
 
@@ -128,7 +144,7 @@ export class SchedulingNotificationFacts
   async wordedForHiddenChoice({
     churchId,
     notices,
-  }: WordedForHiddenChoiceInput): Promise<Notification[]> {
+  }: InboxNoticesInput): Promise<Notification[]> {
     const scopes = notices.flatMap((notification) => {
       const scope = noticeScope({ notification });
       return scope ? [scope] : [];
@@ -144,6 +160,98 @@ export class SchedulingNotificationFacts
     return notices.map((notification) =>
       wordedForHiddenChoice({ notification, hidden }),
     );
+  }
+
+  async availabilityUnanswered({
+    churchId,
+    notices,
+  }: InboxNoticesInput): Promise<boolean[]> {
+    const asked = notices.map(({ payload }) =>
+      AvailabilityCheckId.from(
+        availabilityNotificationDataSchema.parse(payload.data).checkId,
+      ),
+    );
+    const checkIds = await this.availabilityCheckRepository.listUnansweredIds({
+      churchId,
+      checkIds: asked,
+    });
+    const shifts =
+      await this.availabilityCheckRepository.listCheckShiftsByChecks({
+        churchId,
+        checkIds,
+        shifts: 'held-roles',
+      });
+    const at = now();
+    const unanswered = new Set(
+      shifts
+        .filter((shift) =>
+          isShiftAnswerable({ readOnly: false, shift, now: at }),
+        )
+        .map((shift) => shift.availabilityCheckId),
+    );
+    return asked.map((id) => unanswered.has(id));
+  }
+
+  async cycleUnprepared({
+    churchId,
+    notices,
+  }: InboxNoticesInput): Promise<boolean[]> {
+    const schedules = notices.map(({ payload }) => {
+      const { cycleId, ministries } =
+        cycleReadyToPrepareNotificationDataSchema.parse(payload.data);
+      return ministries.map(({ id }) => ({
+        ministryId: MinistryId.from(id),
+        cycleId: CycleId.from(cycleId),
+      }));
+    });
+    const named = schedules.flat();
+    const asked = {
+      churchId,
+      ministryIds: named.map(({ ministryId }) => ministryId),
+      cycleIds: named.map(({ cycleId }) => cycleId),
+    };
+    const [cycles, servingStates, untouched] = await Promise.all([
+      this.cycleRepository.listByIds(asked),
+      this.participationRepository.listScheduleServingStates(asked),
+      this.participationRepository.listUntouchedSchedules(asked),
+    ]);
+    const current = new Set<string>(
+      cycles.filter(({ state }) => state !== 'past').map(({ id }) => id),
+    );
+    // A Ministry with no block yet reads as not serving; until its leader says
+    // so, by saving, it is still to prepare.
+    return schedules.map((ofNotice) =>
+      ofNotice.some((schedule) => {
+        const isOfSchedule = (row: ScheduleRowKey) =>
+          row.ministryId === schedule.ministryId &&
+          row.cycleId === schedule.cycleId;
+        const stage = deriveScheduleStage({
+          servingStates: servingStates
+            .filter(isOfSchedule)
+            .map(({ state }) => state),
+        });
+        return (
+          current.has(schedule.cycleId) &&
+          (stage === 'to_prepare' || untouched.some(isOfSchedule))
+        );
+      }),
+    );
+  }
+
+  async swapRequestOpen({
+    churchId,
+    notices,
+  }: InboxNoticesInput): Promise<boolean[]> {
+    const asked = notices.map(({ payload }) =>
+      SwapRequestId.from(
+        swapRequestNotificationDataSchema.parse(payload.data).swapRequestId,
+      ),
+    );
+    const open = await this.swapRequestRepository.listAnswerableIds({
+      churchId,
+      swapRequestIds: asked,
+    });
+    return asked.map((id) => open.includes(id));
   }
 
   /**

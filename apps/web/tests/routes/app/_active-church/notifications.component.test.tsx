@@ -81,6 +81,7 @@ const updated: GetNotifications200ItemsItem = {
   id: 'updated',
   kind: 'schedule_updated',
   category: 'schedules',
+  needsAction: false,
   data: {
     cycleId: ID,
     cycleName: 'Dezembro',
@@ -97,6 +98,7 @@ const invitation: GetNotifications200ItemsItem = {
   id: 'invitation',
   kind: 'ministry_invitation',
   category: 'ministries',
+  needsAction: true,
   data: {
     ministryInvitationId: INVITATION_ID,
     ministryId: ID,
@@ -118,6 +120,7 @@ const added: GetNotifications200ItemsItem = {
   id: 'added',
   kind: 'ministry_added',
   category: 'ministries',
+  needsAction: false,
   data: {
     membershipId: ID,
     ministryId: ID,
@@ -135,6 +138,7 @@ const addedWithCheck: GetNotifications200ItemsItem = {
   id: 'added-check',
   kind: 'ministry_added',
   category: 'ministries',
+  needsAction: false,
   data: {
     membershipId: ID,
     ministryId: ID,
@@ -152,6 +156,7 @@ const trialEnding: GetNotifications200ItemsItem = {
   id: 'trial-ending',
   kind: 'trial_ending',
   category: 'billing',
+  needsAction: false,
   data: {
     module: 'scheduling',
     lastDay: '2026-12-09',
@@ -178,6 +183,7 @@ const moneyEvent = (
     id,
     kind,
     category: 'billing',
+    needsAction: true,
     data: {
       billId: 'b1791000-0000-4000-8000-000000000001',
       amountCentavos: 9900,
@@ -193,6 +199,7 @@ const turnedOff = (
   id: `turned-off-${audience}`,
   kind: 'module_turned_off',
   category: 'billing',
+  needsAction: false,
   data: {
     module: 'scheduling',
     appliedAt: '2026-12-01T03:00:00.000Z',
@@ -207,6 +214,7 @@ const rangeApproaching: GetNotifications200ItemsItem = {
   id: 'range-approaching',
   kind: 'member_range_approaching',
   category: 'billing',
+  needsAction: false,
   data: {
     memberCount: 135,
     nextRange: { from: 151, upTo: 500 },
@@ -219,6 +227,7 @@ const rangeCrossed: GetNotifications200ItemsItem = {
   id: 'range-crossed',
   kind: 'member_range_crossed',
   category: 'billing',
+  needsAction: false,
   data: {
     memberCount: 151,
     memberRange: { from: 151, upTo: 500 },
@@ -232,6 +241,7 @@ const priceChange: GetNotifications200ItemsItem = {
   id: 'price-change',
   kind: 'price_change',
   category: 'billing',
+  needsAction: false,
   data: {
     module: 'scheduling',
     memberRange: { from: 0, upTo: 150 },
@@ -246,6 +256,7 @@ const termsAnnounced: GetNotifications200ItemsItem = {
   id: 'terms-announced',
   kind: 'terms_version',
   category: 'billing',
+  needsAction: false,
   data: {
     version: '2',
     effectiveFrom: '2027-01-20T03:00:00.000Z',
@@ -260,6 +271,7 @@ const dataDeletionSoon: GetNotifications200ItemsItem = {
   id: 'data-deletion-soon',
   kind: 'module_data_deletion_soon',
   category: 'billing',
+  needsAction: false,
   data: {
     module: 'scheduling',
     offSince: '2027-03-01T03:00:00.000Z',
@@ -274,6 +286,7 @@ const dataDeletionWeek: GetNotifications200ItemsItem = {
   id: 'data-deletion-week',
   kind: 'module_data_deletion_week',
   category: 'billing',
+  needsAction: false,
   data: {
     module: 'scheduling',
     offSince: '2027-03-01T03:00:00.000Z',
@@ -288,6 +301,7 @@ const pixAutomaticUnavailable: GetNotifications200ItemsItem = {
   id: 'pix-automatic-unavailable',
   kind: 'pix_automatic_unavailable',
   category: 'billing',
+  needsAction: false,
   data: { dueOn: '2027-05-10' },
   createdAt: '2027-05-06T12:00:00.000Z',
 };
@@ -296,6 +310,7 @@ const paymentMethodStopped: GetNotifications200ItemsItem = {
   id: 'payment-method-stopped',
   kind: 'payment_method_stopped',
   category: 'billing',
+  needsAction: false,
   data: { method: 'pix-automatic', reason: 'expired' },
   createdAt: '2027-05-05T12:00:00.000Z',
 };
@@ -304,6 +319,7 @@ const paymentMethodOnFile: GetNotifications200ItemsItem = {
   id: 'payment-method-on-file',
   kind: 'payment_method_on_file',
   category: 'billing',
+  needsAction: false,
   data: { method: 'pix-automatic' },
   createdAt: '2027-05-04T12:00:00.000Z',
 };
@@ -428,6 +444,51 @@ describe('Notifications page', () => {
         `/app/invitations/ministry/${INVITATION_ID}`,
       ),
     );
+  });
+
+  describe.each([
+    ['the trial-ending notice', trialEnding, 'O teste grátis'],
+    ['the data-deletion notice', dataDeletionSoon, 'serão apagados'],
+    ['the last data-deletion notice', dataDeletionWeek, 'serão apagados'],
+  ] as const)('%s', (_name, notice, words) => {
+    // The Owner holds the Admin's permissions and the bills; Finance only the bills.
+    it.each([
+      ['the Owner', { isChurchAdmin: true, seesBills: true }],
+      ['an Admin', { isChurchAdmin: true }],
+    ] as const)('opens Módulos for %s', async (_who, persona) => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture(persona),
+      );
+      getNotifications.mockResolvedValue(page([notice]));
+      const { router } = renderPage();
+
+      await userEvent.click(
+        await within(await table()).findByRole('button', {
+          name: /^Ver (?!detalhes)/,
+        }),
+      );
+
+      expect(markNotificationRead).toHaveBeenCalledWith(notice.id);
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/app/modules'),
+      );
+    });
+
+    it('opens nothing for Finance, who has no Módulos page', async () => {
+      callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
+        callerCapabilitiesFixture({ seesBills: true }),
+      );
+      getNotifications.mockResolvedValue(page([notice]));
+      const { router } = renderPage();
+
+      const list = within(await table());
+      await userEvent.click(await list.findByText(new RegExp(words)));
+
+      expect(
+        list.queryByRole('button', { name: /^Ver (?!detalhes)/ }),
+      ).toBeNull();
+      expect(router.state.location.pathname).toBe('/app/notifications');
+    });
   });
 
   it('goes to the target when a phone card itself is tapped', async () => {
@@ -1079,6 +1140,7 @@ describe('Notifications page', () => {
           id: `lock-${audience}`,
           kind: 'billing_lock_applied',
           category: 'billing',
+          needsAction: false,
           data: {
             audience,
             lockedAt: '2027-01-25T03:00:00.000Z',
@@ -1102,6 +1164,7 @@ describe('Notifications page', () => {
             id: 'unlocked',
             kind: 'billing_unlocked',
             category: 'billing',
+            needsAction: false,
             data: { unlockedAt: '2027-01-26T13:00:00.000Z' },
             createdAt: '2027-01-26T13:00:00.000Z',
           } as GetNotifications200ItemsItem,
@@ -1154,6 +1217,7 @@ describe('Notifications page', () => {
           id,
           kind: 'courtesy_ending',
           category: 'billing',
+          needsAction: false,
           data: { until, firstBillOn: '2027-07-01', ...data },
           createdAt: '2027-05-31T11:00:00.000Z',
         }) as GetNotifications200ItemsItem;

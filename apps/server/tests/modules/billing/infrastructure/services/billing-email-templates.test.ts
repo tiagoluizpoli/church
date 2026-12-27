@@ -286,3 +286,44 @@ describe('the days an email names', () => {
     }
   });
 });
+
+describe('the Pix Automático emails', () => {
+  const actionUrl = 'https://app.test/app/billing';
+  const member = {
+    to: 'olga@semente.test',
+    churchName: 'Igreja Semente',
+    recipientFirstName: 'Olga',
+    churchLogoUrl: null,
+    churchAccent: null,
+    method: 'pix-automatic' as const,
+    actionUrl,
+  };
+
+  it.each([
+    { locale: 'pt-BR' as const, label: 'Abrir Faturamento' },
+    { locale: 'en' as const, label: 'Open Billing' },
+  ])('open Faturamento by a button in $locale', ({ locale, label }) => {
+    const stopped = billingEmailTemplates[
+      'billing.payment-method-stopped'
+    ].content({
+      payload: {
+        ...member,
+        kind: 'billing.payment-method-stopped',
+        reason: 'revoked',
+      },
+      locale,
+      appName: 'Church',
+    });
+    const onFile = billingEmailTemplates[
+      'billing.payment-method-on-file'
+    ].content({
+      payload: { ...member, kind: 'billing.payment-method-on-file' },
+      locale,
+      appName: 'Church',
+    });
+    expect([stopped.action, onFile.action]).toEqual([
+      { label, url: actionUrl },
+      { label, url: actionUrl },
+    ]);
+  });
+});

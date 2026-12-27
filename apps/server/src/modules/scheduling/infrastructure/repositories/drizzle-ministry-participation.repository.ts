@@ -76,6 +76,7 @@ import type {
   ScheduleCountRow,
   ScheduleLastToldBySchedulesRow,
   ScheduleLastToldRow,
+  SchedulePair,
   ScheduleRowsPage,
   ScheduleServingStateRow,
   ScheduleStageCountRow,
@@ -1274,6 +1275,40 @@ export class DrizzleMinistryParticipationRepository
         asc(event.cycleId),
         asc(ministryParticipation.state),
       );
+  }
+
+  async listUntouchedSchedules({
+    churchId,
+    ministryIds,
+    cycleIds,
+    tx,
+  }: ListSchedulesFactsInput): Promise<SchedulePair[]> {
+    // list-order: one row per (Ministry, Cycle): grouped and ordered by both
+    const rows = await getClient({ db: this.db, tx })
+      .select({
+        ministryId: ministryParticipation.ministryId,
+        cycleId: event.cycleId,
+      })
+      .from(ministryParticipation)
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(
+        and(
+          withChurchIsolation({ table: ministryParticipation, churchId }),
+          withChurchIsolation({ table: event, churchId }),
+          inArray(ministryParticipation.ministryId, ministryIds),
+          inArray(event.cycleId, cycleIds),
+          ne(event.status, 'cancelled'),
+        ),
+      )
+      .groupBy(ministryParticipation.ministryId, event.cycleId)
+      .having(
+        sql`bool_and(${ministryParticipation.touchedAt} is null and ${ministryParticipation.state} = 'preparing')`,
+      )
+      .orderBy(asc(ministryParticipation.ministryId), asc(event.cycleId));
+    return rows.map(({ ministryId, cycleId }) => ({
+      ministryId: ministryId as MinistryId,
+      cycleId: cycleId as CycleId,
+    }));
   }
 
   async listPublishedScheduleCycles({

@@ -41,8 +41,15 @@ export function memberNotificationSchemas({
     typeof memberNotificationResponseSchema
   >;
 
+  /** Whether what the notice asks of its reader is still open, as the list is read. */
+  const needsAction = z.boolean();
   const memberNotificationListResponseSchema = z.object({
-    items: z.array(memberNotificationResponseSchema),
+    items: z.array(
+      z.discriminatedUnion('kind', [
+        first.extend({ needsAction }),
+        ...rest.map((schema) => schema.extend({ needsAction })),
+      ]),
+    ),
     nextCursor: z.string().optional(),
     unreadCount: z.number().int().nonnegative(),
   });
@@ -80,7 +87,10 @@ export function memberNotificationSchemas({
       toResponse,
       listToResponse(page: MemberNotificationPage) {
         return {
-          items: page.items.map(toResponse),
+          items: page.items.map((n) => ({
+            ...toResponse(n),
+            needsAction: page.needingAction.has(n.id),
+          })),
           nextCursor: page.nextCursor,
           unreadCount: page.unreadCount,
         };

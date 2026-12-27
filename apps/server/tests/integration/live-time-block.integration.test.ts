@@ -23,6 +23,7 @@ import { SchedulingNotificationFacts } from '@/modules/scheduling/application/sc
 import { AvailabilityCheckId } from '@/modules/scheduling/domain/branded-ids/availability-check-id';
 import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
 import { buildMinistry, buildSector } from '@/seeds/builders/ministry';
 import {
   buildAssignment,
@@ -925,6 +926,10 @@ describe('notification facts and Cycle counts', () => {
       cycleRepository: cycleRepo,
       eventRepository: planningEventRepo,
       availabilityCheckRepository: availabilityCheckRepo,
+      participationRepository: new DrizzleMinistryParticipationRepository({
+        db,
+      }),
+      swapRequestRepository: new DrizzleSwapRequestRepository({ db }),
       webBaseUrl: 'http://web.test',
     });
 

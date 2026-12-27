@@ -517,6 +517,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         recipientFirstName: address.firstName,
         method: data.method,
         reason: data.reason,
+        actionUrl: this.billingUrl,
       }),
       inbox: ({ data }) => ({
         kind: 'payment_method_stopped',
@@ -547,6 +548,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         churchAccent: data.churchAccent,
         recipientFirstName: address.firstName,
         method: data.method,
+        actionUrl: this.billingUrl,
       }),
       inbox: ({ data }) => ({
         kind: 'payment_method_on_file',

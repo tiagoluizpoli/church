@@ -65,6 +65,7 @@ import type {
   NotificationDetailLabel,
   NotificationWords,
 } from '@/shared/components/notification-catalog.types';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatTimeOf } from '@/shared/utils/church-time';
 
@@ -222,11 +223,13 @@ function RowButtons({
 }: NotificationRowButtonsProps) {
   const actions = useRef<HTMLSpanElement>(null);
   const catalog = useNotificationCatalog();
+  const { access } = useCallerCapabilities({ onlyWatches: true });
   const words = renderNotification({ item: item.source, catalog });
   const { title } = words;
   const { target } = resolveNotificationDestination({
     item: item.source,
     catalog,
+    access,
   });
   return (
     <span ref={actions} className="flex items-center justify-end gap-1">
@@ -386,6 +389,7 @@ export function NotificationsPage() {
   );
   const navigate = useNavigate();
   const catalog = useNotificationCatalog();
+  const { access } = useCallerCapabilities({ onlyWatches: true });
   const { churchTimezone: timeZone } = useTimezone();
   const inbox = useNotificationInbox({ filters });
   // Under "Só não lidas", a row read here stays until the filters change: dimmed.
@@ -400,6 +404,7 @@ export function NotificationsPage() {
     openNotification({
       item: item.source,
       catalog,
+      access,
       markRead: inbox.markRead,
       navigate: (target) => navigate(target),
       onInbox: true,

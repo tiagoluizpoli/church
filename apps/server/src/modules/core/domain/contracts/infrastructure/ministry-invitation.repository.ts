@@ -26,6 +26,11 @@ export interface AcquireChurchOfferLockInput {
   tx: TransactionContext;
 }
 
+export interface ListOpenInvitationIdsInput {
+  churchId: ChurchId;
+  ministryInvitationIds: string[];
+}
+
 export interface FindPendingForAddressInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -349,6 +354,8 @@ export interface FindLatestOutboxStatusForMinistryInvitationInput {
 }
 
 export interface MinistryInvitationRepository {
+  /** Which of these invitations can still be accepted: pending and not expired. */
+  listOpenIds(input: ListOpenInvitationIdsInput): Promise<string[]>;
   /**
    * Reads the most recent outbox row's status for a Ministry Invitation.
    * There is no FK column — `payload` is jsonb — so this matches

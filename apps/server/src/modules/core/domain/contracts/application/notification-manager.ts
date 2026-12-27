@@ -8,7 +8,10 @@ import type {
   NotificationOwner,
 } from '../../entities/notification';
 import type { InboxKinds, NotificationPayload } from '../../notification-kinds';
-import type { IInboxPageRewording } from './notification-kind-registry';
+import type {
+  IInboxPageActions,
+  IInboxPageRewording,
+} from './notification-kind-registry';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 
@@ -40,6 +43,8 @@ export interface NotificationMinistryOption {
 
 export interface MemberNotificationPage {
   items: Notification[];
+  /** The items whose request is still open as the list is read. */
+  needingAction: ReadonlySet<Notification['id']>;
   /** Opaque cursor for the next page; absent on the last one. */
   nextCursor?: string;
   /** Unread rows in the whole inbox, not only the loaded pages. */
@@ -66,8 +71,9 @@ export interface INotificationManager {
 export interface DbNotificationManagerDependencies {
   /** The package's inbox, addressed by recipient and scope. */
   inbox: IInboxNotificationManager<NotificationPayload>;
-  /** Each Module's rewording of its stored notices, applied to every loaded page. */
-  notificationKinds: IInboxPageRewording<NotificationOwner>;
+  /** Each Module's say on its stored notices: how they read now, and which still ask for something. */
+  notificationKinds: IInboxPageRewording<NotificationOwner> &
+    IInboxPageActions<NotificationOwner>;
   /** Every Module's inbox kinds, to filter by the category they are filed under. */
   inboxKinds: InboxKinds;
   /** Reads the Church Timezone the `from`/`to` days are in. */

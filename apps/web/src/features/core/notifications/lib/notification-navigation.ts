@@ -4,6 +4,7 @@ import { notificationKindOf } from '@/features/core/notifications/lib/notificati
 import type { NotificationOfInput } from '@/features/core/notifications/lib/notification-kind.types';
 import type {
   NotificationDestination,
+  NotificationDestinationInput,
   OpenNotificationInput,
 } from '@/features/core/notifications/lib/notification-navigation.types';
 import type { NotificationLink } from '@/shared/components/notification-catalog.types';
@@ -17,10 +18,11 @@ import type { NotificationLink } from '@/shared/components/notification-catalog.
 export function resolveNotificationDestination({
   item,
   catalog,
-}: NotificationOfInput): NotificationDestination {
+  access,
+}: NotificationDestinationInput): NotificationDestination {
   const kind = notificationKindOf({ item, catalog });
   return kind
-    ? { target: kind.destination(item), isFallback: false }
+    ? { target: kind.destination(item, access), isFallback: false }
     : { target: { to: '/app/notifications' }, isFallback: true };
 }
 
@@ -39,6 +41,7 @@ export function resolveNotificationLinks({
 export function openNotification({
   item,
   catalog,
+  access,
   markRead,
   navigate,
   onInbox = false,
@@ -47,6 +50,7 @@ export function openNotification({
   const { target, isFallback } = resolveNotificationDestination({
     item,
     catalog,
+    access,
   });
   // One that opens nothing is read in full on the Notifications page.
   if (target) navigate(target);

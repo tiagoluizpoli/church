@@ -26,6 +26,7 @@ import type {
   NotificationNavigationTarget,
   NotificationWords,
 } from '@/shared/components/notification-catalog.types';
+import type { CallerAccess } from '@/shared/hooks/caller-access.types';
 
 /**
  * Faturamento: billing notices, which can't be muted. The Tipo filter offers it
@@ -43,8 +44,11 @@ export const billingNotificationCategory: NotificationCategoryDisplay = {
 /** The money notices open Faturamento, as their emails' button does. */
 const BILLING: NotificationNavigationTarget = { to: '/app/billing' };
 
-/** Only for a notice its reader can act on there: the Owner's. */
 const MODULES: NotificationNavigationTarget = { to: '/app/modules' };
+
+/** Módulos for a reader who may open it, asked as its page does; Finance gets these notices and may not. */
+const modulesIfAllowed = (access: CallerAccess) =>
+  access.heldAnywhere({ permission: 'core:modules.view' }) ? MODULES : null;
 
 /** A paid Module's name as Módulos shows it; its prefix for one this build doesn't know. */
 function moduleName(module: string): string {
@@ -143,8 +147,8 @@ function whatGoes({ module }: WhatGoesInput): string[] {
 }
 
 /**
- * Billing's notice kinds. Those that name Módulos and reach Finance open
- * nothing: Finance can't open it, and the words say who can act.
+ * Billing's notice kinds. Those that name Módulos and reach Finance open it
+ * only for who may: to the others the words say who can act.
  */
 export const billingNotificationKinds: NotificationKinds<BillingNotificationKind> =
   {
@@ -165,7 +169,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
               }),
         details: [],
       }),
-      destination: () => null,
+      destination: (_item, access) => modulesIfAllowed(access),
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     module_turned_off: {
@@ -299,7 +303,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           data,
           title: m.notification_module_data_deletion_soon_title,
         }),
-      destination: () => null,
+      destination: (_item, access) => modulesIfAllowed(access),
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     module_data_deletion_week: {
@@ -308,7 +312,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           data,
           title: m.notification_module_data_deletion_week_title,
         }),
-      destination: () => null,
+      destination: (_item, access) => modulesIfAllowed(access),
     },
     // Money events (spec #1551 section 9): the payment link is in the email.
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case

@@ -756,6 +756,7 @@ describe('Undo a kept swap request', () => {
         await assignmentLifecycle.move({
           ...common,
           shiftRequirementId: other.id as never,
+          wrapUp: null,
         });
       } else if (change === 'removed') {
         await assignmentLifecycle.remove(common);

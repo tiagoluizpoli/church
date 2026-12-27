@@ -486,6 +486,7 @@ describe('DrizzleAssignmentRepository (extra coverage)', () => {
         volunteerId: person.id,
         roleId: role.id,
         shiftRequirementId: requirement.id,
+        status: 'pending',
       });
       await schedulingTestDb
         .update(assignment)

@@ -45,6 +45,8 @@ export interface SwapRequestProps {
 export interface BalloonContentProps extends SwapRequestProps {
   /** The board the covering strip stays within, clear of the rail. */
   board?: Element | null;
+  /** The person's split chip: what the covering strip stays above. */
+  chip?: Element | null;
 }
 
 export type SwapRequestTagProps = ComponentProps<'button'> & SwapRequestProps;

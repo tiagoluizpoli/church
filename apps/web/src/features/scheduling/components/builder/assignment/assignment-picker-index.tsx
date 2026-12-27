@@ -8,3 +8,6 @@ import type { ShiftAssignmentIndex } from '../../../utils/builder/cycle-builder-
  */
 export const BoardPickerIndexContext =
   createContext<ShiftAssignmentIndex | null>(null);
+
+/** The cell's Shift, Event and date: the phone's picker covers the board, so it says which spot it fills. */
+export const PickerSlotContext = createContext<string | undefined>(undefined);

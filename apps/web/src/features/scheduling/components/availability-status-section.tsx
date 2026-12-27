@@ -42,6 +42,7 @@ import { cn } from '@/lib/utils';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
+import { pluralMessage } from '@/shared/utils/plural';
 import { adminApi } from '@/utils/api-instances';
 
 /** In "Todos" each group shows this many chips, so a large group stays a chunk, not a wall. */
@@ -277,11 +278,13 @@ function AvailabilityStatusSectionView({
                 )}
                 {!editingDeadline ? (
                   <span className="text-muted-foreground text-sm">
-                    {m.answers_deadline()}:{' '}
                     {data.answerBy ? (
-                      <time dateTime={data.answerBy}>
-                        {formatCalendarDateOnly({ value: data.answerBy })}
-                      </time>
+                      <>
+                        {m.answers_deadline()}:{' '}
+                        <time dateTime={data.answerBy}>
+                          {formatCalendarDateOnly({ value: data.answerBy })}
+                        </time>
+                      </>
                     ) : (
                       m.answers_no_deadline()
                     )}
@@ -468,8 +471,16 @@ function AvailabilityStatusSectionView({
                                 {person.volunteerName}
                                 {details ? (
                                   <span className="text-amber-800 dark:text-amber-200">
-                                    {m.answers_partial_short({
+                                    {pluralMessage({
                                       count: person.unavailableShiftCount,
+                                      one: () =>
+                                        m.answers_partial_short_one({
+                                          count: person.unavailableShiftCount,
+                                        }),
+                                      other: () =>
+                                        m.answers_partial_short({
+                                          count: person.unavailableShiftCount,
+                                        }),
                                     })}
                                   </span>
                                 ) : null}

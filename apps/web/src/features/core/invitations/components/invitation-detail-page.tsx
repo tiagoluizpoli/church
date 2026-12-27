@@ -99,13 +99,19 @@ function closureFact({ invitation, timeZone }: InvitationFactInput): string {
 
 function factsOf({ invitation, timeZone }: InvitationFactInput): Fact[] {
   const when = (value: string) => formatInstantOf({ value, timeZone });
-  const facts: Fact[] = [
-    {
-      key: 'access',
-      label: m.invitations_column_grants(),
-      value: <Grants item={invitation} />,
-    },
-  ];
+  const facts: Fact[] = [];
+  if (invitation.status !== 'pending') {
+    facts.push({
+      key: 'closure',
+      label: m.invitations_fact_closure(),
+      value: closureFact({ invitation, timeZone }),
+    });
+  }
+  facts.push({
+    key: 'access',
+    label: m.invitations_column_grants(),
+    value: <Grants item={invitation} />,
+  });
   if (invitation.roles.length > 0) {
     facts.push({
       key: 'roles',
@@ -150,13 +156,6 @@ function factsOf({ invitation, timeZone }: InvitationFactInput): Fact[] {
         : m.invitation_never_resent(),
     },
   );
-  if (invitation.status !== 'pending') {
-    facts.push({
-      key: 'closure',
-      label: m.invitations_fact_closure(),
-      value: closureFact({ invitation, timeZone }),
-    });
-  }
   return facts;
 }
 

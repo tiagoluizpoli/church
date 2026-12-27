@@ -121,6 +121,9 @@ beforeEach(() => {
         }),
       );
     }),
+    http.get(`${API}/people/ownership-transfer`, () =>
+      HttpResponse.json({ pending: null }),
+    ),
     http.get(`${API}/notifications`, () =>
       HttpResponse.json({ items: [], unreadCount: 0, nextCursor: null }),
     ),

@@ -68,6 +68,7 @@ const PLAIN_PREVIEW = {
   churchName: 'St. Peter',
   churchAccessLevel: 'admin' as const,
   expiresAt: '2099-01-01T00:00:00.000Z',
+  inviterName: null as string | null,
   ministries: [],
 };
 
@@ -189,6 +190,21 @@ describe('the public Church Invitation join route', () => {
       ),
     ).toBeVisible();
     expect(screen.queryByLabelText(m.join_loading())).toBeNull();
+  });
+
+  it('says who invited, by name', async () => {
+    previewChurchInvitation.mockResolvedValue({
+      ...PLAIN_PREVIEW,
+      inviterName: 'Helena Duarte',
+    });
+    renderRoute({ initialPath: INITIAL_PATH, churchTimezone: 'UTC' });
+
+    expect(
+      await screen.findByText(
+        'Helena Duarte convidou você como Administrador.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Você foi convidado/)).toBeNull();
   });
 
   it('shows a plain first-admin invitation in step 1 with Send code and Decline but no Ministry', async () => {

@@ -101,6 +101,7 @@ describe('RedemptionController', () => {
       churchName: 'St. Peter',
       churchAccessLevel: 'admin',
       expiresAt: new Date('2026-08-03T12:00:00.000Z'),
+      inviterName: 'Maria Souza',
       ministries: [],
     });
 
@@ -115,6 +116,7 @@ describe('RedemptionController', () => {
       churchName: 'St. Peter',
       churchAccessLevel: 'admin',
       expiresAt: '2026-08-03T12:00:00.000Z',
+      inviterName: 'Maria Souza',
       ministries: [],
     });
   });

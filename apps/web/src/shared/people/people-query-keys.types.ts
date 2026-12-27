@@ -13,3 +13,7 @@ export interface ListKeyInput extends ChurchKeyInput {
 export interface DetailKeyInput extends ChurchKeyInput {
   memberId: string;
 }
+
+export interface OwnTransferKeyInput extends ChurchKeyInput {
+  userId: string;
+}

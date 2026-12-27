@@ -60,6 +60,8 @@ export const redemptionPreviewResponseSchema = z.object({
   email: z.string().email(),
   churchName: z.string(),
   churchAccessLevel: z.enum(CHURCH_ACCESS_LEVEL_OPTIONS),
+  /** Null when there is no Church Member to name. */
+  inviterName: z.string().nullable(),
   expiresAt: instantSchema,
   /** The newest pending half, kept for older clients; `ministries` is the full list. */
   ministry: redemptionPreviewMinistrySchema.optional(),
@@ -348,6 +350,7 @@ export const redemptionMapper = {
       email: preview.email,
       churchName: preview.churchName,
       churchAccessLevel: preview.churchAccessLevel,
+      inviterName: preview.inviterName,
       expiresAt: fromDate({ date: preview.expiresAt }),
       ...(ministries[0] ? { ministry: ministries[0] } : {}),
       ministries,

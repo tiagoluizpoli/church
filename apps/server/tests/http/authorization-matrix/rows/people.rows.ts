@@ -237,6 +237,27 @@ export const peopleRows = defineRowGroup<PeopleTargets>({
       },
     },
     {
+      method: 'GET',
+      route: '/api/v1/people/ownership-transfer',
+      operationId: 'getOwnOwnershipTransfer',
+      target: "the caller's own part in a waiting transfer",
+      request: () => ({}),
+      // Everybody may ask; only the Owner and the receiver are told of one.
+      expected: {
+        signedOut: denied(401, 'UNAUTHORIZED'),
+        noChurch: denied(403, 'FORBIDDEN'),
+        churchOwner: allowed(200),
+        churchAdmin: allowed(200),
+        ministryAdmin: allowed(200),
+        leader: allowed(200),
+        member: allowed(200),
+        financeOnly: allowed(200),
+        volunteer: allowed(200),
+        secondChurchAdmin: allowed(200),
+        staleMembership: denied(403, 'FORBIDDEN'),
+      },
+    },
+    {
       method: 'POST',
       route: '/api/v1/people/{memberId}/ownership-transfer',
       operationId: 'startOwnershipTransfer',

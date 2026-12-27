@@ -130,6 +130,8 @@ let standingFails: boolean;
 let profile: GetBillingProfile200;
 /** A closed Pagar agora dialog finds the Bill paid. */
 let paidOnRead: boolean;
+/** What an open Pagar agora is told of its Bill. */
+let billStatus: 'unpaid' | 'paid';
 /** Every read of a payment fails from now on. */
 let paymentFails: boolean;
 
@@ -153,6 +155,7 @@ beforeEach(() => {
   standingFails = false;
   profile = PROFILE;
   paidOnRead = false;
+  billStatus = 'unpaid';
   paymentFails = false;
   mswServer.use(
     http.get(`${API}/active-church/status`, () =>
@@ -215,6 +218,9 @@ beforeEach(() => {
         : HttpResponse.json(standing());
     }),
     http.get(`${API}/billing/profile`, () => HttpResponse.json(profile)),
+    http.get(`${API}/billing/bills/:billId/status`, () =>
+      HttpResponse.json({ status: billStatus }),
+    ),
     http.get(`${API}/billing/bills/:billId/payment`, ({ params }) => {
       paidBills.push(String(params.billId));
       if (paidMeanwhile.has(String(params.billId))) {
@@ -625,6 +631,30 @@ describe('the Pagar agora window', () => {
     // Its button is gone: focus goes to the page's heading.
     const heading = screen.getByRole('heading', { level: 1, hidden: true });
     await waitFor(() => expect(heading).toHaveFocus());
+  });
+
+  it('says Pagamento confirmado within seconds, and the banner goes at once (#2040)', async () => {
+    bills = [october()];
+    openCorePage();
+    await userEvent.click(
+      within(await banner()).getByRole('button', { name: m.billing_pay_now() }),
+    );
+    await screen.findByText('PIX');
+    billStatus = 'paid';
+    paidMeanwhile.add('october');
+    bills = [];
+    await act(() => vi.advanceTimersByTimeAsync(6000));
+
+    const dialog = await screen.findByTestId('pay-now-dialog');
+    await waitFor(() =>
+      expect(dialog).toHaveTextContent(
+        'Pagamento confirmadoA fatura de Outubro 2026 está paga.',
+      ),
+    );
+    await waitFor(() => expect(screen.queryByTestId('lock-banner')).toBeNull());
+    expect(dialog).toHaveTextContent('Pagamento confirmado');
+    expect(screen.queryByTestId('pay-now-not-payable')).toBeNull();
+    expect(screen.queryByText('PIX')).toBeNull();
   });
 
   it('drops the codes when the Bill is no longer overdue and its payment cannot be read (#1918)', async () => {

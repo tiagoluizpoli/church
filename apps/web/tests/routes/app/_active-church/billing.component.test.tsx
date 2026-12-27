@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { onlineManager } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { focusManager, onlineManager } from '@tanstack/react-query';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -9,11 +9,13 @@ import type {
   GetBilling200,
   GetBillingProfile200,
   GetBillPayment200,
+  GetBillStatus200,
   ListBills200,
   PreviewNextBill200,
   RevokeAccessRoleBody,
   SaveBillingProfileBody,
 } from '@/infrastructure/api/churchAPI.schemas';
+import { CepLookupFailed } from '@/shared/church-settings/cep-client';
 import {
   DEFAULT_CHURCH_ID,
   resolvedActiveChurchStatus,
@@ -44,6 +46,14 @@ vi.mock('@/components/theme-provider', () => ({
 }));
 vi.mock('@/components/ui/sonner', async () => ({
   Toaster: (await import('sonner')).Toaster,
+}));
+
+const lookupCep = vi.fn();
+vi.mock('@/shared/church-settings/cep-client', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/shared/church-settings/cep-client')
+  >()),
+  lookupCep: (...args: unknown[]) => lookupCep(...args),
 }));
 
 const API = 'http://localhost:3000/api/v1';
@@ -99,6 +109,7 @@ const bill = (overrides: Partial<Bill> = {}): Bill => ({
   dueOn: '2026-11-10',
   totalCentavos: 9900,
   standing: 'open',
+  paidOn: null,
   forgivenReason: null,
   canPay: true,
   serviceInvoice: null,
@@ -153,6 +164,9 @@ let billingReads: number;
 let pastReads: number;
 /** The payment read's answer; set to a refusal to answer the next read with it. */
 let paymentRefusal: { status: number; error: string } | null;
+/** What an open Pagar agora is told of its Bill; null fails the read. */
+let billStatus: GetBillStatus200['status'] | null;
+let statusReads: string[];
 
 beforeEach(() => {
   // November 5th in São Paulo: the fixture Bill (due on the 10th) isn't past due yet.
@@ -161,6 +175,9 @@ beforeEach(() => {
   billingReads = 0;
   pastReads = 0;
   paymentRefusal = null;
+  billStatus = 'unpaid';
+  statusReads = [];
+  lookupCep.mockReset();
   billing = {
     isBillingOff: false,
     currentBill: bill(),
@@ -233,6 +250,12 @@ beforeEach(() => {
         );
       }
       return HttpResponse.json(payment);
+    }),
+    http.get(`${API}/billing/bills/:billId/status`, ({ params }) => {
+      statusReads.push(String(params.billId));
+      return billStatus
+        ? HttpResponse.json({ status: billStatus })
+        : HttpResponse.json({ error: 'NOT_FOUND' }, { status: 404 });
     }),
     http.get(PROFILE, () => {
       profileReads += 1;
@@ -1180,19 +1203,255 @@ describe('the Pagar agora dialog', () => {
   });
 });
 
+describe('Pagar agora notices the payment by itself (#2040)', () => {
+  const POLL_MS = 5_000;
+  const openDialog = async () => {
+    await userEvent.click(
+      within(await screen.findByTestId('current-bill')).getByRole('button', {
+        name: 'Pagar agora',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await within(dialog).findByTestId('pix-code');
+    await waitFor(() => expect(statusReads).toHaveLength(1));
+    return dialog;
+  };
+  /** Our server learns of the payment: what every later read answers. */
+  const pay = () => {
+    billStatus = 'paid';
+    billing = {
+      ...billing,
+      currentBill: bill({
+        standing: 'paid',
+        paidOn: '2026-11-05',
+        canPay: false,
+      }),
+    };
+  };
+  const askAgain = () =>
+    act(() => queryClient.refetchQueries({ queryKey: ['bill-status'] }));
+
+  afterEach(() => focusManager.setFocused(undefined));
+
+  it('says Pagamento confirmado in place of the codes, and the page behind follows', async () => {
+    open();
+    const dialog = await openDialog();
+    // There before the payment, so a screen reader reads out what comes in.
+    const region = within(dialog).getByTestId('payment-confirmed');
+    expect(region).toHaveAttribute('role', 'status');
+    expect(region).toBeEmptyDOMElement();
+    const before = { billingReads, pastReads };
+
+    pay();
+    await askAgain();
+
+    await waitFor(() =>
+      expect(region).toHaveTextContent(
+        'Pagamento confirmadoA fatura de Novembro 2026 está paga.',
+      ),
+    );
+    expect(within(dialog).queryByTestId('pix-code')).toBeNull();
+    expect(within(dialog).queryByTestId('boleto-line')).toBeNull();
+    expect(statusReads).toEqual([bill().id, bill().id]);
+    const current = screen.getByTestId('current-bill');
+    await waitFor(() => expect(current).toHaveTextContent('Paga em 05/11'));
+    expect(billingReads).toBe(before.billingReads + 1);
+    expect(pastReads).toBe(before.pastReads + 1);
+    // Nothing left to pay, but the window stays until the person closes it.
+    expect(dialog).toBeVisible();
+
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      within(current).queryByRole('button', { name: 'Pagar agora' }),
+    ).toBeNull();
+  });
+
+  it('keeps the focus in the window when the button that had it goes with the codes', async () => {
+    open();
+    const dialog = await openDialog();
+    within(dialog)
+      .getByRole('button', { name: 'Copiar Pix copia e cola' })
+      .focus();
+
+    pay();
+    await askAgain();
+
+    await within(dialog).findByText('Pagamento confirmado');
+    await waitFor(() =>
+      expect(dialog).toContainElement(document.activeElement as HTMLElement),
+    );
+  });
+
+  it('asks every 5 seconds, not in a hidden tab, and no more once closed', async () => {
+    open();
+    await screen.findByTestId('current-bill');
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const dialog = await openDialog();
+
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
+    await waitFor(() => expect(statusReads).toHaveLength(2));
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
+    await waitFor(() => expect(statusReads).toHaveLength(3));
+
+    focusManager.setFocused(false);
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
+    expect(statusReads).toHaveLength(3);
+
+    // Back from the bank's app: asked at once.
+    act(() => focusManager.setFocused(true));
+    await waitFor(() => expect(statusReads).toHaveLength(4));
+
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: /fechar|close/i }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
+    expect(statusReads).toHaveLength(4);
+  });
+
+  it('stops asking once the Bill is paid, and after ten minutes unpaid', async () => {
+    const TEN_MINUTES_OF_READS = 120;
+    open();
+    await screen.findByTestId('current-bill');
+    vi.useFakeTimers({ toFake: ['Date', 'setInterval', 'clearInterval'] });
+    const dialog = await openDialog();
+    for (let reads = 2; reads <= TEN_MINUTES_OF_READS; reads += 1) {
+      await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
+      await waitFor(() => expect(statusReads).toHaveLength(reads));
+    }
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
+    expect(statusReads).toHaveLength(TEN_MINUTES_OF_READS);
+    expect(within(dialog).getByTestId('pix-code')).toBeVisible();
+
+    pay();
+    await askAgain();
+    await within(dialog).findByText('Pagamento confirmado');
+    await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    expect(statusReads).toHaveLength(TEN_MINUTES_OF_READS + 1);
+  });
+
+  it('keeps the codes and says nothing when it can’t ask', async () => {
+    billStatus = null;
+    open();
+    await userEvent.click(
+      within(await screen.findByTestId('current-bill')).getByRole('button', {
+        name: 'Pagar agora',
+      }),
+    );
+    const dialog = await screen.findByRole('dialog');
+
+    expect(await within(dialog).findByTestId('pix-code')).toBeVisible();
+    await waitFor(() => expect(statusReads.length).toBeGreaterThan(0));
+    expect(
+      within(dialog).getByTestId('payment-confirmed'),
+    ).toBeEmptyDOMElement();
+  });
+
+  it('takes the codes away when the Bill was forgiven meanwhile', async () => {
+    open();
+    const dialog = await openDialog();
+
+    billStatus = 'forgiven';
+    paymentRefusal = { status: 409, error: 'BILL_NOT_PAYABLE' };
+    await askAgain();
+
+    expect(
+      await within(dialog).findByText(m.billing_pay_codes_gone()),
+    ).toBeVisible();
+    expect(within(dialog).queryByText('Pagamento confirmado')).toBeNull();
+  });
+
+  it('stays open from a past Bill’s row, which has nothing to pay any more', async () => {
+    const past = {
+      id: 'b0000000-0000-4000-8000-000000000010',
+      month: '2026-10-01',
+    };
+    pastPages = {
+      '': {
+        showsServiceInvoices: false,
+        bills: [bill({ ...past, standing: 'overdue' })],
+      },
+    };
+    open();
+    const grid = await screen.findByRole('grid', {
+      name: m.billing_past_title(),
+    });
+    await userEvent.click(
+      within(grid).getByRole('button', { name: 'Ações de Outubro 2026' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('menuitem', { name: 'Pagar agora' }),
+    );
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Pagar a fatura de Outubro 2026',
+    });
+    await within(dialog).findByTestId('pix-code');
+
+    billStatus = 'paid';
+    pastPages = {
+      '': {
+        showsServiceInvoices: false,
+        bills: [
+          bill({
+            ...past,
+            standing: 'paid',
+            paidOn: '2026-11-05',
+            canPay: false,
+          }),
+        ],
+      },
+    };
+    await askAgain();
+
+    await waitFor(() => expect(grid).toHaveTextContent('Paga em 05/11'));
+    expect(dialog).toHaveTextContent(
+      'Pagamento confirmadoA fatura de Outubro 2026 está paga.',
+    );
+  });
+});
+
 describe('alerts, payment method and the next Bill', () => {
   it('alerts that the count nears the next Member Range', async () => {
     billing = {
       ...billing,
-      alerts: [{ kind: 'approaching', nextRange: { from: 151, upTo: 500 } }],
+      alerts: [
+        {
+          kind: 'approaching',
+          nextRange: { from: 151, upTo: 500 },
+          modules: [
+            { module: 'scheduling', priceReais: 50, nextPriceReais: 99 },
+          ],
+        },
+      ],
     };
     open();
 
     expect(
       await screen.findByTestId('range-alert-approaching'),
     ).toHaveTextContent(
-      'A igreja está perto da próxima faixa de membrosCom mais alguns membros, a próxima fatura passa para a faixa de 151 a 500 membros.',
+      'A igreja está perto da próxima faixa de membrosCom mais alguns membros, a próxima fatura passa para a faixa de 151 a 500 membros.Escala de voluntários: de R$ 50 para R$ 99 por mês.',
     );
+  });
+
+  it('says nothing about money where the server gives no price', async () => {
+    billing = {
+      ...billing,
+      alerts: [
+        {
+          kind: 'approaching',
+          nextRange: { from: 151, upTo: 500 },
+          modules: [],
+        },
+      ],
+    };
+    open();
+
+    const alert = await screen.findByTestId('range-alert-approaching');
+    expect(alert).not.toHaveTextContent('R$');
+    expect(within(alert).queryByRole('list')).toBeNull();
   });
 
   it('alerts that the count moved into another Member Range', async () => {
@@ -1227,7 +1486,7 @@ describe('alerts, payment method and the next Bill', () => {
     const panel = await screen.findByTestId('payment-method');
     // Exactly #1790's panel: the title and one sentence, with no action.
     expect(panel).toHaveTextContent(
-      /^Forma de pagamentoVocê paga cada fatura por Pix ou boleto até o dia 10\.$/,
+      /^Forma de pagamentoVocê paga cada fatura por Pix ou boleto até o vencimento\.$/,
     );
     expect(within(panel).queryByRole('button')).toBeNull();
     expect(within(panel).queryByTestId('pix-automatic')).toBeNull();
@@ -1598,6 +1857,7 @@ describe('Faturas anteriores', () => {
             id: 'b0000000-0000-4000-8000-000000000009',
             month: '2026-09-01',
             standing: 'paid',
+            paidOn: '2026-09-08',
             canPay: false,
           }),
         ],
@@ -1612,6 +1872,13 @@ describe('Faturas anteriores', () => {
             standing: 'no-payer',
             canPay: false,
           }),
+          // Paid, with no day kept.
+          bill({
+            id: 'b0000000-0000-4000-8000-000000000007',
+            month: '2026-07-01',
+            standing: 'paid',
+            canPay: false,
+          }),
         ],
       },
     };
@@ -1624,11 +1891,14 @@ describe('Faturas anteriores', () => {
       'Outubro 2026Escala de voluntáriosR$ 99,00Atrasada',
     );
     expect(rows()[1]).toHaveTextContent(
-      'Setembro 2026Escala de voluntáriosR$ 99,00Paga',
+      /^Setembro 2026Escala de voluntáriosR\$ 99,00Paga em 08\/09$/,
     );
     expect(within(rows()[1] as HTMLElement).queryByRole('button')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
-    await waitFor(() => expect(rows()).toHaveLength(3));
+    await waitFor(() => expect(rows()).toHaveLength(4));
+    expect(rows()[3]).toHaveTextContent(
+      /^Julho 2026Escala de voluntáriosR\$ 99,00Paga$/,
+    );
     expect(rows()[2]).toHaveTextContent(
       'Agosto 2026Escala de voluntáriosR$ 99,00Sem dados de cobrança',
     );
@@ -1688,6 +1958,153 @@ describe('the Dados de cobrança dialog', () => {
     ).toHaveAccessibleDescription(
       'Identificam quem paga as faturas. Uma mudança vale a partir da próxima fatura.',
     );
+  });
+});
+
+describe('the CEP in Dados de cobrança (#2040)', () => {
+  const FOUND = {
+    cep: '13015904',
+    street: 'Rua Barão de Jaguara',
+    bairro: 'Centro',
+    city: 'Campinas',
+    uf: 'SP',
+  };
+  const openDialog = async () => {
+    await userEvent.click(
+      within(await panel()).getByRole('button', {
+        name: /^(Editar|Adicionar dados de cobrança)$/,
+      }),
+    );
+    await waitForDialogFocus();
+    return screen.getByRole('dialog', { name: 'Dados de cobrança' });
+  };
+  const field = (dialog: HTMLElement, name: string) =>
+    within(dialog).getByLabelText(name);
+  const typeCep = async (dialog: HTMLElement, cep: string) => {
+    await userEvent.clear(field(dialog, 'CEP'));
+    await userEvent.type(field(dialog, 'CEP'), cep);
+  };
+  const cepStatus = (dialog: HTMLElement) =>
+    within(dialog).getByTestId('billing-profile-cep-status');
+
+  it('comes first and fills in street, neighbourhood, city and state, then goes on to the number', async () => {
+    lookupCep.mockResolvedValue(FOUND);
+    profile = { ...PREFILL, address: null };
+    open();
+    const dialog = await openDialog();
+    expect(
+      field(dialog, 'CEP').compareDocumentPosition(field(dialog, 'Rua')) &
+        Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(field(dialog, 'CEP')).toHaveAccessibleDescription(
+      'Preenche rua, bairro, cidade e UF.',
+    );
+
+    await typeCep(dialog, '13015-904');
+
+    await waitFor(() =>
+      expect(field(dialog, 'Rua')).toHaveValue('Rua Barão de Jaguara'),
+    );
+    expect(field(dialog, 'Bairro')).toHaveValue('Centro');
+    expect(field(dialog, 'Cidade')).toHaveValue('Campinas');
+    expect(field(dialog, 'UF')).toHaveTextContent('SP');
+    expect(field(dialog, 'Número')).toHaveFocus();
+    expect(cepStatus(dialog)).toHaveAttribute('role', 'status');
+    expect(cepStatus(dialog)).toHaveTextContent(m.billing_profile_cep_filled());
+    // Asked once, with the CEP and nothing else.
+    expect(lookupCep.mock.calls).toEqual([
+      [{ cep: '13015904', signal: expect.any(AbortSignal) }],
+    ]);
+  });
+
+  it('keeps what was typed by hand and replaces what an earlier CEP put there', async () => {
+    lookupCep.mockResolvedValueOnce(FOUND).mockResolvedValueOnce({
+      ...FOUND,
+      cep: '13800000',
+      street: '',
+      bairro: '',
+      city: 'Mogi Mirim',
+    });
+    profile = { ...PREFILL, address: null };
+    open();
+    const dialog = await openDialog();
+    await userEvent.type(field(dialog, 'Bairro'), 'Cambuí');
+    await typeCep(dialog, '13015904');
+    await waitFor(() =>
+      expect(field(dialog, 'Rua')).toHaveValue('Rua Barão de Jaguara'),
+    );
+    expect(field(dialog, 'Bairro')).toHaveValue('Cambuí');
+
+    await typeCep(dialog, '13800000');
+
+    await waitFor(() =>
+      expect(field(dialog, 'Cidade')).toHaveValue('Mogi Mirim'),
+    );
+    expect(field(dialog, 'Rua')).toHaveValue('');
+    expect(field(dialog, 'Rua')).toHaveFocus();
+    expect(field(dialog, 'Bairro')).toHaveValue('Cambuí');
+  });
+
+  it('asks nothing when the saved CEP is typed again', async () => {
+    profile = SAVED;
+    open();
+    const dialog = await openDialog();
+
+    await typeCep(dialog, '13020-000');
+
+    expect(lookupCep).not.toHaveBeenCalled();
+    expect(field(dialog, 'Rua')).toHaveValue('Avenida Brasil');
+  });
+
+  it('doesn’t save a new CEP beside the old street while it is looked up', async () => {
+    let answer: (found: typeof FOUND) => void = () => undefined;
+    lookupCep.mockReturnValue(
+      new Promise((resolve) => {
+        answer = resolve;
+      }),
+    );
+    profile = SAVED;
+    open();
+    const dialog = await openDialog();
+    const save = within(dialog).getByRole('button', { name: 'Salvar' });
+    await typeCep(dialog, '13015904');
+
+    expect(cepStatus(dialog)).toHaveTextContent('Buscando…');
+    expect(save).toBeDisabled();
+    // The person has moved on: the answer doesn't take the focus.
+    await userEvent.click(field(dialog, 'Complemento'));
+    await act(async () => answer(FOUND));
+
+    await waitFor(() => expect(save).toBeEnabled());
+    expect(field(dialog, 'Rua')).toHaveValue('Rua Barão de Jaguara');
+    expect(field(dialog, 'Complemento')).toHaveFocus();
+  });
+
+  it.each([
+    ['isn’t found', () => lookupCep.mockResolvedValue(null), 'not_found'],
+    [
+      'can’t be looked up',
+      () => lookupCep.mockRejectedValue(new CepLookupFailed()),
+      'failed',
+    ],
+  ] as const)('says so when the CEP %s, and the address can be typed', async (_, answer, text) => {
+    answer();
+    profile = SAVED;
+    open();
+    const dialog = await openDialog();
+    await typeCep(dialog, '13015904');
+
+    await waitFor(() =>
+      expect(cepStatus(dialog)).toHaveTextContent(
+        m[`church_settings_address_cep_${text}`](),
+      ),
+    );
+    expect(field(dialog, 'Rua')).toHaveValue('Avenida Brasil');
+    await userEvent.clear(field(dialog, 'Rua'));
+    await userEvent.type(field(dialog, 'Rua'), 'Rua Nova');
+    expect(
+      within(dialog).getByRole('button', { name: 'Salvar' }),
+    ).toBeEnabled();
   });
 });
 

@@ -456,6 +456,8 @@ export function buildManagers({
       cycleRepository,
       eventRepository: planningEventRepository,
       availabilityCheckRepository,
+      participationRepository: ministryParticipationRepository,
+      swapRequestRepository,
       webBaseUrl: env.CORS_ORIGIN,
     }),
     emailPreparer: emailSender,

@@ -6,10 +6,14 @@ import type { OpenNotificationInput } from '@/features/core/notifications/lib/no
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { notificationCatalog as catalog } from '@/routes/app/-notification-catalog';
 import type { NotificationNavigationTarget } from '@/shared/components/notification-catalog.types';
+import { callerCapabilitiesState } from '@/tests/setup/caller-capabilities';
 
 // The catalog the `/app` route hands down.
-const openNotification = (input: Omit<OpenNotificationInput, 'catalog'>) =>
-  openIn({ ...input, catalog });
+const openNotification = (
+  input: Omit<OpenNotificationInput, 'catalog' | 'access'>,
+) => openIn({ ...input, catalog, access });
+
+const { access } = callerCapabilitiesState();
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }));
 

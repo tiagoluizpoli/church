@@ -1,5 +1,6 @@
 import type { NotificationOfInput } from '@/features/core/notifications/lib/notification-kind.types';
 import type { NotificationNavigationTarget } from '@/shared/components/notification-catalog.types';
+import type { CallerAccess } from '@/shared/hooks/caller-access.types';
 
 export interface NotificationDestination {
   /** `null` for a Notification that opens nothing. */
@@ -8,7 +9,12 @@ export interface NotificationDestination {
   isFallback: boolean;
 }
 
-export interface OpenNotificationInput extends NotificationOfInput {
+export interface NotificationDestinationInput extends NotificationOfInput {
+  /** The reader's own: some places open only for who may see them. */
+  access: CallerAccess;
+}
+
+export interface OpenNotificationInput extends NotificationDestinationInput {
   markRead: (notificationId: string) => void;
   navigate: (target: NotificationNavigationTarget) => void;
   /** Opened on the Notifications page, where one that opens nothing stays put. */

@@ -67,6 +67,11 @@ export interface CheckContext {
   timeZone: string;
 }
 
+export interface ListUnansweredCheckIdsInput {
+  churchId: ChurchId;
+  checkIds: AvailabilityCheckId[];
+}
+
 export interface CountChecksByVolunteerInput {
   churchId: ChurchId;
   volunteerId: VolunteerId;
@@ -306,6 +311,10 @@ export interface AvailabilityCheckRepository {
   createMany(input: CreateChecksInput): Promise<AvailabilityCheck[]>;
   /** Throws `NotFoundError` unless the check is actionable. */
   getCheckContext(input: GetCheckContextInput): Promise<CheckContext>;
+  /** Which of these checks are actionable, not confirmed yet and outside Past Cycles. */
+  listUnansweredIds(
+    input: ListUnansweredCheckIdsInput,
+  ): Promise<AvailabilityCheckId[]>;
   listByVolunteer(input: ListChecksByVolunteerInput): Promise<CheckContext[]>;
   /** The checks `listByVolunteer` reads with no `state`, counted per state. */
   countByVolunteer(

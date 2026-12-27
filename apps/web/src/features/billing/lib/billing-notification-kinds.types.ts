@@ -25,6 +25,21 @@ export type BillingNotificationKind =
   | 'courtesy_ending'
   | 'bill_waived';
 
+type BillOverdueData = Extract<
+  GetNotifications200ItemsItem,
+  { kind: 'bill_overdue' }
+>['data'];
+
+export interface OverdueWordsInput {
+  data: BillOverdueData;
+}
+
+/** The first thing an unpaid Bill's notice says: pay it, and what that does. */
+export interface PayLineInput {
+  data: BillOverdueData;
+  toPay: NonNullable<BillOverdueData['toPay']>;
+}
+
 /** What a late Bill's notice says next. */
 export interface GraceLinesInput {
   /** The first notice: "if you've already paid, please ignore this". */

@@ -601,6 +601,7 @@ describe('HomePage', () => {
           id: notificationId,
           kind: 'event_cancelled',
           category: 'events',
+          needsAction: false,
           data: {
             cycleId: notificationId,
             eventId: notificationId,
@@ -658,6 +659,7 @@ describe('HomePage', () => {
         churchTimezone: 'America/Sao_Paulo',
         shifts: [],
       },
+      needsAction: false,
       createdAt: `2026-12-0${7 - n}T12:00:00.000Z`,
     }));
     vi.mocked(notificationsApi.getNotifications).mockResolvedValue({

@@ -44,6 +44,11 @@ export interface ListOpenAssignmentIdsInput {
   assignmentIds: AssignmentId[];
 }
 
+export interface ListAnswerableSwapRequestIdsInput {
+  churchId: ChurchId;
+  swapRequestIds: SwapRequestId[];
+}
+
 export interface CloseOpenSwapRequestInput extends FindOpenSwapRequestInput {
   status: ClosedSwapRequestStatus;
   closedBy?: UserId;
@@ -189,6 +194,10 @@ export interface SwapRequestRepository {
   listForLeader(
     input: ListLeaderSwapRequestsInput,
   ): Promise<LeaderSwapRequestRow[]>;
+  /** Which of these requests are open, their Shift not started. */
+  listAnswerableIds(
+    input: ListAnswerableSwapRequestIdsInput,
+  ): Promise<SwapRequestId[]>;
   /** Throws `SwapRequestAlreadyOpenError` when the Assignment already has an open request. */
   create(input: CreateSwapRequestInput): Promise<void>;
   findOpenByAssignment(

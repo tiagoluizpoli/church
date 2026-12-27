@@ -1,5 +1,4 @@
 import type { IInboxNotificationManager } from '@lunalabs/notifications';
-import type { IInboxPageRewording } from '../domain/contracts/application/notification-kind-registry';
 import type {
   DbNotificationManagerDependencies,
   INotificationManager,
@@ -22,7 +21,7 @@ import type {
  */
 export class DbNotificationManager implements INotificationManager {
   private readonly inbox: IInboxNotificationManager<NotificationPayload>;
-  private readonly notificationKinds: IInboxPageRewording<NotificationOwner>;
+  private readonly notificationKinds: DbNotificationManagerDependencies['notificationKinds'];
   private readonly inboxKinds: InboxKinds;
   private readonly churchRepository: ChurchRepository;
   private readonly ministryRepository: MinistryRepository;
@@ -65,11 +64,12 @@ export class DbNotificationManager implements INotificationManager {
       to,
       timeZone,
     });
-    const items = await this.notificationKinds.rewordInboxPage({
-      owner: { userId, churchId },
-      notices: page.items,
-    });
-    return { ...page, items };
+    const loaded = { owner: { userId, churchId }, notices: page.items };
+    const [items, needingAction] = await Promise.all([
+      this.notificationKinds.rewordInboxPage(loaded),
+      this.notificationKinds.listNeedingAction(loaded),
+    ]);
+    return { ...page, items, needingAction };
   }
 
   listMinistryOptions(

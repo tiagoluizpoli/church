@@ -595,6 +595,7 @@ function paymentMethodStoppedContent({
     greeting: greetingOf({ ...payload, locale }),
     heading: subject,
     facts: [reasons[payload.reason]({}, options)],
+    action: billingAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_billing({ churchName: payload.churchName }, options),
   };
 }
@@ -611,6 +612,7 @@ function paymentMethodOnFileContent({
     greeting: greetingOf({ ...payload, locale }),
     heading: subject,
     facts: [m.notification_payment_method_on_file_body({}, options)],
+    action: billingAction({ actionUrl: payload.actionUrl, locale }),
     footer: m.email_footer_billing({ churchName: payload.churchName }, options),
   };
 }

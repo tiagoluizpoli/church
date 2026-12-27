@@ -65,6 +65,7 @@ import type {
   NotificationDetailLabel,
   NotificationWords,
 } from '@/shared/components/notification-catalog.types';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatTimeOf } from '@/shared/utils/church-time';
 
@@ -222,14 +223,19 @@ function RowButtons({
 }: NotificationRowButtonsProps) {
   const actions = useRef<HTMLSpanElement>(null);
   const catalog = useNotificationCatalog();
+  const { access } = useCallerCapabilities({ onlyWatches: true });
   const words = renderNotification({ item: item.source, catalog });
   const { title } = words;
   const { target } = resolveNotificationDestination({
     item: item.source,
     catalog,
+    access,
   });
   return (
-    <span ref={actions} className="flex items-center justify-end gap-1">
+    <span
+      ref={actions}
+      className="flex items-center justify-end gap-1 max-md:gap-0"
+    >
       {hasDetail(words) ? (
         <Button
           type="button"
@@ -251,9 +257,9 @@ function RowButtons({
           />
         </Button>
       ) : (
-        <span className={ROW_BUTTON} />
+        <span className={cn(ROW_BUTTON, 'max-md:hidden')} />
       )}
-      <RowActions>
+      <RowActions className="max-md:gap-0">
         {target ? (
           <RowViewAction
             label={m.row_actions_view_label({ name: title })}
@@ -263,7 +269,7 @@ function RowButtons({
           />
         ) : (
           // Opens nothing: no eye, and the column still lines up.
-          <span className="size-9 max-md:size-11" />
+          <span className="size-9 max-md:hidden" />
         )}
         {item.isUnread ? (
           <RowActionsMenu label={m.row_actions_menu_label({ name: title })}>
@@ -279,7 +285,9 @@ function RowButtons({
           </RowActionsMenu>
         ) : (
           // Keeps the eyes in one column whether or not a row has its menu.
-          <span className="size-9 max-md:size-11" />
+          <span
+            className={cn('size-9 max-md:size-11', !target && 'max-md:hidden')}
+          />
         )}
       </RowActions>
     </span>
@@ -386,6 +394,7 @@ export function NotificationsPage() {
   );
   const navigate = useNavigate();
   const catalog = useNotificationCatalog();
+  const { access } = useCallerCapabilities({ onlyWatches: true });
   const { churchTimezone: timeZone } = useTimezone();
   const inbox = useNotificationInbox({ filters });
   // Under "Só não lidas", a row read here stays until the filters change: dimmed.
@@ -400,6 +409,7 @@ export function NotificationsPage() {
     openNotification({
       item: item.source,
       catalog,
+      access,
       markRead: inbox.markRead,
       navigate: (target) => navigate(target),
       onInbox: true,
@@ -600,44 +610,55 @@ export function NotificationsPage() {
                         dimRead && !item.isUnread && 'opacity-60',
                       )}
                     >
-                      <div className="flex items-start gap-3">
-                        <KindChip
-                          category={
-                            words.unknownKind ? undefined : item.source.category
-                          }
-                          unread={item.isUnread}
-                          className="size-9!"
-                        />
-                        <NotificationText
-                          item={item}
-                          onOpen={() => open(item)}
-                          className="grid flex-1 gap-1"
-                        >
-                          <Title item={item} title={words.title} wrap />
-                          <NotificationNamePause />
-                          <span className="text-pretty text-muted-foreground text-sm">
-                            {words.summary}
-                          </span>{' '}
-                          <span className="flex items-center gap-2 text-muted-foreground text-sm tabular-nums">
-                            {formatTimeOf({
-                              value: item.source.createdAt,
-                              timeZone,
-                            })}{' '}
+                      {/* A tap anywhere above the detail opens it, through the text's own button. */}
+                      <div className="relative grid gap-1">
+                        <div className="flex items-start gap-3">
+                          <KindChip
+                            category={
+                              words.unknownKind
+                                ? undefined
+                                : item.source.category
+                            }
+                            unread={item.isUnread}
+                            className="size-9!"
+                          />
+                          <NotificationText
+                            item={item}
+                            onOpen={() => open(item)}
+                            className="grid flex-1 gap-1 after:absolute after:inset-0"
+                          >
+                            <Title item={item} title={words.title} wrap />
+                            <NotificationNamePause />
+                            <span className="text-pretty text-muted-foreground text-sm">
+                              {words.summary}
+                            </span>
+                          </NotificationText>
+                        </div>
+                        {/* The time stands under the chip, the tag under the title. */}
+                        <div className="-mr-2 -mb-2 flex flex-wrap items-center gap-x-3">
+                          <span className="flex min-h-11 items-center gap-2 text-muted-foreground text-sm tabular-nums">
+                            <span className="min-w-10">
+                              {formatTimeOf({
+                                value: item.source.createdAt,
+                                timeZone,
+                              })}
+                            </span>
                             <NotificationActionTag action={words.action} />
                           </span>
-                        </NotificationText>
+                          {/* With no room beside the time, the buttons drop to a row of their own. */}
+                          <fieldset
+                            aria-label={m.notification_column_actions()}
+                            className="relative ml-auto"
+                          >
+                            {buttons(item)}
+                          </fieldset>
+                        </div>
                       </div>
                       {isExpanded ? (
                         <div className="border-t pt-3">
                           <NotificationDetail item={item} />
                         </div>
                       ) : null}
-                      <fieldset
-                        aria-label={m.notification_column_actions()}
-                        className="-mx-1 -mb-1 flex justify-end border-t pt-1"
-                      >
-                        {buttons(item)}
-                      </fieldset>
                     </div>
                   );
                 }}

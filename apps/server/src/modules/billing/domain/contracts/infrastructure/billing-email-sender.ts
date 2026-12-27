@@ -163,12 +163,16 @@ export interface PaymentMethodStoppedEmail extends BillingEmailBase {
   kind: 'billing.payment-method-stopped';
   method: 'pix-automatic';
   reason: 'revoked' | 'expired' | 'refused';
+  /** The button: Faturamento. */
+  actionUrl: string;
 }
 
 /** To the new Owner: a method is on file, and they can replace it. */
 export interface PaymentMethodOnFileEmail extends BillingEmailBase {
   kind: 'billing.payment-method-on-file';
   method: 'pix-automatic';
+  /** The button: Faturamento. */
+  actionUrl: string;
 }
 
 /** What the Grace Period's emails say of the Bill (spec #1552, section 11). */

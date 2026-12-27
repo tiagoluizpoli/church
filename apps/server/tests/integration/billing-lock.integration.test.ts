@@ -761,6 +761,115 @@ describe('a locked Church paying on the 1st with the price missing (spec #1552)'
   });
 });
 
+describe('an overdue notice as the inbox reads it now (#2036)', () => {
+  interface OverdueItem {
+    needsAction: boolean;
+    data: Record<string, unknown>;
+  }
+
+  /** The Church's overdue notices, newest first, by what each one asks. */
+  async function overdueNotices({ as = OWNER } = {}) {
+    await app().root.outboxDrainer.drainOnce({ limit: 100 });
+    const answer = await app().call({
+      as,
+      church: CHURCH,
+      method: 'GET',
+      path: '/notifications?category=billing',
+    });
+    expect(answer.statusCode).toBe(200);
+    return answer
+      .json()
+      .items.filter(({ kind }: { kind: string }) => kind === 'bill_overdue')
+      .map(({ needsAction, data }: OverdueItem) => ({
+        stage: data.stage,
+        needsAction,
+        nothingToLock: data.nothingToLock,
+        toPay: data.toPay,
+      }));
+  }
+  const late = { needsAction: true, nothingToLock: false };
+  const toPay = { by: '2027-01-24', locked: false, hasOthers: false };
+
+  it('names the day before the Lock from the first notice on, and the Lock once it applied', async () => {
+    await chargedJanuary();
+    await ticks('2027-01-14 09:00');
+    expect(await overdueNotices()).toEqual([
+      { ...late, stage: 'first', toPay },
+    ]);
+
+    await ticks(...NOTICE_DAYS.slice(1), '2027-01-24 23:59');
+    const ahead = ['last', 'reminder', 'first'].map((stage) => ({
+      ...late,
+      stage,
+      toPay,
+    }));
+    expect(await overdueNotices()).toEqual(ahead);
+    expect(await overdueNotices({ as: FINANCE })).toEqual(ahead);
+
+    await tick('2027-01-25 00:00');
+    expect(await overdueNotices()).toEqual(
+      ahead.map((notice) => ({
+        ...notice,
+        toPay: { by: null, locked: true, hasOthers: false },
+      })),
+    );
+  });
+
+  it('asks for nothing once the Bill is paid', async () => {
+    const { chargeId } = await chargedJanuary();
+    await ticks('2027-01-14 09:00');
+    expect(await overdueNotices()).toHaveLength(1);
+    const paid = await fake.confirm({ chargeId, paidOn: day('2027-01-15') });
+    await learn('2027-01-15 10:00', paid.eventId);
+
+    expect(await overdueNotices()).toEqual([
+      { ...late, stage: 'first', needsAction: false, toPay: undefined },
+    ]);
+  });
+
+  it('names no day once nothing is on to lock, nor while the Lock waits for a running block', async () => {
+    await chargedJanuary();
+    await buildServedBlock({
+      start: '2027-01-24 23:00',
+      end: '2027-01-25 02:00',
+      servedMinutes: 0,
+    });
+    await ticks(...NOTICE_DAYS, '2027-01-25 00:00');
+    const [waiting] = await overdueNotices();
+    expect(waiting).toEqual({
+      ...late,
+      stage: 'last',
+      toPay: { ...toPay, by: null },
+    });
+
+    await db
+      .update(churchModule)
+      .set({
+        isOn: false,
+        changedAt: dateAt('2027-01-25 00:30'),
+        lockRequestedAt: null,
+        lockLatestAt: null,
+      })
+      .where(eq(churchModule.churchId, CHURCH));
+    const [off] = await overdueNotices();
+    expect(off).toMatchObject({
+      nothingToLock: true,
+      toPay: { by: null, locked: false },
+    });
+  });
+
+  it('tells who lost Finance nothing of today', async () => {
+    await chargedJanuary();
+    await ticks('2027-01-14 09:00');
+    expect(await overdueNotices({ as: FINANCE })).toHaveLength(1);
+    await db.delete(accessGrant).where(eq(accessGrant.userId, FINANCE));
+
+    expect(await overdueNotices({ as: FINANCE })).toEqual([
+      { ...late, stage: 'first', needsAction: false, toPay: undefined },
+    ]);
+  });
+});
+
 describe('the Lock waits for its last notice to arrive (#1918)', () => {
   const BEFORE_LAST = NOTICE_DAYS.slice(0, 2);
   const lockWords = (date: string) =>

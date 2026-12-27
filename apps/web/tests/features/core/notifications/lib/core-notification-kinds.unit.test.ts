@@ -10,8 +10,11 @@ import {
 import { renderNotification } from '@/features/core/notifications/lib/notification-render';
 import type { GetNotifications200ItemsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { notificationCatalog as catalog } from '@/routes/app/-notification-catalog';
+import { callerCapabilitiesState } from '@/tests/setup/caller-capabilities';
 
 vi.mock('sonner', () => ({ toast: { info: vi.fn() } }));
+
+const { access } = callerCapabilitiesState();
 
 const TRANSFER_ID = '5f000000-0000-4000-8000-000000000001';
 
@@ -167,6 +170,7 @@ describe('where they lead', () => {
       resolveNotificationDestination({
         item: notice({ moment, audience }),
         catalog,
+        access,
       }),
     ).toEqual({ target: RECEIVER_ACCESS, isFallback: false });
   });
@@ -178,7 +182,7 @@ describe('where they lead', () => {
   ] as const)('%s, to the %s, opens nothing (%o)', (moment, audience, extra) => {
     const item = notice({ moment, audience, extra });
 
-    expect(resolveNotificationDestination({ item, catalog })).toEqual({
+    expect(resolveNotificationDestination({ item, catalog, access })).toEqual({
       target: null,
       isFallback: false,
     });
@@ -197,7 +201,7 @@ describe('where they lead', () => {
     });
 
     it('opens the Notifications page from the bell or Home, read', () => {
-      openNotification({ item, catalog, markRead, navigate });
+      openNotification({ item, catalog, access, markRead, navigate });
 
       expect(markRead).toHaveBeenCalledWith(item.id);
       expect(navigate).toHaveBeenCalledWith({ to: '/app/notifications' });
@@ -205,7 +209,14 @@ describe('where they lead', () => {
     });
 
     it('stays where it is on the Notifications page, read', () => {
-      openNotification({ item, catalog, markRead, navigate, onInbox: true });
+      openNotification({
+        item,
+        catalog,
+        access,
+        markRead,
+        navigate,
+        onInbox: true,
+      });
 
       expect(markRead).toHaveBeenCalledWith(item.id);
       expect(navigate).not.toHaveBeenCalled();

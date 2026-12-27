@@ -102,6 +102,10 @@ export function useShownNotifications({
         );
   }
   if (next !== shown) setShown(next);
-  const unreadIds = new Set(items.map(({ id }) => id));
-  return next.map((item) => ({ item, read: !unreadIds.has(item.id) }));
+  // A row still listed reads as the latest poll sends it: a settled request loses its verb.
+  const latest = new Map(items.map((item) => [item.id, item]));
+  return next.map((item) => ({
+    item: latest.get(item.id) ?? item,
+    read: !latest.has(item.id),
+  }));
 }

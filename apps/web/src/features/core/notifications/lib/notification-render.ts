@@ -21,6 +21,6 @@ export function renderNotification({
     };
   }
   const words = kind.words(item);
-  const action = kind.action?.();
+  const action = item.needsAction ? kind.action?.() : undefined;
   return action ? { ...words, action } : words;
 }

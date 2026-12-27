@@ -8,6 +8,7 @@ const published: GetNotifications200ItemsItem = {
   id: '22222222-2222-4222-8222-222222222222',
   kind: 'schedule_published',
   category: 'schedules',
+  needsAction: false,
   createdAt: '2026-12-20T12:00:00.000Z',
   data: {
     cycleId: '22222222-2222-4222-8222-222222222222',

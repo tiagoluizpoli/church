@@ -69,7 +69,12 @@ export interface NotificationKindHandler<
    * The kind's stored notices on a loaded inbox page as they read now, one
    * per notice in the same order; absent, they read as stored.
    */
-  rewordInbox?(input: RewordInboxInput<TRecipient>): Promise<Notification[]>;
+  rewordInbox?(input: InboxPageInput<TRecipient>): Promise<Notification[]>;
+  /**
+   * Whether what each notice asks of its reader is still open, from the state
+   * now: one answer per notice in the same order. Absent, the kind asks nothing.
+   */
+  needsAction?(input: InboxPageInput<TRecipient>): Promise<boolean[]>;
 }
 
 export interface InboxStoredInput {
@@ -79,7 +84,7 @@ export interface InboxStoredInput {
   tx: TransactionContext;
 }
 
-export interface RewordInboxInput<TRecipient> {
+export interface InboxPageInput<TRecipient> {
   /** Whose inbox the page was listed from. */
   owner: TRecipient;
   /** The page's notices, all of the hook's kind or of every kind. */
@@ -88,7 +93,14 @@ export interface RewordInboxInput<TRecipient> {
 
 /** A loaded inbox page as it reads now: each kind's notices reworded by its own hook. */
 export interface IInboxPageRewording<TRecipient> {
-  rewordInboxPage(input: RewordInboxInput<TRecipient>): Promise<Notification[]>;
+  rewordInboxPage(input: InboxPageInput<TRecipient>): Promise<Notification[]>;
+}
+
+/** Which notices of a loaded inbox page still ask their reader for something. */
+export interface IInboxPageActions<TRecipient> {
+  listNeedingAction(
+    input: InboxPageInput<TRecipient>,
+  ): Promise<ReadonlySet<Notification['id']>>;
 }
 
 /** The email fixed before a direct message's first attempt, or why it never will be. */
@@ -109,6 +121,7 @@ export interface NotificationKindRegistryInput<TRecipient, TMessage> {
 /** Every registered kind; a kind looked up but never registered is `undefined`. */
 export interface INotificationKindRegistry<TRecipient, TMessage>
   extends IInboxPageRewording<TRecipient>,
+    IInboxPageActions<TRecipient>,
     OutboxKindLookup<TRecipient, TMessage, PreparedEmail, TransactionContext> {
   notificationKind(
     input: KindLookupInput,

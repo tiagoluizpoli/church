@@ -227,6 +227,24 @@ export const billOverdueNotificationDataSchema = z.object({
   lockOn: calendarDaySchema.nullable(),
 });
 
+/**
+ * An overdue notice as the inbox shows it: what paying the Bill still does,
+ * from the state now (#2036), never stored. Absent once nothing is owed.
+ */
+export const billOverdueInboxDataSchema =
+  billOverdueNotificationDataSchema.extend({
+    toPay: z
+      .object({
+        /** The last day on which paying still avoids the Lock; null once it passed, or with none ahead. */
+        by: calendarDaySchema.nullable(),
+        /** The Lock applied: paying brings the paid Modules back. */
+        locked: z.boolean(),
+        /** Other Bills of the Church are overdue too: all must be paid. */
+        hasOthers: z.boolean(),
+      })
+      .optional(),
+  });
+
 /** A whole refund or a lost chargeback made a paid Bill unpaid: its first notice. */
 export const billReopenedNotificationDataSchema = z.object(graceBillShape);
 
@@ -343,7 +361,7 @@ export const billingNotificationKindDataSchemas = {
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   payment_method_on_file: paymentMethodOnFileNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
-  bill_overdue: billOverdueNotificationDataSchema,
+  bill_overdue: billOverdueInboxDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case
   bill_reopened: billReopenedNotificationDataSchema,
   // biome-ignore lint/style/useNamingConvention: the persisted kind value is snake_case

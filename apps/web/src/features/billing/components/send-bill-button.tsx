@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { useQuery } from '@tanstack/react-query';
 import { Send } from 'lucide-react';
 import { useState } from 'react';
 import { toast } from 'sonner';
@@ -6,21 +7,37 @@ import { billDay, billMonth, billPastDue } from './bill-text';
 import type { SendBillButtonProps } from './send-bill-button.types';
 import { Button } from '@/components/ui/button';
 import { formatCentavos } from '@/shared/billing/format-centavos';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';
+import { activeChurchApi } from '@/utils/api-instances';
+
+const CHURCH_NAME_STALE_MS = 60_000;
 
 /**
- * Sends the Bill to whoever pays it (#2007): amount, due day and the
- * provider's page, through the device's share sheet, or copied where there is
- * none. Where neither works the text shows, to copy by hand.
+ * Sends the Bill to whoever pays it (#2007): whose it is, amount, due day and
+ * the provider's page, through the device's share sheet, or copied where there
+ * is none. Where neither works the text shows, to copy by hand. Not offered
+ * without the Church's name: a bare payment link looks like a scam.
  */
 export function SendBillButton({ bill, pageUrl }: SendBillButtonProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const [copyFailed, setCopyFailed] = useState(false);
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  // The shell's own read, so it is there before the dialog opens.
+  const { data: church } = useQuery({
+    queryKey: ['active-church', 'options'],
+    queryFn: () => activeChurchApi.listActiveChurchOptions(),
+    staleTime: CHURCH_NAME_STALE_MS,
+    select: ({ churches }) =>
+      churches.find((option) => option.churchId === churchId),
+  });
+  if (!church) return null;
   const text = (
     billPastDue({ dueOn: bill.dueOn, timeZone })
       ? m.billing_pay_send_text_overdue
       : m.billing_pay_send_text
   )({
+    church: church.name,
     month: billMonth(bill.month),
     amount: formatCentavos({ centavos: bill.totalCentavos }),
     due: billDay(bill.dueOn),

@@ -14,7 +14,10 @@ import type {
   RevokeAccessRoleBody,
   SaveBillingProfileBody,
 } from '@/infrastructure/api/churchAPI.schemas';
-import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
+import {
+  DEFAULT_CHURCH_ID,
+  resolvedActiveChurchStatus,
+} from '@/tests/setup/active-church';
 import {
   CALLER_MEMBER_ID,
   callerCapabilitiesFixture,
@@ -780,7 +783,8 @@ describe('a panel that is loading or failed (#1984)', () => {
 });
 
 describe('Enviar para quem paga, inside Pagar agora (#2007)', () => {
-  const TEXT = `Fatura de Novembro 2026: R$\u00a099,00, vence em 10/11. Para pagar: ${PAYMENT.cardPageUrl}`;
+  const CHURCH_NAME = 'Ministério Semente';
+  const TEXT = `${CHURCH_NAME}: fatura de Novembro 2026, R$\u00a099,00, vence em 10/11. Para pagar: ${PAYMENT.cardPageUrl}`;
 
   const stub = (name: 'share' | 'clipboard', value: unknown) =>
     Object.defineProperty(navigator, name, { value, configurable: true });
@@ -811,7 +815,32 @@ describe('Enviar para quem paga, inside Pagar agora (#2007)', () => {
   const refusing = (name: string) =>
     vi.fn().mockRejectedValue(new DOMException('no', name));
 
+  const churchNamed = (name: string | null) =>
+    mswServer.use(
+      http.get(`${API}/active-church/options`, () =>
+        HttpResponse.json({
+          churches: name ? [{ churchId: DEFAULT_CHURCH_ID, name }] : [],
+        }),
+      ),
+    );
+
+  beforeEach(() => churchNamed(CHURCH_NAME));
   afterEach(() => stub('share', undefined));
+
+  it('is not offered while the Church’s name is unknown', async () => {
+    churchNamed(null);
+    open();
+    await userEvent.setup().click(
+      within(await screen.findByTestId('current-bill')).getByRole('button', {
+        name: 'Pagar agora',
+      }),
+    );
+
+    expect(await screen.findByTestId('pix-code')).toBeVisible();
+    expect(
+      screen.queryByRole('button', { name: 'Enviar para quem paga' }),
+    ).toBeNull();
+  });
 
   it('opens the share sheet with the amount, the due day and the payment page', async () => {
     const [share, writeText] = [ok(), ok()];
@@ -869,7 +898,7 @@ describe('Enviar para quem paga, inside Pagar agora (#2007)', () => {
 
     expect(writeText).toHaveBeenCalledWith(
       expect.stringMatching(
-        /^Bill for November 2026: .*99.*, due on .+\. To pay: https:\/\/sandbox\.asaas\.com\/i\/1790$/,
+        /^Ministério Semente: bill for November 2026, .*99.*, due on .+\. To pay: https:\/\/sandbox\.asaas\.com\/i\/1790$/,
       ),
     );
     expect(

@@ -132,7 +132,7 @@ test.describe('Cycles table view — desktop (US1/US2)', () => {
       templatesTable.getByRole('columnheader', { name: 'Quando' }),
     ).toBeVisible();
     await expect(
-      templatesTable.getByRole('columnheader', { name: 'Blocos' }),
+      templatesTable.getByRole('columnheader', { name: 'Horários' }),
     ).toBeVisible();
 
     const templateRow = templatesTable.getByRole('row', {

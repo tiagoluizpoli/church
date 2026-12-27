@@ -3121,7 +3121,7 @@
   "person_transfer_pending": "{name} passa a ser Responsável em {when}.",
   "person_transfer_pending_self": "Você passa a ser Responsável em {when}.",
   "person_transfer_pending_until": "Até lá, nada muda.",
-  "person_transfer_cancel_named": "Cancelar a passagem para {name}",
+  "person_transfer_cancel_named": "Cancelar passagem para {name}",
   "person_transfer_cancel": "Cancelar passagem",
   "person_transfer_cancelled_toast": "Passagem para {name} cancelada.",
   "person_transfer_too_late": "Não deu para cancelar: {name} já é Responsável.",

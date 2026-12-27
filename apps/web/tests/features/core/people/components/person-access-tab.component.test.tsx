@@ -1173,7 +1173,7 @@ const openInSaoPaulo = () =>
 const transferButton = () =>
   screen.findByRole('button', { name: 'Passar a posse' });
 const cancelButton = (name = NAME) =>
-  screen.findByRole('button', { name: `Cancelar a passagem para ${name}` });
+  screen.findByRole('button', { name: `Cancelar passagem para ${name}` });
 
 async function askToTransfer(user: User) {
   await user.click(await transferButton());

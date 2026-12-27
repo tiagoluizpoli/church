@@ -3121,7 +3121,7 @@
   "person_transfer_pending": "{name} becomes the Owner on {when}.",
   "person_transfer_pending_self": "You become the Owner on {when}.",
   "person_transfer_pending_until": "Until then, nothing changes.",
-  "person_transfer_cancel_named": "Cancel handing over to {name}",
+  "person_transfer_cancel_named": "Cancel handover to {name}",
   "person_transfer_cancel": "Cancel handover",
   "person_transfer_cancelled_toast": "Handing over to {name} cancelled.",
   "person_transfer_too_late": "Too late to cancel: {name} is already the Owner.",

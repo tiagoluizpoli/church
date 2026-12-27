@@ -336,7 +336,7 @@ describe('VolunteerCard photo', () => {
     expect(card.querySelector('img')).toHaveAttribute('alt', '');
     expect(card.querySelector('img')).toHaveAttribute('draggable', 'false');
     expect(card.querySelector('[data-slot="avatar"]')).toHaveClass(
-      'rounded-full',
+      'rounded-md',
     );
   });
 

@@ -47,22 +47,17 @@ export function NextShiftTeam({
                   className="radius-control relative flex size-8 items-center justify-center bg-muted ring-2 ring-card"
                 />
               ) : (
-                // `rounded-md` is `radius-control`'s radius, as a utility so it
-                // replaces the Avatar's circle. `--card` keeps the face it
-                // overlaps from showing through the tinted initials; not
-                // `bg-card`, which is see-through on the dark Home card.
+                // `--card` keeps the face it overlaps from showing through the
+                // tinted initials; not `bg-card`, which is see-through on the
+                // dark Home card.
                 <Avatar
                   key={`${index}-${name}`}
-                  className="rounded-md bg-(--card) ring-2 ring-card after:hidden"
+                  className="bg-(--card) ring-2 ring-card after:hidden"
                 >
                   {/* Always mounted, so a photo that goes brings the
                       initials back. */}
-                  <AvatarImage
-                    src={photoUrl ?? undefined}
-                    alt=""
-                    className="rounded-md"
-                  />
-                  <AvatarFallback className="rounded-md bg-primary/12 font-semibold text-primary text-xs">
+                  <AvatarImage src={photoUrl ?? undefined} alt="" />
+                  <AvatarFallback className="bg-primary/12 font-semibold text-primary text-xs">
                     {formatVolunteerInitials({ volunteerName: name })}
                   </AvatarFallback>
                 </Avatar>

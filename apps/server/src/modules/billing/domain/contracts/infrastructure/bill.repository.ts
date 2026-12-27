@@ -55,6 +55,11 @@ export interface ListChurchBillsInput {
   tx?: TransactionContext;
 }
 
+export interface FindChurchBillStatusInput {
+  churchId: ChurchId;
+  billId: string;
+}
+
 /** A line of a Bill, as the Church reads it. */
 export interface ChurchBillLine {
   module: string;
@@ -75,6 +80,8 @@ export interface ChurchBillSummary {
   dueOn: CalendarDay;
   totalCentavos: number;
   status: StoredBillStatus;
+  /** The day its payment counts, in the Church's time zone; null with none. */
+  paidOn: CalendarDay | null;
   forgivenReason: 'below_minimum' | 'waived' | null;
   /** It has a payer snapshot. */
   hasPayer: boolean;
@@ -110,6 +117,10 @@ export interface BillRepository {
   findChurchBillOfMonth(
     input: FindChurchBillOfMonthInput,
   ): Promise<ChurchBillSummary | null>;
+  /** The stored status of one Bill of the Church; null for no such Bill of it. */
+  findChurchBillStatus(
+    input: FindChurchBillStatusInput,
+  ): Promise<StoredBillStatus | null>;
   /** The Church's Bills before a month, latest first (one per month). */
   listChurchBills(input: ListChurchBillsInput): Promise<ChurchBillSummary[]>;
 }

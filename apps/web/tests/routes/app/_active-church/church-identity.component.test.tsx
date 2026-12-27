@@ -32,15 +32,12 @@ const restoreChurchLogo = vi.fn();
 
 const lookupCep = vi.fn();
 
-vi.mock(
-  '@/features/core/church-settings/cep-client',
-  async (importOriginal) => ({
-    ...(await importOriginal<
-      typeof import('@/features/core/church-settings/cep-client')
-    >()),
-    lookupCep: (...args: unknown[]) => lookupCep(...args),
-  }),
-);
+vi.mock('@/shared/church-settings/cep-client', async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import('@/shared/church-settings/cep-client')
+  >()),
+  lookupCep: (...args: unknown[]) => lookupCep(...args),
+}));
 
 // The Google widgets never run in tests: the module is faked at its boundary.
 const maps = vi.hoisted(() => ({
@@ -1624,7 +1621,7 @@ describe('Church Settings addresses', () => {
 
   it('says so when every provider fails and keeps manual entry usable', async () => {
     const { CepLookupFailed } = await import(
-      '@/features/core/church-settings/cep-client'
+      '@/shared/church-settings/cep-client'
     );
     lookupCep.mockRejectedValue(new CepLookupFailed());
     const user = userEvent.setup();

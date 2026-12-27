@@ -3,6 +3,7 @@ import type {
   GetBillingProfile200,
   SaveBillingProfileBody,
 } from '@/infrastructure/api/churchAPI.schemas';
+import type { CepAddress } from '@/shared/church-settings/cep-client.types';
 
 export interface BillingPageProps {
   /** A Module's name on screen. */
@@ -43,6 +44,37 @@ export interface BillingProfileDraft {
   city: string;
   uf: SaveBillingProfileBody['address']['uf'] | '';
   cep: string;
+}
+
+/** The fields a CEP fills in. */
+export type CepField = 'street' | 'bairro' | 'city' | 'uf';
+
+export type CepFillStatus =
+  | 'idle'
+  | 'loading'
+  | 'filled'
+  | 'notFound'
+  | 'failed';
+
+export interface UseCepFillInput {
+  /** The CEP the address on screen already belongs to. */
+  initialCep: string;
+  onFound: (found: CepAddress) => void;
+}
+
+export interface CepFill {
+  status: CepFillStatus;
+  /** What the CEP field holds now: 8 digits are looked up at once. */
+  change: (cep: string) => void;
+}
+
+export interface FillAddressInput {
+  draft: BillingProfileDraft;
+  found: CepAddress;
+  /** Typed by hand since the dialog opened: kept. */
+  typed: ReadonlySet<string>;
+  /** Put there by an earlier CEP: goes when this one has nothing for it. */
+  filled: ReadonlySet<string>;
 }
 
 export interface DraftOfInput {

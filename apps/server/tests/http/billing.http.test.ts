@@ -1,12 +1,12 @@
 import { randomUUID } from 'node:crypto';
-import { bill, billLine, charge, churchModule } from '@church/db';
+import { bill, billLine, charge, churchModule, priceTable } from '@church/db';
 import {
   parseCalendarDay,
   parseInstant,
   resetClock,
   setTestClock,
 } from '@lunalabs/time';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -54,6 +54,8 @@ const PAYER = {
 interface BillRow {
   month: string;
   status?: 'unpaid' | 'paid' | 'nothing-to-pay' | 'forgiven';
+  /** The day its payment counts. */
+  paidOn?: string;
   totalCentavos?: number;
   hasPayer?: boolean;
   charged?: boolean;
@@ -67,6 +69,7 @@ interface BillRow {
 async function issueBill({
   month,
   status = 'unpaid',
+  paidOn,
   totalCentavos = 9900,
   hasPayer = true,
   charged = false,
@@ -90,6 +93,7 @@ async function issueBill({
     churchName: 'modules-a',
     ...(hasPayer && PAYER),
     status,
+    paidOn: paidOn ? new Date(`${paidOn}T00:00:00.000Z`) : null,
     forgivenReason: forgivenReason ?? null,
   });
   if (totalCentavos > 0) {
@@ -137,7 +141,11 @@ const shown = (
   month: string,
   standing: string,
   canPay: boolean,
-  extra: { totalCentavos?: number; forgivenReason?: string | null } = {},
+  extra: {
+    totalCentavos?: number;
+    forgivenReason?: string | null;
+    paidOn?: string;
+  } = {},
 ) => {
   const totalCentavos = extra.totalCentavos ?? 9900;
   return {
@@ -147,6 +155,7 @@ const shown = (
     dueOn: `${month.slice(0, 8)}10`,
     totalCentavos,
     standing,
+    paidOn: extra.paidOn ?? null,
     forgivenReason: extra.forgivenReason ?? null,
     canPay,
     serviceInvoice: null,
@@ -386,8 +395,79 @@ describe('getBilling', () => {
     const res = await get('fin', '/billing');
 
     expect(res.json().alerts).toEqual([
-      { kind: 'approaching', nextRange: { from: 151, upTo: 500 } },
+      {
+        kind: 'approaching',
+        nextRange: { from: 151, upTo: 500 },
+        // The launch prices of the two Ranges.
+        modules: [{ module: 'scheduling', priceReais: 50, nextPriceReais: 99 }],
+      },
     ]);
+  });
+
+  it('prices the next Range as the next Bill does: a price that starts next month counts', async () => {
+    await setHighestCount({
+      churchId: CHURCH,
+      month: parseCalendarDay({ value: NOVEMBER }),
+      count: 135,
+    });
+    // 01/12 at 00:00 in São Paulo.
+    const effectiveFrom = new Date('2026-12-01T03:00:00.000Z');
+    await db.insert(priceTable).values({
+      module: 'scheduling',
+      memberRange: 2,
+      priceReais: 120,
+      effectiveFrom,
+      announcedAt: new Date('2026-10-20T12:00:00.000Z'),
+    });
+
+    const res = await get('fin', '/billing');
+
+    expect(res.json().alerts[0].modules).toEqual([
+      { module: 'scheduling', priceReais: 50, nextPriceReais: 120 },
+    ]);
+  });
+
+  it('leaves out a Module with no price in the next Range, and one whose price stays the same', async () => {
+    await setHighestCount({
+      churchId: CHURCH,
+      month: parseCalendarDay({ value: NOVEMBER }),
+      count: 135,
+    });
+    const nextRangePrice = and(
+      eq(priceTable.module, 'scheduling'),
+      eq(priceTable.memberRange, 2),
+    );
+    await db.update(priceTable).set({ priceReais: 50 }).where(nextRangePrice);
+    const same = await get('fin', '/billing');
+    await db.delete(priceTable).where(nextRangePrice);
+    const none = await get('fin', '/billing');
+
+    for (const res of [same, none]) {
+      expect(res.json().alerts).toEqual([
+        {
+          kind: 'approaching',
+          nextRange: { from: 151, upTo: 500 },
+          modules: [],
+        },
+      ]);
+    }
+  });
+
+  it('says nothing of a next Range in the last one', async () => {
+    await setHighestCount({
+      churchId: CHURCH,
+      month: parseCalendarDay({ value: '2026-10-01' }),
+      count: 90_000,
+    });
+    await setHighestCount({
+      churchId: CHURCH,
+      month: parseCalendarDay({ value: NOVEMBER }),
+      count: 99_000,
+    });
+
+    const res = await get('fin', '/billing');
+
+    expect(res.json().alerts).toEqual([]);
   });
 
   it('alerts that the count moved into a higher Range than last month’s', async () => {
@@ -470,6 +550,28 @@ describe('listBills', () => {
     });
   });
 
+  it('says the day a paid Bill’s payment counts, and none for a Bill back to unpaid or with no day kept', async () => {
+    const october = await issueBill({
+      month: '2026-10-01',
+      status: 'paid',
+      paidOn: '2026-10-08',
+    });
+    const september = await issueBill({ month: '2026-09-01', status: 'paid' });
+    const august = await issueBill({
+      month: '2026-08-01',
+      charged: true,
+      paidOn: '2026-08-07',
+    });
+
+    const res = await get('fin', '/billing/bills');
+
+    expect(res.json().bills).toEqual([
+      shown(october, '2026-10-01', 'paid', false, { paidOn: '2026-10-08' }),
+      shown(september, '2026-09-01', 'paid', false),
+      shown(august, '2026-08-01', 'overdue', true),
+    ]);
+  });
+
   it("never lists this month's Bill, whatever the cursor", async () => {
     await issueBill({ month: NOVEMBER, charged: true });
     const october = await issueBill({ month: '2026-10-01', charged: true });
@@ -496,6 +598,39 @@ describe('listBills', () => {
 
     expect(res.statusCode).toBe(422);
     expect(res.json()).toMatchObject({ error: 'VALIDATION_ERROR' });
+  });
+});
+
+describe('getBillStatus', () => {
+  it('follows the Bill from unpaid to paid', async () => {
+    const id = await issueBill({ month: NOVEMBER, charged: true });
+
+    const before = await get('fin', `/billing/bills/${id}/status`);
+    await db.update(bill).set({ status: 'paid' }).where(eq(bill.id, id));
+    const after = await get('fin', `/billing/bills/${id}/status`);
+
+    expect(before.statusCode).toBe(200);
+    expect(before.json()).toEqual({ status: 'unpaid' });
+    expect(after.json()).toEqual({ status: 'paid' });
+  });
+
+  it('doesn’t find another Church’s Bill, nor one that isn’t there', async () => {
+    const other = await issueBill({ month: NOVEMBER, churchId: OTHER_CHURCH });
+
+    for (const id of [other, randomUUID()]) {
+      const res = await get('olga', `/billing/bills/${id}/status`);
+      expect(res.statusCode).toBe(404);
+      expect(res.json()).toMatchObject({ error: 'NOT_FOUND' });
+    }
+  });
+
+  it('refuses an Admin and a member', async () => {
+    const id = await issueBill({ month: NOVEMBER });
+
+    for (const as of ['ada', 'pat']) {
+      const res = await get(as, `/billing/bills/${id}/status`);
+      expect(res.statusCode).toBe(403);
+    }
   });
 });
 

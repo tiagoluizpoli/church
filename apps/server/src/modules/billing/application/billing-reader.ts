@@ -1,5 +1,6 @@
 import {
   addCalendarMonths,
+  calendarDayBounds,
   compareCalendarDays,
   firstOfMonth,
   now,
@@ -12,10 +13,14 @@ import type {
   BillsPage,
   ChurchBillViews,
   ChurchToday,
+  FindBillStatusInput,
   IBillingReader,
   IsLateInput,
   ListBillsInput,
+  ModuleRangePrices,
   PixAutomaticOfInput,
+  RangeAlert,
+  RangePricesOfInput,
   ReadBillingInput,
   TodayOfInput,
   ViewsOfInput,
@@ -25,12 +30,16 @@ import type { CourtesyRepository } from '../domain/contracts/infrastructure/cour
 import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
 import type { PaymentProviderName } from '../domain/contracts/infrastructure/payment-provider';
 import type { PixAutomaticRepository } from '../domain/contracts/infrastructure/pix-automatic.repository';
+import type { PriceTableRepository } from '../domain/contracts/infrastructure/price-table.repository';
 import {
   billStandingOf,
   canPayBill,
 } from '../domain/services/bill/bill-standing';
+import type { StoredBillStatus } from '../domain/services/bill/bill-standing.types';
 import {
   courtesyInForceAt,
+  freeUntil,
+  getsBill,
   waitsForEndingNotice,
 } from '../domain/services/courtesy/courtesy';
 import { parseBillingSwitch } from '../domain/services/grace/billing-switch';
@@ -38,7 +47,6 @@ import { isOverdue, unpaidBillFactsOf } from '../domain/services/grace/overdue';
 import { pixAutomaticStateOf } from '../domain/services/payment/pix-automatic-state';
 import type { PixAutomaticState } from '../domain/services/payment/pix-automatic-state.types';
 import { dueRangeNotices } from '../domain/services/pricing/range-notice';
-import type { RangeNotice } from '../domain/services/pricing/range-notice.types';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 
 /** Vencida follows the one overdue rule (#1552), read only for an unpaid Bill. */
@@ -63,7 +71,7 @@ export class BillingReader implements IBillingReader {
   private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly billRepository: Pick<
     BillRepository,
-    'findChurchBillOfMonth' | 'listChurchBills'
+    'findChurchBillOfMonth' | 'findChurchBillStatus' | 'listChurchBills'
   >;
   private readonly memberCountRepository: Pick<
     MemberCountRepository,
@@ -72,6 +80,10 @@ export class BillingReader implements IBillingReader {
   private readonly churchModuleRepository: Pick<
     ChurchModuleRepository,
     'listOn'
+  >;
+  private readonly priceTableRepository: Pick<
+    PriceTableRepository,
+    'findPriceInEffect'
   >;
   private readonly pixAutomaticRepository: Pick<
     PixAutomaticRepository,
@@ -88,6 +100,7 @@ export class BillingReader implements IBillingReader {
     billRepository,
     memberCountRepository,
     churchModuleRepository,
+    priceTableRepository,
     pixAutomaticRepository,
     platformSettingsRepository,
     billInvoiceReader,
@@ -98,6 +111,7 @@ export class BillingReader implements IBillingReader {
     this.billRepository = billRepository;
     this.memberCountRepository = memberCountRepository;
     this.churchModuleRepository = churchModuleRepository;
+    this.priceTableRepository = priceTableRepository;
     this.pixAutomaticRepository = pixAutomaticRepository;
     this.platformSettingsRepository = platformSettingsRepository;
     this.billInvoiceReader = billInvoiceReader;
@@ -107,7 +121,8 @@ export class BillingReader implements IBillingReader {
   }
 
   async read({ churchId }: ReadBillingInput): Promise<BillingOverview> {
-    const { day, timeZone, periods } = await this.todayOf({ churchId });
+    const facts = await this.todayOf({ churchId });
+    const { day, timeZone, periods } = facts;
     const month = firstOfMonth({ day });
     const summary = await this.billRepository.findChurchBillOfMonth({
       churchId,
@@ -131,7 +146,9 @@ export class BillingReader implements IBillingReader {
       paymentMethod:
         pixAutomatic === 'active' ? 'pix-automatic' : 'pix-or-boleto-monthly',
       pixAutomatic,
-      alerts: holdsAlerts ? [] : await this.alertsOf({ churchId, month }),
+      alerts: holdsAlerts
+        ? []
+        : await this.alertsOf({ churchId, month, facts }),
       courtesy: courtesy && {
         until: courtesy.until,
         endingNoticeSent: courtesy.endingNoticeSentAt !== null,
@@ -171,6 +188,13 @@ export class BillingReader implements IBillingReader {
       : views;
   }
 
+  findBillStatus({
+    churchId,
+    billId,
+  }: FindBillStatusInput): Promise<StoredBillStatus | null> {
+    return this.billRepository.findChurchBillStatus({ churchId, billId });
+  }
+
   /**
    * Each Bill with its standing, Pagar agora and Service Invoice, as both
    * reads show it. With billing off none is late and none can be paid (#1912).
@@ -203,7 +227,7 @@ export class BillingReader implements IBillingReader {
     const bills = summaries.map((summary) => {
       const { id, month, issuedAt, dueOn, totalCentavos } = summary;
       const { forgivenReason, lines } = summary;
-      const { status, hasPayer, hasPayableCharge } = summary;
+      const { status, paidOn, hasPayer, hasPayableCharge } = summary;
       const overdue =
         late.includes(summary) && isLate({ ...facts, summary, backOnAt });
       return {
@@ -212,6 +236,8 @@ export class BillingReader implements IBillingReader {
         issuedAt,
         dueOn,
         totalCentavos,
+        // A Bill back to unpaid keeps no day here.
+        paidOn: status === 'paid' ? paidOn : null,
         forgivenReason,
         lines,
         standing: billStandingOf({ status, hasPayer, isOverdue: overdue }),
@@ -236,17 +262,17 @@ export class BillingReader implements IBillingReader {
   }
 
   private async todayOf({ churchId }: TodayOfInput): Promise<ChurchToday> {
-    const { timeZone, periods } = await this.courtesyRepository.findFacts({
-      churchId,
-    });
-    return { day: today({ instant: now(), timeZone }), timeZone, periods };
+    const facts = await this.courtesyRepository.findFacts({ churchId });
+    const { timeZone } = facts;
+    return { ...facts, day: today({ instant: now(), timeZone }) };
   }
 
   /** As the count job decides them, shown all month while they hold. */
   private async alertsOf({
     churchId,
     month,
-  }: AlertsOfInput): Promise<RangeNotice[]> {
+    facts,
+  }: AlertsOfInput): Promise<RangeAlert[]> {
     const modules = await this.churchModuleRepository.listOn({ churchId });
     if (modules.length === 0) return [];
     const repository = this.memberCountRepository;
@@ -256,11 +282,61 @@ export class BillingReader implements IBillingReader {
       churchId,
       month: addCalendarMonths({ day: month, months: -1 }),
     });
-    return dueRangeNotices({
+    const notices = dueRangeNotices({
       highest,
       lastMonthHighest,
       sent: [],
       approachingRatio: this.approachingRatio,
     });
+    const alerts: RangeAlert[] = [];
+    for (const notice of notices) {
+      if (notice.kind === 'crossed') {
+        alerts.push(notice);
+        continue;
+      }
+      const nextPosition = notice.nextRange.position;
+      const prices = { churchId, month, facts, modules, nextPosition };
+      alerts.push({ ...notice, modules: await this.rangePricesOf(prices) });
+    }
+    return alerts;
+  }
+
+  /**
+   * What the next Range changes, Module by Module, at the prices the next
+   * Bill keeps: those in effect on next month's 1st, as in the count job's
+   * notice. Nothing about money for a Church or a Module that is free.
+   */
+  private async rangePricesOf({
+    month,
+    facts: { timeZone, periods, trials },
+    modules,
+    nextPosition,
+  }: RangePricesOfInput): Promise<ModuleRangePrices[]> {
+    const at = now();
+    const nextMonth = addCalendarMonths({ day: month, months: 1 });
+    const isFreeChurch =
+      courtesyInForceAt({ periods, at, timeZone }) !== null ||
+      !getsBill({ periods, month: nextMonth, timeZone });
+    if (isFreeChurch) return [];
+    const billAt = calendarDayBounds({ day: nextMonth, timeZone }).start;
+    const prices: ModuleRangePrices[] = [];
+    for (const module of modules) {
+      const trial = trials.find((row) => row.module === module) ?? null;
+      if (freeUntil({ periods, at, timeZone, trial })) continue;
+      const priceReais = await this.priceTableRepository.findPriceInEffect({
+        module,
+        memberRange: nextPosition - 1,
+        at: billAt,
+      });
+      const nextPriceReais = await this.priceTableRepository.findPriceInEffect({
+        module,
+        memberRange: nextPosition,
+        at: billAt,
+      });
+      if (priceReais === null || nextPriceReais === null) continue;
+      if (priceReais === nextPriceReais) continue;
+      prices.push({ module, priceReais, nextPriceReais });
+    }
+    return prices;
   }
 }

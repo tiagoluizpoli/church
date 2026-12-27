@@ -13,7 +13,9 @@ import type {
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CapabilityGate } from '@/shared/components/capability-gate';
+import { ModuleOffScreen } from '@/shared/components/module-off-screen';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import {
   invalidateMinistryReads,
   useMinistry,
@@ -34,14 +36,21 @@ export function MinistrySettings({
     permission: 'core:ministries.change',
     record: { churchId },
   });
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const isPhone = !useMediaQuery(MD_MEDIA_QUERY);
   const hasModules = modules.length > 0;
 
   const rename = async ({ name }: SaveInput) => {
+    if (name === ministry?.name) return;
     await adminApi.renameMinistry(ministryId, { name });
     await invalidateMinistryReads({ queryClient });
     toast.success(m.ministry_renamed_toast());
   };
+
+  // A leader comes here for the Módulos card alone: say why it isn't there.
+  if (schedulingOff && !hasModules && !changesMinistries) {
+    return <ModuleOffScreen module="scheduling" placement="section" />;
+  }
 
   return (
     <CapabilityGate
@@ -75,8 +84,13 @@ export function MinistrySettings({
                       key={ministry.id}
                       initialName={ministry.name}
                       onSave={rename}
-                      renderActions={(pending) => (
-                        <Button type="submit" disabled={pending}>
+                      renderActions={({ pending, isChanged }) => (
+                        // aria-disabled (not disabled), as Salvar of the Módulos card.
+                        <Button
+                          type="submit"
+                          className="aria-disabled:opacity-50"
+                          aria-disabled={pending || !isChanged || undefined}
+                        >
                           {pending ? <Spinner /> : null}
                           {pending
                             ? m.ministry_settings_saving()

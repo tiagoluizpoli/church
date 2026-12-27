@@ -66,7 +66,7 @@ export function MinistryNameForm({
           {refusal.formError}
         </p>
       ) : null}
-      {renderActions(pending)}
+      {renderActions({ pending, isChanged: name.trim() !== initialName })}
     </form>
   );
 }

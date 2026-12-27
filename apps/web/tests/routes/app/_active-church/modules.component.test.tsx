@@ -344,11 +344,11 @@ describe('who opens Módulos', () => {
   it.each([
     [
       'pt-BR',
-      'O número de membros só baixa no dia 1º, mesmo que a lista de pessoas diminua antes.',
+      'A faixa define o preço dos módulos. O número de membros só baixa no dia 1º, mesmo que a lista de pessoas diminua antes.',
     ],
     [
       'en',
-      'The member count only goes down on the 1st, even if the people list gets shorter before.',
+      'The range sets the price of the modules. The member count only goes down on the 1st, even if the people list gets shorter before.',
     ],
   ] as const)('says under the count why it can be higher than the people list, in %s (#2007)', async (locale, note) => {
     overwriteGetLocale(() => locale);
@@ -427,6 +427,19 @@ describe('the Terms of Use, before the Church accepted them', () => {
     expect(
       within(alert).getByRole('link', { name: /Termos de uso/ }),
     ).toHaveAttribute('href', '/terms/1');
+  });
+
+  it.each([
+    [true, 1],
+    [false, 0],
+  ])('says that Modules already on go on only while one is (%s)', async (isOn, times) => {
+    stored = { ...stored, isOn };
+    open();
+    await theSwitch();
+
+    expect(
+      screen.queryAllByText(m.church_modules_terms_kept(), { exact: false }),
+    ).toHaveLength(times);
   });
 
   it('asks the Owner to tick the acceptance before Confirm turns a paid Module on, and sends it', async () => {
@@ -707,7 +720,7 @@ describe("a flipped row and the Module's Trial", () => {
       'Desliga agora. Os dias de teste que faltam (até 19/01) se perdem.',
     );
     expect(row).toHaveTextContent(
-      'Os dados da escala ficam guardados por 12 meses e depois são apagados.',
+      'Os dados da escala ficam guardados por 12 meses e depois são apagados. Ao ligar antes disso, volta tudo.',
     );
   });
 
@@ -734,7 +747,77 @@ describe("a flipped row and the Module's Trial", () => {
     expect(await rowText()).toHaveTextContent('Continua funcionando até 31/12');
   });
 
-  it('says nothing of a Trial while nothing is flipped', async () => {
+  it('off after its Trial while locked: it stays read-only, with nothing about a paid month', async () => {
+    stored = { ...stored, ...trialTo('2026-12-20'), locked: true };
+    open();
+
+    const row = await rowText();
+    expect(row).toHaveTextContent(
+      'Continua só para leitura até 31/12 e desliga no fim do mês.',
+    );
+    expect(row).not.toHaveTextContent('mês pago');
+  });
+
+  it('waiting for the month’s end while locked: read-only until then', async () => {
+    stored = {
+      ...stored,
+      locked: true,
+      turningOff: {
+        kind: 'requested',
+        requestedAt: '2026-12-21T15:00:00.000Z',
+        appliesNotBefore: '2027-01-01T03:00:00.000Z',
+        latestAt: '2027-01-02T03:00:00.000Z',
+      },
+    };
+    open();
+
+    expect(
+      await screen.findByRole('listitem', { name: NAME }),
+    ).toHaveTextContent('Desliga em 01/01. Até lá, continua só para leitura.');
+  });
+
+  it('never tried: says what it costs before the flip too', async () => {
+    stored = { ...stored, isOn: false };
+    open();
+
+    expect(
+      await screen.findByRole('listitem', { name: NAME }),
+    ).toHaveTextContent('30 dias grátis, até 19/01. Depois, R$ 99/mês.');
+  });
+
+  it('on inside its Trial: an Admin, who has no next Bill beside it, reads until when it is free', async () => {
+    stored = { ...stored, ...trialTo('2027-01-19') };
+    open();
+
+    expect(
+      await screen.findByRole('listitem', { name: NAME }),
+    ).toHaveTextContent(
+      'Em período de teste: grátis até 19/01. Depois, R$ 99/mês.',
+    );
+  });
+
+  it('on inside its Trial: who sees the next Bill reads it there, not twice', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    stored = { ...stored, ...trialTo('2027-01-19') };
+    open();
+    await screen.findByText('Total');
+
+    expect(
+      screen.queryByText('Em período de teste', { exact: false }),
+    ).toBeNull();
+  });
+
+  it('on after its Trial: says nothing more of it', async () => {
+    stored = { ...stored, ...trialTo('2026-12-20') };
+    open();
+    await theSwitch();
+
+    expect(
+      screen.queryByText('Em período de teste', { exact: false }),
+    ).toBeNull();
+  });
+
+  it('off inside its Trial, nothing flipped: says nothing of it', async () => {
     stored = { ...stored, isOn: false, ...trialTo('2027-01-19') };
     open();
     await theSwitch();
@@ -752,7 +835,7 @@ describe('an unsaved change', () => {
     const row = screen.getByRole('listitem', { name: NAME });
     expect(within(row).getByText(UNSAVED)).toBeVisible();
     expect(row).toHaveTextContent(
-      'Os eventos, os ciclos e as datas continuam; só deixa de aparecer quem serve, onde e quando. Os dados da escala ficam guardados por 12 meses e depois são apagados.',
+      'Os eventos, os ciclos e as datas continuam; só deixa de aparecer quem serve, onde e quando. Os dados da escala ficam guardados por 12 meses e depois são apagados. Ao ligar antes disso, volta tudo.',
     );
     expect(row).toHaveTextContent(
       'As pessoas deixam de ver as escalas destes ciclos, que continuam abertos:',
@@ -770,10 +853,21 @@ describe('an unsaved change', () => {
 
     const row = screen.getByRole('listitem', { name: NAME });
     expect(within(row).getByText(UNSAVED)).toBeVisible();
-    expect(row).toHaveTextContent(
-      'Se a igreja já usava, volta o que estava guardado.',
-    );
+    expect(row).toHaveTextContent('Volta tudo o que estava guardado.');
+    expect(row).not.toHaveTextContent('Todos os ministérios começam');
     expect(row).not.toHaveTextContent('Dezembro 2026');
+  });
+
+  it('turning on for the first time says every Ministry starts serving, and promises nothing back', async () => {
+    stored = { ...stored, isOn: false, dataRetention: null };
+    open();
+    await flip();
+
+    const row = screen.getByRole('listitem', { name: NAME });
+    expect(row).toHaveTextContent(
+      'Todos os ministérios começam atuando na escala. Para tirar um, abra as Configurações dele.',
+    );
+    expect(row).not.toHaveTextContent('guardado');
   });
 
   it('is gone with Desfazer, and by flipping back', async () => {
@@ -1021,7 +1115,9 @@ describe('a turn-off that waits', () => {
 
     const row = await screen.findByRole('listitem', { name: NAME });
     expect(await within(row).findByText('Desligando')).toBeVisible();
-    expect(row).toHaveTextContent('Desliga em 01/01.');
+    expect(row).toHaveTextContent(
+      'Desliga em 01/01. Até lá, continua funcionando.',
+    );
     expect(row).not.toHaveTextContent('Há um evento acontecendo agora');
     await userEvent.click(button('Cancelar desligamento'));
     expect(
@@ -1441,6 +1537,38 @@ describe('while a Bill is overdue', () => {
     expect(screen.queryByText(m.error_module_turn_on_blocked())).toBeNull();
   });
 
+  it('turning off says to who sees the bills that the debt stays, and calls no month paid', async () => {
+    stored = {
+      ...stored,
+      isOn: true,
+      trial: { startedAt: '2026-11-01T12:00:00.000Z', lastDay: '2026-11-30' },
+    };
+    caller = { isChurchAdmin: true, seesBills: true };
+    open();
+    await flip();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    expect(row).toHaveTextContent(
+      'Desligar não cancela a fatura atrasada: ela continua em aberto.',
+    );
+    expect(row).not.toHaveTextContent('mês pago');
+  });
+
+  it('turning off tells an Admin no word about the debt', async () => {
+    stored = {
+      ...stored,
+      isOn: true,
+      listPriceReais: null,
+      trial: { startedAt: '2026-11-01T12:00:00.000Z', lastDay: '2026-11-30' },
+    };
+    open();
+    await flip();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    expect(row).toHaveTextContent('desliga no fim do mês.');
+    expect(row).not.toHaveTextContent(/fatura|mês pago|cobran/i);
+  });
+
   it.each([
     ['applies', { schedulingLocked: true }],
     ['waits', { schedulingLockWaiting: true }],
@@ -1667,7 +1795,7 @@ describe.each([
     locale: 'pt-BR' as const,
     name: NAME,
     turnOff: (months: number) =>
-      `só deixa de aparecer quem serve, onde e quando. Os dados da escala ficam guardados por ${months} meses e depois são apagados.`,
+      `só deixa de aparecer quem serve, onde e quando. Os dados da escala ficam guardados por ${months} meses e depois são apagados. Ao ligar antes disso, volta tudo.`,
     off: (months: number) =>
       `Os dados ficam guardados por ${months} meses depois do desligamento e então são apagados. Ao ligar antes disso, volta tudo.`,
     told: 'Os dados da Escala de voluntários serão apagados em 02/03/2028. Ligue o módulo antes dessa data para mantê-los.',
@@ -1676,7 +1804,9 @@ describe.each([
     deleted: 'Os dados da Escala de voluntários foram apagados em 02/03/2028.',
     startsEmpty:
       'Os dados deste módulo foram apagados em 02/03/2028. Ele começa vazio: todos os ministérios voltam a atuar na escala, com tempo de preparo e de encerramento 0.',
-    comesBack: 'Se a igreja já usava, volta o que estava guardado.',
+    comesBack: 'Volta tudo o que estava guardado.',
+    first:
+      'Todos os ministérios começam atuando na escala. Para tirar um, abra as Configurações dele.',
     promise: /Nada (é|foi) apagado/,
     retention: /apagad|guardados/,
   },
@@ -1684,7 +1814,7 @@ describe.each([
     locale: 'en' as const,
     name: 'Volunteer Scheduling',
     turnOff: (months: number) =>
-      `only who serves, where and when stops showing. The scheduling data is kept for ${months} months and then deleted.`,
+      `only who serves, where and when stops showing. The scheduling data is kept for ${months} months and then deleted. Turn it on before that and everything comes back.`,
     off: (months: number) =>
       `The data is kept for ${months} months after the turn-off and then deleted. When you turn it on before then, everything comes back.`,
     told: 'Volunteer Scheduling data will be deleted on 02/03/2028. Turn the module on before that date to keep it.',
@@ -1693,7 +1823,9 @@ describe.each([
     deleted: 'Volunteer Scheduling data was deleted on 02/03/2028.',
     startsEmpty:
       "This module's data was deleted on 02/03/2028. It starts empty: every Ministry serves in scheduling again, with Prep and Wrap-up times of 0.",
-    comesBack: 'If the church used it before, what was saved comes back.',
+    comesBack: 'Everything that was kept comes back.',
+    first:
+      'Every Ministry starts out serving in scheduling. To take one out, open its Settings.',
     promise: /Nothing (is|was) deleted/,
     retention: /deleted|is kept/,
   },
@@ -1858,7 +1990,8 @@ describe.each([
 
     expect(await row()).not.toHaveTextContent(text.retention);
     await flipIt();
-    expect(await row()).toHaveTextContent(text.comesBack);
+    expect(await row()).toHaveTextContent(text.first);
+    expect(await row()).not.toHaveTextContent(text.comesBack);
   });
 
   it('adds no retention sentence to the turn-off confirm with none', async () => {

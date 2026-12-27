@@ -42,7 +42,12 @@ function BellList({
       return (
         <div className="grid justify-items-center gap-2 py-2 text-sm">
           <p>{m.notification_load_error()}</p>
-          <Button type="button" variant="outline" onClick={onRetry}>
+          <Button
+            type="button"
+            variant="outline"
+            className="min-h-11 md:min-h-9"
+            onClick={onRetry}
+          >
             {m.notification_retry()}
           </Button>
         </div>

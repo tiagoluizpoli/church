@@ -123,7 +123,6 @@ export const schedulingNotificationKinds: NotificationKinds<SchedulingNotificati
           }),
           summary: m.notification_schedule_updated_body({
             cycleName: data.cycleName,
-            ministryName: data.ministryName,
           }),
           details,
         };
@@ -143,7 +142,6 @@ export const schedulingNotificationKinds: NotificationKinds<SchedulingNotificati
           }),
           summary: m.notification_schedule_published_body({
             cycleName: data.cycleName,
-            ministryName: data.ministryName,
           }),
           details: shifts.map(plain),
         };
@@ -188,27 +186,31 @@ export const schedulingNotificationKinds: NotificationKinds<SchedulingNotificati
     event_cancelled: {
       words({ data }) {
         const locale = getLocale();
+        const lines = data.shifts.map((shift) =>
+          formatShiftLine({
+            // Hidden: the Volunteer's own Ministry and Role, nothing of the Event.
+            shift: data.hidden
+              ? {
+                  ...shift,
+                  eventTitle: shift.ministryName,
+                  sectorName: undefined,
+                }
+              : shift,
+            timeZone: data.churchTimezone,
+            locale,
+          }),
+        );
         return {
           title: eventCancelledTitle({
             ...data,
             timeZone: data.churchTimezone,
           }),
-          summary: m.notification_event_cancelled_body(),
-          details: data.shifts.map((shift) => ({
-            change: 'removed' as const,
-            text: formatShiftLine({
-              // Hidden: the Volunteer's own Ministry and Role, nothing of the Event.
-              shift: data.hidden
-                ? {
-                    ...shift,
-                    eventTitle: shift.ministryName,
-                    sectorName: undefined,
-                  }
-                : shift,
-              timeZone: data.churchTimezone,
-              locale,
-            }),
-          })),
+          // The body ends on a colon: the Shifts finish its sentence.
+          summary: `${m.notification_event_cancelled_body()} ${lines.join('; ')}`,
+          details:
+            lines.length > 1
+              ? lines.map((text) => ({ change: 'removed' as const, text }))
+              : [],
         };
       },
       destination: () => MY_SCHEDULE,

@@ -47,3 +47,8 @@ export interface DeletionWordsInput {
 export interface WhatGoesInput {
   module: string;
 }
+
+export interface ChurchDayInput {
+  instant: string;
+  timeZone: string;
+}

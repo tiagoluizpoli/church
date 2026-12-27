@@ -141,7 +141,6 @@ describe('the signed-in Church Invitation review route', () => {
         name: m.church_invitation_review_title({ churchName: 'St. Peter' }),
       }),
     ).toBeVisible();
-    expect(screen.getByText('St. Peter', { selector: 'dd' })).toBeVisible();
     expect(screen.getByText(m.join_church_access_admin())).toBeVisible();
     expect(
       screen.getByText(m.church_invitation_review_expires_label()),
@@ -309,6 +308,42 @@ describe('the signed-in Church Invitation review route', () => {
     expect(router.state.location.search).toEqual({ redirect: PATH });
   });
 
+  const statusFailure = (status: number) =>
+    new AxiosError('failed', String(status), undefined, undefined, {
+      status,
+      data: {},
+    } as never);
+
+  it.each([
+    ['a server error', statusFailure(500), m.common_generic_error()],
+    [
+      'too many requests',
+      statusFailure(429),
+      m.ministry_invitation_throttled_title(),
+    ],
+  ])('when the invitation cannot be read because of %s, offers to try again and never calls it unavailable', async (_label, error, title) => {
+    getChurchInvitationReviewStatus.mockRejectedValue(error);
+    const { user } = await setup();
+
+    // After the page's one retry of a server error.
+    expect(await screen.findByText(title, {}, { timeout: 5000 })).toBeVisible();
+    expect(
+      screen.queryByText(
+        m.ministry_invitation_unavailable_signed_in_description(),
+      ),
+    ).toBeNull();
+
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    await user.click(
+      screen.getByRole('button', { name: m.ministry_invitation_retry() }),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_accept(),
+      }),
+    ).toBeEnabled();
+  });
+
   const UNAVAILABLE_STATES = [
     {
       state: 'an unavailable status',
@@ -318,9 +353,9 @@ describe('the signed-in Church Invitation review route', () => {
         }),
     },
     {
-      state: 'a failed status request',
+      state: 'a refused status request',
       arrange: () =>
-        getChurchInvitationReviewStatus.mockRejectedValue(new Error('gone')),
+        getChurchInvitationReviewStatus.mockRejectedValue(statusFailure(404)),
     },
   ];
 

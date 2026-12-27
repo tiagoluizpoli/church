@@ -12,13 +12,13 @@ import type {
   DeclinedNoticeProps,
   InvitationFactProps,
   RequestFailedAlertProps,
-  ThrottledNoticeProps,
+  StatusFailedNoticeProps,
   WrongLoginNoticeProps,
 } from '@/features/core/invitations/components/invitation-review-parts.types';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
 
-export const THROTTLED_STATUS = 429;
+const THROTTLED_STATUS = 429;
 
 export const CHURCH_ACCESS_LABELS: Record<ChurchAccessLevel, () => string> = {
   member: m.join_church_access_member,
@@ -108,16 +108,17 @@ function BackOrHomeButton() {
   );
 }
 
-export function ThrottledNotice({ onRetry }: ThrottledNoticeProps) {
+/** The invitation couldn't be read: only a real refusal says it is gone; anything passing offers a retry (#1581). */
+export function StatusFailedNotice({
+  error,
+  isRetrying,
+  onRetry,
+}: StatusFailedNoticeProps) {
+  if (!isPassingFailure(error)) return <UnavailableNotice />;
   return (
     <div className="space-y-4">
-      <Alert>
-        <p className="font-medium">{m.ministry_invitation_throttled_title()}</p>
-        <p className="text-muted-foreground">
-          {m.ministry_invitation_throttled_description()}
-        </p>
-      </Alert>
-      <Button variant="outline" onClick={onRetry}>
+      <RequestFailedAlert error={error} />
+      <Button variant="outline" disabled={isRetrying} onClick={onRetry}>
         {m.ministry_invitation_retry()}
       </Button>
     </div>

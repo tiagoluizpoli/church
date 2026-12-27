@@ -16,6 +16,13 @@ export interface RefusalMessageInput {
   timeZone: string;
 }
 
+/** Where the person the refusal is about can be found. */
+export interface RefusalLinkProps {
+  code?: string;
+  email: string;
+  ministryId: string;
+}
+
 export interface NewTabLinkProps {
   href: string;
   label: string;

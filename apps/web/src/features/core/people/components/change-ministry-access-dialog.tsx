@@ -68,10 +68,6 @@ export function ChangeMinistryAccessDialog({
     : dropping
       ? m.person_access_drop()
       : m.people_make_volunteer();
-  const levels = {
-    volunteer: m.ministry_access_level_volunteer(),
-    leader: m.ministry_access_level_leader(),
-  };
 
   // Each opening starts from the Roles held now.
   if (open !== shownOpen) {
@@ -149,7 +145,7 @@ export function ChangeMinistryAccessDialog({
                 : dropping
                   ? m.person_access_drop_title({
                       role: m.person_access_role_in({
-                        role: levels.leader,
+                        role: m.ministry_access_level_leader(),
                         ministry: card.ministryName,
                       }),
                     })
@@ -169,14 +165,7 @@ export function ChangeMinistryAccessDialog({
                     : levelDescriptions.volunteer(names)}
             </DialogDescription>
           </DialogHeader>
-          <DialogBody className="space-y-4">
-            <p className="font-medium text-sm">
-              {m.people_access_level_change(
-                promoting
-                  ? { from: levels.volunteer, to: levels.leader }
-                  : { from: levels.leader, to: levels.volunteer },
-              )}
-            </p>
+          <DialogBody className="space-y-4 empty:hidden">
             {!promoting && card.isLastLeader ? (
               <Alert role="status">
                 <AlertDescription>

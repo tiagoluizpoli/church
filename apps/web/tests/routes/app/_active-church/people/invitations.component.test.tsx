@@ -373,13 +373,7 @@ describe('Invitations page', () => {
     await rows();
     expect(
       screen.getAllByRole('columnheader').map((header) => header.textContent),
-    ).toEqual([
-      'Convite',
-      'Convidado para',
-      'Situação',
-      'Expira em ou encerrado em',
-      'Ações',
-    ]);
+    ).toEqual(['Convite', 'Convidado para', 'Situação', 'Data', 'Ações']);
     for (const gone of ['Convidado por', 'Criado em', 'Detalhes']) {
       expect(
         screen.queryByRole('columnheader', { name: gone }),
@@ -468,17 +462,17 @@ describe('Invitations page', () => {
     expect(cellsOf('late@example.com')).toEqual([
       'Worship · Voluntário',
       'Expirado',
-      '30/10/2026 09:00',
+      'Expirou em 30/10/2026 09:00',
     ]);
     expect(cellsOf('open@example.com')).toEqual([
       'Worship · Líder do ministério',
       'Pendente',
-      '20/11/2026 13:00',
+      'Expira em 20/11/2026 13:00',
     ]);
     expect(cellsOf('gone@example.com')).toEqual([
       'Administrador',
       'Encerrado',
-      '15/10/2026 18:30',
+      'Encerrado em 15/10/2026 18:30',
     ]);
     // A close time that was never recorded shows no date, never the expiry.
     expect(cellsOf('old@example.com')).toEqual([
@@ -1203,7 +1197,7 @@ describe('Invitations revoke', () => {
       'Revogar o convite para admin@example.com?',
     );
     expect(dialog).toHaveTextContent(
-      'Todos os convites de ministério pendentes desta oferta também são revogados.',
+      'A pessoa não poderá mais aceitar este convite, nem os de ministério que vieram junto, e não será avisada.',
     );
     const listCalls = listInvitations.mock.calls.length;
     await user.click(

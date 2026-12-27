@@ -331,6 +331,49 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(await stopRequestedAt(unknownId)).toBeUndefined();
   });
 
+  it('lets a leader change the minutes of their own Ministry and nothing else (#2017)', async () => {
+    const fixture = await seed();
+    const foreign = await buildMinistry({
+      db,
+      churchId: OTHER_CHURCH_ID,
+      name: 'Foreign',
+    });
+
+    const saved = await updateScheduling(
+      fixture.kidsId,
+      { prepMinutes: 25, wrapUpMinutes: 10 },
+      KIDS_LEADER,
+    );
+
+    expect(saved.statusCode).toBe(200);
+    expect(saved.json()).toMatchObject({
+      state: 'serving',
+      prepMinutes: 25,
+      wrapUpMinutes: 10,
+    });
+    for (const body of [
+      { serving: false },
+      { serving: true },
+      { serving: false, prepMinutes: 5 },
+    ]) {
+      const refused = await updateScheduling(fixture.kidsId, body, KIDS_LEADER);
+      expect(refused.statusCode).toBe(403);
+      expect(refused.json().error).toBe('FORBIDDEN');
+    }
+    for (const ministryId of [fixture.worshipId, foreign.id]) {
+      const refused = await updateScheduling(
+        ministryId,
+        { prepMinutes: 5 },
+        KIDS_LEADER,
+      );
+      expect(refused.statusCode).toBe(404);
+    }
+    expect((await getScheduling(fixture.kidsId)).json()).toEqual(saved.json());
+    expect((await getScheduling(fixture.worshipId)).json()).toMatchObject({
+      prepMinutes: 0,
+    });
+  });
+
   it('is Stopping until the last Event under way ends, then stopped', async () => {
     const fixture = await seed();
     await serve({
@@ -445,7 +488,7 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     });
   });
 
-  it("lets the Ministry's leader read but not change it", async () => {
+  it("lets a leader read their own Ministry's part and not another's", async () => {
     const fixture = await seed();
 
     expect((await getScheduling(fixture.kidsId, KIDS_LEADER)).statusCode).toBe(
@@ -454,27 +497,6 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(
       (await getScheduling(fixture.worshipId, KIDS_LEADER)).statusCode,
     ).toBe(404);
-    expect(
-      (await updateScheduling(fixture.kidsId, { serving: false }, KIDS_LEADER))
-        .statusCode,
-    ).toBe(403);
-    const saved = { prepMinutes: 15, wrapUpMinutes: 10 };
-    expect((await updateScheduling(fixture.kidsId, saved)).statusCode).toBe(
-      200,
-    );
-    expect(
-      (
-        await updateScheduling(
-          fixture.kidsId,
-          { prepMinutes: 45, wrapUpMinutes: 30 },
-          KIDS_LEADER,
-        )
-      ).statusCode,
-    ).toBe(403);
-    expect((await getScheduling(fixture.kidsId)).json()).toMatchObject({
-      state: 'serving',
-      ...saved,
-    });
   });
 });
 

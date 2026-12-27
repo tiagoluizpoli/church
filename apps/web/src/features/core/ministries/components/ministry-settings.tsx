@@ -18,10 +18,9 @@ import {
   invalidateMinistryReads,
   useMinistry,
 } from '@/shared/queries/ministry-queries';
-import { isModuleOff } from '@/shared/utils/module-state';
 import { adminApi } from '@/utils/api-instances';
 
-/** For who may change the Church's Ministries. Renaming keeps the identity, so every view shows the new name. */
+/** The name and Arquivar are for who may change the Church's Ministries; a Ministry's leader gets the Módulos card alone. Renaming keeps the identity, so every view shows the new name. */
 export function MinistrySettings({
   ministryId,
   modules,
@@ -30,13 +29,13 @@ export function MinistrySettings({
   const ministry = useMinistry({ ministryId }).data;
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
 
-  const { modulesOn } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
+  const changesMinistries = access.can({
+    permission: 'core:ministries.change',
+    record: { churchId },
+  });
   const isPhone = !useMediaQuery(MD_MEDIA_QUERY);
-  const shownModules = modules.filter(
-    ({ module }) => !isModuleOff({ module, modulesOn }),
-  );
-
-  const hasModules = shownModules.length > 0;
+  const hasModules = modules.length > 0;
 
   const rename = async ({ name }: SaveInput) => {
     await adminApi.renameMinistry(ministryId, { name });
@@ -46,12 +45,7 @@ export function MinistrySettings({
 
   return (
     <CapabilityGate
-      allow={(access) =>
-        access.can({
-          permission: 'core:ministries.change',
-          record: { churchId },
-        })
-      }
+      allow={() => changesMinistries || hasModules}
       refusal="no-access"
     >
       {ministry ? (
@@ -65,39 +59,41 @@ export function MinistrySettings({
                   : undefined
               }
             >
-              <section
-                className={
-                  hasModules
-                    ? 'surface-panel space-y-4 p-4'
-                    : 'surface-panel space-y-4 p-4 lg:max-w-xl'
-                }
-              >
-                <h2 className="font-semibold text-lg">
-                  {m.ministry_settings_name_title()}
-                </h2>
-                <div className="max-w-sm">
-                  <MinistryNameForm
-                    key={ministry.id}
-                    initialName={ministry.name}
-                    onSave={rename}
-                    renderActions={(pending) => (
-                      <Button type="submit" disabled={pending}>
-                        {pending ? <Spinner /> : null}
-                        {pending
-                          ? m.ministry_settings_saving()
-                          : m.ministry_settings_save()}
-                      </Button>
-                    )}
-                  />
-                </div>
-              </section>
+              {changesMinistries ? (
+                <section
+                  className={
+                    hasModules
+                      ? 'surface-panel space-y-4 p-4'
+                      : 'surface-panel space-y-4 p-4 lg:max-w-xl'
+                  }
+                >
+                  <h2 className="font-semibold text-lg">
+                    {m.ministry_settings_name_title()}
+                  </h2>
+                  <div className="max-w-sm">
+                    <MinistryNameForm
+                      key={ministry.id}
+                      initialName={ministry.name}
+                      onSave={rename}
+                      renderActions={(pending) => (
+                        <Button type="submit" disabled={pending}>
+                          {pending ? <Spinner /> : null}
+                          {pending
+                            ? m.ministry_settings_saving()
+                            : m.ministry_settings_save()}
+                        </Button>
+                      )}
+                    />
+                  </div>
+                </section>
+              ) : null}
               {hasModules ? (
                 <section className="surface-panel max-w-xl space-y-4 p-4">
                   <h2 className="font-semibold text-lg">
                     {m.ministry_modules_title()}
                   </h2>
                   <ul className="divide-y divide-border">
-                    {shownModules.map(({ module, Row }) => (
+                    {modules.map(({ module, Row }) => (
                       <li key={module} className="py-4 first:pt-0 last:pb-0">
                         {/* Keyed by Ministry: another Ministry's settings start clean. */}
                         <Row key={ministry.id} ministryId={ministry.id} />
@@ -107,7 +103,9 @@ export function MinistrySettings({
                 </section>
               ) : null}
             </div>
-            <MinistryArchive ministryId={ministry.id} name={ministry.name} />
+            {changesMinistries ? (
+              <MinistryArchive ministryId={ministry.id} name={ministry.name} />
+            ) : null}
           </div>
         </FormControlSizeProvider>
       ) : null}

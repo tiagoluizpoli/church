@@ -744,7 +744,7 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
         ...admin.rules,
         held: admin.rules?.held.filter(
           ({ permission }) =>
-            permission !== 'scheduling:ministry-settings.change',
+            permission !== 'scheduling:ministry-minutes.change',
         ),
       },
     });
@@ -835,5 +835,111 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
     );
     expect(await findPrep(await findCard())).toHaveValue('0');
     expect(updateMinistryScheduling).not.toHaveBeenCalled();
+  });
+});
+
+describe('Configurações of a Ministry the caller leads', () => {
+  const leader = {
+    ledMinistryIds: [MINISTRY_ID],
+    hasVolunteerMembership: true,
+  };
+  const signInAs = (persona: Parameters<typeof callerCapabilitiesFixture>[0]) =>
+    getCallerCapabilities.mockResolvedValue(callerCapabilitiesFixture(persona));
+  const minutesField = (card: Card, name: string) =>
+    card.findByRole('textbox', { name });
+
+  it('holds the Módulos card alone: no name, no Arquivar', async () => {
+    signInAs(leader);
+    await openCard();
+
+    expect(
+      screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
+    ).toEqual([m.ministry_modules_title()]);
+    expect(tabNames()).toContain(m.ministry_tab_settings());
+  });
+
+  it('saves the minutes, without the switch in the request', async () => {
+    signInAs(leader);
+    const user = userEvent.setup();
+    const card = await openCard();
+
+    const prep = await minutesField(
+      card,
+      m.ministry_module_prep_minutes_label(),
+    );
+    await user.clear(prep);
+    await user.type(prep, '25');
+    await user.click(
+      card.getByRole('button', { name: m.ministry_settings_save() }),
+    );
+
+    await waitFor(() =>
+      expect(toastSuccess).toHaveBeenCalledWith(
+        m.ministry_module_minutes_saved_toast(),
+      ),
+    );
+    expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
+      MINISTRY_ID,
+      { prepMinutes: 25 },
+    );
+  });
+
+  it.each<State>([
+    'serving',
+    'stopping',
+    'stopped',
+  ])("shows the switch's state and who may change it (%s)", async (state) => {
+    signInAs(leader);
+    part = { state, stopWouldWait: state === 'stopping' };
+    const card = await openCard();
+
+    const toggle = await findSwitch(card);
+    expect(toggle).toHaveAttribute('aria-checked', String(state === 'serving'));
+    expect(toggle).toHaveAttribute('aria-disabled', 'true');
+    expect(toggle).toHaveAccessibleDescription(
+      `${m.ministry_module_volunteer_scheduling_description()} ${m.ministry_module_who_switches()}`,
+    );
+    expect(card.queryByRole('button', cancelStop())).toBeNull();
+    await userEvent.setup().click(toggle);
+    expect(updateMinistryScheduling).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['the leader', leader],
+    ['an Admin', { isChurchAdmin: true }],
+  ])('is read-only for %s while Scheduling is locked, with no line about who switches', async (_who, persona) => {
+    signInAs({ ...persona, schedulingLocked: true });
+    const card = await openCard();
+
+    expect(await findSwitch(card)).toHaveAttribute('aria-disabled', 'true');
+    expect(
+      await minutesField(card, m.ministry_module_prep_minutes_label()),
+    ).toBeDisabled();
+    expect(
+      card.queryByRole('button', { name: m.ministry_settings_save() }),
+    ).toBeNull();
+    expect(card.queryByText(m.ministry_module_who_switches())).toBeNull();
+  });
+
+  it('is refused, with no tab, while the Church has Scheduling off', async () => {
+    signInAs({ ...leader, schedulingOff: true });
+    renderRoute({
+      initialPath: `/app/ministries/${MINISTRY_ID}/settings`,
+      churchTimezone: 'UTC',
+    });
+
+    expect(await screen.findByText(m.shell_no_access())).toBeVisible();
+    expect(tabNames()).not.toContain(m.ministry_tab_settings());
+  });
+
+  it('is refused for a Ministry they do not lead', async () => {
+    signInAs(leader);
+    renderRoute({
+      initialPath: `/app/ministries/${OTHER_MINISTRY_ID}/settings`,
+      churchTimezone: 'UTC',
+    });
+
+    expect(await screen.findByText(m.shell_no_access())).toBeVisible();
+    expect(tabNames()).not.toContain(m.ministry_tab_settings());
   });
 });

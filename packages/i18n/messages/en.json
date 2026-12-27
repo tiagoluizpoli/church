@@ -858,6 +858,7 @@
   "ministry_module_volunteer_scheduling_stop_title": "Stop Volunteer Scheduling?",
   "ministry_module_volunteer_scheduling_stop_description": "The Ministry finishes the Events it already serves and enters no new ones.",
   "ministry_module_volunteer_scheduling_stop_confirm": "Stop",
+  "ministry_module_who_switches": "Only the Owner and administrators can turn it on or off.",
   "ministry_module_stopping": "Stopping",
   "ministry_module_cancel_stop": "Cancel stop",
   "ministry_module_stopping_until": "Ends after {date} ({cycles}).",

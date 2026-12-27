@@ -21,6 +21,7 @@ export interface SchedulingPermissionRecords {
   'scheduling:swap-requests.view': MinistryScoped;
   'scheduling:swap-requests.change': MinistryScoped;
   'scheduling:ministry-settings.change': MinistryScoped;
+  'scheduling:ministry-minutes.change': MinistryScoped;
   'scheduling:own-schedule.view': OwnedByVolunteer;
   'scheduling:own-availability.view': OwnedByVolunteer;
   'scheduling:own-availability.change': OwnedByVolunteer;

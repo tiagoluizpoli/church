@@ -629,6 +629,8 @@ describe('CycleBuilder move with every other place full (#1637)', () => {
     fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
     fireEvent.pointerUp(document, { clientX: 120, clientY: 10 });
 
+    // dnd-kit swallows clicks for 50 ms after a drag; the next test clicks.
+    await new Promise((resolve) => setTimeout(resolve, 60));
     expect(move).not.toHaveBeenCalled();
   });
 });

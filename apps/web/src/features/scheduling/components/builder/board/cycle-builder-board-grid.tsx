@@ -23,6 +23,7 @@ import {
   isActiveAssignment,
   isCancelledEvent,
 } from '../../../utils/scheduling-rules';
+import { PickerSlotContext } from '../assignment/assignment-picker-index';
 import type {
   BoardCellHandlers,
   BoardCellProps,
@@ -104,6 +105,7 @@ const BoardCell = memo(function BoardCell({
   const eventTimeBlockLabel =
     shift.label ??
     `${timeLabel({ instant: shift.startTime, timeZone })} – ${timeLabel({ instant: shift.endTime, timeZone })}`;
+  const dateText = dateLabel({ day: date, locale: getLocale() });
   const focusOnRequirement = () =>
     handlers.onFocusRequirement({
       key: focusKey({ shiftRequirementId: requirement.id }),
@@ -111,7 +113,7 @@ const BoardCell = memo(function BoardCell({
         roleLabel,
         eventTimeBlockLabel,
         eventTitle,
-        dateText: dateLabel({ day: date, locale: getLocale() }),
+        dateText,
       }),
       shiftId: shift.shiftId,
       shiftRequirementId: requirement.id,
@@ -120,32 +122,36 @@ const BoardCell = memo(function BoardCell({
       eventTimeBlockLabel,
     });
   return (
-    <CycleBuilderCell
-      currentInstant={currentInstant}
-      shift={shift}
-      shiftRequirementId={requirement.id}
-      roleId={requirement.roleId}
-      roleLabel={roleLabel}
-      displayRoleLabel={roleName}
-      peopleNeeded={requirement.peopleNeeded}
-      assignments={assignments}
-      eventTimeBlockLabel={eventTimeBlockLabel}
-      selectedVolunteerId={selectedVolunteerId}
-      selectedVolunteerName={selectedVolunteerName}
-      isFocused={isFocused}
-      railIsBeside={railIsBeside}
-      isEditable={!readOnly}
-      onFocus={focusOnRequirement}
-      onToggleFocus={() =>
-        isFocused ? handlers.onClearFocus() : focusOnRequirement()
-      }
-      onSelect={handlers.onSelectAssignment}
-      onRemove={handlers.onRemoveAssignment}
-      onMove={handlers.onMoveAssignment}
-      failedWrites={failedWrites}
-      onRetryFailedWrite={handlers.onRetryFailedWrite}
-      onDismissFailedWrite={handlers.onDismissFailedWrite}
-    />
+    <PickerSlotContext.Provider
+      value={`${eventTimeBlockLabel} · ${eventTitle} · ${dateText}`}
+    >
+      <CycleBuilderCell
+        currentInstant={currentInstant}
+        shift={shift}
+        shiftRequirementId={requirement.id}
+        roleId={requirement.roleId}
+        roleLabel={roleLabel}
+        displayRoleLabel={roleName}
+        peopleNeeded={requirement.peopleNeeded}
+        assignments={assignments}
+        eventTimeBlockLabel={eventTimeBlockLabel}
+        selectedVolunteerId={selectedVolunteerId}
+        selectedVolunteerName={selectedVolunteerName}
+        isFocused={isFocused}
+        railIsBeside={railIsBeside}
+        isEditable={!readOnly}
+        onFocus={focusOnRequirement}
+        onToggleFocus={() =>
+          isFocused ? handlers.onClearFocus() : focusOnRequirement()
+        }
+        onSelect={handlers.onSelectAssignment}
+        onRemove={handlers.onRemoveAssignment}
+        onMove={handlers.onMoveAssignment}
+        failedWrites={failedWrites}
+        onRetryFailedWrite={handlers.onRetryFailedWrite}
+        onDismissFailedWrite={handlers.onDismissFailedWrite}
+      />
+    </PickerSlotContext.Provider>
   );
 });
 

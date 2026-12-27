@@ -121,7 +121,7 @@ const STRIP_COLLISION = {
   fallbackAxisSide: 'none',
 } as const;
 
-function BalloonContent({ request, board }: BalloonContentProps) {
+function BalloonContent({ request, board, chip }: BalloonContentProps) {
   const flow = useSwapRequestFlow(request);
   const bodyRef = useRef<HTMLDivElement>(null);
   useStepFocus({ step: flow.step, bodyRef, balloon: true });
@@ -132,6 +132,8 @@ function BalloonContent({ request, board }: BalloonContentProps) {
         // Above the chip: the chip's picker opens below it.
         side="top"
         align="start"
+        // The whole chip: on two lines the tag is its lower half, and the strip would cover the name.
+        anchor={chip}
         collisionAvoidance={STRIP_COLLISION}
         // Within the board, so it never reaches over the rail's list.
         collisionBoundary={board ?? undefined}
@@ -240,6 +242,7 @@ function SwapRequestTagFor({ assignmentId, request }: SwapRequestTagForProps) {
           key={request.id}
           request={request}
           board={tagRef.current?.closest('.builder-board-flat')}
+          chip={tagRef.current?.closest('.assignment-split-chip')}
         />
       ) : null}
     </Popover>

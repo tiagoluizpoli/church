@@ -588,7 +588,7 @@ export function ScheduleExport({
                   value: option.names,
                   label: option.label(),
                 }))}
-                hint={m.export_names_hint()}
+                hint={names === 'short' ? m.export_names_hint() : undefined}
                 // Excel always lists full names.
                 disabled={format === 'xlsx'}
                 onChange={(value) => {

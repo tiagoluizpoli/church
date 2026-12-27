@@ -614,6 +614,25 @@ it('shows indistinguishable not found for a foreign Ministry leader receiving 40
   );
 });
 
+it('keeps a failed board read on the page, with a retry that loads it', async () => {
+  getCycleBuilderData.mockRejectedValueOnce(
+    new AxiosError('Failed', undefined, undefined, undefined, {
+      // A 4xx is not retried by itself, so the leader's retry is what loads it.
+      status: 400,
+    } as AxiosResponse),
+  );
+  renderRoute({
+    initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+    churchTimezone: 'UTC',
+  });
+  await userEvent.click(
+    within(
+      await screen.findByTestId('builder-retryable-error-state'),
+    ).getByRole('button'),
+  );
+  expect(await screen.findByTestId('event-builder-route')).toBeVisible();
+});
+
 it('preserves the assign destination when signed out', async () => {
   getSession.mockResolvedValue({ data: null });
   const path = '/app/schedules/ministry-1/cycle-1/assign';

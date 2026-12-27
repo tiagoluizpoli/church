@@ -807,18 +807,20 @@ function MyScheduleIntro({ counts }: MyScheduleIntroProps) {
 
 function EmptySchedule() {
   return (
-    <div className="space-y-2" role="status">
-      <p className="text-muted-foreground">{m.my_schedule_empty()}</p>
-      <Link
-        to="/app/availability"
-        className={buttonVariants({
-          variant: 'outline',
-          className: 'min-h-11 md:min-h-0',
-        })}
-      >
-        {m.my_schedule_empty_availability()}
-      </Link>
-    </div>
+    <Card className="surface-panel">
+      <CardContent className="space-y-2" role="status">
+        <p className="text-muted-foreground text-sm">{m.my_schedule_empty()}</p>
+        <Link
+          to="/app/availability"
+          className={buttonVariants({
+            variant: 'outline',
+            className: 'min-h-11 md:min-h-0',
+          })}
+        >
+          {m.my_schedule_empty_availability()}
+        </Link>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -906,7 +908,14 @@ function MySchedule({
             <NextAssignment row={next} {...context} />
           </div>
         ) : null}
-        <div className="min-w-0 space-y-4 md:col-span-2 md:row-start-2 2xl:col-span-1 2xl:col-start-1 2xl:row-span-2 2xl:row-start-1">
+        <div
+          className={cn(
+            'min-w-0 space-y-4',
+            isEmpty
+              ? 'md:col-start-1 md:row-start-1 2xl:row-span-2'
+              : 'md:col-span-2 md:row-start-2 2xl:col-span-1 2xl:col-start-1 2xl:row-span-2 2xl:row-start-1',
+          )}
+        >
           {!isEmpty && data.options ? (
             <FilterBar
               filters={filters}

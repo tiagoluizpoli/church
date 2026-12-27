@@ -1,4 +1,9 @@
-import { type Instant, parseCalendarDay, parseInstant } from '@lunalabs/time';
+import {
+  addCalendarDays,
+  type Instant,
+  parseCalendarDay,
+  parseInstant,
+} from '@lunalabs/time';
 import { describe, expect, it } from 'vitest';
 import type {
   ChurchModule,
@@ -414,6 +419,8 @@ describe('retentionViewOf: what the Modules screen reads', () => {
   it('tells no day before the first warning counts', () => {
     expect(view(offRecord(OFF))).toEqual({
       periodMonths: 12,
+      // The first warning, not queued yet on 24/02, is late: 30 days from it.
+      deletionOn: '2028-03-25',
       toldDeletionOn: null,
       deletedOn: null,
     });
@@ -432,6 +439,7 @@ describe('retentionViewOf: what the Modules screen reads', () => {
   it('drops the day once a longer period drops the warnings', () => {
     expect(view(offRecord(OFF, firstCounted), 24)).toEqual({
       periodMonths: 24,
+      deletionOn: '2029-03-02',
       toldDeletionOn: null,
       deletedOn: null,
     });
@@ -453,6 +461,185 @@ describe('retentionViewOf: what the Modules screen reads', () => {
     };
 
     expect(view(record).deletedOn).toBeNull();
+  });
+});
+
+describe('the deletion day Módulos names before any warning (#2038)', () => {
+  interface NamedInput {
+    record: ChurchModule;
+    at: string;
+    months?: number;
+    timeZone?: string;
+  }
+
+  const named = ({
+    record,
+    at,
+    months = 12,
+    timeZone = TIME_ZONE,
+  }: NamedInput) =>
+    retentionViewOf({
+      hasShare: true,
+      record,
+      months,
+      timeZone,
+      at: local(at),
+    })?.deletionOn;
+
+  it.each([
+    ['a plain day', '2027-02-08T10:00:00', '2028-02-08'],
+    ['a 1st, moved to the 2nd', '2027-03-01T00:00:00', '2028-03-02'],
+    ['29 February, clamped to the 28th', '2028-02-29T10:00:00', '2029-02-28'],
+    ['the last minute of a day', '2027-02-28T23:59:00', '2028-02-28'],
+    ['the first minute of a day', '2027-02-27T00:00:00', '2028-02-27'],
+  ])('off on %s', (_, off, deletionOn) => {
+    expect(named({ record: offRecord(local(off)), at: off })).toBe(deletionOn);
+  });
+
+  it("counts in the Church's days, not another zone's", () => {
+    const record = offRecord(local('2027-02-08T23:30:00'));
+    const at = '2027-02-08T23:30:00';
+
+    expect(named({ record, at })).toBe('2028-02-08');
+    expect(named({ record, at, timeZone: 'UTC' })).toBe('2028-02-09');
+  });
+
+  it('moves with the period in effect', () => {
+    const at = '2027-06-01T10:00:00';
+
+    expect(named({ record: offRecord(OFF), at, months: 24 })).toBe(
+      '2029-03-02',
+    );
+  });
+
+  it('late with the first warning: 30 days on, and from the 2nd on a 1st', () => {
+    const record = offRecord(OFF);
+
+    expect(named({ record, at: '2028-01-31T10:00:00' })).toBe('2028-03-02');
+    expect(named({ record, at: '2028-02-01T10:00:00' })).toBe('2028-03-03');
+    expect(named({ record, at: '2028-02-04T10:00:00' })).toBe('2028-03-05');
+  });
+
+  it('queued and not delivered yet: the day it would name today, never before the one it was queued with', () => {
+    const queued = {
+      deletionOn: day('2028-03-02'),
+      firstQueuedAt: local('2028-01-31T00:00:00'),
+    };
+
+    expect(
+      named({ record: offRecord(OFF, queued), at: '2028-01-31T10:00:00' }),
+    ).toBe('2028-03-02');
+    // It may still be delivered on a 1st: 30 days from it is 02/03.
+    expect(
+      named({ record: offRecord(OFF, queued), at: '2028-02-01T10:00:00' }),
+    ).toBe('2028-03-02');
+    expect(
+      named({
+        record: offRecord(OFF, { ...queued, deletionOn: day('2028-09-02') }),
+        at: '2028-02-03T10:00:00',
+      }),
+    ).toBe('2028-09-02');
+  });
+
+  it('once told: the told day, as a late last warning moves it', () => {
+    const late = {
+      ...BOTH_COUNTED,
+      lastWarnedAt: local('2028-02-27T00:01:00'),
+    };
+
+    expect(
+      named({
+        record: offRecord(OFF, BOTH_COUNTED),
+        at: '2028-02-25T10:00:00',
+      }),
+    ).toBe('2028-03-02');
+    expect(
+      named({ record: offRecord(OFF, late), at: '2028-02-27T10:00:00' }),
+    ).toBe('2028-03-05');
+  });
+
+  it('turned on and off again after the warnings: counts from the new turn-off', () => {
+    const again = offRecord(local('2028-02-25T10:00:00'), {
+      ...BOTH_COUNTED,
+      from: OFF,
+    });
+
+    expect(named({ record: again, at: '2028-02-25T10:00:00' })).toBe(
+      '2029-02-25',
+    );
+  });
+
+  it('names none while on, while a turn-off waits, and once deleted', () => {
+    const off = offRecord(OFF);
+    const at = '2028-03-10T10:00:00';
+
+    expect(named({ record: { ...off, isOn: true }, at })).toBeNull();
+    expect(
+      named({ record: { ...off, isOn: true, turningOff: WAITING }, at }),
+    ).toBeNull();
+    const dataDeletedAt = local('2028-03-02T00:10:00');
+    expect(named({ record: { ...off, dataDeletedAt }, at })).toBeNull();
+  });
+
+  interface LivedInput {
+    off: string;
+    /** Days the job didn't run. */
+    down?: readonly string[];
+  }
+
+  /** The job's own rule run every day to the deletion, with the day named on each. */
+  function live({ off, down = [] }: LivedInput) {
+    const changedAt = local(off);
+    let marks: Partial<RetentionMarks> = {};
+    const namedDays = new Set<string>();
+    let today = day(off.slice(0, 10));
+    for (;;) {
+      today = addCalendarDays({ day: today, days: 1 });
+      const at = local(`${today}T00:10:00`);
+      if (!down.includes(today)) {
+        const { next } = counting({ record: offRecord(changedAt, marks), at });
+        if (next.step === 'delete') return { deletedOn: today, namedDays };
+        if (next.step === 'queue-warning') {
+          marks =
+            next.warning === 'first'
+              ? {
+                  deletionOn: counting({
+                    record: offRecord(changedAt, marks),
+                    at,
+                  }).clock.deletionOn,
+                  firstQueuedAt: at,
+                  firstWarnedAt: at,
+                }
+              : { ...marks, lastQueuedAt: at, lastWarnedAt: at };
+        }
+      }
+      const record = offRecord(changedAt, marks);
+      namedDays.add(String(named({ record, at: `${today}T12:00:00` })));
+    }
+  }
+
+  it.each([
+    '2027-03-01T00:00:00',
+    '2027-02-08T10:00:00',
+    '2027-02-28T23:30:00',
+    '2028-02-29T10:00:00',
+    '2027-01-31T10:00:00',
+    '2027-03-31T10:00:00',
+    '2027-12-31T23:59:00',
+  ])('off at %s: every day until then names the very day the data goes', (off) => {
+    const { deletedOn, namedDays } = live({ off });
+
+    expect([...namedDays]).toEqual([deletedOn]);
+  });
+
+  it('server down over the first warning: the data never goes before a day that was named', () => {
+    const { deletedOn, namedDays } = live({
+      off: '2027-03-01T00:00:00',
+      down: ['2028-01-31', '2028-02-01', '2028-02-02', '2028-02-03'],
+    });
+
+    expect(deletedOn).toBe('2028-03-05');
+    expect([...namedDays].toSorted().at(-1)).toBe(deletedOn);
   });
 });
 

@@ -226,11 +226,7 @@ export function stateBadgeProps({
 
 export function eventStatusBadgeVariant({
   status,
-}: EventStatusVariantInput): 'default' | 'destructive' | 'secondary' {
-  if (status === 'scheduled') {
-    return 'default';
-  }
-
+}: EventStatusVariantInput): 'destructive' | 'secondary' {
   if (status === 'cancelled') {
     return 'destructive';
   }

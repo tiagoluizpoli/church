@@ -292,11 +292,30 @@ export function retentionWarningDay({
 }
 
 /**
- * What the Modules screen reads of one Module's retention: the period; the
- * deletion day once the first warning counted, unless a longer period dropped
- * the warnings; and the day its data went, if it went in this time off. Null
- * for a Module with no retention share, whose data is never counted or
- * deleted, and for one never turned on, which has none.
+ * The day a counting Module's data goes, as today stands. Once the first
+ * warning counted, the day it named, as moved since. Before, the day that
+ * warning would name if it counted today: the period's, or later when the
+ * warning is late, so the data never goes before the day answered.
+ */
+function deletionDay({ clock, today: todayIs }: NextActionInput): CalendarDay {
+  const { marks, deletionOn, deletesFrom } = clock;
+  if (marks.firstWarnedAt) return deletesFrom;
+  // One already queued may count today, a 1st too; one still to queue waits for the 2nd.
+  const countsOn = marks.firstQueuedAt
+    ? todayIs
+    : offTheFirst({ day: todayIs });
+  // A period made shorter since keeps the day the warning was queued with.
+  const from = latestDay({ days: [deletionOn, marks.deletionOn] });
+  return namedDay({ from, todayIs: countsOn, days: FIRST_WARNING_DAYS });
+}
+
+/**
+ * What the Modules screen reads of one Module's retention: the period; the day
+ * its data goes, while the time off counts; the deletion day the Owner was told
+ * once the first warning counted, unless a longer period dropped the warnings;
+ * and the day its data went, if it went in this time off. Null for a Module
+ * with no retention share, whose data is never counted or deleted, and for one
+ * never turned on, which has none.
  */
 export function retentionViewOf({
   hasShare,
@@ -322,8 +341,13 @@ export function retentionViewOf({
     decision.status === 'counting' && !decision.clock.dropsMarks
       ? decision.clock.toldDeletionOn
       : null;
+  const todayIs = today({ instant: at, timeZone });
   return {
     periodMonths: months,
+    deletionOn:
+      decision.status === 'counting'
+        ? deletionDay({ clock: decision.clock, today: todayIs })
+        : null,
     toldDeletionOn: told,
     deletedOn: deletedAt ? today({ instant: deletedAt, timeZone }) : null,
   };

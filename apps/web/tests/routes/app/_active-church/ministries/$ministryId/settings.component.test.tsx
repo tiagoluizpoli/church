@@ -72,12 +72,18 @@ vi.mock('sonner', () => ({
 
 type State = 'serving' | 'stopping' | 'stopped';
 
+interface StopEnd {
+  lastEnd: string;
+  cycleNames: string[];
+}
+
 interface Part {
   state: State;
   stopWouldWait: boolean;
   prepMinutes?: number;
   wrapUpMinutes?: number;
-  stoppingAfter?: { lastEnd: string; cycleNames: string[] } | null;
+  stopWouldEndAfter?: StopEnd | null;
+  stoppingAfter?: StopEnd | null;
 }
 
 interface PatchBody {
@@ -218,6 +224,53 @@ describe('the Módulos card in Configurações', () => {
     );
     expect(await findSwitch(card)).not.toBeChecked();
     expect(tabNames()).toContain(m.ministry_tab_usual_setup());
+  });
+
+  it('says in the dialog until when it still serves, and after confirming what the server answered', async () => {
+    part = {
+      state: 'serving',
+      stopWouldWait: true,
+      stopWouldEndAfter: {
+        lastEnd: '2027-02-28T15:00:00.000Z',
+        cycleNames: ['Janeiro', 'Fevereiro'],
+      },
+    };
+    // An Event came in while the dialog was open.
+    updateMinistryScheduling.mockImplementation(async () => {
+      part = {
+        state: 'stopping',
+        stopWouldWait: true,
+        stopWouldEndAfter: null,
+        stoppingAfter: {
+          lastEnd: '2027-03-07T15:00:00.000Z',
+          cycleNames: ['Janeiro', 'Fevereiro', 'Março'],
+        },
+      };
+      return answer();
+    });
+    const user = userEvent.setup();
+    const card = await openCard();
+
+    await user.click(await findSwitch(card));
+    const dialog = within(await screen.findByRole('alertdialog'));
+    expect(
+      dialog.getByText(
+        'O ministério termina os eventos em que já atua e não entra em eventos novos. Ele encerra depois de 28/02/2027 (Janeiro e Fevereiro). Até lá, dá para cancelar. A configuração dele fica guardada.',
+      ),
+    ).toBeVisible();
+    await user.click(
+      dialog.getByRole('button', {
+        name: m.ministry_module_volunteer_scheduling_stop_confirm(),
+      }),
+    );
+
+    const line = await card.findByText(
+      m.ministry_module_stopping_until({
+        date: '07/03/2027',
+        cycles: 'Janeiro, Fevereiro e Março',
+      }),
+    );
+    expect(line.closest('[aria-live="polite"]')).not.toBeNull();
   });
 
   it('serves again after Cancelar encerramento, with the focus kept in the row', async () => {

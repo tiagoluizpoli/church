@@ -2906,6 +2906,8 @@ describe('N10 event_changed (add) through the outbox', () => {
   }
 
   it('a real Open-add sends one row per User, merging leader and fallback lines, and keeps the acting admin a leader recipient', async () => {
+    // Before the new Event's start, whatever day the suite runs.
+    setTestClock({ instant: '2026-11-02T12:00:00.000Z' as Instant });
     const sibling = await buildMinistry({
       db: schedulingTestDb,
       churchId: ids.churchId,

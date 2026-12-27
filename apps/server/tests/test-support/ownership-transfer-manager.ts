@@ -7,6 +7,7 @@ import type { IAuthorityManager } from '@/modules/core/domain/contracts/applicat
 import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleOwnershipTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-ownership-transfer.repository';
 import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
@@ -26,11 +27,13 @@ export function testOwnershipTransferManager({
 }: TestOwnershipTransferManagerInput): DbOwnershipTransferManager {
   return new DbOwnershipTransferManager({
     authorityManager,
+    churchRepository: new DrizzleChurchRepository({ db }),
     churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     ownershipTransferRepository: new DrizzleOwnershipTransferRepository({ db }),
     platformSettingsRepository: new DrizzleRuntimeConfigurationRepository({
       db,
     }),
+    operatorActions: new DrizzleOperatorActionRepository(),
     unitOfWork: new DrizzleUnitOfWork({ db }),
     notifications: new ChurchNotifications({
       outboxRepository: new DrizzleOutboxRepository({ db }),

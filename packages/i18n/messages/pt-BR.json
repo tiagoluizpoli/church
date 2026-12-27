@@ -2141,7 +2141,7 @@
   "notification_ownership_completed_requester_title": "{receiverName} agora é Responsável",
   "notification_ownership_completed_requester_body": "Você continua na igreja como Administrador.",
   "notification_ownership_completed_receiver_title": "Agora você é Responsável",
-  "notification_ownership_completed_receiver_body": "{requesterName} passou a igreja para você.",
+  "notification_ownership_completed_receiver_body": "Você fica no lugar de {requesterName}.",
   "notification_ownership_cancelled_requester_title": "Passagem para {receiverName} cancelada",
   "notification_ownership_cancelled_receiver_title": "Passagem para você cancelada",
   "notification_ownership_cancelled_by_you": "Você cancelou a passagem.",

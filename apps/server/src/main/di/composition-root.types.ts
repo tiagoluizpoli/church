@@ -11,6 +11,7 @@ import type { PaymentProvider } from '@/modules/billing/domain/contracts/infrast
 import type { OperatorAccountDeletion } from '@/modules/core/domain/contracts/application/account-deletion-manager';
 import type { IChurchDeletionBilling } from '@/modules/core/domain/contracts/application/church-deletion-billing';
 import type { IElapsedCycleResolver } from '@/modules/core/domain/contracts/application/elapsed-cycle-resolver';
+import type { IOwnerReassigner } from '@/modules/core/domain/contracts/application/ownership-transfer-manager';
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
@@ -42,6 +43,8 @@ export interface CompositionRoot {
   sessionGateway: Pick<SessionGateway, 'lookup'>;
   /** The Platform Operator's command deletes an account with the server's own deletion. */
   operatorAccountDeletion: OperatorAccountDeletion;
+  /** `operator reassign-owner`, through the server's own Ownership Transfer. */
+  ownerReassigner: IOwnerReassigner;
 }
 
 /** Timed work's runner and how often its loop looks for due jobs. */

@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { ensurePlatformOperator } from '@/scripts/ensure-platform-operator';
+import { testDb } from '@/tests/integration/repositories/setup';
 import {
   CHURCH,
   chargesHarness,
@@ -73,6 +75,28 @@ describe('Pix Automático over HTTP, with the setting on', () => {
 
     await transferToPat();
 
+    expect(await queued('payment_method_on_file')).toEqual([
+      {
+        to: RECEIVER,
+        data: expect.objectContaining({ method: 'pix-automatic' }),
+      },
+    ]);
+  });
+
+  it('tells the new Owner the same after the Platform Operator reassigns the Church', async () => {
+    await activeOnApril();
+    await buildPerson({ key: RECEIVER, church: CHURCH });
+    const operator = await ensurePlatformOperator({ db: testDb });
+
+    const outcome = await app().root.ownerReassigner.reassign({
+      church: SLUG,
+      email: `${RECEIVER}@modules.test`,
+      operatorId: operator.id,
+      reason: 'Test: a new Owner',
+      confirm: true,
+    });
+
+    expect(outcome.kind).toBe('done');
     expect(await queued('payment_method_on_file')).toEqual([
       {
         to: RECEIVER,

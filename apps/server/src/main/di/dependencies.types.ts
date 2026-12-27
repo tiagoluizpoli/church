@@ -91,6 +91,7 @@ import type { MinistryMembersRepository } from '@/modules/core/domain/contracts/
 import type { MinistryMembershipRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-membership.repository';
 import type { NamedMessageRepository } from '@/modules/core/domain/contracts/infrastructure/named-message.repository';
 import type { NotificationRepository } from '@/modules/core/domain/contracts/infrastructure/notification.repository';
+import type { OperatorActionRepository } from '@/modules/core/domain/contracts/infrastructure/operator-action.repository';
 import type { OutboxRepository } from '@/modules/core/domain/contracts/infrastructure/outbox.repository';
 import type { OwnershipTransferRepository } from '@/modules/core/domain/contracts/infrastructure/ownership-transfer.repository';
 import type { PeopleListRepository } from '@/modules/core/domain/contracts/infrastructure/people-list.repository';
@@ -198,6 +199,7 @@ export interface CompositionRootDependencies {
   churchModuleRepository: ChurchModuleRepository;
   runningTimeBlockRepository: RunningTimeBlockRepository;
   ownershipTransferRepository: OwnershipTransferRepository;
+  operatorActionRepository: OperatorActionRepository;
   platformSettingsRepository: PlatformSettingsRepository;
   ministryMembershipRepository: MinistryMembershipRepository;
   membershipSchedulingRepository: MembershipSchedulingRepository;

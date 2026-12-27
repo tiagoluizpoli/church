@@ -11,6 +11,13 @@ import type { GetCycleAvailabilityStatus200 } from '@/infrastructure/api/churchA
 import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { renderWithProviders } from '@/tests/setup/render';
 
+// The fixtures are dated: pin now() before them, whatever day the suite runs.
+beforeEach(() => {
+  setTestClock({
+    instant: parseInstant({ value: '2026-12-26T12:00:00.000Z' }),
+  });
+});
+
 const api = vi.hoisted(() => ({
   getCycleAvailabilityStatus: vi.fn(),
   setAvailabilityDeadline: vi.fn(),

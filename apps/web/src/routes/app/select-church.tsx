@@ -2,7 +2,12 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { formatRecency, parseInstant } from '@lunalabs/time';
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Link,
+  Navigate,
+  useNavigate,
+} from '@tanstack/react-router';
 import {
   ArrowLeft,
   ArrowRight,
@@ -170,6 +175,11 @@ function SelectChurchRoute() {
       : userName
         ? m.select_church_intro_named({ name: userName })
         : m.select_church_intro();
+
+  // With no Church there is nothing to choose: say so, as the Active Church guard does.
+  if (optionsQuery.isSuccess && churches.length === 0) {
+    return <Navigate to="/app/no-access" search={{ removedFrom }} replace />;
+  }
 
   if (chooseChurch.opening) {
     return (

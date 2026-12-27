@@ -18,6 +18,8 @@ const PHONE_TARGET = 'min-h-11 md:min-h-0';
 function NoAccessRoute() {
   const { removedFrom } = Route.useSearch();
   const signOut = useSignOut();
+  const { session } = Route.useRouteContext();
+  const email = session.data?.user.email;
 
   return (
     <FullScreenFallback
@@ -28,6 +30,11 @@ function NoAccessRoute() {
           : m.no_access_generic_body()
       }
     >
+      {email ? (
+        <p className="wrap-anywhere text-muted-foreground">
+          {m.no_access_signed_in_as({ email })}
+        </p>
+      ) : null}
       <div className="flex flex-wrap justify-center gap-2">
         {/* A person with no Church can still delete their account (W11). */}
         <Link

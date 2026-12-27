@@ -1,6 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatWeekdayShort, parseCalendarDay } from '@lunalabs/time';
+import {
+  formatWeekdayShort,
+  parseCalendarDay,
+  parseInstant,
+  setTestClock,
+} from '@lunalabs/time';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -18,6 +23,13 @@ import {
 import { activeChurchApiMock } from '@/tests/setup/active-church';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import { renderRoute } from '@/tests/setup/render-route';
+
+// The fixtures are dated: pin now() before them, whatever day the suite runs.
+beforeEach(() => {
+  setTestClock({
+    instant: parseInstant({ value: '2026-12-26T12:00:00.000Z' }),
+  });
+});
 
 const api = vi.hoisted(() => ({
   listMinistries: vi.fn(),

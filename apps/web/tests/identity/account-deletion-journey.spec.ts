@@ -41,6 +41,9 @@ test.describe('#1779 — a person deletes their account from Minha conta', () =>
       }),
     ).toBeVisible();
     await expect(page.getByText(volunteer.email)).toBeVisible();
+    await page
+      .getByRole('button', { name: m.account_delete_open({}, PT), exact: true })
+      .click();
     await expect(
       page.getByRole('heading', { name: journey.church.name, level: 4 }),
     ).toBeVisible();
@@ -49,6 +52,7 @@ test.describe('#1779 — a person deletes their account from Minha conta', () =>
     const word = m.account_delete_confirm_word({}, PT);
     const submit = page.getByRole('button', {
       name: m.account_delete_title({}, PT),
+      exact: true,
     });
     await page
       .getByLabel(m.account_delete_password_label({}, PT))

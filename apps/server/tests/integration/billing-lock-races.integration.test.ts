@@ -350,12 +350,14 @@ describe('race 4: a turn-on against a Bill becoming overdue at midnight', () => 
     expect(res.statusCode).toBe(409);
     expect(res.json().error).toBe('BILL_OVERDUE');
     expect((await schedulingState()).isOn).toBe(false);
+    at('2027-01-14 08:00');
+    await side.applyGrace.run();
     expect(await firstNoticeFacts()).toEqual([
       { nothingToLock: true, lockOn: null },
     ]);
   });
 
-  it('run before midnight: turned on, and the first notice at midnight threatens the Lock', async () => {
+  it('run before midnight: turned on, and the first notice of that morning threatens the Lock', async () => {
     await januaryWithSchedulingOff();
 
     at('2027-01-13 23:59');
@@ -366,7 +368,7 @@ describe('race 4: a turn-on against a Bill becoming overdue at midnight', () => 
     expect((turned as Awaited<ReturnType<typeof change>>).statusCode).toBe(200);
     expect(await firstNoticeFacts()).toEqual([]);
 
-    at('2027-01-14 00:00');
+    at('2027-01-14 08:00');
     await side.applyGrace.run();
 
     expect((await schedulingState()).isOn).toBe(true);

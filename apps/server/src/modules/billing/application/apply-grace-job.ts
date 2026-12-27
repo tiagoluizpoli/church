@@ -18,6 +18,7 @@ import type {
 } from '../domain/contracts/application/apply-grace-job';
 import type { GraceNotice } from '../domain/contracts/application/bill-money-notices';
 import type { LogError } from '../domain/contracts/application/charge-failure-line';
+import { isBillNoticeTime } from '../domain/services/calendar/bill-notice-hours';
 import { parseBillingSwitch } from '../domain/services/grace/billing-switch';
 import {
   arrivedLastNoticeOf,
@@ -69,8 +70,10 @@ function sentDaysOf({
  * one transaction under its lock, so two runs never send one notice twice,
  * and each notice commits with its timeline record. Once the Lock date its
  * arrived last notice names has come, it asks Core to lock the Church, once
- * per timeline, recorded in the same transaction. A Church that fails keeps
- * its notices for the next run, and the run then fails with the first error.
+ * per timeline, recorded in the same transaction. A notice waits for 08:00 in
+ * the Church's time zone on its day (#2007); no date moves and the Lock doesn't
+ * wait. A Church that fails keeps its notices for the next run, and the run
+ * then fails with the first error.
  * While billing is off nothing is late (#1912): the job does nothing.
  */
 export class ApplyGraceJob implements TimedJob {
@@ -163,6 +166,7 @@ export class ApplyGraceJob implements TimedJob {
         at,
         timeZone,
         today: today({ instant: at, timeZone }),
+        isNoticeTime: isBillNoticeTime({ instant: at, timeZone }),
         nothingToLock: !hasPaidModuleOn,
         graceDays,
         backOnAt,
@@ -185,6 +189,7 @@ export class ApplyGraceJob implements TimedJob {
     bill,
     timeZone,
     today: churchToday,
+    isNoticeTime,
     nothingToLock,
     graceDays,
     backOnAt,
@@ -239,6 +244,7 @@ export class ApplyGraceJob implements TimedJob {
       }
       return { overdue: true, noticedToday };
     }
+    if (!isNoticeTime) return { overdue: true, noticedToday };
     if (
       stage === 'first' &&
       !start.isReopened &&
@@ -292,11 +298,12 @@ export class ApplyGraceJob implements TimedJob {
     at,
     timeZone,
     today: churchToday,
+    isNoticeTime,
     nothingToLock,
     overdue,
     tx,
   }: RemindOfDebtInput): Promise<void> {
-    if (!nothingToLock || overdue.length === 0) return;
+    if (!isNoticeTime || !nothingToLock || overdue.length === 0) return;
     if (firstOfMonth({ day: churchToday }) !== churchToday) return;
     // Never on a day a Module was turned off, automatically or as asked: its bell says so.
     if (

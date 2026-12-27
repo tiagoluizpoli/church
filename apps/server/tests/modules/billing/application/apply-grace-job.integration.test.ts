@@ -1,6 +1,7 @@
 import {
   bill,
   billingProfile,
+  church,
   churchModule,
   debtReminder,
   graceTimeline,
@@ -300,6 +301,89 @@ describe('billing.apply-grace', () => {
         namedLockOn: new Date('2027-01-25T00:00:00.000Z'),
       },
     ]);
+  });
+
+  it('holds each notice until 08:00 of its day: the same days and the same Lock date', async () => {
+    const { billId } = await chargedJanuary();
+    const beforeEight = ['00:00', '00:05', '03:00', '07:59'];
+
+    for (const [noticeDay, stage] of [
+      ['2027-01-14', 'first'],
+      ['2027-01-17', 'reminder'],
+      ['2027-01-22', 'last'],
+    ] as const) {
+      expect(await noticesDaily(noticeDay, noticeDay, beforeEight)).toEqual({});
+      expect(
+        await noticesDaily(noticeDay, noticeDay, ['08:00', '08:05', '23:59']),
+      ).toEqual({ [noticeDay]: overdueToAll(stage) });
+    }
+
+    expect(await timelinesOf(billId)).toEqual([
+      {
+        startsOn: new Date('2027-01-10T00:00:00.000Z'),
+        namedLockOn: new Date('2027-01-25T00:00:00.000Z'),
+      },
+    ]);
+  });
+
+  it('counts 08:00 in the Church’s own time zone, one hour behind', async () => {
+    await chargedJanuary();
+    await db
+      .update(church)
+      .set({ timezone: 'America/Manaus' })
+      .where(eq(church.id, CHURCH));
+
+    // São Paulo's wall clock: 08:59 there is 07:59 in Manaus.
+    expect(await noticesDaily('2027-01-14', '2027-01-14', ['08:59'])).toEqual(
+      {},
+    );
+    expect(await noticesDaily('2027-01-14', '2027-01-14', ['09:00'])).toEqual({
+      '2027-01-14': overdueToAll('first'),
+    });
+  });
+
+  it('a server down at 08:00 sends the last notice later that day, once, naming the same Lock date', async () => {
+    const { billId } = await chargedJanuary();
+    await noticesDaily('2027-01-14', '2027-01-17', ['08:00']);
+
+    expect(
+      await noticesDaily('2027-01-22', '2027-01-22', [
+        '07:00',
+        '21:40',
+        '21:45',
+      ]),
+    ).toEqual({ '2027-01-22': overdueToAll('last') });
+    expect((await timelinesOf(billId))[0]?.namedLockOn).toEqual(
+      new Date('2027-01-25T00:00:00.000Z'),
+    );
+  });
+
+  it('a Bill paid at 07:00 on a notice’s day gets none at 08:00', async () => {
+    const { chargeId } = await chargedJanuary();
+    expect(await noticesDaily('2027-01-14', '2027-01-14', ['06:59'])).toEqual(
+      {},
+    );
+    await learn('2027-01-14 07:00', (await fake.confirm({ chargeId })).eventId);
+
+    expect(await noticesDaily('2027-01-14', '2027-01-14', ['08:00'])).toEqual(
+      {},
+    );
+  });
+
+  it('holds the 1st’s debt reminder until 08:00 of the 1st', async () => {
+    await buildPaying();
+    await withFinance();
+    await turnSchedulingOff();
+    await chargedFebruary();
+    await noticesDaily('2027-02-11', '2027-02-28', ['08:00']);
+
+    expect(
+      await noticesDaily('2027-03-01', '2027-03-01', ['00:00', '07:59']),
+    ).toEqual({});
+    expect(await debtRemindersOf()).toEqual([]);
+    expect(
+      await noticesDaily('2027-03-01', '2027-03-01', ['08:00', '12:00']),
+    ).toEqual({ '2027-03-01': toContacts('debt_still_owed') });
   });
 
   it('says "se você já pagou, desconsidere" in the first notice, that Pix counts at once in the last, and, to the billing email alone, where its payment link is', async () => {

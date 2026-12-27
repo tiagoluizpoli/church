@@ -259,9 +259,11 @@ export function EventCancelDialog({
                     ? m.event_hide_block_action()
                     : m.event_hide_action()}
                 </Label>
-                <p className="ps-6 text-muted-foreground text-xs">
-                  {m.event_hide_hint()}
-                </p>
+                {schedulingOff ? null : (
+                  <p className="ps-6 text-muted-foreground text-xs">
+                    {m.event_hide_hint()}
+                  </p>
+                )}
               </div>
               <div className="space-y-1">
                 <Label htmlFor="event-cancel-confirmation">

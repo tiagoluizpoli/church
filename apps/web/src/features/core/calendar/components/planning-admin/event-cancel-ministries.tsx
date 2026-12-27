@@ -53,7 +53,7 @@ export function EventCancelMinistries({
           <Button
             type="button"
             variant="link"
-            className="h-auto p-0 align-baseline max-md:min-h-11"
+            className="h-auto p-0 align-baseline text-sm max-md:min-h-11"
             aria-expanded={showAll}
             onClick={() => setShowAll((shown) => !shown)}
           >
@@ -64,7 +64,7 @@ export function EventCancelMinistries({
         </>
       ) : null}
       {hasMore && showAll ? (
-        <ul className="dialog-list-fade list-disc space-y-1 break-words ps-5 md:max-h-40 md:overflow-y-auto">
+        <ul className="dialog-list-fade my-2 list-disc space-y-1 break-words ps-5 md:max-h-40 md:overflow-y-auto">
           {names.map((name, index) => (
             // Two Ministries may share a name; the order is stable.
             <li key={index}>{name}</li>

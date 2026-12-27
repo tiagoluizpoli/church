@@ -1,12 +1,20 @@
 import { m } from '@church/i18n/messages';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useSaveBillingProfile } from '../billing-queries';
 import type {
   BillingProfileDialogProps,
   BillingProfileDraft,
+  CepFillStatus,
 } from './billing-profile.types';
-import { bodyOf, draftOf, missingFields } from './billing-profile-form';
+import {
+  bodyOf,
+  draftOf,
+  fieldsFromCep,
+  missingFields,
+  UFS,
+} from './billing-profile-form';
+import { useCepFill } from './use-cep-fill';
 import { IconInputField } from '@/components/icon-input-field';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
@@ -18,17 +26,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import { SaveBillingProfileBodyAddressUf } from '@/infrastructure/api/churchAPI.schemas';
+import { cn } from '@/lib/utils';
+import type { CepAddress } from '@/shared/church-settings/cep-client.types';
 import {
   requestErrorCode,
   requestErrorMessage,
 } from '@/shared/utils/request-error-message';
 
-const UFS = Object.values(SaveBillingProfileBodyAddressUf);
 const DOCUMENT_TYPES = [
   { value: 'cnpj', label: () => m.billing_profile_cnpj() },
   { value: 'cpf', label: () => m.billing_profile_cpf() },
 ] as const;
+
+/** Under the CEP: what it does, then how the lookup went. */
+const CEP_TEXT: Record<CepFillStatus, () => string> = {
+  idle: m.billing_profile_cep_hint,
+  loading: m.church_settings_address_search_loading,
+  filled: m.billing_profile_cep_filled,
+  notFound: m.church_settings_address_cep_not_found,
+  failed: m.church_settings_address_cep_failed,
+};
 
 /** With more left than these, naming each would repeat the form. */
 const NAMED_MISSING_FIELDS = 3;
@@ -50,6 +67,37 @@ export function BillingProfileDialog({
       setDocumentRefused(false);
     }
   };
+  /** What the person typed in the address, and what a CEP put there. */
+  const typed = useRef(new Set<string>());
+  const filled = useRef(new Set<string>());
+  const type = (fields: Partial<BillingProfileDraft>) => {
+    for (const field of Object.keys(fields)) typed.current.add(field);
+    set(fields);
+  };
+  const cepInput = useRef<HTMLInputElement>(null);
+  const streetInput = useRef<HTMLInputElement>(null);
+  const numberInput = useRef<HTMLInputElement>(null);
+  const fill = (found: CepAddress) => {
+    const known = { typed: typed.current, filled: new Set(filled.current) };
+    for (const field of ['street', 'bairro', 'city', 'uf'] as const) {
+      if (found[field]) filled.current.add(field);
+    }
+    setDraft((current) => ({
+      ...current,
+      ...fieldsFromCep({ ...known, draft: current, found }),
+    }));
+    // On to what the CEP can't say, unless the person has moved on already.
+    if (document.activeElement !== cepInput.current) return;
+    (found.street ? numberInput : streetInput).current?.focus();
+  };
+  const cepFill = useCepFill({
+    initialCep: draft.street ? draft.cep : '',
+    onFound: fill,
+  });
+  const isFilling = cepFill.status === 'loading';
+  const cepFailed =
+    cepFill.status === 'notFound' || cepFill.status === 'failed';
+  const cepTextId = useId();
   const submit = () => {
     if (!body) return;
     save.mutate(body, {
@@ -102,7 +150,8 @@ export function BillingProfileDialog({
             {m.church_settings_address_cancel()}
           </Button>
           <Button
-            disabled={!body || save.isPending}
+            // Never a new CEP beside the old street.
+            disabled={!body || save.isPending || isFilling}
             aria-describedby={missing.length > 0 ? missingId : undefined}
             onClick={submit}
           >
@@ -175,35 +224,64 @@ export function BillingProfileDialog({
           </div>
         </div>
         <div className="grid gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5 sm:col-span-2">
+            <div className="grid gap-4 sm:grid-cols-2">
+              <IconInputField
+                ref={cepInput}
+                label={m.church_settings_address_cep()}
+                value={draft.cep}
+                inputMode="numeric"
+                autoComplete="postal-code"
+                aria-describedby={cepTextId}
+                onChange={(event) => {
+                  set({ cep: event.target.value });
+                  cepFill.change(event.target.value);
+                }}
+              />
+            </div>
+            <p
+              id={cepTextId}
+              role="status"
+              className={cn(
+                'text-sm',
+                cepFailed ? 'text-destructive' : 'text-muted-foreground',
+              )}
+              data-testid="billing-profile-cep-status"
+            >
+              {CEP_TEXT[cepFill.status]()}
+            </p>
+          </div>
           <div className="sm:col-span-2">
             <IconInputField
+              ref={streetInput}
               label={m.church_settings_address_street()}
               value={draft.street}
               autoComplete="address-line1"
-              onChange={(event) => set({ street: event.target.value })}
+              onChange={(event) => type({ street: event.target.value })}
             />
           </div>
           <IconInputField
+            ref={numberInput}
             label={m.church_settings_address_number()}
             value={draft.number}
-            onChange={(event) => set({ number: event.target.value })}
+            onChange={(event) => type({ number: event.target.value })}
           />
           <IconInputField
             label={m.church_settings_address_complement()}
             hint={m.church_settings_address_optional()}
             value={draft.complement}
-            onChange={(event) => set({ complement: event.target.value })}
+            onChange={(event) => type({ complement: event.target.value })}
           />
           <IconInputField
             label={m.church_settings_address_bairro()}
             value={draft.bairro}
-            onChange={(event) => set({ bairro: event.target.value })}
+            onChange={(event) => type({ bairro: event.target.value })}
           />
           <IconInputField
             label={m.church_settings_address_city()}
             value={draft.city}
             autoComplete="address-level2"
-            onChange={(event) => set({ city: event.target.value })}
+            onChange={(event) => type({ city: event.target.value })}
           />
           <div className="space-y-1.5">
             <Label className="font-medium text-sm">
@@ -212,7 +290,7 @@ export function BillingProfileDialog({
             <Select
               value={draft.uf}
               onValueChange={(uf) =>
-                set({ uf: UFS.find((known) => known === uf) ?? '' })
+                type({ uf: UFS.find((known) => known === uf) ?? '' })
               }
             >
               <SelectTrigger
@@ -234,13 +312,6 @@ export function BillingProfileDialog({
               </SelectContent>
             </Select>
           </div>
-          <IconInputField
-            label={m.church_settings_address_cep()}
-            value={draft.cep}
-            inputMode="numeric"
-            autoComplete="postal-code"
-            onChange={(event) => set({ cep: event.target.value })}
-          />
         </div>
       </div>
     </ResponsiveFormSurface>

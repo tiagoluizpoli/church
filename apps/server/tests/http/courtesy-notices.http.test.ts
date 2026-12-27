@@ -232,6 +232,14 @@ it("hides getBilling's Range alerts until the ending notice, as the notices wait
 
   await tick('2027-05-31 08:00');
   expect(await alerts()).not.toEqual([]);
+
+  // Near the next Range too, nothing about money while the Courtesy lasts.
+  await setHighestCount({ churchId: CHURCH, month: month(5), count: 460 });
+  expect(await alerts()).toContainEqual({
+    kind: 'approaching',
+    nextRange: { from: 501, upTo: 1000 },
+    modules: [],
+  });
 });
 
 describe('the price and Terms notices under a Courtesy', () => {

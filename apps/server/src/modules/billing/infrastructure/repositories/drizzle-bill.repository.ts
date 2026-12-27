@@ -14,10 +14,12 @@ import type {
   ChurchBillSummary,
   FindBilledMonthInput,
   FindChurchBillOfMonthInput,
+  FindChurchBillStatusInput,
   ListChurchBillsInput,
   ListChurchesToBillInput,
   SaveBilledMonthInput,
 } from '../../domain/contracts/infrastructure/bill.repository';
+import type { StoredBillStatus } from '../../domain/services/bill/bill-standing.types';
 import type { BilledThisMonth } from '../../domain/services/bill/next-bill.types';
 import type {
   BillPayerColumns,
@@ -216,6 +218,18 @@ export class DrizzleBillRepository implements BillRepository {
     return found ?? null;
   }
 
+  async findChurchBillStatus({
+    churchId,
+    billId,
+  }: FindChurchBillStatusInput): Promise<StoredBillStatus | null> {
+    // list-order: one Bill by its primary key
+    const [found] = await this.db
+      .select({ status: bill.status })
+      .from(bill)
+      .where(and(eq(bill.id, billId), eq(bill.churchId, churchId)));
+    return found?.status ?? null;
+  }
+
   async listChurchBills({
     churchId,
     before,
@@ -252,6 +266,7 @@ export class DrizzleBillRepository implements BillRepository {
         dueOn: bill.dueOn,
         totalCentavos: bill.totalCentavos,
         status: bill.status,
+        paidOn: bill.paidOn,
         forgivenReason: bill.forgivenReason,
         payerLegalName: bill.payerLegalName,
         payableChargeId: charge.id,
@@ -295,6 +310,7 @@ export class DrizzleBillRepository implements BillRepository {
       dueOn: fromDateColumn({ date: row.dueOn }),
       totalCentavos: row.totalCentavos,
       status: row.status,
+      paidOn: row.paidOn && fromDateColumn({ date: row.paidOn }),
       forgivenReason: row.forgivenReason,
       hasPayer: row.payerLegalName !== null,
       hasPayableCharge: row.payableChargeId !== null,

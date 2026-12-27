@@ -18,6 +18,10 @@ export interface UseBillPaymentInput {
   billId: string;
 }
 
+export interface UseBillStatusInput {
+  billId: string;
+}
+
 export interface UseBillingInput {
   /** False reads nothing; read by default. */
   enabled?: boolean;

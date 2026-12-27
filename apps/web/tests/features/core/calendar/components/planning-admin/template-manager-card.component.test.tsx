@@ -118,7 +118,7 @@ describe('TemplateManagerCard table view (US1)', () => {
       within(table).getByRole('columnheader', { name: 'Quando' }),
     ).toBeInTheDocument();
     expect(
-      within(table).getByRole('columnheader', { name: 'Blocos' }),
+      within(table).getByRole('columnheader', { name: 'Horários' }),
     ).toBeInTheDocument();
 
     const row = within(table).getByRole('row', { name: /Sunday Service/ });

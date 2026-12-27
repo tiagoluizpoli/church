@@ -5,7 +5,7 @@ import {
   fromViaCep,
   lookupCep,
   normalizeCep,
-} from '@/features/core/church-settings/cep-client';
+} from '@/shared/church-settings/cep-client';
 
 const FILLED = {
   cep: '13015904',

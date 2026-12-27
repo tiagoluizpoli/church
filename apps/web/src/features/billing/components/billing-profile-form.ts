@@ -3,11 +3,16 @@ import type {
   AddressLineInput,
   BillingProfileDraft,
   BodyOfInput,
+  CepField,
   DraftOfInput,
+  FillAddressInput,
   MaskedDocumentInput,
   MissingFieldsInput,
 } from './billing-profile.types';
-import type { SaveBillingProfileBody } from '@/infrastructure/api/churchAPI.schemas';
+import {
+  type SaveBillingProfileBody,
+  SaveBillingProfileBodyAddressUf,
+} from '@/infrastructure/api/churchAPI.schemas';
 import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 
 const CEP_DIGITS = 8;
@@ -36,26 +41,50 @@ const maskedCep = (cep: string) => `${cep.slice(0, 5)}-${cep.slice(5)}`;
 
 const digitsOf = (value: string) => value.replace(/\D/g, '');
 
+export const UFS = Object.values(SaveBillingProfileBodyAddressUf);
+
+const CEP_FIELDS = ['street', 'bairro', 'city', 'uf'] as const;
+
+/** The address fields a found CEP changes; one typed by hand never is. */
+export function fieldsFromCep({
+  draft,
+  found,
+  typed,
+  filled,
+}: FillAddressInput): Partial<Pick<BillingProfileDraft, CepField>> {
+  const values: Pick<BillingProfileDraft, CepField> = {
+    street: found.street,
+    bairro: found.bairro,
+    city: found.city,
+    uf: UFS.find((uf) => uf === found.uf) ?? '',
+  };
+  const fields: Partial<typeof values> = { ...values };
+  for (const field of CEP_FIELDS) {
+    const isTyped = typed.has(field) && draft[field].trim() !== '';
+    const isUnknown = !values[field] && !filled.has(field);
+    if (isTyped || isUnknown) delete fields[field];
+  }
+  return fields;
+}
+
 /** The labels of the required fields still to fill, in the form's order. */
 export function missingFields({ draft }: MissingFieldsInput): string[] {
+  const cep = digitsOf(draft.cep).length === CEP_DIGITS ? draft.cep : '';
   const required = [
     [m.billing_profile_legal_name(), draft.legalName],
     [m.billing_profile_document_type(), draft.documentType],
     [m.billing_profile_document(), draft.document],
     [m.billing_profile_email(), draft.email],
+    [m.church_settings_address_cep(), cep],
     [m.church_settings_address_street(), draft.street],
     [m.church_settings_address_number(), draft.number],
     [m.church_settings_address_bairro(), draft.bairro],
     [m.church_settings_address_city(), draft.city],
     [m.church_settings_address_uf(), draft.uf],
   ] as const;
-  const missing: string[] = required
+  return required
     .filter(([, value]) => value.trim() === '')
     .map(([label]) => label);
-  if (digitsOf(draft.cep).length !== CEP_DIGITS) {
-    missing.push(m.church_settings_address_cep());
-  }
-  return missing;
 }
 
 /** The body to save, or null while a required field is empty. */

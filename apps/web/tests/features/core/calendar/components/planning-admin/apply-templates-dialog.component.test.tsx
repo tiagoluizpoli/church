@@ -86,8 +86,8 @@ describe('ApplyTemplatesDialog', () => {
 
     expect(boxes).toHaveLength(2);
     for (const box of boxes) expect(box).toBeChecked();
-    expect(screen.getByText(/2 blocos/)).toBeVisible();
-    expect(screen.getByText(/1 bloco$/)).toBeVisible();
+    expect(screen.getByText(/2 horários/)).toBeVisible();
+    expect(screen.getByText(/1 horário$/)).toBeVisible();
     expect(
       screen.getByText(/Adiciona os eventos e horários que faltam em Outubro/),
     ).toBeVisible();

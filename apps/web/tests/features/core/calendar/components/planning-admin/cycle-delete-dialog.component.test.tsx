@@ -51,11 +51,11 @@ describe('CycleDeleteDialog', () => {
     [0, 'Este ciclo não tem eventos.'],
     [
       1,
-      '1 evento será excluído, com seus blocos de horário e a participação dos ministérios.',
+      '1 evento será excluído, com seus horários e a participação dos ministérios.',
     ],
     [
       4,
-      '4 eventos serão excluídos, com seus blocos de horário e a participação dos ministérios.',
+      '4 eventos serão excluídos, com seus horários e a participação dos ministérios.',
     ],
   ])('states the owned-Event count (%i) and deletes nothing yet', async (count, line) => {
     renderDialog({ eventCount: count });

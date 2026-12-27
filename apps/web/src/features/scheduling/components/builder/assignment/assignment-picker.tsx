@@ -293,6 +293,10 @@ function AssignmentPickerBody({
                   type="button"
                   variant="ghost"
                   size={isTouch ? 'touch' : 'sm'}
+                  // Still reachable by keyboard, so "Lotado" is read there too.
+                  disabled={target.full}
+                  focusableWhenDisabled
+                  className="data-disabled:cursor-not-allowed data-disabled:opacity-50"
                   onClick={() => {
                     onMove(target.id);
                     setMoving(false);
@@ -300,6 +304,11 @@ function AssignmentPickerBody({
                   }}
                 >
                   {target.sectorName}
+                  {target.full ? (
+                    <span className="font-normal">
+                      {m.builder_ui_move_full()}
+                    </span>
+                  ) : null}
                 </Button>
               ))
             : null}

@@ -333,15 +333,19 @@ export function CycleBuilderCell({
             isEditable={isEditable}
             onFocus={onFocus}
             onRemove={() => onRemove(assignment.id)}
-            moveTargets={shift.requirements.filter(
-              (requirement) =>
-                requirement.roleId === roleId &&
-                requirement.id !== shiftRequirementId &&
-                requirementHasRoom({
+            moveTargets={shift.requirements
+              .filter(
+                (requirement) =>
+                  requirement.roleId === roleId &&
+                  requirement.id !== shiftRequirementId,
+              )
+              .map((requirement) => ({
+                ...requirement,
+                full: !requirementHasRoom({
                   shift,
                   shiftRequirementId: requirement.id,
                 }),
-            )}
+              }))}
             onMove={(targetId) =>
               onMove?.({
                 assignmentId: assignment.id,

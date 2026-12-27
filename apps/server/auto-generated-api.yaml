@@ -25777,46 +25777,92 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                  churchId:
-                    type: string
-                  eventTimeBlockId:
-                    type: string
-                  participationId:
-                    type: string
-                  shiftId:
-                    type: string
-                  volunteerId:
-                    nullable: true
-                    type: string
-                  roleId:
-                    type: string
-                  shiftRequirementId:
-                    type: string
-                  status:
-                    type: string
-                    enum:
-                      - draft
-                      - pending
-                      - cancelled
-                  reason:
-                    type: string
-                  assignedAt:
-                    type: string
-                    format: date-time
-                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                  assignedBy:
-                    type: string
+                  assignment:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      churchId:
+                        type: string
+                      eventTimeBlockId:
+                        type: string
+                      participationId:
+                        type: string
+                      shiftId:
+                        type: string
+                      volunteerId:
+                        nullable: true
+                        type: string
+                      roleId:
+                        type: string
+                      shiftRequirementId:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - pending
+                          - cancelled
+                      reason:
+                        type: string
+                      assignedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      assignedBy:
+                        type: string
+                    required:
+                      - id
+                      - churchId
+                      - eventTimeBlockId
+                      - volunteerId
+                      - roleId
+                      - shiftRequirementId
+                      - status
+                      - assignedAt
+                    additionalProperties: false
+                  warnings:
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          properties:
+                            type:
+                              type: string
+                              enum:
+                                - UNAVAILABLE
+                                - DOUBLE_BOOKED
+                            details:
+                              type: string
+                            conflictingId:
+                              type: string
+                          required:
+                            - type
+                            - details
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            type:
+                              type: string
+                              enum:
+                                - WRAP_UP
+                            details:
+                              type: string
+                            ministryName:
+                              type: string
+                            until:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - type
+                            - details
+                            - ministryName
+                            - until
+                          additionalProperties: false
                 required:
-                  - id
-                  - churchId
-                  - eventTimeBlockId
-                  - volunteerId
-                  - roleId
-                  - shiftRequirementId
-                  - status
-                  - assignedAt
+                  - assignment
+                  - warnings
                 additionalProperties: false
         "401":
           description: Default Response
@@ -25975,46 +26021,92 @@ paths:
               schema:
                 type: object
                 properties:
-                  id:
-                    type: string
-                  churchId:
-                    type: string
-                  eventTimeBlockId:
-                    type: string
-                  participationId:
-                    type: string
-                  shiftId:
-                    type: string
-                  volunteerId:
-                    nullable: true
-                    type: string
-                  roleId:
-                    type: string
-                  shiftRequirementId:
-                    type: string
-                  status:
-                    type: string
-                    enum:
-                      - draft
-                      - pending
-                      - cancelled
-                  reason:
-                    type: string
-                  assignedAt:
-                    type: string
-                    format: date-time
-                    pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
-                  assignedBy:
-                    type: string
+                  assignment:
+                    type: object
+                    properties:
+                      id:
+                        type: string
+                      churchId:
+                        type: string
+                      eventTimeBlockId:
+                        type: string
+                      participationId:
+                        type: string
+                      shiftId:
+                        type: string
+                      volunteerId:
+                        nullable: true
+                        type: string
+                      roleId:
+                        type: string
+                      shiftRequirementId:
+                        type: string
+                      status:
+                        type: string
+                        enum:
+                          - draft
+                          - pending
+                          - cancelled
+                      reason:
+                        type: string
+                      assignedAt:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      assignedBy:
+                        type: string
+                    required:
+                      - id
+                      - churchId
+                      - eventTimeBlockId
+                      - volunteerId
+                      - roleId
+                      - shiftRequirementId
+                      - status
+                      - assignedAt
+                    additionalProperties: false
+                  warnings:
+                    type: array
+                    items:
+                      oneOf:
+                        - type: object
+                          properties:
+                            type:
+                              type: string
+                              enum:
+                                - UNAVAILABLE
+                                - DOUBLE_BOOKED
+                            details:
+                              type: string
+                            conflictingId:
+                              type: string
+                          required:
+                            - type
+                            - details
+                          additionalProperties: false
+                        - type: object
+                          properties:
+                            type:
+                              type: string
+                              enum:
+                                - WRAP_UP
+                            details:
+                              type: string
+                            ministryName:
+                              type: string
+                            until:
+                              type: string
+                              format: date-time
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                          required:
+                            - type
+                            - details
+                            - ministryName
+                            - until
+                          additionalProperties: false
                 required:
-                  - id
-                  - churchId
-                  - eventTimeBlockId
-                  - volunteerId
-                  - roleId
-                  - shiftRequirementId
-                  - status
-                  - assignedAt
+                  - assignment
+                  - warnings
                 additionalProperties: false
         "401":
           description: Default Response

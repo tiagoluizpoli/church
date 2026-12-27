@@ -20,10 +20,6 @@ import {
   participationCompletionResponseSchema,
   reassignAssignmentBodySchema,
 } from '../dtos/assign.dto';
-import {
-  assignmentMapper,
-  assignmentResponseSchema,
-} from '../dtos/assignment.dto';
 import { ministryParticipationIdSchema } from '../dtos/participation.dto';
 import {
   assignmentParamsSchema,
@@ -222,7 +218,7 @@ export class AssignStaffingController implements FastifyController {
           summary: 'Move an Assignment to another Sector',
           body: moveAssignmentBodySchema,
           response: {
-            200: assignmentResponseSchema,
+            200: createParticipationAssignmentResponseSchema,
             ...authErrorResponses,
             404: errorResponseSchema,
           },
@@ -240,7 +236,7 @@ export class AssignStaffingController implements FastifyController {
           }),
           actorId: request.userId,
         });
-        return reply.send(assignmentMapper.toResponse(moved));
+        return reply.send(assignMapper.assignmentResultToResponse(moved));
       },
     );
 
@@ -256,7 +252,7 @@ export class AssignStaffingController implements FastifyController {
             'Replace the Volunteer on an existing Assignment, keeping its Shift and Role.',
           body: reassignAssignmentBodySchema,
           response: {
-            200: assignmentResponseSchema,
+            200: createParticipationAssignmentResponseSchema,
             ...authErrorResponses,
             404: errorResponseSchema,
           },
@@ -274,7 +270,7 @@ export class AssignStaffingController implements FastifyController {
             volunteerId: VolunteerId.from(body.volunteerId),
             actorId: request.userId,
           });
-        return reply.send(assignmentMapper.toResponse(reassigned));
+        return reply.send(assignMapper.assignmentResultToResponse(reassigned));
       },
     );
 

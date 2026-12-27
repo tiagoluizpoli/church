@@ -46,8 +46,18 @@ export const SEEDED_TRIAL = {
 
 /** What `getChurchModules` says of a Module's data before any warning (spec #1555). */
 export const NO_DATA_RETENTION = {
-  dataRetention: { periodMonths: 12, toldDeletionOn: null, deletedOn: null },
+  dataRetention: {
+    periodMonths: 12,
+    deletionOn: null,
+    toldDeletionOn: null,
+    deletedOn: null,
+  },
 };
+
+/** The same of an off Module: the day its data goes, the first warning still far. */
+export const dataRetentionTo = (deletionOn: string) => ({
+  dataRetention: { ...NO_DATA_RETENTION.dataRetention, deletionOn },
+});
 
 /** The retention columns of a `church_module` row no warning has touched. */
 export const NO_RETENTION_MARKS = {

@@ -26,6 +26,8 @@ export interface MinistrySchedulingView {
   state: MinistrySchedulingState;
   /** Whether switching off now would mean Stopping: work is under way. */
   stopWouldWait: boolean;
+  /** What a stop asked for now would wait for; null unless serving with work under way. */
+  stopWouldEndAfter: StoppingAfter | null;
   /** What a Stopping Ministry waits for; null in the other states. */
   stoppingAfter: StoppingAfter | null;
   prepMinutes: number;

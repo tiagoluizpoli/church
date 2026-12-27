@@ -43,6 +43,7 @@ export function ModulesList({
   proRated,
   turnOnBlocked,
   seesBills,
+  setupProgress,
   onModulesChanged,
 }: ModulesListProps) {
   const save = useSaveChurchModules({ onModulesChanged });
@@ -122,6 +123,7 @@ export function ModulesList({
             notice={notices[item.module]}
             turnOnBlocked={turnOnBlocked}
             seesBills={seesBills}
+            setupProgress={setupProgress}
             proRatedCentavos={proRated[item.module]}
             onFlip={() => flip(item)}
             onNotice={(notice) =>

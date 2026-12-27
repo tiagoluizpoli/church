@@ -39,6 +39,7 @@ export function ChurchModulesPage({
   billPanel,
   billingAlert,
   renderRange,
+  setupProgress,
   onModulesChanged,
 }: ChurchModulesPageProps) {
   const modulesQuery = useChurchModules();
@@ -97,6 +98,7 @@ export function ChurchModulesPage({
                 ownerNeededId={ownerNeededId}
                 onChanges={onChanges}
                 proRated={proRated}
+                setupProgress={setupProgress}
                 onModulesChanged={onModulesChanged}
               />
             ) : modulesQuery.isError ? (

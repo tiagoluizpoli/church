@@ -1,6 +1,9 @@
 import type { OpenCycle } from '@/features/core/church-settings/components/church-module-row.types';
 import type { ChurchTerms } from '@/features/core/church-settings/components/church-modules-terms.types';
-import type { ChurchModule } from '@/features/core/church-settings/components/module-state-meaning.types';
+import type {
+  ChurchModule,
+  SetupProgress,
+} from '@/features/core/church-settings/components/module-state-meaning.types';
 import type { UpdateChurchModulesBody } from '@/infrastructure/api/churchAPI.schemas';
 import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
@@ -28,6 +31,8 @@ export interface ModulesListProps {
   proRated: ProRatedAmounts;
   /** Whether the next Bill shows beside the list. */
   seesBills: boolean;
+  /** What Início's setup steps still ask for. */
+  setupProgress: SetupProgress;
   onModulesChanged: () => void;
 }
 

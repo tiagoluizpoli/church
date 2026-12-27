@@ -49,6 +49,7 @@ import {
   buildServingMinistry,
   CHURCH,
   DAY_MS,
+  dataRetentionTo,
   HOUR_MS,
   MINUTE_MS,
   NO_DATA_RETENTION,
@@ -208,7 +209,7 @@ describe('two changes in one request', () => {
             lockWaiting: false,
             listPriceReais: 50,
             ...SEEDED_TRIAL,
-            ...NO_DATA_RETENTION,
+            ...dataRetentionTo('2027-11-02'),
             free: null,
           },
           {
@@ -376,7 +377,7 @@ describe('what Billing answers the Module switch', () => {
       lockWaiting: false,
       listPriceReais: 50,
       ...SEEDED_TRIAL,
-      ...NO_DATA_RETENTION,
+      ...dataRetentionTo('2027-11-02'),
       free: null,
     });
   });

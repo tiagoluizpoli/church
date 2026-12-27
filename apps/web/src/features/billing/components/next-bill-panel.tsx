@@ -51,7 +51,11 @@ const totalText = (centavos: number) =>
  * bills: it follows the unsaved switches, with the total as it stands struck
  * through when they change it.
  */
-export function NextBillPanel({ changes, nameOf }: NextBillPanelProps) {
+export function NextBillPanel({
+  changes,
+  nameOf,
+  rangeIsAbove = false,
+}: NextBillPanelProps) {
   const titleId = useId();
   const current = useNextBill({ changes: [], enabled: true });
   const drafted = useNextBill({ changes, enabled: changes.length > 0 });
@@ -148,10 +152,12 @@ export function NextBillPanel({ changes, nameOf }: NextBillPanelProps) {
             </span>
           </div>
           <p className="text-pretty text-muted-foreground text-sm">
-            {m.next_bill_range({
-              range: rangeText(bill.memberRange),
-              count: formatCount(bill.memberCount),
-            })}
+            {rangeIsAbove
+              ? m.next_bill_range_may_change()
+              : m.next_bill_range({
+                  range: rangeText(bill.memberRange),
+                  count: formatCount(bill.memberCount),
+                })}
           </p>
         </>
       ) : query.isError ? (

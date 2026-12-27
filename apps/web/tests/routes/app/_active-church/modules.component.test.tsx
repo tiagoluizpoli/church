@@ -11,6 +11,7 @@ import type {
   GetBilling200,
   GetBillingProfile200,
   GetChurchModules200,
+  GetSetupProgress200,
   PreviewNextBill200,
   PreviewNextBillBody,
   UpdateChurchModulesBody,
@@ -156,11 +157,24 @@ const SAVED_PROFILE: GetBillingProfile200 = {
   },
 };
 let billingProfile: GetBillingProfile200;
+/** What Início's setup steps read: a Church that opened a Cycle unless a test says. */
+let setupProgress: GetSetupProgress200;
+let setupReads: number;
 let profileReads: number;
 
 beforeEach(() => {
   billingProfile = SAVED_PROFILE;
   profileReads = 0;
+  setupProgress = {
+    churchId: '00000000-0000-4000-8000-000000000001',
+    hasMinistry: true,
+    hasMinistryWithSectorsAndRoles: true,
+    hasInvitedLeader: true,
+    hasEventTemplate: true,
+    hasEverOpenedCycle: true,
+    hasPaidModuleOn: true,
+  };
+  setupReads = 0;
   stored = {
     isOn: true,
     locked: false,
@@ -169,7 +183,12 @@ beforeEach(() => {
     listPriceReais: 99,
     trial: null,
     chargeableFrom: null,
-    dataRetention: { periodMonths: 12, toldDeletionOn: null, deletedOn: null },
+    dataRetention: {
+      periodMonths: 12,
+      deletionOn: null,
+      toldDeletionOn: null,
+      deletedOn: null,
+    },
     free: null,
   };
   range = { memberCount: 212, memberRange: { from: 151, upTo: 500 } };
@@ -256,6 +275,10 @@ beforeEach(() => {
         nothingToLock: false,
         lockedModulesOffOn: turnOnBlocked ? '2026-12-01' : null,
       });
+    }),
+    http.get(`${API}/admin/setup-progress`, () => {
+      setupReads += 1;
+      return HttpResponse.json(setupProgress);
     }),
     http.get(`${API}/billing/profile`, () => {
       profileReads += 1;
@@ -711,16 +734,58 @@ describe("a flipped row and the Module's Trial", () => {
     );
   });
 
-  it('off inside its Trial: at once, and the days left are lost', async () => {
+  it('off inside its Trial: at once, and the Trial keeps counting', async () => {
     stored = { ...stored, ...trialTo('2027-01-19') };
     open();
 
     const row = await rowText();
     expect(row).toHaveTextContent(
-      'Desliga agora. Os dias de teste que faltam (até 19/01) se perdem.',
+      'Desliga agora. O período de teste continua contando até 19/01, mesmo com o módulo desligado.',
     );
     expect(row).toHaveTextContent(
       'Os dados da escala ficam guardados por 12 meses e depois são apagados. Ao ligar antes disso, volta tudo.',
+    );
+  });
+
+  it('off on the last day of its Trial: says so, with no day still to count', async () => {
+    stored = { ...stored, ...trialTo('2026-12-21') };
+    open();
+
+    const row = await rowText();
+    expect(row).toHaveTextContent(
+      'Desliga agora. Hoje é o último dia do período de teste.',
+    );
+    expect(row).not.toHaveTextContent('continua contando');
+  });
+
+  it.each([
+    [
+      '2027-06-30',
+      'Desliga agora. A cortesia da igreja vale até 30/06/2027, mesmo com o módulo desligado.',
+    ],
+    [
+      null,
+      'Desliga agora. A cortesia da igreja continua, mesmo com o módulo desligado.',
+    ],
+  ])('off inside its Trial under a Courtesy to %s: speaks of the Courtesy', async (courtesyDay, said) => {
+    stored = {
+      ...stored,
+      ...trialTo('2027-01-19'),
+      free: { lastDay: courtesyDay },
+    };
+    open();
+
+    const row = await rowText();
+    expect(row).toHaveTextContent(said);
+    expect(row).not.toHaveTextContent('período de teste');
+  });
+
+  it('off inside its Trial while locked: the Trial still counts, with nothing about turning on', async () => {
+    stored = { ...stored, ...trialTo('2027-01-19'), locked: true };
+    open();
+
+    expect(await rowText()).toHaveTextContent(
+      'O período de teste continua contando até 19/01, mesmo com o módulo desligado.',
     );
   });
 
@@ -1232,6 +1297,76 @@ describe('a turn-off that waits', () => {
   });
 });
 
+describe('the next step of a Module that is on (#2038)', () => {
+  const row = () => screen.findByRole('listitem', { name: NAME });
+  const link = () =>
+    screen.findByRole('link', { name: 'Ver os passos no Início' });
+  const noStep = async () => {
+    const item = await row();
+    expect(item).not.toHaveTextContent('Próximo passo');
+  };
+
+  it.each([
+    [
+      { hasMinistry: false, hasMinistryWithSectorsAndRoles: false },
+      'Próximo passo: crie os ministérios e abra um ciclo.',
+    ],
+    [
+      { hasMinistryWithSectorsAndRoles: false },
+      'Próximo passo: cadastre os setores e as funções de um ministério e abra um ciclo.',
+    ],
+    [{}, 'Próximo passo: abra um ciclo.'],
+  ])('with %o says the first thing left, with the way to the steps', async (given, said) => {
+    setupProgress = { ...setupProgress, hasEverOpenedCycle: false, ...given };
+    open();
+
+    expect(await link()).toHaveAttribute('href', '/app#home-setup');
+    expect(await row()).toHaveTextContent(said);
+  });
+
+  it('comes once the turn-on is saved, not before', async () => {
+    stored = { ...stored, isOn: false };
+    setupProgress = { ...setupProgress, hasEverOpenedCycle: false };
+    open();
+    await flip();
+    await noStep();
+    expect(setupReads).toBe(0);
+
+    await userEvent.click(button(CONFIRM_ONE));
+
+    expect(await link()).toBeVisible();
+  });
+
+  it('says nothing to a Church that already opened a Cycle', async () => {
+    open();
+
+    await waitFor(() => expect(setupReads).toBe(1));
+    await theSwitch();
+    await noStep();
+  });
+
+  it('gives way to an unsaved turn-off', async () => {
+    setupProgress = { ...setupProgress, hasEverOpenedCycle: false };
+    open();
+    await link();
+    await flip();
+
+    await noStep();
+  });
+
+  it.each([
+    ['locked', { locked: true }],
+    ['turning off', { turningOff: WAITING }],
+  ])('says nothing while %s', async (_, given) => {
+    stored = { ...stored, ...given };
+    setupProgress = { ...setupProgress, hasEverOpenedCycle: false };
+    open();
+
+    await waitFor(() => expect(setupReads).toBe(1));
+    await noStep();
+  });
+});
+
 describe('the next Bill', () => {
   const OWNER = { isChurchAdmin: true, seesBills: true };
   const panel = () => screen.findByRole('region', { name: 'Próxima fatura' });
@@ -1249,8 +1384,10 @@ describe('the next Bill', () => {
     );
     expect(total(region)).toHaveTextContent('TotalR$ 99,00');
     expect(region).toHaveTextContent(
-      'Calculada pela faixa de 151 a 500 membros (maior número neste mês: 212). A faixa ainda pode mudar até o dia 1º.',
+      'A faixa ainda pode mudar até o dia 1º, e o total com ela.',
     );
+    // The chips above say the Range and the count (#2038).
+    expect(region).not.toHaveTextContent(/151|212/);
     expect(previews).toEqual([{ changes: [] }]);
   });
 
@@ -1796,8 +1933,8 @@ describe.each([
     name: NAME,
     turnOff: (months: number) =>
       `só deixa de aparecer quem serve, onde e quando. Os dados da escala ficam guardados por ${months} meses e depois são apagados. Ao ligar antes disso, volta tudo.`,
-    off: (months: number) =>
-      `Os dados ficam guardados por ${months} meses depois do desligamento e então são apagados. Ao ligar antes disso, volta tudo.`,
+    off: (day: string) =>
+      `Os dados ficam guardados e são apagados em ${day}. Ao ligar antes desse dia, volta tudo.`,
     told: 'Os dados da Escala de voluntários serão apagados em 02/03/2028. Ligue o módulo antes dessa data para mantê-los.',
     refused:
       'Os dados da Escala de voluntários serão apagados em 02/03/2028. Para mantê-los, o módulo precisa ser ligado antes dessa data.',
@@ -1815,8 +1952,8 @@ describe.each([
     name: 'Volunteer Scheduling',
     turnOff: (months: number) =>
       `only who serves, where and when stops showing. The scheduling data is kept for ${months} months and then deleted. Turn it on before that and everything comes back.`,
-    off: (months: number) =>
-      `The data is kept for ${months} months after the turn-off and then deleted. When you turn it on before then, everything comes back.`,
+    off: (day: string) =>
+      `The data is kept and will be deleted on ${day}. Turn it on before that day and everything comes back.`,
     told: 'Volunteer Scheduling data will be deleted on 02/03/2028. Turn the module on before that date to keep it.',
     refused:
       'Volunteer Scheduling data will be deleted on 02/03/2028. To keep it, the module has to be turned on before then.',
@@ -1834,6 +1971,8 @@ describe.each([
   type Retention = NonNullable<Stored['dataRetention']>;
   const retention = (given: Partial<Retention>): Retention => ({
     periodMonths: 12,
+    // The server names it while the data still waits to be deleted.
+    deletionOn: given.deletedOn ? null : TOLD,
     toldDeletionOn: null,
     deletedOn: null,
     ...given,
@@ -1874,24 +2013,28 @@ describe.each([
     expect(await row()).not.toHaveTextContent(text.promise);
   });
 
-  it('names only the period before the first warning', async () => {
+  // The day is the Church's: a browser in another zone reads the same one.
+  it.each([
+    'Pacific/Honolulu',
+    'Pacific/Kiritimati',
+  ])('names the deletion day before the first warning, with the browser in %s', async (browserZone) => {
+    vi.stubEnv('TZ', browserZone);
     off();
     open();
 
     const item = await row();
     expect(within(item).queryByRole('status')).toBeNull();
-    expect(item).toHaveTextContent(text.off(12));
-    expect(item).not.toHaveTextContent(/\d{2}\/\d{2}\/\d{4}/);
+    expect(item).toHaveTextContent(text.off('02/03/2028'));
     expect(item).not.toHaveTextContent(text.promise);
   });
 
-  it('names the longer period again once it dropped the warnings', async () => {
+  it('names the later day once a longer period dropped the warnings', async () => {
     at('2028-02-15');
-    off({ periodMonths: 24 });
+    off({ periodMonths: 24, deletionOn: '2029-03-02' });
     open();
 
     const item = await row();
-    expect(item).toHaveTextContent(text.off(24));
+    expect(item).toHaveTextContent(text.off('02/03/2029'));
     expect(item).not.toHaveTextContent('02/03/2028');
   });
 
@@ -1907,7 +2050,7 @@ describe.each([
 
     const item = await row();
     expect(within(item).getByRole('status')).toHaveTextContent(text.told);
-    expect(item).not.toHaveTextContent(text.off(12));
+    expect(item).not.toHaveTextContent(text.off('02/03/2028'));
   });
 
   it('keeps what comes back on the turn-on confirm before the day', async () => {
@@ -1943,7 +2086,7 @@ describe.each([
 
     const item = await row();
     expect(item).toHaveTextContent(text.deleted);
-    expect(item).not.toHaveTextContent(text.off(12));
+    expect(item).not.toHaveTextContent(text.off('02/03/2028'));
     expect(item).not.toHaveTextContent(text.told);
     expect(item).not.toHaveTextContent(text.promise);
   });

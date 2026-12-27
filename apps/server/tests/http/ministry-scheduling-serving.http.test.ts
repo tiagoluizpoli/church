@@ -238,6 +238,7 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(response.json()).toEqual({
       state: 'serving',
       stopWouldWait: false,
+      stopWouldEndAfter: null,
       stoppingAfter: null,
       prepMinutes: 0,
       wrapUpMinutes: 0,
@@ -254,6 +255,7 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(response.json()).toEqual({
       state: 'serving',
       stopWouldWait: false,
+      stopWouldEndAfter: null,
       stoppingAfter: null,
       prepMinutes: 0,
       wrapUpMinutes: 0,
@@ -277,6 +279,7 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(stopped.json()).toEqual({
       state: 'stopped',
       stopWouldWait: false,
+      stopWouldEndAfter: null,
       stoppingAfter: null,
       prepMinutes: 0,
       wrapUpMinutes: 10,
@@ -285,6 +288,7 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(timed.json()).toEqual({
       state: 'serving',
       stopWouldWait: false,
+      stopWouldEndAfter: null,
       stoppingAfter: null,
       prepMinutes: 15,
       wrapUpMinutes: 0,
@@ -398,6 +402,7 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
     expect(await stop(fixture.kidsId)).toEqual({
       state: 'stopping',
       stopWouldWait: true,
+      stopWouldEndAfter: null,
       stoppingAfter: {
         lastEnd: at(120).toString(),
         cycleNames: ['June'],
@@ -416,6 +421,69 @@ describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
       state: 'stopped',
       stopWouldWait: false,
     });
+  });
+
+  it('answers before a stop what it would wait for, only to who may stop it (#2038)', async () => {
+    const fixture = await seed();
+    const july = await buildCycle({
+      db,
+      churchId: CHURCH_ID,
+      name: 'July',
+      startDate: parseCalendarDay({ value: '2026-07-01' }),
+      endDate: parseCalendarDay({ value: '2026-07-31' }),
+      state: 'open',
+    });
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: fixture.juneCycleId,
+      title: 'June Event',
+      start: at(60),
+      end: at(120),
+    });
+    const before = (await getScheduling(fixture.kidsId)).json();
+    expect(before).toMatchObject({
+      state: 'serving',
+      stopWouldWait: true,
+      stopWouldEndAfter: {
+        lastEnd: at(120).toString(),
+        cycleNames: ['June'],
+      },
+      stoppingAfter: null,
+    });
+
+    const leaderReads = await getScheduling(fixture.kidsId, KIDS_LEADER);
+    expect(leaderReads.json()).toMatchObject({
+      stopWouldWait: true,
+      stopWouldEndAfter: null,
+    });
+    const leaderSaves = await updateScheduling(
+      fixture.kidsId,
+      { prepMinutes: 5 },
+      KIDS_LEADER,
+    );
+    expect(leaderSaves.statusCode).toBe(200);
+    expect(leaderSaves.json()).toMatchObject({ stopWouldEndAfter: null });
+
+    // More work comes in while the dialog is open: the stop answers with it.
+    const lastEnd = at(30 * 24 * 60 + 60);
+    await serve({
+      ministryId: fixture.kidsId,
+      cycleId: july.id,
+      title: 'July Event',
+      start: at(30 * 24 * 60),
+      end: lastEnd,
+    });
+    const wouldBe = (await getScheduling(fixture.kidsId)).json();
+    const stopped = await stop(fixture.kidsId);
+    expect(stopped).toMatchObject({
+      state: 'stopping',
+      stopWouldEndAfter: null,
+      stoppingAfter: {
+        lastEnd: lastEnd.toString(),
+        cycleNames: ['June', 'July'],
+      },
+    });
+    expect(wouldBe.stopWouldEndAfter).toEqual(stopped.stoppingAfter);
   });
 
   it('never counts a Draft Cycle as work under way', async () => {

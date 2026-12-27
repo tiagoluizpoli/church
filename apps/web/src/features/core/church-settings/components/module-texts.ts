@@ -8,6 +8,7 @@ export const MODULE_TEXTS = {
     description: m.church_modules_scheduling_description,
     turnOffRetention: m.church_modules_scheduling_turn_off_retention,
     turnOnEveryone: m.church_modules_scheduling_turn_on_everyone,
+    turnOnFirst: m.church_modules_scheduling_turn_on_first,
     turnOnKept: m.church_modules_scheduling_turn_on_kept,
     turnOnDeleted: m.church_modules_scheduling_turn_on_deleted,
     waiting: m.church_modules_scheduling_waiting,

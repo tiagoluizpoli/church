@@ -87,6 +87,9 @@ export type { BreadcrumbSegmentOverride } from '@/components/app-shell.types';
 
 const APP_HOME = '/app';
 
+/** A name this short is about as wide as the least a cut one keeps, so it is never cut. */
+const UNCUT_NAME_LENGTH = 7;
+
 const HOME_ENTRY: NavEntry = {
   label: () => m.nav_home(),
   to: APP_HOME,
@@ -1111,16 +1114,17 @@ export function AppShell({
                 ) : (
                   <span className="text-muted-foreground">{label}</span>
                 );
+                // The floor of a cut name would leave a gap after a shorter one.
+                const canCut =
+                  crumb.named && crumb.label.length > UNCUT_NAME_LENGTH;
                 return (
                   <React.Fragment key={crumb.key}>
                     {index > 0 && <BreadcrumbSeparator />}
-                    <BreadcrumbItem
-                      className={crumb.named ? 'min-w-0' : 'shrink-0'}
-                    >
+                    <BreadcrumbItem className={canCut ? 'min-w-0' : 'shrink-0'}>
                       {crumb.named ? (
                         <CutTooltip
                           content={crumb.label}
-                          className="min-w-12"
+                          className={canCut ? 'min-w-12' : undefined}
                           tabbable={!link}
                         >
                           {item}

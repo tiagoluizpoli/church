@@ -30,8 +30,6 @@ export interface ImageCropStageProps {
   letterbox?: boolean;
   /** Painted inside the frame, under the picture, or null for none. */
   paint?: string | null;
-  /** A round frame: the cut-away part is dimmed outside a circle. */
-  round?: boolean;
 }
 
 export interface Offset {

@@ -6,16 +6,22 @@ import {
   today,
 } from '@lunalabs/time';
 import { useId } from 'react';
-import { billDay } from './bill-text';
+import { billDay, billMonth } from './bill-text';
 import type { GraceRulerProps } from './overdue.types';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 /**
  * The Grace Period of the Bill that locks first: its dates in order, the ones
- * reached filled in, with today marked. A column on a phone, a row from md.
+ * reached filled in, with today marked, then what comes next once locked. A
+ * column on a phone, a row from md.
  */
-export function GraceRuler({ bill }: GraceRulerProps) {
+export function GraceRuler({
+  bill,
+  isOneOfSeveral,
+  lockWaiting,
+  modulesOffOn,
+}: GraceRulerProps) {
   const titleId = useId();
   const { churchTimezone: timeZone } = useTimezone();
   const churchToday = today({ instant: now(), timeZone });
@@ -26,7 +32,12 @@ export function GraceRuler({ bill }: GraceRulerProps) {
       ? [{ label: m.billing_grace_ruler_reminder(), value: reminderOn }]
       : []),
     { label: m.billing_grace_ruler_last_notice(), value: lastNoticeOn },
-    { label: m.billing_grace_ruler_lock(), value: lockOn },
+    ...(lockWaiting
+      ? []
+      : [{ label: m.billing_grace_ruler_lock(), value: lockOn }]),
+    ...(modulesOffOn
+      ? [{ label: m.billing_grace_ruler_off(), value: modulesOffOn }]
+      : []),
   ].map(({ label, value }) => {
     const sinceDay = compareCalendarDays({
       left: parseCalendarDay({ value }),
@@ -50,13 +61,23 @@ export function GraceRuler({ bill }: GraceRulerProps) {
   };
   const at = nextAt === -1 ? dated.length : nextAt;
   const steps = todayFallsOnDate
-    ? dated
+    ? [...dated]
     : [...dated.slice(0, at), todayStep, ...dated.slice(at)];
+  if (lockWaiting) {
+    steps.push({
+      label: m.billing_grace_ruler_lock(),
+      date: m.billing_grace_ruler_after_event(),
+      reached: false,
+      isToday: false,
+    });
+  }
 
   return (
     <section aria-labelledby={titleId} className="surface-panel space-y-3 p-4">
       <h2 id={titleId} className="font-semibold text-lg">
-        {m.billing_grace_ruler_title()}
+        {isOneOfSeveral
+          ? m.billing_grace_ruler_title_month({ month: billMonth(bill.month) })
+          : m.billing_grace_ruler_title()}
       </h2>
       <ol className="flex flex-col gap-3 md:flex-row md:gap-2">
         {steps.map(({ label, date, reached, isToday }) => (

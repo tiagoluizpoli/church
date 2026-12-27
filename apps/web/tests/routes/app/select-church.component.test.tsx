@@ -181,7 +181,9 @@ describe('select-church route (church lobby)', () => {
   });
 
   it('clears cached caller capabilities when signing out from the selector', async () => {
-    listActiveChurchOptions.mockResolvedValue({ churches: [] });
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [church({ churchId: 'church-a', name: 'Igreja Central' })],
+    });
     const { queryClient } = renderSelectChurch();
     const queryKey = ['caller-capabilities', 'u1', 'church-a'];
     queryClient.setQueryData(
@@ -570,8 +572,19 @@ describe('select-church route (church lobby)', () => {
     });
   });
 
-  it('shows no removal notice on a plain, unprompted visit', async () => {
+  it('says there is no access, not a choice, to a person with no Church (#2009)', async () => {
     listActiveChurchOptions.mockResolvedValue({ churches: [] });
+
+    const { router } = renderSelectChurch();
+
+    expect(await screen.findByText(m.no_access_title())).toBeVisible();
+    expect(router.state.location.pathname).toBe('/app/no-access');
+  });
+
+  it('shows no removal notice on a plain, unprompted visit', async () => {
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [church({ churchId: 'church-a', name: 'Igreja Central' })],
+    });
 
     renderSelectChurch();
 

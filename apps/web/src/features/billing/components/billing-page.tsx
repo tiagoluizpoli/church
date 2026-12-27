@@ -62,7 +62,11 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
         }
       />
       <OverdueSection />
-      <MissingProfileAlert />
+      {/* A Bill with no payer asks for them itself, in Fatura atual. */}
+      {billing.isPending ||
+      billing.data?.currentBill?.standing === 'no-payer' ? null : (
+        <MissingProfileAlert />
+      )}
       {/* It says the Bills come back: untrue while billing is off (#1912). */}
       {!billing.data?.isBillingOff &&
       billing.data?.courtesy?.endingNoticeSent &&

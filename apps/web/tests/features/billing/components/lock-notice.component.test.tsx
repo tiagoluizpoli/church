@@ -328,6 +328,11 @@ describe('the banner for the Owner and Finance', () => {
     expect(
       within(await banner()).getByRole('button', { name: m.billing_pay_now() }),
     ).toBeVisible();
+    expect(
+      within(await banner()).getByRole('link', {
+        name: m.billing_profile_alert_open(),
+      }),
+    ).toHaveAttribute('href', '/app/billing');
   });
 
   it('shows nothing to a paying Church', async () => {
@@ -357,7 +362,7 @@ describe('the banner for the Owner and Finance', () => {
     bills = reopened();
     openBilling();
     const ruler = await screen.findByRole('region', {
-      name: m.billing_grace_ruler_title(),
+      name: m.billing_grace_ruler_title_month({ month: 'Novembro 2026' }),
     });
     expect(ruler).toHaveTextContent(`${m.billing_grace_ruler_due()}10/01`);
     expect(ruler).toHaveTextContent(`${m.billing_grace_ruler_lock()}25/01`);
@@ -585,7 +590,7 @@ describe('the Pagar agora window', () => {
 
   async function expectStillOctober() {
     expect(await screen.findByTestId('pay-now-not-payable')).toHaveTextContent(
-      'Esta fatura já foi paga.',
+      m.billing_pay_codes_gone(),
     );
     expect(screen.getByTestId('pay-now-dialog')).toHaveTextContent(
       m.billing_pay_title({ month: 'Outubro 2026' }),
@@ -695,6 +700,28 @@ describe('Faturamento', () => {
       `${m.billing_grace_ruler_last_notice()} · ${m.billing_grace_ruler_today()}20/11`,
       `${m.billing_grace_ruler_lock()}27/11`,
     ]);
+  });
+
+  it('names no Lock day while the Lock waits for an event to end', async () => {
+    state = 'waiting';
+    bills = [overdueBill({ lockOn: '2026-11-19' })];
+    openBilling();
+    await waitFor(async () =>
+      expect((await steps()).at(-1)).toBe(
+        `${m.billing_grace_ruler_lock()}${m.billing_grace_ruler_after_event()}`,
+      ),
+    );
+  });
+
+  it('ends on the day the Modules are turned off once locked', async () => {
+    state = 'locked';
+    bills = [overdueBill({ lockOn: '2026-11-19' })];
+    openBilling();
+    await waitFor(async () =>
+      expect((await steps()).at(-1)).toBe(
+        `${m.billing_grace_ruler_off()}01/12`,
+      ),
+    );
   });
 
   it('lists two overdue Bills oldest first, each with its own Pagar agora', async () => {

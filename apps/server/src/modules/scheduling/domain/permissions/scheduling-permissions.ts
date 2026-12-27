@@ -35,6 +35,7 @@ export const schedulingPermissions: PermissionModule<
     'scheduling:swap-requests.view': { kind: 'read', source: 'grant' },
     'scheduling:swap-requests.change': { kind: 'change', source: 'grant' },
     'scheduling:ministry-settings.change': { kind: 'change', source: 'grant' },
+    'scheduling:ministry-minutes.change': { kind: 'change', source: 'grant' },
     'scheduling:own-schedule.view': { kind: 'read', source: 'fact' },
     'scheduling:own-availability.view': { kind: 'read', source: 'fact' },
     'scheduling:own-availability.change': { kind: 'change', source: 'fact' },
@@ -51,6 +52,7 @@ export const schedulingPermissions: PermissionModule<
       'scheduling:usual-setup.change': inMinistry,
       'scheduling:swap-requests.view': inMinistry,
       'scheduling:swap-requests.change': inMinistry,
+      'scheduling:ministry-minutes.change': inMinistry,
     },
     volunteer: {
       'scheduling:own-schedule.view': ownAsVolunteer,

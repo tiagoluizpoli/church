@@ -163,11 +163,11 @@ A Ministry serves a block when it works at that time: usually, for a TemplateTim
 _Avoid_: opted into (as a Core term), included, participates
 
 **Prep time** (pt-BR: Tempo de preparo):
-How long before a block a Ministry starts working for it in one Module, such as Kids opening check-in or projection setting up slides. Each Module keeps its own value in its part of each Ministry, 0 minutes by default and back to 0 after a retention deletion of that Module, so a Ministry that serves two Modules may have two. In Volunteer Scheduling it moves the arrival time shown on the Ministry's first Shift in a block; the Shift itself still starts with the block.
+How long before a block a Ministry starts working for it in one Module, such as Kids opening check-in or projection setting up slides. Each Module keeps its own value in its part of each Ministry, 0 minutes by default and back to 0 after a retention deletion of that Module, so a Ministry that serves two Modules may have two. In Volunteer Scheduling a ChurchAdmin sets it for any Ministry and a Ministry leader for their own, while only a ChurchAdmin says whether the Ministry serves the Module. There it moves the arrival time shown on the Ministry's first Shift in a block; the Shift itself still starts with the block.
 _Avoid_: lead time, buffer, setup time
 
 **Wrap-up time** (pt-BR: Tempo de encerramento):
-How long after a block, or after the Ministry's last Shift in it, a Ministry keeps working in one Module, such as checking children out or turning gear off. Kept like Prep time, per Module and Ministry, 0 by default and after a retention deletion. It extends the Ministry's last Shift only for clash warnings: it warns and never blocks.
+How long after a block, or after the Ministry's last Shift in it, a Ministry keeps working in one Module, such as checking children out or turning gear off. Kept and set like Prep time, per Module and Ministry, 0 by default and after a retention deletion. It extends the Ministry's last Shift only for clash warnings: it warns and never blocks.
 _Avoid_: buffer, teardown
 
 **Running time block** (pt-BR: Horário em andamento):

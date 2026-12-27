@@ -185,6 +185,11 @@ const TABLE: {
     who: ADMIN,
     record: inMinistry,
   },
+  'scheduling:ministry-minutes.change': {
+    kind: 'change',
+    who: LEADER,
+    record: inMinistry,
+  },
   'scheduling:own-schedule.view': {
     kind: 'read',
     who: VOLUNTEER,
@@ -212,8 +217,8 @@ const TABLE: {
 const PERMISSIONS = Object.keys(TABLE) as Permission[];
 
 describe('who holds what', () => {
-  it('declares the 38 permissions of the specs and no other', () => {
-    expect(PERMISSIONS).toHaveLength(38);
+  it('declares the 39 permissions of the specs and no other', () => {
+    expect(PERMISSIONS).toHaveLength(39);
     expect([...permissionCatalog.permissions.keys()].toSorted()).toEqual(
       PERMISSIONS.toSorted(),
     );

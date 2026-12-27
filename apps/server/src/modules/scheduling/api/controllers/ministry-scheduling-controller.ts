@@ -6,7 +6,10 @@ import {
 } from '../dtos/ministry-scheduling.dto';
 import type { MinistrySchedulingControllerDependencies } from './ministry-scheduling-controller.types';
 import { registerActiveChurchPreValidation } from '@/modules/core/api/auth/active-church-pre-validation';
-import { resolvePermittedMinistry } from '@/modules/core/api/auth/permission-access';
+import {
+  assertPermission,
+  resolvePermittedMinistry,
+} from '@/modules/core/api/auth/permission-access';
 import { ministryParamsSchema } from '@/modules/core/api/dtos/id.dto';
 import type { IActiveChurchResolver } from '@/modules/core/domain/contracts/application/active-church-resolver';
 import type { IAuthorityGuard } from '@/modules/core/domain/contracts/application/authority-guard';
@@ -98,7 +101,7 @@ export class MinistrySchedulingController implements FastifyController {
           params: ministryParamsSchema,
           summary: "Change a Ministry's Volunteer Scheduling part",
           description:
-            'serving false asks for a stop unless one was asked already: with work under way the Ministry is stopping until it ends, otherwise stopped at once. serving true clears the stop, which cancels a stopping one and serves a stopped one again. Prep and Wrap-up are whole minutes from 0 to 240. Answers as the read.',
+            'serving false asks for a stop unless one was asked already: with work under way the Ministry is stopping until it ends, otherwise stopped at once. serving true clears the stop, which cancels a stopping one and serves a stopped one again. Prep and Wrap-up are whole minutes from 0 to 240. A leader of the Ministry may change the minutes only: with serving, alone or beside them, the whole request is refused. Answers as the read.',
           body: ministrySchedulingBodySchema,
           response: {
             200: ministrySchedulingResponseSchema,
@@ -110,16 +113,27 @@ export class MinistrySchedulingController implements FastifyController {
       async (request, reply) => {
         const ministryId = await resolvePermittedMinistry({
           authorityGuard: this.authorityGuard,
-          permission: 'scheduling:ministry-settings.change',
+          permission: 'scheduling:ministry-minutes.change',
           ministryManager: this.ministryManager,
           request,
           ministryId: request.params.ministryId,
         });
+        const { churchId, body } = request;
+        if (body.serving !== undefined) {
+          await assertPermission({
+            authorityGuard: this.authorityGuard,
+            request,
+            question: {
+              permission: 'scheduling:ministry-settings.change',
+              record: { churchId, ministryId },
+            },
+          });
+        }
         const view =
           await this.ministrySchedulingManager.updateMinistryScheduling({
-            churchId: request.churchId,
+            churchId,
             ministryId,
-            ...request.body,
+            ...body,
           });
         return reply.send(view);
       },

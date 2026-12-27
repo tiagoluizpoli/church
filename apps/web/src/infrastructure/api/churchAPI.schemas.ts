@@ -12346,6 +12346,7 @@ export const GetCallerCapabilities200RulesHeldItemPermission = {
   'scheduling:swap-requestsview': 'scheduling:swap-requests.view',
   'scheduling:swap-requestschange': 'scheduling:swap-requests.change',
   'scheduling:ministry-settingschange': 'scheduling:ministry-settings.change',
+  'scheduling:ministry-minuteschange': 'scheduling:ministry-minutes.change',
   'billing:billsview': 'billing:bills.view',
   'billing:billschange': 'billing:bills.change',
 } as const;

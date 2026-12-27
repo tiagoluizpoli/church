@@ -857,6 +857,7 @@
   "ministry_module_volunteer_scheduling_stop_title": "Encerrar a Escala de voluntários?",
   "ministry_module_volunteer_scheduling_stop_description": "O ministério termina os eventos em que já atua e não entra em eventos novos.",
   "ministry_module_volunteer_scheduling_stop_confirm": "Encerrar",
+  "ministry_module_who_switches": "Só o Responsável e os administradores ligam ou desligam.",
   "ministry_module_stopping": "Encerrando",
   "ministry_module_cancel_stop": "Cancelar encerramento",
   "ministry_module_stopping_until": "Encerra depois de {date} ({cycles}).",

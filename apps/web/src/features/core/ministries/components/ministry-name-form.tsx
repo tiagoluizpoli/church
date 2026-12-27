@@ -24,6 +24,8 @@ export function MinistryNameForm({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
+    // Its button may only be aria-disabled, which still submits.
+    if (pending) return;
     const nameError = validateMinistryName({ name });
     if (nameError) {
       setRefusal({ nameError });

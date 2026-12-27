@@ -3,7 +3,7 @@ import { billDay, standingText } from './bill-text';
 import type { BillStandingBadgeProps } from './bills.types';
 import { Badge } from '@/components/ui/badge';
 
-/** Em aberto, Vencida, Paga (with the day it was, when kept), Nada a pagar, Dispensada or Sem dados de cobrança. */
+/** Em aberto, Vencida, Paga or Paga em 08/10 when the day is kept, Nada a pagar, Dispensada or Sem dados de cobrança. */
 export function BillStandingBadge({
   bill: { standing, paidOn, forgivenReason },
 }: BillStandingBadgeProps) {

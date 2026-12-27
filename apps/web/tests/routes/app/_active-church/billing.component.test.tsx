@@ -1205,6 +1205,26 @@ describe('the Pagar agora dialog', () => {
 
 describe('Pagar agora notices the payment by itself (#2040)', () => {
   const POLL_MS = 5_000;
+  /**
+   * Waits until this many reads were answered, and fails on one more. Not
+   * waitFor: it looks again by setInterval, which stands still where a test
+   * fakes it. Answered, not only asked: a tick or a refetch during a read
+   * starts no other.
+   */
+  const readsAnswered = async (count: number) => {
+    const deadline = performance.now() + 5_000;
+    await act(async () => {
+      do {
+        await new Promise((resolve) => setTimeout(resolve, 5));
+      } while (
+        (statusReads.length < count ||
+          queryClient.isFetching({ queryKey: ['bill-status'] }) > 0) &&
+        performance.now() < deadline
+      );
+    });
+    expect(statusReads).toHaveLength(count);
+    expect(queryClient.isFetching({ queryKey: ['bill-status'] })).toBe(0);
+  };
   const openDialog = async () => {
     await userEvent.click(
       within(await screen.findByTestId('current-bill')).getByRole('button', {
@@ -1213,7 +1233,7 @@ describe('Pagar agora notices the payment by itself (#2040)', () => {
     );
     const dialog = await screen.findByRole('dialog');
     await within(dialog).findByTestId('pix-code');
-    await waitFor(() => expect(statusReads).toHaveLength(1));
+    await readsAnswered(1);
     return dialog;
   };
   /** Our server learns of the payment: what every later read answers. */
@@ -1290,24 +1310,24 @@ describe('Pagar agora notices the payment by itself (#2040)', () => {
     const dialog = await openDialog();
 
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
-    await waitFor(() => expect(statusReads).toHaveLength(2));
+    await readsAnswered(2);
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
-    await waitFor(() => expect(statusReads).toHaveLength(3));
+    await readsAnswered(3);
 
     focusManager.setFocused(false);
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
-    expect(statusReads).toHaveLength(3);
+    await readsAnswered(3);
 
     // Back from the bank's app: asked at once.
     act(() => focusManager.setFocused(true));
-    await waitFor(() => expect(statusReads).toHaveLength(4));
+    await readsAnswered(4);
 
     await userEvent.click(
       within(dialog).getByRole('button', { name: /fechar|close/i }),
     );
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
-    expect(statusReads).toHaveLength(4);
+    await readsAnswered(4);
   });
 
   it('stops asking once the Bill is paid, and after ten minutes unpaid', async () => {
@@ -1318,10 +1338,10 @@ describe('Pagar agora notices the payment by itself (#2040)', () => {
     const dialog = await openDialog();
     for (let reads = 2; reads <= TEN_MINUTES_OF_READS; reads += 1) {
       await act(() => vi.advanceTimersByTimeAsync(POLL_MS));
-      await waitFor(() => expect(statusReads).toHaveLength(reads));
+      await readsAnswered(reads);
     }
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
-    expect(statusReads).toHaveLength(TEN_MINUTES_OF_READS);
+    await readsAnswered(TEN_MINUTES_OF_READS);
     expect(within(dialog).getByTestId('pix-code')).toBeVisible();
 
     pay();
@@ -1330,7 +1350,7 @@ describe('Pagar agora notices the payment by itself (#2040)', () => {
     await act(() => vi.advanceTimersByTimeAsync(POLL_MS * 3));
     act(() => focusManager.setFocused(false));
     act(() => focusManager.setFocused(true));
-    expect(statusReads).toHaveLength(TEN_MINUTES_OF_READS + 1);
+    await readsAnswered(TEN_MINUTES_OF_READS + 1);
   });
 
   it('keeps the codes and says nothing when it can’t ask', async () => {
@@ -1389,6 +1409,7 @@ describe('Pagar agora notices the payment by itself (#2040)', () => {
       name: 'Pagar a fatura de Outubro 2026',
     });
     await within(dialog).findByTestId('pix-code');
+    await readsAnswered(1);
 
     billStatus = 'paid';
     pastPages = {

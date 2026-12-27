@@ -153,9 +153,9 @@ export class DbAssignmentManager implements IAssignmentManager {
 
   async reassignParticipationAssignment(
     input: ReassignParticipationAssignmentInput,
-  ): Promise<Assignment> {
-    const nextAssignment = await this.unitOfWork.run(
-      async (tx): Promise<Assignment> => {
+  ): Promise<CreateParticipationAssignmentResult> {
+    const result = await this.unitOfWork.run(
+      async (tx): Promise<CreateParticipationAssignmentResult> => {
         // Creates an Assignment: the same Church lock as creation.
         await this.cycleRepository.acquireChurchLock({
           churchId: input.churchId,
@@ -227,20 +227,20 @@ export class DbAssignmentManager implements IAssignmentManager {
             tx,
           });
 
-        return nextAssignmentResult.assignment;
+        return nextAssignmentResult;
       },
     );
 
-    if (!nextAssignment.participationId) {
+    if (!result.assignment.participationId) {
       throw new Error('Assignment is missing a participation reference');
     }
 
-    return nextAssignment;
+    return result;
   }
 
   async moveParticipationAssignment(
     input: MoveParticipationAssignmentInput,
-  ): Promise<Assignment> {
+  ): Promise<CreateParticipationAssignmentResult> {
     return this.unitOfWork.run(async (tx) => {
       const initial = await this.assignmentRepo.getById({
         churchId: input.churchId,
@@ -259,7 +259,7 @@ export class DbAssignmentManager implements IAssignmentManager {
         assignmentId: input.assignmentId,
         tx,
       });
-      const eligibility = await this.factsReader.forMove({
+      const { eligibility, wrapUp } = await this.factsReader.forMove({
         churchId: input.churchId,
         current,
         shiftRequirementId: input.shiftRequirementId,
@@ -286,6 +286,7 @@ export class DbAssignmentManager implements IAssignmentManager {
         assignmentId: current.id,
         shiftRequirementId: target.id,
         actorId: input.actorId,
+        wrapUp,
         tx,
       });
       if (cover)
@@ -293,7 +294,7 @@ export class DbAssignmentManager implements IAssignmentManager {
           churchId: input.churchId,
           cover,
           actorId: input.actorId,
-          after: moved,
+          after: moved.assignment,
           tx,
         });
       return moved;

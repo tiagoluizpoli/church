@@ -197,7 +197,7 @@ function AccessBadges({ person }: PersonProps) {
 function PersonName({ person }: PersonProps) {
   return (
     <div data-slot="people-name" className="flex flex-wrap items-center gap-2">
-      <span className="break-words font-medium">{person.name}</span>
+      <span className="break-words font-medium text-base">{person.name}</span>
       <AccessBadges person={person} />
     </div>
   );

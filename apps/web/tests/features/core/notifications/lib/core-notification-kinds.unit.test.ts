@@ -94,7 +94,7 @@ describe('the Ownership Transfer Notifications read', () => {
       'completed',
       'receiver',
       'Agora você é Responsável',
-      'Olga Ramos passou a igreja para você.',
+      'Você fica no lugar de Olga Ramos.',
     ],
     [
       'cancelled',

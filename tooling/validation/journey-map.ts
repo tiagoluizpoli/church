@@ -437,6 +437,15 @@ export const JOURNEY_MAP: JourneyMapping[] = [
       ...CRITICAL_SMOKE_SPEC_PATHS,
     ],
   },
+  // #2020: the phone menu's sheet scrolls by touch. The shell uses it on every
+  // page, so it keeps the critical smoke set too.
+  ...['mobile-drawer.tsx', 'mobile-drawer.css'].map((file) => ({
+    sourcePathPrefix: `apps/web/src/components/${file}`,
+    specPaths: [
+      'tests/components/mobile-drawer.spec.ts',
+      ...CRITICAL_SMOKE_SPEC_PATHS,
+    ],
+  })),
   // #900: the server-side list filtering, counts and paging of #899.
   ...[
     'apps/web/src/features/core/ministries/components/ministry-list-page.tsx',

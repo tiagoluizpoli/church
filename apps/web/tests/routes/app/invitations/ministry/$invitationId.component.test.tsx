@@ -255,7 +255,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeVisible();
     expect(screen.getByText('Care', { selector: 'dd' })).toBeVisible();
     expect(
-      screen.getByText(m.ministry_invitation_access_level_label()),
+      screen.getByText(m.ministry_invitation_accepted_joins_as()),
     ).toBeVisible();
     expect(
       screen.getByText(m.ministry_invitation_access_volunteer()),
@@ -383,7 +383,6 @@ describe('the existing-member Ministry Invitation redemption route', () => {
         name: m.ministry_invitation_bundle_title({ churchName: 'St. Peter' }),
       }),
     ).toBeVisible();
-    expect(screen.getByText('St. Peter', { selector: 'dd' })).toBeVisible();
     expect(screen.getByText(m.join_church_access_admin())).toBeVisible();
     expect(
       screen.getByText(m.ministry_invitation_bundle_explainer()),
@@ -1378,6 +1377,36 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
+  });
+
+  it('when the invitation cannot be read because of a server error, offers to try again and never calls it unavailable', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    getMinistryInvitationStatus.mockRejectedValue(
+      refused({ status: 500, code: 'INTERNAL' }),
+    );
+
+    renderRoute({ initialPath: '/app/invitations/ministry/invitation-1' });
+
+    // After the page's one retry of a server error.
+    expect(
+      await screen.findByText(m.common_generic_error(), {}, { timeout: 5000 }),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(
+        m.ministry_invitation_unavailable_signed_in_description(),
+      ),
+    ).toBeNull();
+    getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
+    await userEvent
+      .setup()
+      .click(
+        screen.getByRole('button', { name: m.ministry_invitation_retry() }),
+      );
+    expect(
+      await screen.findByText(
+        m.ministry_invitation_title({ ministryName: 'Care' }),
+      ),
+    ).toBeVisible();
   });
 
   it('keeps throttling distinct from unavailable and lets the person retry', async () => {

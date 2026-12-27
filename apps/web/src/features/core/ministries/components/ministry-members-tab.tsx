@@ -9,6 +9,11 @@ import type {
   MinistryMembersFilterBarProps,
   MinistryMembersTabProps,
 } from './ministry-members-tab.types';
+import {
+  FILTER_TOOLBAR_FILTERS,
+  FILTER_TOOLBAR_SEARCH,
+  FilterToolbar,
+} from '@/components/filter-toolbar';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -59,7 +64,9 @@ function memberColumns(): DataTableColumn[] {
 function MemberName({ member }: MinistryMemberProps) {
   return (
     <span className="flex min-w-0 items-center gap-2">
-      <span className="truncate font-medium">{member.name}</span>
+      <span className="truncate font-medium max-md:text-base">
+        {member.name}
+      </span>
       {member.isSelf ? (
         <Badge variant="secondary">{m.ministry_members_you()}</Badge>
       ) : null}
@@ -114,13 +121,13 @@ function FilterBar({
   return (
     <form
       aria-label={m.ministry_members_filters_label()}
-      className="flex flex-col gap-3 md:flex-row md:items-end"
+      className={FILTER_TOOLBAR_FILTERS}
       onSubmit={(event) => {
         event.preventDefault();
         commitSearch();
       }}
     >
-      <div className={`${FIELD} min-w-48 flex-1`}>
+      <div className={`${FIELD} ${FILTER_TOOLBAR_SEARCH}`}>
         <Label htmlFor="ministry-members-search">
           {m.ministry_members_filter_search()}
         </Label>
@@ -233,17 +240,20 @@ export function MinistryMembersTab({
 
   return (
     <div className="space-y-4">
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-        {/* In the body, never in the intro panel (which carries the counts): invite someone new, or add a Church Member. */}
-        <div className="ms-auto flex flex-wrap items-center gap-2">
-          {invite}
-          <AddMinistryMemberDialog
-            ministryId={ministryId}
-            ministryName={ministryName}
-          />
-        </div>
-      </div>
-      <FilterBar filters={filters} roles={roles} onChange={onFiltersChange} />
+      {/* In the body, never in the intro panel (which carries the counts): invite someone new, or add a Church Member. */}
+      <FilterToolbar
+        action={
+          <div className="flex items-stretch justify-end gap-2 md:max-lg:flex-col">
+            {invite}
+            <AddMinistryMemberDialog
+              ministryId={ministryId}
+              ministryName={ministryName}
+            />
+          </div>
+        }
+      >
+        <FilterBar filters={filters} roles={roles} onChange={onFiltersChange} />
+      </FilterToolbar>
       {query.isError && items.length === 0 ? (
         <Alert variant="destructive">
           <AlertDescription className="flex items-center gap-3">

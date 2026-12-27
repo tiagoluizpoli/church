@@ -537,7 +537,7 @@ Today's are:
 | `grantChurchAdmin` | the redemption repository (an accepted admin offer), the Church access repository (after the gatekeeper's check under the Church lock), `addChurchMember`, the seed builders |
 | `revokeChurchAdmin` | the Church access repository, `addChurchMember` |
 | `grantChurchRole`, `revokeChurchRole` | the Church access repository (after the gatekeeper's check under the Church lock) |
-| `transferChurchOwner` | the Ownership Transfer repository, completing a due transfer under the Church lock; nothing else may ever call it |
+| `transferChurchOwner` | the Ownership Transfer repository, completing a due transfer, or the Platform Operator's `reassign-owner` (#2015), under the Church lock; nothing else may ever call it |
 | `addChurchMember` | `init-system`, the seed builders and recipes |
 | `grantMinistryLeader` | `ministry-grant.ts` (a new membership, or a level change, under the lock), the redemption repository (an accepted leader offer, under the lock), `init-system`, the seed builders |
 | `revokeMinistryLeader` | `ministry-grant.ts`, the Ministry Membership repository (an ended membership, an undone add), the Volunteer Transfer repository; all under the lock |

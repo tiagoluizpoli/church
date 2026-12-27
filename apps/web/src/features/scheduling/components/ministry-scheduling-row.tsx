@@ -24,6 +24,7 @@ import {
   useMinistryScheduling,
   useSaveMinistryServing,
 } from '@/features/scheduling/hooks/use-ministry-scheduling';
+import { useSchedulingLocked } from '@/features/scheduling/hooks/use-scheduling-locked';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import type { MinistryModuleRowProps } from '@/shared/components/ministry-sections.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -33,16 +34,25 @@ import { useTimezone } from '@/shared/hooks/use-timezone';
 export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
   const { access } = useCallerCapabilities();
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
-  const canChange = access.can({
+  const record = { churchId, ministryId };
+  const canSwitch = access.can({
     permission: 'scheduling:ministry-settings.change',
-    record: { churchId, ministryId },
+    record,
   });
+  const canChangeMinutes = access.can({
+    permission: 'scheduling:ministry-minutes.change',
+    record,
+  });
+  // While locked nobody can switch it, so the line would be wrong.
+  const isLocked = useSchedulingLocked();
+  const saysWhoSwitches = !canSwitch && !isLocked;
   const scheduling = useMinistryScheduling({ ministryId });
   const save = useSaveMinistryServing({ ministryId });
   const [confirming, setConfirming] = useState(false);
   const switchRef = useRef<HTMLElement>(null);
   const switchId = useId();
   const descriptionId = useId();
+  const whoSwitchesId = useId();
   const { churchTimezone } = useTimezone();
 
   if (scheduling.isPending) {
@@ -107,6 +117,11 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
           <p id={descriptionId} className="text-muted-foreground text-sm">
             {m.ministry_module_volunteer_scheduling_description()}
           </p>
+          {saysWhoSwitches ? (
+            <p id={whoSwitchesId} className="text-muted-foreground text-sm">
+              {m.ministry_module_who_switches()}
+            </p>
+          ) : null}
           {isStopping && stoppingAfter ? (
             <p className="font-medium text-sm">
               {m.ministry_module_stopping_until({
@@ -126,13 +141,17 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
         <Switch
           ref={switchRef}
           id={switchId}
-          aria-describedby={descriptionId}
+          aria-describedby={
+            saysWhoSwitches
+              ? `${descriptionId} ${whoSwitchesId}`
+              : descriptionId
+          }
           checked={isOn}
-          disabled={!canChange}
+          disabled={!canSwitch}
           onCheckedChange={change}
         />
       </div>
-      {isStopping && canChange ? (
+      {isStopping && canSwitch ? (
         <Button
           type="button"
           variant="outline"
@@ -157,7 +176,7 @@ export function MinistrySchedulingRow({ ministryId }: MinistryModuleRowProps) {
           ministryId={ministryId}
           prepMinutes={prepMinutes}
           wrapUpMinutes={wrapUpMinutes}
-          canChange={canChange}
+          canChange={canChangeMinutes}
         />
       )}
       <AlertDialog open={confirming} onOpenChange={setConfirming}>

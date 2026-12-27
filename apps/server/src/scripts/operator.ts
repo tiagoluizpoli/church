@@ -30,6 +30,7 @@ import {
   type ProvisionChurchResult,
   provisionChurch,
 } from './provision-church';
+import { reassignOwnerCommand } from './reassign-owner';
 import { registerPaymentWebhook } from './register-payment-webhook';
 import { retentionStatus } from './retention-status';
 import { setPrice } from './set-price';
@@ -56,6 +57,7 @@ import { DrizzlePaymentHintRepository } from '@/modules/billing/infrastructure/r
 import type { AsaasApi } from '@/modules/billing/infrastructure/services/asaas-client.types';
 import { DbChurchIdentitySnapshotter } from '@/modules/core/application/db-church-identity-snapshotter';
 import type { OperatorAccountDeletion } from '@/modules/core/domain/contracts/application/account-deletion-manager';
+import type { IOwnerReassigner } from '@/modules/core/domain/contracts/application/ownership-transfer-manager';
 import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 
 const OPERATOR_ENVIRONMENTS = [
@@ -84,6 +86,7 @@ const USAGE = [
   '  operator issue-invoice --environment <env> (--church <slug> --month <yyyy-MM> | --bill <Bill ID> | --all-refused) --reason <why> [--confirm]',
   '  operator cancel-invoice --environment <env> (--church <slug> --month <yyyy-MM> | --bill <Bill ID>) --reason <why> [--confirm]',
   '  operator billing-status --environment <env>',
+  '  operator reassign-owner --environment <env> --church <slug> --email <email> --reason <why> [--confirm]',
   '  operator delete-account --environment <env> (--email <email> | --user-id <id>) [--confirm <User ID>] [--delete-churches <id>[,<id>]]',
   '',
   `<env>: ${OPERATOR_ENVIRONMENTS.join(', ')}; the one this process runs as, on database and role church_<env>. modules runs as development.`,
@@ -112,6 +115,8 @@ export interface RunOperatorCommandInput {
   waiver?: IBillWaiver;
   /** delete-account: the server's own Account deletion. Absent, that command refuses. */
   accountDeletion?: OperatorAccountDeletion;
+  /** reassign-owner: the server's own Ownership Transfer. Absent, that command refuses. */
+  ownerReassigner?: IOwnerReassigner;
 }
 
 export type OperatorPaymentProvider =
@@ -232,6 +237,7 @@ export async function runOperatorCommand({
   billingStatus = buildOperatorBillingStatus({ db, invoiceProvider }),
   waiver,
   accountDeletion,
+  ownerReassigner,
 }: RunOperatorCommandInput): Promise<ProvisionChurchResult | undefined> {
   const [command, ...rest] = argv;
   const flags = parseFlags({ argv: rest });
@@ -495,6 +501,36 @@ export async function runOperatorCommand({
     return undefined;
   }
 
+  if (command === 'reassign-owner') {
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'church', 'email', 'reason'],
+      switches: ['confirm'],
+    });
+    const [requested, church, email] = requireFlags({
+      flags,
+      names: ['environment', 'church', 'email'],
+    }) as [string, string, string];
+    const reason = reasonOf({ flags });
+    assertTarget({ requested, connected });
+    if (!ownerReassigner) {
+      throw new Error(
+        "reassign-owner needs the server's Ownership Transfer wired in.",
+      );
+    }
+    const operator = await ensurePlatformOperatorExisting({ db });
+    const lines = await reassignOwnerCommand({
+      reassigner: ownerReassigner,
+      church,
+      email,
+      operatorId: operator.id,
+      reason,
+      confirm: rest.includes('--confirm'),
+    });
+    for (const line of lines) console.log(line);
+    return undefined;
+  }
+
   if (command === 'delete-account') {
     const [requested] = requireFlags({ flags, names: ['environment'] });
     assertTarget({ requested: requested as string, connected });
@@ -645,10 +681,12 @@ if (import.meta.main) {
     ? (buildInvoiceProvider({ choice: billingChoice(), database: db })
         ?.provider ?? null)
     : null;
-  // Only waive and delete-account need the server's wiring, built as the
-  // server builds it; no other command depends on it. A payment the Waiver
-  // applies may report an anomaly, so its reports are sent.
-  const wired = argv[0] === 'waive' || argv[0] === 'delete-account';
+  // Only these need the server's wiring, built as the server builds it; no
+  // other command depends on it. A payment the Waiver applies may report an
+  // anomaly, so its reports are sent.
+  const wired = ['waive', 'delete-account', 'reassign-owner'].includes(
+    argv[0] ?? '',
+  );
   if (argv[0] === 'waive') {
     initErrorReporting({
       dsn: env.SENTRY_DSN,
@@ -676,6 +714,7 @@ if (import.meta.main) {
         argv,
         billing,
         accountDeletion: root?.operatorAccountDeletion,
+        ownerReassigner: root?.ownerReassigner,
         connected: {
           environment: env.CHURCH_ENVIRONMENT,
           database: identity?.database ?? '',

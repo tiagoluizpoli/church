@@ -104,7 +104,7 @@ export function PendingOwnershipTransfer({
           onClick={() => cancel.mutate()}
         >
           {isPending ? <Spinner /> : null}
-          {m.people_access_cancel()}
+          {m.person_transfer_cancel()}
         </Button>
       ) : null}
     </div>

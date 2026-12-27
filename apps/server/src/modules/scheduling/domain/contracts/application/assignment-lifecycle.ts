@@ -68,6 +68,12 @@ export interface LoadMoveFactsInput {
   tx: TransactionContext;
 }
 
+export interface MoveFacts {
+  eligibility: AssignmentEligibility;
+  /** Null for a deleted account's place: nobody to warn about. */
+  wrapUp: WrapUpShifts | null;
+}
+
 export interface AdmitInput {
   check: EligibilityCheck;
   eligibility: AssignmentEligibility;
@@ -113,6 +119,7 @@ export interface MoveAssignmentInput {
   assignmentId: AssignmentId;
   shiftRequirementId: ShiftRequirementId;
   actorId: UserId;
+  wrapUp: WrapUpShifts | null;
   tx: TransactionContext;
 }
 
@@ -132,7 +139,7 @@ export interface IAssignmentFactsReader {
   /** Facts for placing a Volunteer on a need: manual assign and reassign. */
   forAssign(input: LoadAssignFactsInput): Promise<AssignFacts>;
   /** Facts for moving an Assignment to another need of its Shift and Role. */
-  forMove(input: LoadMoveFactsInput): Promise<AssignmentEligibility>;
+  forMove(input: LoadMoveFactsInput): Promise<MoveFacts>;
 }
 
 export interface IAssignmentLifecycle {
@@ -153,7 +160,9 @@ export interface IAssignmentLifecycle {
   /** Reassign's exit for the replaced one: covers its request, deletes it, audits the replacement. */
   replace(input: ReplaceAssignmentInput): Promise<void>;
   /** Rebinds the Assignment to another need; a move never carries its request along. */
-  move(input: MoveAssignmentInput): Promise<Assignment>;
+  move(
+    input: MoveAssignmentInput,
+  ): Promise<CreateParticipationAssignmentResult>;
   /** Audits, covers the open request and hard-deletes: a leader's removal or a move's clash withdrawal. */
   remove(input: LifecycleExitInput): Promise<void>;
   /** Keeps the row as `cancelled`, audits `event_cancelled`, covers the open request; true when it closed one. */

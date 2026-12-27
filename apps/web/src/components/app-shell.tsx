@@ -407,6 +407,11 @@ function getSelectChurchDestination({
   return `/app/select-church?redirect=${encodeURIComponent(destination)}`;
 }
 
+// The drawer opens with the current page's entry in view, however long the menu is.
+function revealEntry(link: HTMLAnchorElement | null) {
+  link?.scrollIntoView({ block: 'nearest' });
+}
+
 function NavItemLink({
   entry,
   pathname,
@@ -445,6 +450,7 @@ function NavItemLink({
 
   return (
     <Link
+      ref={isActive ? revealEntry : undefined}
       to={entry.to}
       activeOptions={NAV_ACTIVE_OPTIONS}
       aria-current={isActive ? 'page' : undefined}
@@ -1168,6 +1174,14 @@ export function AppShell({
         onOpenChange={handleDrawerOpenChange}
         title={m.shell_drawer_title()}
         description={m.shell_drawer_description()}
+        footer={
+          <div className="flex items-center justify-between">
+            <span className="text-muted-foreground text-sm">
+              {m.shell_account()}
+            </span>
+            <UserMenu />
+          </div>
+        }
       >
         <div className="flex flex-col space-y-4">
           <div className="flex justify-end border-sidebar-border border-b pb-2">
@@ -1206,13 +1220,6 @@ export function AppShell({
             }
             onNavigate={() => setIsDrawerOpen(false)}
           />
-
-          <div className="flex items-center justify-between border-sidebar-border border-t pt-4">
-            <span className="text-muted-foreground text-sm">
-              {m.shell_account()}
-            </span>
-            <UserMenu />
-          </div>
         </div>
       </MobileDrawer>
 

@@ -6,7 +6,9 @@ export interface AlertProps {
   children: ReactNode;
 }
 
-export interface ThrottledNoticeProps {
+export interface StatusFailedNoticeProps {
+  error: unknown;
+  isRetrying: boolean;
   onRetry: () => void;
 }
 

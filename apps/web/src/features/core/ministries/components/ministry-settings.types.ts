@@ -2,7 +2,7 @@ import type { MinistryModuleRow } from '@/shared/components/ministry-sections.ty
 
 export interface MinistrySettingsProps {
   ministryId: string;
-  /** Each Module's row of the Módulos card; they come from the route. */
+  /** The rows of the Módulos card the caller may read; they come from the route. */
   modules: MinistryModuleRow[];
 }
 

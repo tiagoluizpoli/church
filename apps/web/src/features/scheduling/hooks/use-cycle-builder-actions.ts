@@ -26,7 +26,7 @@ export type { CycleBuilderMutations } from './use-cycle-builder-actions.types';
 /** Long enough to read the person, the Ministry and the hour of each window. */
 const WRAP_UP_TOAST_MS = 12_000;
 
-/** One sentence per Wrap-up window the assign met; null when it met none. */
+/** One sentence per Wrap-up window the write met; null when it met none. */
 function wrapUpMessage({
   answer,
   volunteerName,
@@ -130,10 +130,11 @@ export function useCycleBuilderActions({
     try {
       let warning: string | null = null;
       if (!shouldCreate && input.assignmentId) {
-        await reassignAssignment.mutateAsync({
+        const answer = await reassignAssignment.mutateAsync({
           assignmentId: input.assignmentId,
           body: { volunteerId: input.volunteerId },
         });
+        warning = wrapUpMessage({ answer, volunteerName, timeZone });
       } else {
         const answer = await createAssignment.mutateAsync({
           shiftId: input.shiftId,
@@ -152,7 +153,7 @@ export function useCycleBuilderActions({
         ),
       );
       onAssignmentApplied?.();
-      // The Wrap-up warning takes the success toast's place: one toast per assign.
+      // The Wrap-up warning takes the success toast's place: one toast per write.
       report(
         warning
           ? { message: warning, tone: 'warning' }
@@ -238,7 +239,7 @@ export function useCycleBuilderActions({
       volunteerName: assignment.volunteerName,
     };
     try {
-      await moveAssignment.mutateAsync({
+      const answer = await moveAssignment.mutateAsync({
         assignmentId: move.assignmentId,
         body: { shiftRequirementId: move.shiftRequirementId },
       });
@@ -248,10 +249,16 @@ export function useCycleBuilderActions({
         ),
       );
       onAssignmentApplied?.();
-      report({
-        message: m.builder_ui_moved({ name: volunteerNameFor(input) }),
-        tone: 'success',
-      });
+      const volunteerName = volunteerNameFor(input);
+      const warning = wrapUpMessage({ answer, volunteerName, timeZone });
+      report(
+        warning
+          ? { message: warning, tone: 'warning' }
+          : {
+              message: m.builder_ui_moved({ name: volunteerName }),
+              tone: 'success',
+            },
+      );
     } catch (error) {
       const message = builderErrorMessage({
         error,

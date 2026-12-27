@@ -15,6 +15,8 @@ export interface DeduplicateSuggestionGroupsInput {
 export interface MoveTarget {
   id: string;
   sectorName: string;
+  /** No place left: listed, marked and not pickable (#1637). */
+  full: boolean;
 }
 /** A board shift×role whose people the picker ranks only once it opens. */
 export interface ShiftRolePickerSource {

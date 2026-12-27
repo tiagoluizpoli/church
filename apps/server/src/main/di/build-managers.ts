@@ -145,6 +145,7 @@ export function buildManagers({
     churchModuleRepository,
     runningTimeBlockRepository,
     ownershipTransferRepository,
+    operatorActionRepository,
     platformSettingsRepository,
     ministryMembershipRepository,
     membershipSchedulingRepository,
@@ -785,9 +786,11 @@ export function buildManagers({
     overrides.ownershipTransferManager ??
     new DbOwnershipTransferManager({
       authorityManager,
+      churchRepository,
       churchAccessRepository,
       ownershipTransferRepository,
       platformSettingsRepository,
+      operatorActions: operatorActionRepository,
       unitOfWork,
       notifications: coreNotifications,
       config,

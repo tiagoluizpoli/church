@@ -129,24 +129,24 @@ const CASES: TextCase[] = [
     place: 'making someone leader',
     ui: levelDialog('volunteer'),
     on: {
-      pt: 'Ana poderá gerenciar os voluntários de Louvor. As funções e escalas continuam como estão.',
-      en: 'Ana will be able to manage the volunteers of Louvor. Their Roles and Assignments stay as they are.',
+      pt: 'Ana poderá montar as escalas e cuidar das pessoas de Louvor. As funções e escalas de Ana continuam como estão.',
+      en: 'Ana will be able to build the Schedules and look after the people of Louvor. Their own Roles and Assignments stay as they are.',
     },
     off: {
-      pt: 'Ana poderá gerenciar os voluntários de Louvor. As funções continuam como estão.',
-      en: 'Ana will be able to manage the volunteers of Louvor. Their Roles stay as they are.',
+      pt: 'Ana poderá cuidar das pessoas de Louvor. As funções de Ana continuam como estão.',
+      en: 'Ana will be able to look after the people of Louvor. Their own Roles stay as they are.',
     },
   },
   {
     place: 'making someone volunteer',
     ui: levelDialog('leader'),
     on: {
-      pt: 'Ana deixará de gerenciar Louvor. As funções e escalas continuam como estão.',
-      en: 'Ana will no longer manage Louvor. Their Roles and Assignments stay as they are.',
+      pt: 'Ana deixará de montar as escalas e de cuidar das pessoas de Louvor. As funções e escalas de Ana continuam como estão.',
+      en: 'Ana will no longer build the Schedules or look after the people of Louvor. Their own Roles and Assignments stay as they are.',
     },
     off: {
-      pt: 'Ana deixará de gerenciar Louvor. As funções continuam como estão.',
-      en: 'Ana will no longer manage Louvor. Their Roles stay as they are.',
+      pt: 'Ana deixará de cuidar das pessoas de Louvor. As funções de Ana continuam como estão.',
+      en: 'Ana will no longer look after the people of Louvor. Their own Roles stay as they are.',
     },
   },
   {

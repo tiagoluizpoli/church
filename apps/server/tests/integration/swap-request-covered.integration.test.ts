@@ -233,7 +233,7 @@ describe('closing an open swap request as covered', () => {
       membershipId: placed.membership.id,
       roleId: role.id,
     });
-    const replacement =
+    const { assignment: replacement } =
       await outboxManagers().assignmentManager.reassignParticipationAssignment({
         churchId: ChurchId.from(churchId),
         assignmentId: AssignmentId.from(mine.id),
@@ -442,7 +442,7 @@ describe('closing an open swap request as covered', () => {
         membershipId: placed.membership.id,
         roleId: role.id,
       });
-      const replacement =
+      const { assignment: replacement } =
         await outboxManagers().assignmentManager.reassignParticipationAssignment(
           {
             churchId: ChurchId.from(churchId),

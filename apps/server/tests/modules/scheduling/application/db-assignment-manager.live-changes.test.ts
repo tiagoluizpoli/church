@@ -395,7 +395,7 @@ describe('live assignment changes', () => {
       volunteerId: replacementId,
       actorId,
     });
-    expect(result).toMatchObject({
+    expect(result.assignment).toMatchObject({
       shiftId,
       roleId: RoleId.from('role'),
       shiftRequirementId: requirementId,
@@ -408,12 +408,12 @@ describe('live assignment changes', () => {
     });
     expect(f.auditRepo.create).toHaveBeenNthCalledWith(1, {
       churchId,
-      input: { assignmentId: result.id, actorId, action: 'created' },
+      input: { assignmentId: result.assignment.id, actorId, action: 'created' },
       tx: f.tx,
     });
     expect(f.auditRepo.create).toHaveBeenNthCalledWith(2, {
       churchId,
-      input: { assignmentId: result.id, actorId, action: 'updated' },
+      input: { assignmentId: result.assignment.id, actorId, action: 'updated' },
       tx: f.tx,
     });
   });

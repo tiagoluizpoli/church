@@ -274,6 +274,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  overwriteGetLocale(() => 'pt-BR');
   resetClock();
   queryClient.clear();
   focusManager.setFocused(undefined);
@@ -331,6 +332,23 @@ describe('who opens Módulos', () => {
     expect(
       screen.getByRole('region', { name: 'Sempre incluído, sem custo' }),
     ).toHaveTextContent('Eventos, ciclos e modelos de evento');
+  });
+
+  it.each([
+    [
+      'pt-BR',
+      'O número de membros só baixa no dia 1º, mesmo que a lista de pessoas diminua antes.',
+    ],
+    [
+      'en',
+      'The member count only goes down on the 1st, even if the people list gets shorter before.',
+    ],
+  ] as const)('says under the count why it can be higher than the people list, in %s (#2007)', async (locale, note) => {
+    overwriteGetLocale(() => locale);
+    open();
+
+    expect(await screen.findByTestId('modules-count-chip')).toBeVisible();
+    expect(screen.getByTestId('modules-count-note')).toHaveTextContent(note);
   });
 
   it.each([
@@ -1483,8 +1501,6 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
       }),
     );
   });
-
-  afterEach(() => overwriteGetLocale(() => 'pt-BR'));
 
   it('shows who sees bills the chip and "Sem fatura" beside the list', async () => {
     caller = OWNER;

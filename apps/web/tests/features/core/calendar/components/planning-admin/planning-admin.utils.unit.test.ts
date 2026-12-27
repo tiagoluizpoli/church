@@ -403,7 +403,7 @@ describe('stateBadgeProps', () => {
 
 describe('eventStatusBadgeVariant', () => {
   it('maps each event status to its badge variant', () => {
-    expect(eventStatusBadgeVariant({ status: 'scheduled' })).toBe('default');
+    expect(eventStatusBadgeVariant({ status: 'scheduled' })).toBe('secondary');
     expect(eventStatusBadgeVariant({ status: 'cancelled' })).toBe(
       'destructive',
     );

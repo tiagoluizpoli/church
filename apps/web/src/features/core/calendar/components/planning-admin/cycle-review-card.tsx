@@ -230,7 +230,7 @@ export function CycleReviewCard({
                 {m.cycle_review_title()}
               </div>
             ) : (
-              <div className="flex items-center justify-between gap-3">
+              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                 <div>
                   <div className="font-medium text-sm">
                     {m.cycle_review_title()}

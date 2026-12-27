@@ -251,7 +251,7 @@ describe('LeadershipSection', () => {
     renderHomePage();
 
     expect(
-      await screen.findByText(m.schedules_asking_outstanding({ count: 0 })),
+      await screen.findByText(m.schedules_asking_answered()),
     ).toBeVisible();
     expect(
       screen.getByText(m.schedules_assigning_gaps({ count: 0 })),

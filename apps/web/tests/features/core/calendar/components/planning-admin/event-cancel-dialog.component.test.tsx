@@ -304,7 +304,7 @@ describe('EventCancelDialog', () => {
 describe('EventCancelDialog for one EventTimeBlock', () => {
   it.each([
     ['en', 'cancel', 'Cancel time block'],
-    ['pt-BR', 'cancelar', 'Cancelar bloco'],
+    ['pt-BR', 'cancelar', 'Cancelar horário'],
   ] as const)('uses the nested endpoints and the %s word', async (locale, word, confirmName) => {
     overwriteGetLocale(() => locale);
     previewPlanningEventTimeBlockCancellation.mockResolvedValue(impact());

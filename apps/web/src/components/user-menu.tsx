@@ -54,7 +54,7 @@ export default function UserMenu() {
           <button
             type="button"
             aria-label={m.user_menu_account_label({ name: user.name })}
-            className="radius-icon flex h-9 w-9 shrink-0 items-center justify-center transition-opacity hover:opacity-80"
+            className="radius-icon flex h-11 w-11 shrink-0 items-center justify-center transition-opacity hover:opacity-80 md:h-9 md:w-9"
           />
         }
       >

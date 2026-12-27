@@ -302,7 +302,7 @@ export function TrendWidget(props: InsightsProps) {
       error={insightsError({ query })}
     >
       {cycles.length === 0 ? (
-        <p className="text-muted-foreground">{m.home_coverage_none()}</p>
+        <p className="text-muted-foreground">{m.home_trend_none()}</p>
       ) : (
         <figure className="grid gap-3">
           <ol aria-hidden className="grid auto-cols-fr grid-flow-col gap-3">

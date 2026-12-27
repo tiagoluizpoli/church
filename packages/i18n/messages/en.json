@@ -2140,7 +2140,7 @@
   "notification_ownership_completed_requester_title": "{receiverName} is now Owner",
   "notification_ownership_completed_requester_body": "You stay in the church as an Admin.",
   "notification_ownership_completed_receiver_title": "You're now Owner",
-  "notification_ownership_completed_receiver_body": "{requesterName} handed the church to you.",
+  "notification_ownership_completed_receiver_body": "You take {requesterName}'s place.",
   "notification_ownership_cancelled_requester_title": "Handing over to {receiverName} cancelled",
   "notification_ownership_cancelled_receiver_title": "Handing over to you cancelled",
   "notification_ownership_cancelled_by_you": "You cancelled it.",

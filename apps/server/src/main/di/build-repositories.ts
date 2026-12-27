@@ -39,6 +39,7 @@ import { DrizzleMinistryMembersRepository } from '@/modules/core/infrastructure/
 import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
 import { DrizzleNamedMessageRepository } from '@/modules/core/infrastructure/repositories/drizzle-named-message.repository';
 import { DrizzleNotificationRepository } from '@/modules/core/infrastructure/repositories/drizzle-notification.repository';
+import { DrizzleOperatorActionRepository } from '@/modules/core/infrastructure/repositories/drizzle-operator-action.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleOwnershipTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-ownership-transfer.repository';
 import { DrizzlePeopleListRepository } from '@/modules/core/infrastructure/repositories/drizzle-people-list.repository';
@@ -204,6 +205,8 @@ export function buildRepositories({
   const ownershipTransferRepository =
     overrides.ownershipTransferRepository ??
     new DrizzleOwnershipTransferRepository({ db: database });
+  const operatorActionRepository =
+    overrides.operatorActionRepository ?? new DrizzleOperatorActionRepository();
   const platformSettingsRepository =
     overrides.platformSettingsRepository ??
     new DrizzleRuntimeConfigurationRepository({ db: database });
@@ -336,6 +339,7 @@ export function buildRepositories({
     churchModuleRepository,
     runningTimeBlockRepository,
     ownershipTransferRepository,
+    operatorActionRepository,
     platformSettingsRepository,
     ministryMembershipRepository,
     membershipSchedulingRepository,

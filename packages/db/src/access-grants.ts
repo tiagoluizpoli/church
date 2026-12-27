@@ -113,8 +113,9 @@ export interface TransferChurchOwnerInput
 /**
  * Moves the Owner role to another Church Member, who loses an Admin grant, and
  * makes the previous Owner an Admin. Every other grant of both stays. Only an
- * Ownership Transfer calls it, in its transaction and under the Church lock, so
- * nobody ever reads a Church without an Owner.
+ * Ownership Transfer calls it, the Platform Operator's (#2015) included, in its
+ * transaction and under the Church lock, so nobody ever reads a Church without
+ * an Owner.
  */
 export async function transferChurchOwner({
   db,

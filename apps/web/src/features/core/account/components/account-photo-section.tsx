@@ -83,17 +83,13 @@ export function AccountPhotoSection({
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-5">
-          <Avatar
-            className="size-20 rounded-md after:rounded-md"
-            data-testid="account-photo"
-          >
+          <Avatar className="size-20" data-testid="account-photo">
             {/* Always mounted, so a removal brings the initials back. */}
             <AvatarImage
               src={photoUrl ?? undefined}
               alt={m.account_photo_current()}
-              className="rounded-md"
             />
-            <AvatarFallback className="rounded-md bg-primary/12 font-medium text-2xl text-primary">
+            <AvatarFallback className="bg-primary/12 font-medium text-2xl text-primary">
               {formatVolunteerInitials({ volunteerName: name })}
             </AvatarFallback>
           </Avatar>

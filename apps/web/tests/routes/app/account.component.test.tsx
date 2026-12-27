@@ -581,7 +581,7 @@ describe('the "Minha conta" route', () => {
     expect(deleteButton()).toBeDisabled();
   });
 
-  it("shows a church's first 5 upcoming shifts, then 5 more at a time (#2009)", async () => {
+  it("shows a church's first 5 upcoming shifts, then all the rest (#2009)", async () => {
     const [church] = MEMBER.churches;
     if (!church) throw new Error('one Church');
     accountApiMock.getAccountDeletion.mockResolvedValue({
@@ -606,12 +606,6 @@ describe('the "Minha conta" route', () => {
     await user.click(
       screen.getByRole('button', {
         name: m.account_delete_more_shifts_other({ count: 6 }),
-      }),
-    );
-    expect(screen.getAllByText(/Culto de domingo/)).toHaveLength(10);
-    await user.click(
-      screen.getByRole('button', {
-        name: m.account_delete_more_shifts_one(),
       }),
     );
     expect(screen.getAllByText(/Culto de domingo/)).toHaveLength(11);

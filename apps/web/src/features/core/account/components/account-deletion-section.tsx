@@ -36,7 +36,7 @@ const ACCOUNT_DELETION_QUERY_KEY = ['account', 'deletion'] as const;
 const MOBILE_QUERY = '(max-width: 767px)';
 /** Checked as Volunteer Transfer checks it: shorter can't be a password. */
 const MIN_PASSWORD_LENGTH = 8;
-const SHIFTS_PER_PAGE = 5;
+const SHIFTS_SHOWN_FIRST = 5;
 /** 44px on a phone, the compact 28px from md. */
 const PHONE_TARGET = 'min-h-11 md:min-h-0';
 const TITLE_ID = 'account-delete-title';
@@ -322,8 +322,11 @@ function ChurchConsequences({ church }: ChurchConsequencesProps) {
     withdrawnAssignments,
     leaderlessMinistries,
   } = church;
-  const [shown, setShown] = useState(SHIFTS_PER_PAGE);
-  const remaining = withdrawnAssignments.length - shown;
+  const [showsAll, setShowsAll] = useState(false);
+  const shown = showsAll
+    ? withdrawnAssignments
+    : withdrawnAssignments.slice(0, SHIFTS_SHOWN_FIRST);
+  const remaining = withdrawnAssignments.length - shown.length;
   return (
     <div className="space-y-3">
       <h4 className="font-semibold text-sm">{churchName}</h4>
@@ -345,7 +348,7 @@ function ChurchConsequences({ church }: ChurchConsequencesProps) {
             {m.account_delete_withdrawn_assignments()}
           </p>
           <ul className="space-y-1 text-muted-foreground text-sm">
-            {withdrawnAssignments.slice(0, shown).map((assignment) => {
+            {shown.map((assignment) => {
               const { assignmentId, eventName, shiftStart, roleName } =
                 assignment;
               const instant = parseInstant({ value: shiftStart });
@@ -364,7 +367,7 @@ function ChurchConsequences({ church }: ChurchConsequencesProps) {
               variant="ghost"
               size="sm"
               className={PHONE_TARGET}
-              onClick={() => setShown((count) => count + SHIFTS_PER_PAGE)}
+              onClick={() => setShowsAll(true)}
             >
               {remaining === 1
                 ? m.account_delete_more_shifts_one()

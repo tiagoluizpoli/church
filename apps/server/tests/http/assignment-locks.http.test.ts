@@ -363,7 +363,10 @@ it('reverting a replacement leaves only the replacement told at once to update, 
     });
   const first = await replace(seed.current.id, seed.replacementId);
   expect(first.statusCode).toBe(200);
-  const second = await replace(first.json().id, seed.current.volunteerId);
+  const second = await replace(
+    first.json().assignment.id,
+    seed.current.volunteerId,
+  );
   expect(second.statusCode).toBe(200);
   // #1423: the replacement, never told before, was told at once by schedule
   // published, so taking the spot back is their one unsent change.
@@ -412,7 +415,7 @@ it('reverting a replacement leaves only the replacement told at once to update, 
   await assertNoChanges();
   const removed = await app.inject({
     method: 'DELETE',
-    url: `/api/v1/assign/assignments/${second.json().id}`,
+    url: `/api/v1/assign/assignments/${second.json().assignment.id}`,
     headers: seed.headers,
   });
   expect(removed.statusCode).toBe(204);
@@ -592,14 +595,18 @@ it('reassign keeps the Sector committed by a concurrent successful move', async 
     const moved = await move;
     expect(moved.statusCode).toBe(200);
     expect(moved.json()).toMatchObject({
-      id: seed.current.id,
-      shiftRequirementId: seed.target.id,
+      assignment: {
+        id: seed.current.id,
+        shiftRequirementId: seed.target.id,
+      },
     });
     const reassigned = await reassign;
     expect(reassigned.statusCode).toBe(200);
     expect(reassigned.json()).toMatchObject({
-      volunteerId: seed.replacementId,
-      shiftRequirementId: seed.target.id,
+      assignment: {
+        volunteerId: seed.replacementId,
+        shiftRequirementId: seed.target.id,
+      },
     });
     const board = await app.inject({
       method: 'GET',
@@ -611,7 +618,7 @@ it('reassign keeps the Sector committed by a concurrent successful move', async 
       board.json().events[0].eventTimeBlocks[0].shifts[0].assignments,
     ).toEqual([
       expect.objectContaining({
-        id: reassigned.json().id,
+        id: reassigned.json().assignment.id,
         shiftRequirementId: seed.target.id,
         volunteerId: seed.replacementId,
       }),

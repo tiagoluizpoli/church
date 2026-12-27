@@ -1315,7 +1315,7 @@ describe('Notifications page', () => {
       expect(
         await desktopRow('A fatura de Janeiro 2027 está atrasada'),
       ).toHaveTextContent(
-        'R$ 99,00, com vencimento em 10/01/2027. Se você já pagou, desconsidere: o boleto pode levar alguns dias úteis para ser confirmado. Se ela não for paga, os módulos pagos vão ficar só para leitura.',
+        'R$ 99,00, com vencimento em 10/01/2027. Se ela não for paga, os módulos pagos vão ficar só para leitura. Se você já pagou, desconsidere este aviso.',
       );
       expect(
         await desktopRow(

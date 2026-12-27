@@ -25,7 +25,7 @@ export function SetupChecklist({ progress }: SetupChecklistProps) {
       label: m.home_setup_template(),
       href: '/app/event-templates',
     },
-    // Before the Cycle: Cycles belong to Volunteer Scheduling, a paid Module.
+    // The list turns a paid Module on before the first Cycle; Cycles are Core's.
     {
       done: progress.hasPaidModuleOn,
       label: m.home_setup_module(),

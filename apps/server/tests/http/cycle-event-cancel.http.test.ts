@@ -743,6 +743,11 @@ describe('POST …/event-time-blocks/:eventTimeBlockId/cancel(/preview)', () => 
       end: at('12:00'),
       volunteerCount: 1,
       ministryCount: 1,
+      // The dialog lists the told ones, in this name order: as many as counted.
+      ministries: [
+        { ministryName: 'Scheduling Ministry A', volunteerCount: 1 },
+        { ministryName: 'Zeta Media', volunteerCount: 0 },
+      ],
       openSwapRequestCount: 0,
     });
     expect(await writeSnapshot()).toEqual(before);

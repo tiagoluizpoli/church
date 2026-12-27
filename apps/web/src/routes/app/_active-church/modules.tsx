@@ -18,6 +18,7 @@ import { useChurchModules } from '@/features/core/church-settings/church-modules
 import type { ModuleChange } from '@/features/core/church-settings/components/church-modules-list.types';
 import { ChurchModulesPage } from '@/features/core/church-settings/components/church-modules-page';
 import { moduleName } from '@/features/core/church-settings/components/module-texts';
+import { useSetupProgress } from '@/features/core/home/components/church-section';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -45,7 +46,9 @@ function ChurchModulesRoute() {
 function ModulesWithNextBill() {
   const queryClient = useQueryClient();
   const { access } = useCallerCapabilities();
-  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  const scope = useCallerCapabilitiesScope();
+  const churchId = scope?.churchId ?? '';
+  const userId = scope?.userId ?? '';
   const seesBills = access.can({
     permission: 'billing:bills.view',
     record: { churchId },
@@ -53,6 +56,16 @@ function ModulesWithNextBill() {
   const [changes, setChanges] = useState<ModuleChange[]>([]);
   const proRated = useProRatedAmounts({ changes, enabled: seesBills });
   const modules = useChurchModules();
+  // Início's own read: which steps are left is decided there, for who sees them there.
+  const setup = useSetupProgress({
+    churchId,
+    userId,
+    enabled:
+      userId !== '' &&
+      access.heldAnywhere({ permission: 'core:church-settings.view' }) !==
+        null &&
+      (modules.data?.modules.some(({ isOn }) => isOn) ?? false),
+  });
   // `free` outlives a Courtesy that ended mid-month: only Billing says one is
   // in force. A Church with nothing free makes no extra read.
   const isFree = modules.data?.modules.some(({ free }) => free) ?? false;
@@ -62,9 +75,10 @@ function ModulesWithNextBill() {
     <ChurchModulesPage
       onChanges={setChanges}
       proRated={proRated}
+      setupProgress={setup.data}
       billPanel={
         seesBills ? (
-          <NextBillPanel changes={changes} nameOf={moduleName} />
+          <NextBillPanel changes={changes} nameOf={moduleName} rangeIsAbove />
         ) : null
       }
       billingAlert={

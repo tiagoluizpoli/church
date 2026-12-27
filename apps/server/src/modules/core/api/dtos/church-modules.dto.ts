@@ -69,6 +69,12 @@ export const churchModulesResponseSchema = z.object({
           /** How many months off before its data is deleted. */
           periodMonths: z.number().int(),
           /**
+           * The day its data is deleted if it stays off, in the Church's time
+           * zone, by the deletion's own rule; it stays all of the day before.
+           * Null while on, while a turn-off waits, and once deleted.
+           */
+          deletionOn: calendarDaySchema.nullable(),
+          /**
            * The deletion day the Owner was told, in the Church's time zone, once
            * the first warning reached them; null before, and once a longer period
            * moved the day.

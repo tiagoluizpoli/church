@@ -1,6 +1,7 @@
 import type {
   ChurchModule,
   OffDataTextInput,
+  SetupProgress,
 } from '@/features/core/church-settings/components/module-state-meaning.types';
 import type { GetChurchModules200 } from '@/infrastructure/api/churchAPI.schemas';
 
@@ -21,6 +22,7 @@ export interface ModuleRowProps {
   turnOnBlocked: boolean;
   /** Has the next Bill beside the list, which tells the Trial and what is owed. */
   seesBills: boolean;
+  setupProgress: SetupProgress;
   onFlip: () => void;
   onNotice: (notice: ModuleNotice | undefined) => void;
   onModulesChanged: () => void;

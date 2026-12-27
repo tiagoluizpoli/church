@@ -38,13 +38,13 @@ function toMinistrySchedulingView({
 }: ToMinistrySchedulingViewInput): MinistrySchedulingView {
   const stopWouldWait = underWay.length > 0;
   const stoppedState = stopWouldWait ? 'stopping' : 'stopped';
+  // One answer, before and after the stop is asked for.
+  const endsAfter = stopWouldWait ? stoppingAfter({ underWay }) : null;
   return {
     state: stopRequestedAt === null ? 'serving' : stoppedState,
     stopWouldWait,
-    stoppingAfter:
-      stopRequestedAt !== null && stopWouldWait
-        ? stoppingAfter({ underWay })
-        : null,
+    stopWouldEndAfter: stopRequestedAt === null ? endsAfter : null,
+    stoppingAfter: stopRequestedAt === null ? null : endsAfter,
     prepMinutes,
     wrapUpMinutes,
   };

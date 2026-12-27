@@ -166,6 +166,8 @@ export interface RetentionViewInput {
 
 export interface RetentionView {
   periodMonths: number;
+  /** The day the data goes, as today stands; null unless the time off counts. */
+  deletionOn: CalendarDay | null;
   /** The day the first counted warning named, as moved since; null before. */
   toldDeletionOn: CalendarDay | null;
   /** The day the data went, in the Church's time zone, for this time off. */

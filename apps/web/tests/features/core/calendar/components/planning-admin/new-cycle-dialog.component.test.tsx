@@ -245,6 +245,20 @@ describe('NewCycleDialog', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('closes on success without waiting for the list to refresh', async () => {
+    createCycle.mockResolvedValue(createdCycle());
+    const queryClient = new QueryClient();
+    vi.spyOn(queryClient, 'invalidateQueries').mockReturnValue(
+      new Promise(() => undefined),
+    );
+    const { user } = await openDialog(queryClient);
+
+    pickRange({ start: '2026-10-12', end: '2026-10-25' });
+    await user.click(screen.getByTestId('create-cycle-button'));
+
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
   it('disables submission while the request is pending', async () => {
     createCycle.mockReturnValue(new Promise(() => undefined));
     const { user } = await openDialog();

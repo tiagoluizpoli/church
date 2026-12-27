@@ -5745,6 +5745,11 @@ export type GetChurchModules200ModulesItemDataRetention = {
      * @nullable
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
      */
+  deletionOn: string | null;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
   toldDeletionOn: string | null;
   /**
      * @nullable
@@ -5936,6 +5941,11 @@ export type UpdateChurchModules200ModulesItemDataRetention = {
      * @maximum 9007199254740991
      */
   periodMonths: number;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  deletionOn: string | null;
   /**
      * @nullable
      * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
@@ -9084,6 +9094,15 @@ export const GetMinistryScheduling200State = {
 /**
  * @nullable
  */
+export type GetMinistryScheduling200StopWouldEndAfter = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  lastEnd: string;
+  cycleNames: string[];
+} | null;
+
+/**
+ * @nullable
+ */
 export type GetMinistryScheduling200StoppingAfter = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   lastEnd: string;
@@ -9093,6 +9112,8 @@ export type GetMinistryScheduling200StoppingAfter = {
 export type GetMinistryScheduling200 = {
   state: GetMinistryScheduling200State;
   stopWouldWait: boolean;
+  /** @nullable */
+  stopWouldEndAfter: GetMinistryScheduling200StopWouldEndAfter;
   /** @nullable */
   stoppingAfter: GetMinistryScheduling200StoppingAfter;
   /**
@@ -9179,6 +9200,15 @@ export const UpdateMinistryScheduling200State = {
 /**
  * @nullable
  */
+export type UpdateMinistryScheduling200StopWouldEndAfter = {
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  lastEnd: string;
+  cycleNames: string[];
+} | null;
+
+/**
+ * @nullable
+ */
 export type UpdateMinistryScheduling200StoppingAfter = {
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   lastEnd: string;
@@ -9188,6 +9218,8 @@ export type UpdateMinistryScheduling200StoppingAfter = {
 export type UpdateMinistryScheduling200 = {
   state: UpdateMinistryScheduling200State;
   stopWouldWait: boolean;
+  /** @nullable */
+  stopWouldEndAfter: UpdateMinistryScheduling200StopWouldEndAfter;
   /** @nullable */
   stoppingAfter: UpdateMinistryScheduling200StoppingAfter;
   /**

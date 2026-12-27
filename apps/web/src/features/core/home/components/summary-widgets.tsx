@@ -28,6 +28,7 @@ import { HomeWidget } from '@/shared/components/home-widget';
 import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { NO_MINISTRY } from '@/shared/people/people-query-keys';
 import { homeSectionQueryKey } from '@/shared/utils/home-query-keys';
+import { pluralMessage } from '@/shared/utils/plural';
 import { adminApi, invitationsApi, peopleApi } from '@/utils/api-instances';
 
 /** Something waiting on the admin: its count large, in the attention colour, and the way in. */
@@ -270,7 +271,11 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
                     {counts.total}
                   </span>
                   <span className="text-muted-foreground">
-                    {m.home_people_total()}
+                    {pluralMessage({
+                      count: counts.total,
+                      one: () => m.home_people_total_one(),
+                      other: () => m.home_people_total(),
+                    })}
                   </span>
                 </span>{' '}
                 <span className="text-muted-foreground text-sm tabular-nums">

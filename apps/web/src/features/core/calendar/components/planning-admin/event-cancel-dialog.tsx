@@ -248,16 +248,23 @@ export function EventCancelDialog({
               <p className="font-medium text-destructive">
                 {m.event_cancel_warning()}
               </p>
-              <Label className="flex items-center gap-2 max-md:min-h-11">
-                <Checkbox
-                  checked={hide}
-                  disabled={cancel.isPending}
-                  onCheckedChange={(checked) => setHide(checked === true)}
-                />
-                {eventTimeBlockId
-                  ? m.event_hide_block_action()
-                  : m.event_hide_action()}
-              </Label>
+              <div>
+                <Label className="flex items-center gap-2 max-md:min-h-11">
+                  <Checkbox
+                    checked={hide}
+                    disabled={cancel.isPending}
+                    onCheckedChange={(checked) => setHide(checked === true)}
+                  />
+                  {eventTimeBlockId
+                    ? m.event_hide_block_action()
+                    : m.event_hide_action()}
+                </Label>
+                {schedulingOff ? null : (
+                  <p className="ps-6 text-muted-foreground text-xs">
+                    {m.event_hide_hint()}
+                  </p>
+                )}
+              </div>
               <div className="space-y-1">
                 <Label htmlFor="event-cancel-confirmation">
                   {m.event_cancel_confirm_label({ word })}

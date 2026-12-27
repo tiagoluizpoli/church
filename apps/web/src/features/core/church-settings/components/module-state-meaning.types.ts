@@ -1,5 +1,11 @@
-import type { RetentionTexts } from '@/features/core/church-settings/components/module-texts.types';
-import type { GetChurchModules200ModulesItem } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  NextStepTexts,
+  RetentionTexts,
+} from '@/features/core/church-settings/components/module-texts.types';
+import type {
+  GetChurchModules200ModulesItem,
+  GetSetupProgress200,
+} from '@/infrastructure/api/churchAPI.schemas';
 import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
 export interface ChurchModule
@@ -23,4 +29,13 @@ export interface OffDataTextInput {
   texts: RetentionTexts;
   dataRetention: ChurchModule['dataRetention'];
   cannotTurnOn: boolean;
+}
+
+/** Início's setup facts; undefined while unread, or for who may not see them. */
+export type SetupProgress = GetSetupProgress200 | undefined;
+
+export interface NextStepInput {
+  item: Pick<ChurchModule, 'isOn' | 'locked' | 'turningOff'>;
+  texts: NextStepTexts;
+  setupProgress: SetupProgress;
 }

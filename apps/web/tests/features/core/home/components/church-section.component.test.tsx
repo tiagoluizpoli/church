@@ -8,7 +8,13 @@ import {
   createRouter,
   RouterProvider,
 } from '@tanstack/react-router';
-import { act, screen, within } from '@testing-library/react';
+import {
+  act,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchSection } from '@/features/core/home/components/church-section';
@@ -393,5 +399,79 @@ describe('Cycle band timeline', () => {
     expect(m.home_setup_cycle({}, { locale: 'pt-BR' })).toBe(
       'Planeje e abra um ciclo',
     );
+  });
+});
+
+describe('arriving at the setup steps by their address (#2038)', () => {
+  const scrollIntoView = vi.fn();
+  /** Home's content above the steps changed size. */
+  const homeGrows = () => {
+    for (const changed of watching) changed();
+  };
+  const watching = new Set<() => void>();
+
+  beforeEach(() => {
+    vi.stubGlobal(
+      'ResizeObserver',
+      class {
+        constructor(private readonly changed: () => void) {}
+        observe() {
+          watching.add(this.changed);
+        }
+        unobserve() {}
+        disconnect() {
+          watching.delete(this.changed);
+        }
+      },
+    );
+    vi.stubGlobal('matchMedia', () => ({ matches: false }));
+    Element.prototype.scrollIntoView = scrollIntoView;
+    watching.clear();
+    givenProgress({});
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    window.history.replaceState(null, '', '/');
+  });
+
+  const title = () =>
+    screen.findByRole('heading', { name: m.home_setup_section() });
+
+  it('puts the focus on the steps and stays on them until the person moves', async () => {
+    window.history.replaceState(null, '', '#home-setup');
+    renderSection();
+    const heading = await title();
+    await waitFor(() => expect(heading).toHaveFocus());
+    scrollIntoView.mockClear();
+
+    homeGrows();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(heading.closest('section'));
+
+    fireEvent.wheel(window);
+    homeGrows();
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+  });
+
+  it('does not move for someone who prefers reduced motion', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: true }));
+    window.history.replaceState(null, '', '#home-setup');
+    renderSection();
+    const heading = await title();
+    await waitFor(() => expect(heading).toHaveFocus());
+    scrollIntoView.mockClear();
+
+    homeGrows();
+    expect(scrollIntoView).not.toHaveBeenCalled();
+  });
+
+  it('leaves Home alone without that address', async () => {
+    renderSection();
+    const heading = await title();
+
+    homeGrows();
+    expect(heading).not.toHaveFocus();
+    expect(scrollIntoView).not.toHaveBeenCalled();
   });
 });

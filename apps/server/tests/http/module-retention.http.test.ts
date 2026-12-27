@@ -211,6 +211,7 @@ async function modulesView(instant: Instant) {
   expect(res.statusCode, res.body).toBe(200);
   return res.json().modules[0].dataRetention as {
     periodMonths: number;
+    deletionOn: string | null;
     toldDeletionOn: string | null;
     deletedOn: string | null;
   };
@@ -284,6 +285,7 @@ describe('job modules.retain-off-data: the dates (spec #1555, Testing 1)', () =>
     await offSince(midnight('2027-03-01'));
     expect(await modulesView(lastMinute('2028-01-30'))).toEqual({
       periodMonths: 12,
+      deletionOn: '2028-03-02',
       toldDeletionOn: null,
       deletedOn: null,
     });
@@ -410,6 +412,7 @@ describe('job modules.retain-off-data: the dates (spec #1555, Testing 1)', () =>
 
     expect(await modulesView(midnight('2028-02-15'))).toEqual({
       periodMonths: 24,
+      deletionOn: '2029-03-02',
       toldDeletionOn: null,
       deletedOn: null,
     });

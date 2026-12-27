@@ -14,6 +14,7 @@ import {
 } from '@lunalabs/time';
 import type {
   ChurchModule,
+  NextStepInput,
   OffDataTextInput,
   TrialMeaningInput,
   TrialStateInput,
@@ -58,14 +59,38 @@ export function offDataText({
   cannotTurnOn,
 }: OffDataTextInput): string | null {
   if (!dataRetention) return null;
-  const { periodMonths, toldDeletionOn, deletedOn } = dataRetention;
+  const { deletionOn, toldDeletionOn, deletedOn } = dataRetention;
   if (deletedOn) {
     const day = formatCalendarDateOnly({ value: deletedOn });
     return texts.offDeleted({ day });
   }
-  if (!toldDeletionOn) return texts.offKept({ months: periodMonths });
+  if (!toldDeletionOn) {
+    if (!deletionOn) return null;
+    return texts.offKept({
+      day: formatCalendarDateOnly({ value: deletionOn }),
+    });
+  }
   const day = formatCalendarDateOnly({ value: toldDeletionOn });
   return cannotTurnOn ? texts.offToldRefused({ day }) : texts.offTold({ day });
+}
+
+/**
+ * What to do first with a Module just turned on, while Início still lists its
+ * setup steps: gone for good once the Church has opened a Cycle.
+ */
+export function nextStepText({
+  item: { isOn, locked, turningOff },
+  texts,
+  setupProgress,
+}: NextStepInput): string | null {
+  if (!isOn || locked || turningOff || !setupProgress) return null;
+  const { hasEverOpenedCycle, hasMinistry, hasMinistryWithSectorsAndRoles } =
+    setupProgress;
+  if (hasEverOpenedCycle) return null;
+  if (!hasMinistry) return texts.nextMinistries();
+  return hasMinistryWithSectorsAndRoles
+    ? texts.nextCycle()
+    : texts.nextSectorsAndRoles();
 }
 
 /** An on Module still inside its Trial: free to its last day, then its price. */
@@ -88,8 +113,8 @@ export function trialRunning({
 /**
  * What a flipped switch means for the Module's Trial, in the Church's days: a
  * first turn-on starts it, one inside it is free to its last day, one after it
- * costs money from today; a turn-off inside it loses the days left, one after
- * it waits for the end of the month already paid for.
+ * costs money from today; a turn-off inside it applies at once and stops no
+ * day of it, one after it waits for the end of the month already paid for.
  */
 export function trialMeaning({
   item: { isOn, locked, trial, free, listPriceReais },
@@ -101,11 +126,20 @@ export function trialMeaning({
   if (isOn) {
     if (!trial) return null;
     const lastDay = parseCalendarDay({ value: trial.lastDay });
-    const isInTrial = compareCalendarDays({
+    const toLastDay = compareCalendarDays({
       left: churchToday,
       right: lastDay,
     });
-    if (isInTrial <= 0) {
+    if (toLastDay <= 0) {
+      // Under a Courtesy it is free for that, whatever the Trial has left.
+      if (free) {
+        return free.lastDay
+          ? m.church_modules_trial_off_courtesy_until({
+              date: formatCalendarDateOnly({ value: free.lastDay }),
+            })
+          : m.church_modules_trial_off_courtesy();
+      }
+      if (toLastDay === 0) return m.church_modules_trial_off_last_day();
       return m.church_modules_trial_off({ date: dayAndMonth(lastDay) });
     }
     const nextMonth = addCalendarMonths({ day: churchToday, months: 1 });

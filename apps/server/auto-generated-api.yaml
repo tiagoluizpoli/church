@@ -12438,6 +12438,11 @@ paths:
                               type: integer
                               minimum: -9007199254740991
                               maximum: 9007199254740991
+                            deletionOn:
+                              nullable: true
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                             toldDeletionOn:
                               nullable: true
                               type: string
@@ -12450,6 +12455,7 @@ paths:
                               pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                           required:
                             - periodMonths
+                            - deletionOn
                             - toldDeletionOn
                             - deletedOn
                           additionalProperties: false
@@ -12761,6 +12767,11 @@ paths:
                               type: integer
                               minimum: -9007199254740991
                               maximum: 9007199254740991
+                            deletionOn:
+                              nullable: true
+                              type: string
+                              format: date
+                              pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                             toldDeletionOn:
                               nullable: true
                               type: string
@@ -12773,6 +12784,7 @@ paths:
                               pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
                           required:
                             - periodMonths
+                            - deletionOn
                             - toldDeletionOn
                             - deletedOn
                           additionalProperties: false
@@ -20111,7 +20123,8 @@ paths:
         - ministries
       description: Whether the Ministry serves Volunteer Scheduling (serving, stopping
         while its work under way finishes, or stopped), whether switching it off
-        now would wait for work under way, and its Prep and Wrap-up minutes.
+        now would wait for work under way (and, for a caller who may switch it,
+        until when and for which Cycles), and its Prep and Wrap-up minutes.
       parameters:
         - schema:
             type: string
@@ -20136,6 +20149,22 @@ paths:
                       - stopped
                   stopWouldWait:
                     type: boolean
+                  stopWouldEndAfter:
+                    nullable: true
+                    type: object
+                    properties:
+                      lastEnd:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      cycleNames:
+                        type: array
+                        items:
+                          type: string
+                    required:
+                      - lastEnd
+                      - cycleNames
+                    additionalProperties: false
                   stoppingAfter:
                     nullable: true
                     type: object
@@ -20163,6 +20192,7 @@ paths:
                 required:
                   - state
                   - stopWouldWait
+                  - stopWouldEndAfter
                   - stoppingAfter
                   - prepMinutes
                   - wrapUpMinutes
@@ -20342,6 +20372,22 @@ paths:
                       - stopped
                   stopWouldWait:
                     type: boolean
+                  stopWouldEndAfter:
+                    nullable: true
+                    type: object
+                    properties:
+                      lastEnd:
+                        type: string
+                        format: date-time
+                        pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$
+                      cycleNames:
+                        type: array
+                        items:
+                          type: string
+                    required:
+                      - lastEnd
+                      - cycleNames
+                    additionalProperties: false
                   stoppingAfter:
                     nullable: true
                     type: object
@@ -20369,6 +20415,7 @@ paths:
                 required:
                   - state
                   - stopWouldWait
+                  - stopWouldEndAfter
                   - stoppingAfter
                   - prepMinutes
                   - wrapUpMinutes

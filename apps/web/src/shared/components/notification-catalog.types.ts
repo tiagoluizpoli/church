@@ -66,6 +66,11 @@ export interface NotificationLink {
   target: NotificationNavigationTarget;
 }
 
+/** The Notification asked about, with who reads it. */
+export type NotificationDestinationQuestion<
+  Item extends GetNotifications200ItemsItem,
+> = Item & { access: CallerAccess };
+
 /**
  * What a Module supplies for one of its kinds. Methods, so a Module's entry
  * reads its own kind's data exactly and the catalog still holds them all.
@@ -81,8 +86,7 @@ export interface NotificationKind<Item extends GetNotifications200ItemsItem> {
    * the reader's, for a kind that also reaches people who can't open its place.
    */
   destination(
-    item: Item,
-    access: CallerAccess,
+    input: NotificationDestinationQuestion<Item>,
   ): NotificationNavigationTarget | null;
   /** The lines that each open a place of their own. */
   links?(item: Item): NotificationLink[];

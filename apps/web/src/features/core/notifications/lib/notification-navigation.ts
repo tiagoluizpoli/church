@@ -22,7 +22,7 @@ export function resolveNotificationDestination({
 }: NotificationDestinationInput): NotificationDestination {
   const kind = notificationKindOf({ item, catalog });
   return kind
-    ? { target: kind.destination(item, access), isFallback: false }
+    ? { target: kind.destination({ ...item, access }), isFallback: false }
     : { target: { to: '/app/notifications' }, isFallback: true };
 }
 

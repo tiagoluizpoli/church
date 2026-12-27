@@ -219,7 +219,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
               }),
         details: [],
       }),
-      destination: (_item, access) => modulesIfAllowed(access),
+      destination: ({ access }) => modulesIfAllowed(access),
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     module_turned_off: {
@@ -353,7 +353,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           data,
           title: m.notification_module_data_deletion_soon_title,
         }),
-      destination: (_item, access) => modulesIfAllowed(access),
+      destination: ({ access }) => modulesIfAllowed(access),
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     module_data_deletion_week: {
@@ -362,7 +362,7 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           data,
           title: m.notification_module_data_deletion_week_title,
         }),
-      destination: (_item, access) => modulesIfAllowed(access),
+      destination: ({ access }) => modulesIfAllowed(access),
     },
     // Money events (spec #1551 section 9): the payment link is in the email.
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case

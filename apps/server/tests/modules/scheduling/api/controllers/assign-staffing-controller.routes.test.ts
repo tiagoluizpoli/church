@@ -483,8 +483,9 @@ describe('Assign routes', () => {
   });
 
   it('PATCH /api/v1/assign/assignments/:id/reassign returns 200 with the new assignment', async () => {
-    assignmentManager.reassignParticipationAssignment.mockResolvedValue(
-      new Assignment({
+    assignmentManager.reassignParticipationAssignment.mockResolvedValue({
+      warnings: [],
+      assignment: new Assignment({
         props: {
           churchId: '11111111-1111-4111-8111-111111111111',
           eventTimeBlockId: '77777777-7777-7777-8777-777777777777',
@@ -497,7 +498,7 @@ describe('Assign routes', () => {
         },
         id: 'assign-2',
       }),
-    );
+    });
 
     const response = await app.inject({
       method: 'PATCH',
@@ -508,7 +509,8 @@ describe('Assign routes', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    expect(response.json()).toEqual({
+    expect(response.json().warnings).toEqual([]);
+    expect(response.json().assignment).toEqual({
       id: 'assign-2',
       churchId: '11111111-1111-4111-8111-111111111111',
       eventTimeBlockId: '77777777-7777-7777-8777-777777777777',

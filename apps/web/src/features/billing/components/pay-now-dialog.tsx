@@ -7,6 +7,7 @@ import { useIsInOverdueAlert } from '../billing-standing';
 import { billDay, billMonth, billPastDue } from './bill-text';
 import type { PayNowButtonProps, PayNowDialogProps } from './bills.types';
 import { PixSection } from './pix-section';
+import { SendBillButton } from './send-bill-button';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import { Button, buttonVariants } from '@/components/ui/button';
@@ -24,7 +25,7 @@ import {
 /**
  * Pagar agora (spec #1551, section 10): the amount and due day, Pix copia e
  * cola with its QR, the boleto line with Baixar boleto, and Pagar com cartão
- * on the provider's page. A button the provider gives nothing for isn't shown,
+ * on the provider's page, which can also be sent to whoever pays. A button the provider gives nothing for isn't shown,
  * nor the boleto part of a Pix Automático charge, which is Pix only.
  */
 export function PayNowDialog({
@@ -112,6 +113,9 @@ export function PayNowDialog({
               </a>
             ) : null}
           </section>
+          {data.cardPageUrl ? (
+            <SendBillButton bill={bill} pageUrl={data.cardPageUrl} />
+          ) : null}
         </div>
       ) : notPayable ? (
         <p

@@ -1,4 +1,8 @@
 import type { ComponentType } from 'react';
+import type {
+  CallerAccess,
+  MinistryScoped,
+} from '@/shared/hooks/caller-access.types';
 import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
 export type MinistryTabPath =
@@ -25,9 +29,16 @@ export interface MinistryModuleRowProps {
   ministryId: string;
 }
 
+export interface MayReadModuleRowInput {
+  access: CallerAccess;
+  record: MinistryScoped;
+}
+
 /** A Module's row in the Ministry's Módulos card, shown while the Module is on. */
 export interface MinistryModuleRow {
   module: SwitchableModule;
+  /** Whether the caller may read this Ministry's row; the Module knows its own permission. */
+  mayRead: (input: MayReadModuleRowInput) => boolean;
   Row: ComponentType<MinistryModuleRowProps>;
 }
 

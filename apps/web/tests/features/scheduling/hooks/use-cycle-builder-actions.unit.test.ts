@@ -122,7 +122,10 @@ function mutations(): CycleBuilderMutations {
       mutateAsync: vi.fn().mockResolvedValue({ warnings: [] }),
     },
     deleteAssignment: { isPending: false, mutateAsync: vi.fn() },
-    reassignAssignment: { isPending: false, mutateAsync: vi.fn() },
+    reassignAssignment: {
+      isPending: false,
+      mutateAsync: vi.fn().mockResolvedValue({ warnings: [] }),
+    },
   };
 }
 
@@ -304,6 +307,43 @@ describe('useCycleBuilderActions', () => {
         assignmentId: 'assignment-1',
         body: { volunteerId: 'volunteer-b' },
       }),
+    );
+  });
+
+  it('warns about the Wrap-up time when one person replaces another', async () => {
+    const writes = mutations();
+    vi.mocked(writes.reassignAssignment.mutateAsync).mockResolvedValue({
+      warnings: [
+        {
+          type: 'WRAP_UP',
+          details: 'in Louvor',
+          ministryName: 'Louvor',
+          until: '2026-08-02T14:30:00.000Z',
+        },
+      ],
+    });
+    const { result } = renderHook(
+      () =>
+        useCycleBuilderActions({
+          data: dataWithAssignments([]),
+          ...writes,
+        }),
+      { wrapper: ChurchTimezone },
+    );
+
+    act(() =>
+      result.current.handleSelectAssignment({
+        shiftId: 'shift-1',
+        shiftRequirementId: 'requirement-role-1',
+        roleId: 'role-1',
+        volunteerId: 'volunteer-b',
+        volunteerName: 'Volunteer B',
+        assignmentId: 'assignment-1',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(result.current.announcement).toContain("Louvor's wrap-up time"),
     );
   });
 

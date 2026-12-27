@@ -4,6 +4,7 @@ import { useMinistryScheduling } from '@/features/scheduling/hooks/use-ministry-
 import {
   ministryGuideSteps,
   ministryTabs,
+  useShownMinistryModules,
 } from '@/routes/app/_active-church/ministries/-ministry-sections';
 import { CapabilityGate } from '@/shared/components/capability-gate';
 import { useModuleOff } from '@/shared/hooks/use-module-off';
@@ -38,10 +39,11 @@ function MinistryPage({ ministryId }: MinistryPageProps) {
   // Hidden only once known to be stopped: while it loads, or if the read fails, the page stays as it is.
   const scheduling = useMinistryScheduling({ ministryId }).data;
   const showsScheduling = !schedulingOff && scheduling?.state !== 'stopped';
+  const showsModules = useShownMinistryModules({ ministryId }).length > 0;
   return (
     <MinistryWorkspace
       ministryId={ministryId}
-      tabs={ministryTabs({ showsScheduling })}
+      tabs={ministryTabs({ showsScheduling, showsModules })}
       guideSteps={ministryGuideSteps({ showsScheduling })}
     />
   );

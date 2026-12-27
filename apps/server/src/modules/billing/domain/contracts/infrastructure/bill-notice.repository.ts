@@ -15,6 +15,8 @@ export interface ListBillsToTellInput {
 /** A Bill whose "Bill issued" may be owed, with its payable charge's provider id. */
 export interface BillToTell {
   billId: string;
+  /** The Church's: the notice waits for 08:00 there (#2007). */
+  timeZone: string;
   /** Null while the Bill has no payable charge. */
   chargeReference: string | null;
   /** A payable charge exists and the billing email is not yet sent. */

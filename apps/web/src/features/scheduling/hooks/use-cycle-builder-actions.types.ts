@@ -7,7 +7,7 @@ import type { CycleBuilderData } from './use-cycle-builder';
 import type { CreateParticipationAssignment201 } from '@/infrastructure/api/churchAPI.schemas';
 import type { AssigneeMembership } from '@/utils/format-assignee-role-label';
 
-/** What the board reads from an assign's answer. */
+/** What the board reads from the answer of an assign, a move or a replace. */
 export type CreateAssignmentAnswer = Pick<
   CreateParticipationAssignment201,
   'warnings'
@@ -48,14 +48,17 @@ export interface BoardMutation<TInput, TAnswer = unknown> {
 }
 
 export interface CycleBuilderMutations {
-  moveAssignment?: BoardMutation<MoveMutationInput>;
+  moveAssignment?: BoardMutation<MoveMutationInput, CreateAssignmentAnswer>;
   createAssignment: BoardMutation<
     CreateAssignmentInput,
     CreateAssignmentAnswer
   >;
   /** Takes the Assignment's id. */
   deleteAssignment: BoardMutation<string>;
-  reassignAssignment: BoardMutation<ReassignAssignmentInput>;
+  reassignAssignment: BoardMutation<
+    ReassignAssignmentInput,
+    CreateAssignmentAnswer
+  >;
 }
 
 export interface UnavailableState {

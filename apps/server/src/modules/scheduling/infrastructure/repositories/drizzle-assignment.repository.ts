@@ -106,13 +106,22 @@ export class DrizzleAssignmentRepository implements AssignmentRepository {
       .innerJoin(shift, eq(shift.id, assignment.shiftId))
       .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
       .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      // Left: a deleted account's place has no Volunteer, and still is listed.
+      .leftJoin(volunteer, eq(volunteer.id, assignment.volunteerId))
+      .leftJoin(user, eq(user.id, volunteer.userId))
       .where(
         and(
           withChurchIsolation({ table: assignment, churchId }),
           ...conditions,
         ),
       )
-      .orderBy(...leadingOrder, asc(shift.startTime), asc(assignment.id));
+      .orderBy(
+        ...leadingOrder,
+        asc(shift.startTime),
+        asc(assignment.assignedAt),
+        asc(user.name),
+        asc(assignment.id),
+      );
     return rows.map((row) =>
       mapAssignment({
         row: row.assignment,

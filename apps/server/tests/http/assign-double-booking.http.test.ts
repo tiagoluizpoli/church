@@ -1609,7 +1609,7 @@ describe('reassign without a reason input', () => {
     });
 
     expect(response.statusCode).toBe(200);
-    const body = response.json();
+    const body = response.json().assignment;
     expect(body.volunteerId).toBe(seed.freeVolunteerId);
     expect(body.reason).toBeUndefined();
 
@@ -1776,8 +1776,8 @@ describe('move Assignment', () => {
     });
     expect(response.statusCode).toBe(200);
     expect(response.json()).toMatchObject({
-      id: current.id,
-      shiftRequirementId: target.id,
+      assignment: { id: current.id, shiftRequirementId: target.id },
+      warnings: [],
     });
     const rows = await schedulingTestDb
       .select()
@@ -1998,10 +1998,13 @@ describe('requirement-bound Assignment HTTP contract', () => {
     });
     expect(replacement.statusCode).toBe(200);
     expect(replacement.json()).toMatchObject({
-      volunteerId: seed.freeVolunteerId,
-      shiftRequirementId: requirement.id,
-      roleId: seed.targetRoleId,
-      shiftId: seed.targetShiftId,
+      assignment: {
+        volunteerId: seed.freeVolunteerId,
+        shiftRequirementId: requirement.id,
+        roleId: seed.targetRoleId,
+        shiftId: seed.targetShiftId,
+      },
+      warnings: [],
     });
     const stored = await schedulingTestDb
       .select()
@@ -2009,7 +2012,7 @@ describe('requirement-bound Assignment HTTP contract', () => {
       .where(eq(assignment.shiftId, seed.targetShiftId));
     expect(stored).toHaveLength(1);
     expect(stored[0]).toMatchObject({
-      id: replacement.json().id,
+      id: replacement.json().assignment.id,
       shiftRequirementId: requirement.id,
       roleId: seed.targetRoleId,
     });

@@ -26,5 +26,7 @@ export const schedulingMinistryGuideSteps: MinistryGuideStep[] = [
 /** Scheduling's row in the Módulos card. */
 export const schedulingMinistryModule: MinistryModuleRow = {
   module: 'scheduling',
+  mayRead: ({ access, record }) =>
+    access.can({ permission: 'scheduling:usual-setup.view', record }),
   Row: MinistrySchedulingRow,
 };

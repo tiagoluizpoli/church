@@ -1,6 +1,6 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { MinistrySettings } from '@/features/core/ministries/components/ministry-settings';
-import { ministryModules } from '@/routes/app/_active-church/ministries/-ministry-sections';
+import { useShownMinistryModules } from '@/routes/app/_active-church/ministries/-ministry-sections';
 
 export const Route = createFileRoute(
   '/app/_active-church/ministries/$ministryId/settings',
@@ -10,5 +10,6 @@ export const Route = createFileRoute(
 
 function MinistrySettingsRoute() {
   const { ministryId } = Route.useParams();
-  return <MinistrySettings ministryId={ministryId} modules={ministryModules} />;
+  const modules = useShownMinistryModules({ ministryId });
+  return <MinistrySettings ministryId={ministryId} modules={modules} />;
 }

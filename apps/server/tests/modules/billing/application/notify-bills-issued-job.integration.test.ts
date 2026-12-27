@@ -1,5 +1,11 @@
 import { appConfig } from '@church/app-config';
-import { bill, billingProfile, charge, outboxMessage } from '@church/db';
+import {
+  bill,
+  billingProfile,
+  charge,
+  church,
+  outboxMessage,
+} from '@church/db';
 import { formatCentavos } from '@church/domain-rules/billing-wording';
 import { m } from '@church/i18n/messages';
 import { EmailSendError } from '@lunalabs/email';
@@ -112,6 +118,14 @@ const toOwnerAndFinance = (kind: string) =>
 
 const TRANSACTIONAL_BILL_ISSUED = `billing.transactional bill-issued → ${PAYER_PROFILE.email}`;
 
+/** What stores "issued but not told yet": when each telling was queued. */
+const toldMarks = (billId: string) =>
+  // list-order: one Bill by primary key
+  db
+    .select({ toldAt: bill.issuedToldAt, emailedAt: bill.issuedEmailedAt })
+    .from(bill)
+    .where(eq(bill.id, billId));
+
 const providerDown = () =>
   steerable.steer('createCharge', async () => {
     throw new Error('The provider is down.');
@@ -164,6 +178,7 @@ describe('billing.notify-bills-issued', () => {
     }
     const [stored] = await chargesOf(billId);
     expect(await chargesOf(billId)).toHaveLength(1);
+    await tick('2027-04-01 08:00');
 
     const notice = {
       billId,
@@ -194,14 +209,14 @@ describe('billing.notify-bills-issued', () => {
     expect(await addressees()).not.toContain(`bill_issued → ${ADMIN}`);
 
     // Once each: later runs queue nothing more.
-    await tick('2027-04-01 02:00');
+    await tick('2027-04-01 08:02');
     expect(await queued()).toHaveLength(3);
   });
 
-  it('tells the Owner and Finance at once with no Billing Profile, with the add-profile line', async () => {
+  it('tells the Owner and Finance with no Billing Profile, with the add-profile line', async () => {
     await buildPayingWithFinance();
     await tick('2027-04-01 00:05');
-    await tick('2027-04-01 00:07');
+    await tick('2027-04-01 08:00');
 
     expect(await queued()).toEqual(
       toOwnerAndFinance('bill_issued').map((to) => ({
@@ -216,12 +231,12 @@ describe('billing.notify-bills-issued', () => {
     await buildPayingWithFinance();
     at('2027-03-20 10:00');
     await saveBillingProfile({ server: app(), as: OWNER, church: CHURCH });
-    await tick('2027-04-01 00:05');
-    // Issued at 00:05: still waiting a moment before 06:05.
-    await tick('2027-04-01 06:04');
+    // The server was down at 00:05: issued at 05:00, still waiting a moment before 11:00.
+    await tick('2027-04-01 05:00');
+    await tick('2027-04-01 10:59');
     expect(await queued()).toEqual([]);
 
-    await tick('2027-04-01 06:06');
+    await tick('2027-04-01 11:01');
     expect(await queued()).toEqual(
       toOwnerAndFinance('bill_issued').map((to) => ({
         to,
@@ -230,7 +245,7 @@ describe('billing.notify-bills-issued', () => {
     );
 
     steerable.release('createCharge');
-    for (const wallClock of ['07:10', '08:15', '09:20']) {
+    for (const wallClock of ['12:10', '13:15', '14:20']) {
       await tick(`2027-04-01 ${wallClock}`);
     }
     expect(await chargesOf(await billIdOf(APRIL))).toHaveLength(1);
@@ -252,16 +267,17 @@ describe('billing.notify-bills-issued', () => {
       .where(eq(billingProfile.churchId, CHURCH));
     await tick('2027-04-01 00:05');
     await tick('2027-04-01 00:07');
+    await tick('2027-04-01 08:00');
 
     expect(await addressees()).toEqual(toOwnerAndFinance('bill_issued'));
-    await tick('2027-04-01 00:09');
+    await tick('2027-04-01 08:09');
     expect(await addressees()).toEqual(toOwnerAndFinance('bill_issued'));
   });
 
   it('puts the payable charge’s provider page in the Transactional email', async () => {
     steerPages();
     const { chargeId } = await chargedAprilWithFinance();
-    await tick('2027-04-01 00:09');
+    await tick('2027-04-01 08:09');
 
     expect(await billIssuedPages()).toEqual([pageOf(chargeId)]);
   });
@@ -272,14 +288,14 @@ describe('billing.notify-bills-issued', () => {
       cardPageUrl: null,
     }));
     const { chargeId } = await chargedAprilWithFinance();
-    await tick('2027-04-01 00:09');
-    await tick('2027-04-01 00:20');
+    await tick('2027-04-01 08:09');
+    await tick('2027-04-01 08:20');
 
     // The Owner and Finance don't wait for it.
     expect(await addressees()).toEqual(toOwnerAndFinance('bill_issued'));
 
     steerPages();
-    await tick('2027-04-01 00:40');
+    await tick('2027-04-01 08:40');
     expect(await billIssuedPages()).toEqual([pageOf(chargeId)]);
   });
 
@@ -288,7 +304,7 @@ describe('billing.notify-bills-issued', () => {
       throw new Error('The provider is down.');
     });
     const { chargeId } = await chargedAprilWithFinance();
-    await tick('2027-04-01 00:09');
+    await tick('2027-04-01 08:09');
 
     expect(await queued()).toEqual(
       toOwnerAndFinance('bill_issued').map((to) => ({
@@ -299,7 +315,7 @@ describe('billing.notify-bills-issued', () => {
 
     steerPages();
     // The job backs off a few minutes after its failures.
-    for (const wallClock of ['00:20', '00:40', '01:10', '02:00']) {
+    for (const wallClock of ['08:20', '08:40', '09:10', '10:00']) {
       await tick(`2027-04-01 ${wallClock}`);
     }
     expect(await billIssuedPages()).toEqual([pageOf(chargeId)]);
@@ -317,6 +333,7 @@ describe('billing.notify-bills-issued', () => {
       throw new Error(`Refused for ${PAYER_PROFILE.legalName}.`);
     });
     const { billId, chargeId } = await chargedAprilWithFinance();
+    at('2027-04-01 08:00');
     const lines: string[] = [];
     const job = buildPayments({
       provider: steerable.provider,
@@ -346,15 +363,12 @@ describe('billing.notify-bills-issued', () => {
         .where(eq(charge.reference, reference));
     });
     const { chargeId } = await chargedAprilWithFinance();
-    for (const wallClock of ['00:09', '00:11', '00:13']) {
+    for (const wallClock of ['08:09', '08:11', '08:13']) {
       await tick(`2027-04-01 ${wallClock}`);
     }
 
-    // The first read can come in the charge's own tick, so chargeId may already be the new one.
-    const [first] = references;
-    expect(references).toEqual([first, `${first}-replaced`]);
-    expect(chargeId).toBe(`${first}-replaced`);
-    expect(await billIssuedPages()).toEqual([pageOf(`${first}-replaced`)]);
+    expect(references).toEqual([chargeId, `${chargeId}-replaced`]);
+    expect(await billIssuedPages()).toEqual([pageOf(`${chargeId}-replaced`)]);
   });
 
   it('sends nothing when the charge is replaced while the email waits for the Bill’s lock', async () => {
@@ -362,7 +376,7 @@ describe('billing.notify-bills-issued', () => {
       throw new Error('The provider is down.');
     });
     const { billId, chargeId } = await chargedAprilWithFinance();
-    await tick('2027-04-01 00:09');
+    await tick('2027-04-01 08:09');
     const payments = buildPayments({
       provider: steerable.provider,
       errorReporter: reporter,
@@ -408,6 +422,88 @@ describe('billing.notify-bills-issued', () => {
     expect(row?.emailedAt).toBeNull();
   });
 
+  it('holds the bell and the email until 08:00 in the Church’s time zone, then queues both together, once', async () => {
+    const { billId } = await chargedAprilWithFinance();
+    const [issued] = await toldMarks(billId);
+    expect(issued).toEqual({ toldAt: null, emailedAt: null });
+    for (const wallClock of ['00:09', '03:00', '07:59']) {
+      await tick(`2027-04-01 ${wallClock}`);
+      expect(await queued(), wallClock).toEqual([]);
+    }
+
+    const told = [
+      ...toOwnerAndFinance('bill_issued'),
+      TRANSACTIONAL_BILL_ISSUED,
+    ].toSorted();
+    for (const wallClock of ['08:00', '08:02', '12:00', '23:59']) {
+      await tick(`2027-04-01 ${wallClock}`);
+      expect(await addressees(), wallClock).toEqual(told);
+    }
+    await tick('2027-04-02 08:00');
+    expect(await addressees()).toEqual(told);
+  });
+
+  it('follows a Church in another time zone, one hour behind', async () => {
+    await buildPayingWithFinance();
+    await db
+      .update(church)
+      .set({ timezone: 'America/Manaus' })
+      .where(eq(church.id, CHURCH));
+    // 00:05 in Manaus is 01:05 in São Paulo.
+    await tick('2027-04-01 01:05');
+    await billIdOf(APRIL);
+    await tick('2027-04-01 08:59');
+    expect(await queued()).toEqual([]);
+
+    await tick('2027-04-01 09:00');
+    expect(await addressees()).toEqual(toOwnerAndFinance('bill_issued'));
+  });
+
+  it('catches up later the same day after a server down at 08:00, from what is stored', async () => {
+    await chargedAprilWithFinance();
+    expect(await queued()).toEqual([]);
+
+    // Nothing ran between: a job built only now finds the Bill untold.
+    at('2027-04-01 15:30');
+    const job = buildPayments({
+      provider: steerable.provider,
+      errorReporter: reporter,
+    }).jobs.find(({ name }) => name === 'billing.notify-bills-issued');
+    await job?.run();
+    await job?.run();
+
+    expect(await addressees()).toEqual(
+      [
+        ...toOwnerAndFinance('bill_issued'),
+        TRANSACTIONAL_BILL_ISSUED,
+      ].toSorted(),
+    );
+  });
+
+  it('tells of a Bill issued after 08:00 at once', async () => {
+    await buildPayingWithFinance();
+    await tick('2027-04-01 10:00');
+    await tick('2027-04-01 10:02');
+
+    expect(await addressees()).toEqual(toOwnerAndFinance('bill_issued'));
+  });
+
+  it('never tells of a Bill paid before 08:00, only that it was paid', async () => {
+    const { chargeId } = await chargedAprilWithFinance();
+    at('2027-04-01 07:00');
+    const { eventId } = await fake.confirm({ chargeId });
+    await deliver(eventId);
+    await tick('2027-04-01 07:02');
+    await tick('2027-04-01 08:00');
+
+    expect(await addressees()).toEqual(
+      [
+        ...toOwnerAndFinance('payment_confirmed'),
+        `billing.transactional payment-confirmed → ${PAYER_PROFILE.email}`,
+      ].toSorted(),
+    );
+  });
+
   it('sends nothing for a forgiven Bill, a R$ 0 one, or one whose Church was deleted (Q24)', async () => {
     providerDown();
     await buildPayingWithFinance();
@@ -416,15 +512,15 @@ describe('billing.notify-bills-issued', () => {
     await tick('2027-04-01 00:05');
     const billId = await billIdOf(APRIL);
 
-    // Each past the 6 hours, when an unpaid Bill would be told of without the link.
+    // Each past 08:00 and the 6 hours, when an unpaid Bill would be told of without the link.
     for (const [wallClock, change] of [
-      ['07:00', { status: 'forgiven', forgivenReason: 'below_minimum' }],
+      ['08:00', { status: 'forgiven', forgivenReason: 'below_minimum' }],
       [
-        '07:02',
+        '08:02',
         { status: 'nothing-to-pay', forgivenReason: null, totalCentavos: 0 },
       ],
       [
-        '07:04',
+        '08:04',
         { status: 'unpaid', totalCentavos: APRIL_TOTAL, churchId: null },
       ],
     ] as const) {
@@ -438,7 +534,7 @@ describe('billing.notify-bills-issued', () => {
 describe('payment confirmed', () => {
   it('is queued once per Bill becoming paid: a bell to the Owner and Finance and the Transactional email', async () => {
     const { billId, chargeId } = await chargedAprilWithFinance();
-    await tick('2027-04-01 00:09');
+    await tick('2027-04-01 08:09');
 
     at('2027-04-05 10:00');
     const { eventId } = await fake.confirm({ chargeId });
@@ -473,7 +569,7 @@ describe('payment confirmed', () => {
 
   it('is not queued when one apply learns the Bill was paid and refunded', async () => {
     const { chargeId } = await chargedAprilWithFinance();
-    await tick('2027-04-01 00:09');
+    await tick('2027-04-01 08:09');
 
     at('2027-04-05 10:00');
     const confirmed = await fake.confirm({ chargeId });
@@ -491,7 +587,7 @@ describe('payment confirmed', () => {
 describe('payment attempt failed', () => {
   it('queues a bell and email to the Owner and Finance and the Transactional email, never for a forgiven Bill', async () => {
     const { billId, chargeId } = await chargedAprilWithFinance();
-    await tick('2027-04-01 00:09');
+    await tick('2027-04-01 08:09');
     const payments = buildPayments({
       provider: steerable.provider,
       errorReporter: reporter,
@@ -542,7 +638,7 @@ describe('payment attempt failed', () => {
 
   it('gives the billing email the provider’s page as its button, and the bell no page', async () => {
     const { billId, chargeId } = await chargedAprilWithFinance();
-    await tick('2027-04-01 00:09');
+    await tick('2027-04-01 08:09');
     const payments = buildPayments({
       provider: steerable.provider,
       errorReporter: reporter,
@@ -608,7 +704,7 @@ describe('the Transactional email', () => {
       await buildPayingWithFinance();
       at('2027-03-20 10:00');
       await saveBillingProfile({ server, as: OWNER, church: CHURCH });
-      for (const wallClock of ['00:05', '00:07', '00:09']) {
+      for (const wallClock of ['00:05', '00:07', '08:00']) {
         await runTimedWorkAt(server, saoPaulo(`2027-04-01 ${wallClock}`));
       }
       const drained = await server.root.outboxDrainer.drainOnce({ limit: 50 });
@@ -665,7 +761,7 @@ describe('a billing email whose Bill or charge changed before it was delivered (
   async function queuedApril() {
     steerPages();
     const charged = await chargedAprilWithFinance();
-    await tick('2027-04-01 00:09');
+    await tick('2027-04-01 08:09');
     expect(await billIssuedPages()).toEqual([pageOf(charged.chargeId)]);
     return charged;
   }
@@ -723,11 +819,11 @@ describe('a billing email whose Bill or charge changed before it was delivered (
     const { billId, chargeId } = await queuedApril();
     const next = await replaceCharge(chargeId);
 
-    expect((await drainAt('2027-04-01 00:10')).failed).toBe(0);
+    expect((await drainAt('2027-04-01 08:10')).failed).toBe(0);
     expect(received()).toEqual([]);
     expect(await issuedEmailedAt(billId)).toBeNull();
 
-    for (const wallClock of ['00:11', '00:13', '00:15']) {
+    for (const wallClock of ['08:11', '08:13', '08:15']) {
       await tick(`2027-04-01 ${wallClock}`);
       expect((await drainAt(`2027-04-01 ${wallClock}`)).failed).toBe(0);
     }
@@ -743,14 +839,14 @@ describe('a billing email whose Bill or charge changed before it was delivered (
       .mockRejectedValue(
         new EmailSendError({ message: 'busy', retryable: true }),
       );
-    expect((await drainAt('2027-04-01 00:10')).failed).toBeGreaterThan(0);
+    expect((await drainAt('2027-04-01 08:10')).failed).toBeGreaterThan(0);
     busy.mockRestore();
     const next = await replaceCharge(chargeId);
 
-    await drainAt('2027-04-01 00:20');
+    await drainAt('2027-04-01 08:20');
     expect(received()).toEqual([]);
-    await tick('2027-04-01 00:21');
-    await drainAt('2027-04-01 00:22');
+    await tick('2027-04-01 08:21');
+    await drainAt('2027-04-01 08:22');
 
     expect(received()).toHaveLength(1);
     expect(received()[0]?.text).toContain(pageOf(next));
@@ -763,7 +859,7 @@ describe('a billing email whose Bill or charge changed before it was delivered (
       .set({ state: 'cancelled' })
       .where(eq(charge.reference, chargeId));
 
-    expect((await drainAt('2027-04-01 00:10')).failed).toBe(0);
+    expect((await drainAt('2027-04-01 08:10')).failed).toBe(0);
 
     expect(received()).toEqual([]);
     expect(await issuedEmailedAt(billId)).toBeNull();
@@ -776,7 +872,7 @@ describe('a billing email whose Bill or charge changed before it was delivered (
       .set({ payload: sql`${outboxMessage.payload} - 'chargeReference'` })
       .where(eq(outboxMessage.kind, 'billing.transactional'));
 
-    for (const wallClock of ['00:10', '00:12', '00:14']) {
+    for (const wallClock of ['08:10', '08:12', '08:14']) {
       expect((await drainAt(`2027-04-01 ${wallClock}`)).failed).toBe(0);
       await tick(`2027-04-01 ${wallClock}`);
     }
@@ -797,13 +893,13 @@ describe('a billing email whose Bill or charge changed before it was delivered (
       },
     );
 
-    expect((await drainAt('2027-04-01 00:10')).failed).toBe(1);
+    expect((await drainAt('2027-04-01 08:10')).failed).toBe(1);
     expect(await issuedEmailedAt(billId)).not.toBeNull();
     // Still marked, so the job queues nothing beside the row still waiting.
-    await tick('2027-04-01 00:11');
+    await tick('2027-04-01 08:11');
     expect(await billIssuedPages()).toHaveLength(1);
 
-    for (const wallClock of ['00:20', '00:22', '00:24']) {
+    for (const wallClock of ['08:20', '08:22', '08:24']) {
       expect((await drainAt(`2027-04-01 ${wallClock}`)).failed).toBe(0);
       await tick(`2027-04-01 ${wallClock}`);
     }
@@ -814,7 +910,7 @@ describe('a billing email whose Bill or charge changed before it was delivered (
 
   it('a failed attempt’s email with a replaced link goes without a button, asking the provider nothing', async () => {
     const { billId, chargeId } = await queuedApril();
-    await drainAt('2027-04-01 00:10');
+    await drainAt('2027-04-01 08:10');
     app().emailSender.delivered.length = 0;
     at('2027-04-10 09:00');
     await failAttempt(billId, pageOf(chargeId));
@@ -897,7 +993,7 @@ describe('a billing email whose Bill or charge changed before it was delivered (
       },
     );
 
-    expect((await drainAt('2027-04-01 00:10')).failed).toBe(0);
+    expect((await drainAt('2027-04-01 08:10')).failed).toBe(0);
 
     expect(received()).toEqual([]);
     expect(await issuedEmailedAt(billId)).not.toBeNull();

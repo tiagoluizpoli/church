@@ -64,8 +64,9 @@ export const schedulingOperations: OperationDeclarations<SchedulingPermission> =
       permission: 'scheduling:ministry-settings.change',
     },
     getMinistryScheduling: { permission: 'scheduling:usual-setup.view' },
+    // A body with `serving` asks `scheduling:ministry-settings.change` too.
     updateMinistryScheduling: {
-      permission: 'scheduling:ministry-settings.change',
+      permission: 'scheduling:ministry-minutes.change',
     },
 
     getPublishedVolunteerSchedule: {

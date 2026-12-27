@@ -146,6 +146,7 @@ describe('Pix Automático, with the setting on', () => {
   it('sends the billing email its Bill issued for a Pix Automático charge, though it has no boleto', async () => {
     steerPages();
     const { mayId, monthly } = await chargedMay();
+    await tick('2027-05-01 08:00');
 
     expect(
       (await transactionalEmails('bill-issued')).filter(

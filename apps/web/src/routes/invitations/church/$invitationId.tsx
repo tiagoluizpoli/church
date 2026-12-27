@@ -16,6 +16,7 @@ import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import {
   AlertDialog,
+  AlertDialogAction,
   AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
@@ -381,6 +382,9 @@ function ChurchInvitationJoinRoute() {
               }
             />
           ) : null}
+          <p className="text-pretty text-muted-foreground text-sm">
+            {m.join_send_code_hint()}
+          </p>
           <Button
             type="button"
             className="w-full"
@@ -415,12 +419,14 @@ function ChurchInvitationJoinRoute() {
                   {m.join_decline_confirm_title()}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
-                  {m.join_decline_confirm_description()}
+                  {m.join_decline_confirm_description({
+                    churchName: preview.churchName,
+                  })}
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel>{m.join_decline_cancel()}</AlertDialogCancel>
-                <Button
+                <AlertDialogAction
                   variant="destructive"
                   disabled={declineMutation.isPending}
                   onClick={() => declineMutation.mutate()}
@@ -429,7 +435,7 @@ function ChurchInvitationJoinRoute() {
                   {declineMutation.isPending
                     ? m.join_declining()
                     : m.join_decline_confirm()}
-                </Button>
+                </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>
           </AlertDialog>

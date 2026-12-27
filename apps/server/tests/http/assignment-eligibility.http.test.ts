@@ -803,7 +803,9 @@ describe('reassign (swap cover) refusal precedence', () => {
       },
     ]);
     const replacement = rows[0]?.id;
-    expect(response.json()).toMatchObject({ id: replacement });
+    expect(response.json()).toMatchObject({
+      assignment: { id: replacement },
+    });
     const audits = await db.select().from(assignmentAudit);
     expect(
       audits.map(({ assignmentId, actorId, action }) => ({

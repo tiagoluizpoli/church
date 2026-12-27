@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { Link } from '@tanstack/react-router';
 import { Ban, Plus } from 'lucide-react';
 import { useEffect, useId, useRef, useState } from 'react';
 import './person-access.css';
@@ -22,11 +23,14 @@ import type {
 } from '@/features/core/people/components/person-access-tab.types';
 import { TakeRoleDialog } from '@/features/core/people/components/take-role-dialog';
 import { TransferOwnershipDialog } from '@/features/core/people/components/transfer-ownership-dialog';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { randomId } from '@/shared/utils/id';
 
 const CHURCH_LINE = 'church';
 /** Past the dialogs' 100ms exit, which gives focus back to the button that opened them. */
 const FOCUS_SETTLE_MS = 200;
+const HELP_LINK =
+  'flex min-h-11 w-fit items-center underline underline-offset-2 md:inline md:whitespace-nowrap';
 
 /** Acesso e configurações: the Access Roles the person holds, in the Church and in each Ministry. */
 export function PersonAccessTab({ person }: MemberDetailProps) {
@@ -44,14 +48,13 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
   /** The reader changed something here: the refresh may take the button they used. */
   const acted = useRef(false);
   const transferReasonId = useId();
+  const { memberId: ownMemberId } = useCallerCapabilities();
 
   const show = (next: AccessDialog) => {
     acted.current = true;
     setDialog(next);
     setOpen(true);
   };
-  const give = (ministryId?: string) =>
-    show({ kind: 'give', ministryId, opening: randomId() });
 
   // A change can remove or turn off the button that had focus; keep the reader in the tab.
   // biome-ignore lint/correctness/useExhaustiveDependencies: runs when the person is read again
@@ -70,9 +73,9 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
 
   const churchChips = () =>
     roles.length === 0 ? (
-      <span className="text-muted-foreground text-sm">
-        {m.person_access_none()}
-      </span>
+      <Badge variant="outline" className="access-chip text-muted-foreground">
+        {m.access_role_member()}
+      </Badge>
     ) : (
       roles.map(({ role, canTakeAway }) => {
         const label = accessRoleName(role);
@@ -124,13 +127,14 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
         {!leads && card.canChangeMinistryAccess ? (
           <Button
             type="button"
-            size="icon-sm"
+            size="sm"
             variant="ghost"
-            className="max-md:size-11"
-            aria-label={m.person_access_give_in({ ministry })}
-            onClick={() => give(card.ministryId)}
+            className="max-md:min-h-11"
+            aria-label={m.person_access_make_leader_in({ ministry })}
+            onClick={() => show({ kind: 'level', card })}
           >
             <Plus aria-hidden="true" />
+            {m.people_make_leader()}
           </Button>
         ) : null}
       </>
@@ -164,11 +168,18 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
       </h2>
       <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
         <div className="max-w-[72ch] space-y-1 text-muted-foreground text-sm">
-          {isOwner ? (
+          {isOwner && !transfer ? (
             <p>
-              {isSelf
-                ? m.person_access_help_owner_self()
-                : m.person_access_help_owner()}
+              {isSelf ? (
+                <>
+                  {m.person_access_help_owner_self()}{' '}
+                  <Link to="/app/people" className={HELP_LINK}>
+                    {m.person_access_open_people()}
+                  </Link>
+                </>
+              ) : (
+                m.person_access_help_owner()
+              )}
             </p>
           ) : null}
           <p>{m.person_access_note()}</p>
@@ -200,7 +211,7 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
                 variant="outline"
                 size="sm"
                 className="min-h-11 md:min-h-0"
-                onClick={() => give()}
+                onClick={() => show({ kind: 'give', opening: randomId() })}
               >
                 <Plus aria-hidden="true" />
                 {m.person_access_give()}
@@ -214,7 +225,19 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
               className="flex items-start gap-1 font-medium text-xs"
             >
               <Ban aria-hidden="true" className="mt-0.5 size-3.5 shrink-0" />
-              {m.person_transfer_reason_pending()}
+              <span>
+                {m.person_transfer_reason_pending()}{' '}
+                {/* The pending one, with its cancel button, waits on the Owner's own tab. */}
+                {ownMemberId ? (
+                  <Link
+                    to="/app/people/$memberId/access"
+                    params={{ memberId: ownMemberId }}
+                    className={HELP_LINK}
+                  >
+                    {m.person_transfer_open_pending()}
+                  </Link>
+                ) : null}
+              </span>
             </p>
           ) : null}
         </div>
@@ -265,7 +288,6 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
         <GiveRoleDialog
           key={dialog.opening}
           {...dialogProps}
-          initialMinistryId={dialog.ministryId}
           onLead={(card) => show({ kind: 'level', card })}
         />
       ) : null}

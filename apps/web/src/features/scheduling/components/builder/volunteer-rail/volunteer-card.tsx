@@ -482,6 +482,7 @@ const VolunteerCardPresentation = memo(function VolunteerCardPresentation({
             // selects — 200 identically-named buttons name nobody (B-3).
             aria-label={m.builder_ui_select_person({ name: accessibleName })}
             data-testid="volunteer-select-shift"
+            data-volunteer-id={volunteer.volunteerId}
             className={cornerActionClassName}
             onClick={() => onSelect(volunteer.volunteerId)}
           >

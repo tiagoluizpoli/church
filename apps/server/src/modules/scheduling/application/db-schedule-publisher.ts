@@ -18,6 +18,7 @@ import {
   ScheduleAlreadyPublishedError,
   ScheduleHasNoAssignmentsError,
 } from '../domain/errors/schedule-publish';
+import { selectPublishParticipations } from '../domain/publish-participations';
 import type { SchedulingNotificationRequestSchemas } from '../domain/scheduling-notification-kinds';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -124,26 +125,21 @@ export class DbSchedulePublisher implements ISchedulePublisher {
       const publishable: PublishCandidate[] = [];
       const alreadyPublished: PublishCandidate[] = [];
 
-      for (const eventGroup of eventGroups) {
-        if (eventGroup.event.status === 'cancelled') continue;
-        const participation = lockedParticipations.find(
-          (item) => item.eventId === eventGroup.event.id,
-        );
-        if (!participation) continue;
+      for (const participation of selectPublishParticipations({
+        events: eventGroups,
+        participations: lockedParticipations,
+      })) {
         const completion =
           await this.scheduleChangeReader.readParticipationCompletion({
             churchId: input.churchId,
             participationId: participation.id,
             tx,
           });
-        if (participation.state === 'published') {
-          alreadyPublished.push({ participation, completion });
-        } else if (
-          participation.state === 'availability_requested' ||
-          participation.state === 'assigning'
-        ) {
-          publishable.push({ participation, completion });
-        }
+        const sent = participation.state === 'published';
+        (sent ? alreadyPublished : publishable).push({
+          participation,
+          completion,
+        });
       }
 
       if (publishable.length === 0 && alreadyPublished.length > 0) {

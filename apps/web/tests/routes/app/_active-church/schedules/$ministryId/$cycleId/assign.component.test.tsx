@@ -1007,6 +1007,48 @@ describe('Assign board route: publish', () => {
     ).toBe('1 pessoa ainda não respondeu à disponibilidade.');
   });
 
+  it('says nobody is assigned and keeps Publicar off', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: [] }),
+    );
+    getSchedule.mockResolvedValue({ ...SCHEDULE, assignedCount: 0 });
+
+    const { user, dialog } = await openPublishConfirmation();
+
+    expect(
+      await within(dialog).findByText(m.builder_ui_publish_nobody()),
+    ).toBeVisible();
+    const publish = within(dialog).getByRole('button', {
+      name: m.builder_ui_publish(),
+    });
+    expect(publish).toHaveAttribute('aria-disabled', 'true');
+    expect(publish).toHaveAccessibleDescription(
+      m.builder_ui_publish_nobody_reason(),
+    );
+    await user.click(publish);
+    expect(publishCycle).not.toHaveBeenCalled();
+  });
+
+  it('reads the Schedule again after a refusal: the last person was taken off', async () => {
+    getCycleBuilderData.mockResolvedValue(
+      publishableBoard({ assignedVolunteerIds: ['ana'] }),
+    );
+    getSchedule.mockResolvedValue({ ...SCHEDULE, assignedCount: 1 });
+    publishCycle.mockImplementation(async () => {
+      getSchedule.mockResolvedValue({ ...SCHEDULE, assignedCount: 0 });
+      throw new Error('refused');
+    });
+
+    await publishFromBoard();
+
+    expect(
+      await within(screen.getByRole('dialog')).findByText(
+        m.builder_ui_publish_nobody(),
+      ),
+    ).toBeVisible();
+    expect(toastError).toHaveBeenCalledOnce();
+  });
+
   it('keeps the confirmation open and says publishing failed when the request errors', async () => {
     getCycleBuilderData.mockResolvedValue(
       publishableBoard({ assignedVolunteerIds: ['ana'] }),

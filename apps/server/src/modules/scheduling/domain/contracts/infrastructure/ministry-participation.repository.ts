@@ -484,6 +484,10 @@ export interface MinistryParticipationRepository {
   countScheduleLateMarks(
     input: ListSchedulesFactsInput,
   ): Promise<ScheduleCountRow[]>;
+  /** Active Assignments on shown blocks, cancelled ones included, per Schedule. */
+  countScheduleAssignments(
+    input: ListSchedulesFactsInput,
+  ): Promise<ScheduleCountRow[]>;
   /** Persisted-open requests whose Shift has not started, per Schedule. */
   countScheduleOpenSwapRequests(
     input: ListSchedulesFactsInput,

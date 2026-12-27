@@ -314,6 +314,8 @@ export function createMinistryParticipationRepositoryFake() {
       vi.fn<MinistryParticipationRepository['countScheduleOpenSwapRequests']>(),
     countScheduleGaps:
       vi.fn<MinistryParticipationRepository['countScheduleGaps']>(),
+    countScheduleAssignments:
+      vi.fn<MinistryParticipationRepository['countScheduleAssignments']>(),
     countScheduleChecks:
       vi.fn<MinistryParticipationRepository['countScheduleChecks']>(),
     listCycleStaffing:

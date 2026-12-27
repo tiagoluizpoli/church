@@ -1,6 +1,8 @@
 import type { ScheduleScope } from '@/features/scheduling/components/availability-status-section.types';
 import { adminApi } from '@/utils/api-instances';
 
+const ANSWERS_REFRESH_MS = 30_000;
+
 /** The answers read's cache key: invalidating it refreshes every reader of one Schedule's answers. */
 export function availabilityStatusQueryKey({
   cycleId,
@@ -22,5 +24,7 @@ export function availabilityStatusQuery({
     queryKey: availabilityStatusQueryKey({ cycleId, ministryId }),
     queryFn: () =>
       adminApi.getCycleAvailabilityStatus(cycleId, { ministryId, limit: 1 }),
+    // Volunteers confirm from their own phones: the counts follow, as the board does.
+    refetchInterval: ANSWERS_REFRESH_MS,
   };
 }

@@ -130,7 +130,10 @@ import {
   searchMatches,
   withChurchIsolation,
 } from '@/modules/core/infrastructure/repositories/helpers';
-import { liveEventTimeBlock } from '@/modules/core/infrastructure/repositories/live-event-time-block';
+import {
+  liveEventTimeBlock,
+  shownEventTimeBlock,
+} from '@/modules/core/infrastructure/repositories/live-event-time-block';
 import { permissionFilter } from '@/modules/core/infrastructure/repositories/permission-filter';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
@@ -1446,6 +1449,40 @@ export class DrizzleMinistryParticipationRepository
           gt(shift.startTime, nowAsDate()),
           isNull(sector.archivedAt),
           isNull(role.archivedAt),
+          inArray(ministryParticipation.ministryId, ministryIds),
+          inArray(event.cycleId, cycleIds),
+        ),
+      )
+      .groupBy(ministryParticipation.ministryId, event.cycleId)
+      .orderBy(asc(ministryParticipation.ministryId), asc(event.cycleId));
+  }
+
+  async countScheduleAssignments({
+    churchId,
+    ministryIds,
+    cycleIds,
+    tx,
+  }: ListSchedulesFactsInput): Promise<ScheduleCountRow[]> {
+    // list-order: one row per (Ministry, Cycle): grouped and ordered by both
+    return getClient({ db: this.db, tx })
+      .select({
+        ministryId: ministryParticipation.ministryId,
+        cycleId: event.cycleId,
+        count: sql<number>`count(*)::int`.mapWith(Number),
+      })
+      .from(assignment)
+      .innerJoin(shift, eq(shift.id, assignment.shiftId))
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(
+        ministryParticipation,
+        eq(ministryParticipation.id, assignment.participationId),
+      )
+      .innerJoin(event, eq(event.id, ministryParticipation.eventId))
+      .where(
+        and(
+          withChurchIsolation({ table: assignment, churchId }),
+          shownEventTimeBlock(),
+          inArray(assignment.status, ACTIVE_ASSIGNMENT_STATUSES),
           inArray(ministryParticipation.ministryId, ministryIds),
           inArray(event.cycleId, cycleIds),
         ),

@@ -11,6 +11,7 @@ import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import type { PlanningEventRepository } from '@/modules/core/domain/contracts/infrastructure/planning-event.repository';
 import type { Cycle } from '@/modules/core/domain/entities/cycle';
 import type { Ministry } from '@/modules/core/domain/entities/ministry';
 import type {
@@ -160,6 +161,14 @@ export interface ScheduleView {
   openSwapRequestCount: number;
   gapCount: number;
   asking?: ScheduleAskingView;
+  /** False for a Ministry that doesn't serve and has nobody to see or tell. */
+  canAssemble: boolean;
+}
+
+/** One Schedule read on its own, with what its publish confirmation needs. */
+export interface ScheduleDetailView extends ScheduleView {
+  /** Who a publish would send: at 0 it is refused. */
+  assignedCount: number;
 }
 
 export interface ScheduleKeyInput {
@@ -172,6 +181,7 @@ export interface ScheduleListFacts {
   lateMarksBySchedule: Map<string, number>;
   swapCountBySchedule: Map<string, number>;
   gapCountBySchedule: Map<string, number>;
+  assignmentCountBySchedule: Map<string, number>;
   /** Volunteers with untold changes, for published Schedules only. */
   changeCountBySchedule: Map<string, number>;
 }
@@ -187,6 +197,7 @@ export interface ToScheduleViewInput extends ScheduleListRow {
 
 export interface DbScheduleReadModelDependencies {
   churchRepository: ChurchRepository;
+  eventRepository: PlanningEventRepository;
   ministryRepository: MinistryRepository;
   participationRepository: MinistryParticipationRepository;
   unitOfWork: UnitOfWork;
@@ -204,7 +215,7 @@ export interface IScheduleReadModel {
     input: GetScheduleInsightsInput,
   ): Promise<ScheduleInsightsView>;
   /** Throws NotFoundError when the pair is out of scope or its Cycle is a Draft. */
-  getSchedule(input: GetScheduleInput): Promise<ScheduleView>;
+  getSchedule(input: GetScheduleInput): Promise<ScheduleDetailView>;
   getCompletion(
     input: GetParticipationCompletionInput,
   ): Promise<ParticipationCompletionView>;

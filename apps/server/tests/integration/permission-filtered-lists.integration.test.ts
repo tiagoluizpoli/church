@@ -255,7 +255,13 @@ describe('what each caller is shown', () => {
           const url = `/prepare/schedules/${ministryId}/${cycleId}`;
           const response = await get(url);
           expect(response.statusCode, url).toBe(row ? 200 : 404);
-          if (row) expect(response.json()).toEqual(row);
+          // Read alone, a Schedule also says who a publish would send.
+          if (row) {
+            expect(response.json()).toEqual({
+              ...row,
+              assignedCount: expect.any(Number),
+            });
+          }
         }
       }
     }

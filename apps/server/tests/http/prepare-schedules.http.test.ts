@@ -454,6 +454,32 @@ describe('GET /prepare/schedules gapCount', () => {
     expect(started.row.gapCount).toBe(0);
   });
 
+  it('counts who a publish would send, and keeps a cancelled Schedule with people openable', async () => {
+    const live = await seedGapSchedule({
+      requirements: [{ peopleNeeded: 2, assigned: 1 }],
+    });
+    const read = await app.inject({
+      method: 'GET',
+      url: `/api/v1/prepare/schedules/${live.seed.ministryAId}/${live.row.cycle.id}`,
+    });
+    expect(read.json()).toMatchObject({ assignedCount: 1, canAssemble: true });
+
+    await resetSchedulingPhase3Db();
+    const cancelled = await seedGapSchedule({
+      eventStatus: 'cancelled',
+      requirements: [{ peopleNeeded: 2, assigned: 1 }],
+    });
+    expect(cancelled.row).toMatchObject({
+      stage: 'not_serving',
+      canAssemble: true,
+    });
+    const after = await app.inject({
+      method: 'GET',
+      url: `/api/v1/prepare/schedules/${cancelled.seed.ministryAId}/${cancelled.row.cycle.id}`,
+    });
+    expect(after.json()).toMatchObject({ assignedCount: 0 });
+  });
+
   it('does not carry gaps of another Church into this one', async () => {
     const { seed } = await seedGapSchedule({
       requirements: [{ peopleNeeded: 2, assigned: 0 }],
@@ -606,6 +632,7 @@ describe('GET /prepare/schedules scoping', () => {
       openSwapRequestCount: 0,
       gapCount: 0,
       affectedVolunteerCount: 0,
+      canAssemble: false,
     });
     expect(schedules[4].cycle).toEqual({
       id: seed.past.id,
@@ -687,6 +714,7 @@ describe('GET /prepare/schedules scoping', () => {
         openSwapRequestCount: 0,
         gapCount: 0,
         affectedVolunteerCount: 0,
+        canAssemble: true,
       },
     ]);
   });
@@ -1701,6 +1729,8 @@ describe('GET /prepare/schedules order, attention and scope', () => {
       lateMarkCount: 0,
       openSwapRequestCount: 1,
       gapCount: 0,
+      canAssemble: true,
+      assignedCount: expect.any(Number),
     });
     expect(published.json()).not.toHaveProperty('asking');
 

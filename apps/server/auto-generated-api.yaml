@@ -20645,6 +20645,8 @@ paths:
                             - confirmed
                             - asked
                           additionalProperties: false
+                        canAssemble:
+                          type: boolean
                       required:
                         - affectedVolunteerCount
                         - ministry
@@ -20653,6 +20655,7 @@ paths:
                         - lateMarkCount
                         - openSwapRequestCount
                         - gapCount
+                        - canAssemble
                       additionalProperties: false
                   nextCursor:
                     type: string
@@ -21097,6 +21100,12 @@ paths:
                       - confirmed
                       - asked
                     additionalProperties: false
+                  canAssemble:
+                    type: boolean
+                  assignedCount:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
                 required:
                   - affectedVolunteerCount
                   - ministry
@@ -21105,6 +21114,8 @@ paths:
                   - lateMarkCount
                   - openSwapRequestCount
                   - gapCount
+                  - canAssemble
+                  - assignedCount
                 additionalProperties: false
         "401":
           description: Default Response

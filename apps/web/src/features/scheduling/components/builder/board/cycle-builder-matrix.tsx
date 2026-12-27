@@ -82,9 +82,10 @@ import type {
 import type { FailedAssignmentWrite } from './cycle-builder-cell-parts';
 import { CycleBuilderDateFilters } from './cycle-builder-date-filters';
 import { CycleBuilderDateStrip } from './cycle-builder-date-strip';
+import { PickShiftLine } from './pick-shift-line';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import type { BlockAvailability } from '@/features/scheduling/hooks/use-block-availability.types';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { toCycleDayKey } from '@/shared/utils/date';
@@ -470,13 +471,48 @@ export function CycleBuilderMatrix(props: Props) {
     });
     setFocused(null);
   };
+  // Below `xl` the rail sits under the board: a pick there takes the leader up.
+  const railBeside = useMediaQuery(XL_MEDIA_QUERY);
+  const [picked, setPicked] = useState<{
+    volunteerId: string;
+    assignedCount: number;
+  } | null>(null);
+  const assignedTo = (volunteerId: string) =>
+    activeAssignments.filter(
+      (assignment) => assignment.volunteerId === volunteerId,
+    ).length;
+  // One more Assignment of theirs means the Shift was chosen.
+  if (picked && assignedTo(picked.volunteerId) !== picked.assignedCount) {
+    setPicked(null);
+  }
+  const selectVolunteer = (volunteerId: string | undefined) => {
+    setPicked(
+      volunteerId && volunteerId !== props.selectedVolunteerId
+        ? { volunteerId, assignedCount: assignedTo(volunteerId) }
+        : null,
+    );
+    props.onSelectVolunteer(volunteerId);
+  };
+  // Cancelar and Escape: back to the name they came from.
+  const cancelPick = (volunteerId: string) => {
+    selectVolunteer(volunteerId);
+    const button = document.querySelector<HTMLElement>(
+      `[data-testid="volunteer-select-shift"][data-volunteer-id="${volunteerId}"]`,
+    );
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: 'center' });
+  };
+  const pickingId =
+    !railBeside && picked?.volunteerId === props.selectedVolunteerId
+      ? picked?.volunteerId
+      : undefined;
   const rail = canAssignAnywhere ? (
     <VolunteerPoolSidebar
       volunteers={volunteers}
       assignments={activeAssignments}
       roles={props.data.roles}
       selectedVolunteerId={props.selectedVolunteerId}
-      onSelectVolunteer={props.onSelectVolunteer}
+      onSelectVolunteer={selectVolunteer}
       focusedVolunteerIds={focusedRanking?.ids}
       focusLabel={railFocus?.label}
       idealVolunteerId={focusedRanking?.idealVolunteerId}
@@ -672,6 +708,13 @@ export function CycleBuilderMatrix(props: Props) {
             ) : null}
           </DragOverlay>
         </DndContext>
+        {pickingId && selectedName ? (
+          <PickShiftLine
+            key={pickingId}
+            volunteerName={selectedName}
+            onCancel={() => cancelPick(pickingId)}
+          />
+        ) : null}
       </div>
     </FormControlSizeProvider>
   );

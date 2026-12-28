@@ -66,6 +66,17 @@ export const nextBillResponseSchema = z.object({
       }),
     ]),
   ),
+  /**
+   * The on Modules whose Trial still runs today, whenever it ends, even before
+   * the 1st; none while a Courtesy is what makes them free.
+   */
+  runningTrials: z.array(
+    z.object({
+      module: z.string(),
+      /** The last day at no charge. */
+      lastDay: calendarDaySchema,
+    }),
+  ),
   totalCentavos: z.number().int(),
   /**
    * `courtesy`: that month gets no Bill, because a Courtesy is in force at its

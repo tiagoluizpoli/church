@@ -8,7 +8,6 @@ import { HttpResponse, http } from 'msw';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
-  GetBilling200,
   GetBillingProfile200,
   GetChurchModules200,
   GetSetupProgress200,
@@ -19,6 +18,7 @@ import type {
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
+import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { mswServer } from '@/tests/setup/msw';
 import { renderRoute } from '@/tests/setup/render-route';
 import { queryClient } from '@/utils/api';
@@ -120,6 +120,7 @@ const billFor = ({ changes }: PreviewNextBillBody): PreviewNextBill200 => {
     ...range,
     lines,
     notes: [],
+    runningTrials: [],
     totalCentavos: lines.reduce((sum, line) => sum + line.amountCentavos, 0),
   };
 };
@@ -319,8 +320,31 @@ const returnToTab = () => {
   act(() => focusManager.setFocused(false));
   act(() => focusManager.setFocused(true));
 };
-const UNSAVED = 'Mudança não salva';
-const CONFIRM_ONE = 'Confirmar 1 mudança';
+const TURN_ON = 'Ligar';
+const TURN_OFF = 'Desligar';
+/** The confirm window a switch opens. */
+const theWindow = () =>
+  screen.findByRole('dialog', {
+    name: /^(Ligar|Desligar) a Escala de voluntários\?$|^Turn (on|off) Volunteer Scheduling\?$/,
+  });
+const noWindow = () =>
+  waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+/** Uses the switch, and gives the window it opens. */
+const ask = async () => {
+  await flip();
+  await waitForDialogFocus();
+  return theWindow();
+};
+/** Confirms once the window lets it: the amounts may still be asked for. */
+const confirm = async (name: string) => {
+  await waitFor(() =>
+    expect(button(name)).toHaveAttribute('aria-disabled', 'false'),
+  );
+  await userEvent.click(button(name));
+};
+/** The one switch behind an open window, which hides it and its name. */
+const switchBehind = () => screen.getByRole('switch', { hidden: true });
+const OWNER = { isChurchAdmin: true, seesBills: true };
 
 describe('who opens Módulos', () => {
   it.each([
@@ -345,66 +369,88 @@ describe('who opens Módulos', () => {
     expect(reads).toBe(0);
   });
 
-  it("shows an Admin the Modules, the Church's count and Range, each list price and what is always included", async () => {
+  it('shows an Admin the paid Modules with the Range that prices them, and what costs nothing', async () => {
     open();
 
     expect(await theSwitch()).toBeChecked();
     expect(
       screen.getByRole('heading', { level: 1, name: 'Módulos' }),
     ).toHaveFocus();
-    expect(screen.getByTestId('modules-range-chip')).toHaveTextContent(
-      'Faixa151 a 500 membros',
-    );
-    expect(screen.getByTestId('modules-count-chip')).toHaveTextContent(
-      'Maior número de membros neste mês212',
-    );
-    expect(screen.getByText('R$ 99/mês')).toBeVisible();
+    const paid = screen.getByRole('region', { name: 'Módulos pagos' });
+    expect(within(paid).getByText('R$ 99/mês')).toBeVisible();
+    expect(paid).toHaveTextContent('Preço pela faixa de 151 a 500 membros');
     expect(
-      screen.getByRole('region', { name: 'Sempre incluído, sem custo' }),
+      screen.getByRole('region', { name: 'Módulos sem custo' }),
     ).toHaveTextContent('Eventos, ciclos e modelos de evento');
+    // Neither a next Bill nor a chip: both are Faturamento's.
+    expect(screen.queryByRole('region', { name: 'Próxima fatura' })).toBeNull();
+    expect(screen.queryByTestId(/-chip$/)).toBeNull();
   });
 
   it.each([
     [
       'pt-BR',
-      'A faixa define o preço dos módulos. O número de membros só baixa no dia 1º, mesmo que a lista de pessoas diminua antes.',
+      'Preço pela faixa de 151 a 500 membros (maior número neste mês: 212). O número só baixa no dia 1º, mesmo que a lista de pessoas diminua antes.',
     ],
     [
       'en',
-      'The range sets the price of the modules. The member count only goes down on the 1st, even if the people list gets shorter before.',
+      "Priced for the range of 151 to 500 members (this month's highest: 212). The number only goes down on the 1st, even if the people list gets shorter before.",
     ],
-  ] as const)('says under the count why it can be higher than the people list, in %s (#2007)', async (locale, note) => {
+  ] as const)('says once, under the prices, what sets them and why the count can be higher than the people list, in %s (#2007)', async (locale, note) => {
     overwriteGetLocale(() => locale);
     open();
 
-    expect(await screen.findByTestId('modules-count-chip')).toBeVisible();
-    expect(screen.getByTestId('modules-count-note')).toHaveTextContent(note);
+    expect(await screen.findByTestId('modules-range-note')).toHaveTextContent(
+      note,
+    );
+    expect(document.body.textContent?.split('151')).toHaveLength(2);
   });
 
   it.each([
     [
       { memberCount: 1, memberRange: { from: 0, upTo: 150 } },
-      'até 150 membros',
-      '1',
+      'faixa até 150 membros (maior número neste mês: 1)',
     ],
     [
       { memberCount: 1200, memberRange: { from: 1001, upTo: 2000 } },
-      '1.001 a 2.000 membros',
-      '1.200',
+      'faixa de 1.001 a 2.000 membros (maior número neste mês: 1.200)',
     ],
     [
       { memberCount: 5001, memberRange: { from: 5001, upTo: null } },
-      'acima de 5.000 membros',
-      '5.001',
+      'faixa acima de 5.000 membros (maior número neste mês: 5.001)',
     ],
-  ])('names the Range of %o', async (given, rangeValue, countValue) => {
+  ])('names the Range of %o', async (given, said) => {
     range = given;
     open();
 
-    const rangeChip = await screen.findByTestId('modules-range-chip');
-    expect(within(rangeChip).getByText(rangeValue)).toBeVisible();
-    const countChip = screen.getByTestId('modules-count-chip');
-    expect(within(countChip).getByText(countValue)).toBeVisible();
+    expect(await screen.findByTestId('modules-range-note')).toHaveTextContent(
+      said,
+    );
+  });
+
+  it('leads who sees the bills to Faturamento', async () => {
+    caller = OWNER;
+    open();
+
+    expect(
+      await screen.findByRole('link', {
+        name: 'Ver as faturas em Faturamento',
+      }),
+    ).toHaveAttribute('href', '/app/billing');
+    expect(
+      screen.queryByText(m.church_modules_bills_with(), { exact: false }),
+    ).toBeNull();
+  });
+
+  it('tells an Admin without bills who takes care of them, with no link', async () => {
+    open();
+
+    expect(
+      await screen.findByText(
+        'As faturas ficam com o Responsável e quem tem o perfil Financeiro.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByRole('link', { name: /Faturamento/ })).toBeNull();
   });
 
   it('offers to try again when the Modules cannot be read', async () => {
@@ -467,17 +513,21 @@ describe('the Terms of Use, before the Church accepted them', () => {
 
   it('asks the Owner to tick the acceptance before Confirm turns a paid Module on, and sends it', async () => {
     open();
-    await flip();
+    const asked = await ask();
 
-    const accept = screen.getByRole('checkbox', { name: ACCEPT });
+    const accept = within(asked).getByRole('checkbox', { name: ACCEPT });
     expect(accept).not.toBeChecked();
-    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.click(button(CONFIRM_ONE));
+    expect(
+      within(asked).getByRole('link', { name: /Termos de uso/ }),
+    ).toHaveAttribute('href', '/terms/1');
+    expect(button(TURN_ON)).toHaveAttribute('aria-disabled', 'true');
+    expect(button(TURN_ON)).toHaveAccessibleDescription(ACCEPT);
+    await userEvent.click(button(TURN_ON));
     expect(saved).toEqual([]);
 
     await userEvent.click(accept);
-    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'false');
-    await userEvent.click(button(CONFIRM_ONE));
+    expect(button(TURN_ON)).toHaveAttribute('aria-disabled', 'false');
+    await userEvent.click(button(TURN_ON));
 
     await waitFor(() =>
       expect(saved).toEqual([
@@ -494,6 +544,18 @@ describe('the Terms of Use, before the Church accepted them', () => {
     expect(screen.queryByRole('checkbox')).toBeNull();
   });
 
+  it('asks for the tick again each time the window opens', async () => {
+    open();
+    const first = await ask();
+    await userEvent.click(within(first).getByRole('checkbox'));
+    await userEvent.click(button('Cancelar'));
+    await noWindow();
+
+    const second = await ask();
+    expect(within(second).getByRole('checkbox')).not.toBeChecked();
+    expect(button(TURN_ON)).toHaveAttribute('aria-disabled', 'true');
+  });
+
   it('tells an Admin the Owner must accept them, and Confirm turns nothing on', async () => {
     terms = {
       version: '1',
@@ -502,24 +564,23 @@ describe('the Terms of Use, before the Church accepted them', () => {
       announced: null,
     };
     open();
-    await flip();
+    const asked = await ask();
 
     expect(screen.queryByRole('checkbox')).toBeNull();
-    // Said once, in the alert that stays; Confirm points at it.
-    expect(document.body.textContent?.split(OWNER_NEEDED)).toHaveLength(2);
-    expect(button(CONFIRM_ONE)).toHaveAccessibleDescription(OWNER_NEEDED);
-    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'true');
-    await userEvent.click(button(CONFIRM_ONE));
+    expect(asked.textContent?.split(OWNER_NEEDED)).toHaveLength(2);
+    expect(button(TURN_ON)).toHaveAccessibleDescription(OWNER_NEEDED);
+    expect(button(TURN_ON)).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button(TURN_ON));
     expect(saved).toEqual([]);
   });
 
   it('asks nothing to turn off a Module already on', async () => {
     stored = { ...stored, isOn: true };
     open();
-    await flip();
+    await ask();
 
     expect(screen.queryByRole('checkbox')).toBeNull();
-    await userEvent.click(button(CONFIRM_ONE));
+    await userEvent.click(button(TURN_OFF));
     await waitFor(() =>
       expect(saved).toEqual([
         { changes: [{ module: 'scheduling', isOn: false }] },
@@ -535,11 +596,12 @@ describe('the Terms of Use, before the Church accepted them', () => {
       announced: null,
     };
     open();
-    await flip();
-
+    await theSwitch();
     expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+    await ask();
+
     expect(screen.queryByRole('checkbox')).toBeNull();
-    expect(button(CONFIRM_ONE)).toHaveAttribute('aria-disabled', 'false');
+    expect(button(TURN_ON)).toHaveAttribute('aria-disabled', 'false');
   });
 });
 
@@ -582,9 +644,9 @@ describe('a newer Terms version, announced', () => {
 
   it('keeps the line once the current version is accepted, until the new one takes effect', async () => {
     open();
-    await flip();
+    await ask();
     await userEvent.click(screen.getByRole('checkbox', { name: ACCEPT }));
-    await userEvent.click(button(CONFIRM_ONE));
+    await userEvent.click(button(TURN_ON));
 
     await waitFor(() =>
       expect(screen.queryByRole('status', { name: ALERT })).toBeNull(),
@@ -634,15 +696,21 @@ describe('a Module with no price in effect', () => {
     expect(await theSwitch()).not.toBeChecked();
     expect(screen.getByText('Este módulo ainda não tem preço.')).toBeVisible();
     expect(screen.queryByText('R$', { exact: false })).toBeNull();
-    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(saved).toEqual([]);
   });
 
-  it('can still be turned off while on', async () => {
+  it.each([
+    ['an Admin', { isChurchAdmin: true }],
+    ['who sees bills', OWNER],
+  ])('can still be turned off by %s while on, with no amount to show', async (_, who) => {
+    caller = who;
     stored = { ...stored, isOn: true, listPriceReais: null };
     open();
-    await flip();
-    await userEvent.click(button(CONFIRM_ONE));
+    const asked = await ask();
+    expect(asked).not.toHaveTextContent('R$');
+    expect(previews).toEqual([]);
+    await confirm(TURN_OFF);
 
     await waitFor(() =>
       expect(saved).toEqual([
@@ -654,29 +722,29 @@ describe('a Module with no price in effect', () => {
   it('drops a turn-on whose price went away before the save, and says so', async () => {
     stored = { ...stored, isOn: false, listPriceReais: 99 };
     open();
-    await flip();
+    const asked = await ask();
     stored.listPriceReais = null;
-    await userEvent.click(button(CONFIRM_ONE));
+    await userEvent.click(button(TURN_ON));
 
     expect(
-      await screen.findByText('Este módulo ainda não tem preço.'),
+      await within(asked).findByText('Este módulo ainda não tem preço.'),
     ).toBeVisible();
+    expect(screen.queryByRole('button', { name: TURN_ON })).toBeNull();
+    await userEvent.click(
+      within(asked).getAllByRole('button', { name: 'Fechar' })[0],
+    );
+    await noWindow();
     expect(await theSwitch()).not.toBeChecked();
-    expect(screen.queryByText(UNSAVED)).toBeNull();
   });
 });
 
-describe("a flipped row and the Module's Trial", () => {
+describe("the confirm window and the Module's Trial", () => {
   /** 23:30 on 21/12 in São Paulo, already 22/12 in UTC. */
   const NIGHT = '2026-12-22T02:30:00.000Z';
   const trialTo = (lastDay: string) => ({
     trial: { startedAt: '2026-12-01T12:00:00.000Z', lastDay },
     chargeableFrom: '2027-01-20',
   });
-  const rowText = async () => {
-    await flip();
-    return screen.getByRole('listitem', { name: NAME });
-  };
 
   beforeEach(() => {
     setTestClock({ instant: parseInstant({ value: NIGHT }) });
@@ -686,7 +754,7 @@ describe("a flipped row and the Module's Trial", () => {
     stored = { ...stored, isOn: false };
     open();
 
-    expect(await rowText()).toHaveTextContent(
+    expect(await ask()).toHaveTextContent(
       '30 dias grátis, até 19/01. Depois, R$ 99/mês.',
     );
   });
@@ -695,18 +763,18 @@ describe("a flipped row and the Module's Trial", () => {
     stored = { ...stored, isOn: false, ...trialTo('2027-01-19') };
     open();
 
-    const row = await rowText();
-    expect(row).toHaveTextContent(
+    const asked = await ask();
+    expect(asked).toHaveTextContent(
       'Volta no período de teste: grátis até 19/01.',
     );
-    expect(row).not.toHaveTextContent('30 dias grátis');
+    expect(asked).not.toHaveTextContent('30 dias grátis');
   });
 
   it('on again on its last day is still inside it', async () => {
     stored = { ...stored, isOn: false, ...trialTo('2026-12-21') };
     open();
 
-    expect(await rowText()).toHaveTextContent(
+    expect(await ask()).toHaveTextContent(
       'Volta no período de teste: grátis até 21/12.',
     );
   });
@@ -715,22 +783,25 @@ describe("a flipped row and the Module's Trial", () => {
     stored = { ...stored, isOn: false, ...trialTo('2026-12-20') };
     open();
 
-    const row = await rowText();
-    expect(row).toHaveTextContent(
+    const asked = await ask();
+    expect(asked).toHaveTextContent(
       'Passa a ser cobrado a R$ 99/mês, mais um valor proporcional aos dias que faltam deste mês.',
     );
-    expect(row).not.toHaveTextContent('grátis');
+    expect(asked).not.toHaveTextContent('grátis');
     // An Admin sees list prices only, never the Church's own money.
-    expect(row).not.toHaveTextContent('R$ 41,50');
+    expect(asked).not.toHaveTextContent('R$ 41,50');
   });
 
   it('on again after its Trial: who sees bills reads the pro-rated amount too', async () => {
-    caller = { isChurchAdmin: true, seesBills: true };
+    caller = OWNER;
     stored = { ...stored, isOn: false, ...trialTo('2026-12-20') };
     open();
 
-    expect(await rowText()).toHaveTextContent(
-      'Passa a ser cobrado a R$ 99/mês, mais um valor proporcional aos dias que faltam deste mês: R$ 41,50.',
+    const asked = await ask();
+    await waitFor(() =>
+      expect(asked).toHaveTextContent(
+        'Passa a ser cobrado a R$ 99/mês, mais um valor proporcional aos dias que faltam deste mês: R$ 41,50.',
+      ),
     );
   });
 
@@ -738,11 +809,11 @@ describe("a flipped row and the Module's Trial", () => {
     stored = { ...stored, ...trialTo('2027-01-19') };
     open();
 
-    const row = await rowText();
-    expect(row).toHaveTextContent(
+    const asked = await ask();
+    expect(asked).toHaveTextContent(
       'Desliga agora. O período de teste continua contando até 19/01, mesmo com o módulo desligado.',
     );
-    expect(row).toHaveTextContent(
+    expect(asked).toHaveTextContent(
       'Os dados da escala ficam guardados por 12 meses e depois são apagados. Ao ligar antes disso, volta tudo.',
     );
   });
@@ -751,11 +822,11 @@ describe("a flipped row and the Module's Trial", () => {
     stored = { ...stored, ...trialTo('2026-12-21') };
     open();
 
-    const row = await rowText();
-    expect(row).toHaveTextContent(
+    const asked = await ask();
+    expect(asked).toHaveTextContent(
       'Desliga agora. Hoje é o último dia do período de teste.',
     );
-    expect(row).not.toHaveTextContent('continua contando');
+    expect(asked).not.toHaveTextContent('continua contando');
   });
 
   it.each([
@@ -775,16 +846,16 @@ describe("a flipped row and the Module's Trial", () => {
     };
     open();
 
-    const row = await rowText();
-    expect(row).toHaveTextContent(said);
-    expect(row).not.toHaveTextContent('período de teste');
+    const asked = await ask();
+    expect(asked).toHaveTextContent(said);
+    expect(asked).not.toHaveTextContent('período de teste');
   });
 
   it('off inside its Trial while locked: the Trial still counts, with nothing about turning on', async () => {
     stored = { ...stored, ...trialTo('2027-01-19'), locked: true };
     open();
 
-    expect(await rowText()).toHaveTextContent(
+    expect(await ask()).toHaveTextContent(
       'O período de teste continua contando até 19/01, mesmo com o módulo desligado.',
     );
   });
@@ -793,12 +864,12 @@ describe("a flipped row and the Module's Trial", () => {
     stored = { ...stored, ...trialTo('2026-12-20') };
     open();
 
-    const row = await rowText();
-    expect(row).toHaveTextContent(
+    const asked = await ask();
+    expect(asked).toHaveTextContent(
       'Continua funcionando até 31/12 e desliga no fim do mês pago. Sem reembolso.',
     );
-    expect(row).not.toHaveTextContent('Desliga agora');
-    expect(row).not.toHaveTextContent('teste');
+    expect(asked).not.toHaveTextContent('Desliga agora');
+    expect(asked).not.toHaveTextContent('teste');
   });
 
   it("off after its Trial late on a month's last day: that month, in the Church's day", async () => {
@@ -809,18 +880,18 @@ describe("a flipped row and the Module's Trial", () => {
     stored = { ...stored, ...trialTo('2026-12-20') };
     open();
 
-    expect(await rowText()).toHaveTextContent('Continua funcionando até 31/12');
+    expect(await ask()).toHaveTextContent('Continua funcionando até 31/12');
   });
 
   it('off after its Trial while locked: it stays read-only, with nothing about a paid month', async () => {
     stored = { ...stored, ...trialTo('2026-12-20'), locked: true };
     open();
 
-    const row = await rowText();
-    expect(row).toHaveTextContent(
+    const asked = await ask();
+    expect(asked).toHaveTextContent(
       'Continua só para leitura até 31/12 e desliga no fim do mês.',
     );
-    expect(row).not.toHaveTextContent('mês pago');
+    expect(asked).not.toHaveTextContent('mês pago');
   });
 
   it('waiting for the month’s end while locked: read-only until then', async () => {
@@ -841,7 +912,7 @@ describe("a flipped row and the Module's Trial", () => {
     ).toHaveTextContent('Desliga em 01/01. Até lá, continua só para leitura.');
   });
 
-  it('never tried: says what it costs before the flip too', async () => {
+  it('never tried: says what it costs before the switch is used too', async () => {
     stored = { ...stored, isOn: false };
     open();
 
@@ -850,7 +921,8 @@ describe("a flipped row and the Module's Trial", () => {
     ).toHaveTextContent('30 dias grátis, até 19/01. Depois, R$ 99/mês.');
   });
 
-  it('on inside its Trial: an Admin, who has no next Bill beside it, reads until when it is free', async () => {
+  it('on inside its Trial: says until when it is free, to who sees bills too', async () => {
+    caller = OWNER;
     stored = { ...stored, ...trialTo('2027-01-19') };
     open();
 
@@ -859,17 +931,6 @@ describe("a flipped row and the Module's Trial", () => {
     ).toHaveTextContent(
       'Em período de teste: grátis até 19/01. Depois, R$ 99/mês.',
     );
-  });
-
-  it('on inside its Trial: who sees the next Bill reads it there, not twice', async () => {
-    caller = { isChurchAdmin: true, seesBills: true };
-    stored = { ...stored, ...trialTo('2027-01-19') };
-    open();
-    await screen.findByText('Total');
-
-    expect(
-      screen.queryByText('Em período de teste', { exact: false }),
-    ).toBeNull();
   });
 
   it('on after its Trial: says nothing more of it', async () => {
@@ -882,7 +943,7 @@ describe("a flipped row and the Module's Trial", () => {
     ).toBeNull();
   });
 
-  it('off inside its Trial, nothing flipped: says nothing of it', async () => {
+  it('off inside its Trial, nothing asked: says nothing of it', async () => {
     stored = { ...stored, isOn: false, ...trialTo('2027-01-19') };
     open();
     await theSwitch();
@@ -891,113 +952,351 @@ describe("a flipped row and the Module's Trial", () => {
   });
 });
 
-describe('an unsaved change', () => {
-  it('turning off applies nothing, says what it means and names each Open Cycle', async () => {
+describe('the confirm window', () => {
+  it('turning off changes nothing yet, says what it means and names each Open Cycle', async () => {
     open();
-    await flip();
+    const asked = await ask();
 
-    expect(await theSwitch()).not.toBeChecked();
-    const row = screen.getByRole('listitem', { name: NAME });
-    expect(within(row).getByText(UNSAVED)).toBeVisible();
-    expect(row).toHaveTextContent(
+    expect(asked).toHaveAccessibleName('Desligar a Escala de voluntários?');
+    expect(asked).toHaveAccessibleDescription(
+      'A mudança vale para a igreja toda.',
+    );
+    expect(switchBehind()).toBeChecked();
+    const church = within(asked).getByRole('region', {
+      name: 'O que muda na igreja',
+    });
+    expect(church).toHaveTextContent(
       'Os eventos, os ciclos e as datas continuam; só deixa de aparecer quem serve, onde e quando. Os dados da escala ficam guardados por 12 meses e depois são apagados. Ao ligar antes disso, volta tudo.',
     );
-    expect(row).toHaveTextContent(
+    expect(church).toHaveTextContent(
       'As pessoas deixam de ver as escalas destes ciclos, que continuam abertos:',
     );
-    expect(row).toHaveTextContent('Dezembro 2026, com datas até 31/12/2026');
-    expect(row).toHaveTextContent('Novembro 2026, com datas até 30/11/2026');
-    expect(button(CONFIRM_ONE)).toBeEnabled();
+    expect(church).toHaveTextContent('Dezembro 2026, com datas até 31/12/2026');
+    expect(church).toHaveTextContent('Novembro 2026, com datas até 30/11/2026');
+    expect(button(TURN_OFF)).toHaveAttribute('aria-disabled', 'false');
     expect(saved).toEqual([]);
   });
 
   it('turning on says what comes back, and names no Cycle', async () => {
     stored.isOn = false;
     open();
-    await flip();
+    const asked = await ask();
 
-    const row = screen.getByRole('listitem', { name: NAME });
-    expect(within(row).getByText(UNSAVED)).toBeVisible();
-    expect(row).toHaveTextContent('Volta tudo o que estava guardado.');
-    expect(row).not.toHaveTextContent('Todos os ministérios começam');
-    expect(row).not.toHaveTextContent('Dezembro 2026');
+    expect(asked).toHaveAccessibleName('Ligar a Escala de voluntários?');
+    expect(switchBehind()).not.toBeChecked();
+    expect(asked).toHaveTextContent('Volta tudo o que estava guardado.');
+    expect(asked).not.toHaveTextContent('Todos os ministérios começam');
+    expect(asked).not.toHaveTextContent('Dezembro 2026');
   });
 
   it('turning on for the first time says every Ministry starts serving, and promises nothing back', async () => {
     stored = { ...stored, isOn: false, dataRetention: null };
     open();
-    await flip();
+    const asked = await ask();
 
-    const row = screen.getByRole('listitem', { name: NAME });
-    expect(row).toHaveTextContent(
+    expect(asked).toHaveTextContent(
       'Todos os ministérios começam atuando na escala. Para tirar um, abra as Configurações dele.',
     );
-    expect(row).not.toHaveTextContent('guardado');
+    expect(asked).not.toHaveTextContent('guardado');
   });
 
-  it('is gone with Desfazer, and by flipping back', async () => {
+  it.each([
+    ['Cancelar', () => userEvent.click(button('Cancelar'))],
+    ['Escape', () => userEvent.keyboard('{Escape}')],
+  ])('closed with %s leaves the switch as it was, with the focus back on it', async (_, close) => {
     open();
-    await flip();
-    await userEvent.click(button('Desfazer'));
-    expect(await theSwitch()).toBeChecked();
-    expect(screen.queryByText(UNSAVED)).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Desfazer' })).toBeNull();
-    expect(button('Confirmar mudanças')).toHaveFocus();
+    await ask();
+    await close();
 
-    await flip();
-    await flip();
-    expect(screen.queryByText(UNSAVED)).toBeNull();
-    await userEvent.click(button('Confirmar mudanças'));
+    await noWindow();
+    expect(await theSwitch()).toBeChecked();
+    await waitFor(async () => expect(await theSwitch()).toHaveFocus());
     expect(saved).toEqual([]);
   });
 
-  it('asks before leaving the page, and not once undone', async () => {
+  it('is left with no question by going to another page', async () => {
     const { router } = open();
-    await flip();
-    void router.navigate({ to: '/app/notifications' });
-    const question = await screen.findByRole('alertdialog', {
-      name: 'Sair sem salvar?',
-    });
-    expect(question).toHaveTextContent(
-      'As mudanças nos módulos que você ainda não confirmou serão perdidas.',
-    );
-    await userEvent.click(button('Continuar editando'));
-    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
-    expect(screen.getByText(UNSAVED)).toBeVisible();
-
-    await userEvent.click(button('Desfazer'));
+    await ask();
     await act(() => router.navigate({ to: '/app/notifications' }));
+
     expect(router.state.location.pathname).toBe('/app/notifications');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+    expect(saved).toEqual([]);
   });
 
   it('survives a check that changes nothing', async () => {
     open();
-    await flip();
+    await ask();
     returnToTab();
     await waitFor(() => expect(reads).toBe(2));
 
-    expect(await theSwitch()).not.toBeChecked();
-    expect(screen.getByText(UNSAVED)).toBeVisible();
+    expect(await theWindow()).toBeVisible();
+    expect(button(TURN_OFF)).toHaveAttribute('aria-disabled', 'false');
   });
 
-  it('gives way, saying so, when another Admin already made it, and never comes back', async () => {
+  it.each([
+    ['made it', () => (stored.isOn = false)],
+    [
+      'asked for it, and it waits',
+      () =>
+        (stored.turningOff = {
+          ...WAITING,
+          latestAt: '2026-12-27T22:00:00.000Z',
+        }),
+    ],
+  ])('says so, with nothing left to confirm, when another Admin already %s', async (_, meanwhile) => {
     open();
-    await flip();
-    stored.isOn = false;
+    const asked = await ask();
+    meanwhile();
     returnToTab();
 
     expect(
-      await screen.findByText(
+      await within(asked).findByText(
         'Essa mudança já tinha sido feita. É assim que está agora.',
       ),
     ).toBeVisible();
-    expect(await theSwitch()).not.toBeChecked();
-    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(screen.queryByRole('button', { name: TURN_OFF })).toBeNull();
 
-    stored.isOn = true;
+    await userEvent.click(
+      within(asked).getAllByRole('button', { name: 'Fechar' })[0],
+    );
+    await noWindow();
+    expect(saved).toEqual([]);
+  });
+
+  it.each([
+    ['an Admin', { isChurchAdmin: true }, m.error_module_turn_on_blocked],
+    ['who sees bills', OWNER, m.error_bill_overdue],
+  ])('tells %s when a Bill went overdue meanwhile, and turns nothing on', async (_, who, said) => {
+    caller = who;
+    stored.isOn = false;
+    open();
+    const asked = await ask();
+    turnOnBlocked = true;
     returnToTab();
-    await waitFor(async () => expect(await theSwitch()).toBeChecked());
-    expect(screen.queryByText(UNSAVED)).toBeNull();
+
+    expect(await within(asked).findByText(said())).toBeVisible();
+    expect(screen.queryByRole('button', { name: TURN_ON })).toBeNull();
+  });
+});
+
+describe('what the confirm window says of the payment', () => {
+  const payment = async () =>
+    within(await theWindow()).getByRole('region', {
+      name: 'O que muda no pagamento',
+    });
+  const CALCULATING = 'Calculando a próxima fatura…';
+
+  it('turning off: the price, when it stops and the next Bill with and without the change', async () => {
+    caller = OWNER;
+    open();
+    await ask();
+
+    const region = await payment();
+    await waitFor(() =>
+      expect(region).toHaveTextContent(
+        'Próxima fatura, de 01/01Nada a pagar. Sem essa mudança: R$ 99,00.',
+      ),
+    );
+    expect(region).toHaveTextContent(
+      'PreçoR$ 99/mês, pela faixa de 151 a 500 membros',
+    );
+    expect(region).not.toHaveTextContent('Quem cuida das faturas');
+    expect(previews).toHaveLength(2);
+    expect(previews).toEqual(
+      expect.arrayContaining([
+        { changes: [] },
+        { changes: [{ module: 'scheduling', isOn: false }] },
+      ]),
+    );
+  });
+
+  it('turning on again after the Trial: the total with its due day', async () => {
+    caller = OWNER;
+    stored = {
+      ...stored,
+      isOn: false,
+      trial: { startedAt: '2026-11-01T12:00:00.000Z', lastDay: '2026-11-30' },
+      chargeableFrom: '2026-12-01',
+    };
+    open();
+    await ask();
+
+    const region = await payment();
+    await waitFor(() =>
+      expect(region).toHaveTextContent(
+        'Próxima fatura, de 01/01R$ 140,50, com vencimento em 10/01. Sem essa mudança: R$ 0,00.',
+      ),
+    );
+  });
+
+  it('turning on for the first time: the Bill its first charge comes on, with this one unchanged', async () => {
+    caller = OWNER;
+    stored = { ...stored, isOn: false };
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, async ({ request }) => {
+        const body = (await request.json()) as PreviewNextBillBody;
+        return HttpResponse.json({
+          ...billFor({ changes: [] }),
+          notes:
+            body.changes.length > 0
+              ? [
+                  {
+                    module: 'scheduling',
+                    chargeableFrom: '2027-01-25',
+                    firstBillOn: '2027-02-01',
+                  },
+                ]
+              : [],
+        });
+      }),
+    );
+    open();
+    await ask();
+
+    const region = await payment();
+    await waitFor(() =>
+      expect(region).toHaveTextContent(
+        'Primeira cobrançaNa fatura de 01/02.Próxima fatura, de 01/01Nada a pagar, com ou sem essa mudança.',
+      ),
+    );
+    expect(region).toHaveTextContent(
+      'Quando começa a pagar30 dias grátis, até 24/01. Depois, R$ 99/mês.',
+    );
+  });
+
+  it('a Bill the change leaves alone says so, with what it still costs', async () => {
+    caller = OWNER;
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, () =>
+        HttpResponse.json(billFor({ changes: [] })),
+      ),
+    );
+    open();
+    await ask();
+
+    const region = await payment();
+    await waitFor(() =>
+      expect(region).toHaveTextContent(
+        'Não muda: R$ 99,00, com vencimento em 10/01.',
+      ),
+    );
+  });
+
+  it('shows an Admin without bills the price, when it starts and who takes care of the bills, and asks for no amount', async () => {
+    stored = { ...stored, isOn: false };
+    open();
+    await ask();
+
+    const region = await payment();
+    expect(region).toHaveTextContent(
+      'PreçoR$ 99/mês, pela faixa de 151 a 500 membros',
+    );
+    expect(region).toHaveTextContent(
+      'Quando começa a pagar30 dias grátis, até 24/01. Depois, R$ 99/mês.',
+    );
+    expect(region).toHaveTextContent(
+      'Quem cuida das faturasO Responsável e quem tem o perfil Financeiro.',
+    );
+    expect(region).not.toHaveTextContent('Próxima fatura');
+    expect(button(TURN_ON)).toHaveAttribute('aria-disabled', 'false');
+    expect(previews).toEqual([]);
+  });
+
+  it('confirms nothing while the amounts are asked for, and says so', async () => {
+    caller = OWNER;
+    let release = () => {};
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, async ({ request }) => {
+        const body = (await request.json()) as PreviewNextBillBody;
+        await held;
+        return HttpResponse.json(billFor(body));
+      }),
+    );
+    open();
+    const asked = await ask();
+
+    expect(within(asked).getByText(CALCULATING)).toBeVisible();
+    expect(button(TURN_OFF)).toHaveAttribute('aria-disabled', 'true');
+    expect(button(TURN_OFF)).toHaveAccessibleDescription(CALCULATING);
+    await userEvent.click(button(TURN_OFF));
+    expect(saved).toEqual([]);
+
+    release();
+    await within(asked).findByText('Nada a pagar.');
+    expect(within(asked).queryByText(CALCULATING)).toBeNull();
+    await confirm(TURN_OFF);
+    await waitFor(() => expect(saved).toHaveLength(1));
+  });
+
+  it('confirms nothing when either amount fails, and tries both again', async () => {
+    caller = OWNER;
+    let failing = true;
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, async ({ request }) => {
+        const body = (await request.json()) as PreviewNextBillBody;
+        return failing && body.changes.length === 0
+          ? HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 422 })
+          : HttpResponse.json(billFor(body));
+      }),
+    );
+    open();
+    const asked = await ask();
+
+    expect(await within(asked).findByRole('alert')).toHaveTextContent(
+      'Não foi possível calcular a próxima fatura.',
+    );
+    expect(asked).not.toHaveTextContent('Sem essa mudança');
+    expect(button(TURN_OFF)).toHaveAttribute('aria-disabled', 'true');
+    await userEvent.click(button(TURN_OFF));
+    expect(saved).toEqual([]);
+
+    failing = false;
+    await userEvent.click(
+      within(asked).getByRole('button', { name: m.common_retry() }),
+    );
+    await within(asked).findByText('Nada a pagar.');
+    await confirm(TURN_OFF);
+    await waitFor(() => expect(saved).toHaveLength(1));
+  });
+
+  it('asks for the amounts again each time it opens, never showing old ones as settled', async () => {
+    caller = OWNER;
+    open();
+    const first = await ask();
+    await within(first).findByText('Nada a pagar.');
+    await userEvent.click(button('Cancelar'));
+    await noWindow();
+    expect(previews).toHaveLength(2);
+
+    range = { memberCount: 501, memberRange: { from: 501, upTo: 1000 } };
+    const second = await ask();
+    await within(second).findByText('Nada a pagar.');
+    expect(previews).toHaveLength(4);
+  });
+
+  it('asks for the missing billing details again once a cancelled turn-off settles, even a failed one', async () => {
+    caller = OWNER;
+    stored.turningOff = WAITING;
+    mswServer.use(
+      http.delete(`${MODULES}/scheduling/turn-off`, () =>
+        HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 500 }),
+      ),
+    );
+    open();
+    await waitFor(() => expect(profileReads).toBe(1));
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cancelar desligamento' }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Não foi possível cancelar. Tente novamente.',
+    );
+    await waitFor(() => expect(profileReads).toBe(2));
+    expect(previews).toEqual([]);
   });
 });
 
@@ -1026,9 +1325,9 @@ describe('confirming', () => {
   it("turns off at once, and the person's own pages follow with no reload", async () => {
     queryClient.setQueryData(CHURCH_OPTIONS_KEY, { churches: [] });
     const { router } = open();
-    await flip();
+    await ask();
     expect(accessHasScheduling).toBe(true);
-    await userEvent.click(button(CONFIRM_ONE));
+    await confirm(TURN_OFF);
 
     expect(await screen.findByText('Desligada')).toBeVisible();
     // Before going anywhere: opening another page would read it again by itself.
@@ -1039,8 +1338,9 @@ describe('confirming', () => {
     expect(saved).toEqual([
       { changes: [{ module: 'scheduling', isOn: false }] },
     ]);
+    await noWindow();
     expect(await theSwitch()).not.toBeChecked();
-    expect(screen.queryByText(UNSAVED)).toBeNull();
+    await waitFor(async () => expect(await theSwitch()).toHaveFocus());
     expect(await screen.findByText('Mudanças salvas')).toBeVisible();
 
     await act(() => router.navigate({ to: '/app/availability' }));
@@ -1049,8 +1349,8 @@ describe('confirming', () => {
     ).toBeVisible();
     await userEvent.click(screen.getByRole('link', { name: 'Abrir Módulos' }));
 
-    await flip();
-    await userEvent.click(button(CONFIRM_ONE));
+    await ask();
+    await confirm(TURN_ON);
     await waitFor(() => expect(screen.queryByText('Desligada')).toBeNull());
     expect(await theSwitch()).toBeChecked();
     await waitFor(() => expect(accessHasScheduling).toBe(true));
@@ -1063,41 +1363,48 @@ describe('confirming', () => {
     ).toBeVisible();
   });
 
-  it("shows the server's answer, not the draft", async () => {
+  it("shows the server's answer, not what was asked", async () => {
     open();
-    await flip();
+    await ask();
     mswServer.use(http.patch(MODULES, () => HttpResponse.json(answer())));
-    await userEvent.click(button(CONFIRM_ONE));
+    await confirm(TURN_OFF);
 
-    await waitFor(() => expect(screen.queryByText(UNSAVED)).toBeNull());
+    await noWindow();
     expect(await theSwitch()).toBeChecked();
   });
 
   it('gives no error when another Admin already turned it off', async () => {
     open();
-    await flip();
+    await ask();
     stored.isOn = false;
-    await userEvent.click(button(CONFIRM_ONE));
+    await confirm(TURN_OFF);
 
     expect(await screen.findByText('Desligada')).toBeVisible();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
-  it('keeps the draft and says so when the save fails', async () => {
+  it('keeps the window and says so when the save fails', async () => {
     open();
-    await flip();
+    await ask();
     mswServer.use(
       http.patch(MODULES, () =>
         HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 500 }),
       ),
     );
-    await userEvent.click(button(CONFIRM_ONE));
+    await confirm(TURN_OFF);
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível salvar. Tente novamente.',
     );
-    expect(screen.getByText(UNSAVED)).toBeVisible();
-    expect(button(CONFIRM_ONE)).toHaveFocus();
+    expect(await theWindow()).toBeVisible();
+    expect(button(TURN_OFF)).toHaveFocus();
+    expect(switchBehind()).toBeChecked();
+
+    // The next time it is asked, the failure is forgotten.
+    await userEvent.click(button('Cancelar'));
+    await noWindow();
+    await ask();
+    expect(screen.queryByRole('alert')).toBeNull();
   });
 
   it('is not undone by a check that left before the save', async () => {
@@ -1106,7 +1413,7 @@ describe('confirming', () => {
       release = resolve;
     });
     open();
-    await flip();
+    await ask();
     const before = answer();
     mswServer.use(
       http.get(
@@ -1119,13 +1426,13 @@ describe('confirming', () => {
       ),
     );
     returnToTab();
-    await userEvent.click(button(CONFIRM_ONE));
+    await confirm(TURN_OFF);
     expect(await screen.findByText('Desligada')).toBeVisible();
     release();
     await new Promise((resolve) => setTimeout(resolve, 100));
 
+    await noWindow();
     expect(await theSwitch()).not.toBeChecked();
-    expect(screen.queryByText(UNSAVED)).toBeNull();
   });
 });
 
@@ -1136,8 +1443,9 @@ describe('a turn-off that waits', () => {
 
   it('says the latest time in the Church time zone, and only Cancelar cancels it', async () => {
     open();
-    await flip();
-    await userEvent.click(button(CONFIRM_ONE));
+    await ask();
+    await confirm(TURN_OFF);
+    await noWindow();
 
     const row = screen.getByRole('listitem', { name: NAME });
     expect(await within(row).findByText('Desligando')).toBeVisible();
@@ -1148,7 +1456,7 @@ describe('a turn-off that waits', () => {
     expect(screen.queryByText('Mudanças salvas')).toBeNull();
     await flip();
     expect(await theSwitch()).toBeChecked();
-    expect(screen.queryByText(UNSAVED)).toBeNull();
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(screen.queryByText(/já tinha sido feita/)).toBeNull();
     expect(cancels).toBe(0);
 
@@ -1328,11 +1636,11 @@ describe('the next step of a Module that is on (#2038)', () => {
     stored = { ...stored, isOn: false };
     setupProgress = { ...setupProgress, hasEverOpenedCycle: false };
     open();
-    await flip();
     await noStep();
+    await ask();
     expect(setupReads).toBe(0);
 
-    await userEvent.click(button(CONFIRM_ONE));
+    await confirm(TURN_ON);
 
     expect(await link()).toBeVisible();
   });
@@ -1342,15 +1650,6 @@ describe('the next step of a Module that is on (#2038)', () => {
 
     await waitFor(() => expect(setupReads).toBe(1));
     await theSwitch();
-    await noStep();
-  });
-
-  it('gives way to an unsaved turn-off', async () => {
-    setupProgress = { ...setupProgress, hasEverOpenedCycle: false };
-    open();
-    await link();
-    await flip();
-
     await noStep();
   });
 
@@ -1364,216 +1663,6 @@ describe('the next step of a Module that is on (#2038)', () => {
 
     await waitFor(() => expect(setupReads).toBe(1));
     await noStep();
-  });
-});
-
-describe('the next Bill', () => {
-  const OWNER = { isChurchAdmin: true, seesBills: true };
-  const panel = () => screen.findByRole('region', { name: 'Próxima fatura' });
-  const total = (region: HTMLElement) =>
-    within(region).getByText('Total').parentElement as HTMLElement;
-
-  it('shows who sees bills the Bill issued on the 1st, beside the list', async () => {
-    caller = OWNER;
-    open();
-
-    const region = await panel();
-    await within(region).findByText('Emitida em 01/01 · vence em 10/01');
-    expect(region).toHaveTextContent(
-      'Escala de voluntáriosJaneiro 2027, mês inteiroR$ 99,00',
-    );
-    expect(total(region)).toHaveTextContent('TotalR$ 99,00');
-    expect(region).toHaveTextContent(
-      'A faixa ainda pode mudar até o dia 1º, e o total com ela.',
-    );
-    // The chips above say the Range and the count (#2038).
-    expect(region).not.toHaveTextContent(/151|212/);
-    expect(previews).toEqual([{ changes: [] }]);
-  });
-
-  it('is not there for an Admin without bills, and nothing asks for it', async () => {
-    open();
-
-    expect(await theSwitch()).toBeChecked();
-    expect(screen.queryByRole('region', { name: 'Próxima fatura' })).toBeNull();
-    expect(previews).toEqual([]);
-  });
-
-  it('follows a flipped switch line by line, striking the total as it stands', async () => {
-    caller = OWNER;
-    open();
-    const region = await panel();
-    await waitFor(() =>
-      expect(total(region)).toHaveTextContent('TotalR$ 99,00'),
-    );
-
-    await flip();
-
-    await waitFor(() =>
-      expect(total(region)).toHaveTextContent(
-        'TotalAntes: R$ 99,00Nada a pagar',
-      ),
-    );
-    expect(within(region).getByText('Antes:').closest('s')).toHaveTextContent(
-      'R$ 99,00',
-    );
-    expect(region).toHaveTextContent('Com as mudanças não salvas');
-    expect(region).not.toHaveTextContent('mês inteiro');
-    expect(previews).toContainEqual({
-      changes: [{ module: 'scheduling', isOn: false }],
-    });
-
-    await userEvent.click(button(m.church_modules_undo()));
-
-    await waitFor(() =>
-      expect(total(region)).toHaveTextContent('TotalR$ 99,00'),
-    );
-    expect(region.querySelector('s')).toBeNull();
-  });
-
-  it('turning on again after the Trial adds the rest of this month', async () => {
-    caller = OWNER;
-    stored = {
-      ...stored,
-      isOn: false,
-      trial: { startedAt: '2026-11-01T12:00:00.000Z', lastDay: '2026-11-30' },
-      chargeableFrom: '2026-12-01',
-    };
-    open();
-    const region = await panel();
-    await within(region).findByText('Nada a pagar');
-
-    await flip();
-
-    await within(region).findByText('19/12 a 31/12, proporcional (13 dias)');
-    expect(total(region)).toHaveTextContent(
-      'TotalAntes: Nada a pagarR$ 140,50',
-    );
-  });
-
-  it('says when charging starts for a Module still in its Trial', async () => {
-    caller = OWNER;
-    mswServer.use(
-      http.post(`${MODULES}/next-bill`, () =>
-        HttpResponse.json({
-          ...billFor({ changes: [] }),
-          lines: [],
-          notes: [
-            {
-              module: 'scheduling',
-              chargeableFrom: '2027-01-20',
-              firstBillOn: '2027-02-01',
-            },
-          ],
-          totalCentavos: 0,
-        }),
-      ),
-    );
-    open();
-
-    const region = await panel();
-    expect(
-      await within(region).findByText(
-        'Escala de voluntários está no período de teste até 19/01. A cobrança começa na fatura de 01/02.',
-      ),
-    ).toBeVisible();
-    expect(total(region)).toHaveTextContent('TotalNada a pagar');
-  });
-
-  it('names the days a locked Module is charged, up to the day before its Lock (O3)', async () => {
-    caller = OWNER;
-    // #1809's O3 example: a Trial over on 04/01 and a Lock on 25/01.
-    mswServer.use(
-      http.post(`${MODULES}/next-bill`, () =>
-        HttpResponse.json({
-          ...billFor({ changes: [] }),
-          issuedOn: '2027-02-01',
-          dueOn: '2027-02-10',
-          lines: [
-            {
-              module: 'scheduling',
-              kind: 'pro-rated',
-              days: 20,
-              unitPriceReais: 99,
-              amountCentavos: 6387,
-              throughDay: '2027-01-24',
-            },
-          ],
-          notes: [{ module: 'scheduling', locked: true }],
-          totalCentavos: 6387,
-        }),
-      ),
-    );
-    open();
-
-    const region = await panel();
-    await within(region).findByText('05/01 a 24/01, proporcional (20 dias)');
-    expect(total(region)).toHaveTextContent('TotalR$ 63,87');
-  });
-
-  it('says a locked Module stays off the Bill while it is read-only', async () => {
-    caller = OWNER;
-    mswServer.use(
-      http.post(`${MODULES}/next-bill`, () =>
-        HttpResponse.json({
-          ...billFor({ changes: [] }),
-          lines: [],
-          notes: [{ module: 'scheduling', locked: true }],
-          totalCentavos: 0,
-        }),
-      ),
-    );
-    open();
-
-    const region = await panel();
-    expect(
-      await within(region).findByText(
-        'Escala de voluntários fica fora da fatura se ainda estiver só para leitura no dia 1º.',
-      ),
-    ).toBeVisible();
-    expect(total(region)).toHaveTextContent('TotalNada a pagar');
-  });
-
-  it('is asked again once a save lands, as the Modules now stand', async () => {
-    caller = OWNER;
-    open();
-    const region = await panel();
-    await waitFor(() =>
-      expect(total(region)).toHaveTextContent('TotalR$ 99,00'),
-    );
-
-    await flip();
-    await userEvent.click(button(CONFIRM_ONE));
-
-    await waitFor(() =>
-      expect(total(region)).toHaveTextContent('TotalNada a pagar'),
-    );
-    // Without the read after the save, the Bill as it stood would show again.
-    expect(region.querySelector('s')).toBeNull();
-  });
-
-  it('is asked again once a cancelled turn-off settles, even a failed one', async () => {
-    caller = OWNER;
-    stored.turningOff = WAITING;
-    mswServer.use(
-      http.delete(`${MODULES}/scheduling/turn-off`, () =>
-        HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 500 }),
-      ),
-    );
-    open();
-    await panel();
-    await waitFor(() => expect(previews).toEqual([{ changes: [] }]));
-
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Cancelar desligamento' }),
-    );
-
-    expect(await screen.findByRole('alert')).toHaveTextContent(
-      'Não foi possível cancelar. Tente novamente.',
-    );
-    await waitFor(() =>
-      expect(previews).toEqual([{ changes: [] }, { changes: [] }]),
-    );
   });
 });
 
@@ -1630,8 +1719,8 @@ describe('the missing billing details alert', () => {
     await waitFor(() => expect(profileReads).toBe(1));
     expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
 
-    await flip();
-    await userEvent.click(button(CONFIRM_ONE));
+    await ask();
+    await confirm(TURN_ON);
 
     expect(await screen.findByRole('status', { name: ALERT })).toBeVisible();
   });
@@ -1682,13 +1771,12 @@ describe('while a Bill is overdue', () => {
     };
     caller = { isChurchAdmin: true, seesBills: true };
     open();
-    await flip();
+    const asked = await ask();
 
-    const row = await screen.findByRole('listitem', { name: NAME });
-    expect(row).toHaveTextContent(
+    expect(asked).toHaveTextContent(
       'Desligar não cancela a fatura atrasada: ela continua em aberto.',
     );
-    expect(row).not.toHaveTextContent('mês pago');
+    expect(asked).not.toHaveTextContent('mês pago');
   });
 
   it('turning off tells an Admin no word about the debt', async () => {
@@ -1699,11 +1787,10 @@ describe('while a Bill is overdue', () => {
       trial: { startedAt: '2026-11-01T12:00:00.000Z', lastDay: '2026-11-30' },
     };
     open();
-    await flip();
+    const asked = await ask();
 
-    const row = await screen.findByRole('listitem', { name: NAME });
-    expect(row).toHaveTextContent('desliga no fim do mês.');
-    expect(row).not.toHaveTextContent(/fatura|mês pago|cobran/i);
+    expect(asked).toHaveTextContent('desliga no fim do mês.');
+    expect(asked).not.toHaveTextContent(/atrasad|mês pago|cobran/i);
   });
 
   it.each([
@@ -1742,19 +1829,12 @@ describe('a turn-off Billing asked for', () => {
 });
 
 describe('under a Courtesy (spec #1554, section 8)', () => {
-  const OWNER = { isChurchAdmin: true, seesBills: true };
-  const chip = () => screen.queryByTestId('modules-courtesy-chip');
   const row = async () => {
     await theSwitch();
     return screen.getByRole('listitem', { name: NAME });
   };
-  let billingReads: number;
-  /** The Courtesy in force, as `getBilling` answers it. */
-  let courtesy: GetBilling200['courtesy'];
 
   beforeEach(() => {
-    billingReads = 0;
-    courtesy = { until: '2027-06-30', endingNoticeSent: false };
     stored = { ...stored, isOn: false, free: { lastDay: '2027-06-30' } };
     mswServer.use(
       http.post(`${MODULES}/next-bill`, async ({ request }) => {
@@ -1767,30 +1847,38 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
           noBillReason: 'courtesy',
         });
       }),
-      http.get(`${API}/billing`, () => {
-        billingReads += 1;
-        return HttpResponse.json({ courtesy });
-      }),
     );
   });
 
-  it('shows who sees bills the chip and "Sem fatura" beside the list', async () => {
+  it('says it once, beside the price, and "Sem fatura" in the window', async () => {
     caller = OWNER;
     open();
 
+    expect(await row()).toHaveTextContent(
+      'Cortesia: sem custo até 30/06/2027. Depois, R$ 99/mês.',
+    );
+    expect(document.body.textContent?.split('30/06/2027')).toHaveLength(2);
+    const asked = await ask();
     expect(
-      await screen.findByTestId('modules-courtesy-chip'),
-    ).toHaveTextContent('Cortesia até30/06/2027');
-    const region = await screen.findByRole('region', {
-      name: m.next_bill_title(),
-    });
-    expect(
-      await within(region).findByText('Sem fatura durante a cortesia'),
+      await within(asked).findByText('Sem fatura durante a cortesia'),
     ).toBeVisible();
-    expect(region).not.toHaveTextContent('Total');
+    expect(asked).toHaveTextContent(
+      'Quando começa a pagarCortesia: sem custo até 30/06/2027. Depois, R$ 99/mês.',
+    );
+    await confirm(TURN_ON);
+    await waitFor(() => expect(saved).toHaveLength(1));
   });
 
-  it('speaks of no paid month on the turn-off row, to an Admin too', async () => {
+  it('says it beside the price of a Module that is on too', async () => {
+    stored = { ...stored, isOn: true };
+    open();
+
+    expect(await row()).toHaveTextContent(
+      'Cortesia: sem custo até 30/06/2027. Depois, R$ 99/mês.',
+    );
+  });
+
+  it('speaks of no paid month in the turn-off window, to an Admin too', async () => {
     stored = {
       ...stored,
       isOn: true,
@@ -1798,43 +1886,37 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
       chargeableFrom: '2027-01-20',
     };
     open();
-    await flip();
+    const asked = await ask();
 
-    const flipped = await row();
-    expect(flipped).toHaveTextContent(
+    expect(asked).toHaveTextContent(
       'Continua funcionando até 31/12 e desliga no fim do mês.',
     );
-    expect(flipped).not.toHaveTextContent(/pago|reembolso/);
+    expect(asked).not.toHaveTextContent(/pago|reembolso/);
   });
 
-  it('shows an Admin only the turn-on row, and asks for no money', async () => {
+  it('shows an Admin only the row, and asks for no money', async () => {
     open();
 
     expect(await row()).toHaveTextContent(
-      'Sem custo até 30/06/2027. Depois, R$ 99/mês.',
+      'Cortesia: sem custo até 30/06/2027. Depois, R$ 99/mês.',
     );
-    expect(chip()).toBeNull();
-    expect(
-      screen.queryByRole('region', { name: m.next_bill_title() }),
-    ).toBeNull();
     expect(previews).toEqual([]);
-    expect([billingReads, profileReads, standingReads]).toEqual([0, 0, 0]);
+    expect([profileReads, standingReads]).toEqual([0, 0]);
   });
 
-  it('never says "teste" on the flipped row', async () => {
+  it('never says "teste" in the window', async () => {
     open();
-    await flip();
-
-    const item = await row();
+    const item = await ask();
     expect(item).toHaveTextContent(
-      'Sem custo até 30/06/2027. Depois, R$ 99/mês.',
+      'Cortesia: sem custo até 30/06/2027. Depois, R$ 99/mês.',
     );
     expect(item).not.toHaveTextContent('teste');
     expect(item).not.toHaveTextContent('grátis');
   });
 
-  it("says the cost in the switch's description, before and after Space", async () => {
-    const cost = /Sem custo até 30\/06\/2027\. Depois, R\$\s99\/mês\./;
+  it("says the cost in the switch's description, and Space asks before changing it", async () => {
+    const cost =
+      /Cortesia: sem custo até 30\/06\/2027\. Depois, R\$\s99\/mês\./;
     open();
     const toggle = await theSwitch();
     expect(toggle).toHaveAccessibleDescription(cost);
@@ -1842,27 +1924,23 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     toggle.focus();
     await userEvent.keyboard(' ');
 
-    expect(toggle).toBeChecked();
-    expect(toggle).toHaveAccessibleDescription(cost);
+    expect(await theWindow()).toHaveTextContent(cost);
+    expect(toggle).not.toBeChecked();
   });
 
   it('names no day or price while open-ended', async () => {
     caller = OWNER;
     stored = { ...stored, free: { lastDay: null } };
-    courtesy = { until: null, endingNoticeSent: false };
     open();
 
     expect(await row()).toHaveTextContent('Sem custo durante a cortesia.');
-    expect(
-      await screen.findByTestId('modules-courtesy-chip'),
-    ).toHaveTextContent(/^Cortesia$/);
   });
 
   it('keeps the row quiet while an overdue Bill blocks turning on', async () => {
     turnOnBlocked = true;
     open();
 
-    expect(await row()).not.toHaveTextContent('Sem custo');
+    expect(await row()).not.toHaveTextContent('Cortesia');
   });
 
   it('says it in English', async () => {
@@ -1871,11 +1949,15 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     open();
 
     expect(
-      await screen.findByText('No cost until 30/06/2027. Then R$99/month.'),
+      await screen.findByText(
+        'Courtesy: no cost until 30/06/2027. Then R$99/month.',
+      ),
     ).toBeVisible();
-    expect(
-      await screen.findByTestId('modules-courtesy-chip'),
-    ).toHaveTextContent('Courtesy until30/06/2027');
+    await userEvent.click(
+      screen.getByRole('switch', { name: 'Volunteer Scheduling' }),
+    );
+    await waitForDialogFocus();
+    expect(await theWindow()).toBeVisible();
     expect(
       await screen.findByText('No bill during the courtesy'),
     ).toBeVisible();
@@ -1883,13 +1965,15 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
 
   it.each([
     { isOn: true, text: 'Continua funcionando até 31/12' },
-    { isOn: false, text: 'Sem custo até 31/12/2026. Depois, R$ 99/mês.' },
-  ])('speaks of no money to the end of a month the ended Courtesy freed, with no chip (on: $isOn)', async ({
+    {
+      isOn: false,
+      text: 'Cortesia: sem custo até 31/12/2026. Depois, R$ 99/mês.',
+    },
+  ])('speaks of no money to the end of a month the ended Courtesy freed (on: $isOn)', async ({
     isOn,
     text,
   }) => {
     caller = OWNER;
-    courtesy = null;
     stored = {
       ...stored,
       isOn,
@@ -1898,13 +1982,9 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
       free: { lastDay: '2026-12-31' },
     };
     open();
-    await flip();
-
-    const item = await row();
+    const item = await ask();
     expect(item).toHaveTextContent(text);
     expect(item).not.toHaveTextContent(/pago|reembolso|proporcional/);
-    await waitFor(() => expect(billingReads).toBe(1));
-    expect(chip()).toBeNull();
   });
 
   it('shows nothing new to a Church with none', async () => {
@@ -1919,11 +1999,10 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     );
     open();
 
-    await screen.findByText('Total');
-    expect(chip()).toBeNull();
-    expect(await row()).not.toHaveTextContent('Sem custo');
-    expect(screen.queryByText('Sem fatura durante a cortesia')).toBeNull();
-    expect(billingReads).toBe(0);
+    expect(await row()).not.toHaveTextContent('Cortesia');
+    const asked = await ask();
+    await within(asked).findByText(/Sem essa mudança/);
+    expect(asked).not.toHaveTextContent(/cortesia/i);
   });
 });
 
@@ -1987,8 +2066,12 @@ describe.each([
     };
   };
   const row = () => screen.findByRole('listitem', { name: text.name });
-  const flipIt = async () =>
-    userEvent.click(await screen.findByRole('switch', { name: text.name }));
+  const askIt = async () => {
+    await userEvent.click(
+      await screen.findByRole('switch', { name: text.name }),
+    );
+    return theWindow();
+  };
   const at = (day: string) =>
     setTestClock({ instant: parseInstant({ value: `${day}T15:00:00.000Z` }) });
 
@@ -2007,10 +2090,10 @@ describe.each([
   ])('the turn-off confirm names the %i months of the setting', async (periodMonths) => {
     stored.dataRetention = retention({ periodMonths });
     open();
-    await flipIt();
+    const asked = await askIt();
 
-    expect(await row()).toHaveTextContent(text.turnOff(periodMonths));
-    expect(await row()).not.toHaveTextContent(text.promise);
+    expect(asked).toHaveTextContent(text.turnOff(periodMonths));
+    expect(asked).not.toHaveTextContent(text.promise);
   });
 
   // The day is the Church's: a browser in another zone reads the same one.
@@ -2057,27 +2140,24 @@ describe.each([
     at('2028-03-01');
     off({ toldDeletionOn: TOLD });
     open();
-    await flipIt();
 
-    expect(await row()).toHaveTextContent(text.comesBack);
+    expect(await askIt()).toHaveTextContent(text.comesBack);
   });
 
-  it('an open page checks a told day every minute: the unsaved turn-on then says it starts empty', async () => {
+  it('an open page checks a told day every minute: the open turn-on window then says it starts empty', async () => {
     vi.useFakeTimers({ shouldAdvanceTime: true });
     at('2028-03-01');
     off({ toldDeletionOn: TOLD });
     open();
-    await flipIt();
-    expect(await row()).toHaveTextContent(text.comesBack);
+    const asked = await askIt();
+    expect(asked).toHaveTextContent(text.comesBack);
 
-    // Deleted on its day while the page stays open, the change still unsaved.
+    // Deleted on its day while the page stays open, the change still unconfirmed.
     off({ deletedOn: TOLD });
     await act(() => vi.advanceTimersByTimeAsync(MINUTE_MS + 1000));
 
-    await waitFor(async () =>
-      expect(await row()).toHaveTextContent(text.startsEmpty),
-    );
-    expect(await row()).not.toHaveTextContent(text.comesBack);
+    await waitFor(() => expect(asked).toHaveTextContent(text.startsEmpty));
+    expect(asked).not.toHaveTextContent(text.comesBack);
   });
 
   it('says the data is gone after the deletion, and nothing about keeping it', async () => {
@@ -2095,9 +2175,8 @@ describe.each([
     at('2028-04-10');
     off({ deletedOn: TOLD });
     open();
-    await flipIt();
+    const item = await askIt();
 
-    const item = await row();
     expect(item).toHaveTextContent(text.startsEmpty);
     expect(item).not.toHaveTextContent(text.comesBack);
     expect(item).not.toHaveTextContent(/30 dias grátis|30 days free/);
@@ -2132,17 +2211,16 @@ describe.each([
     open();
 
     expect(await row()).not.toHaveTextContent(text.retention);
-    await flipIt();
-    expect(await row()).toHaveTextContent(text.first);
-    expect(await row()).not.toHaveTextContent(text.comesBack);
+    const asked = await askIt();
+    expect(asked).toHaveTextContent(text.first);
+    expect(asked).not.toHaveTextContent(text.comesBack);
   });
 
   it('adds no retention sentence to the turn-off confirm with none', async () => {
     stored.dataRetention = null;
     open();
-    await flipIt();
+    const item = await askIt();
 
-    const item = await row();
     expect(item).not.toHaveTextContent(text.retention);
     expect(item).not.toHaveTextContent(text.promise);
   });

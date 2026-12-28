@@ -7,15 +7,16 @@ import {
   parseCalendarDay,
 } from '@lunalabs/time';
 import { useId } from 'react';
-import { Badge } from '@/components/ui/badge';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useNextBill } from '@/features/billing/billing-queries';
 import type {
   LineDetailInput,
   NextBillPanelProps,
+  TrialEndInput,
 } from '@/features/billing/components/next-bill-panel.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
+import { formatListPrice } from '@/shared/billing/format-list-price';
 import { formatCount, rangeText } from '@/shared/billing/member-range-text';
 import { RetryAlert } from '@/shared/components/retry-alert';
 
@@ -43,44 +44,41 @@ function lineDetail({ line, issuedOn }: LineDetailInput): string {
       });
 }
 
+/** A Trial that ends before the 1st has lines and no note: said once, on its first line. */
+function trialEnd({ bill, index }: TrialEndInput): string | null {
+  const { module, unitPriceReais } = bill.lines[index];
+  const trial = bill.runningTrials.find((running) => running.module === module);
+  const first = bill.lines.findIndex((line) => line.module === module);
+  if (!trial || first !== index) return null;
+  return m.church_modules_trial_running({
+    date: dayAndMonth(trial.lastDay),
+    price: m.church_modules_price_per_month({
+      price: formatListPrice({ priceReais: unitPriceReais }),
+    }),
+  });
+}
+
 const totalText = (centavos: number) =>
   centavos === 0 ? m.next_bill_nothing() : formatCentavos({ centavos });
 
-/**
- * The Bill issued on the 1st, beside the list, for who may see the Church's
- * bills: it follows the unsaved switches, with the total as it stands struck
- * through when they change it.
- */
-export function NextBillPanel({
-  changes,
-  nameOf,
-  rangeIsAbove = false,
-}: NextBillPanelProps) {
+/** The Bill issued on the 1st, as the Modules stand, for who may see the Church's bills. */
+export function NextBillPanel({ nameOf }: NextBillPanelProps) {
   const titleId = useId();
-  const current = useNextBill({ changes: [], enabled: true });
-  const drafted = useNextBill({ changes, enabled: changes.length > 0 });
-  const query = changes.length > 0 ? drafted : current;
+  const query = useNextBill({ changes: [], enabled: true });
   const bill = query.data;
   // A Courtesy month gets no Bill: no dates, lines, notes or total to show.
   const isCourtesy = bill?.noBillReason === 'courtesy';
-  const before = changes.length > 0 ? current.data?.totalCentavos : undefined;
-  const isChanged = before !== undefined && before !== bill?.totalCentavos;
 
   return (
     <section
       aria-labelledby={titleId}
       aria-busy={query.isFetching}
-      className="surface-panel space-y-4 p-4"
+      className="surface-panel workspace-panel-lg space-y-4"
     >
       <div className="space-y-1">
-        <div className="flex flex-wrap items-center gap-2">
-          <h2 id={titleId} className="font-semibold text-lg">
-            {m.next_bill_title()}
-          </h2>
-          {changes.length > 0 ? (
-            <Badge variant="secondary">{m.next_bill_with_changes()}</Badge>
-          ) : null}
-        </div>
+        <h2 id={titleId} className="workspace-section-title">
+          {m.next_bill_title()}
+        </h2>
         {bill && !isCourtesy ? (
           <p className="text-muted-foreground text-sm">
             {m.next_bill_dates({
@@ -98,7 +96,7 @@ export function NextBillPanel({
         <>
           {bill.lines.length > 0 ? (
             <ul className="divide-y divide-border">
-              {bill.lines.map((line) => (
+              {bill.lines.map((line, index) => (
                 <li
                   key={`${line.module}-${line.kind}`}
                   className="flex items-baseline justify-between gap-3 py-2 first:pt-0"
@@ -107,6 +105,9 @@ export function NextBillPanel({
                     <p className="font-medium text-sm">{nameOf(line.module)}</p>
                     <p className="text-muted-foreground text-sm">
                       {lineDetail({ line, issuedOn: bill.issuedOn })}
+                    </p>
+                    <p className="text-pretty text-muted-foreground text-sm empty:hidden">
+                      {trialEnd({ bill, index })}
                     </p>
                   </div>
                   <span className="shrink-0 font-medium text-sm tabular-nums">
@@ -139,25 +140,15 @@ export function NextBillPanel({
             <span className="font-semibold text-base">
               {m.next_bill_total()}
             </span>
-            <span aria-live="polite" className="text-end tabular-nums">
-              {isChanged ? (
-                <s className="me-2 text-muted-foreground text-sm">
-                  <span className="sr-only">{m.next_bill_before()} </span>
-                  {totalText(before)}
-                </s>
-              ) : null}
-              <span className="font-semibold text-lg">
-                {totalText(bill.totalCentavos)}
-              </span>
+            <span className="text-end font-semibold text-lg tabular-nums">
+              {totalText(bill.totalCentavos)}
             </span>
           </div>
           <p className="text-pretty text-muted-foreground text-sm">
-            {rangeIsAbove
-              ? m.next_bill_range_may_change()
-              : m.next_bill_range({
-                  range: rangeText(bill.memberRange),
-                  count: formatCount(bill.memberCount),
-                })}
+            {m.next_bill_range({
+              range: rangeText(bill.memberRange),
+              count: formatCount(bill.memberCount),
+            })}
           </p>
         </>
       ) : query.isError ? (

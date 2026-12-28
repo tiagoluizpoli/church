@@ -123,6 +123,7 @@ describe('BILLING_PROVIDER=off', () => {
         },
       ],
       notes: [],
+      runningTrials: [],
       totalCentavos: 9900,
     });
   });

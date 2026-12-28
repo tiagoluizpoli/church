@@ -32,12 +32,12 @@ export function CurrentBillPanel({
   return (
     <section
       aria-labelledby={titleId}
-      className="surface-panel space-y-4 p-4"
+      className="surface-panel workspace-panel-lg space-y-4"
       data-testid="current-bill"
     >
       <div className="space-y-1">
         <div className="flex flex-wrap items-center gap-2">
-          <h2 id={titleId} className="font-semibold text-lg">
+          <h2 id={titleId} className="workspace-section-title">
             {m.billing_current_title()}
           </h2>
           {bill ? <BillStandingBadge bill={bill} /> : null}

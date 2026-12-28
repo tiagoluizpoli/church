@@ -8,14 +8,17 @@ import {
 } from '@lunalabs/time';
 import type {
   AlertsOfInput,
+  BillCounts,
   BillingOverview,
   BillingReaderDependencies,
   BillsPage,
   ChurchBillViews,
   ChurchToday,
+  CountUnpaidInput,
   FindBillStatusInput,
   IBillingReader,
   IsLateInput,
+  LateAmongInput,
   ListBillsInput,
   ModuleRangePrices,
   PixAutomaticOfInput,
@@ -25,7 +28,10 @@ import type {
   TodayOfInput,
   ViewsOfInput,
 } from '../domain/contracts/application/billing-reader';
-import type { BillRepository } from '../domain/contracts/infrastructure/bill.repository';
+import type {
+  BillRepository,
+  ChurchBillSummary,
+} from '../domain/contracts/infrastructure/bill.repository';
 import type { CourtesyRepository } from '../domain/contracts/infrastructure/courtesy.repository';
 import type { MemberCountRepository } from '../domain/contracts/infrastructure/member-count.repository';
 import type { PaymentProviderName } from '../domain/contracts/infrastructure/payment-provider';
@@ -71,7 +77,10 @@ export class BillingReader implements IBillingReader {
   private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly billRepository: Pick<
     BillRepository,
-    'findChurchBillOfMonth' | 'findChurchBillStatus' | 'listChurchBills'
+    | 'findChurchBillOfMonth'
+    | 'findChurchBillStatus'
+    | 'listChurchBills'
+    | 'listUnpaidChurchBills'
   >;
   private readonly memberCountRepository: Pick<
     MemberCountRepository,
@@ -135,6 +144,11 @@ export class BillingReader implements IBillingReader {
       timeZone,
     });
     const [currentBill = null] = bills;
+    const billCounts = await this.countUnpaid({
+      churchId,
+      today: day,
+      timeZone,
+    });
     const pixAutomatic = await this.pixAutomaticOf({ churchId });
     const at = now();
     const courtesy = courtesyInForceAt({ periods, at, timeZone });
@@ -143,6 +157,7 @@ export class BillingReader implements IBillingReader {
     return {
       isBillingOff: this.provider === null,
       currentBill,
+      billCounts,
       paymentMethod:
         pixAutomatic === 'active' ? 'pix-automatic' : 'pix-or-boleto-monthly',
       pixAutomatic,
@@ -206,19 +221,7 @@ export class BillingReader implements IBillingReader {
     timeZone,
   }: ViewsOfInput): Promise<ChurchBillViews> {
     const isOff = this.provider === null;
-    const facts = { today: day, timeZone };
-    const late = isOff
-      ? []
-      : summaries.filter((summary) =>
-          isLate({ ...facts, summary, backOnAt: null }),
-        );
-    // Read only with a Bill it can change: coming back on moves a start later.
-    const { backOnAt } = parseBillingSwitch({
-      stored:
-        late.length > 0
-          ? await this.platformSettingsRepository.findBillingSwitch({})
-          : undefined,
-    });
+    const late = await this.lateAmong({ summaries, today: day, timeZone });
     const { showsServiceInvoices, byBillId } =
       await this.billInvoiceReader.read({
         churchId,
@@ -228,8 +231,6 @@ export class BillingReader implements IBillingReader {
       const { id, month, issuedAt, dueOn, totalCentavos } = summary;
       const { forgivenReason, lines } = summary;
       const { status, paidOn, hasPayer, hasPayableCharge } = summary;
-      const overdue =
-        late.includes(summary) && isLate({ ...facts, summary, backOnAt });
       return {
         id,
         month,
@@ -240,13 +241,53 @@ export class BillingReader implements IBillingReader {
         paidOn: status === 'paid' ? paidOn : null,
         forgivenReason,
         lines,
-        standing: billStandingOf({ status, hasPayer, isOverdue: overdue }),
+        standing: billStandingOf({
+          status,
+          hasPayer,
+          isOverdue: late.includes(summary),
+        }),
         canPay:
           !isOff && canPayBill({ status, totalCentavos, hasPayableCharge }),
         serviceInvoice: byBillId.get(id) ?? null,
       };
     });
     return { bills, showsServiceInvoices };
+  }
+
+  /** The overdue Bills among these; none with billing off (#1912). */
+  private async lateAmong({
+    summaries,
+    today: day,
+    timeZone,
+  }: LateAmongInput): Promise<ChurchBillSummary[]> {
+    if (this.provider === null) return [];
+    const facts = { today: day, timeZone };
+    const late = summaries.filter((summary) =>
+      isLate({ ...facts, summary, backOnAt: null }),
+    );
+    // Read only with a Bill it can change: coming back on moves a start later.
+    if (late.length === 0) return [];
+    const { backOnAt } = parseBillingSwitch({
+      stored: await this.platformSettingsRepository.findBillingSwitch({}),
+    });
+    return late.filter((summary) => isLate({ ...facts, summary, backOnAt }));
+  }
+
+  /** Every unpaid Bill, open or overdue, never both: the badge's own rule. */
+  private async countUnpaid({
+    churchId,
+    today: day,
+    timeZone,
+  }: CountUnpaidInput): Promise<BillCounts> {
+    const unpaid = await this.billRepository.listUnpaidChurchBills({
+      churchId,
+    });
+    const late = await this.lateAmong({
+      summaries: unpaid,
+      today: day,
+      timeZone,
+    });
+    return { open: unpaid.length - late.length, overdue: late.length };
   }
 
   /** Null while the setting is off or the deployment has no payment provider. */

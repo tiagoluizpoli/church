@@ -31,8 +31,8 @@ const PAYING = parseInstant({ value: '2026-12-10T15:00:00.000Z' });
  */
 const BASE_STATEMENTS = {
   // 6 then; spec #1553 (#1957) added two: whether Service Invoices are on, and
-  // whether the Church has one.
-  getBilling: 8,
+  // whether the Church has one; #2068 one: the unpaid Bills it counts.
+  getBilling: 9,
   previewNextBill: 10,
   // 17 then; spec #1555 (#1818) added one: the retention period's read.
   getChurchModules: 18,

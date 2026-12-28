@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   type QueryClient,
   useInfiniteQuery,
   useMutation,
@@ -7,11 +6,12 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type {
+  ChangedBill,
   NextBillQueryInput,
-  ProRatedAmounts,
   UseBillingInput,
   UseBillPaymentInput,
   UseBillStatusInput,
+  UseChangedBillInput,
   UseNextBillInput,
 } from '@/features/billing/billing-queries.types';
 import type {
@@ -69,38 +69,43 @@ export function useMemberRange() {
   });
 }
 
-/**
- * The next Bill as the Modules stand or as `changes` would leave them; the
- * previous answer stays on screen while the next one is asked.
- */
+/** The next Bill as the Modules stand, or as `changes` would leave them. */
 export function useNextBill({ changes, enabled }: UseNextBillInput) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
-  return useQuery({
-    ...nextBillQuery({ churchId, changes }),
-    enabled,
-    placeholderData: keepPreviousData,
-  });
+  return useQuery({ ...nextBillQuery({ churchId, changes }), enabled });
 }
 
-/** This month's pro-rated amount of each Module that `changes` turn on. */
-export function useProRatedAmounts({
-  changes,
+/** What one Module switch does to the next Bill, read again each time it is asked. */
+export function useChangedBill({
+  change,
   enabled,
-}: UseNextBillInput): ProRatedAmounts {
-  const drafted = useNextBill({
-    changes,
-    enabled: enabled && changes.length > 0,
-  });
-  // Only an answer for these very changes: never the one left from before.
-  const proRated: ProRatedAmounts = {};
-  if (enabled && drafted.data && !drafted.isPlaceholderData) {
-    for (const line of drafted.data.lines) {
-      if (line.kind === 'pro-rated') {
-        proRated[line.module] = line.amountCentavos;
-      }
-    }
-  }
-  return proRated;
+}: UseChangedBillInput): ChangedBill {
+  const before = useNextBill({ changes: [], enabled });
+  const after = useNextBill({ changes: change ? [change] : [], enabled });
+  const queries = [before, after];
+  const status = queries.some(({ isFetching }) => isFetching)
+    ? 'loading'
+    : queries.some(({ isError }) => isError)
+      ? 'failed'
+      : before.data && after.data
+        ? 'ready'
+        : 'loading';
+  const proRated =
+    status === 'ready'
+      ? after.data?.lines.find(
+          ({ module, kind }) =>
+            module === change?.module && kind === 'pro-rated',
+        )
+      : undefined;
+  return {
+    status,
+    before: before.data,
+    after: after.data,
+    proRatedCentavos: proRated?.amountCentavos,
+    retry: () => {
+      for (const query of queries) void query.refetch();
+    },
+  };
 }
 
 /** This month's Bill, the payment method and the Member Range alerts. */

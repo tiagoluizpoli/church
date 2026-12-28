@@ -1,4 +1,3 @@
-import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { useState } from 'react';
@@ -7,17 +6,14 @@ import {
   BILLING_PROFILE_KEY,
   BILLS_KEY,
   NEXT_BILL_KEY,
-  useBilling,
-  useProRatedAmounts,
+  useChangedBill,
 } from '@/features/billing/billing-queries';
+import { ChangedBillFacts } from '@/features/billing/components/changed-bill-facts';
 import { MissingProfileAlert } from '@/features/billing/components/missing-profile-alert';
 import { ModulesOverdueAlert } from '@/features/billing/components/modules-overdue-alert';
-import { NextBillPanel } from '@/features/billing/components/next-bill-panel';
-import { RangeChips } from '@/features/billing/components/range-chips';
 import { useChurchModules } from '@/features/core/church-settings/church-modules-queries';
-import type { ModuleChange } from '@/features/core/church-settings/components/church-modules-list.types';
 import { ChurchModulesPage } from '@/features/core/church-settings/components/church-modules-page';
-import { moduleName } from '@/features/core/church-settings/components/module-texts';
+import type { AskedChange } from '@/features/core/church-settings/components/module-change-window.types';
 import { useSetupProgress } from '@/features/core/home/components/church-section';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CapabilityGate } from '@/shared/components/capability-gate';
@@ -36,14 +32,14 @@ function ChurchModulesRoute() {
       }
       refusal="no-access"
     >
-      {/* Keyed by Church: another Church's Modules start with no draft. */}
-      <ModulesWithNextBill key={churchId} />
+      {/* Keyed by Church: another Church's Modules open with no window. */}
+      <ModulesWithBilling key={churchId} />
     </CapabilityGate>
   );
 }
 
-/** Módulos with Billing's parts: the next Bill and the pro-rated amounts follow the draft. */
-function ModulesWithNextBill() {
+/** Módulos with Billing's parts: its alerts, and the asked change's amounts in the confirm window. */
+function ModulesWithBilling() {
   const queryClient = useQueryClient();
   const { access } = useCallerCapabilities();
   const scope = useCallerCapabilitiesScope();
@@ -53,9 +49,17 @@ function ModulesWithNextBill() {
     permission: 'billing:bills.view',
     record: { churchId },
   });
-  const [changes, setChanges] = useState<ModuleChange[]>([]);
-  const proRated = useProRatedAmounts({ changes, enabled: seesBills });
+  const [asked, setAsked] = useState<AskedChange | null>(null);
   const modules = useChurchModules();
+  // A Module with no price has no amount to show, and can still be turned off.
+  const isPriced = modules.data?.modules.some(
+    ({ module, listPriceReais }) =>
+      module === asked?.change.module && listPriceReais !== null,
+  );
+  const changedBill = useChangedBill({
+    change: asked?.change,
+    enabled: seesBills && isPriced === true && asked?.isOpen === true,
+  });
   // Início's own read: which steps are left is decided there, for who sees them there.
   const setup = useSetupProgress({
     churchId,
@@ -66,42 +70,28 @@ function ModulesWithNextBill() {
         null &&
       (modules.data?.modules.some(({ isOn }) => isOn) ?? false),
   });
-  // `free` outlives a Courtesy that ended mid-month: only Billing says one is
-  // in force. A Church with nothing free makes no extra read.
-  const isFree = modules.data?.modules.some(({ free }) => free) ?? false;
-  const billing = useBilling({ enabled: seesBills && isFree });
 
   return (
     <ChurchModulesPage
-      onChanges={setChanges}
-      proRated={proRated}
-      setupProgress={setup.data}
-      billPanel={
-        seesBills ? (
-          <NextBillPanel changes={changes} nameOf={moduleName} rangeIsAbove />
-        ) : null
+      seesBills={seesBills}
+      asked={asked}
+      onAsked={setAsked}
+      payment={
+        seesBills && isPriced
+          ? {
+              facts: <ChangedBillFacts bill={changedBill} />,
+              isReady: changedBill.status === 'ready',
+              proRatedCentavos: changedBill.proRatedCentavos,
+            }
+          : null
       }
+      setupProgress={setup.data}
       billingAlert={
         <>
           <ModulesOverdueAlert turnOnBlocked={modules.data?.turnOnBlocked} />
           {seesBills ? <MissingProfileAlert linksToBilling /> : null}
         </>
       }
-      renderRange={(range) => (
-        <div className="space-y-2">
-          <RangeChips
-            {...range}
-            testIdPrefix="modules"
-            courtesy={isFree ? billing.data?.courtesy : null}
-          />
-          <p
-            className="text-pretty text-muted-foreground text-sm xl:ml-auto xl:max-w-sm xl:text-right"
-            data-testid="modules-count-note"
-          >
-            {m.church_modules_highest_note()}
-          </p>
-        </div>
-      )}
       onModulesChanged={() => {
         // The alert, Fatura atual and past Bills follow the Modules too.
         for (const queryKey of [

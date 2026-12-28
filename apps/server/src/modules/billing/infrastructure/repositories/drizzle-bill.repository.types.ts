@@ -30,6 +30,7 @@ export type BillPayerColumns = Pick<
 
 export interface ReadChurchBillsInput {
   where: SQL | undefined;
-  limit: number;
+  /** Omitted: every one. */
+  limit?: number;
   tx?: TransactionContext;
 }

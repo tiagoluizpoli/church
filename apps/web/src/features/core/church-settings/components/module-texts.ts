@@ -6,6 +6,8 @@ export const MODULE_TEXTS = {
   scheduling: {
     name: m.church_modules_scheduling_name,
     description: m.church_modules_scheduling_description,
+    turnOnTitle: m.church_modules_scheduling_turn_on_title,
+    turnOffTitle: m.church_modules_scheduling_turn_off_title,
     turnOffRetention: m.church_modules_scheduling_turn_off_retention,
     turnOnEveryone: m.church_modules_scheduling_turn_on_everyone,
     turnOnFirst: m.church_modules_scheduling_turn_on_first,

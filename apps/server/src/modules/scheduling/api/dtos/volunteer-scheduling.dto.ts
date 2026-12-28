@@ -30,6 +30,8 @@ export const availabilityCheckSummarySchema = z.object({
   answerBy: calendarDaySchema.nullable(),
   totalShiftCount: z.number(),
   unavailableShiftCount: z.number(),
+  /** Shifts that still take an answer; 0 once nothing can be changed. */
+  openShiftCount: z.number(),
 });
 
 export type AvailabilityCheckSummaryResponse = z.infer<
@@ -285,6 +287,7 @@ function availabilityCheckSummaryToResponse(
     answerBy: summary.answerBy,
     totalShiftCount: summary.totalShiftCount,
     unavailableShiftCount: summary.unavailableShiftCount,
+    openShiftCount: summary.openShiftCount,
   };
 }
 

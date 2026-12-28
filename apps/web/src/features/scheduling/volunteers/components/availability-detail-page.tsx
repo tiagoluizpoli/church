@@ -24,6 +24,7 @@ import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { CapabilityGate } from '@/shared/components/capability-gate';
+import { FallbackPanel } from '@/shared/components/full-screen-fallback';
 import { volunteerApi } from '@/utils/api-instances';
 
 // Importers keep their path; the types live beside this file.
@@ -112,7 +113,7 @@ function AvailabilityDetailContent({
       return (
         <div className="space-y-2">
           {status === 404 ? (
-            <p role="alert">{m.error_not_found()}</p>
+            <FallbackPanel role="alert" title={m.error_not_found()} />
           ) : (
             <p role="status">{m.shell_not_serving()}</p>
           )}

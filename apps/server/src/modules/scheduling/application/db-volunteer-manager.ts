@@ -1094,6 +1094,7 @@ export class DbVolunteerManager implements IVolunteerManager {
         unavailableShiftCount: countedShifts.filter((shift) =>
           markedShiftIds.has(shift.shiftId),
         ).length,
+        openShiftCount: openShifts.length,
       };
     });
   }

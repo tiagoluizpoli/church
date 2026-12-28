@@ -446,6 +446,15 @@ describe('MyMinistrySchedulePage month view', () => {
     expect(onFiltersChange).toHaveBeenLastCalledWith({ mine: undefined });
   });
 
+  it('keeps "Only my dates" outside the filters a phone folds', async () => {
+    api.getMinistrySchedule.mockResolvedValue(SCHEDULE);
+    renderPage();
+    const mine = await screen.findByRole('button', {
+      name: m.my_schedule_ministry_filter_mine(),
+    });
+    expect(mine.closest('#ministry-schedule-more-filters')).toBeNull();
+  });
+
   it('says when the filters match nothing, and clears them', async () => {
     const onFiltersChange = vi.fn();
     api.getMinistrySchedule.mockResolvedValue({ ...SCHEDULE, events: [] });

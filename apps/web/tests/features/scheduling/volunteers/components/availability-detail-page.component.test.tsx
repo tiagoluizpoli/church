@@ -1253,6 +1253,32 @@ describe('Availability check page', () => {
     );
   });
 
+  it('shows the sent answer beside each published Shift', async () => {
+    api.getAvailabilityCheck.mockResolvedValue({
+      ...CHECK,
+      state: 'confirmed',
+      shifts: CHECK.shifts.map((shift) => ({
+        ...shift,
+        published: true,
+        assigned: false,
+        available: shift.shiftId !== 'morning',
+      })),
+    });
+    renderPage();
+    expect(
+      await screen.findByText(m.availability_detail_help_published()),
+    ).toBeVisible();
+    expect(
+      screen.getAllByText(m.availability_detail_locked_unassigned()),
+    ).toHaveLength(3);
+    expect(screen.getAllByText(m.availability_detail_available())).toHaveLength(
+      2,
+    );
+    expect(
+      screen.getAllByText(m.availability_detail_unavailable()),
+    ).toHaveLength(1);
+  });
+
   it('locks published rows while whole-day marking changes only unpublished Shifts', async () => {
     const late = {
       ...CHECK.shifts[1],
@@ -1737,7 +1763,9 @@ describe('decision-first layout', () => {
     });
     renderPage();
     await screen.findByText('Kids · Outubro 2026');
-    expect(screen.getByText(m.availability_detail_help_locked())).toBeVisible();
+    expect(
+      screen.getByText(m.availability_detail_help_published()),
+    ).toBeVisible();
     expect(
       screen.queryByText(m.availability_detail_help_covers()),
     ).not.toBeInTheDocument();

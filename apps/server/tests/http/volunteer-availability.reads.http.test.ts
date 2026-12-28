@@ -292,6 +292,7 @@ describe('Volunteer availability reads through PostgreSQL', () => {
           state: 'pending',
           totalShiftCount: 0,
           unavailableShiftCount: 0,
+          openShiftCount: 0,
           answerBy: null,
         },
         {
@@ -304,6 +305,7 @@ describe('Volunteer availability reads through PostgreSQL', () => {
           confirmedAt: '2026-08-02T12:00:00.000Z',
           totalShiftCount: 0,
           unavailableShiftCount: 0,
+          openShiftCount: 0,
           answerBy: '2026-09-05',
         },
       ],

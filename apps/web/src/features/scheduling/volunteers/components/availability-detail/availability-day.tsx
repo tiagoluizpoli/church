@@ -113,6 +113,7 @@ export function AvailabilityDay({
             available={answer.isAvailable(shift)}
             id={`${idPrefix}-shift-${shift.shiftId}`}
             disabled={answer.pending}
+            answered={answer.confirmed}
             onToggle={() => answer.toggleShift(shift.shiftId)}
           />
         ))}

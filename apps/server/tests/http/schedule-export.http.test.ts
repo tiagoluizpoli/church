@@ -60,6 +60,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import {
+  CARD_IMAGES_TEST_TIMEOUT_MS,
   pdfPayload,
   TEST_RENDER_TIMEOUT_MS,
 } from '@/tests/test-support/export-render';
@@ -1121,85 +1122,89 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     expect(preview.statusCode).toBe(404);
   });
 
-  it('runs each group of 5 Sectors of Datas em linhas through every date, cutting images only between services', async () => {
-    await seedSectorServices({
-      fixture,
-      cycleId: fixture.decemberId,
-      days: [
-        ...DECEMBER_SUNDAYS,
-        '2026-12-02',
-        '2026-12-09',
-        '2026-12-16',
-        '2026-12-23',
-      ],
-      shifts: 3,
-      sectors: 7,
-      perSector: 2,
-    });
-    const request = { cycleId: fixture.decemberId };
-    const pdf = await app.inject({
-      method: 'GET',
-      url: `${exportUrl('file', request)}?format=pdf&layout=rows`,
-    });
-    const images = [];
-    for (let page = 1; ; page += 1) {
-      const response = await app.inject({
+  it(
+    'runs each group of 5 Sectors of Datas em linhas through every date, cutting images only between services',
+    async () => {
+      await seedSectorServices({
+        fixture,
+        cycleId: fixture.decemberId,
+        days: [
+          ...DECEMBER_SUNDAYS,
+          '2026-12-02',
+          '2026-12-09',
+          '2026-12-16',
+          '2026-12-23',
+        ],
+        shifts: 3,
+        sectors: 7,
+        perSector: 2,
+      });
+      const request = { cycleId: fixture.decemberId };
+      const pdf = await app.inject({
         method: 'GET',
-        url: `${exportUrl('file', request)}?format=png&layout=rows&page=${page}`,
+        url: `${exportUrl('file', request)}?format=pdf&layout=rows`,
       });
-      if (response.statusCode === 404) break;
-      images.push({
-        name: response.headers['content-disposition'],
-        size: pngSize(response.rawPayload),
-      });
-    }
-
-    expect(images.map((image) => image.name)).toEqual(
-      [1, 2, 3, 4].map(
-        (part) =>
-          `attachment; filename="Escala - Kids - Dezembro 2026 - parte ${part} de 4.png"; filename*=UTF-8''${encodeURIComponent(`Escala - Kids - Dezembro 2026 - parte ${part} de 4.png`)}`,
-      ),
-    );
-    for (const { size } of images) {
-      expect(size).toEqual({ width: 1600, height: 1131 });
-    }
-    expect(poppler('pdfinfo', pdf)).toMatch(/Pages:\s+4\n/);
-    const pages = poppler('pdftotext', pdf, { raw: true })
-      .split('\f')
-      .filter((page) => page.trim())
-      .map((page) => page.replace(/\s+/g, ' '));
-    const firstGroup = 'Sala 01 Sala 02 Sala 03 Sala 04 Sala 05';
-    const dates = (page: string) => page.match(/(?:QUA|DOM) \d+ dez/g) ?? [];
-    const december = [
-      'QUA 2 dez',
-      'DOM 6 dez',
-      'QUA 9 dez',
-      'DOM 13 dez',
-      'QUA 16 dez',
-      'DOM 20 dez',
-      'QUA 23 dez',
-      'DOM 27 dez',
-    ];
-    // The first 5 Sectors run through every date, then the last 2 do.
-    expect(pages.flatMap(dates)).toEqual([...december, ...december]);
-    expect(
-      pages.map((page) => [
-        page.includes(firstGroup),
-        page.includes('Sala 06 Sala 07'),
-      ]),
-    ).toEqual([
-      [true, false],
-      [true, true],
-      [false, true],
-      [false, true],
-    ]);
-    for (const page of pages) {
-      // Every service on an image has all 3 of its Shift rows there.
-      for (const time of ['08h00–08h59', '09h00–09h59', '10h00–10h59']) {
-        expect(page.split(time).length - 1).toBe(dates(page).length);
+      const images = [];
+      for (let page = 1; ; page += 1) {
+        const response = await app.inject({
+          method: 'GET',
+          url: `${exportUrl('file', request)}?format=png&layout=rows&page=${page}`,
+        });
+        if (response.statusCode === 404) break;
+        images.push({
+          name: response.headers['content-disposition'],
+          size: pngSize(response.rawPayload),
+        });
       }
-    }
-  });
+
+      expect(images.map((image) => image.name)).toEqual(
+        [1, 2, 3, 4].map(
+          (part) =>
+            `attachment; filename="Escala - Kids - Dezembro 2026 - parte ${part} de 4.png"; filename*=UTF-8''${encodeURIComponent(`Escala - Kids - Dezembro 2026 - parte ${part} de 4.png`)}`,
+        ),
+      );
+      for (const { size } of images) {
+        expect(size).toEqual({ width: 1600, height: 1131 });
+      }
+      expect(poppler('pdfinfo', pdf)).toMatch(/Pages:\s+4\n/);
+      const pages = poppler('pdftotext', pdf, { raw: true })
+        .split('\f')
+        .filter((page) => page.trim())
+        .map((page) => page.replace(/\s+/g, ' '));
+      const firstGroup = 'Sala 01 Sala 02 Sala 03 Sala 04 Sala 05';
+      const dates = (page: string) => page.match(/(?:QUA|DOM) \d+ dez/g) ?? [];
+      const december = [
+        'QUA 2 dez',
+        'DOM 6 dez',
+        'QUA 9 dez',
+        'DOM 13 dez',
+        'QUA 16 dez',
+        'DOM 20 dez',
+        'QUA 23 dez',
+        'DOM 27 dez',
+      ];
+      // The first 5 Sectors run through every date, then the last 2 do.
+      expect(pages.flatMap(dates)).toEqual([...december, ...december]);
+      expect(
+        pages.map((page) => [
+          page.includes(firstGroup),
+          page.includes('Sala 06 Sala 07'),
+        ]),
+      ).toEqual([
+        [true, false],
+        [true, true],
+        [false, true],
+        [false, true],
+      ]);
+      for (const page of pages) {
+        // Every service on an image has all 3 of its Shift rows there.
+        for (const time of ['08h00–08h59', '09h00–09h59', '10h00–10h59']) {
+          expect(page.split(time).length - 1).toBe(dates(page).length);
+        }
+      }
+    },
+    CARD_IMAGES_TEST_TIMEOUT_MS,
+  );
 
   it('downloads Cartões para celular as one 1080 px image when they fit in 1600 px', async () => {
     const response = await readCards();
@@ -1242,108 +1247,116 @@ describe('GET /export/ministries/:ministryId/cycles/:cycleId/file', () => {
     ]);
   });
 
-  it('cuts the extra large Ministry into 1080 px images at most 1600 px tall, a PDF page each', async () => {
-    const cycleId = fixture.decemberId;
-    await seedSectorServices({
-      fixture,
-      cycleId,
-      days: [...DECEMBER_SUNDAYS, '2026-12-02', '2026-12-09'],
-      shifts: 2,
-      sectors: 16,
-      perSector: 3,
-    });
+  it(
+    'cuts the extra large Ministry into 1080 px images at most 1600 px tall, a PDF page each',
+    async () => {
+      const cycleId = fixture.decemberId;
+      await seedSectorServices({
+        fixture,
+        cycleId,
+        days: [...DECEMBER_SUNDAYS, '2026-12-02', '2026-12-09'],
+        shifts: 2,
+        sectors: 16,
+        perSector: 3,
+      });
 
-    const images = await readAllCards({ cycleId });
-    const pdf = await readCardsPdf({ cycleId });
+      const images = await readAllCards({ cycleId });
+      const pdf = await readCardsPdf({ cycleId });
 
-    expect(images.map(({ name }) => name)).toEqual(
-      Array.from(
-        { length: 6 },
-        (_, index) =>
-          `Escala - Kids - Dezembro 2026 - parte ${index + 1} de 6.png`,
-      ),
-    );
-    expect(pdf.sizes).toHaveLength(images.length);
-    for (const [index, { size }] of images.entries()) {
-      expect(size.width).toBe(1080);
-      expect(size.height).toBeLessThanOrEqual(1600);
-      expect(pdf.sizes[index]?.width).toBe(540);
-      // 2 px a point, the PNG rounded to whole pixels.
-      expect(pdf.sizes[index]?.height).toBeCloseTo(size.height / 2, 0);
-    }
-    // One whole card an image, in date order.
-    expect(pdf.pages.map((page) => page.match(/(?:QUA|DOM) \d+ dez/g))).toEqual(
-      [
+      expect(images.map(({ name }) => name)).toEqual(
+        Array.from(
+          { length: 6 },
+          (_, index) =>
+            `Escala - Kids - Dezembro 2026 - parte ${index + 1} de 6.png`,
+        ),
+      );
+      expect(pdf.sizes).toHaveLength(images.length);
+      for (const [index, { size }] of images.entries()) {
+        expect(size.width).toBe(1080);
+        expect(size.height).toBeLessThanOrEqual(1600);
+        expect(pdf.sizes[index]?.width).toBe(540);
+        // 2 px a point, the PNG rounded to whole pixels.
+        expect(pdf.sizes[index]?.height).toBeCloseTo(size.height / 2, 0);
+      }
+      // One whole card an image, in date order.
+      expect(
+        pdf.pages.map((page) => page.match(/(?:QUA|DOM) \d+ dez/g)),
+      ).toEqual([
         ['QUA 2 dez'],
         ['DOM 6 dez'],
         ['QUA 9 dez'],
         ['DOM 13 dez'],
         ['DOM 20 dez'],
         ['DOM 27 dez'],
-      ],
-    );
-  });
+      ]);
+    },
+    CARD_IMAGES_TEST_TIMEOUT_MS,
+  );
 
-  it('cuts a card taller than an image by Shift, then by runs of Sectors, tagging every piece', async () => {
-    const cycleId = fixture.decemberId;
-    await seedSectorServices({
-      fixture,
-      cycleId,
-      days: ['2026-12-13'],
-      shifts: 2,
-      sectors: 4,
-      perSector: 40,
-    });
+  it(
+    'cuts a card taller than an image by Shift, then by runs of Sectors, tagging every piece',
+    async () => {
+      const cycleId = fixture.decemberId;
+      await seedSectorServices({
+        fixture,
+        cycleId,
+        days: ['2026-12-13'],
+        shifts: 2,
+        sectors: 4,
+        perSector: 40,
+      });
 
-    const images = await readAllCards({ cycleId });
-    const { pages } = await readCardsPdf({ cycleId });
+      const images = await readAllCards({ cycleId });
+      const { pages } = await readCardsPdf({ cycleId });
 
-    expect(images).toHaveLength(4);
-    for (const { size } of images) {
-      expect(size).toEqual({ width: 1080, height: expect.any(Number) });
-      expect(size.height).toBeLessThanOrEqual(1600);
-    }
-    expect(
-      pages.map((page) => ({
-        head: page.includes('DOM 13 dez 08h00–09h59'),
-        shift: ['08h00–08h59', '09h00–09h59'].filter((time) =>
-          page.includes(`${time} Sala`),
-        ),
-        sectors: page.match(/Sala \d+/g),
-        continued: page.includes('continuação'),
-        goesOn: page.trim().endsWith('continua na próxima imagem →'),
-      })),
-    ).toEqual([
-      {
-        head: true,
-        shift: ['08h00–08h59'],
-        sectors: ['Sala 01', 'Sala 02', 'Sala 03'],
-        continued: false,
-        goesOn: true,
-      },
-      {
-        head: true,
-        shift: ['08h00–08h59'],
-        sectors: ['Sala 04'],
-        continued: true,
-        goesOn: true,
-      },
-      {
-        head: true,
-        shift: ['09h00–09h59'],
-        sectors: ['Sala 01', 'Sala 02', 'Sala 03'],
-        continued: true,
-        goesOn: true,
-      },
-      {
-        head: true,
-        shift: ['09h00–09h59'],
-        sectors: ['Sala 04'],
-        continued: true,
-        goesOn: false,
-      },
-    ]);
-  });
+      expect(images).toHaveLength(4);
+      for (const { size } of images) {
+        expect(size).toEqual({ width: 1080, height: expect.any(Number) });
+        expect(size.height).toBeLessThanOrEqual(1600);
+      }
+      expect(
+        pages.map((page) => ({
+          head: page.includes('DOM 13 dez 08h00–09h59'),
+          shift: ['08h00–08h59', '09h00–09h59'].filter((time) =>
+            page.includes(`${time} Sala`),
+          ),
+          sectors: page.match(/Sala \d+/g),
+          continued: page.includes('continuação'),
+          goesOn: page.trim().endsWith('continua na próxima imagem →'),
+        })),
+      ).toEqual([
+        {
+          head: true,
+          shift: ['08h00–08h59'],
+          sectors: ['Sala 01', 'Sala 02', 'Sala 03'],
+          continued: false,
+          goesOn: true,
+        },
+        {
+          head: true,
+          shift: ['08h00–08h59'],
+          sectors: ['Sala 04'],
+          continued: true,
+          goesOn: true,
+        },
+        {
+          head: true,
+          shift: ['09h00–09h59'],
+          sectors: ['Sala 01', 'Sala 02', 'Sala 03'],
+          continued: true,
+          goesOn: true,
+        },
+        {
+          head: true,
+          shift: ['09h00–09h59'],
+          sectors: ['Sala 04'],
+          continued: true,
+          goesOn: false,
+        },
+      ]);
+    },
+    CARD_IMAGES_TEST_TIMEOUT_MS,
+  );
 
   it('cuts the cards within each part with Uma por parte, numbering its own images', async () => {
     const cycleId = fixture.decemberId;

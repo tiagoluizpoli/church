@@ -35,7 +35,7 @@ describe('DatePickerField', () => {
     await user.click(screen.getByTestId('date-field'));
 
     expect(
-      screen.getByRole('combobox', { name: 'Choose the Year' }).children.length,
+      screen.getByRole('combobox', { name: 'Escolha o ano' }).children.length,
     ).toBeLessThanOrEqual(50);
   });
 
@@ -65,10 +65,30 @@ describe('DatePickerField', () => {
 
     await user.click(screen.getByTestId('date-field'));
 
-    const months = screen.getByRole('combobox', { name: 'Choose the Month' });
+    const months = screen.getByRole('combobox', { name: 'Escolha o mês' });
     expect(months).toHaveTextContent('Ago.');
     expect(months).not.toHaveTextContent('Aug');
     expect(screen.getByText('dom')).toBeInTheDocument();
+  });
+
+  it('speaks Portuguese to a screen reader', async () => {
+    const user = userEvent.setup();
+    renderWithProviders(
+      <DatePickerField
+        value="2026-08-15"
+        onChange={vi.fn()}
+        data-testid="date-field"
+      />,
+    );
+
+    await user.click(screen.getByTestId('date-field'));
+
+    expect(
+      screen.getByRole('button', { name: 'Ir para o mês anterior' }),
+    ).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: /15 de agosto.*selecionado/ }),
+    ).toBeInTheDocument();
   });
 
   describe('minDate/maxDate bounds', () => {
@@ -165,7 +185,7 @@ describe('DatePickerField', () => {
 
       expect(onClear).toHaveBeenCalledTimes(1);
       expect(
-        screen.queryByRole('combobox', { name: 'Choose the Month' }),
+        screen.queryByRole('combobox', { name: 'Escolha o mês' }),
       ).not.toBeInTheDocument();
     });
   });

@@ -1,5 +1,5 @@
 import type { ObjectStorage } from '@lunalabs/file-storage';
-import { compareInstants, fromDate, type Instant } from '@lunalabs/time';
+import { compareInstants, fromDate, type Instant, now } from '@lunalabs/time';
 import type { IParticipationReader } from '../domain/contracts/application/participation-reader';
 import type {
   BuildBuilderEventViewInput,
@@ -184,17 +184,19 @@ function buildEligibleForVolunteer({
         : isUnavailable
           ? 'unavailable'
           : 'available';
+  const asOf = now();
   const lastServedAt = fairnessAssignments
     .filter((assignment) => assignment.volunteerId === volunteer.id)
-    .map(
-      (assignment) =>
-        assignmentShiftsById.get(assignment.shiftId as string)?.startTime,
-    )
+    .map((assignment) => assignmentShiftsById.get(assignment.shiftId as string))
+    // Served means ended: a Shift still ahead or running counts for nothing.
     .filter(
-      (servedAt): servedAt is Instant =>
-        servedAt !== undefined &&
-        compareInstants({ left: servedAt, right: shift.startTime }) < 0,
+      (served): served is Shift =>
+        served !== undefined &&
+        compareInstants({ left: served.startTime, right: shift.startTime }) <
+          0 &&
+        compareInstants({ left: served.endTime, right: asOf }) <= 0,
     )
+    .map((served) => served.startTime)
     .reduce<Instant | undefined>(
       (latest, servedAt) =>
         latest === undefined ||

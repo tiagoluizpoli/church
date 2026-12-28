@@ -242,6 +242,8 @@ export function createMinistrySchedulingSettingsRepositoryFake() {
     listServing: vi
       .fn<MinistrySchedulingSettingsRepository['listServing']>()
       .mockImplementation(async ({ ministryIds }) => ministryIds),
+    listUnavailabilityCycles:
+      vi.fn<MinistrySchedulingSettingsRepository['listUnavailabilityCycles']>(),
     listDirections: vi
       .fn<MinistrySchedulingSettingsRepository['listDirections']>()
       .mockResolvedValue(new Map()),

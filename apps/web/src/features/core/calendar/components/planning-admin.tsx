@@ -284,10 +284,10 @@ function CyclesActions({ pathname }: CyclesActionsProps) {
           cycleName={selectedCycle.name}
           eventCount={cycleEvents.length}
           onClose={() => setDeleteCycleOpen(false)}
-          onDeleted={() => {
+          onDeleted={async () => {
             setDeleteCycleOpen(false);
+            await navigate({ to: CYCLES_PATH });
             handleClearSelectedCycle();
-            navigate({ to: CYCLES_PATH });
           }}
         />
       ) : null}

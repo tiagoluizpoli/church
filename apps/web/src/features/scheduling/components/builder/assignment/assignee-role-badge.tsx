@@ -7,6 +7,7 @@ import {
 export interface AssigneeRoleBadgeProps {
   membership?: AssigneeMembership;
   fullNameOnExpand: string;
+  insideButton?: boolean;
 }
 
 /**
@@ -19,11 +20,13 @@ export interface AssigneeRoleBadgeProps {
 export function AssigneeRoleBadge({
   membership,
   fullNameOnExpand,
+  insideButton,
 }: AssigneeRoleBadgeProps) {
   return (
     <AssigneeIdentityBadge
       roleLabel={formatAssigneeRoleLabel({ membership })}
       fullNameOnExpand={fullNameOnExpand}
+      insideButton={insideButton}
     />
   );
 }

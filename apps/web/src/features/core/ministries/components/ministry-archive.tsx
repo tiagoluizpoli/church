@@ -63,7 +63,7 @@ function MinistryInUse({ blockers }: ArchiveRefusal) {
         className="list-disc space-y-1 ps-5"
       >
         {blockers.map((blocker) => (
-          <li key={blocker.cycleId}>
+          <li key={blocker.cycleId} className="space-y-1">
             <Link
               to="/app/schedules/$ministryId/$cycleId"
               params={{
@@ -77,9 +77,15 @@ function MinistryInUse({ blockers }: ArchiveRefusal) {
               {blocker.cycleName}
               <span className="sr-only"> {m.sectors_opens_new_tab()}</span>
             </Link>
+            <p>
+              {blocker.held
+                ? m.ministry_in_use_held()
+                : m.ministry_in_use_free()}
+            </p>
           </li>
         ))}
       </ul>
+      <UnendedEventsWaysOut />
     </div>
   );
 }

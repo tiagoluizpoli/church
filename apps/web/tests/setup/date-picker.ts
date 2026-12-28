@@ -51,19 +51,21 @@ export async function pickCalendarDate({
   await user.click(trigger);
   // Select by the option's value (0-based month index) to avoid locale text matching.
   await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Choose the Month' }),
+    screen.getByRole('combobox', { name: 'Escolha o mês' }),
     String(month - 1),
   );
   await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Choose the Year' }),
+    screen.getByRole('combobox', { name: 'Escolha o ano' }),
     String(year),
   );
   await user.click(
-    screen.getByRole('button', { name: new RegExp(`${dayLabel}$`) }),
+    screen.getByRole('button', {
+      name: new RegExp(`${dayLabel}(, selecionado)?$`),
+    }),
   );
   await waitFor(() => {
     expect(
-      screen.queryByRole('combobox', { name: 'Choose the Month' }),
+      screen.queryByRole('combobox', { name: 'Escolha o mês' }),
     ).not.toBeInTheDocument();
   });
 }

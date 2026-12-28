@@ -385,6 +385,7 @@ describe('archiving something in use', () => {
             ...ministry,
             cycleId: 'c-11',
             cycleName: 'Novembro',
+            held: false,
           },
         ],
       }),

@@ -142,6 +142,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
       ? [
           {
             label: m.home_people_without_ministry(),
+            clear: m.home_clear_people_without_ministry(),
             count: people.data.counts.withoutMinistry,
             link: linkOptions({
               to: '/app/people',
@@ -151,6 +152,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
           },
           {
             label: m.home_invites_pending(),
+            clear: m.home_clear_invites_pending(),
             count: invitations.data.counts.pending,
             link: linkOptions({
               to: '/app/people/invitations',
@@ -160,6 +162,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
           },
           {
             label: m.home_invites_expired(),
+            clear: m.home_clear_invites_expired(),
             count: invitations.data.counts.expired,
             link: linkOptions({
               to: '/app/people/invitations',
@@ -172,6 +175,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
             : [
                 {
                   label: m.home_ministries_review(),
+                  clear: m.home_clear_ministries_review(),
                   count: ministries.data.counts.review,
                   link: linkOptions({
                     to: '/app/ministries',
@@ -182,6 +186,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
               ]),
           {
             label: m.home_ministries_no_sectors(),
+            clear: m.home_clear_ministries_no_sectors(),
             count: ministries.data.counts.noSectors,
             link: linkOptions({
               to: '/app/ministries',
@@ -340,11 +345,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
                     {m.home_attention_clear_list({
                       items: new Intl.ListFormat(locale, {
                         type: 'conjunction',
-                      }).format(
-                        clear.map(({ label }) =>
-                          label.toLocaleLowerCase(locale),
-                        ),
-                      ),
+                      }).format(clear.map((row) => row.clear)),
                     })}
                   </p>
                 ) : null}

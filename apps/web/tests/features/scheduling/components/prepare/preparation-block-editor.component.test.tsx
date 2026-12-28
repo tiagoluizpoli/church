@@ -481,7 +481,7 @@ it('shows authoritative response and Assignment counts linked to the affected sa
     }),
   );
   const user = userEvent.setup();
-  renderRoute({
+  const { router } = renderRoute({
     initialPath: EDITOR_PATH,
     churchTimezone: 'America/Sao_Paulo',
   });
@@ -512,6 +512,12 @@ it('shows authoritative response and Assignment counts linked to the affected sa
   expect(
     document.getElementById(`preparation-shift-${SHIFT_ID}`),
   ).toHaveTextContent('22:00');
+  // The link stays on this page, so the unsaved form isn't asked about. A native
+  // anchor doesn't reach the memory history, so push what the browser would.
+  const hash = `preparation-shift-${SHIFT_ID}`;
+  act(() => router.history.push(`${EDITOR_PATH}#${hash}`));
+  await waitFor(() => expect(router.state.location.hash).toBe(hash));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   expect(stage).toHaveValue(3);
   expect(
     screen.getByRole('radio', { name: m.shift_split_mode_equal() }),

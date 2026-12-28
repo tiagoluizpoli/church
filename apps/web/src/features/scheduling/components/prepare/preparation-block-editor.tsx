@@ -501,7 +501,12 @@ function PreparationBlockForm({
         (entries.length > 0 || initialOptIn) &&
         invalidKeys.length === 0));
   const blocker = useBlocker({
-    shouldBlockFn: () => (dirty || save.isPending) && !saved.current,
+    // A link to an anchor of this same page (a refusal's answers) leaves nothing.
+    shouldBlockFn: ({ current, next }) =>
+      (dirty || save.isPending) &&
+      !saved.current &&
+      (current.pathname !== next.pathname ||
+        JSON.stringify(current.search) !== JSON.stringify(next.search)),
     enableBeforeUnload: () => (dirty || save.isPending) && !saved.current,
     withResolver: true,
   });

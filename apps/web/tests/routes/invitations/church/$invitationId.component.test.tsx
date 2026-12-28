@@ -8,6 +8,7 @@ import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
 
 const getSession = vi.fn();
+const notify = vi.fn();
 const useSession = vi.fn();
 const getVolunteerDashboard = vi.fn();
 const previewChurchInvitation = vi.fn();
@@ -26,6 +27,8 @@ vi.mock('@/lib/auth-client', () => ({
   authClient: {
     getSession: (...args: unknown[]) => getSession(...args),
     useSession: () => useSession(),
+    // biome-ignore lint/style/useNamingConvention: the auth client's own property name
+    $store: { notify: (...args: unknown[]) => notify(...args) },
     organization: {
       getActiveMember: vi.fn(),
     },
@@ -681,6 +684,8 @@ describe('the public Church Invitation join route', () => {
       expect.objectContaining({ code: '123456', name: 'New Person' }),
     );
     expect(getSession).toHaveBeenCalled();
+    // Home greets from the session store, which the redemption went around.
+    expect(notify).toHaveBeenCalledWith('$sessionSignal');
   });
 
   it('continues to Home, not the review redirect, once the invitee is signed in after a redeem', async () => {

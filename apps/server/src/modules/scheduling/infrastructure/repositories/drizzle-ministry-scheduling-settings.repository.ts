@@ -1,4 +1,15 @@
-import { ministry, ministrySchedulingSettings } from '@church/db';
+import {
+  actuallyServes,
+  availabilityCheck,
+  cycle,
+  event,
+  eventTimeBlock,
+  ministry,
+  ministryMembership,
+  ministrySchedulingSettings,
+  shift,
+  unavailableShift,
+} from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { fromDate, nowAsDate } from '@lunalabs/time';
 import { and, asc, eq, inArray, sql } from 'drizzle-orm';
@@ -8,17 +19,20 @@ import type {
   ListMinistryDirectionsInput,
   ListMinistryWorkingMinutesInput,
   ListServingMinistryIdsInput,
+  ListUnavailabilityCyclesInput,
   MinistrySchedulingPart,
   MinistrySchedulingSettingsRepository,
   SaveMinistrySchedulingPartInput,
   SaveMinistrySchedulingSettingsInput,
   SetMinistryDefaultDirectionInput,
 } from '../../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
+import { actionable } from './drizzle-availability-check.repository';
 import type {
   DrizzleMinistrySchedulingSettingsRepositoryInput,
   MinistrySchedulingPartRow,
 } from './drizzle-ministry-scheduling-settings.repository.types';
 import { selectServingMinistryIds } from './serving-ministries';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   DefaultDirection,
@@ -30,6 +44,7 @@ import {
   getClient,
   withChurchIsolation,
 } from '@/modules/core/infrastructure/repositories/helpers';
+import { workUnderWay } from '@/modules/core/infrastructure/repositories/work-under-way';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const partColumns = {
@@ -200,6 +215,39 @@ export class DrizzleMinistrySchedulingSettingsRepository
   }: ListServingMinistryIdsInput): Promise<MinistryId[]> {
     const db = getClient({ db: this.db, tx });
     return selectServingMinistryIds({ db, churchId, ministryIds });
+  }
+
+  async listUnavailabilityCycles({
+    churchId,
+    ministryId,
+    now,
+    tx,
+  }: ListUnavailabilityCyclesInput): Promise<CycleId[]> {
+    // list-order: a set of Cycle ids, only membership is read
+    const rows = await getClient({ db: this.db, tx })
+      .selectDistinct({ cycleId: cycle.id })
+      .from(unavailableShift)
+      .innerJoin(
+        availabilityCheck,
+        eq(availabilityCheck.id, unavailableShift.availabilityCheckId),
+      )
+      .innerJoin(
+        ministryMembership,
+        eq(ministryMembership.id, availabilityCheck.ministryMembershipId),
+      )
+      .innerJoin(shift, eq(shift.id, unavailableShift.shiftId))
+      .innerJoin(
+        actuallyServes,
+        and(
+          eq(actuallyServes.eventTimeBlockId, shift.eventTimeBlockId),
+          eq(actuallyServes.ministryId, ministryMembership.ministryId),
+        ),
+      )
+      .innerJoin(eventTimeBlock, eq(eventTimeBlock.id, shift.eventTimeBlockId))
+      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
+      .innerJoin(cycle, eq(cycle.id, event.cycleId))
+      .where(and(workUnderWay({ churchId, ministryId, now }), actionable()));
+    return rows.map((row) => row.cycleId as CycleId);
   }
 
   async listWorkingMinutes({

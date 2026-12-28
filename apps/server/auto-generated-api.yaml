@@ -16445,12 +16445,15 @@ paths:
                                   type: string
                                 cycleName:
                                   type: string
+                                held:
+                                  type: boolean
                               required:
                                 - kind
                                 - ministryId
                                 - ministryName
                                 - cycleId
                                 - cycleName
+                                - held
                               additionalProperties: false
                             - type: object
                               properties:
@@ -17791,12 +17794,15 @@ paths:
                                   type: string
                                 cycleName:
                                   type: string
+                                held:
+                                  type: boolean
                               required:
                                 - kind
                                 - ministryId
                                 - ministryName
                                 - cycleId
                                 - cycleName
+                                - held
                               additionalProperties: false
                             - type: object
                               properties:
@@ -19619,12 +19625,15 @@ paths:
                                   type: string
                                 cycleName:
                                   type: string
+                                held:
+                                  type: boolean
                               required:
                                 - kind
                                 - ministryId
                                 - ministryName
                                 - cycleId
                                 - cycleName
+                                - held
                               additionalProperties: false
                             - type: object
                               properties:

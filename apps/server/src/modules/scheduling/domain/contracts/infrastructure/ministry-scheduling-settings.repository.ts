@@ -1,5 +1,6 @@
 import type { Instant } from '@lunalabs/time';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   DefaultDirection,
@@ -77,6 +78,13 @@ export interface SetMinistryDefaultDirectionInput {
   tx?: TransactionContext;
 }
 
+export interface ListUnavailabilityCyclesInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  now: Instant;
+  tx?: TransactionContext;
+}
+
 /**
  * Scheduling's part of a Ministry. The app writes a row for every Ministry,
  * archived included, but nothing enforces it: a missing row reads as serving,
@@ -117,6 +125,11 @@ export interface MinistrySchedulingSettingsRepository {
   savePart(
     input: SaveMinistrySchedulingPartInput,
   ): Promise<MinistrySchedulingPart | undefined>;
+
+  /** Cycles where a "can't make it" answer holds one of the Ministry's unended Shifts. */
+  listUnavailabilityCycles(
+    input: ListUnavailabilityCyclesInput,
+  ): Promise<CycleId[]>;
 
   /** The Church's `all_in` Ministries, archived included; any other is `all_out`. */
   listDirections(

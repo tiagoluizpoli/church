@@ -96,6 +96,7 @@ export function SuggestionList({
                   <AssigneeRoleBadge
                     membership={suggestion.membership}
                     fullNameOnExpand={suggestion.name}
+                    insideButton
                   />
                 </span>
                 <span className="mt-0.5 text-muted-foreground text-xs">

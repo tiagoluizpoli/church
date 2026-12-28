@@ -1,9 +1,11 @@
 import type { SchedulingServedModuleDependencies } from '../domain/contracts/application/scheduling-served-module';
 import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import { SCHEDULING_MODULE } from '../domain/scheduling-module';
+import type { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import type {
   IServedModule,
+  ListHeldCyclesInput,
   ListServingMinistriesInput,
   ListWorkingMinutesInput,
   MinistryCreatedInput,
@@ -39,6 +41,10 @@ export class SchedulingServedModule implements IServedModule {
     input: ListServingMinistriesInput,
   ): Promise<MinistryId[]> {
     return this.repository.listServing(input);
+  }
+
+  listHeldCycles(input: ListHeldCyclesInput): Promise<CycleId[]> {
+    return this.repository.listUnavailabilityCycles(input);
   }
 
   listWorkingMinutes(

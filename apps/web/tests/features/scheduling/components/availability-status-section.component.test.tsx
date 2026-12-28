@@ -546,11 +546,11 @@ it('offers no day before the Church today as the new Deadline (#1608)', async ()
   );
   await user.click(screen.getByRole('button', { name: m.answers_deadline() }));
   await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Choose the Month' }),
+    screen.getByRole('combobox', { name: 'Escolha o mês' }),
     '0',
   );
   await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Choose the Year' }),
+    screen.getByRole('combobox', { name: 'Escolha o ano' }),
     '2027',
   );
   expect(

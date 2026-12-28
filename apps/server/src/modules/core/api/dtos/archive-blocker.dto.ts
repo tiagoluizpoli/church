@@ -12,6 +12,7 @@ export const archiveBlockerSchema = z.discriminatedUnion('kind', [
     ...blockerMinistry,
     cycleId: z.string(),
     cycleName: z.string(),
+    held: z.boolean(),
   }),
   z.object({
     kind: z.literal('requirement'),

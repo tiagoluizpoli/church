@@ -1,9 +1,13 @@
 import type { AppConfig } from '@church/app-config';
 import type { CalendarDay } from '@lunalabs/time';
+import type { IBillingStanding } from '@/modules/billing/domain/contracts/application/billing-standing';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
-import type { NextBill } from '@/modules/billing/domain/services/bill/next-bill.types';
+import type {
+  NextBill,
+  NoBillReason,
+} from '@/modules/billing/domain/services/bill/next-bill.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
@@ -28,10 +32,27 @@ export interface RunningTrial {
   lastDay: CalendarDay;
 }
 
+/** An on Module whose turn-off waits. */
+export interface WaitingTurnOff {
+  module: string;
+  /**
+   * The day it goes off, in the Church's time zone; null once only a running
+   * time block holds it.
+   */
+  day: CalendarDay | null;
+}
+
 export type PreviewNextBillOutcome =
-  | { kind: 'previewed'; bill: NextBill; runningTrials: RunningTrial[] }
-  /** Next month gets no Bill: a Courtesy is in force at its first instant. */
-  | { kind: 'no-bill'; bill: NextBill; runningTrials: RunningTrial[] }
+  | {
+      kind: 'previewed';
+      bill: NextBill;
+      runningTrials: RunningTrial[];
+      turningOff: WaitingTurnOff[];
+      /** Why next month gets no Bill; null when one is issued, at R$ 0 too. */
+      noBillReason: NoBillReason | null;
+      /** Only when `locked`: the overdue Bills, all to be paid for one to come after all. */
+      overdueBills?: number;
+    }
   | { kind: 'not-switchable' }
   /** A line's price is missing on the next Bill's 1st: no line is invented. */
   | { kind: 'price-missing' };
@@ -52,6 +73,8 @@ export interface NextBillPreviewerDependencies {
   billRepository: Pick<BillRepository, 'findBilledMonth'>;
   /** For the count the list prices use: this month's highest, else a live one. */
   moduleSwitchBilling: IModuleSwitchBilling;
+  /** Asked only while nothing but locked Modules is on. */
+  billingStanding: Pick<IBillingStanding, 'countOverdueBills'>;
   switchableModules: readonly string[];
   /** Tells the Platform Operator of a missing price, with the Bill's month. */
   errorReporter: ErrorReporter;

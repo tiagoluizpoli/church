@@ -70,6 +70,11 @@ export class BillingStanding implements IBillingStanding {
     return (await this.findOverdue(input)) !== null;
   }
 
+  async countOverdueBills(input: HasOverdueBillInput): Promise<number> {
+    const overdue = await this.findOverdue(input);
+    return overdue?.bills.length ?? 0;
+  }
+
   async getStanding({
     churchId,
     logError,

@@ -6188,11 +6188,23 @@ export type PreviewNextBill200RunningTrialsItem = {
   lastDay: string;
 };
 
+export type PreviewNextBill200TurningOffItem = {
+  module: string;
+  /**
+     * @nullable
+     * @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+     */
+  day: string | null;
+};
+
 export type PreviewNextBill200NoBillReason = typeof PreviewNextBill200NoBillReason[keyof typeof PreviewNextBill200NoBillReason];
 
 
 export const PreviewNextBill200NoBillReason = {
   courtesy: 'courtesy',
+  'no-module': 'no-module',
+  locked: 'locked',
+  'turning-off': 'turning-off',
 } as const;
 
 export type PreviewNextBill200 = {
@@ -6209,12 +6221,18 @@ export type PreviewNextBill200 = {
   lines: PreviewNextBill200LinesItem[];
   notes: PreviewNextBill200NotesItem[];
   runningTrials: PreviewNextBill200RunningTrialsItem[];
+  turningOff: PreviewNextBill200TurningOffItem[];
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991
      */
   totalCentavos: number;
   noBillReason?: PreviewNextBill200NoBillReason;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  overdueBills?: number;
 };
 
 export type PreviewNextBill401 = {

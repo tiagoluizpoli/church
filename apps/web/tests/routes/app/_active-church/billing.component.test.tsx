@@ -97,6 +97,7 @@ const BILL: PreviewNextBill200 = {
   lines: [],
   notes: [],
   runningTrials: [],
+  turningOff: [],
   totalCentavos: 0,
 };
 
@@ -460,6 +461,24 @@ describe('Dados de cobrança', () => {
 
     expect(within(await panel()).getByText('Ainda não salvos')).toBeVisible();
     expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+  });
+
+  it.each([
+    ['not saved', PREFILL],
+    ['saved', SAVED],
+  ])('keeps Editar on the title row while the details are %s', async (_, given) => {
+    profile = given;
+    open();
+
+    const region = await panel();
+    const row = within(region).getByRole('heading', {
+      name: 'Dados de cobrança',
+    }).parentElement?.parentElement;
+    expect(row).toContainElement(
+      within(region).getByRole('button', { name: 'Editar' }),
+    );
+    expect(row).not.toHaveTextContent('Confira e salve');
+    expect(row).not.toHaveClass('flex-wrap');
   });
 
   it('shows the saved profile, with no mark and no alert', async () => {
@@ -1708,6 +1727,86 @@ describe('Próxima fatura', () => {
       'Escala de voluntários fica fora da fatura se ainda estiver só para leitura no dia 1º.',
     );
     expect(total(region)).toHaveTextContent('TotalNada a pagar');
+  });
+});
+
+describe('Próxima fatura when no Bill comes, or a Module turns off (#2058)', () => {
+  const answer = (given: Partial<PreviewNextBill200>) =>
+    mswServer.use(
+      http.post(`${API}/church-settings/modules/next-bill`, () =>
+        HttpResponse.json({ ...BILL, ...given }),
+      ),
+    );
+  const nextBill = () =>
+    screen.findByRole('region', { name: 'Próxima fatura' });
+  const LOCKED: PreviewNextBill200['notes'] = [
+    { module: 'scheduling', locked: true },
+  ];
+
+  it.each<[string, Partial<PreviewNextBill200>, string]>([
+    [
+      'no paid Module is on',
+      { noBillReason: 'no-module' },
+      'Nenhuma fatura: nenhum módulo pago ligado',
+    ],
+    [
+      'the paid Modules are locked for one late Bill',
+      { noBillReason: 'locked', overdueBills: 1, notes: LOCKED },
+      'Nenhuma fatura em 01/01, a não ser que a fatura atrasada seja paga antes.',
+    ],
+    [
+      'the paid Modules are locked for two late Bills',
+      { noBillReason: 'locked', overdueBills: 2, notes: LOCKED },
+      'Nenhuma fatura em 01/01, a não ser que as faturas atrasadas sejam pagas antes.',
+    ],
+    [
+      'a running Event still holds the turn-off of a Module in its Trial',
+      {
+        noBillReason: 'turning-off',
+        runningTrials: [{ module: 'scheduling', lastDay: '2026-12-19' }],
+        turningOff: [{ module: 'scheduling', day: null }],
+      },
+      'Nenhuma fatura: nenhum módulo pago estará ligado no dia 1ºEscala de voluntários desliga quando o evento em andamento terminar.',
+    ],
+  ])('says only why while %s', async (_, given, text) => {
+    answer(given);
+    open();
+
+    const region = await nextBill();
+    await waitFor(() =>
+      expect(region).toHaveTextContent(new RegExp(`^Próxima fatura${text}$`)),
+    );
+  });
+
+  it('says the day a Module turns off, to Finance alone too', async () => {
+    // `caller` sees the Bills and is no Admin: Módulos is closed to them.
+    answer({ turningOff: [{ module: 'scheduling', day: '2027-01-01' }] });
+    open();
+
+    const region = await nextBill();
+    expect(
+      await within(region).findByText(
+        'Escala de voluntários desliga em 01/01.',
+      ),
+    ).toBeVisible();
+    // A R$ 0 Bill is still issued.
+    expect(region).toHaveTextContent('Emitida em 01/01 · vence em 10/01');
+    expect(region).toHaveTextContent('TotalNada a pagar');
+  });
+
+  it('says it under a Courtesy too', async () => {
+    answer({
+      noBillReason: 'courtesy',
+      turningOff: [{ module: 'scheduling', day: '2027-01-01' }],
+    });
+    open();
+
+    const region = await nextBill();
+    await waitFor(() =>
+      expect(region).toHaveTextContent(
+        /^Próxima faturaSem fatura durante a cortesiaEscala de voluntários desliga em 01\/01\.$/,
+      ),
+    );
   });
 });
 

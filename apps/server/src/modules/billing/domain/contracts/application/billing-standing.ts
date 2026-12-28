@@ -88,6 +88,8 @@ export interface BillingStandingDependencies {
 export interface IBillingStanding {
   /** Whether any Bill of the Church is overdue at `at`. */
   hasOverdueBill(input: HasOverdueBillInput): Promise<boolean>;
+  /** How many of them are. */
+  countOverdueBills(input: HasOverdueBillInput): Promise<number>;
   /** The Church's overdue Bills with their Grace Period dates, now. */
   getStanding(input: GetBillingStandingInput): Promise<BillingStandingView>;
 }

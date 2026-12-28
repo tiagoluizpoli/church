@@ -13129,13 +13129,16 @@ paths:
         Range that price it, one line per Module charged (the full month it
         covers, or the pro-rated rest of this month) in centavos rounded line by
         line, notes for Modules still in their Trial on that 1st, the last day
-        of every Trial running today (`runningTrials`), and the total. A month a
-        Courtesy leaves without a Bill answers `noBillReason: courtesy`, with no
-        line. Changes nothing. A Module that doesn't exist or is always on is
-        refused as not switchable, and a next Bill whose line has no price in
-        effect on its 1st is refused as `BILL_PRICE_MISSING`, with no line
-        invented; the Platform Operator gets an error report. Only who may see
-        the Church's bills: the Owner and Finance."
+        of every Trial running today (`runningTrials`), the day every waiting
+        turn-off applies (`turningOff`), and the total. A month that gets no
+        Bill answers why in `noBillReason`, with no line: a Courtesy, no paid
+        Module on, only locked ones (with how many Bills are overdue, in
+        `overdueBills`), or only ones that go off before the 1st. Changes
+        nothing. A Module that doesn't exist or is always on is refused as not
+        switchable, and a next Bill whose line has no price in effect on its 1st
+        is refused as `BILL_PRICE_MISSING`, with no line invented; the Platform
+        Operator gets an error report. Only who may see the Church's bills: the
+        Owner and Finance."
       requestBody:
         required: true
         content:
@@ -13279,6 +13282,22 @@ paths:
                         - module
                         - lastDay
                       additionalProperties: false
+                  turningOff:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        module:
+                          type: string
+                        day:
+                          nullable: true
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      required:
+                        - module
+                        - day
+                      additionalProperties: false
                   totalCentavos:
                     type: integer
                     minimum: -9007199254740991
@@ -13287,6 +13306,13 @@ paths:
                     type: string
                     enum:
                       - courtesy
+                      - no-module
+                      - locked
+                      - turning-off
+                  overdueBills:
+                    type: integer
+                    minimum: -9007199254740991
+                    maximum: 9007199254740991
                 required:
                   - issuedOn
                   - dueOn
@@ -13295,6 +13321,7 @@ paths:
                   - lines
                   - notes
                   - runningTrials
+                  - turningOff
                   - totalCentavos
                 additionalProperties: false
         "401":

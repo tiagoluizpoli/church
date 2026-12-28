@@ -121,6 +121,7 @@ const billFor = ({ changes }: PreviewNextBillBody): PreviewNextBill200 => {
     lines,
     notes: [],
     runningTrials: [],
+    turningOff: [],
     totalCentavos: lines.reduce((sum, line) => sum + line.amountCentavos, 0),
   };
 };
@@ -1109,6 +1110,39 @@ describe('what the confirm window says of the payment', () => {
         { changes: [{ module: 'scheduling', isOn: false }] },
       ]),
     );
+  });
+
+  it.each([
+    ['with nothing to pay without it either', [], ''],
+    [
+      'and what the Bill would be without it',
+      [JANUARY_LINE],
+      'Sem essa mudança: R$ 99,00.',
+    ],
+  ])('turning off at once: no Bill comes, %s (#2058)', async (_, lines, without) => {
+    caller = OWNER;
+    mswServer.use(
+      http.post(`${MODULES}/next-bill`, async ({ request }) => {
+        const body = (await request.json()) as PreviewNextBillBody;
+        const totalCentavos = lines.length * JANUARY_LINE.amountCentavos;
+        return HttpResponse.json({
+          ...billFor(body),
+          ...(body.changes.length > 0
+            ? { noBillReason: 'no-module' }
+            : { lines, totalCentavos }),
+        });
+      }),
+    );
+    open();
+    await ask();
+
+    const region = await payment();
+    await waitFor(() =>
+      expect(region).toHaveTextContent(
+        `Próxima faturaNenhuma fatura: nenhum módulo pago ligado${without}`,
+      ),
+    );
+    expect(region).not.toHaveTextContent('Nada a pagar');
   });
 
   it('turning on again after the Trial: the total with its due day', async () => {

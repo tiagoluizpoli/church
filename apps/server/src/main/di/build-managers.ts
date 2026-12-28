@@ -883,6 +883,7 @@ export function buildManagers({
       priceTableRepository,
       billRepository,
       moduleSwitchBilling,
+      billingStanding,
       switchableModules,
       errorReporter,
       config,

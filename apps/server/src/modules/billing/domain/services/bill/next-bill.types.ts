@@ -132,6 +132,25 @@ export interface LockedFromOfInput {
   state: Pick<ChurchModule, 'lockedSince' | 'lockWaiting'> | undefined;
 }
 
+/**
+ * Why a month gets no Bill: a Courtesy is in force at its first instant; or
+ * nothing is left to bill, with no paid Module on, only locked ones, or only
+ * ones that a turn-off takes before the 1st.
+ */
+export type NoBillReason = 'courtesy' | 'no-module' | 'locked' | 'turning-off';
+
+export interface HasBilledModuleOnInput {
+  modules: readonly Pick<NextBillModule, 'module' | 'isOn'>[];
+  notes: readonly NextBillNote[];
+}
+
+export interface NoBillReasonOfInput {
+  bill: Pick<NextBill, 'lines' | 'notes'>;
+  modules: readonly NextBillModule[];
+  /** The Modules on now that will be off by the Bill's 1st. */
+  goingOff: readonly string[];
+}
+
 export interface NoBillOfInput {
   /** The 1st of the month that gets no Bill. */
   issuedOn: CalendarDay;

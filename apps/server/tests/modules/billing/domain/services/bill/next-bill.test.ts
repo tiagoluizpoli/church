@@ -9,6 +9,7 @@ import { BillPriceMissingError } from '@/modules/billing/domain/errors/bill-pric
 import {
   lockedFromOf,
   nextBillOf,
+  noBillReasonOf,
 } from '@/modules/billing/domain/services/bill/next-bill';
 import type {
   BilledThisMonth,
@@ -52,6 +53,9 @@ const scheduling = (state: Partial<NextBillModule>): NextBillModule => ({
   lockedFrom: null,
   ...state,
 });
+
+/** Free past the next Bill's 1st: on, with no line. */
+const IN_TRIAL = scheduling({ chargeableFrom: day('2027-01-20') });
 
 const billOf = (
   modules: NextBillModule[],
@@ -551,6 +555,32 @@ describe('a locked Module on the next Bill (spec #1552, O3)', () => {
 
     expect(bill.lines).toEqual([]);
     expect(bill.notes).toEqual([LOCKED_NOTE]);
+  });
+});
+
+describe('why a month gets no Bill (#2058)', () => {
+  const off = scheduling({ isOn: false });
+  const locked = scheduling({
+    module: 'kids',
+    lockedFrom: instant('2026-12-01T03:00:00.000Z'),
+  });
+  const reasonOf = (modules: NextBillModule[], goingOff: string[] = []) =>
+    noBillReasonOf({ bill: billOf(modules), modules, goingOff });
+
+  it.each([
+    ['none on', [off], [], 'no-module'],
+    ['one off, one locked', [off, locked], [], 'locked'],
+    ['one off by the 1st', [IN_TRIAL], ['scheduling'], 'turning-off'],
+    [
+      'one off by the 1st, one locked',
+      [IN_TRIAL, locked],
+      ['scheduling'],
+      'locked',
+    ],
+    ['one in its Trial, one locked', [IN_TRIAL, locked], [], null],
+    ['one charged', [scheduling({})], [], null],
+  ])('%s', (_, modules, goingOff, reason) => {
+    expect(reasonOf(modules, goingOff)).toBe(reason);
   });
 });
 

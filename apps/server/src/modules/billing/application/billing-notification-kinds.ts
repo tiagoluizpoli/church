@@ -63,6 +63,7 @@ import type {
   AudienceOfInput,
   BillingNotificationKindsDependencies,
   ChurchNameOfInput,
+  ChurchPageUrlInput,
   IBillingNotificationKinds,
   LockOnNowInput,
   RecipientInput,
@@ -119,10 +120,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
   private readonly chargeRepository: BillingNotificationKindsDependencies['chargeRepository'];
   private readonly billNoticeRepository: BillingNotificationKindsDependencies['billNoticeRepository'];
   private readonly emailPreparer: BillingNotificationKindsDependencies['emailPreparer'];
-  /** Faturamento, where the Owner and Finance pay: their money emails' button. */
-  private readonly billingUrl: string;
-  /** Módulos, where a Module is turned on or off and the Terms accepted. */
-  private readonly modulesUrl: string;
+  private readonly webBaseUrl: string;
   private readonly defaultLocale: BillingNotificationKindsDependencies['defaultLocale'];
   private readonly authorityManager: BillingNotificationKindsDependencies['authorityManager'];
 
@@ -149,8 +147,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
     this.emailPreparer = emailPreparer;
     this.defaultLocale = defaultLocale;
     this.authorityManager = authorityManager;
-    this.billingUrl = webLink({ baseUrl: webBaseUrl, path: BILLING_PATH });
-    this.modulesUrl = webLink({ baseUrl: webBaseUrl, path: MODULES_PATH });
+    this.webBaseUrl = webBaseUrl;
   }
 
   notificationKinds(): NotificationKindHandler<ChurchRecipient>[] {
@@ -189,7 +186,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         lastDay: data.lastDay,
         daysBefore: data.daysBefore,
         priceReais: data.priceReais,
-        actionUrl: data.opensModules ? this.modulesUrl : null,
+        actionUrl: data.opensModules ? this.modulesUrl(address) : null,
       }),
       inbox: ({ data }) => ({
         kind: 'trial_ending',
@@ -249,7 +246,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         firstBillOn: data.firstBillOn,
         modules: data.modules,
         hasBillingProfile: data.hasBillingProfile,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'courtesy_ending',
@@ -282,7 +279,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         memberCount: data.memberCount,
         nextRange: data.nextRange,
         modules: data.modules,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'member_range_approaching',
@@ -314,7 +311,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         memberRange: data.memberRange,
         previousRange: data.previousRange,
         modules: data.modules,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'member_range_crossed',
@@ -347,7 +344,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         priceReais: data.priceReais,
         previousPriceReais: data.previousPriceReais,
         firstBillOn: data.firstBillOn,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'price_change',
@@ -380,7 +377,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         effectiveFrom: data.effectiveFrom,
         churchTimezone: data.churchTimezone,
         moment: data.moment,
-        actionUrl: this.modulesUrl,
+        actionUrl: this.modulesUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'terms_version',
@@ -414,7 +411,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         month: data.month,
         dueOn: data.dueOn,
         link: data.link,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'bill_issued',
@@ -463,7 +460,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         amountCentavos: data.amountCentavos,
         attemptedOn: data.attemptedOn,
         nextAttemptOn: data.nextAttemptOn,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'payment_attempt_failed',
@@ -495,7 +492,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         churchAccent: data.churchAccent,
         recipientFirstName: address.firstName,
         dueOn: data.dueOn,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'pix_automatic_unavailable',
@@ -526,7 +523,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         recipientFirstName: address.firstName,
         method: data.method,
         reason: data.reason,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'payment_method_stopped',
@@ -557,7 +554,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         churchAccent: data.churchAccent,
         recipientFirstName: address.firstName,
         method: data.method,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'payment_method_on_file',
@@ -601,7 +598,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         lockOn: data.lockOn,
         nothingToLock: data.nothingToLock,
         hasPayer: data.hasPayer,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       rewordInbox: (input) => this.overdueNoticesNow(input),
       needsAction: async (input) =>
@@ -640,7 +637,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         month: data.month,
         nothingToLock: data.nothingToLock,
         hasPayer: data.hasPayer,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'bill_reopened',
@@ -671,7 +668,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         toBillingEmail: false,
         amountCentavos: data.amountCentavos,
         hasPayer: data.hasPayer,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
       inbox: ({ data }) => ({
         kind: 'debt_still_owed',
@@ -729,7 +726,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         recipientFirstName: address.firstName,
         lockedAt: data.lockedAt,
         churchTimezone: data.churchTimezone,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
     };
 
@@ -792,7 +789,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         appliedAt: data.appliedAt,
         churchTimezone: data.churchTimezone,
         priceReais: data.priceReais,
-        actionUrl: this.billingUrl,
+        actionUrl: this.billingUrl(address),
       }),
     };
 
@@ -1105,7 +1102,7 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         warning,
         deletionOn: data.deletionOn,
         hasOverdueBill: data.hasOverdueBill,
-        actionUrl: data.opensModules ? this.modulesUrl : null,
+        actionUrl: data.opensModules ? this.modulesUrl(address) : null,
       }),
       inbox: ({ data }) => ({
         kind,
@@ -1251,6 +1248,16 @@ export class BillingNotificationKinds implements IBillingNotificationKinds {
         createdAt: notice.createdAt,
       });
     });
+  }
+
+  /** Faturamento, where the Owner and Finance pay: their money emails' button. */
+  private billingUrl({ churchId }: ChurchPageUrlInput): string {
+    return webLink({ baseUrl: this.webBaseUrl, path: BILLING_PATH, churchId });
+  }
+
+  /** Módulos, where a Module is turned on or off and the Terms accepted. */
+  private modulesUrl({ churchId }: ChurchPageUrlInput): string {
+    return webLink({ baseUrl: this.webBaseUrl, path: MODULES_PATH, churchId });
   }
 
   /** The Church's name, read at delivery. */

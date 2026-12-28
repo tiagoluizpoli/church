@@ -61,6 +61,15 @@ describe('active Church route policy', () => {
     ).toBe(expectedDestination);
   });
 
+  it('drops the Church an email link named, which is the one being left', () => {
+    expect(
+      getActiveChurchDestination({
+        availableAreas: ['dashboard'],
+        destination: '/app/cycles?church=church-a&state=open#upcoming',
+      }),
+    ).toBe('/app/cycles?state=open#upcoming');
+  });
+
   it('falls back when the target Church lacks the preserved route capability', () => {
     expect(
       getActiveChurchDestination({

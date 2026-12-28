@@ -1,6 +1,7 @@
 import {
   bill,
   charge,
+  church,
   churchModule,
   createChurch,
   invitation,
@@ -176,6 +177,24 @@ describe('operator commands', () => {
     });
   });
 
+  it.each([
+    ['America/Sao_Paulo without --timezone', PROVISION, 'America/Sao_Paulo'],
+    [
+      'the --timezone it is given',
+      [...PROVISION, '--timezone', 'America/Manaus'],
+      'America/Manaus',
+    ],
+  ])('provisions a Church in %s', async (_case, argv, timezone) => {
+    await setupIdentity();
+
+    await run({ argv });
+
+    const rows = await testDb
+      .select({ timezone: church.timezone })
+      .from(church);
+    expect(rows).toEqual([{ timezone }]);
+  });
+
   it('provision-church writes one Operator Action, its reason trimmed', async () => {
     await setupIdentity();
 
@@ -227,6 +246,21 @@ describe('operator commands', () => {
       'a reason over 500 characters',
       [...PROVISION.slice(0, -1), LONG_REASON],
       /--reason must be at most 500 characters/,
+    ],
+    [
+      'a time zone that does not exist',
+      [...PROVISION, '--timezone', 'America/Sao_Paulo2'],
+      /--timezone must be an IANA name/,
+    ],
+    [
+      'a fixed offset as a time zone',
+      [...PROVISION, '--timezone', '-03:00'],
+      /--timezone must be an IANA name/,
+    ],
+    [
+      'a --timezone without a value',
+      [...PROVISION, '--timezone'],
+      /Missing required input: --timezone/,
     ],
   ])('provision-church refuses %s, changing nothing', async (_case, argv, message) => {
     await setupIdentity();
@@ -296,6 +330,32 @@ describe('operator commands', () => {
         connectedRole,
       }),
     ).rejects.toThrow(/Refusing target/);
+    expect(await countRows()).toEqual({ users: 0, churches: 0 });
+  });
+
+  it.each([
+    ['setup-identity'],
+    ['provision-church'],
+    ['set-price'],
+    ['announce-terms'],
+    ['simulate-payment'],
+    ['simulate-invoice'],
+    ['register-payment-webhook'],
+    ['retention-status'],
+    ['grant-courtesy'],
+    ['end-courtesy'],
+    ['waive'],
+    ['issue-invoice'],
+    ['cancel-invoice'],
+    ['billing-status'],
+    ['reassign-owner'],
+    ['delete-account'],
+  ])('%s refuses a flag it does not know, by name, before writing', async (command) => {
+    await expect(
+      run({
+        argv: [command, '--environment', 'staging', '--time-zone', 'UTC'],
+      }),
+    ).rejects.toThrow('--time-zone is not a flag of this command.');
     expect(await countRows()).toEqual({ users: 0, churches: 0 });
   });
 

@@ -206,6 +206,11 @@ docker compose exec server bun run operator provision-church --environment stagi
   ([the modules target](../docs/operations/environment-reset.md#the-modules-target)).
   Any other value, including `local`, or a `DATABASE_URL` reaching another
   environment, is refused before a write.
+- `--timezone '<IANA name>'` sets the Church Timezone, which decides the days
+  its events, months and Bills start on. Left out, it is `America/Sao_Paulo`; a
+  name that doesn't exist is refused. Check it: no screen or command changes it
+  later.
+- Every command refuses a flag it doesn't know, naming it, and changes nothing.
 - `setup-identity` is idempotent. It creates the Platform Operator User with
   no credentials, password or Church Membership. `provision-church`,
   `set-price`, `announce-terms`, `grant-courtesy`, `end-courtesy`, `waive`,

@@ -78,6 +78,7 @@ export function registerChurchSinks({
       return contact === null
         ? null
         : {
+            churchId: to.churchId,
             email: contact.email,
             firstName: contact.name.trim().split(/\s+/)[0] ?? '',
             locale: recipientLocale({

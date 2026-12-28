@@ -954,7 +954,9 @@ WHERE status IN ('pending', 'processing')
       ]),
     );
     expect(buttons).toEqual({
-      'olga@modules.test': expect.stringMatching(/\/app\/modules$/),
+      'olga@modules.test': expect.stringMatching(
+        new RegExp(`/app/modules\\?church=${CHURCH}$`),
+      ),
       'fin@modules.test': null,
     });
     for (const as of ['olga', 'fin']) {

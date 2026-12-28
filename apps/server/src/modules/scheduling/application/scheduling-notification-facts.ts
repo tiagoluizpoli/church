@@ -5,13 +5,18 @@ import { SwapRequestId } from '../domain/branded-ids/swap-request-id';
 import type {
   InboxNoticesInput,
   ISchedulingNotificationFacts,
+  ReaderInboxNoticesInput,
   ResolveAvailabilityInput,
   ResolveCycleReadyToPrepareInput,
   ScheduleRowKey,
   SchedulingNotificationFactsDependencies,
 } from '../domain/contracts/application/scheduling-notification-facts';
 import type { AvailabilityCheckRepository } from '../domain/contracts/infrastructure/availability-check.repository';
-import type { MinistryParticipationRepository } from '../domain/contracts/infrastructure/ministry-participation.repository';
+import type {
+  MinistryParticipationRepository,
+  SchedulePair,
+} from '../domain/contracts/infrastructure/ministry-participation.repository';
+import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { SwapRequestRepository } from '../domain/contracts/infrastructure/swap-request.repository';
 import { deriveScheduleStage } from '../domain/entities/ministry-participation';
 import {
@@ -45,6 +50,7 @@ import { webLink } from '@/modules/core/domain/services/notifications/web-link';
 export class SchedulingNotificationFacts
   implements ISchedulingNotificationFacts
 {
+  private readonly authorityManager: SchedulingNotificationFactsDependencies['authorityManager'];
   private readonly churchRepository: ChurchRepository;
   private readonly ministryRepository: MinistryRepository;
   private readonly cycleRepository: CycleRepository;
@@ -52,9 +58,11 @@ export class SchedulingNotificationFacts
   private readonly availabilityCheckRepository: AvailabilityCheckRepository;
   private readonly participationRepository: MinistryParticipationRepository;
   private readonly swapRequestRepository: SwapRequestRepository;
+  private readonly ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   private readonly webBaseUrl: string;
 
   constructor({
+    authorityManager,
     churchRepository,
     ministryRepository,
     cycleRepository,
@@ -62,8 +70,10 @@ export class SchedulingNotificationFacts
     availabilityCheckRepository,
     participationRepository,
     swapRequestRepository,
+    ministrySchedulingSettingsRepository,
     webBaseUrl,
   }: SchedulingNotificationFactsDependencies) {
+    this.authorityManager = authorityManager;
     this.churchRepository = churchRepository;
     this.ministryRepository = ministryRepository;
     this.cycleRepository = cycleRepository;
@@ -71,6 +81,8 @@ export class SchedulingNotificationFacts
     this.availabilityCheckRepository = availabilityCheckRepository;
     this.participationRepository = participationRepository;
     this.swapRequestRepository = swapRequestRepository;
+    this.ministrySchedulingSettingsRepository =
+      ministrySchedulingSettingsRepository;
     this.webBaseUrl = webBaseUrl;
   }
 
@@ -127,6 +139,7 @@ export class SchedulingNotificationFacts
         actionUrl: webLink({
           baseUrl: this.webBaseUrl,
           path: `/app/availability/${data.checkId}`,
+          churchId,
         }),
         shiftCount: shiftTotal?.shiftCount,
         ...deadline,
@@ -164,8 +177,18 @@ export class SchedulingNotificationFacts
 
   async availabilityUnanswered({
     churchId,
+    userId,
     notices,
-  }: InboxNoticesInput): Promise<boolean[]> {
+  }: ReaderInboxNoticesInput): Promise<boolean[]> {
+    const access = await this.authorityManager.resolveAccess({
+      churchId,
+      userId,
+    });
+    // The checks are the reader's own, so holding it at all is enough.
+    const mayAnswer = access.conditionsFor({
+      permission: 'scheduling:own-availability.change',
+    });
+    if (mayAnswer.length === 0) return notices.map(() => false);
     const asked = notices.map(({ payload }) =>
       AvailabilityCheckId.from(
         availabilityNotificationDataSchema.parse(payload.data).checkId,
@@ -194,8 +217,9 @@ export class SchedulingNotificationFacts
 
   async cycleUnprepared({
     churchId,
+    userId,
     notices,
-  }: InboxNoticesInput): Promise<boolean[]> {
+  }: ReaderInboxNoticesInput): Promise<boolean[]> {
     const schedules = notices.map(({ payload }) => {
       const { cycleId, ministries } =
         cycleReadyToPrepareNotificationDataSchema.parse(payload.data);
@@ -210,16 +234,25 @@ export class SchedulingNotificationFacts
       ministryIds: named.map(({ ministryId }) => ministryId),
       cycleIds: named.map(({ cycleId }) => cycleId),
     };
-    const [cycles, servingStates, untouched] = await Promise.all([
-      this.cycleRepository.listByIds(asked),
-      this.participationRepository.listScheduleServingStates(asked),
-      this.participationRepository.listUntouchedSchedules(asked),
-    ]);
+    const [access, serving, cycles, servingStates, untouched] =
+      await Promise.all([
+        this.authorityManager.resolveAccess({ churchId, userId }),
+        this.ministrySchedulingSettingsRepository.listServing(asked),
+        this.cycleRepository.listByIds(asked),
+        this.participationRepository.listScheduleServingStates(asked),
+        this.participationRepository.listUntouchedSchedules(asked),
+      ]);
     const current = new Set<string>(
       cycles.filter(({ state }) => state !== 'past').map(({ id }) => id),
     );
+    const mayPrepare = ({ ministryId }: SchedulePair) =>
+      access.can({
+        permission: 'scheduling:schedules.change',
+        record: { churchId, ministryId },
+      });
     // A Ministry with no block yet reads as not serving; until its leader says
-    // so, by saving, it is still to prepare.
+    // so, by saving, it is still to prepare. One that stopped serving finishes
+    // the blocks it has and starts no others.
     return schedules.map((ofNotice) =>
       ofNotice.some((schedule) => {
         const isOfSchedule = (row: ScheduleRowKey) =>
@@ -232,7 +265,10 @@ export class SchedulingNotificationFacts
         });
         return (
           current.has(schedule.cycleId) &&
-          (stage === 'to_prepare' || untouched.some(isOfSchedule))
+          mayPrepare(schedule) &&
+          (stage === 'to_prepare' ||
+            (serving.includes(schedule.ministryId) &&
+              untouched.some(isOfSchedule)))
         );
       }),
     );
@@ -240,18 +276,32 @@ export class SchedulingNotificationFacts
 
   async swapRequestOpen({
     churchId,
+    userId,
     notices,
-  }: InboxNoticesInput): Promise<boolean[]> {
-    const asked = notices.map(({ payload }) =>
-      SwapRequestId.from(
-        swapRequestNotificationDataSchema.parse(payload.data).swapRequestId,
-      ),
-    );
-    const open = await this.swapRequestRepository.listAnswerableIds({
-      churchId,
-      swapRequestIds: asked,
+  }: ReaderInboxNoticesInput): Promise<boolean[]> {
+    const asked = notices.map(({ payload }) => {
+      const { swapRequestId, ministryId } =
+        swapRequestNotificationDataSchema.parse(payload.data);
+      return {
+        swapRequestId: SwapRequestId.from(swapRequestId),
+        ministryId: MinistryId.from(ministryId),
+      };
     });
-    return asked.map((id) => open.includes(id));
+    const [access, open] = await Promise.all([
+      this.authorityManager.resolveAccess({ churchId, userId }),
+      this.swapRequestRepository.listAnswerableIds({
+        churchId,
+        swapRequestIds: asked.map(({ swapRequestId }) => swapRequestId),
+      }),
+    ]);
+    return asked.map(
+      ({ swapRequestId, ministryId }) =>
+        open.includes(swapRequestId) &&
+        access.can({
+          permission: 'scheduling:swap-requests.change',
+          record: { churchId, ministryId },
+        }),
+    );
   }
 
   /**
@@ -295,7 +345,7 @@ export class SchedulingNotificationFacts
         })),
         churchName: church.name,
         churchTimezone: church.timezone,
-        actionUrl: webLink({ baseUrl: this.webBaseUrl, path }),
+        actionUrl: webLink({ baseUrl: this.webBaseUrl, path, churchId }),
       };
     } catch (error) {
       if (error instanceof NotFoundError) return null;

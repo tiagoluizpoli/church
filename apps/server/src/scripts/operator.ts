@@ -2,7 +2,7 @@ import { appConfig } from '@church/app-config';
 import { createDb, type TenancyWriter, user } from '@church/db';
 import { NotFoundError } from '@lunalabs/building-blocks';
 import { S3ObjectStorage } from '@lunalabs/file-storage';
-import { now } from '@lunalabs/time';
+import { InvalidTimeValueError, now, today } from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import { announceTerms } from './announce-terms';
 import { billingStatusCommand } from './billing-status';
@@ -70,10 +70,13 @@ type OperatorEnvironment = (typeof OPERATOR_ENVIRONMENTS)[number];
 
 const REASON_MAX_LENGTH = 500;
 
+/** Every Church is in Brazil (#595); the database's own default stays UTC (ADR-0003). */
+const DEFAULT_CHURCH_TIMEZONE = 'America/Sao_Paulo';
+
 const USAGE = [
   'Usage:',
   '  operator setup-identity --environment <env>',
-  '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>] --reason <why>',
+  '  operator provision-church --environment <env> --name <name> [--slug <slug>] --admin-email <email> [--base-url <url>] [--timezone <IANA name>] --reason <why>',
   '  operator set-price --environment <env> --module <module> --range <1-6> --reais <whole reais> --effective-from <UTC instant> --reason <why>',
   '  operator announce-terms --environment <env> --version <version> --effective-from <UTC instant> --reason <why>',
   `  operator simulate-payment --environment <env> --church <slug or id> --month <yyyy-MM> --event <${SIMULATED_PAYMENT_EVENTS.join('|')}> [--paid-on <yyyy-MM-dd> with confirm] [--on <yyyy-MM-dd> with refund]`,
@@ -91,6 +94,7 @@ const USAGE = [
   '',
   `<env>: ${OPERATOR_ENVIRONMENTS.join(', ')}; the one this process runs as, on database and role church_<env>. modules runs as development.`,
   'Run setup-identity first: every other command but delete-account refuses until it has run.',
+  `--timezone: the Church Timezone, ${DEFAULT_CHURCH_TIMEZONE} when left out.`,
   `--reason: why, up to ${REASON_MAX_LENGTH} characters, kept for good. Never a name, CPF, CNPJ or contact.`,
 ].join('\n');
 
@@ -202,6 +206,24 @@ function reasonOf({ flags }: ReasonOfInput): string {
   return reason;
 }
 
+interface TimezoneOfInput {
+  flags: Map<string, string>;
+}
+
+/** provision-church's `--timezone`, refused as every read of a Church's day would refuse it. */
+function timezoneOf({ flags }: TimezoneOfInput): string {
+  const timezone = flags.get('timezone') ?? DEFAULT_CHURCH_TIMEZONE;
+  try {
+    today({ instant: now(), timeZone: timezone });
+  } catch (error) {
+    if (!(error instanceof InvalidTimeValueError)) throw error;
+    throw new Error(
+      `--timezone must be an IANA name, such as ${DEFAULT_CHURCH_TIMEZONE}.`,
+    );
+  }
+  return timezone;
+}
+
 interface AssertTargetInput {
   requested: string;
   connected: ConnectedEnvironment;
@@ -243,6 +265,7 @@ export async function runOperatorCommand({
   const flags = parseFlags({ argv: rest });
 
   if (command === 'setup-identity') {
+    assertArguments({ rest, valueFlags: ['environment'], switches: [] });
     const [requested] = requireFlags({ flags, names: ['environment'] });
     assertTarget({ requested: requested as string, connected });
     const operator = await ensurePlatformOperator({ db });
@@ -251,11 +274,25 @@ export async function runOperatorCommand({
   }
 
   if (command === 'provision-church') {
+    assertArguments({
+      rest,
+      valueFlags: [
+        'environment',
+        'name',
+        'slug',
+        'admin-email',
+        'base-url',
+        'timezone',
+        'reason',
+      ],
+      switches: [],
+    });
     const [requested, churchName, adminEmail] = requireFlags({
       flags,
       names: ['environment', 'name', 'admin-email'],
     }) as [string, string, string];
     const churchSlug = flags.get('slug');
+    const timezone = timezoneOf({ flags });
     const reason = reasonOf({ flags });
     assertTarget({ requested, connected });
 
@@ -268,10 +305,23 @@ export async function runOperatorCommand({
       operatorUserId: operator.id,
       reason,
       baseUrl: flags.get('base-url'),
+      timezone,
     });
   }
 
   if (command === 'set-price') {
+    assertArguments({
+      rest,
+      valueFlags: [
+        'environment',
+        'module',
+        'range',
+        'reais',
+        'effective-from',
+        'reason',
+      ],
+      switches: [],
+    });
     const [requested, module, range, reais, effectiveFrom] = requireFlags({
       flags,
       names: ['environment', 'module', 'range', 'reais', 'effective-from'],
@@ -295,6 +345,11 @@ export async function runOperatorCommand({
   }
 
   if (command === 'announce-terms') {
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'version', 'effective-from', 'reason'],
+      switches: [],
+    });
     const [requested, version, effectiveFrom] = requireFlags({
       flags,
       names: ['environment', 'version', 'effective-from'],
@@ -316,6 +371,11 @@ export async function runOperatorCommand({
   }
 
   if (command === 'simulate-payment') {
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'church', 'month', 'event', 'paid-on', 'on'],
+      switches: [],
+    });
     const [requested, church, month, event] = requireFlags({
       flags,
       names: ['environment', 'church', 'month', 'event'],
@@ -343,6 +403,11 @@ export async function runOperatorCommand({
   }
 
   if (command === 'simulate-invoice') {
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'church', 'month', 'event'],
+      switches: [],
+    });
     const [requested, church, month, event] = requireFlags({
       flags,
       names: ['environment', 'church', 'month', 'event'],
@@ -367,6 +432,11 @@ export async function runOperatorCommand({
   }
 
   if (command === 'register-payment-webhook') {
+    assertArguments({
+      rest,
+      valueFlags: ['environment', 'base-url', 'alert-email'],
+      switches: [],
+    });
     const [requested, baseUrl, alertEmail] = requireFlags({
       flags,
       names: ['environment', 'base-url', 'alert-email'],
@@ -532,6 +602,17 @@ export async function runOperatorCommand({
   }
 
   if (command === 'delete-account') {
+    assertArguments({
+      rest,
+      valueFlags: [
+        'environment',
+        'email',
+        'user-id',
+        'confirm',
+        'delete-churches',
+      ],
+      switches: [],
+    });
     const [requested] = requireFlags({ flags, names: ['environment'] });
     assertTarget({ requested: requested as string, connected });
     if (!accountDeletion) {

@@ -2973,6 +2973,7 @@
   "church_modules_load_failed": "Não foi possível carregar os módulos.",
   "church_modules_scheduling_name": "Escala de voluntários",
   "church_modules_scheduling_description": "Organiza quem serve, onde e quando em cada evento.",
+  "church_modules_read_only": "Só leitura",
   "church_modules_turning_off": "Desligando",
   "church_modules_off": "Desligada",
   "church_modules_scheduling_turn_off_everyone": "A Escala de voluntários some para todos da igreja, e ninguém mais recebe os avisos dela.",

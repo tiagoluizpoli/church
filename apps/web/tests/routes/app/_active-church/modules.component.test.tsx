@@ -1951,6 +1951,30 @@ describe('while a Bill is overdue', () => {
     expect(row).not.toHaveTextContent('Ao ligar antes desse dia');
   });
 
+  it.each([
+    ['an Admin without bills', undefined],
+    ['the Owner', OWNER],
+  ])('a locked Module says "Só leitura", on the switch too: %s (#2057)', async (_, who) => {
+    if (who) caller = who;
+    stored = { ...stored, isOn: true, locked: true };
+    open();
+
+    expect(await theSwitch()).toHaveAccessibleDescription(
+      expect.stringContaining('Só leitura'),
+    );
+    expect(screen.getByRole('listitem', { name: NAME })).not.toHaveTextContent(
+      /fatura|atrasad|R\$ (?!99\/mês)/,
+    );
+  });
+
+  it('a late Bill that locks nothing yet shows no "Só leitura" (#2057)', async () => {
+    stored = { ...stored, isOn: true };
+    open();
+
+    await theSwitch();
+    expect(screen.queryByText('Só leitura')).toBeNull();
+  });
+
   it('the off row sends an Admin to the Owner, with no word about a Bill (#2057)', async () => {
     open();
 
@@ -2027,7 +2051,9 @@ describe('a turn-off Billing asked for', () => {
     open();
 
     const row = await screen.findByRole('listitem', { name: NAME });
-    expect(await within(row).findByText('Desligando')).toBeVisible();
+    // Locked now, which no line says; its turn-off is in the line below.
+    expect(await within(row).findByText('Só leitura')).toBeVisible();
+    expect(within(row).queryByText('Desligando')).toBeNull();
     expect(row).toHaveTextContent(
       m.church_modules_scheduling_automatic_waiting({
         time: '20/12/2026 19:00',

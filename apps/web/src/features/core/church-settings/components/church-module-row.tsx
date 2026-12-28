@@ -43,6 +43,7 @@ export function ModuleRow({
 }: ModuleRowProps) {
   const { module, isOn, turningOff, listPriceReais, dataRetention } = item;
   const texts = MODULE_TEXTS[module];
+  const isLocked = isOn && item.locked;
   // Fails closed, as the server does: no price, or a Bill overdue, no turning on.
   const cannotTurnOn = !isOn && (listPriceReais === null || turnOnBlocked);
   // Why the switch is greyed; the debt is named only to who may see bills.
@@ -143,12 +144,15 @@ export function ModuleRow({
             aria-live="polite"
             className="inline-flex empty:hidden"
           >
-            {turningOff ? (
+            {/* Read-only first: it is so now, and a line below says the turn-off's day. */}
+            {isLocked || turningOff ? (
               <Badge
                 variant="outline"
                 className="border-amber-600/40 bg-amber-500/8 text-amber-700 dark:text-amber-300"
               >
-                {m.church_modules_turning_off()}
+                {isLocked
+                  ? m.church_modules_read_only()
+                  : m.church_modules_turning_off()}
               </Badge>
             ) : isOn ? null : (
               <Badge variant="outline">{m.church_modules_off()}</Badge>

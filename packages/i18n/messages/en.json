@@ -2973,6 +2973,7 @@
   "church_modules_load_failed": "Couldn't load the modules.",
   "church_modules_scheduling_name": "Volunteer Scheduling",
   "church_modules_scheduling_description": "Organizes who serves, where and when at each Event.",
+  "church_modules_read_only": "Read-only",
   "church_modules_turning_off": "Turning off",
   "church_modules_off": "Off",
   "church_modules_scheduling_turn_off_everyone": "Volunteer Scheduling disappears for everyone in the church, and nobody gets its notifications any more.",

@@ -117,6 +117,8 @@ There is no live production data — every existing row is seed or manual test d
 | FR-006 | System MUST handle DST via IANA timezone names, never fixed offsets. | **Kept** | Unchanged. |
 | FR-007 | Availability input components MUST display a prominent timezone indicator reflecting the Church's timezone. | **Amended** | Reversed, not refined: the toggle and any indicator are removed entirely. Church time is implied for anyone serving — there is no viewer's timezone left to indicate ([#129](https://github.com/tiagoluizpoli/church/issues/129)). |
 
+FR-004 since #2074: UTC stays the database's default; `operator provision-church` creates a Church in `America/Sao_Paulo` unless its `--timezone` says otherwise.
+
 ### Key Entities
 
 | Entity | Disposition | Note |

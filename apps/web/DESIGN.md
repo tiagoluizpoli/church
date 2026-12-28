@@ -16,7 +16,7 @@ colors:
   muted-foreground: "oklch(0.48 0.024 250)"
   accent: "oklch(0.948 0.018 247)"
   accent-foreground: "oklch(0.324 0.037 252)"
-  destructive: "oklch(0.56 0.207 26)"
+  destructive: "oklch(0.52 0.207 26)"
   border: "oklch(0.885 0.012 242)"
   input: "oklch(0.902 0.012 242)"
   ring: "oklch(0.532 0.082 254)"
@@ -186,7 +186,7 @@ Restrained by default: tinted cool-blue neutrals carry almost the entire surface
 ### Status (outside the brand palette, by design)
 - **Confirmed Green** (`status-success`, Tailwind `green-600`): published-assignment icon, positive suggestion markers. Its text form is `green-700` in light mode and `green-400` in dark mode.
 - **Pending Amber** (`status-warning`, Tailwind `yellow-500`): partial or unanswered availability on a suggestion, an assignee who is unavailable or unqualified for the slot. Its text form is `yellow-700` / `yellow-300`. A sibling `amber` family (`amber-500/8` fill, `amber-600`/`amber-700` text) carries needs-attention notices such as "removed from this church" and a usual setup that needs review.
-- **Conflict Red** (`destructive`): staffing under 50%, failed assignment writes, destructive actions, unavailable/double-booked conflict chips. Lightness was lowered to 0.56 so it measures 5.1:1 on `card` and 4.85:1 on `background`, passing AA as small text on every surface; at 0.614 it measured 4.05:1 on `card`, and at 0.58 4.46:1 on `background`.
+- **Conflict Red** (`destructive`): staffing under 50%, failed assignment writes, destructive actions, unavailable/double-booked conflict chips. Lightness was lowered to 0.52 so it passes AA as small text on every surface and on its own `destructive/10` tint: 6.03:1 on `card`, 5.77:1 on `background`, and 5.05:1 and 4.84:1 on the tint over them; at 0.56 the tint measured 4.33:1 and 4.15:1. In dark the tint is the same 10%, 4.68:1 over `card`.
 
 ### Dark Mode
 Dark mode is a deliberate re-tuning, not a straight invert. `background` drops to a near-black cool slate (`oklch(0.205 0.018 252)`) rather than pure black. `primary` lightens and desaturates to `oklch(0.72 0.066 238)`, because Deep Chapel Blue would fail contrast as a fill on a dark surface, and `primary-foreground` stays dark (`oklch(0.226 0.022 254)`) instead of flipping to white. `card` sits one step lighter than `background` (`oklch(0.24 0.018 252)`) and `sidebar` one step darker (`oklch(0.186 0.016 252)`), so the chrome still reads as its own layer. `destructive` lightens to `oklch(0.682 0.183 24)`. The Staffing Meter fills come from their own `--meter-*` tokens and re-tune per theme (see Staffing Meter), so a fill keeps 3:1 against its track and surface in both.

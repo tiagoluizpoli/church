@@ -28,10 +28,13 @@ export function FinanceDropPanel() {
   const { allows } = CHURCH_ROLES[role];
 
   return (
-    <section aria-labelledby={titleId} className="surface-panel space-y-4 p-4">
+    <section
+      aria-labelledby={titleId}
+      className="surface-panel workspace-panel-lg space-y-4"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="space-y-1">
-          <h2 id={titleId} className="font-semibold text-lg">
+          <h2 id={titleId} className="workspace-section-title">
             {m.billing_finance_role_title()}
           </h2>
           <p className="text-muted-foreground text-sm">{allows()}</p>

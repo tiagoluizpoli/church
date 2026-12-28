@@ -179,6 +179,7 @@ beforeEach(() => {
     http.get(`${API}/billing`, () =>
       HttpResponse.json({
         currentBill: null,
+        billCounts: { open: 0, overdue: 0 },
         paymentMethod: 'pix-or-boleto-monthly',
         pixAutomatic: null,
         alerts: [],
@@ -192,6 +193,7 @@ beforeEach(() => {
         memberRange: { from: 151, upTo: 500 },
         lines: [],
         notes: [],
+        runningTrials: [],
         totalCentavos: 0,
       }),
     ),

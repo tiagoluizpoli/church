@@ -6182,6 +6182,12 @@ export type PreviewNextBill200NotesItem = {
   locked: true;
 };
 
+export type PreviewNextBill200RunningTrialsItem = {
+  module: string;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$ */
+  lastDay: string;
+};
+
 export type PreviewNextBill200NoBillReason = typeof PreviewNextBill200NoBillReason[keyof typeof PreviewNextBill200NoBillReason];
 
 
@@ -6202,6 +6208,7 @@ export type PreviewNextBill200 = {
   memberRange: PreviewNextBill200MemberRange;
   lines: PreviewNextBill200LinesItem[];
   notes: PreviewNextBill200NotesItem[];
+  runningTrials: PreviewNextBill200RunningTrialsItem[];
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991
@@ -6352,6 +6359,19 @@ export type GetBilling200CurrentBill = {
   lines: GetBilling200CurrentBillLinesItem[];
 } | null;
 
+export type GetBilling200BillCounts = {
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  open: number;
+  /**
+     * @minimum 0
+     * @maximum 9007199254740991
+     */
+  overdue: number;
+};
+
 export type GetBilling200PaymentMethod = typeof GetBilling200PaymentMethod[keyof typeof GetBilling200PaymentMethod];
 
 
@@ -6447,6 +6467,7 @@ export type GetBilling200 = {
   isBillingOff: boolean;
   /** @nullable */
   currentBill: GetBilling200CurrentBill;
+  billCounts: GetBilling200BillCounts;
   paymentMethod: GetBilling200PaymentMethod;
   /** @nullable */
   pixAutomatic: GetBilling200PixAutomatic;

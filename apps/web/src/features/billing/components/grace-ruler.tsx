@@ -73,8 +73,11 @@ export function GraceRuler({
   }
 
   return (
-    <section aria-labelledby={titleId} className="surface-panel space-y-3 p-4">
-      <h2 id={titleId} className="font-semibold text-lg">
+    <section
+      aria-labelledby={titleId}
+      className="surface-panel workspace-panel-lg space-y-3"
+    >
+      <h2 id={titleId} className="workspace-section-title">
         {isOneOfSeveral
           ? m.billing_grace_ruler_title_month({ month: billMonth(bill.month) })
           : m.billing_grace_ruler_title()}

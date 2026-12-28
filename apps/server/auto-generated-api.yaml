@@ -13128,7 +13128,8 @@ paths:
         once confirmed: its issue and due dates, the member count and Member
         Range that price it, one line per Module charged (the full month it
         covers, or the pro-rated rest of this month) in centavos rounded line by
-        line, notes for Modules still in their Trial, and the total. A month a
+        line, notes for Modules still in their Trial on that 1st, the last day
+        of every Trial running today (`runningTrials`), and the total. A month a
         Courtesy leaves without a Bill answers `noBillReason: courtesy`, with no
         line. Changes nothing. A Module that doesn't exist or is always on is
         refused as not switchable, and a next Bill whose line has no price in
@@ -13263,6 +13264,21 @@ paths:
                             - module
                             - locked
                           additionalProperties: false
+                  runningTrials:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        module:
+                          type: string
+                        lastDay:
+                          type: string
+                          format: date
+                          pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      required:
+                        - module
+                        - lastDay
+                      additionalProperties: false
                   totalCentavos:
                     type: integer
                     minimum: -9007199254740991
@@ -13278,6 +13294,7 @@ paths:
                   - memberRange
                   - lines
                   - notes
+                  - runningTrials
                   - totalCentavos
                 additionalProperties: false
         "401":
@@ -13396,20 +13413,21 @@ paths:
       description: "This month's Bill in the Church's time zone, or null: its total,
         month, issued and due days, lines, standing and whether Pagar agora is
         offered (unpaid with a payable charge, never R$ 0 or forgiven). Overdue
-        is unpaid past its due day. The payment method (Pix Automático while it
-        is active) and Pix Automático's state, null while the deployment's
-        setting is off or it has no payment provider: not set up (never,
-        cancelled, or a QR code nobody paid), pending its first payment, active,
-        or stopped (the bank refused it, or it expired or was revoked at the
-        bank after it worked). The Member Range alerts (approaching the next
-        Range, with what each paid Module costs now and there; crossed into a
-        higher one) while a paid Module is on. The next Bill is
-        `previewNextBill`'s. `isBillingOff` says the deployment has no payment
-        provider: then no Bill is overdue and Pagar agora is never offered. Each
-        Bill's Service Invoice (nota fiscal) by its last saved state;
-        `showsServiceInvoices` is false while invoices are off and no Bill of
-        the Church has one. Calls no provider. Only who may see the Church's
-        bills: the Owner and Finance."
+        is unpaid past its due day. `billCounts` counts every unpaid Bill of the
+        Church, whatever its month, as open or overdue, never both. The payment
+        method (Pix Automático while it is active) and Pix Automático's state,
+        null while the deployment's setting is off or it has no payment
+        provider: not set up (never, cancelled, or a QR code nobody paid),
+        pending its first payment, active, or stopped (the bank refused it, or
+        it expired or was revoked at the bank after it worked). The Member Range
+        alerts (approaching the next Range, with what each paid Module costs now
+        and there; crossed into a higher one) while a paid Module is on. The
+        next Bill is `previewNextBill`'s. `isBillingOff` says the deployment has
+        no payment provider: then no Bill is overdue and Pagar agora is never
+        offered. Each Bill's Service Invoice (nota fiscal) by its last saved
+        state; `showsServiceInvoices` is false while invoices are off and no
+        Bill of the Church has one. Calls no provider. Only who may see the
+        Church's bills: the Owner and Finance."
       responses:
         "200":
           description: Default Response
@@ -13535,6 +13553,21 @@ paths:
                       - canPay
                       - serviceInvoice
                       - lines
+                    additionalProperties: false
+                  billCounts:
+                    type: object
+                    properties:
+                      open:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                      overdue:
+                        type: integer
+                        minimum: 0
+                        maximum: 9007199254740991
+                    required:
+                      - open
+                      - overdue
                     additionalProperties: false
                   paymentMethod:
                     type: string
@@ -13663,6 +13696,7 @@ paths:
                 required:
                   - isBillingOff
                   - currentBill
+                  - billCounts
                   - paymentMethod
                   - pixAutomatic
                   - alerts

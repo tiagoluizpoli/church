@@ -33,10 +33,10 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
   return (
     <section
       aria-labelledby={titleId}
-      className="surface-panel space-y-4 p-4"
+      className="surface-panel workspace-panel-lg space-y-4"
       data-testid="past-bills"
     >
-      <h2 id={titleId} className="font-semibold text-lg">
+      <h2 id={titleId} className="workspace-section-title">
         {m.billing_past_title()}
       </h2>
       {query.data ? (

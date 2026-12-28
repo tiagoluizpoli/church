@@ -96,6 +96,7 @@ const BILL: PreviewNextBill200 = {
   memberRange: { from: 151, upTo: 500 },
   lines: [],
   notes: [],
+  runningTrials: [],
   totalCentavos: 0,
 };
 
@@ -180,6 +181,7 @@ beforeEach(() => {
   lookupCep.mockReset();
   billing = {
     isBillingOff: false,
+    billCounts: { open: 1, overdue: 0 },
     currentBill: bill(),
     paymentMethod: 'pix-or-boleto-monthly',
     // The deployment's setting is off: the server sends no state.
@@ -304,18 +306,58 @@ describe('who opens Faturamento', () => {
     expect([billingReads, pastReads, profileReads]).toEqual([0, 0, 0]);
   });
 
-  it("shows who sees the bills today's count and Member Range, information only", async () => {
+  it('names in the header what prices the Church and how many of all its Bills are unpaid', async () => {
+    // More than this month's Bill alone: the server counts every one.
+    billing = { ...billing, billCounts: { open: 2, overdue: 3 } };
     open();
 
     expect(
       await screen.findByRole('heading', { level: 1, name: 'Faturamento' }),
     ).toHaveFocus();
     expect(await screen.findByTestId('billing-range-chip')).toHaveTextContent(
-      'Faixa151 a 500 membros',
+      /^Faixa de preço151 a 500 membros$/,
     );
     expect(screen.getByTestId('billing-count-chip')).toHaveTextContent(
-      'Maior número de membros neste mês212',
+      /^Maior número de membros no mês212$/,
     );
+    expect(await screen.findByTestId('billing-open-chip')).toHaveTextContent(
+      /^Faturas em aberto2$/,
+    );
+    expect(screen.getByTestId('billing-overdue-chip')).toHaveTextContent(
+      /^Faturas atrasadas3$/,
+    );
+  });
+
+  it('names them in English too', async () => {
+    overwriteGetLocale(() => 'en');
+    open();
+
+    expect(await screen.findByTestId('billing-open-chip')).toHaveTextContent(
+      /^Open bills1$/,
+    );
+    expect(screen.getByTestId('billing-overdue-chip')).toHaveTextContent(
+      /^Overdue bills0$/,
+    );
+    expect(await screen.findByTestId('billing-range-chip')).toHaveTextContent(
+      /^Price range151 to 500 members$/,
+    );
+    expect(screen.getByTestId('billing-count-chip')).toHaveTextContent(
+      /^Highest member count this month212$/,
+    );
+  });
+
+  it('counts nothing while the Bills cannot be read', async () => {
+    mswServer.use(
+      http.get(`${API}/billing`, () =>
+        HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 422 }),
+      ),
+    );
+    open();
+
+    expect(await screen.findByTestId('billing-error')).toBeVisible();
+    expect(await screen.findByTestId('billing-range-chip')).toBeVisible();
+    expect(screen.queryByTestId('billing-open-chip')).toBeNull();
+    expect(screen.queryByTestId('billing-overdue-chip')).toBeNull();
   });
 });
 
@@ -1512,16 +1554,160 @@ describe('alerts, payment method and the next Bill', () => {
     expect(within(panel).queryByRole('button')).toBeNull();
     expect(within(panel).queryByTestId('pix-automatic')).toBeNull();
   });
+});
 
-  it('shows the next Bill, which can still change until the 1st', async () => {
-    open();
-
-    // The panel shows its title over a skeleton until the next Bill is read.
+describe('Próxima fatura', () => {
+  const NEXT_BILL = `${API}/church-settings/modules/next-bill`;
+  const FULL_LINE = {
+    module: 'scheduling',
+    kind: 'full',
+    days: 31,
+    unitPriceReais: 99,
+    amountCentavos: 9900,
+  };
+  const answer = (given: object) =>
+    mswServer.use(
+      http.post(NEXT_BILL, () =>
+        HttpResponse.json({
+          ...BILL,
+          issuedOn: '2027-01-01',
+          dueOn: '2027-01-10',
+          lines: [],
+          notes: [],
+          totalCentavos: 0,
+          ...given,
+        }),
+      ),
+    );
+  // The panel shows its title over a skeleton until the next Bill is read.
+  const read = async () => {
     const region = await screen.findByRole('region', {
       name: 'Próxima fatura',
     });
-    await within(region).findByText(/A faixa ainda pode mudar até o dia 1º\./);
+    await within(region).findByText('Total');
+    return region;
+  };
+  const total = (region: HTMLElement) =>
+    within(region).getByText('Total').parentElement as HTMLElement;
+
+  it('shows the Bill issued on the 1st, which can still change until then', async () => {
+    answer({ lines: [FULL_LINE], totalCentavos: 9900 });
+    open();
+
+    const region = await read();
+    expect(region).toHaveTextContent('Emitida em 01/01 · vence em 10/01');
+    expect(region).toHaveTextContent(
+      'Escala de voluntáriosJaneiro 2027, mês inteiroR$ 99,00',
+    );
+    expect(total(region)).toHaveTextContent('TotalR$ 99,00');
     expect(region).toHaveTextContent('A faixa ainda pode mudar até o dia 1º.');
+  });
+
+  it('adds the rest of this month for a Module turned on again after its Trial', async () => {
+    answer({
+      lines: [
+        { ...FULL_LINE, kind: 'pro-rated', days: 13, amountCentavos: 4150 },
+        FULL_LINE,
+      ],
+      totalCentavos: 14050,
+    });
+    open();
+
+    const region = await read();
+    expect(region).toHaveTextContent('19/12 a 31/12, proporcional (13 dias)');
+    expect(total(region)).toHaveTextContent('TotalR$ 140,50');
+  });
+
+  it('says when charging starts for a Module still in its Trial', async () => {
+    answer({
+      notes: [
+        {
+          module: 'scheduling',
+          chargeableFrom: '2027-01-20',
+          firstBillOn: '2027-02-01',
+        },
+      ],
+    });
+    open();
+
+    const region = await read();
+    expect(region).toHaveTextContent(
+      'Escala de voluntários está no período de teste até 19/01. A cobrança começa na fatura de 01/02.',
+    );
+    expect(total(region)).toHaveTextContent('TotalNada a pagar');
+  });
+
+  it('says when a Trial that ends before the 1st is over and the price after, once for its two lines', async () => {
+    // Finance alone, who may not read the Modules: the Bill's own answer says it.
+    answer({
+      lines: [
+        { ...FULL_LINE, kind: 'pro-rated', days: 12, amountCentavos: 3832 },
+        FULL_LINE,
+      ],
+      runningTrials: [{ module: 'scheduling', lastDay: '2026-12-19' }],
+      totalCentavos: 13732,
+    });
+    open();
+
+    const region = await read();
+    expect(
+      within(region).getAllByText(
+        'Em período de teste: grátis até 19/12. Depois, R$ 99/mês.',
+      ),
+    ).toHaveLength(1);
+  });
+
+  it('says a Trial that runs past the 1st in its note alone', async () => {
+    answer({
+      notes: [
+        {
+          module: 'scheduling',
+          chargeableFrom: '2027-01-20',
+          firstBillOn: '2027-02-01',
+        },
+      ],
+      runningTrials: [{ module: 'scheduling', lastDay: '2027-01-19' }],
+    });
+    open();
+
+    const region = await read();
+    expect(region).toHaveTextContent('está no período de teste até 19/01');
+    expect(region).not.toHaveTextContent('Em período de teste');
+  });
+
+  it('names the days a locked Module is charged, up to the day before its Lock (O3)', async () => {
+    // #1809's O3 example: a Trial over on 04/01 and a Lock on 25/01.
+    answer({
+      issuedOn: '2027-02-01',
+      dueOn: '2027-02-10',
+      lines: [
+        {
+          ...FULL_LINE,
+          kind: 'pro-rated',
+          days: 20,
+          amountCentavos: 6387,
+          throughDay: '2027-01-24',
+        },
+      ],
+      notes: [{ module: 'scheduling', locked: true }],
+      totalCentavos: 6387,
+    });
+    open();
+
+    const region = await read();
+    expect(region).toHaveTextContent('05/01 a 24/01, proporcional (20 dias)');
+    expect(total(region)).toHaveTextContent('TotalR$ 63,87');
+  });
+
+  it('says a locked Module stays off the Bill while it is read-only', async () => {
+    answer({ notes: [{ module: 'scheduling', locked: true }] });
+    open();
+
+    const region = await read();
+    expect(region).toHaveTextContent(
+      'Escala de voluntários fica fora da fatura se ainda estiver só para leitura no dia 1º.',
+    );
+    expect(total(region)).toHaveTextContent('TotalNada a pagar');
   });
 });
 

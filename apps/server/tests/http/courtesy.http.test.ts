@@ -522,7 +522,11 @@ describe('a Courtesy during a Trial', () => {
     await buildChurchAt('2027-03-20');
     await tick('2027-03-20 10:00');
     at('2027-03-31 23:00');
+    const trial = { module: 'scheduling', lastDay: '2027-04-18' };
+    expect((await previewNextBill()).runningTrials).toEqual([trial]);
     await grant('2027-06-30');
+    // The Courtesy is what makes it free from here on.
+    expect((await previewNextBill()).runningTrials).toEqual([]);
 
     await tick('2027-04-11 09:00');
     await tick('2027-04-17 09:00');

@@ -71,12 +71,21 @@ export interface ReadBillingInput {
   churchId: ChurchId;
 }
 
+/** Every unpaid Bill of the Church, whatever its month, in one of the two. */
+export interface BillCounts {
+  /** Unpaid and not overdue. */
+  open: number;
+  /** By the one overdue rule (#1552). */
+  overdue: number;
+}
+
 /** Faturamento's top (spec #1551, section 12, `getBilling`). */
 export interface BillingOverview {
   /** The deployment has no payment provider: nothing can be paid (#1912). */
   isBillingOff: boolean;
   /** This month's Bill, in the Church's time zone; null without one. */
   currentBill: ChurchBillView | null;
+  billCounts: BillCounts;
   paymentMethod: BillingPaymentMethod;
   /**
    * Pix Automático's state; null while the deployment's setting is off or it
@@ -135,6 +144,14 @@ export interface ViewsOfInput {
   timeZone: string;
 }
 
+export interface CountUnpaidInput {
+  churchId: ChurchId;
+  today: CalendarDay;
+  timeZone: string;
+}
+
+export type LateAmongInput = Omit<ViewsOfInput, 'churchId'>;
+
 export interface IsLateInput {
   summary: ChurchBillSummary;
   today: CalendarDay;
@@ -186,7 +203,10 @@ export interface BillingReaderDependencies {
   courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   billRepository: Pick<
     BillRepository,
-    'findChurchBillOfMonth' | 'findChurchBillStatus' | 'listChurchBills'
+    | 'findChurchBillOfMonth'
+    | 'findChurchBillStatus'
+    | 'listChurchBills'
+    | 'listUnpaidChurchBills'
   >;
   memberCountRepository: Pick<MemberCountRepository, 'findHighest'>;
   /** Which paid Modules are on: Range alerts show only with one. */

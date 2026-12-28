@@ -17,6 +17,7 @@ import type {
   FindChurchBillStatusInput,
   ListChurchBillsInput,
   ListChurchesToBillInput,
+  ListUnpaidChurchBillsInput,
   SaveBilledMonthInput,
 } from '../../domain/contracts/infrastructure/bill.repository';
 import type { StoredBillStatus } from '../../domain/services/bill/bill-standing.types';
@@ -246,6 +247,14 @@ export class DrizzleBillRepository implements BillRepository {
     });
   }
 
+  async listUnpaidChurchBills({
+    churchId,
+  }: ListUnpaidChurchBillsInput): Promise<ChurchBillSummary[]> {
+    return this.readChurchBills({
+      where: and(eq(bill.churchId, churchId), eq(bill.status, 'unpaid')),
+    });
+  }
+
   /** Bills latest month first (unique per Church), with their lines. */
   private async readChurchBills({
     where,
@@ -258,7 +267,7 @@ export class DrizzleBillRepository implements BillRepository {
       .select({ createdAt: sql`min(${charge.createdAt})` })
       .from(charge)
       .where(eq(charge.billId, bill.id));
-    const rows = await client
+    const query = client
       .select({
         id: bill.id,
         month: bill.month,
@@ -281,8 +290,8 @@ export class DrizzleBillRepository implements BillRepository {
         and(eq(charge.billId, bill.id), eq(charge.state, 'payable')),
       )
       .where(where)
-      .orderBy(desc(bill.month), asc(bill.id))
-      .limit(limit);
+      .orderBy(desc(bill.month), asc(bill.id));
+    const rows = await (limit === undefined ? query : query.limit(limit));
     if (rows.length === 0) return [];
     const lines = await client
       .select({

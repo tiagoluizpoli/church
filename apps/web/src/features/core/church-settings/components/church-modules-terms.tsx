@@ -11,7 +11,7 @@ import type {
 } from '@/features/core/church-settings/components/church-modules-terms.types';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
-/** The Terms page, in a tab of its own: a draft here is kept. */
+/** The Terms page, in a tab of its own: an open confirm window is kept. */
 export function TermsLink({ version }: TermsLinkProps) {
   return (
     <Link
@@ -31,7 +31,6 @@ export function TermsLink({ version }: TermsLinkProps) {
 export function TermsAlert({
   terms: { version, mayAccept },
   hasModuleOn,
-  ownerNeededId,
 }: TermsAlertProps) {
   const titleId = useId();
   return (
@@ -42,13 +41,9 @@ export function TermsAlert({
       </AlertTitle>
       <AlertDescription className="space-y-1 text-sm">
         <p>
-          {mayAccept ? (
-            m.church_modules_terms_alert_owner({ version })
-          ) : (
-            <span id={ownerNeededId}>
-              {m.church_modules_terms_owner_needed()}
-            </span>
-          )}
+          {mayAccept
+            ? m.church_modules_terms_alert_owner({ version })
+            : m.church_modules_terms_owner_needed()}
           {hasModuleOn ? ` ${m.church_modules_terms_kept()}` : null}
         </p>
         <TermsLink version={version} />

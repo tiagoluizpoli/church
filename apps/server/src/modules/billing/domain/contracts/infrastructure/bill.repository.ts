@@ -55,6 +55,10 @@ export interface ListChurchBillsInput {
   tx?: TransactionContext;
 }
 
+export interface ListUnpaidChurchBillsInput {
+  churchId: ChurchId;
+}
+
 export interface FindChurchBillStatusInput {
   churchId: ChurchId;
   billId: string;
@@ -123,4 +127,8 @@ export interface BillRepository {
   ): Promise<StoredBillStatus | null>;
   /** The Church's Bills before a month, latest first (one per month). */
   listChurchBills(input: ListChurchBillsInput): Promise<ChurchBillSummary[]>;
+  /** Every unpaid Bill of the Church, whatever its month, latest first. */
+  listUnpaidChurchBills(
+    input: ListUnpaidChurchBillsInput,
+  ): Promise<ChurchBillSummary[]>;
 }

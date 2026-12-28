@@ -1,4 +1,7 @@
-import type { PreviewNextBillBody } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  PreviewNextBill200,
+  PreviewNextBillBody,
+} from '@/infrastructure/api/churchAPI.schemas';
 
 export interface UseNextBillInput {
   changes: PreviewNextBillBody['changes'];
@@ -11,8 +14,23 @@ export interface NextBillQueryInput {
   changes: PreviewNextBillBody['changes'];
 }
 
-/** Centavos by Module, as the preview's pro-rated lines give them. */
-export type ProRatedAmounts = Partial<Record<string, number>>;
+export interface UseChangedBillInput {
+  /** The Module switch asked about; none before the first. */
+  change: PreviewNextBillBody['changes'][number] | undefined;
+  /** Only for who may see the Church's bills, while the change is asked. */
+  enabled: boolean;
+}
+
+/** The next Bill with the asked change beside the one without it. */
+export interface ChangedBill {
+  /** Ready only with both answers just read, for this very change. */
+  status: 'loading' | 'failed' | 'ready';
+  before: PreviewNextBill200 | undefined;
+  after: PreviewNextBill200 | undefined;
+  /** What the rest of this month costs for the Module, in centavos. */
+  proRatedCentavos: number | undefined;
+  retry: () => void;
+}
 
 export interface UseBillPaymentInput {
   billId: string;

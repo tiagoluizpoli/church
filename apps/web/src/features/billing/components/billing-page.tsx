@@ -4,6 +4,7 @@ import {
   useBillingProfile,
   useMemberRange,
 } from '../billing-queries';
+import { BillingHeaderChips } from './billing-header-chips';
 import type { BillingPageProps } from './billing-profile.types';
 import { BillingProfilePanel } from './billing-profile-panel';
 import { CourtesyEndingAlert } from './courtesy-ending-alert';
@@ -14,7 +15,6 @@ import { OverdueSection } from './overdue-section';
 import { PastBillsPanel } from './past-bills-panel';
 import { PaymentMethodPanel } from './payment-method-panel';
 import { RangeAlerts } from './range-alerts';
-import { RangeChips } from './range-chips';
 import { TitledPanel } from './titled-panel';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -24,19 +24,11 @@ import {
 } from '@/components/workspace-page';
 import { RetryAlert } from '@/shared/components/retry-alert';
 
-const NO_CHANGES: [] = [];
-/**
- * Placed as on Módulos: the Bill wide, the next one beside it, below it on a
- * phone. The panels under them keep the Bill's column, so right edges line up.
- */
-const COLUMNS =
-  'grid items-start gap-4 lg:grid-cols-[minmax(0,48rem)_minmax(18rem,24rem)]';
-
 /**
  * Faturamento (spec #1551, section 10): who may see the Church's bills, the
- * Owner and Finance. The member count and Member Range, the alerts that need
- * attention, Fatura atual beside Próxima fatura, Forma de pagamento, Dados de
- * cobrança and Faturas anteriores. What the route composes from other
+ * Owner and Finance. The Member Range, member count and Bill counts, the
+ * alerts that need attention, Fatura atual and Dados de cobrança beside
+ * Próxima fatura and Forma de pagamento, then Faturas anteriores. What the route composes from other
  * features comes last, as children.
  */
 export function BillingPage({ nameOf, children }: BillingPageProps) {
@@ -51,15 +43,7 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
         title={m.nav_billing()}
         description={m.billing_description()}
         autoFocusTitle
-        aside={
-          range.data ? (
-            <RangeChips
-              {...range.data}
-              testIdPrefix="billing"
-              courtesy={billing.data?.courtesy}
-            />
-          ) : null
-        }
+        aside={<BillingHeaderChips range={range.data} billing={billing.data} />}
       />
       <OverdueSection />
       {/* A Bill with no payer asks for them itself, in Fatura atual. */}
@@ -76,8 +60,8 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
       {billing.data ? (
         <RangeAlerts alerts={billing.data.alerts} nameOf={nameOf} />
       ) : null}
-      {/* Placed by grid: on a phone the source order, from lg two stacks. */}
-      <div className={`${COLUMNS} lg:grid-rows-[auto_1fr]`}>
+      {/* Placed by grid: on a phone the source order, from lg two stacks, so no hole opens beside a short panel. */}
+      <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:grid-rows-[auto_1fr]">
         {billing.data ? (
           <CurrentBillPanel
             bill={billing.data.currentBill}
@@ -101,11 +85,11 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
             )}
           </TitledPanel>
         )}
-        <div className="lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <NextBillPanel changes={NO_CHANGES} nameOf={nameOf} />
-        </div>
-        <div className="space-y-4">
+        <div className="space-y-4 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <NextBillPanel nameOf={nameOf} />
           {billing.data ? <PaymentMethodPanel billing={billing.data} /> : null}
+        </div>
+        <div>
           {data ? (
             <BillingProfilePanel profile={data} />
           ) : (
@@ -125,7 +109,7 @@ export function BillingPage({ nameOf, children }: BillingPageProps) {
         </div>
       </div>
       <PastBillsPanel nameOf={nameOf} />
-      <div className={COLUMNS}>{children}</div>
+      {children}
     </WorkspacePage>
   );
 }

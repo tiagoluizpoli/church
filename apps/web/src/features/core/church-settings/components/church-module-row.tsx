@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { compareInstants, now, parseInstant, today } from '@lunalabs/time';
 import { Link } from '@tanstack/react-router';
 import { TriangleAlert } from 'lucide-react';
-import { useId, useRef } from 'react';
+import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
@@ -11,10 +11,7 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { Switch } from '@/components/ui/switch';
 import { useCancelModuleTurnOff } from '@/features/core/church-settings/church-modules-queries';
-import type {
-  ModuleRowProps,
-  TurnOffMeaningProps,
-} from '@/features/core/church-settings/components/church-module-row.types';
+import type { ModuleRowProps } from '@/features/core/church-settings/components/church-module-row.types';
 import {
   courtesyMeaning,
   dayAndMonth,
@@ -26,10 +23,7 @@ import {
 } from '@/features/core/church-settings/components/module-state-meaning';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-import {
-  formatCalendarDateOnly,
-  formatInstantOf,
-} from '@/shared/utils/church-time';
+import { formatInstantOf } from '@/shared/utils/church-time';
 import {
   requestErrorCode,
   requestErrorMessage,
@@ -38,56 +32,11 @@ import {
 /** The server says why, in words for who asked (#1918). */
 const TURN_OFF_NOT_CANCELLABLE = 'MODULE_TURN_OFF_AUTOMATIC';
 
-/** What goes and what stays, with the Open Cycles whose Schedules people stop seeing. */
-function TurnOffMeaning({
-  texts,
-  dataRetention,
-  openCycles,
-  owesBill,
-}: TurnOffMeaningProps) {
-  return (
-    <ul className="list-disc space-y-1 ps-5">
-      <li>{m.church_modules_scheduling_turn_off_everyone()}</li>
-      <li>
-        {m.church_modules_scheduling_turn_off_kept()}
-        {dataRetention
-          ? ` ${texts.turnOffRetention({ months: dataRetention.periodMonths })}`
-          : null}
-      </li>
-      {openCycles.length > 0 ? (
-        <li>
-          {openCycles.length === 1
-            ? m.church_modules_scheduling_turn_off_cycle_one()
-            : m.church_modules_scheduling_turn_off_cycles()}
-          <ul className="mt-1 space-y-1">
-            {openCycles.map(({ name, endDate }) => (
-              <li key={`${name}-${endDate}`} className="break-words">
-                {m.church_modules_cycle({
-                  name,
-                  date: formatCalendarDateOnly({ value: endDate }),
-                })}
-              </li>
-            ))}
-          </ul>
-        </li>
-      ) : null}
-      {owesBill ? <li>{m.church_modules_turn_off_still_owed()}</li> : null}
-    </ul>
-  );
-}
-
 export function ModuleRow({
   item,
-  openCycles,
-  isUnsaved: unsaved,
-  isSaving,
-  notice,
-  proRatedCentavos,
-  onFlip,
-  onNotice,
   turnOnBlocked,
-  seesBills,
   setupProgress,
+  onFlip,
   onModulesChanged,
 }: ModuleRowProps) {
   const { module, isOn, turningOff, listPriceReais, dataRetention } = item;
@@ -101,28 +50,23 @@ export function ModuleRow({
   // Billing asked it for a Module still locked, so nobody cancels it (spec #1552).
   const isAutomaticOff = turningOff?.kind === 'automatic';
   const { churchTimezone } = useTimezone();
-  // Under a Courtesy the off row says so before the flip, and never "teste".
-  const courtesyText = isOn || cannotTurnOn ? null : courtesyMeaning(item);
-  // A first turn-on starts the Trial, so it is offered before the flip too.
+  // Under a Courtesy the row says so beside its price, and never "teste".
+  const courtesyText =
+    turningOff || cannotTurnOn ? null : courtesyMeaning(item);
+  // A first turn-on starts the Trial, so it is offered before the switch is used.
   const offersTrial = !isOn && !cannotTurnOn && item.trial === null;
-  const flipText =
-    (unsaved || offersTrial) && !courtesyText
-      ? trialMeaning({
-          item,
-          timeZone: churchTimezone,
-          proRatedCentavos,
-          owes: turnOnBlocked,
-        })
-      : null;
-  // Said once: the next Bill beside the list tells it to who may see bills.
-  const runningText =
-    unsaved || turningOff || seesBills
+  const trialText =
+    turningOff || courtesyText
       ? null
-      : trialRunning({ item, timeZone: churchTimezone });
-  const trialText = flipText ?? runningText;
-  const nextStep = unsaved
-    ? null
-    : nextStepText({ item, texts, setupProgress });
+      : offersTrial
+        ? trialMeaning({
+            item,
+            timeZone: churchTimezone,
+            proRatedCentavos: undefined,
+            owes: turnOnBlocked,
+          })
+        : trialRunning({ item, timeZone: churchTimezone });
+  const nextStep = nextStepText({ item, texts, setupProgress });
   const appliesNotBefore =
     turningOff && parseInstant({ value: turningOff.appliesNotBefore });
   // The day it turns off, while it waits for the month's end; past it only a
@@ -135,6 +79,7 @@ export function ModuleRow({
         )
       : null;
   const cancel = useCancelModuleTurnOff({ onModulesChanged });
+  const [isTooLate, setIsTooLate] = useState(false);
   const switchRef = useRef<HTMLElement>(null);
   const id = useId();
 
@@ -142,13 +87,13 @@ export function ModuleRow({
     if (cancel.isPending) return;
     // This button leaves with the wait; the switch stays.
     switchRef.current?.focus();
-    onNotice(undefined);
+    setIsTooLate(false);
     cancel.mutate(
       { module },
       {
         onSuccess: ({ isOn: staysOn }) => {
           if (staysOn) toast.success(texts.cancelled());
-          else onNotice('cancel-too-late');
+          else setIsTooLate(true);
         },
       },
     );
@@ -163,12 +108,13 @@ export function ModuleRow({
         ref={switchRef}
         id={`${id}-switch`}
         aria-describedby={`${id}-description ${id}-state ${id}-price ${id}-courtesy`}
-        checked={unsaved ? !isOn : isOn}
+        checked={isOn}
         // Not disabled, so it keeps the focus; while a turn-off waits only Cancelar cancels it.
-        readOnly={
-          isSaving || cancel.isPending || turningOff !== null || cannotTurnOn
-        }
-        onCheckedChange={onFlip}
+        readOnly={cancel.isPending || turningOff !== null || cannotTurnOn}
+        onCheckedChange={() => {
+          setIsTooLate(false);
+          onFlip();
+        }}
         className="data-readonly:cursor-not-allowed data-readonly:opacity-50"
       />
       <div className="min-w-0 flex-1 space-y-1">
@@ -185,9 +131,7 @@ export function ModuleRow({
             aria-live="polite"
             className="inline-flex empty:hidden"
           >
-            {unsaved ? (
-              <Badge variant="secondary">{m.church_modules_unsaved()}</Badge>
-            ) : turningOff ? (
+            {turningOff ? (
               <Badge
                 variant="outline"
                 className="border-amber-600/40 bg-amber-500/8 text-amber-700 dark:text-amber-300"
@@ -220,12 +164,8 @@ export function ModuleRow({
           {listPriceReais === null ? (
             <p className="font-medium">{m.church_modules_no_price()}</p>
           ) : null}
-          {notice ? (
-            <p className="font-medium">
-              {notice === 'cancel-too-late'
-                ? texts.cancelTooLate()
-                : m.church_modules_already_changed()}
-            </p>
+          {isTooLate ? (
+            <p className="font-medium">{texts.cancelTooLate()}</p>
           ) : null}
           {courtesyText ? (
             <p id={`${id}-courtesy`} className="font-medium">
@@ -245,28 +185,6 @@ export function ModuleRow({
               </Link>
             </p>
           ) : null}
-          {unsaved && isOn ? (
-            <TurnOffMeaning
-              texts={texts}
-              dataRetention={dataRetention}
-              openCycles={openCycles}
-              owesBill={seesBills && turnOnBlocked}
-            />
-          ) : null}
-          {unsaved && !isOn ? (
-            <ul className="list-disc space-y-1 ps-5">
-              <li>{texts.turnOnEveryone()}</li>
-              <li>
-                {deletedOn
-                  ? texts.turnOnDeleted({
-                      day: formatCalendarDateOnly({ value: deletedOn }),
-                    })
-                  : dataRetention
-                    ? texts.turnOnKept()
-                    : texts.turnOnFirst()}
-              </li>
-            </ul>
-          ) : null}
           {turningOff ? (
             <p>
               {turnsOffOn
@@ -281,7 +199,7 @@ export function ModuleRow({
                   })}
             </p>
           ) : null}
-          {!isOn && !unsaved && offText ? (
+          {!isOn && offText ? (
             deletionComing ? (
               <Alert
                 role="status"

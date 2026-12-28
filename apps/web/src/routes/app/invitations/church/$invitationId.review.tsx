@@ -33,6 +33,7 @@ import type {
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { randomId } from '@/shared/utils/id';
+import { invitationRefusalOf } from '@/shared/utils/invitation-refusal';
 import { shouldRetry } from '@/utils/api';
 import { redemptionApi } from '@/utils/api-instances';
 
@@ -89,13 +90,19 @@ function ChurchInvitationReviewContent({
 
   const acceptMutation = useMutation({
     mutationFn: (reviewToken: string) =>
-      redemptionApi.acceptChurchInvitation(invitationId, {
-        idempotencyKey,
-        reviewToken,
-      }),
+      redemptionApi
+        .acceptChurchInvitation(invitationId, {
+          idempotencyKey,
+          reviewToken,
+        })
+        .catch((error: unknown) => invitationRefusalOf({ error })),
     onSuccess: async (outcome) => {
       // Nothing was granted: show the refreshed offer for a fresh acceptance.
-      if (outcome.kind === 'offer-changed') {
+      // A refused login reads it again for the masked email to show.
+      if (
+        outcome.kind === 'offer-changed' ||
+        outcome.kind === 'identity-mismatch'
+      ) {
         await statusQuery.refetch();
         return;
       }
@@ -172,6 +179,8 @@ function ChurchInvitationReviewContent({
       <WrongLoginNotice
         maskedEmail={status.maskedEmail}
         onLogOut={handleLogOut}
+        // Refused on accept: the plain notice, without the arrival icon.
+        withIcon={acceptMutation.data?.kind !== 'identity-mismatch'}
       />
     );
   }
@@ -191,20 +200,9 @@ function ChurchInvitationReviewContent({
   const acceptFailure: AcceptFailure | null =
     acceptData &&
     (acceptData.kind === 'retryable-failure' ||
-      acceptData.kind === 'terminal-failure' ||
-      acceptData.kind === 'identity-mismatch')
+      acceptData.kind === 'terminal-failure')
       ? acceptData
       : null;
-
-  if (acceptFailure?.kind === 'identity-mismatch') {
-    return (
-      <WrongLoginNotice
-        maskedEmail={acceptFailure.maskedEmail}
-        onLogOut={handleLogOut}
-        withIcon={false}
-      />
-    );
-  }
 
   const canRetry = acceptFailure?.kind !== 'terminal-failure';
   // Stay busy through the hop home after a grant so a second click can't fire.

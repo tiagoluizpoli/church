@@ -429,7 +429,7 @@ describe('Signed-in Church-only acceptance HTTP boundary', () => {
       ]);
     });
 
-    it('accepts nothing, answers identity-mismatch with the masked email and logs it', async () => {
+    it('accepts nothing, refuses with 403, showing no address, and logs it', async () => {
       const invitationId = await inviteBrunoToChurchB({
         churchAccessLevel: 'member',
       });
@@ -445,10 +445,12 @@ describe('Signed-in Church-only acceptance HTTP boundary', () => {
 
       const accepted = await accept({ invitationId, cookie, reviewToken });
 
+      expect(accepted.statusCode).toBe(403);
       expect(accepted.json()).toEqual({
-        kind: 'identity-mismatch',
-        maskedEmail: 'f***@fixture.test',
+        error: 'FORBIDDEN',
+        message: expect.any(String),
       });
+      expect(accepted.body).not.toContain(brunoEmail());
       expect(
         await mismatchesLoggedFor(fixture.memberNoVolunteerA),
       ).toHaveLength(1);
@@ -583,11 +585,10 @@ describe('Signed-in Church-only acceptance HTTP boundary', () => {
       expect((await readStatus({ invitationId, cookie })).json()).toEqual({
         kind: 'unavailable',
       });
-      expect(
-        (await accept({ invitationId, cookie, reviewToken })).json(),
-      ).toEqual({
-        kind: 'terminal-failure',
-        reason: 'INVITATION_UNAVAILABLE',
+      const refused = await accept({ invitationId, cookie, reviewToken });
+      expect(refused.statusCode).toBe(404);
+      expect(refused.json()).toMatchObject({
+        error: 'INVITATION_UNAVAILABLE',
       });
       expect(
         await membershipsOf({

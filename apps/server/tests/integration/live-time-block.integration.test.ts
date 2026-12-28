@@ -930,6 +930,9 @@ describe('notification facts and Cycle counts', () => {
         db,
       }),
       swapRequestRepository: new DrizzleSwapRequestRepository({ db }),
+      // This fact asks neither.
+      authorityManager: {} as never,
+      ministrySchedulingSettingsRepository: {} as never,
       webBaseUrl: 'http://web.test',
     });
 

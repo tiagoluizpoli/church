@@ -131,6 +131,7 @@ export class SchedulingNotificationKinds
       needsAction: ({ owner, notices }) =>
         this.schedulingFacts.cycleUnprepared({
           churchId: owner.churchId,
+          userId: owner.userId,
           notices,
         }),
     };
@@ -144,11 +145,14 @@ export class SchedulingNotificationKinds
       dataSchema: schedulingNotificationRequestDataSchemas.schedule_published,
       factsSchema:
         schedulingNotificationDeliveryFactsSchemas.schedule_published,
-      loadFacts: async ({ data }) =>
+      loadFacts: async ({ to, data }) =>
         withQueuedIdentity({
           resolved: {
             ...data,
-            actionUrl: this.actionUrl({ path: '/app/my-schedule' }),
+            actionUrl: this.actionUrl({
+              path: '/app/my-schedule',
+              churchId: to.churchId,
+            }),
           },
           data,
         }),
@@ -179,11 +183,14 @@ export class SchedulingNotificationKinds
       kind: 'schedule_updated',
       dataSchema: schedulingNotificationRequestDataSchemas.schedule_updated,
       factsSchema: schedulingNotificationDeliveryFactsSchemas.schedule_updated,
-      loadFacts: async ({ data }) =>
+      loadFacts: async ({ to, data }) =>
         withQueuedIdentity({
           resolved: {
             ...data,
-            actionUrl: this.actionUrl({ path: '/app/my-schedule' }),
+            actionUrl: this.actionUrl({
+              path: '/app/my-schedule',
+              churchId: to.churchId,
+            }),
           },
           data,
         }),
@@ -214,11 +221,14 @@ export class SchedulingNotificationKinds
       kind: 'event_changed',
       dataSchema: schedulingNotificationRequestDataSchemas.event_changed,
       factsSchema: schedulingNotificationDeliveryFactsSchemas.event_changed,
-      loadFacts: async ({ data }) =>
+      loadFacts: async ({ to, data }) =>
         withQueuedIdentity({
           resolved: {
             ...data,
-            actionUrl: this.actionUrl({ path: eventChangedPath({ data }) }),
+            actionUrl: this.actionUrl({
+              path: eventChangedPath({ data }),
+              churchId: to.churchId,
+            }),
           },
           data,
         }),
@@ -258,11 +268,14 @@ export class SchedulingNotificationKinds
       kind: 'event_cancelled',
       dataSchema: schedulingNotificationRequestDataSchemas.event_cancelled,
       factsSchema: schedulingNotificationDeliveryFactsSchemas.event_cancelled,
-      loadFacts: async ({ data }) =>
+      loadFacts: async ({ to, data }) =>
         withQueuedIdentity({
           resolved: {
             ...data,
-            actionUrl: this.actionUrl({ path: '/app/my-schedule' }),
+            actionUrl: this.actionUrl({
+              path: '/app/my-schedule',
+              churchId: to.churchId,
+            }),
           },
           data,
         }),
@@ -300,12 +313,13 @@ export class SchedulingNotificationKinds
       kind: 'swap_request',
       dataSchema: schedulingNotificationRequestDataSchemas.swap_request,
       factsSchema: schedulingNotificationDeliveryFactsSchemas.swap_request,
-      loadFacts: async ({ data }) =>
+      loadFacts: async ({ to, data }) =>
         withQueuedIdentity({
           resolved: {
             ...data,
             actionUrl: this.actionUrl({
               path: `/app/schedules/${data.ministryId}/${data.cycleId}/assign?swapRequest=${data.swapRequestId}`,
+              churchId: to.churchId,
             }),
           },
           data,
@@ -331,6 +345,7 @@ export class SchedulingNotificationKinds
       needsAction: ({ owner, notices }) =>
         this.schedulingFacts.swapRequestOpen({
           churchId: owner.churchId,
+          userId: owner.userId,
           notices,
         }),
     };
@@ -345,12 +360,13 @@ export class SchedulingNotificationKinds
         schedulingNotificationRequestDataSchemas.swap_request_answered,
       factsSchema:
         schedulingNotificationDeliveryFactsSchemas.swap_request_answered,
-      loadFacts: async ({ data }) =>
+      loadFacts: async ({ to, data }) =>
         withQueuedIdentity({
           resolved: {
             ...data,
             actionUrl: this.actionUrl({
               path: `/app/my-schedule/${data.assignmentId}`,
+              churchId: to.churchId,
             }),
           },
           data,
@@ -384,11 +400,14 @@ export class SchedulingNotificationKinds
       dataSchema: schedulingNotificationRequestDataSchemas.swap_request_covered,
       factsSchema:
         schedulingNotificationDeliveryFactsSchemas.swap_request_covered,
-      loadFacts: async ({ data }) =>
+      loadFacts: async ({ to, data }) =>
         withQueuedIdentity({
           resolved: {
             ...data,
-            actionUrl: this.actionUrl({ path: '/app/my-schedule' }),
+            actionUrl: this.actionUrl({
+              path: '/app/my-schedule',
+              churchId: to.churchId,
+            }),
           },
           data,
         }),
@@ -421,12 +440,13 @@ export class SchedulingNotificationKinds
       dataSchema: schedulingNotificationRequestDataSchemas.swap_request_placed,
       factsSchema:
         schedulingNotificationDeliveryFactsSchemas.swap_request_placed,
-      loadFacts: async ({ data }) =>
+      loadFacts: async ({ to, data }) =>
         withQueuedIdentity({
           resolved: {
             ...data,
             actionUrl: this.actionUrl({
               path: `/app/my-schedule/${data.assignmentId}`,
+              churchId: to.churchId,
             }),
           },
           data,
@@ -506,13 +526,14 @@ export class SchedulingNotificationKinds
       needsAction: ({ owner, notices }) =>
         this.schedulingFacts.availabilityUnanswered({
           churchId: owner.churchId,
+          userId: owner.userId,
           notices,
         }),
     };
   }
 
-  private actionUrl({ path }: SchedulingActionUrlInput): string {
-    return webLink({ baseUrl: this.webBaseUrl, path });
+  private actionUrl({ path, churchId }: SchedulingActionUrlInput): string {
+    return webLink({ baseUrl: this.webBaseUrl, path, churchId });
   }
 }
 

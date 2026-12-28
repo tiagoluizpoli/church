@@ -303,7 +303,7 @@ describe('the Ownership Transfer Notifications', () => {
     expect(sent?.request.text).toContain('Cancelar');
     expect(sent?.request.text).toContain('senha');
     expect(sent?.request.text).toContain(
-      `/app/people/${memberId('pat')}/access`,
+      `/app/people/${memberId('pat')}/access?church=${CHURCH}`,
     );
   });
 

@@ -421,6 +421,43 @@ describe('the Active Church guard (_active-church)', () => {
       expect(listCycles).not.toHaveBeenCalled();
     });
 
+    it('keeps an email link’s own query and hash through the question and past it', async () => {
+      getSession.mockResolvedValue({
+        data: {
+          user: { id: 'u1' },
+          session: { activeOrganizationId: 'church-1' },
+        },
+      });
+      getActiveChurchStatus.mockResolvedValue(
+        resolvedActiveChurchStatus({ churchId: 'church-1' }),
+      );
+      listActiveChurchOptions.mockResolvedValue({
+        churches: [
+          { churchId: 'church-1', name: 'Igreja Central' },
+          { churchId: 'church-2', name: 'Comunidade Esperança' },
+        ],
+      });
+
+      const { router } = renderRoute({
+        initialPath:
+          '/app/schedules?cycleId=c1&ministryIds=m1,m2&church=church-2#today',
+      });
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(
+          '/app/switch-church-confirm',
+        );
+      });
+      const { redirect } = router.state.location.search as { redirect: string };
+      const destination = new URL(redirect, 'https://church.local');
+      expect(destination.pathname).toBe('/app/schedules');
+      expect([...destination.searchParams]).toEqual([
+        ['cycleId', 'c1'],
+        ['ministryIds', 'm1,m2'],
+      ]);
+      expect(destination.hash).toBe('#today');
+    });
+
     it('auto-selects the target Church when no Active Church exists yet and the link is verified', async () => {
       getSession.mockResolvedValue({
         data: { user: { id: 'u1' }, session: { activeOrganizationId: null } },

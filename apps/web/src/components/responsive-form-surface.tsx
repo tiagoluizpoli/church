@@ -22,6 +22,7 @@ import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { useReturnFocus } from '@/hooks/use-return-focus';
+import { cn } from '@/lib/utils';
 
 export interface ResponsiveFormSurfaceProps {
   open: boolean;
@@ -40,6 +41,9 @@ export interface ResponsiveFormSurfaceProps {
   /** A 42rem form dialog, for one group that wraps (such as Roles chips), so
    * it stays landscape on a desktop. Ignored with `wide` or `reviewSummary`. */
   medium?: boolean;
+  /** Choosing in it reveals more below: the top stays put, so what was tapped
+   * doesn't move. Ignored with `wide` or `reviewSummary`. */
+  grows?: boolean;
   /** With `wide`, a preview dialog as large as the screen allows, at a fixed
    * height, so it never resizes while its content reloads. */
   fill?: boolean;
@@ -64,6 +68,7 @@ export function ResponsiveFormSurface({
   reviewBodyLabel,
   wide = false,
   medium = false,
+  grows = false,
   fill = false,
   closeDisabled = false,
   closeLabel,
@@ -100,9 +105,10 @@ export function ResponsiveFormSurface({
                 ? fill
                   ? 'flex h-[calc(100dvh-4rem)] flex-col gap-0 p-0 sm:max-w-[min(96rem,calc(100%-2rem))]'
                   : 'flex max-h-[85dvh] flex-col gap-0 p-0 sm:max-w-[min(64rem,calc(100%-2rem))]'
-                : medium
-                  ? 'sm:max-w-2xl'
-                  : undefined
+                : cn(
+                    medium && 'sm:max-w-2xl',
+                    grows && 'top-[10dvh] max-h-[85dvh] translate-y-0',
+                  )
           }
         >
           <DialogHeader
@@ -199,7 +205,10 @@ export function ResponsiveFormSurface({
           reviewSummary
             ? // Stops below the toast band (top: 80px), so toasts never cover it.
               'data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-9.5rem)]'
-            : undefined
+            : grows
+              ? // A bottom sheet grows upwards: hold it at its tallest instead.
+                'data-[swipe-axis=y]:[--drawer-content-height:calc(100dvh-6rem)]'
+              : undefined
         }
       >
         <DrawerClose

@@ -8,7 +8,7 @@ export const Route = createFileRoute(
   component: PersonAccessRoute,
 });
 
-/** Acesso e configurações; a caller the server sends no Church access to (a leader) lands on Ministérios. */
+/** Acesso; a caller the server sends no Church access to (a leader) lands on Ministérios. */
 function PersonAccessRoute() {
   const { memberId } = Route.useParams();
   const person = usePerson({ memberId, refetchOnMount: false }).data;

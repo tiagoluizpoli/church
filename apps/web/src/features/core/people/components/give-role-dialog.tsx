@@ -57,9 +57,16 @@ function churchRoleReason({
     : m.person_access_reason_owner_only();
 }
 
-function leaderReason({ person }: PersonAccessPanelProps): string | undefined {
+function leaderReason({
+  person,
+  access,
+}: PersonAccessPanelProps): string | undefined {
   const { ministries } = person;
-  if (ministries.length === 0) return m.person_access_reason_no_ministry();
+  if (ministries.length === 0) {
+    return access.isSelf
+      ? m.person_access_reason_no_ministry_self()
+      : m.person_access_reason_no_ministry();
+  }
   return ministries.every((card) => card.ministryAccessLevel === 'leader')
     ? m.person_access_reason_leads_all()
     : undefined;
@@ -193,8 +200,8 @@ function PlaceChoice({ ministries, value, onChange }: PlaceChoiceProps) {
 }
 
 /**
- * Dar perfil: the role on the left, where it applies on the right. A Church-wide role is given here;
- * Líder do ministério goes on in the change-level dialog, with its own steps.
+ * Dar perfil. A Church-wide role is given here; Líder do ministério, the last option, asks where
+ * under itself and goes on in the change-level dialog, with its own steps.
  */
 export function GiveRoleDialog({
   person,
@@ -269,7 +276,9 @@ export function GiveRoleDialog({
           ? m.person_access_give_description_self()
           : m.person_access_give_description()
       }
-      wide
+      medium
+      // Only where Líder can be chosen does anything appear below.
+      grows={options.some(({ id, reason }) => id === 'leader' && !reason)}
       closeDisabled={give.isPending}
       footer={
         <>
@@ -297,62 +306,47 @@ export function GiveRoleDialog({
       }
     >
       {/* The phone drawer's header has no bottom gap: keep the first field off the description. */}
-      <div className="give-role-columns max-md:pt-3">
-        <div className="space-y-2">
-          <p id={legendId} className="font-medium text-sm">
-            {m.person_access_give_role_legend()}
-          </p>
-          <RadioGroup
-            aria-labelledby={legendId}
-            value={option?.id ?? ''}
-            onValueChange={(next) => {
-              setPicked(String(next));
-              setFailure(undefined);
-            }}
-          >
-            {options.map((entry) => (
-              <RoleOptionCard
-                key={entry.id}
-                option={entry}
-                addToMinistryOf={
-                  entry.id === 'leader' && ministries.length === 0
-                    ? memberId
-                    : undefined
-                }
-              />
-            ))}
-          </RadioGroup>
-        </div>
-        <div className="give-role-place space-y-2">
-          <p className="font-medium text-sm">
-            {m.person_access_give_place_legend()}
-          </p>
-          {!option ? (
-            <p className="rounded-lg border border-dashed p-4 text-center text-muted-foreground text-sm">
-              {m.person_access_give_pick_role()}
+      <div className="space-y-2 max-md:pt-3">
+        <p id={legendId} className="font-medium text-sm">
+          {m.person_access_give_role_legend()}
+        </p>
+        <RadioGroup
+          aria-labelledby={legendId}
+          value={option?.id ?? ''}
+          onValueChange={(next) => {
+            setPicked(String(next));
+            setFailure(undefined);
+          }}
+        >
+          {options.map((entry) => (
+            <RoleOptionCard
+              key={entry.id}
+              option={entry}
+              addToMinistryOf={
+                entry.id === 'leader' && ministries.length === 0
+                  ? memberId
+                  : undefined
+              }
+            />
+          ))}
+        </RadioGroup>
+        {option?.id === 'leader' ? (
+          <div className="give-role-place space-y-2">
+            <p className="font-medium text-sm">
+              {m.person_access_give_place_legend()}
             </p>
-          ) : option.id === 'leader' ? (
             <PlaceChoice
               ministries={ministries}
               value={place?.ministryId ?? ''}
               onChange={setMinistryId}
             />
-          ) : (
-            <div className="space-y-0.5 rounded-lg border p-3 text-sm">
-              <p className="font-medium">
-                {m.person_access_give_whole_church()}
-              </p>
-              <p className="text-muted-foreground text-xs">
-                {m.person_access_give_whole_church_hint()}
-              </p>
-            </div>
-          )}
-          {failure ? (
-            <Alert variant="destructive" role="alert">
-              <AlertDescription>{failure}</AlertDescription>
-            </Alert>
-          ) : null}
-        </div>
+          </div>
+        ) : null}
+        {failure ? (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{failure}</AlertDescription>
+          </Alert>
+        ) : null}
       </div>
     </ResponsiveFormSurface>
   );

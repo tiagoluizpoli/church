@@ -231,7 +231,7 @@ describe('Member detail', () => {
     ).toEqual([
       `${m.person_fact_ministries()}1`,
       `${m.person_fact_leads()}Worship`,
-      `${m.person_fact_access()}${m.people_church_access_member()}`,
+      `${m.person_fact_access()}Membro`,
     ]);
     expect(getPerson).toHaveBeenCalledWith('mem-1');
   });
@@ -346,7 +346,17 @@ describe('Member detail', () => {
     );
   });
 
-  it('gives each section its own URL: Ministérios N by default, then Acesso e configurações', async () => {
+  it('names the tab Acesso', async () => {
+    getPerson.mockResolvedValue(detail());
+
+    open();
+
+    expect(
+      await screen.findByRole('link', { name: 'Acesso' }),
+    ).toBeInTheDocument();
+  });
+
+  it('gives each section its own URL: Ministérios N by default, then Acesso', async () => {
     const user = userEvent.setup();
     getPerson.mockResolvedValue(detail());
 
@@ -909,20 +919,22 @@ describe('Member detail', () => {
   });
 
   it.each([
-    [404, m.people_detail_not_found()],
-    [403, m.shell_no_access()],
-  ])('shows a %s as a refusal with no name in the breadcrumb', async (status, text) => {
+    [404, 'Pessoa não encontrada'],
+    [403, 'Sem acesso'],
+  ])('shows a %s as a titled panel with a way back, and no name in the breadcrumb', async (status, title) => {
     getPerson.mockRejectedValue(refusal(status));
 
     open();
 
-    expect(await screen.findByText(text)).toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: title, level: 1 }),
+    ).toHaveFocus();
     expect(screen.getByTestId('breadcrumb-overrides')).toHaveTextContent(
       '"label":null',
     );
     expect(
       screen.getByRole('link', { name: m.people_detail_back() }),
-    ).toBeInTheDocument();
+    ).toHaveAttribute('href', '/app/people');
   });
 
   it('gives a Volunteer no-access and no member content', async () => {
@@ -1030,9 +1042,7 @@ describe('Member detail', () => {
     expect(
       await screen.findByText('Not serving in any Ministry you can see.'),
     ).toBeInTheDocument();
-    expect(
-      screen.getByRole('link', { name: 'Access and settings' }),
-    ).toBeVisible();
+    expect(screen.getByRole('link', { name: 'Access' })).toBeVisible();
     expect(
       screen.getByRole('button', { name: 'Add to a ministry' }),
     ).toBeVisible();

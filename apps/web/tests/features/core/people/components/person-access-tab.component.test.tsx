@@ -92,6 +92,7 @@ vi.mock('sonner', () => ({
 type ChurchAccess = NonNullable<GetPerson200['churchAccess']>;
 
 const NAME = 'Ana Souza';
+const worship = { name: NAME, ministry: 'Worship' };
 const ADMIN = { role: 'admin', canTakeAway: true };
 const OWNER = { role: 'owner', canTakeAway: false };
 
@@ -271,7 +272,11 @@ describe('the Acesso tab', () => {
         .getAllByRole('button')
         .map((button) => button.getAttribute('aria-label')),
     ).toEqual(['Tornar líder em Kids']);
-    expect(screen.getByText(m.person_access_note())).toBeVisible();
+    // Under the table, with what each role allows: the roles come first.
+    const table = await rolesTable();
+    expect(
+      table.compareDocumentPosition(screen.getByText(m.person_access_note())),
+    ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
   it('gives a leader their own roles to drop, without + and Dar perfil', async () => {
@@ -296,7 +301,7 @@ describe('the Acesso tab', () => {
       reader: 'the Owner',
       isSelf: true,
       owner: 'Responsável',
-      note: 'Só você pode passar essa responsabilidade: abra a página de quem vai receber e use Tornar Responsável.',
+      note: 'Para passar a igreja a outra pessoa, abra a página dela em Pessoas e use Tornar Responsável.',
     },
     {
       locale: 'pt-BR',
@@ -310,7 +315,7 @@ describe('the Acesso tab', () => {
       reader: 'the Owner',
       isSelf: true,
       owner: 'Owner',
-      note: 'Only you can hand on this responsibility: open the page of the person who will receive it and use Make Owner.',
+      note: 'To hand the Church to someone else, open their page in People and use Make Owner.',
     },
     {
       locale: 'en',
@@ -431,9 +436,8 @@ describe('Dar perfil', () => {
     // Every opening starts clean.
     expect(role(dialog, 'Administrador')).not.toBeChecked();
     await user.click(role(dialog, 'Administrador'));
-    expect(
-      within(dialog).getByText(m.person_access_give_whole_church()),
-    ).toBeVisible();
+    // Nothing to say about where for a Church-wide role.
+    expect(within(dialog).queryByText('Onde')).not.toBeInTheDocument();
     await press(user, dialog, m.person_access_give());
 
     await waitFor(() =>
@@ -470,6 +474,40 @@ describe('Dar perfil', () => {
         role: 'finance',
         ministryId: null,
       }),
+    );
+  });
+
+  it('tags Financeiro with the menu’s name for it, Faturamento', async () => {
+    getPerson.mockResolvedValue(detail());
+    open();
+
+    const dialog = await openGive(userEvent.setup());
+
+    expect(within(dialog).getByText('Faturamento')).toBeVisible();
+    expect(within(dialog).queryByText('Cobrança')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    {
+      isSelf: true,
+      reason: 'Para ser líder, você precisa primeiro estar em um ministério.',
+    },
+    {
+      isSelf: false,
+      reason:
+        'Para ser líder, a pessoa precisa primeiro estar em um ministério.',
+    },
+  ])('says who needs a Ministry before leading (self: $isSelf)', async ({
+    isSelf,
+    reason,
+  }) => {
+    getPerson.mockResolvedValue(detail({ isSelf }));
+    open();
+
+    const dialog = await openGive(userEvent.setup());
+
+    expect(role(dialog, 'Líder do ministério')).toHaveAccessibleDescription(
+      expect.stringContaining(reason),
     );
   });
 
@@ -619,7 +657,10 @@ describe('Dar perfil', () => {
     open();
 
     const dialog = await openGive(user);
+    expect(within(dialog).queryByText('Onde')).not.toBeInTheDocument();
     await user.click(role(dialog, 'Líder do ministério'));
+    // The choice stays where the reader left it; where it applies comes below.
+    expect(role(dialog, 'Líder do ministério')).toHaveFocus();
     const places = within(dialog).getByRole('radiogroup', {
       name: m.person_access_give_place_legend(),
     });
@@ -906,7 +947,59 @@ describe('taking a role away', () => {
     ).toBeEnabled();
   });
 
-  it('takes Líder through the change-level dialog, Roles step included', async () => {
+  /** Presses the × beside Líder do ministério on somebody else's Worship line. */
+  async function askToTakeLead(user: User) {
+    await user.click(
+      within(await line('Worship')).getByRole('button', {
+        name: takeName('Líder do ministério em Worship'),
+      }),
+    );
+    return screen.findByRole('dialog');
+  }
+
+  it.each([
+    {
+      scheduling: 'on',
+      description:
+        'Ana Souza deixa de montar as escalas e de cuidar das pessoas de Worship. Continua no ministério, com as mesmas funções e escalas.',
+    },
+    {
+      scheduling: 'off',
+      description:
+        'Ana Souza deixa de cuidar das pessoas de Worship. Continua no ministério, com as mesmas funções.',
+    },
+  ])('asks to take Líder away in the words and red of the other roles, Scheduling $scheduling', async ({
+    scheduling,
+    description,
+  }) => {
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({
+        isChurchAdmin: true,
+        schedulingOff: scheduling === 'off',
+      }),
+    );
+    getPerson.mockResolvedValue(
+      detail({}, [card({ ministryAccessLevel: 'leader', isLastLeader: true })]),
+    );
+    open();
+
+    const dialog = await askToTakeLead(userEvent.setup());
+
+    expect(dialog).toHaveAccessibleName(
+      'Tirar o perfil Líder do ministério em Worship de Ana Souza?',
+    );
+    await waitFor(() =>
+      expect(dialog).toHaveAccessibleDescription(description),
+    );
+    expect(
+      within(dialog).getByText(m.people_last_leader_warning(worship)),
+    ).toBeVisible();
+    expect(
+      within(dialog).getByRole('button', { name: 'Tirar perfil' }),
+    ).toHaveClass('text-destructive');
+  });
+
+  it('takes Líder through the change-level dialog, Roles step included, without promising the same Roles', async () => {
     const user = userEvent.setup();
     getPerson.mockResolvedValue(
       detail({}, [card({ ministryAccessLevel: 'leader', roles: [] })]),
@@ -914,18 +1007,14 @@ describe('taking a role away', () => {
     changeMinistryAccess.mockResolvedValue({ changed: true });
     open();
 
-    await user.click(
-      within(await line('Worship')).getByRole('button', {
-        name: takeName('Líder do ministério em Worship'),
-      }),
+    const dialog = await askToTakeLead(user);
+    expect(dialog).toHaveAccessibleDescription(
+      'Ana Souza deixa de montar as escalas e de cuidar das pessoas de Worship. Continua no ministério como voluntário.',
     );
-    const dialog = await screen.findByRole('dialog', {
-      name: m.people_make_volunteer_title({ name: NAME, ministry: 'Worship' }),
-    });
     await user.click(
       await within(dialog).findByRole('checkbox', { name: 'Singer' }),
     );
-    await press(user, dialog, m.people_make_volunteer());
+    await press(user, dialog, m.person_access_take_confirm());
     await waitFor(() =>
       expect(changeMinistryAccess).toHaveBeenCalledWith('mem-1', 'mm-worship', {
         accessLevel: 'volunteer',
@@ -1270,7 +1359,7 @@ describe('Tornar Responsável', () => {
     ]);
     expect(linesFor('Você')).toEqual([
       'Deixa de ser Responsável e passa a ser Administrador. Os outros perfis continuam.',
-      'Só continua vendo as cobranças se tiver o perfil Financeiro.',
+      'Deixa de ver as cobranças, a não ser que já tenha o perfil Financeiro. Depois, só o novo Responsável pode dar esse perfil.',
       'Só volta a ser Responsável se passarem a igreja de volta para você.',
     ]);
     expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();

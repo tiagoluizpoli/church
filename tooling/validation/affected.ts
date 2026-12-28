@@ -171,6 +171,21 @@ const UNIT_CONCURRENCY = '2';
 // db + auth + server integration run together; each has its own cloned database and capped workers.
 const INTEGRATION_CONCURRENCY = '3';
 
+/**
+ * A script's arguments reach its shell as one string, which Linux caps at
+ * 128 KiB; above this, run over the whole project instead.
+ */
+const MAX_PATH_ARGUMENTS_LENGTH = 100_000;
+const QUOTING_LENGTH = 3;
+
+function fitsCommandLine(paths: string[]): boolean {
+  const length = paths.reduce(
+    (total, path) => total + path.length + QUOTING_LENGTH,
+    0,
+  );
+  return length <= MAX_PATH_ARGUMENTS_LENGTH;
+}
+
 /** Where the import graph can trace a changed file to the tests that use it. */
 const TRACEABLE_PATH = /^(?:apps|packages|libs)\/[^/]+\/(?:src|tests|seeds)\//;
 const UNTRACEABLE_PATH = /\/tests\/setup\/|\/fixtures\//;
@@ -454,7 +469,12 @@ export function buildValidationSteps({
     const lintPaths = plan.lintPaths.filter((lintPath) => existsSync(lintPath));
     if (lintPaths.length > 0) {
       checkLane.push({
-        args: ['run', 'lint:files', '--', ...lintPaths],
+        args: [
+          'run',
+          'lint:files',
+          '--',
+          ...(fitsCommandLine(lintPaths) ? lintPaths : ['.']),
+        ],
         command: 'bun',
         label: 'lint',
       });
@@ -822,8 +842,16 @@ export function buildTestLayerSteps({
   testTargets,
   workspaceNames,
 }: BuildTestLayerStepsInput): LaneStep[] {
-  const targetsForLayer = testTargets.filter(
+  const layerTargets = testTargets.filter(
     (testTarget) => testTarget.testLayer === testLayer,
+  );
+  // Too many target files to name: the workspace runs its whole suite.
+  const targetsForLayer = layerTargets.filter(({ workspaceName }) =>
+    fitsCommandLine(
+      layerTargets
+        .filter((testTarget) => testTarget.workspaceName === workspaceName)
+        .map(({ testPath }) => testPath),
+    ),
   );
   const targetedWorkspaceNames = new Set(
     targetsForLayer.map((testTarget) => testTarget.workspaceName),
@@ -961,6 +989,8 @@ function selectUnitTests({ plan }: { plan: ValidationPlan }): UnitSelection[] {
         wholeSuiteReason = `${
           deletedPaths.has(untraceable) ? 'deleted file' : 'untraceable change'
         }: ${untraceable}`;
+      } else if (!fitsCommandLine(changedPaths)) {
+        wholeSuiteReason = `too many changed files: ${changedPaths.length}`;
       }
     }
     return { changedPaths, wholeSuiteReason, workspaceName };

@@ -18,9 +18,14 @@ import {
   unavailableRedemptionResponseSchema,
   verificationCodeRequestedResponseSchema,
 } from '../dtos/redemption.dto';
+import {
+  isRefusedInvitationOutcome,
+  refuseInvitationOutcome,
+} from '../utils/refuse-invitation-outcome';
 import type { ChurchInvitationRedemptionControllerDependencies } from './church-invitation-redemption-controller.types';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { errorResponseSchema } from '@/shared/api/dtos/error-response.dto';
 import { serviceUnavailableResponseSchema } from '@/shared/api/dtos/service-unavailable.dto';
 import {
   assertInvitationNotRateLimited,
@@ -249,12 +254,14 @@ export class ChurchInvitationRedemptionController implements FastifyController {
           operationId: 'acceptChurchInvitation',
           summary: 'Accept a Church Invitation as a signed-in User',
           description:
-            'Accept the reviewed plain Church Invitation as the signed-in User it is addressed to, granting the Church Access Level and making that Church active.',
+            'Accept the reviewed plain Church Invitation as the signed-in User it is addressed to, granting the Church Access Level and making that Church active. Somebody the invitation is not for is refused with 403; one that is unknown, expired or revoked is 404.',
           params: churchInvitationRedemptionParamsSchema,
           body: acceptExistingMemberBodySchema,
           response: {
             200: churchInvitationAcceptOutcomeResponseSchema,
             401: unauthorizedResponseSchema,
+            403: errorResponseSchema,
+            404: unavailableRedemptionResponseSchema,
             429: rateLimitedResponseSchema,
             503: serviceUnavailableResponseSchema,
           },
@@ -280,6 +287,9 @@ export class ChurchInvitationRedemptionController implements FastifyController {
           idempotencyKey: body.idempotencyKey,
           reviewToken: body.reviewToken,
         });
+        if (isRefusedInvitationOutcome(outcome)) {
+          return refuseInvitationOutcome({ reply, request, outcome });
+        }
         return reply.send(outcome);
       },
     );

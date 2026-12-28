@@ -40,6 +40,7 @@ function fakeModule({
     module,
     onMinistryCreated: async () => undefined,
     listServingMinistries: async () => [],
+    listHeldCycles: async () => [],
     listWorkingMinutes: async () => [
       { ministryId: MinistryId.from(ministryId), ...minutes },
     ],

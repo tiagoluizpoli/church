@@ -99,11 +99,15 @@ describe('CycleDeleteDialog', () => {
     expect(deleteCycle).toHaveBeenCalledTimes(1);
     expect(deleteCycle).toHaveBeenCalledWith('cycle-1');
     finish();
-    await waitFor(() => expect(onDeleted).toHaveBeenCalled());
+    await waitFor(() => expect(toastSuccess).toHaveBeenCalled());
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ['cycles'] });
     expect(remove).toHaveBeenCalledWith({
       queryKey: ['cycle-details', 'cycle-1'],
     });
+    // The page is left before its Cycle is dropped, or it asks for it again.
+    expect(onDeleted.mock.invocationCallOrder[0]).toBeLessThan(
+      remove.mock.invocationCallOrder[0] as number,
+    );
     expect(toastSuccess).toHaveBeenCalledWith('Ciclo excluído');
   });
 

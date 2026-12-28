@@ -544,7 +544,7 @@ describe('HomePage', () => {
       within(attention).getByText(
         m.home_attention_clear_list({
           items:
-            'convites vencidos, ministérios para revisar e ministérios sem setores',
+            'nenhum convite expirado, nenhum ministério para revisar e nenhum ministério sem setores',
         }),
       ),
     ).toBeVisible();

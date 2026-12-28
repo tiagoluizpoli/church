@@ -12,6 +12,7 @@ import {
 import { CalendarIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { DateAfter, DateBefore } from 'react-day-picker';
+import { enUS, ptBR } from 'react-day-picker/locale';
 import type {
   DatePickerFieldProps,
   PickerDateOfInput,
@@ -25,6 +26,9 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+
+// DayPicker's own locales carry the screen reader labels; date-fns ones don't.
+const PICKER_LOCALES = { en: enUS, 'pt-BR': ptBR };
 
 const CURRENT_YEAR = Number(
   today({ instant: now(), timeZone: 'UTC' }).slice(0, 4),
@@ -147,6 +151,7 @@ export function DatePickerField({
             startMonth={CALENDAR_START_MONTH}
             endMonth={CALENDAR_END_MONTH}
             {...pickerLocale({ locale: getLocale() })}
+            locale={PICKER_LOCALES[getLocale()]}
             selected={selected}
             defaultMonth={selected}
             disabled={

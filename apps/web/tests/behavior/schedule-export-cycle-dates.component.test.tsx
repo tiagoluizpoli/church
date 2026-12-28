@@ -208,11 +208,11 @@ it('keeps the chosen dates inside the Cycle', async () => {
     screen.getByRole('button', { name: /, 31 de janeiro de 2027/ }),
   ).toBeEnabled();
   await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Choose the Month' }),
+    screen.getByRole('combobox', { name: 'Escolha o mês' }),
     '11',
   );
   await user.selectOptions(
-    screen.getByRole('combobox', { name: 'Choose the Year' }),
+    screen.getByRole('combobox', { name: 'Escolha o ano' }),
     '2026',
   );
   expect(

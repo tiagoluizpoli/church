@@ -65,6 +65,7 @@ export function AssignmentChip({
             <AssigneeRoleBadge
               membership={volunteerMembership}
               fullNameOnExpand={volunteerName}
+              insideButton={!readOnly}
             />
           </>
         )}

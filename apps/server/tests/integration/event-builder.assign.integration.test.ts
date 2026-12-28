@@ -545,22 +545,32 @@ describe('DbScheduleBuilderReader.getCycleBuilderData (R1 integration)', () => {
     }
 
     const manager = createParticipationModules();
-    const view = await manager.scheduleBuilderReader.getCycleBuilderData({
-      churchId: ChurchId.from(seed.churchAId),
-      cycleId: CycleId.from(cycle.id),
-      ministryId: MinistryId.from(seed.ministryAId),
-      userId: UserId.from(seed.adminUserId),
-    });
+    const lastServedAsOf = async (instant: string) => {
+      setTestClock({ instant: parseInstant({ value: instant }) });
+      const view = await manager.scheduleBuilderReader.getCycleBuilderData({
+        churchId: ChurchId.from(seed.churchAId),
+        cycleId: CycleId.from(cycle.id),
+        ministryId: MinistryId.from(seed.ministryAId),
+        userId: UserId.from(seed.adminUserId),
+      });
+      return view.events
+        .flatMap((eventView) => eventView.eventTimeBlocks)
+        .flatMap((eventTimeBlock) => eventTimeBlock.shifts)
+        .find((shift) => (shift.shift.id as string) === shiftId)
+        ?.eligibleVolunteers.find(
+          (volunteer) =>
+            (volunteer.volunteerId as string) === seed.adminVolunteerId,
+        )?.lastServedAt;
+    };
 
-    const eligible = view.events
-      .flatMap((eventView) => eventView.eventTimeBlocks)
-      .flatMap((eventTimeBlock) => eventTimeBlock.shifts)
-      .find((shift) => (shift.shift.id as string) === shiftId)
-      ?.eligibleVolunteers.find(
-        (volunteer) =>
-          (volunteer.volunteerId as string) === seed.adminVolunteerId,
-      );
-    expect(eligible?.lastServedAt).toEqual(at('13:00'));
+    // Nothing ahead counts, nor the Shift still running.
+    expect(await lastServedAsOf('2026-08-01T00:00:00.000Z')).toBeUndefined();
+    expect(await lastServedAsOf('2026-08-02T13:15:00.000Z')).toEqual(
+      at('12:00'),
+    );
+    expect(await lastServedAsOf('2026-08-03T00:00:00.000Z')).toEqual(
+      at('13:00'),
+    );
   });
 
   it('returns the same builder shape for a published participation shift', async () => {

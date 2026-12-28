@@ -9,6 +9,8 @@ export interface CycleArchiveBlocker {
   ministryName: string;
   cycleId: string;
   cycleName: string;
+  /** An answer holds the Ministry in some unended Event: it leaves only when that ends. */
+  held: boolean;
 }
 
 export interface RequirementArchiveBlocker {

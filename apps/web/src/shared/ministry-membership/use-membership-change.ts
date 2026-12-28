@@ -13,7 +13,10 @@ import type {
   RefusalBody,
   UseMembershipChangeInput,
 } from '@/shared/ministry-membership/use-membership-change.types';
-import { peopleQueryKey } from '@/shared/people/people-query-keys';
+import {
+  peopleDetailQueryKey,
+  peopleQueryKey,
+} from '@/shared/people/people-query-keys';
 import { ministryMembersRootQueryKey } from '@/shared/queries/ministry-members-queries';
 
 /** The refusal code and any blockers of a failed Ministry Membership change. */
@@ -42,7 +45,10 @@ export function useMembershipChange({ memberId }: UseMembershipChangeInput) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
   const accessReads = useAccessReads();
 
-  /** The member, every Ministry's member list, the caller's capabilities, and the Modules' reads that follow access. */
+  /**
+   * The member, every Ministry's member list, the caller's capabilities, and the Modules' reads that
+   * follow access. False when the member's detail can't be read any more.
+   */
   const refresh = async () => {
     const readers = [
       peopleQueryKey({ churchId }),
@@ -53,6 +59,8 @@ export function useMembershipChange({ memberId }: UseMembershipChangeInput) {
     await Promise.all(
       readers.map((queryKey) => queryClient.invalidateQueries({ queryKey })),
     );
+    const detailKey = peopleDetailQueryKey({ churchId, memberId });
+    return queryClient.getQueryState(detailKey)?.status !== 'error';
   };
 
   /** The caller's own reach shrank: privileged caches drop before anything renders on them. */

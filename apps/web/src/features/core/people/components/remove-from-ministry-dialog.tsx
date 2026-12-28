@@ -1,5 +1,6 @@
 import './remove-from-ministry-dialog.css';
 import { m } from '@church/i18n/messages';
+import { useNavigate } from '@tanstack/react-router';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -42,6 +43,7 @@ export function RemoveFromMinistryDialog({
     memberId,
   });
   const closeDialog = () => onOpenChange(false);
+  const navigate = useNavigate();
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<MembershipFailure | null>(null);
   const [message, setMessage] = useState('');
@@ -77,7 +79,9 @@ export function RemoveFromMinistryDialog({
           ? m.people_removed_own_from_ministry_toast(names)
           : m.people_removed_from_ministry_toast(names),
       );
-      await (isSelf ? afterSelfReduction() : refresh());
+      // With the person out of the remover's reach, their page is a dead end.
+      if (isSelf) await afterSelfReduction();
+      else if (!(await refresh())) await navigate({ to: '/app/people' });
     } catch (error) {
       const { code, assignments } = readMembershipRefusal(error);
       if (code === 'UPCOMING_ASSIGNMENTS' && assignments) {

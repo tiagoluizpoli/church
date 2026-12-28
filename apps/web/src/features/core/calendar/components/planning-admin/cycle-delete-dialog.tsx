@@ -24,7 +24,8 @@ export interface CycleDeleteDialogProps {
   /** Current-read count of owned Events, informational only. */
   eventCount: number;
   onClose: () => void;
-  onDeleted: () => void;
+  /** Leaves the deleted Cycle's page. */
+  onDeleted: () => Promise<void>;
 }
 
 /** Confirms the hard deletion of a Draft Cycle; a failure keeps the dialog for retry. */
@@ -47,10 +48,11 @@ export function CycleDeleteDialog({
       ]);
     },
     onSuccess: async () => {
+      // Leave first: a page still showing the Cycle would ask for it again.
+      await onDeleted();
       queryClient.removeQueries({ queryKey: ['cycle-details', cycleId] });
       await queryClient.invalidateQueries({ queryKey: ['cycles'] });
       toast.success(m.cycles_deleted_toast());
-      onDeleted();
     },
   });
 

@@ -38,6 +38,18 @@ describe('AssignmentChip (T100)', () => {
     expect(screen.getByTestId('assignment-chip')).toBeVisible();
   });
 
+  it('puts no button inside its button: a leader’s badge is text', () => {
+    render(
+      <AssignmentChip
+        volunteerName="John Doe"
+        volunteerMembership={{ ministryAccessLevel: 'leader' }}
+      />,
+    );
+    const chip = screen.getByTestId('assignment-chip');
+    expect(screen.getByTestId('assignee-role-badge')).toBeVisible();
+    expect(chip.querySelector('button')).toBeNull();
+  });
+
   describe('conflict badge', () => {
     it('shows a navy double-booked badge', () => {
       render(

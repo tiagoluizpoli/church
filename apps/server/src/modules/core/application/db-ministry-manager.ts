@@ -169,6 +169,17 @@ export class DbMinistryManager implements IMinistryManager {
         tx,
       });
       if (cycles.length > 0) {
+        const held = new Set<string>();
+        for (const module of this.servedModules) {
+          for (const cycleId of await module.listHeldCycles({
+            churchId,
+            ministryId,
+            now: archivedAt,
+            tx,
+          })) {
+            held.add(cycleId);
+          }
+        }
         throw new MinistryInUseError({
           blockers: cycles.map(({ cycleId, cycleName }) => ({
             kind: 'cycle',
@@ -176,6 +187,7 @@ export class DbMinistryManager implements IMinistryManager {
             ministryName: ministry.name,
             cycleId,
             cycleName,
+            held: held.has(cycleId),
           })),
         });
       }

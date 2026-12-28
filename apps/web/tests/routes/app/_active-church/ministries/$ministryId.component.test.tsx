@@ -861,6 +861,15 @@ describe('Ministry archive', () => {
             ministryName: 'Worship',
             cycleId: CYCLE_ID,
             cycleName: 'June',
+            held: false,
+          },
+          {
+            kind: 'cycle',
+            ministryId: MINISTRY_ID,
+            ministryName: 'Worship',
+            cycleId: 'cycle-held',
+            cycleName: 'July',
+            held: true,
           },
         ],
       }),
@@ -869,6 +878,9 @@ describe('Ministry archive', () => {
     await confirmArchive();
 
     expect(await screen.findByText(m.error_ministry_in_use())).toBeVisible();
+    // Each Cycle offers only what can be done in it.
+    expect(screen.getByText(m.ministry_in_use_free())).toBeVisible();
+    expect(screen.getByText(m.ministry_in_use_held())).toBeVisible();
     const link = screen.getByRole('link', { name: /^June/ });
     expect(link).toHaveAttribute(
       'href',

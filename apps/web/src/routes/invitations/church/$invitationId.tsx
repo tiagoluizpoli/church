@@ -192,7 +192,12 @@ function ChurchInvitationJoinRoute() {
   function finishAtHome(notice?: ChurchOnlyWarningSearch): Promise<void> {
     return finishRedemptionAtHome({
       queryClient,
-      getSession: authClient.getSession,
+      // The redemption signed in around the auth client, so its session store
+      // (Home greets from it) has to be told to read again.
+      getSession: () => {
+        authClient.$store.notify('$sessionSignal');
+        return authClient.getSession();
+      },
       navigateToHome: () => {
         if (notice) leaveHomeNotice(notice);
         void navigate({ to: '/app' });

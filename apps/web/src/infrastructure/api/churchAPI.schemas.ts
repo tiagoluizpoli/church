@@ -7676,6 +7676,7 @@ export type ArchiveMinistry409 = {
   ministryName: string;
   cycleId: string;
   cycleName: string;
+  held: boolean;
 } | {
   kind: 'requirement';
   ministryId: string;
@@ -8192,6 +8193,7 @@ export type ArchiveMinistryRole409 = {
   ministryName: string;
   cycleId: string;
   cycleName: string;
+  held: boolean;
 } | {
   kind: 'requirement';
   ministryId: string;
@@ -8866,6 +8868,7 @@ export type ArchiveSector409 = {
   ministryName: string;
   cycleId: string;
   cycleName: string;
+  held: boolean;
 } | {
   kind: 'requirement';
   ministryId: string;

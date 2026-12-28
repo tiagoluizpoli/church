@@ -53,7 +53,12 @@ import {
   buildEventTimeBlock,
   buildMinistryParticipation,
   buildParticipationInclusions,
+  buildShift,
 } from '@/seeds/builders/scheduling';
+import {
+  buildConfirmedAvailabilityCheck,
+  buildUnavailableShift,
+} from '@/seeds/builders/unavailable-shift';
 import {
   buildMinistryMembership,
   buildVolunteer,
@@ -444,6 +449,7 @@ describe('POST /ministries', () => {
       module: 'failing',
       onMinistryCreated: () => Promise.reject(new Error('Part not written')),
       listServingMinistries: () => Promise.resolve([]),
+      listHeldCycles: () => Promise.resolve([]),
       listWorkingMinutes: () => Promise.resolve([]),
     };
     servedModules.push(failing);
@@ -619,7 +625,7 @@ describe('POST /ministries/:ministryId/archive', () => {
           end: at(endMinutes),
         })
       : null;
-    await buildMinistryParticipation({
+    const participation = await buildMinistryParticipation({
       db,
       churchId: CHURCH_A,
       ministryId,
@@ -627,7 +633,12 @@ describe('POST /ministries/:ministryId/archive', () => {
       state: 'preparing',
       eventTimeBlockIds: block ? [block.id] : [],
     });
-    return { cycleId: cycleRow.id, eventId: eventRow.id };
+    return {
+      cycleId: cycleRow.id,
+      eventId: eventRow.id,
+      blockId: block?.id ?? '',
+      participationId: participation.id,
+    };
   }
 
   let cycleCount = 0;
@@ -752,6 +763,32 @@ describe('POST /ministries/:ministryId/archive', () => {
       startMinutes: 60,
       endMinutes: 120,
     });
+    const [membership] = await schedulingTestDb
+      .select()
+      .from(ministryMembership)
+      .where(eq(ministryMembership.ministryId, fixture.worshipId));
+    const answered = await buildShift({
+      db: schedulingTestDb,
+      churchId: CHURCH_A,
+      participationId: june.participationId,
+      eventTimeBlockId: june.blockId,
+      start: at(60),
+      end: at(120),
+    });
+    const check = await buildConfirmedAvailabilityCheck({
+      db: schedulingTestDb,
+      churchId: CHURCH_A,
+      cycleId: june.cycleId,
+      ministryMembershipId: membership?.id ?? '',
+      id: randomUUID(),
+      confirmedAt: NOW,
+    });
+    await buildUnavailableShift({
+      db: schedulingTestDb,
+      churchId: CHURCH_A,
+      availabilityCheckId: check.id,
+      shiftId: answered.id,
+    });
     signIn('admin');
 
     const res = await archive(fixture.worshipId);
@@ -771,6 +808,7 @@ describe('POST /ministries/:ministryId/archive', () => {
         ministryName: 'Worship',
         cycleId: june.cycleId,
         cycleName: 'June',
+        held: true,
       },
       {
         kind: 'cycle',
@@ -778,6 +816,7 @@ describe('POST /ministries/:ministryId/archive', () => {
         ministryName: 'Worship',
         cycleId: ongoing.cycleId,
         cycleName: 'Ongoing',
+        held: false,
       },
     ]);
     expect(await listedNames()).toEqual(['kids', 'Worship']);

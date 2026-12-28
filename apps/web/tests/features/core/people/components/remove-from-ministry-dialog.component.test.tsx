@@ -120,7 +120,7 @@ const names = { name: 'Ana Souza', ministry: 'Worship' };
 
 async function openDialog(title = m.people_remove_from_ministry_title(names)) {
   const user = userEvent.setup();
-  renderRoute({
+  const { router } = renderRoute({
     initialPath: '/app/people/mem-1',
     churchTimezone: 'America/Sao_Paulo',
   });
@@ -138,7 +138,7 @@ async function openDialog(title = m.people_remove_from_ministry_title(names)) {
       within(dialog).getByRole('button', { name: m.people_access_cancel() }),
     ).toHaveFocus(),
   );
-  return { user, dialog };
+  return { user, dialog, router };
 }
 
 const confirmButton = (dialog: HTMLElement) =>
@@ -292,14 +292,22 @@ describe('Remove from Ministry', () => {
     );
   });
 
-  it('shows not-found when the removal took the member out of the leader’s view', async () => {
+  it('confirms and goes to Pessoas when the removal took the member out of the leader’s view', async () => {
     endMinistryMembership.mockResolvedValue({ changed: true });
-    const { user, dialog } = await openDialog();
+    const { user, dialog, router } = await openDialog();
     getPerson.mockRejectedValue(refusal(404, { error: 'NOT_FOUND' }));
 
     await user.click(confirmButton(dialog));
 
-    expect(await screen.findByText(m.people_detail_not_found())).toBeVisible();
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/app/people'),
+    );
+    expect(toastSuccess).toHaveBeenCalledWith(
+      m.people_removed_from_ministry_toast(names),
+    );
+    expect(
+      screen.queryByText(m.people_detail_not_found()),
+    ).not.toBeInTheDocument();
   });
 
   it('lists every blocking Assignment and keeps the confirmation open', async () => {

@@ -9,6 +9,8 @@ import type { AssigneeRoleLabel } from '@/utils/format-assignee-role-label';
 export interface AssigneeIdentityBadgeProps {
   roleLabel?: AssigneeRoleLabel;
   fullNameOnExpand: string;
+  /** Inside a button the badge is text: a button can't hold another. */
+  insideButton?: boolean;
 }
 
 /**
@@ -20,6 +22,7 @@ export interface AssigneeIdentityBadgeProps {
 export function AssigneeIdentityBadge({
   roleLabel,
   fullNameOnExpand,
+  insideButton = false,
 }: AssigneeIdentityBadgeProps) {
   if (!roleLabel) {
     return null;
@@ -29,12 +32,12 @@ export function AssigneeIdentityBadge({
     <Tooltip>
       <TooltipTrigger
         // Badge defaults to a <span>, which base-ui's TooltipTrigger never
-        // makes keyboard-focusable — render it as a real <button> instead.
+        // makes keyboard-focusable — render it as a real <button> where it may.
         render={
           <Badge
             variant="outline"
             data-testid="assignee-role-badge"
-            render={<button type="button" />}
+            render={insideButton ? <span /> : <button type="button" />}
           >
             {roleLabel}
           </Badge>

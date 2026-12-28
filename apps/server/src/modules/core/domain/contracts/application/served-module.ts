@@ -1,4 +1,6 @@
+import type { Instant } from '@lunalabs/time';
 import type { ChurchId } from '../../branded-ids/church-id';
+import type { CycleId } from '../../branded-ids/cycle-id';
 import type { MinistryId } from '../../branded-ids/ministry-id';
 import type { MinistryWorkingMinutes } from '@/modules/core/domain/services/planning/running-time-block.types';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
@@ -12,6 +14,13 @@ export interface MinistryCreatedInput {
 export interface ListServingMinistriesInput {
   churchId: ChurchId;
   ministryIds: MinistryId[];
+  tx: TransactionContext;
+}
+
+export interface ListHeldCyclesInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  now: Instant;
   tx: TransactionContext;
 }
 
@@ -34,6 +43,8 @@ export interface IServedModule {
   listServingMinistries(
     input: ListServingMinistriesInput,
   ): Promise<MinistryId[]>;
+  /** Cycles where the Ministry can't leave some unended Event before it ends: an answer holds it. */
+  listHeldCycles(input: ListHeldCyclesInput): Promise<CycleId[]>;
   /**
    * The given Ministries' Prep and Wrap-up minutes in this Module; one left out
    * has neither. Core asks only while the Module is on. One query for the whole list.

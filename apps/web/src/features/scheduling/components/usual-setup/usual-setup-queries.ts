@@ -28,7 +28,7 @@ export function useUsualSetup({ ministryId }: UseUsualSetupInput) {
   });
 }
 
-/** Labels `/app/ministries/$ministryId/usual-setup/$blockId` with its template and block. */
+/** Labels `/app/ministries/$ministryId/settings/scheduling/$blockId` with its template and block. */
 export function useUsualSetupBlockBreadcrumb({
   churchId,
   schedulingReads = true,

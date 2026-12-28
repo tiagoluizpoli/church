@@ -21,19 +21,18 @@ import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilit
 import type { MinistryWorkspaceProps } from '@/shared/components/ministry-sections.types';
 import { useActiveTabInView } from '@/shared/hooks/use-active-tab-in-view';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
-import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { useMinistrySummary } from '@/shared/queries/ministry-members-queries';
 import { useMinistry, useSectorList } from '@/shared/queries/ministry-queries';
 import { useMinistryRoles } from '@/shared/queries/role-queries';
 
-/** Resolves the Ministry once for every tab; refusals replace the whole workspace. Each Module's tabs and guide steps come from the route. */
+/** Resolves the Ministry once for every tab; refusals replace the whole workspace. The tabs, and what the Modules add, come from the route. */
 export function MinistryWorkspace({
   ministryId,
-  tabs: moduleTabs,
+  description,
+  tabs: allTabs,
   guideSteps,
 }: MinistryWorkspaceProps) {
   const { access } = useCallerCapabilities();
-  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
   // An adminOnly tab is for who may change the Church's Ministries.
   const changesMinistries = access.can({
@@ -57,11 +56,7 @@ export function MinistryWorkspace({
   const tabList = useRef<HTMLUListElement>(null);
   useActiveTabInView({
     tabList,
-    dependencies: [
-      ministryQuery.isSuccess,
-      changesMinistries,
-      moduleTabs.length,
-    ],
+    dependencies: [ministryQuery.isSuccess, changesMinistries, allTabs.length],
   });
 
   function reopenGuide() {
@@ -114,17 +109,13 @@ export function MinistryWorkspace({
     );
   }
 
-  const tabs = moduleTabs.filter((tab) => changesMinistries || !tab.adminOnly);
+  const tabs = allTabs.filter((tab) => changesMinistries || !tab.adminOnly);
 
   return (
     <WorkspacePage>
       <WorkspaceIntroPanel
         title={ministryQuery.data?.name ?? ''}
-        description={
-          schedulingOff
-            ? m.ministry_workspace_description_scheduling_off()
-            : m.ministry_workspace_description()
-        }
+        description={description}
         aside={
           counts ? (
             <ul

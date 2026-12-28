@@ -1,27 +1,25 @@
 import { m } from '@church/i18n/messages';
-import {
-  schedulingMinistryGuideSteps,
-  schedulingMinistryModule,
-  schedulingMinistryTabs,
-} from '@/features/scheduling/utils/ministry-sections';
+import { useMinistryScheduling } from '@/features/scheduling/hooks/use-ministry-scheduling';
+import { useSchedulingMinistryEntry } from '@/features/scheduling/hooks/use-scheduling-ministry-entry';
+import { schedulingMinistryGuideSteps } from '@/features/scheduling/utils/ministry-sections';
 import type {
   MinistryGuideInput,
+  MinistryInput,
+  MinistryPlaces,
   MinistryTabsInput,
-  ShownMinistryModulesInput,
 } from '@/routes/app/_active-church/ministries/-ministry-sections.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import type {
   MinistryGuideStep,
-  MinistryModuleRow,
+  MinistrySettingsEntry,
   MinistryTab,
 } from '@/shared/components/ministry-sections.types';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
-import { isModuleOff } from '@/shared/utils/module-state';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 
-/** Routed tabs, in the order #385 fixes: Core's, with Scheduling's in between; Settings is ChurchAdmin-only while it has no Módulos card for a leader. */
+/** Routed tabs, in the order #385 fixes. Settings is ChurchAdmin-only while no Module gives a leader something to set. */
 export const ministryTabs = ({
-  showsScheduling,
-  showsModules,
+  hasModules,
 }: MinistryTabsInput): MinistryTab[] => [
   {
     to: '/app/ministries/$ministryId/operational',
@@ -31,11 +29,10 @@ export const ministryTabs = ({
     to: '/app/ministries/$ministryId/members',
     label: m.ministry_tab_members,
   },
-  ...(showsScheduling ? schedulingMinistryTabs : []),
   {
     to: '/app/ministries/$ministryId/settings',
     label: m.ministry_tab_settings,
-    adminOnly: !showsModules,
+    adminOnly: !hasModules,
   },
 ];
 
@@ -48,18 +45,31 @@ export const ministryGuideSteps = ({
   ...(showsScheduling ? schedulingMinistryGuideSteps : []),
 ];
 
-/** One row per Module that Ministries serve, in the Módulos card of Settings. */
-const ministryModules: MinistryModuleRow[] = [schedulingMinistryModule];
+/** False once the Ministry is known not to use Scheduling, or the Church has it off: until then, or if the read fails, the page stays as it is. */
+export function useShowsScheduling({ ministryId }: MinistryInput): boolean {
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
+  const scheduling = useMinistryScheduling({ ministryId }).data;
+  return !schedulingOff && scheduling?.state !== 'stopped';
+}
 
-/** The rows of the Modules that are on which the caller may read for this Ministry. */
-export function useShownMinistryModules({
+const GENERAL: MinistrySettingsEntry = {
+  to: '/app/ministries/$ministryId/settings/general',
+  name: m.ministry_settings_general,
+};
+
+/** The list of a Ministry's Configurações for the caller: Geral, then each Module in order. */
+export function useMinistrySettingsEntries({
   ministryId,
-}: ShownMinistryModulesInput): MinistryModuleRow[] {
-  const { access, modulesOn } = useCallerCapabilities();
+}: MinistryInput): MinistryPlaces {
+  const { access } = useCallerCapabilities();
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
-  const record = { churchId, ministryId };
-  return ministryModules.filter(
-    ({ module, mayRead }) =>
-      !isModuleOff({ module, modulesOn }) && mayRead({ access, record }),
+  const changesMinistries = access.can({
+    permission: 'core:ministries.change',
+    record: { churchId },
+  });
+  // One line per Module that Ministries use, in the order they are listed.
+  const modules = [useSchedulingMinistryEntry({ ministryId })].filter(
+    (entry) => entry !== null,
   );
+  return { general: changesMinistries ? GENERAL : null, modules };
 }

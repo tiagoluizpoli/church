@@ -11,6 +11,7 @@ import type {
   UpdateMinistrySchedulingInput,
 } from '../domain/contracts/application/ministry-scheduling-manager';
 import type { MinistrySchedulingSettingsRepository } from '../domain/contracts/infrastructure/ministry-scheduling-settings.repository';
+import { assertUsesScheduling } from './scheduling-use-guard';
 import type {
   MinistryRepository,
   ParticipationCycle,
@@ -83,7 +84,27 @@ export class DbMinistrySchedulingManager implements IMinistrySchedulingManager {
   updateMinistryScheduling(
     input: UpdateMinistrySchedulingInput,
   ): Promise<MinistrySchedulingView> {
+    const { churchId, ministryId, serving, prepMinutes, wrapUpMinutes } = input;
+    const savesMinutes =
+      prepMinutes !== undefined || wrapUpMinutes !== undefined;
     return this.unitOfWork.run(async (tx) => {
+      // A stopped Ministry keeps its minutes; turning it on may bring new ones.
+      if (savesMinutes && serving !== true) {
+        await this.ministryRepository.lockActive({
+          churchId,
+          ministryId,
+          strength: 'update',
+          tx,
+        });
+        await assertUsesScheduling({
+          churchId,
+          ministryId,
+          ministryRepository: this.ministryRepository,
+          ministrySchedulingSettingsRepository:
+            this.ministrySchedulingSettingsRepository,
+          tx,
+        });
+      }
       const part = await this.ministrySchedulingSettingsRepository.savePart({
         ...input,
         tx,

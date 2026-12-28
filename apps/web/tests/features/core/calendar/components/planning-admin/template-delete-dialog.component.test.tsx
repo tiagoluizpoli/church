@@ -79,8 +79,14 @@ describe('TemplateDeleteDialog', () => {
 
   it.each([
     [0, null],
-    [1, 'A configuração padrão de 1 ministério será removida.'],
-    [3, 'A configuração padrão de 3 ministérios será removida.'],
+    [
+      1,
+      'O que 1 ministério configurou nos horários deste modelo será removido.',
+    ],
+    [
+      3,
+      'O que 3 ministérios configuraram nos horários deste modelo será removido.',
+    ],
   ])('shows the count line only when positive (%i ministries)', async (count, line) => {
     getEventTemplateUsage.mockResolvedValue(usage(count));
     renderDialog();
@@ -221,7 +227,8 @@ describe('TemplateDeleteDialog loading', () => {
     getEventTemplateUsage.mockResolvedValue(usage(3));
     const queryClient = new QueryClient();
     renderDialog(queryClient);
-    const line = 'A configuração padrão de 3 ministérios será removida.';
+    const line =
+      'O que 3 ministérios configuraram nos horários deste modelo será removido.';
     expect(await screen.findByText(line)).toBeInTheDocument();
 
     await startHangingRefetch({ queryClient, read: getEventTemplateUsage });

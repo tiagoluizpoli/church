@@ -1,13 +1,13 @@
+import { m } from '@church/i18n/messages';
 import { createFileRoute } from '@tanstack/react-router';
 import { MinistryWorkspace } from '@/features/core/ministries/components/ministry-workspace';
-import { useMinistryScheduling } from '@/features/scheduling/hooks/use-ministry-scheduling';
 import {
   ministryGuideSteps,
   ministryTabs,
-  useShownMinistryModules,
+  useMinistrySettingsEntries,
+  useShowsScheduling,
 } from '@/routes/app/_active-church/ministries/-ministry-sections';
 import { CapabilityGate } from '@/shared/components/capability-gate';
-import { useModuleOff } from '@/shared/hooks/use-module-off';
 
 interface MinistryPageProps {
   ministryId: string;
@@ -35,15 +35,17 @@ function MinistryWorkspaceRoute() {
 
 /** Inside the gate, so the Church's Modules are known before Scheduling is asked anything. */
 function MinistryPage({ ministryId }: MinistryPageProps) {
-  const schedulingOff = useModuleOff({ module: 'scheduling' });
-  // Hidden only once known to be stopped: while it loads, or if the read fails, the page stays as it is.
-  const scheduling = useMinistryScheduling({ ministryId }).data;
-  const showsScheduling = !schedulingOff && scheduling?.state !== 'stopped';
-  const showsModules = useShownMinistryModules({ ministryId }).length > 0;
+  const showsScheduling = useShowsScheduling({ ministryId });
+  const { modules } = useMinistrySettingsEntries({ ministryId });
   return (
     <MinistryWorkspace
       ministryId={ministryId}
-      tabs={ministryTabs({ showsScheduling, showsModules })}
+      description={
+        showsScheduling
+          ? m.ministry_workspace_description()
+          : m.ministry_workspace_description_scheduling_off()
+      }
+      tabs={ministryTabs({ hasModules: modules.length > 0 })}
       guideSteps={ministryGuideSteps({ showsScheduling })}
     />
   );

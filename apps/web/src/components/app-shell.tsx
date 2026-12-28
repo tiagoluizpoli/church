@@ -339,8 +339,6 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   members: () => m.ministry_tab_members(),
   sectors: () => m.ministry_tab_sectors(),
   roles: () => m.ministry_tab_roles(),
-  'usual-setup': () => m.ministry_tab_usual_setup(),
-  'event-groups': () => m.ministry_tab_event_groups(),
   settings: () => m.ministry_tab_settings(),
   access: () => m.person_tab_access(),
 };
@@ -781,6 +779,9 @@ export function AppShell({
           },
         ]
       : [];
+  // Which entry of a Ministry's Configurações is open is the page's own title to say.
+  const isSettingsEntry = (index: number) =>
+    pathSegments[0] === 'ministries' && index === 3;
   const breadcrumbs: BreadcrumbItemModel[] = [
     {
       key: APP_HOME,
@@ -791,6 +792,7 @@ export function AppShell({
     },
     ...pathSegments.flatMap((segment, index) => {
       if (isSchedulePath && index === 1) return [];
+      if (isSettingsEntry(index)) return [];
       const segmentLabel = resolveBreadcrumbLabel({
         segment,
         overridesBySegment,
@@ -813,7 +815,9 @@ export function AppShell({
         key: to,
         label,
         to,
-        isLast: index === pathSegments.length - 1,
+        isLast:
+          index === pathSegments.length - 1 ||
+          (isSettingsEntry(index + 1) && index === pathSegments.length - 2),
         linked: !(isSchedulePath && index >= 2),
         named: overridesBySegment.has(segment),
       };

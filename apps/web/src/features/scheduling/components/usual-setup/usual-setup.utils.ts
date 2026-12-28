@@ -5,6 +5,7 @@ import type {
   DescribeEntryInput,
   GridEntriesInput,
   HeadcountsInput,
+  MovedTimeInput,
   ShiftSplitInput,
   WeekdayInput,
 } from './usual-setup.utils.types';
@@ -21,6 +22,18 @@ export function shiftCountOf({ shiftSplit }: ShiftSplitInput): number {
 
 export { formatTimeRange } from '@/features/scheduling/components/shift-split-editor/shift-split.utils';
 
+const MINUTES_PER_DAY = 1440;
+
+/** `10:30` moved by minutes on the repeating 24h clock, back or forward. */
+export function movedTimeOfDay({ time, minutes }: MovedTimeInput): string {
+  const [hour = 0, minute = 0] = time.split(':').map(Number);
+  const moved = hour * 60 + minute + minutes;
+  const onClock =
+    ((moved % MINUTES_PER_DAY) + MINUTES_PER_DAY) % MINUTES_PER_DAY;
+  const pad = (value: number) => String(value).padStart(2, '0');
+  return `${pad(Math.floor(onClock / 60))}:${pad(onClock % 60)}`;
+}
+
 const WEEKDAY_INDICES = [0, 1, 2, 3, 4, 5, 6] as const;
 
 export function formatWeekday({ weekday }: WeekdayInput): string {
@@ -32,7 +45,7 @@ export function formatWeekday({ weekday }: WeekdayInput): string {
   });
 }
 
-/** Not served, or the Shift count and the people needed across every Shift. */
+/** Not served, or the people needed across every Shift, after the Shift count when there are several. */
 export function describeUsualSetupEntry({ entry }: DescribeEntryInput): string {
   if (!entry?.serves) return m.usual_setup_not_served();
   const shifts = shiftCountOf(entry);
@@ -40,17 +53,13 @@ export function describeUsualSetupEntry({ entry }: DescribeEntryInput): string {
     (total, headcount) => total + headcount.peopleNeeded,
     0,
   );
-  const shiftText = pluralMessage({
-    count: shifts,
-    one: m.usual_setup_shift_count_one,
-    other: () => m.usual_setup_shift_count_other({ count: shifts }),
-  });
   const peopleText = pluralMessage({
     count: people,
-    one: m.usual_setup_people_count_one,
-    other: () => m.usual_setup_people_count_other({ count: people }),
+    one: m.usual_setup_people_short_one,
+    other: () => m.usual_setup_people_short_other({ count: people }),
   });
-  return `${shiftText} · ${peopleText}`;
+  if (shifts === 1) return peopleText;
+  return `${m.usual_setup_shift_count_other({ count: shifts })} · ${peopleText}`;
 }
 
 export function toGridValues({

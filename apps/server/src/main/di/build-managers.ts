@@ -720,7 +720,12 @@ export function buildManagers({
     });
   const eventGroupManager =
     overrides.eventGroupManager ??
-    new DbEventGroupManager({ eventGroupRepository, unitOfWork });
+    new DbEventGroupManager({
+      eventGroupRepository,
+      ministryRepository,
+      ministrySchedulingSettingsRepository,
+      unitOfWork,
+    });
   const schedulePublisher =
     overrides.schedulePublisher ??
     new DbSchedulePublisher({

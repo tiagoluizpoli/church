@@ -2,6 +2,10 @@ import { m } from '@church/i18n/messages';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  SERVICE,
+  setupOf,
+} from '@/tests/routes/app/_active-church/ministries/$ministryId/settings/usual-setup.fixtures';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
@@ -37,6 +41,8 @@ vi.mock('@/utils/api-instances', async () => ({
       getMinistryScheduling(...args),
     updateMinistryScheduling: (...args: unknown[]) =>
       updateMinistryScheduling(...args),
+    listUsualSetup: async () => setupOf(SERVICE),
+    getEventGroups: async () => GROUPS,
   },
   callerCapabilitiesApi: {
     getCallerCapabilities: (...args: unknown[]) =>
@@ -70,6 +76,12 @@ vi.mock('sonner', () => ({
   toast: { success: (...args: unknown[]) => toastSuccess(...args) },
 }));
 
+const SUNDAY = { id: 'template-1', name: 'Culto de Domingo' };
+const GROUPS = {
+  groups: [{ name: 'Domingos', templates: [SUNDAY] }],
+  catchAllName: null,
+  templates: [SUNDAY],
+};
 type State = 'serving' | 'stopping' | 'stopped';
 
 interface StopEnd {
@@ -115,24 +127,38 @@ beforeEach(() => {
   );
 });
 
-/** Opens Configurações and answers the Módulos card. */
+const SETTINGS = `/app/ministries/${MINISTRY_ID}/settings`;
+const schedulingName = () => m.ministry_module_volunteer_scheduling_name();
+
+function openSettings(path = SETTINGS) {
+  return renderRoute({ initialPath: path, churchTimezone: 'UTC' });
+}
+
+/** Opens Escala de voluntários in Configurações and answers the page, once it is read. */
 async function openCard() {
-  renderRoute({
-    initialPath: `/app/ministries/${MINISTRY_ID}/settings`,
-    churchTimezone: 'UTC',
-  });
-  const card = (
-    await screen.findByRole('heading', { name: m.ministry_modules_title() })
-  ).closest('section') as HTMLElement;
-  return within(card);
+  openSettings(`${SETTINGS}/scheduling`);
+  return findCard();
+}
+
+async function findCard() {
+  await screen.findByRole('heading', { level: 2, name: schedulingName() });
+  return within(document.body);
 }
 
 type Card = Awaited<ReturnType<typeof openCard>>;
 
 const findSwitch = (card: Card) =>
   card.findByRole('switch', {
-    name: m.ministry_module_volunteer_scheduling_name(),
+    name: `${m.ministry_module_use_here()} ${schedulingName()}`,
   });
+
+const minutesTitle = () => ({
+  level: 3,
+  name: m.ministry_module_minutes_title(),
+});
+
+/** Beside the title; the list says it too. */
+const BADGE = { selector: '[data-slot="badge"]' };
 
 const cancelStop = () => ({ name: m.ministry_module_cancel_stop() });
 
@@ -141,25 +167,26 @@ const tabNames = () =>
     .getAllByRole('link')
     .map((link) => link.textContent);
 
-describe('the Módulos card in Configurações', () => {
-  it('sits between the name and Arquivar, with the Scheduling row on', async () => {
+describe('Escala de voluntários in Configurações', () => {
+  it('says the Module is used, only here, above everything the Ministry sets in it', async () => {
     const card = await openCard();
 
     const toggle = await findSwitch(card);
     expect(toggle).toBeChecked();
     expect(toggle).toBeEnabled();
     expect(toggle).toHaveAccessibleDescription(
-      m.ministry_module_volunteer_scheduling_description(),
+      m.ministry_module_use_here_scope(),
     );
-    expect(card.queryByText(m.ministry_module_stopping())).toBeNull();
+    expect(card.queryByText(m.ministry_module_stopping(), BADGE)).toBeNull();
     expect(card.queryByRole('button', cancelStop())).toBeNull();
+    await card.findByRole('heading', {
+      level: 3,
+      name: m.event_groups_title(),
+    });
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-    ).toEqual([
-      m.ministry_settings_name_title(),
-      m.ministry_modules_title(),
-      m.ministry_archive_title(),
-    ]);
+    ).toEqual([expect.stringContaining(schedulingName())]);
+    expect(card.getByRole('heading', minutesTitle())).toBeVisible();
   });
 
   it('switches off at once with no work under way, and on again', async () => {
@@ -174,16 +201,14 @@ describe('the Módulos card in Configurações', () => {
       { serving: false },
     );
     await waitFor(() =>
-      expect(tabNames()).not.toContain(m.ministry_tab_usual_setup()),
+      expect(card.queryByRole('heading', minutesTitle())).toBeNull(),
     );
     expect(await findSwitch(card)).not.toBeChecked();
-    expect(card.queryByText(m.ministry_module_stopping())).toBeNull();
+    expect(card.queryByText(m.ministry_module_stopping(), BADGE)).toBeNull();
 
     await user.click(await findSwitch(card));
 
-    await waitFor(() =>
-      expect(tabNames()).toContain(m.ministry_tab_usual_setup()),
-    );
+    expect(await card.findByRole('heading', minutesTitle())).toBeVisible();
     expect(updateMinistryScheduling).toHaveBeenLastCalledWith(MINISTRY_ID, {
       serving: true,
     });
@@ -216,14 +241,20 @@ describe('the Módulos card in Configurações', () => {
       }),
     );
 
-    expect(await card.findByText(m.ministry_module_stopping())).toBeVisible();
+    expect(
+      await card.findByText(m.ministry_module_stopping(), BADGE),
+    ).toBeVisible();
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
       MINISTRY_ID,
       { serving: false },
     );
-    expect(await findSwitch(card)).not.toBeChecked();
-    expect(tabNames()).toContain(m.ministry_tab_usual_setup());
+    // The way back is where the switch was, and has the focus.
+    expect(card.queryByRole('switch')).toBeNull();
+    await waitFor(() =>
+      expect(card.getByRole('button', cancelStop())).toHaveFocus(),
+    );
+    expect(card.getByRole('heading', minutesTitle())).toBeVisible();
   });
 
   it('says in the dialog until when it still serves, and after confirming what the server answered', async () => {
@@ -273,16 +304,18 @@ describe('the Módulos card in Configurações', () => {
     expect(line.closest('[aria-live="polite"]')).not.toBeNull();
   });
 
-  it('serves again after Cancelar encerramento, with the focus kept in the row', async () => {
+  it('serves again after Cancelar encerramento, with the focus on the switch that comes back', async () => {
     part = { state: 'stopping', stopWouldWait: true };
     const user = userEvent.setup();
     const card = await openCard();
 
-    expect(await card.findByText(m.ministry_module_stopping())).toBeVisible();
+    expect(
+      await card.findByText(m.ministry_module_stopping(), BADGE),
+    ).toBeVisible();
     await user.click(card.getByRole('button', cancelStop()));
 
     await waitFor(() =>
-      expect(card.queryByText(m.ministry_module_stopping())).toBeNull(),
+      expect(card.queryByText(m.ministry_module_stopping(), BADGE)).toBeNull(),
     );
     expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
       MINISTRY_ID,
@@ -317,8 +350,7 @@ describe('the Módulos card in Configurações', () => {
   it.each<State>([
     'serving',
     'stopping',
-    'stopped',
-  ])("can't be changed without the permission (%s)", async (state) => {
+  ])('has no switch without the permission (%s)', async (state) => {
     part = { state, stopWouldWait: state === 'stopping' };
     const admin = callerCapabilitiesFixture({ isChurchAdmin: true });
     getCallerCapabilities.mockResolvedValue({
@@ -333,25 +365,8 @@ describe('the Módulos card in Configurações', () => {
     });
     const card = await openCard();
 
-    expect(await findSwitch(card)).toHaveAttribute('aria-disabled', 'true');
+    expect(card.queryByRole('switch')).toBeNull();
     expect(card.queryByRole('button', cancelStop())).toBeNull();
-  });
-
-  it('leaves the card out while no Module is on', async () => {
-    getCallerCapabilities.mockResolvedValue(
-      callerCapabilitiesFixture({ isChurchAdmin: true, schedulingOff: true }),
-    );
-    renderRoute({
-      initialPath: `/app/ministries/${MINISTRY_ID}/settings`,
-      churchTimezone: 'UTC',
-    });
-
-    expect(
-      await screen.findByRole('heading', { name: m.ministry_archive_title() }),
-    ).toBeVisible();
-    expect(
-      screen.queryByRole('heading', { name: m.ministry_modules_title() }),
-    ).toBeNull();
   });
 
   it('says a change could not be saved and keeps the saved state', async () => {
@@ -383,21 +398,14 @@ describe('the Módulos card in Configurações', () => {
   });
 });
 
-describe('Prep and Wrap-up time in the Scheduling row', () => {
-  /** Opens a Ministry's Configurações and gives its Módulos card, the route's cache and router. */
+describe('Prep and Wrap-up time in Escala de voluntários', () => {
+  /** Opens a Ministry's settings of Escala and gives the page, the route's cache and router. */
   async function openCardWithCache(ministryId = MINISTRY_ID) {
     const { queryClient, router } = renderRoute({
-      initialPath: `/app/ministries/${ministryId}/settings`,
+      initialPath: `/app/ministries/${ministryId}/settings/scheduling`,
       churchTimezone: 'UTC',
     });
     return { card: await findCard(), queryClient, router };
-  }
-
-  async function findCard() {
-    const card = (
-      await screen.findByRole('heading', { name: m.ministry_modules_title() })
-    ).closest('section') as HTMLElement;
-    return within(card);
   }
 
   const prepName = () => ({ name: m.ministry_module_prep_minutes_label() });
@@ -446,36 +454,40 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
   const leaveDialog = () =>
     screen.queryByRole('alertdialog', { name: m.leave_guard_title() });
 
-  it('shows both minutes as saved, each with its one-line hint', async () => {
-    part = { state: 'serving', stopWouldWait: false, prepMinutes: 30 };
+  it('shows both minutes as saved, and what they do to a time the Ministry serves', async () => {
+    part = {
+      state: 'serving',
+      stopWouldWait: false,
+      prepMinutes: 30,
+      wrapUpMinutes: 15,
+    };
     const card = await openCard();
+    const example = (from: string, to: string) =>
+      m.ministry_module_minutes_example({
+        block: 'Service',
+        range: '10:00–12:00',
+        from,
+        to,
+      });
 
-    const prep = await findPrep(card);
-    const wrapUp = await findWrapUp(card);
-    expect(prep).toHaveValue('30');
-    expect(wrapUp).toHaveValue('0');
-    expect(prep).toHaveAccessibleDescription(
-      m.ministry_module_prep_minutes_hint(),
-    );
-    expect(wrapUp).toHaveAccessibleDescription(
-      m.ministry_module_wrap_up_minutes_hint(),
-    );
+    expect(await findPrep(card)).toHaveValue('30');
+    expect(await findWrapUp(card)).toHaveValue('15');
+    expect(await card.findByText(example('09:30', '12:15'))).toBeVisible();
     expectLocked(await findSave(card));
+
+    // It follows the typing, and goes away with a value that can't be saved.
+    const user = await typeInto(await findPrep(card), '45');
+    expect(card.getByText(example('09:15', '12:15'))).toBeVisible();
+    await user.type(await findPrep(card), 'x');
+    expect(card.queryByText(example('09:15', '12:15'))).toBeNull();
   });
 
-  it('keeps the fields while Encerrando, apart from the badge', async () => {
+  it('keeps the fields while Encerrando', async () => {
     part = { state: 'stopping', stopWouldWait: true, wrapUpMinutes: 15 };
     const card = await openCard();
 
-    const badge = await card.findByText(m.ministry_module_stopping());
     expect(await findWrapUp(card)).toHaveValue('15');
-    const badgeLine = badge.closest('div') as HTMLElement;
-    expect(badgeLine).not.toHaveTextContent(
-      m.ministry_module_wrap_up_minutes_label(),
-    );
-    expect(badgeLine).not.toHaveTextContent(
-      m.ministry_module_wrap_up_minutes_hint(),
-    );
+    expect(await findWrapUp(card)).toBeEnabled();
   });
 
   it('hides the fields and Save once stopped', async () => {
@@ -548,9 +560,7 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
     expect(updateMinistryScheduling).not.toHaveBeenCalled();
 
     await typeInto(wrapUp, '20');
-    expect(wrapUp).toHaveAccessibleDescription(
-      m.ministry_module_wrap_up_minutes_hint(),
-    );
+    expect(wrapUp).not.toHaveAttribute('aria-invalid', 'true');
   });
 
   it('never saves a draft when switching off, and drops it once stopped', async () => {
@@ -558,6 +568,11 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
 
     const user = await typeInto(await findPrep(card), '30');
     await user.click(await findSwitch(card));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: m.ministry_module_volunteer_scheduling_off_draft_confirm(),
+      }),
+    );
 
     await waitFor(() =>
       expect(card.queryByRole('textbox', prepName())).toBeNull(),
@@ -588,7 +603,9 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
       }),
     );
 
-    expect(await card.findByText(m.ministry_module_stopping())).toBeVisible();
+    expect(
+      await card.findByText(m.ministry_module_stopping(), BADGE),
+    ).toBeVisible();
     expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
       MINISTRY_ID,
       { serving: false },
@@ -605,7 +622,7 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
     await user.click(card.getByRole('button', cancelStop()));
 
     await waitFor(() =>
-      expect(card.queryByText(m.ministry_module_stopping())).toBeNull(),
+      expect(card.queryByText(m.ministry_module_stopping(), BADGE)).toBeNull(),
     );
     expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
       MINISTRY_ID,
@@ -629,7 +646,7 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
 
     await act(() =>
       router.navigate({
-        to: '/app/ministries/$ministryId/settings',
+        to: '/app/ministries/$ministryId/settings/scheduling',
         params: { ministryId: OTHER_MINISTRY_ID },
       }),
     );
@@ -746,6 +763,11 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
     await user.click(await findSave(card));
     await card.findByRole('button', { name: m.ministry_settings_saving() });
     await user.click(await findSwitch(card));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: m.ministry_module_volunteer_scheduling_off_draft_confirm(),
+      }),
+    );
     await waitFor(() =>
       expect(card.queryByRole('textbox', prepName())).toBeNull(),
     );
@@ -836,7 +858,7 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
     await typeInto(await findPrep(card), '30');
     act(() => {
       void router.navigate({
-        to: '/app/ministries/$ministryId/settings',
+        to: '/app/ministries/$ministryId/settings/scheduling',
         params: { ministryId: OTHER_MINISTRY_ID },
       });
     });
@@ -845,7 +867,9 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
       name: m.leave_guard_title(),
     });
     expect(
-      within(dialog).getByText(m.ministry_module_minutes_leave_description()),
+      within(dialog).getByText(
+        m.ministry_module_volunteer_scheduling_draft_lost(),
+      ),
     ).toBeVisible();
     await userEvent
       .setup()
@@ -863,7 +887,7 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
     await findPrep(await findCard());
     await act(() =>
       router.navigate({
-        to: '/app/ministries/$ministryId/settings',
+        to: '/app/ministries/$ministryId/settings/scheduling',
         params: { ministryId: MINISTRY_ID },
       }),
     );
@@ -871,7 +895,7 @@ describe('Prep and Wrap-up time in the Scheduling row', () => {
 
     act(() => {
       void router.navigate({
-        to: '/app/ministries/$ministryId/settings',
+        to: '/app/ministries/$ministryId/settings/scheduling',
         params: { ministryId: OTHER_MINISTRY_ID },
       });
     });
@@ -900,15 +924,73 @@ describe('Configurações of a Ministry the caller leads', () => {
     getCallerCapabilities.mockResolvedValue(callerCapabilitiesFixture(persona));
   const minutesField = (card: Card, name: string) =>
     card.findByRole('textbox', { name });
+  const notUsed = () => ({
+    name: m.ministry_module_volunteer_scheduling_not_used_title(),
+  });
 
-  it('holds the Módulos card alone: no name, no Arquivar', async () => {
+  it.each<State>([
+    'serving',
+    'stopping',
+  ])('opens on Escala alone, with no list, no Geral and no switch (%s)', async (state) => {
     signInAs(leader);
-    await openCard();
+    part = { state, stopWouldWait: state === 'stopping' };
+    const { router } = openSettings();
+    const card = await findCard();
+
+    expect(router.state.location.pathname).toBe(`${SETTINGS}/scheduling`);
+    expect(card.getByRole('heading', minutesTitle())).toBeVisible();
+    expect(card.queryByRole('switch')).toBeNull();
+    expect(card.queryByRole('button', cancelStop())).toBeNull();
+    expect(
+      card.queryByRole('navigation', { name: m.ministry_tab_settings() }),
+    ).toBeNull();
+    expect(
+      card.queryByRole('button', { name: new RegExp(schedulingName()) }),
+    ).toBeNull();
+    expect(tabNames()).toContain(m.ministry_tab_settings());
+  });
+
+  it('is told while it stops, with the last day', async () => {
+    signInAs(leader);
+    part = {
+      state: 'stopping',
+      stopWouldWait: true,
+      stoppingAfter: {
+        lastEnd: '2027-02-28T15:00:00.000Z',
+        cycleNames: ['Fevereiro'],
+      },
+    };
+    const card = await openCard();
 
     expect(
-      screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
-    ).toEqual([m.ministry_modules_title()]);
-    expect(tabNames()).toContain(m.ministry_tab_settings());
+      await card.findByText(m.ministry_module_stopping(), BADGE),
+    ).toBeVisible();
+    expect(
+      card.getByText(
+        m.ministry_module_stopping_until({
+          date: '28/02/2027',
+          cycles: 'Fevereiro',
+        }),
+      ),
+    ).toBeVisible();
+  });
+
+  it.each([
+    ['settings', SETTINGS],
+    ['settings/scheduling', `${SETTINGS}/scheduling`],
+    ['settings/general', `${SETTINGS}/general`],
+  ])('has no tab and nothing to edit once the Ministry stopped, and %s says why', async (_, path) => {
+    signInAs(leader);
+    part = { state: 'stopped', stopWouldWait: false };
+    openSettings(path);
+
+    expect(await screen.findByRole('heading', notUsed())).toBeVisible();
+    expect(tabNames()).not.toContain(m.ministry_tab_settings());
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: m.ministry_module_open_ministry() }),
+    ).toHaveAttribute('href', `/app/ministries/${MINISTRY_ID}/operational`);
   });
 
   it('saves the minutes, without the switch in the request', async () => {
@@ -937,49 +1019,27 @@ describe('Configurações of a Ministry the caller leads', () => {
     );
   });
 
-  it.each<State>([
-    'serving',
-    'stopping',
-    'stopped',
-  ])("shows the switch's state and who may change it (%s)", async (state) => {
-    signInAs(leader);
-    part = { state, stopWouldWait: state === 'stopping' };
-    const card = await openCard();
-
-    const toggle = await findSwitch(card);
-    expect(toggle).toHaveAttribute('aria-checked', String(state === 'serving'));
-    expect(toggle).toHaveAttribute('aria-disabled', 'true');
-    expect(toggle).toHaveAccessibleDescription(
-      `${state === 'stopped' ? m.ministry_module_volunteer_scheduling_stopped() : m.ministry_module_volunteer_scheduling_description()} ${m.ministry_module_who_switches()}`,
-    );
-    expect(card.queryByRole('button', cancelStop())).toBeNull();
-    await userEvent.setup().click(toggle);
-    expect(updateMinistryScheduling).not.toHaveBeenCalled();
-  });
-
   it.each([
-    ['the leader', leader],
-    ['an Admin', { isChurchAdmin: true }],
-  ])('is read-only for %s while Scheduling is locked, with no line about who switches', async (_who, persona) => {
+    ['the leader', leader, false],
+    ['an Admin', { isChurchAdmin: true }, true],
+  ])('is read-only for %s while Scheduling is locked', async (_who, persona, hasSwitch) => {
     signInAs({ ...persona, schedulingLocked: true });
     const card = await openCard();
 
-    expect(await findSwitch(card)).toHaveAttribute('aria-disabled', 'true');
     expect(
       await minutesField(card, m.ministry_module_prep_minutes_label()),
     ).toBeDisabled();
     expect(
       card.queryByRole('button', { name: m.ministry_settings_save() }),
     ).toBeNull();
-    expect(card.queryByText(m.ministry_module_who_switches())).toBeNull();
+    if (hasSwitch)
+      expect(await findSwitch(card)).toHaveAttribute('aria-disabled', 'true');
+    else expect(card.queryByRole('switch')).toBeNull();
   });
 
   it('says the Module is off, with no tab, while the Church has Scheduling off', async () => {
     signInAs({ ...leader, schedulingOff: true });
-    renderRoute({
-      initialPath: `/app/ministries/${MINISTRY_ID}/settings`,
-      churchTimezone: 'UTC',
-    });
+    openSettings();
 
     expect(await screen.findByText(m.scheduling_off_title())).toBeVisible();
     expect(screen.queryByText(m.shell_no_access())).toBeNull();
@@ -988,12 +1048,281 @@ describe('Configurações of a Ministry the caller leads', () => {
 
   it('is refused for a Ministry they do not lead', async () => {
     signInAs(leader);
-    renderRoute({
-      initialPath: `/app/ministries/${OTHER_MINISTRY_ID}/settings`,
-      churchTimezone: 'UTC',
-    });
+    openSettings(`/app/ministries/${OTHER_MINISTRY_ID}/settings`);
 
     expect(await screen.findByText(m.shell_no_access())).toBeVisible();
     expect(tabNames()).not.toContain(m.ministry_tab_settings());
+  });
+});
+
+describe('the list of Configurações, for an Admin', () => {
+  const list = () =>
+    within(
+      screen.getAllByRole('navigation', { name: m.ministry_tab_settings() })[0],
+    );
+  const findList = async () => {
+    await screen.findAllByRole('navigation', {
+      name: m.ministry_tab_settings(),
+    });
+    return list();
+  };
+  const generalLink = () => ({ name: m.ministry_settings_general() });
+  const schedulingLink = () => ({ name: new RegExp(`^${schedulingName()}`) });
+
+  it.each<[State, string, string[]]>([
+    ['serving', 'scheduling', [m.ministry_settings_modules_used()]],
+    ['stopping', 'scheduling', [m.ministry_settings_modules_used()]],
+    ['stopped', 'general', [m.ministry_settings_modules_unused()]],
+  ])('opens on what the Ministry uses first, and groups Escala by use (%s)', async (state, entry, groups) => {
+    part = { state, stopWouldWait: state === 'stopping' };
+    const { router } = openSettings();
+
+    const entries = await findList();
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`${SETTINGS}/${entry}`),
+    );
+    expect(
+      entries
+        .getAllByRole('list')
+        .map((group) => group.previousSibling?.textContent),
+    ).toEqual(groups);
+    const names = entries.getAllByRole('link').map((link) => link.textContent);
+    expect(names).toHaveLength(2);
+    expect(names[0]).toBe(m.ministry_settings_general());
+    expect(names[1]).toContain(schedulingName());
+    expect(
+      entries.getByRole(
+        'link',
+        entry === 'general' ? generalLink() : schedulingLink(),
+      ),
+    ).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('holds the name and archiving in Geral, and follows back and forward', async () => {
+    const user = userEvent.setup();
+    const { router } = openSettings();
+    await findCard();
+
+    await user.click(list().getByRole('link', generalLink()));
+    expect(
+      await screen.findByRole('heading', { name: m.ministry_archive_title() }),
+    ).toBeVisible();
+    expect(screen.getByRole('textbox')).toHaveValue('Worship');
+    expect(screen.queryByRole('switch')).toBeNull();
+
+    act(() => router.history.back());
+    expect(await findSwitch(within(document.body))).toBeChecked();
+    act(() => router.history.forward());
+    expect(
+      await screen.findByRole('heading', { name: m.ministry_archive_title() }),
+    ).toBeVisible();
+  });
+
+  it('is only Geral, with no list, while the Church has Scheduling off', async () => {
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ isChurchAdmin: true, schedulingOff: true }),
+    );
+    openSettings();
+
+    expect(
+      await screen.findByRole('heading', { name: m.ministry_archive_title() }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('navigation', { name: m.ministry_tab_settings() }),
+    ).toBeNull();
+    expect(screen.queryByText(schedulingName())).toBeNull();
+  });
+
+  it('opens from the title, closes on a choice', async () => {
+    const user = userEvent.setup();
+    const { router } = openSettings();
+    await findCard();
+
+    await user.click(
+      screen.getByRole('button', { name: new RegExp(schedulingName()) }),
+    );
+    const drawer = within(
+      await screen.findByRole('dialog', { name: m.ministry_tab_settings() }),
+    );
+    await user.click(drawer.getByRole('link', generalLink()));
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`${SETTINGS}/general`),
+    );
+    // jsdom never ends the closing animation that takes it away.
+    await waitFor(() =>
+      expect(
+        screen.getByRole('dialog', { name: m.ministry_tab_settings() }),
+      ).toHaveAttribute('data-state', 'closed'),
+    );
+  });
+
+  it.each([
+    ['the minutes', () => m.ministry_module_prep_minutes_label(), '30'],
+    [
+      'the exported Schedule',
+      () => m.event_groups_group_name_label(),
+      ' e festas',
+    ],
+  ])('asks before another entry drops changes to %s', async (_what, label, text) => {
+    const user = userEvent.setup();
+    const { router } = openSettings();
+    await findCard();
+    const field = await screen.findByRole('textbox', { name: label() });
+    await user.type(field, text);
+
+    await user.click(list().getByRole('link', generalLink()));
+    let dialog = within(await screen.findByRole('alertdialog'));
+    expect(
+      dialog.getByText(m.ministry_module_volunteer_scheduling_draft_lost()),
+    ).toBeVisible();
+    await user.click(
+      dialog.getByRole('button', { name: m.leave_guard_stay() }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(router.state.location.pathname).toBe(`${SETTINGS}/scheduling`);
+    expect(field).toBeInTheDocument();
+
+    await user.click(list().getByRole('link', generalLink()));
+    dialog = within(await screen.findByRole('alertdialog'));
+    await user.click(
+      dialog.getByRole('button', { name: m.leave_guard_confirm() }),
+    );
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`${SETTINGS}/general`),
+    );
+  });
+
+  it('asks once for changes to both the minutes and the groups', async () => {
+    const user = userEvent.setup();
+    const { router } = openSettings();
+    await findCard();
+    await user.type(
+      await screen.findByRole('textbox', {
+        name: m.ministry_module_prep_minutes_label(),
+      }),
+      '3',
+    );
+    await user.type(
+      await screen.findByRole('textbox', {
+        name: m.event_groups_group_name_label(),
+      }),
+      ' e festas',
+    );
+
+    await user.click(list().getByRole('link', generalLink()));
+    await user.click(
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
+        name: m.leave_guard_confirm(),
+      }),
+    );
+
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe(`${SETTINGS}/general`),
+    );
+  });
+
+  it('asks before turning off at once drops changes to the groups', async () => {
+    const user = userEvent.setup();
+    openSettings();
+    const card = await findCard();
+    const field = await screen.findByRole('textbox', {
+      name: m.event_groups_group_name_label(),
+    });
+    await user.type(field, ' e festas');
+
+    await user.click(await findSwitch(card));
+    let dialog = within(await screen.findByRole('alertdialog'));
+    await user.click(
+      dialog.getByRole('button', { name: m.leave_guard_stay() }),
+    );
+    await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
+    expect(updateMinistryScheduling).not.toHaveBeenCalled();
+    expect(field).toBeInTheDocument();
+
+    await user.click(await findSwitch(card));
+    dialog = within(await screen.findByRole('alertdialog'));
+    await user.click(
+      dialog.getByRole('button', {
+        name: m.ministry_module_volunteer_scheduling_off_draft_confirm(),
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('textbox')).toBeNull());
+    expect(updateMinistryScheduling).toHaveBeenCalledExactlyOnceWith(
+      MINISTRY_ID,
+      { serving: false },
+    );
+  });
+
+  it('asks before another entry drops a new name', async () => {
+    const user = userEvent.setup();
+    const { router } = openSettings(`${SETTINGS}/general`);
+    await user.type(await screen.findByRole('textbox'), ' Team');
+
+    await user.click(list().getByRole('link', schedulingLink()));
+    const dialog = within(await screen.findByRole('alertdialog'));
+
+    expect(
+      dialog.getByText(m.ministry_settings_name_leave_description()),
+    ).toBeVisible();
+    await user.click(
+      dialog.getByRole('button', { name: m.leave_guard_stay() }),
+    );
+    expect(router.state.location.pathname).toBe(`${SETTINGS}/general`);
+    await waitFor(() =>
+      expect(screen.getByRole('textbox')).toHaveValue('Worship Team'),
+    );
+  });
+});
+
+describe('old addresses of the settings', () => {
+  const PAGE = `/app/ministries/${MINISTRY_ID}`;
+
+  it.each([
+    ['usual-setup', 'settings/scheduling'],
+    ['event-groups', 'settings/scheduling#export'],
+    [
+      'event-groups?cycleId=cycle-1',
+      'settings/scheduling?cycleId=cycle-1#export',
+    ],
+    ['settings?cycleId=cycle-1', 'settings/scheduling?cycleId=cycle-1'],
+  ])('%s opens %s', async (from, to) => {
+    const { router } = openSettings(`${PAGE}/${from}`);
+
+    await findCard();
+    await waitFor(() =>
+      expect(router.state.location.href).toBe(`${PAGE}/${to}`),
+    );
+    expect(router.history.length).toBe(1);
+  });
+
+  it('event-groups scrolls to the exported Schedule once what is above it is there', async () => {
+    const scrolledWith: string[] = [];
+    const scrollIntoView = vi
+      .spyOn(Element.prototype, 'scrollIntoView')
+      .mockImplementation(function scroll(this: Element) {
+        if (this.id === 'export') scrolledWith.push(this.textContent ?? '');
+      });
+    openSettings(`${PAGE}/event-groups`);
+
+    await screen.findByRole('radio', { name: m.event_groups_mode_single() });
+    await waitFor(() =>
+      expect(scrolledWith.at(-1)).toContain(m.event_groups_title()),
+    );
+    scrollIntoView.mockRestore();
+  });
+
+  it.each([
+    'usual-setup',
+    'usual-setup/block-1',
+    'event-groups',
+  ])('%s offers nothing to edit where the Ministry does not use Escala', async (from) => {
+    part = { state: 'stopped', stopWouldWait: false };
+    const { router } = openSettings(`${PAGE}/${from}`);
+
+    const card = await findCard();
+    expect(await findSwitch(card)).not.toBeChecked();
+    expect(router.state.location.pathname).toBe(`${PAGE}/settings/scheduling`);
+    expect(screen.queryByRole('textbox')).toBeNull();
   });
 });

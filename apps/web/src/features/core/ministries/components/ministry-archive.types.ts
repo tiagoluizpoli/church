@@ -3,6 +3,8 @@ import type { ArchiveBlocker } from '@/features/core/ministries/components/archi
 export interface MinistryArchiveProps {
   ministryId: string;
   name: string;
+  /** False while the Ministry doesn't use Scheduling: nothing here speaks of schedules. */
+  hasSchedules: boolean;
 }
 
 export type CycleBlocker = Extract<ArchiveBlocker, { kind: 'cycle' }>;

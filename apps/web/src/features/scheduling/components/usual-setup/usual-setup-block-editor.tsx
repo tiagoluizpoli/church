@@ -107,7 +107,7 @@ export function UsualSetupBlockEditor({
           {m.usual_setup_block_not_found()}
         </p>
         <Link
-          to="/app/ministries/$ministryId/usual-setup"
+          to="/app/ministries/$ministryId/settings/scheduling"
           params={{ ministryId }}
           className="text-sm underline underline-offset-2"
         >
@@ -173,7 +173,7 @@ function UsualSetupBlockForm({
   });
   const backToList = () =>
     navigate({
-      to: '/app/ministries/$ministryId/usual-setup',
+      to: '/app/ministries/$ministryId/settings/scheduling',
       params: { ministryId },
     });
 

@@ -35,3 +35,10 @@ export interface GridEntriesInput {
   entries: HeadcountGridEntry[];
   shifts: HeadcountGridShift[];
 }
+
+export interface MovedTimeInput {
+  /** `HH:mm`. */
+  time: string;
+  /** Negative goes back. */
+  minutes: number;
+}

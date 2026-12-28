@@ -1613,7 +1613,7 @@ describe('Notifications page', () => {
       );
       expect(
         await within(await table()).findByText(
-          'Serão apagados: as escalas e o histórico de quem serviu, a disponibilidade, os pedidos de troca e seus motivos, as configurações padrão, os grupos de eventos, os tempos de preparo e encerramento e os avisos antigos da escala.',
+          'Serão apagados: as escalas e o histórico de quem serviu, a disponibilidade, os pedidos de troca e seus motivos, os horários em que cada ministério serve, os grupos da escala exportada, os tempos de preparo e encerramento e os avisos antigos da escala.',
         ),
       ).toBeInTheDocument();
       expect(

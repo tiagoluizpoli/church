@@ -6,7 +6,7 @@ import type { CachedMySchedule } from '../lib/my-schedule-schemas';
 import type {
   GroupedGroupRow,
   GroupedRow,
-} from '@/components/ui/data-table-groups';
+} from '@/components/ui/data-table-groups.types';
 import type {
   GetPublishedVolunteerSchedule200,
   GetPublishedVolunteerSchedule200SchedulesItem as MinistrySchedule,

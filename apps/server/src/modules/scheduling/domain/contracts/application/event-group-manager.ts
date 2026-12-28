@@ -1,11 +1,13 @@
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type {
   EventGroupRepository,
   EventGroupSetup,
   EventGroupTemplate,
   SavedEventGroup,
 } from '@/modules/scheduling/domain/contracts/infrastructure/event-group.repository';
+import type { MinistrySchedulingSettingsRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface ReadEventGroupsInput {
@@ -31,11 +33,16 @@ export interface EventGroupsView extends EventGroupSetup {
  */
 export interface IEventGroupManager {
   read(input: ReadEventGroupsInput): Promise<EventGroupsView>;
-  /** Last save wins. `NotFoundError` for a template outside the Church. */
+  /**
+   * Last save wins. `NotFoundError` for a template outside the Church;
+   * `MinistryNotServingError` once the Ministry stopped serving Scheduling.
+   */
   save(input: SaveEventGroupsInput): Promise<EventGroupsView>;
 }
 
 export interface DbEventGroupManagerDependencies {
   eventGroupRepository: EventGroupRepository;
+  ministryRepository: MinistryRepository;
+  ministrySchedulingSettingsRepository: MinistrySchedulingSettingsRepository;
   unitOfWork: UnitOfWork;
 }

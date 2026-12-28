@@ -96,7 +96,7 @@ function MinistryAction({ needsReview, id, name }: MinistryRow) {
             className="min-h-11 md:min-h-0"
             render={
               <Link
-                to="/app/ministries/$ministryId/usual-setup"
+                to="/app/ministries/$ministryId/settings/scheduling"
                 params={{ ministryId: id }}
               />
             }

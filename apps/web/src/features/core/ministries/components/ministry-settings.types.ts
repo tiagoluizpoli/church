@@ -1,9 +1,7 @@
-import type { MinistryModuleRow } from '@/shared/components/ministry-sections.types';
-
 export interface MinistrySettingsProps {
   ministryId: string;
-  /** The rows of the Módulos card the caller may read; they come from the route. */
-  modules: MinistryModuleRow[];
+  /** False while the Ministry doesn't use Scheduling, or the Church has it off. */
+  hasSchedules: boolean;
 }
 
 export interface SaveInput {

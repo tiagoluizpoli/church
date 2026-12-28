@@ -94,9 +94,13 @@ export class EventGroupController implements FastifyController {
           params: ministryParamsSchema,
           summary: "Save a Ministry's Event groups",
           description:
-            'Replace the whole ordered list; an empty list returns to one plain list and the last save wins. Each EventTemplate sits in at most one group (422 otherwise); a template outside the Church is 404.',
+            'Replace the whole ordered list; an empty list returns to one plain list and the last save wins. Each EventTemplate sits in at most one group (422 otherwise); a template outside the Church is 404. 409 `MINISTRY_NOT_SERVING` once the Ministry stopped serving Volunteer Scheduling; a stopping one still saves.',
           body: eventGroupsBodySchema,
-          response: { 200: eventGroupsResponseSchema, ...errors },
+          response: {
+            200: eventGroupsResponseSchema,
+            ...errors,
+            409: errorResponseSchema,
+          },
         },
       },
       async (request, reply) => {

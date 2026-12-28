@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { screen, waitFor, within } from '@testing-library/react';
+import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { HttpResponse, http } from 'msw';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -42,7 +42,7 @@ const SCHEDULING_PATHS =
   /\/(scheduling|usual-setups?|event-groups|event-templates)(\/|$)/;
 
 const ADMIN = { isChurchAdmin: true };
-const LEADER = { ledMinistries: 1 };
+const LEADER = { ledMinistryIds: [MINISTRY_ID] };
 
 let isOff: boolean;
 let caller: Parameters<typeof callerCapabilitiesFixture>[0];
@@ -83,6 +83,14 @@ beforeEach(() => {
             { error: 'MODULE_OFF', message: SENTENCE },
             { status: 403 },
           );
+        if (pathname.includes('/usual-setup'))
+          return HttpResponse.json({ templates: [], blocks: [] });
+        if (pathname.endsWith('/event-groups'))
+          return HttpResponse.json({
+            groups: [],
+            catchAllName: null,
+            templates: [],
+          });
         return HttpResponse.json({
           state: 'serving',
           stopWouldWait: false,
@@ -195,44 +203,38 @@ describe('a Ministry page while Scheduling is off', () => {
     expect(schedulingRequests).toEqual([]);
   });
 
-  it('leaves the Módulos card out of Configurações, and asks Scheduling nothing', async () => {
+  it('opens Configurações on Geral alone, and asks Scheduling nothing', async () => {
     open(`${PAGE}/settings`);
 
     expect(
       await screen.findByRole('heading', { name: m.ministry_archive_title() }),
     ).toBeVisible();
     expect(
-      screen.queryByRole('heading', { name: m.ministry_modules_title() }),
+      screen.queryByText(m.ministry_module_volunteer_scheduling_name()),
     ).toBeNull();
     expect(schedulingRequests).toEqual([]);
   });
 
-  it('drops the Módulos card when it goes off under an open page, with no button left spinning', async () => {
+  it('says so when it goes off under an open page, with no button left spinning', async () => {
     isOff = false;
     open(`${PAGE}/settings`);
     const toggle = await screen.findByRole('switch', {
-      name: m.ministry_module_volunteer_scheduling_name(),
+      name: `${m.ministry_module_use_here()} ${m.ministry_module_volunteer_scheduling_name()}`,
     });
-    // The page reads the Module twice; a slow second read lands after the PATCH.
-    const READ = `GET /api/v1/ministries/${MINISTRY_ID}/scheduling`;
-    await waitFor(() => expect(schedulingRequests).toEqual([READ, READ]));
+    const PATCH = `PATCH /api/v1/ministries/${MINISTRY_ID}/scheduling`;
+    // A slow read must not land after the PATCH.
+    await screen.findByText(m.event_groups_title());
     isOff = true;
 
     await userEvent.click(toggle);
 
-    await waitFor(() =>
-      expect(
-        screen.queryByRole('heading', { name: m.ministry_modules_title() }),
-      ).toBeNull(),
-    );
-    expect(schedulingRequests).toEqual([
-      READ,
-      READ,
-      `PATCH /api/v1/ministries/${MINISTRY_ID}/scheduling`,
-    ]);
     expect(
-      screen.getByRole('heading', { name: m.ministry_archive_title() }),
+      await screen.findByRole('heading', { name: m.scheduling_off_title() }),
     ).toBeVisible();
+    expect(screen.queryByRole('switch')).toBeNull();
+    expect(schedulingRequests.filter((line) => line === PATCH)).toHaveLength(1);
+    // Nothing asks Scheduling again once it is known to be off.
+    expect(schedulingRequests.at(-1)).toBe(PATCH);
     expect(await findTabs()).toEqual([
       m.ministry_tab_structure(),
       m.ministry_tab_members(),
@@ -244,18 +246,19 @@ describe('a Ministry page while Scheduling is off', () => {
     expect(screen.queryByText(SENTENCE)).toBeNull();
   });
 
-  it('keeps both tabs, the guide step and the card while it is on', async () => {
+  it('keeps the entry, the guide step and the texts while it is on', async () => {
     isOff = false;
     open(`${PAGE}/settings`);
 
     expect(
-      await screen.findByRole('heading', { name: m.ministry_modules_title() }),
+      await screen.findByRole('heading', {
+        level: 2,
+        name: m.ministry_module_volunteer_scheduling_name(),
+      }),
     ).toBeVisible();
     expect(await findTabs()).toEqual([
       m.ministry_tab_structure(),
       m.ministry_tab_members(),
-      m.ministry_tab_usual_setup(),
-      m.ministry_tab_event_groups(),
       m.ministry_tab_settings(),
     ]);
     expect(

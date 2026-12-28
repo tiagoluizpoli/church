@@ -289,7 +289,7 @@ describe('archiving something in use', () => {
       inEvents:
         'Eventos que ainda não terminaram precisam desta função, nestes ciclos:',
       inUsualSetup:
-        'A configuração padrão deste ministério usa esta função. Para arquivá-la, é preciso ligar a Escala de voluntários e tirar a função de lá.',
+        'Esta função está nos horários em que o ministério serve. Para arquivá-la, é preciso ligar a Escala de voluntários e tirar a função de lá.',
     },
     {
       item: 'Sector',
@@ -304,7 +304,7 @@ describe('archiving something in use', () => {
       inEvents:
         'Eventos que ainda não terminaram usam este setor, nestes ciclos:',
       inUsualSetup:
-        'A configuração padrão deste ministério usa este setor. Para arquivá-lo, é preciso ligar a Escala de voluntários e tirar o setor de lá.',
+        'Este setor está nos horários em que o ministério serve. Para arquivá-lo, é preciso ligar a Escala de voluntários e tirar o setor de lá.',
     },
   ];
   const CASES = ITEMS.flatMap((item) => [
@@ -351,7 +351,7 @@ describe('archiving something in use', () => {
 
   it.each(
     CASES,
-  )('never offers $who to wait for a $item in a Configuração padrão alone', async (given) => {
+  )('never offers $who to wait for a $item in the served times alone', async (given) => {
     given.refuse([usualSetup]);
     await archive(given);
 
@@ -360,10 +360,10 @@ describe('archiving something in use', () => {
     expect(lines.join(' ')).not.toMatch(WAITING);
   });
 
-  // Spec #1550 section 14: removing the Configuração padrão lines alone wouldn't let it through.
+  // Spec #1550 section 14: removing the served times' lines alone wouldn't let it through.
   it.each(
     CASES,
-  )('offers $who the future-Shift text for a $item in a Configuração padrão and a future Shift', async (given) => {
+  )('offers $who the future-Shift text for a $item in the served times and a future Shift', async (given) => {
     given.refuse([requirement('b-1'), usualSetup]);
     await archive(given);
 
@@ -391,7 +391,7 @@ describe('archiving something in use', () => {
       }),
     );
     const user = render(
-      <MinistryArchive ministryId="ministry-1" name="Louvor" />,
+      <MinistryArchive ministryId="ministry-1" name="Louvor" hasSchedules />,
     );
     await click(user, m.ministry_archive_open());
     await click(user, m.ministry_archive_confirm());
@@ -406,7 +406,7 @@ describe('archiving something in use', () => {
   });
 });
 
-describe('archiving something only a Configuração padrão uses, while Scheduling is off', () => {
+describe('archiving something only the served times use, while Scheduling is off', () => {
   const removable = [
     { ministryId: 'ministry-1', ministryName: 'Louvor' },
     { ministryId: 'ministry-2', ministryName: 'Recepção' },
@@ -422,7 +422,7 @@ describe('archiving something only a Configuração padrão uses, while Scheduli
       action: () => m.ministry_roles_archive(),
       confirm: () => m.ministry_roles_archive_confirm(),
       warning:
-        'Esta função está na Configuração padrão de: Louvor e Recepção. Ao arquivar, ela sai dessas configurações. Isso não pode ser desfeito.',
+        'Esta função está nos horários em que estes ministérios servem: Louvor e Recepção. Ao arquivar, ela sai desses horários. Isso não pode ser desfeito.',
     },
     {
       item: 'Sector',
@@ -434,7 +434,7 @@ describe('archiving something only a Configuração padrão uses, while Scheduli
       action: () => m.sectors_archive(),
       confirm: () => m.sectors_archive_confirm(),
       warning:
-        'Este setor está na Configuração padrão de: Louvor e Recepção. Ao arquivar, ele sai dessas configurações. Isso não pode ser desfeito.',
+        'Este setor está nos horários em que estes ministérios servem: Louvor e Recepção. Ao arquivar, ele sai desses horários. Isso não pode ser desfeito.',
     },
   ];
 

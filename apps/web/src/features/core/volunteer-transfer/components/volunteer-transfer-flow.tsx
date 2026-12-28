@@ -20,6 +20,7 @@ import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { randomId } from '@/shared/utils/id';
 import { invitationRefusalOf } from '@/shared/utils/invitation-refusal';
 import { isModuleOff } from '@/shared/utils/module-state';
@@ -85,6 +86,11 @@ function SplitResultPanel({
       <div className="flex size-11 items-center justify-center rounded-lg bg-primary/10 text-primary">
         <Repeat2 className="size-5" />
       </div>
+      <DocumentTitle
+        name={m.volunteer_transfer_split_title({
+          churchName: destinationChurchName,
+        })}
+      />
       <h1 className="text-balance font-semibold text-2xl tracking-tight">
         {m.volunteer_transfer_split_title({
           churchName: destinationChurchName,
@@ -157,6 +163,7 @@ function TransferReview({
 
   return (
     <div className="space-y-4">
+      <DocumentTitle name={m.volunteer_transfer_review_title()} />
       <h1 className="text-balance font-semibold text-2xl tracking-tight">
         {m.volunteer_transfer_review_title()}
       </h1>
@@ -307,6 +314,7 @@ function TransferConfirm({
         confirmMutation.mutate();
       }}
     >
+      <DocumentTitle name={m.volunteer_transfer_confirm_title()} />
       <h1 className="text-balance font-semibold text-2xl tracking-tight">
         {m.volunteer_transfer_confirm_title()}
       </h1>

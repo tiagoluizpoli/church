@@ -16,6 +16,7 @@ import type {
 import { PersonFacts } from '@/features/core/people/components/person-facts';
 import { PersonTabs } from '@/features/core/people/components/person-tabs';
 import { usePerson } from '@/features/core/people/people-queries';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 
 /** The scoped member detail: the intro panel, then the routed tabs; Church access shows only when the server sent it. */
 export function MemberDetail({ person }: MemberDetailProps) {
@@ -51,6 +52,14 @@ export function MemberDetailPage({ memberId }: MemberDetailPageProps) {
     if (status === 403 || status === 404) {
       return (
         <div className="space-y-3" role="status">
+          <DocumentTitle
+            name={
+              status === 403
+                ? m.shell_no_access_title()
+                : m.shell_not_found_title()
+            }
+            rank="state"
+          />
           <p className="text-muted-foreground">
             {status === 403 ? m.shell_no_access() : m.people_detail_not_found()}
           </p>

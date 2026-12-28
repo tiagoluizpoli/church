@@ -5,6 +5,7 @@ import {
   MinistrySetupGuide,
   useMinistrySetupGuide,
 } from './ministry-setup-guide';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import './ministry-workspace.css';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -101,6 +102,14 @@ export function MinistryWorkspace({
     }
     return (
       <div className="space-y-3" role="status">
+        <DocumentTitle
+          name={
+            kind === 'forbidden'
+              ? m.shell_no_access_title()
+              : m.shell_not_found_title()
+          }
+          rank="state"
+        />
         <p className="text-muted-foreground">
           {kind === 'forbidden' ? m.shell_no_access() : m.ministry_not_found()}
         </p>

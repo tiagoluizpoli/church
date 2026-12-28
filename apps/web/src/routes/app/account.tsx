@@ -10,6 +10,7 @@ import { useAccountDeleted } from '@/features/core/account/hooks/use-account-del
 import { NotificationBell } from '@/features/core/notifications/components/notification-bell';
 import { cn } from '@/lib/utils';
 import { ActiveChurchProviders } from '@/shared/components/active-church-providers';
+import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { requireChurchTimezone } from '@/shared/utils/active-church-timezone';
 import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
 
@@ -24,6 +25,8 @@ function AccountRoute() {
   const onDeleted = useAccountDeleted();
   const { data: status, isPending } = useQuery(activeChurchStatusQuery());
   const user = session.data?.user;
+  // With a Church the shell's crumb says the same.
+  useDocumentTitle({ name: m.account_page_title() });
   if (!user) return null;
 
   const page = (

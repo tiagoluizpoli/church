@@ -8,6 +8,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth-client';
 import { cn } from '@/lib/utils';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 
 type RequestState = 'idle' | 'sent' | 'failed';
 
@@ -35,6 +36,7 @@ export default function ForgotPasswordForm() {
 
   return (
     <div className="w-full">
+      <DocumentTitle name={m.password_recovery_request_title()} />
       <h1 className="text-balance font-bold text-2xl tracking-tight md:text-[1.75rem]">
         {m.password_recovery_request_title()}
       </h1>

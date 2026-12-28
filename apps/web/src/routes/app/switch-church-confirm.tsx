@@ -13,6 +13,7 @@ import type { ListActiveChurchOptions200ChurchesItem } from '@/infrastructure/ap
 import { ChurchOpeningScreen } from '@/shared/components/church-opening-screen';
 import { RetryAlert } from '@/shared/components/retry-alert';
 import { useChooseChurch } from '@/shared/hooks/use-choose-church';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { releaseBootOpening } from '@/shared/utils/church-opening';
 import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { validateInternalReturnTarget } from '@/shared/utils/return-target';
@@ -84,6 +85,7 @@ function CrossChurchConfirmCard({
           </div>
         </div>
 
+        <DocumentTitle name={m.switch_church_title()} />
         <h1 className="mt-10 text-balance text-center font-semibold text-3xl tracking-[-0.02em] md:text-4xl">
           {m.switch_church_title()}
         </h1>

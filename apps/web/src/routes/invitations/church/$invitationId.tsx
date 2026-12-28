@@ -51,6 +51,7 @@ import type {
   SignedInReviewLinkProps,
   StatusOfInput,
 } from '@/routes/invitations/church/-church-invitation.types';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { finishRedemptionAtHome } from '@/shared/utils/active-church-switch';
 import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { randomId } from '@/shared/utils/id';
@@ -322,6 +323,7 @@ function ChurchInvitationJoinRoute() {
           <DeclinedNotice churchName={preview.churchName} />
         ) : (
           <div className="space-y-1.5">
+            <DocumentTitle name={m.join_declined_title()} />
             <h1 className="font-semibold text-2xl tracking-tight">
               {m.join_declined_title()}
             </h1>
@@ -639,6 +641,7 @@ function InvitationSummary({ preview }: InvitationSummaryProps) {
   const accessLevel = CHURCH_ACCESS_LABELS[preview.churchAccessLevel]();
   return (
     <div className="space-y-1.5 border-border border-b pb-4">
+      <DocumentTitle name={m.join_title({ churchName: preview.churchName })} />
       <h1 className="text-balance font-semibold text-2xl tracking-tight">
         {m.join_title({ churchName: preview.churchName })}
       </h1>
@@ -714,6 +717,10 @@ function UnavailableNotice() {
       title={m.redemption_failure_unavailable_title()}
       description={m.redemption_failure_unavailable_description()}
     >
+      <DocumentTitle
+        name={m.redemption_failure_unavailable_title()}
+        rank="state"
+      />
       <Link to="/login" className="font-medium text-primary underline">
         {m.join_log_in()}
       </Link>

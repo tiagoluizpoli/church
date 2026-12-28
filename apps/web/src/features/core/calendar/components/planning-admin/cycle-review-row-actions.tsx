@@ -34,7 +34,7 @@ const ITEM = 'min-h-11 md:min-h-0';
 export function EventRowActions({
   cycleId,
   row,
-  isReadOnly,
+  canView,
   canPreviewMove,
   canEdit,
   canCancel,
@@ -48,10 +48,10 @@ export function EventRowActions({
   const visibilityAction = row.isHidden
     ? m.event_show_action()
     : m.event_hide_action();
-  if (isReadOnly && !hasMenu) return null;
+  if (!canView && !hasMenu) return null;
   return (
     <RowActions>
-      {isReadOnly ? null : (
+      {canView ? (
         <RowViewAction
           label={m.row_actions_view_label({ name: title })}
           render={
@@ -61,7 +61,7 @@ export function EventRowActions({
             />
           }
         />
-      )}
+      ) : null}
       {hasMenu ? (
         <RowActionsMenu label={m.row_actions_menu_label({ name: title })}>
           {canPreviewMove ? (

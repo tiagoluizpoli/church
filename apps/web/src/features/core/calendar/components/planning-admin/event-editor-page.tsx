@@ -8,17 +8,11 @@ import type {
 } from './event-editor-page.types';
 import { isNotFoundError } from './planning-admin.utils';
 import { buttonVariants } from '@/components/ui/button';
-import {
-  Card,
-  CardAction,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
+import { WorkspaceIntroPanel } from '@/components/workspace-page';
 import { RetryAlert } from '@/shared/components/retry-alert';
 import { adminApi } from '@/utils/api-instances';
 
@@ -59,7 +53,6 @@ export function EventEditorPage({
   testId,
   title,
   description,
-  action,
   children,
 }: EventEditorPageProps) {
   const cycleQuery = useQuery({
@@ -73,25 +66,16 @@ export function EventEditorPage({
       ? title
       : details
         ? title?.(details)
-        : m.event_editor_loading();
+        : cycleQuery.isError
+          ? m.cycles_title()
+          : m.event_editor_loading();
   const shownDescription =
     typeof description === 'string'
       ? description
       : details && description?.(details);
 
-  return (
+  const card = (
     <Card className="surface-panel" data-testid={`${testId}-page`}>
-      {title === undefined ? null : (
-        <CardHeader>
-          <CardTitle>{shownTitle}</CardTitle>
-          {shownDescription ? (
-            <CardDescription>{shownDescription}</CardDescription>
-          ) : null}
-          {details && action ? (
-            <CardAction>{action(details)}</CardAction>
-          ) : null}
-        </CardHeader>
-      )}
       <CardContent>
         {cycleQuery.data ? (
           children(cycleQuery.data)
@@ -123,5 +107,17 @@ export function EventEditorPage({
         )}
       </CardContent>
     </Card>
+  );
+
+  if (title === undefined) return card;
+  return (
+    <>
+      <WorkspaceIntroPanel
+        title={shownTitle ?? ''}
+        description={shownDescription || ''}
+        autoFocusTitle
+      />
+      {card}
+    </>
   );
 }

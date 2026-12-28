@@ -344,6 +344,7 @@ describe('the template dialogs read the same while Scheduling is off and on, but
       <TemplateDeleteDialog
         key="delete"
         templateId="template-1"
+        templateName="Culto"
         publicBlockCount={1}
         onClose={vi.fn()}
         onDeleted={vi.fn()}

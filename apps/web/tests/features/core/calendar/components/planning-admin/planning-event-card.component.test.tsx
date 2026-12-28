@@ -137,6 +137,8 @@ describe('PlanningEventCard affordances (US1)', () => {
       <PlanningEventCard
         row={rowWithTwoEventTimeBlocks()}
         isReadOnly={false}
+        canView
+        cycleStart="2026-08-01"
         {...baseProps()}
       />,
     );
@@ -163,6 +165,8 @@ describe('PlanningEventCard affordances (US1)', () => {
       <PlanningEventCard
         row={oneEventTimeBlockRow()}
         isReadOnly={false}
+        canView
+        cycleStart="2026-08-01"
         {...baseProps()}
       />,
     );
@@ -177,6 +181,8 @@ describe('PlanningEventCard affordances (US1)', () => {
       <PlanningEventCard
         row={rowWithTwoEventTimeBlocks()}
         isReadOnly
+        canView={false}
+        cycleStart="2026-08-01"
         {...baseProps()}
       />,
     );
@@ -197,6 +203,8 @@ describe('PlanningEventCard affordances (US1)', () => {
       <PlanningEventCard
         row={rowWithTwoEventTimeBlocks()}
         isReadOnly={false}
+        canView
+        cycleStart="2026-08-01"
         {...baseProps()}
       />,
     );
@@ -223,6 +231,8 @@ describe('PlanningEventCard affordances (US1)', () => {
       <PlanningEventCard
         row={rowWithTwoEventTimeBlocks()}
         isReadOnly={false}
+        canView
+        cycleStart="2026-08-01"
         {...props}
       />,
     );
@@ -250,6 +260,8 @@ describe('PlanningEventCard affordances (US1)', () => {
       <PlanningEventCard
         row={rowWithTwoEventTimeBlocks()}
         isReadOnly={false}
+        canView
+        cycleStart="2026-08-01"
         {...props}
       />,
     );
@@ -270,6 +282,8 @@ describe('PlanningEventCard affordances (US1)', () => {
         <PlanningEventCard
           row={rowWithTwoEventTimeBlocks()}
           isReadOnly={false}
+          canView
+          cycleStart="2026-08-01"
           {...props}
           deleteEventTimeBlockPending
         />
@@ -284,6 +298,8 @@ describe('PlanningEventCard affordances (US1)', () => {
         <PlanningEventCard
           row={rowWithTwoEventTimeBlocks()}
           isReadOnly={false}
+          canView
+          cycleStart="2026-08-01"
           {...props}
         />
       </TimezoneProvider>,
@@ -293,12 +309,12 @@ describe('PlanningEventCard affordances (US1)', () => {
   });
 });
 
-/** `dd/MM/yyyy HH:mm – HH:mm`, or `dd/MM/yyyy HH:mm – dd/MM/yyyy HH:mm` when
- * the time block's range crosses a church-local day boundary. */
+/** `dom., 02/08 · 09:00 – 11:00`, a second day after the dash when the range
+ * crosses one; a time block on its Event's day is its hours alone. */
 function isTimeRangeText(content: string): boolean {
-  return /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\s?[–-]\s?(\d{2}\/\d{2}\/\d{4}\s)?\d{2}:\d{2}$/.test(
-    content,
-  );
+  const day = '[a-záçã]{3}\\.?, \\d{2}/\\d{2} · ';
+  const time = '\\d{2}:\\d{2}';
+  return new RegExp(`^(${day})?${time} – (${day})?${time}$`, 'i').test(content);
 }
 
 describe('PlanningEventCard timezone-aware formatting (US2)', () => {
@@ -307,6 +323,8 @@ describe('PlanningEventCard timezone-aware formatting (US2)', () => {
       <PlanningEventCard
         row={rowWithTwoEventTimeBlocks()}
         isReadOnly={false}
+        canView
+        cycleStart="2026-08-01"
         {...baseProps()}
       />,
       { churchTimezone: 'UTC' },
@@ -325,6 +343,8 @@ describe('PlanningEventCard timezone-aware formatting (US2)', () => {
       <PlanningEventCard
         row={rowWithTwoEventTimeBlocks()}
         isReadOnly={false}
+        canView
+        cycleStart="2026-08-01"
         {...baseProps()}
       />,
       { churchTimezone: 'UTC' },
@@ -337,6 +357,8 @@ describe('PlanningEventCard timezone-aware formatting (US2)', () => {
       <PlanningEventCard
         row={rowWithTwoEventTimeBlocks()}
         isReadOnly={false}
+        canView
+        cycleStart="2026-08-01"
         {...baseProps()}
       />,
       { churchTimezone: 'Pacific/Kiritimati' },
@@ -366,6 +388,8 @@ describe('PlanningEventCard exact-string display under a non-UTC ambient TZ (#15
       <PlanningEventCard
         row={rowWithTwoEventTimeBlocks()}
         isReadOnly={false}
+        canView
+        cycleStart="2026-08-01"
         {...baseProps()}
       />,
       { churchTimezone: 'UTC' },
@@ -373,14 +397,10 @@ describe('PlanningEventCard exact-string display under a non-UTC ambient TZ (#15
 
     const card = screen.getByTestId('planning-event-card');
     expect(
-      within(card).getByText('02/08/2026 09:00 – 11:00'),
+      within(card).getByText('dom., 02/08 · 09:00 – 11:00'),
     ).toBeInTheDocument();
-    expect(
-      within(card).getByText('02/08/2026 09:00 – 10:00'),
-    ).toBeInTheDocument();
-    expect(
-      within(card).getByText('02/08/2026 10:00 – 11:00'),
-    ).toBeInTheDocument();
+    expect(within(card).getByText('09:00 – 10:00')).toBeInTheDocument();
+    expect(within(card).getByText('10:00 – 11:00')).toBeInTheDocument();
   });
 });
 
@@ -418,6 +438,8 @@ describe('PlanningEventCard review content', () => {
           ],
         }}
         isReadOnly
+        canView={false}
+        cycleStart="2026-08-01"
         {...baseProps()}
       />,
       { churchTimezone: 'UTC' },
@@ -431,10 +453,10 @@ describe('PlanningEventCard review content', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      within(card).getByText('07/08/2026 20:00 – 09/08/2026 15:00'),
+      within(card).getByText('sex., 07/08 · 20:00 – dom., 09/08 · 15:00'),
     ).toBeInTheDocument();
     expect(
-      within(card).getByText('07/08/2026 22:00 – 08/08/2026 02:00'),
+      within(card).getByText('sex., 07/08 · 22:00 – sáb., 08/08 · 02:00'),
     ).toBeInTheDocument();
     expect(
       within(card).getByText(
@@ -458,6 +480,8 @@ describe('PlanningEventCard move preview', () => {
         <PlanningEventCard
           row={rowWithTwoEventTimeBlocks()}
           isReadOnly
+          canView={false}
+          cycleStart="2026-08-01"
           canPreviewMove={canPreviewMove}
           {...baseProps()}
         />
@@ -482,6 +506,8 @@ describe('PlanningEventCard edit', () => {
         <PlanningEventCard
           row={rowWithTwoEventTimeBlocks()}
           isReadOnly
+          canView={false}
+          cycleStart="2026-08-01"
           canEdit={canEdit}
           {...baseProps()}
         />
@@ -503,6 +529,8 @@ describe('PlanningEventCard cancellation', () => {
         <PlanningEventCard
           row={rowWithTwoEventTimeBlocks()}
           isReadOnly
+          canView={false}
+          cycleStart="2026-08-01"
           canPreviewMove
           canCancel
           {...baseProps()}
@@ -522,6 +550,8 @@ describe('PlanningEventCard cancellation', () => {
         <PlanningEventCard
           row={rowWithTwoEventTimeBlocks()}
           isReadOnly={false}
+          canView
+          cycleStart="2026-08-01"
           canPreviewMove
           canCancel
           {...baseProps()}
@@ -545,6 +575,8 @@ describe('PlanningEventCard cancellation', () => {
         <PlanningEventCard
           row={{ ...rowWithTwoEventTimeBlocks(), status: 'cancelled' }}
           isReadOnly
+          canView={false}
+          cycleStart="2026-08-01"
           {...baseProps()}
         />
       </TimezoneProvider>,
@@ -591,6 +623,8 @@ describe('PlanningEventCard block cancellation', () => {
         <PlanningEventCard
           row={row}
           isReadOnly
+          canView={false}
+          cycleStart="2026-08-01"
           canCancelBlocks
           {...baseProps()}
         />
@@ -623,6 +657,8 @@ describe('PlanningEventCard block cancellation', () => {
         <PlanningEventCard
           row={row}
           isReadOnly
+          canView={false}
+          cycleStart="2026-08-01"
           canPreviewMove
           {...baseProps()}
         />

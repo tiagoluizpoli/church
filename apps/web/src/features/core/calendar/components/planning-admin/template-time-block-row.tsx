@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { describeTemplateTimeBlockSpan } from './planning-admin.utils';
+import { PublicSwitchField } from './public-switch-field';
 import type { TemplateTimeBlockRowProps } from './template-time-block-row.types';
 import { TimeBlockPlacePicker } from './time-block-place-picker';
 import { TimeOfDayField } from '@/components/time-of-day-field';
@@ -7,7 +8,6 @@ import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Switch } from '@/components/ui/switch';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
@@ -146,36 +146,18 @@ export function TemplateTimeBlockRow({
                 });
               }}
             />
-            <div
-              className="space-y-1"
-              data-testid="template-time-block-public-fields"
-            >
-              <Label id={`${block.key}-public-label`}>
-                {m.event_templates_block_public()}
-              </Label>
-              <div className="flex min-h-8 items-center gap-2">
-                <Switch
-                  id={`${block.key}-public`}
-                  aria-labelledby={`${block.key}-public-label`}
-                  aria-describedby={`${block.key}-public-hint`}
-                  data-testid="template-time-block-public-switch"
-                  checked={block.isPublic}
-                  onCheckedChange={(checked) =>
-                    onBlockChange({
-                      blockKey: block.key,
-                      field: 'isPublic',
-                      value: checked,
-                    })
-                  }
-                />
-                <span
-                  id={`${block.key}-public-hint`}
-                  className="text-muted-foreground text-xs"
-                >
-                  {m.event_templates_block_public_hint()}
-                </span>
-              </div>
-            </div>
+            <PublicSwitchField
+              id={`${block.key}-public`}
+              testIdPrefix="template-time-block"
+              checked={block.isPublic}
+              onCheckedChange={(checked) =>
+                onBlockChange({
+                  blockKey: block.key,
+                  field: 'isPublic',
+                  value: checked,
+                })
+              }
+            />
           </>
         ) : null}
       </div>

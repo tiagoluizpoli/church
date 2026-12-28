@@ -548,6 +548,28 @@ describe('Edit Open Event details', () => {
     expect(screen.getByText(m.event_details_description())).toBeVisible();
   });
 
+  it('is headed by the Event name, with what can be corrected, at the New Event width', async () => {
+    renderPage();
+    const form = await screen.findByTestId('event-details-form');
+    expect(
+      screen.getByRole('heading', { level: 1, name: 'Sunday' }),
+    ).toBeVisible();
+    expect(screen.getByText(m.event_details_description())).toBeVisible();
+    expect(screen.queryByText(m.event_editor_edit_title())).toBeNull();
+    expect(form).toHaveClass('max-w-3xl');
+  });
+
+  it('explains Público beside a switch, as a template does', async () => {
+    renderPage();
+    const form = await screen.findByTestId('event-details-form');
+    const [welcome] = within(form).getAllByRole('switch', {
+      name: m.event_templates_block_public(),
+    });
+    expect(welcome).toHaveAccessibleDescription(
+      m.event_templates_block_public_hint(),
+    );
+  });
+
   it('saves the title, location and Público of each unstarted block, then returns to the review revealing the Event', async () => {
     updatePlanningEventDetails.mockResolvedValue(SAVED_GRAPH);
     setTestClock({ instant: parseInstant({ value: '2026-10-01T12:00:00Z' }) });
@@ -683,9 +705,7 @@ describe('Público and place on an Open Event', () => {
     renderPage();
     const form = await screen.findByTestId('event-details-form');
 
-    const [checkbox] = within(form).getAllByTestId(
-      'event-block-public-checkbox',
-    );
+    const [checkbox] = within(form).getAllByTestId('event-block-public-switch');
     const [place] = within(form).getAllByTestId('event-block-place-input');
     await user.click(checkbox as HTMLElement);
     await user.type(place as HTMLElement, ' Annex ');
@@ -781,7 +801,7 @@ describe('Público and place on an Open Event', () => {
     const form = await screen.findByTestId('event-details-form');
 
     const [welcome, service] = within(form).getAllByTestId(
-      'event-block-public-checkbox',
+      'event-block-public-switch',
     );
     expect(welcome).toHaveAttribute('aria-disabled', 'true');
     expect(service).not.toHaveAttribute('aria-disabled', 'true');
@@ -815,7 +835,7 @@ describe('Público and place on an Open Event', () => {
     const form = await screen.findByTestId('event-details-form');
 
     expect(
-      screen.queryByTestId('event-block-public-checkbox'),
+      screen.queryByTestId('event-block-public-switch'),
     ).not.toBeInTheDocument();
     await user.click(
       within(form).getByRole('button', { name: m.event_details_submit() }),
@@ -846,7 +866,7 @@ describe('Público and place in the Draft editor', () => {
     renderPage();
     await screen.findByTestId('event-editor-form');
 
-    const [checkbox] = screen.getAllByTestId('event-block-public-checkbox');
+    const [checkbox] = screen.getAllByTestId('event-block-public-switch');
     const [place] = screen.getAllByTestId('event-block-place-input');
     expect(checkbox).toBeChecked();
     expect(place).toHaveValue('Annex');

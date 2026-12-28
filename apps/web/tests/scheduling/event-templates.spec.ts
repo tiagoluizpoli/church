@@ -111,7 +111,7 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
   await rowMenu.click();
   await page.getByTestId('delete-template-button').click();
   const dialog = page.getByRole('alertdialog', {
-    name: 'Excluir este modelo?',
+    name: `Excluir o modelo “${renamed}”?`,
   });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancelar' }).click();

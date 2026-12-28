@@ -11,6 +11,7 @@ export type CalendarVisibleRow =
       kind: 'event-time-block';
       parentId: string;
       parentStatus: string;
+      parentStart: string;
       parentIsHidden: boolean;
       eventTimeBlockId: string;
       label: string;
@@ -73,6 +74,10 @@ export interface RenderCalendarCellInput {
   isExpanded: boolean;
   compact: boolean;
   isReadOnly: boolean;
+  /** A parent row whose Event has a page to open. */
+  canView?: boolean;
+  /** The Cycle's first day, for the dates' year. */
+  cycleStart: string;
   canPreviewMove?: boolean;
   /** A scheduled Event of an Open Cycle can be edited until it ends. */
   canEdit?: boolean;
@@ -98,7 +103,8 @@ export interface ParentRowCellProps {
   cycleId: string;
   isExpanded: boolean;
   compact: boolean;
-  isReadOnly: boolean;
+  canView: boolean;
+  cycleStart: string;
   canPreviewMove: boolean;
   canEdit: boolean;
   canCancel: boolean;
@@ -114,6 +120,7 @@ export interface EventTimeBlockRowCellProps {
   canCancelBlock: boolean;
   compact: boolean;
   isReadOnly: boolean;
+  cycleStart: string;
   isConfirmingDelete: boolean;
   deletePending: boolean;
   timeZone: string;

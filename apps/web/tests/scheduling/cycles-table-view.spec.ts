@@ -280,7 +280,7 @@ test.describe('Cycles table view — mobile no-regression (US3)', () => {
 });
 
 test.describe('Cycles day/time block edit and delete (US3)', () => {
-  test('draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle shows no controls', async ({
+  test('draft cycle edits an Event on its nested page, keeps time block delete, and an open cycle offers no delete', async ({
     page,
   }, testInfo) => {
     const journey = loadPlanningAdminJourney({ testInfo });
@@ -403,7 +403,7 @@ test.describe('Cycles day/time block edit and delete (US3)', () => {
       .poll(() => page.getByTestId('cycle-event-count-chip').textContent())
       .not.toBe(eventCountChipBefore);
 
-    // Open the cycle: no edit/delete controls should render anywhere.
+    // Open the cycle: no delete controls; the eye stays, for the details page.
     await page.getByTestId('open-cycle-button').click();
     await page.getByTestId('confirm-cycle-open-button').click();
     await expect(page.getByTestId('selected-cycle-state')).toHaveText(
@@ -412,14 +412,16 @@ test.describe('Cycles day/time block edit and delete (US3)', () => {
     await expect(
       table.getByRole('button', { name: /^Excluir dia/ }),
     ).toHaveCount(0);
-    await expect(table.getByRole('link', { name: /^Ver / })).toHaveCount(0);
+    await expect(
+      table.getByRole('link', { name: /^Ver / }).first(),
+    ).toBeVisible();
   });
 });
 
 test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
   test.use({ viewport: { width: 375, height: 812 } });
 
-  test('draft cycle supports mobile add, nested edit and delete for Events and time blocks; open cycle shows no controls', async ({
+  test('draft cycle supports mobile add, nested edit and delete for Events and time blocks; open cycle offers no delete', async ({
     page,
   }, testInfo) => {
     const { templateName, monthStart } =
@@ -530,9 +532,9 @@ test.describe('Cycles mobile add/edit/delete (US1, 021)', () => {
         name: m.cycles_add_event_button({}, { locale: 'pt-BR' }),
       }),
     ).toBeAttached();
-    await expect(mobileList.getByRole('link', { name: /^Ver / })).toHaveCount(
-      0,
-    );
+    await expect(
+      mobileList.getByRole('link', { name: /^Ver / }).first(),
+    ).toBeVisible();
     await expect(
       mobileList.getByRole('button', { name: /^Excluir dia/ }),
     ).toHaveCount(0);

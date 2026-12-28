@@ -1,3 +1,4 @@
+import { overwriteGetLocale } from '@church/i18n/runtime';
 import {
   fromTimeColumn,
   parseInstant,
@@ -16,12 +17,14 @@ import type {
 import {
   canCreateCycle,
   canEditEvent,
+  canOpenEvent,
   canSaveTemplate,
   conflictingCyclesOf,
   cycleIsReadOnly,
   describeTemplateTimeBlockSpan,
   eventSpanLabel,
   eventStatusBadgeVariant,
+  formatReviewWindow,
   groupRowsByWeek,
   isNotFoundError,
   stateBadgeProps,
@@ -525,5 +528,78 @@ describe('canEditEvent', () => {
     setTestClock({ instant: parseInstant({ value: '2026-08-01T09:00:00Z' }) });
 
     expect(canEditEvent({ ...sunday, ...override })).toBe(false);
+  });
+});
+
+describe('formatReviewWindow', () => {
+  const timeZone = 'America/Sao_Paulo';
+  const cycleStart = '2027-01-01';
+  // Sunday 3 Jan 2027, 08:00–20:30 in São Paulo (UTC-3).
+  const eventStart = '2027-01-03T11:00:00Z';
+  const window = (input: { start: string; end: string; eventStart?: string }) =>
+    formatReviewWindow({ ...input, cycleStart, timeZone });
+
+  afterEach(() => overwriteGetLocale(() => 'pt-BR'));
+
+  it('names the weekday on an Event, without the year of its Cycle', () => {
+    expect(window({ start: eventStart, end: '2027-01-03T23:30:00Z' })).toBe(
+      'dom., 03/01 · 08:00 – 20:30',
+    );
+  });
+
+  it('follows the English order', () => {
+    overwriteGetLocale(() => 'en');
+    expect(window({ start: eventStart, end: '2027-01-03T23:30:00Z' })).toBe(
+      'Sun, 01/03 · 08:00 – 20:30',
+    );
+  });
+
+  it.each([
+    [
+      'on the Event day: hours only',
+      '2027-01-03T11:00:00Z',
+      '2027-01-03T12:00:00Z',
+      '08:00 – 09:00',
+    ],
+    [
+      'on another day than the Event starts',
+      '2027-01-04T12:00:00Z',
+      '2027-01-04T13:00:00Z',
+      'seg., 04/01 · 09:00 – 10:00',
+    ],
+    [
+      'past midnight',
+      '2027-01-04T01:00:00Z',
+      '2027-01-04T05:00:00Z',
+      'dom., 03/01 · 22:00 – seg., 04/01 · 02:00',
+    ],
+    [
+      'over several days',
+      '2027-01-03T11:00:00Z',
+      '2027-01-05T15:00:00Z',
+      'dom., 03/01 · 08:00 – ter., 05/01 · 12:00',
+    ],
+  ])('writes a Horário %s', (_case, start, end, expected) => {
+    expect(window({ start, end, eventStart })).toBe(expected);
+  });
+
+  it('shows the year of a day outside the Cycle’s year', () => {
+    expect(
+      window({
+        start: '2026-12-31T22:00:00Z',
+        end: '2027-01-01T13:00:00Z',
+      }),
+    ).toBe('qui., 31/12/2026 · 19:00 – sex., 01/01 · 10:00');
+  });
+});
+
+describe('canOpenEvent', () => {
+  it.each([
+    ['draft', 'draft', true],
+    ['open', 'scheduled', true],
+    ['open', 'cancelled', false],
+    ['past', 'scheduled', false],
+  ] as const)('%s Cycle, %s Event: %s', (cycleState, eventStatus, expected) => {
+    expect(canOpenEvent({ cycleState, eventStatus })).toBe(expected);
   });
 });

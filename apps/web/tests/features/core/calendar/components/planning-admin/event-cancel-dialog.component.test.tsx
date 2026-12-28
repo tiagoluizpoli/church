@@ -334,6 +334,23 @@ describe('EventCancelDialog', () => {
     expect(toastError).toHaveBeenCalledWith('Já mudou');
   });
 
+  it('retries a failed preview from the same window', async () => {
+    previewPlanningEventCancellation
+      .mockRejectedValueOnce(new AxiosError('Network Error'))
+      .mockResolvedValue(impact());
+    const user = await open();
+
+    const alert = await screen.findByTestId('event-cancel-preview-error');
+    await user.click(
+      within(alert).getByRole('button', { name: m.event_templates_retry() }),
+    );
+
+    expect(
+      await screen.findByTestId('event-cancel-impact'),
+    ).toBeInTheDocument();
+    expect(previewPlanningEventCancellation).toHaveBeenCalledTimes(2);
+  });
+
   it('shows the preview refusal, offering no confirm', async () => {
     previewPlanningEventCancellation.mockRejectedValue(
       new AxiosError('Conflict', '409', undefined, undefined, {

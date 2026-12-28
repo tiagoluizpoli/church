@@ -1,8 +1,11 @@
 import { m } from '@church/i18n/messages';
+import { getLocale } from '@church/i18n/runtime';
 import {
   addCalendarDays,
+  type CalendarDay,
   compareInstants,
   formatMonthYear,
+  formatShortWeekdayDate,
   instantSpan,
   now,
   parseCalendarDay,
@@ -25,6 +28,7 @@ import type {
   CanCancelEventInput,
   CanCancelEventTimeBlockInput,
   CanEditEventInput,
+  CanOpenEventInput,
   ConflictingCycle,
   CycleCalendarTableRowInput,
   CycleEndValidityInput,
@@ -42,6 +46,7 @@ import type {
   GroupRowsByWeekInput,
   HasStartedInput,
   OutsideEvent,
+  ReviewWindowInput,
   SelectedCycleIdInput,
   SelectedCycleInput,
   StateBadgeProps,
@@ -55,7 +60,11 @@ import type {
   TimeBlockCountInput,
 } from './planning-admin.utils.types';
 import type { UpdateEventTemplateBody } from '@/infrastructure/api/churchAPI.schemas';
-import { dayOf, formatCalendarDateOnly } from '@/shared/utils/church-time';
+import {
+  dayOf,
+  formatCalendarDateOnly,
+  formatTimeOf,
+} from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 import { describeRecurrence } from '@/shared/utils/recurrence-phrase';
 import { describeSpan } from '@/shared/utils/span-description';
@@ -506,4 +515,50 @@ export function canCancelEvent({
 }: CanCancelEventInput): boolean {
   const lifecycleAllows = canCancelEventBlocks({ cycleState, eventStatus });
   return lifecycleAllows && !hasStarted({ start });
+}
+
+/**
+ * `dom., 03/01 · 08:00 – 20:30` on an Event; only the hours on a Time block
+ * that stays on its Event's first day (`eventStart`). A day outside the
+ * Cycle's year shows its year.
+ */
+export function formatReviewWindow({
+  start,
+  end,
+  eventStart,
+  cycleStart,
+  timeZone,
+}: ReviewWindowInput): string {
+  const startDay = dayOf({ value: start, timeZone });
+  const endDay = dayOf({ value: end, timeZone });
+  const from = formatTimeOf({ value: start, timeZone });
+  const to = formatTimeOf({ value: end, timeZone });
+  const onEventDay =
+    eventStart !== undefined &&
+    startDay === dayOf({ value: eventStart, timeZone }) &&
+    endDay === startDay;
+  if (onEventDay) return `${from} – ${to}`;
+
+  const locale = getLocale() === 'en' ? 'en' : 'pt-BR';
+  const cycleYear = cycleStart.slice(0, 4);
+  const dayText = (day: CalendarDay) =>
+    formatShortWeekdayDate({
+      day,
+      locale,
+      withYear: day.slice(0, 4) !== cycleYear,
+    });
+  const endText = startDay === endDay ? to : `${dayText(endDay)} · ${to}`;
+  return `${dayText(startDay)} · ${from} – ${endText}`;
+}
+
+/** The eye: a Draft's Events and an Open Cycle's scheduled ones. */
+export function canOpenEvent({
+  cycleState,
+  eventStatus,
+}: CanOpenEventInput): boolean {
+  if (eventStatus === 'cancelled') return false;
+  return (
+    cycleState === 'draft' ||
+    (cycleState === 'open' && eventStatus === 'scheduled')
+  );
 }

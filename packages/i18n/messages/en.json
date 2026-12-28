@@ -3328,6 +3328,7 @@
   "billing_pay_pix_code": "Pix copy-and-paste code",
   "billing_pay_preparing": "The payment is being prepared. Try again in a few minutes.",
   "billing_pay_summary_overdue": "{amount} · was due on {due}",
+  "billing_bill_title": "Bill of {month}",
   "billing_bill_issued": "Issued on {issued}",
   "billing_bill_due": "due on {due}",
   "billing_bill_due_past": "was due on {due}",

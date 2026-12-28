@@ -17,7 +17,7 @@ import { PaymentConfirmed } from './payment-confirmed';
 import { PixSection } from './pix-section';
 import { SendBillButton } from './send-bill-button';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
-import { RowActions, RowActionsMenu } from '@/components/row-actions';
+import { RowActionsMenu } from '@/components/row-actions';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Pending } from '@/components/ui/pending';
@@ -222,7 +222,7 @@ export function PayNowButton({ bill }: PayNowButtonProps) {
   );
 }
 
-/** A past Bill's row actions (DESIGN.md, Row actions): no page of its own, so the ⋯ menu alone. */
+/** Pagar agora in a past Bill's row: the ⋯ menu after the eye (DESIGN.md, Row actions). */
 export function PayNowRowAction({ bill }: PayNowButtonProps) {
   const [open, setOpen] = useState(false);
   const isInAlert = useIsInOverdueAlert({ billId: bill.id });
@@ -230,7 +230,7 @@ export function PayNowRowAction({ bill }: PayNowButtonProps) {
   // An open dialog stays: it is saying that the payment came.
   if (!isOffered && !open) return null;
   return (
-    <RowActions className="max-md:ml-auto md:w-full">
+    <>
       {isOffered ? (
         <RowActionsMenu
           label={m.row_actions_menu_label({ name: billMonth(bill.month) })}
@@ -246,6 +246,6 @@ export function PayNowRowAction({ bill }: PayNowButtonProps) {
       {open ? (
         <PayNowDialog bill={bill} onClose={() => setOpen(false)} />
       ) : null}
-    </RowActions>
+    </>
   );
 }

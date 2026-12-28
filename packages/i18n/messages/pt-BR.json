@@ -3328,6 +3328,7 @@
   "billing_pay_pix_code": "Código Pix copia e cola",
   "billing_pay_preparing": "O pagamento está sendo preparado. Tente de novo em alguns minutos.",
   "billing_pay_summary_overdue": "{amount} · venceu em {due}",
+  "billing_bill_title": "Fatura de {month}",
   "billing_bill_issued": "Emitida em {issued}",
   "billing_bill_due": "vence em {due}",
   "billing_bill_due_past": "venceu em {due}",

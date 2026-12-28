@@ -905,7 +905,7 @@ describe('a Bill that is in the overdue alert (#1984)', () => {
     ).toBeNull();
   });
 
-  it('gets no ⋯ menu among the past Bills', async () => {
+  it('gets its eye and no ⋯ menu among the past Bills', async () => {
     mswServer.use(standing());
     pastPages = {
       '': { bills: [overdue()], showsServiceInvoices: false },
@@ -917,7 +917,9 @@ describe('a Bill that is in the overdue alert (#1984)', () => {
       name: m.billing_past_title(),
     });
 
-    expect(within(grid).queryByRole('button')).toBeNull();
+    expect(within(grid).getAllByRole('button')).toEqual([
+      within(grid).getByRole('button', { name: /^Ver / }),
+    ]);
   });
 });
 
@@ -2199,7 +2201,11 @@ describe('Faturas anteriores', () => {
     expect(rows()[1]).toHaveTextContent(
       /^Setembro 2026Escala de voluntáriosR\$ 99,00Paga em 08\/09$/,
     );
-    expect(within(rows()[1] as HTMLElement).queryByRole('button')).toBeNull();
+    expect(
+      within(rows()[1] as HTMLElement)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Ver Setembro 2026']);
     await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
     await waitFor(() => expect(rows()).toHaveLength(4));
     expect(rows()[3]).toHaveTextContent(
@@ -2224,6 +2230,70 @@ describe('Faturas anteriores', () => {
     await waitFor(() =>
       expect(paymentReads).toEqual(['b0000000-0000-4000-8000-000000000010']),
     );
+  });
+
+  it.each<[string, Partial<Bill>, string, string]>([
+    ['paid', { standing: 'paid', paidOn: '2026-10-08' }, 'Paga em 08/10', ''],
+    ['paid with no day kept', { standing: 'paid' }, 'Paga', ''],
+    ['late', { standing: 'overdue', canPay: true }, 'Atrasada', ''],
+    [
+      'forgiven',
+      { standing: 'nothing-to-pay', forgivenReason: 'waived' },
+      'Dispensada',
+      'Esta fatura foi dispensada.',
+    ],
+    [
+      'below the minimum',
+      { standing: 'nothing-to-pay', forgivenReason: 'below_minimum' },
+      'Nada a pagar',
+      'Abaixo do valor mínimo de cobrança: esta fatura não é cobrada.',
+    ],
+  ])('opens a Bill from its eye with its parts, dates and total: %s (#2058)', async (_, given, standing, reason) => {
+    const user = userEvent.setup();
+    const [full] = bill().lines;
+    if (!full) throw new Error('The fixture has a line.');
+    pastPages = {
+      '': {
+        showsServiceInvoices: false,
+        bills: [
+          bill({
+            month: '2026-10-01',
+            issuedAt: '2026-10-01T03:00:00.000Z',
+            dueOn: '2026-10-10',
+            canPay: false,
+            totalCentavos: 11177,
+            lines: [
+              {
+                ...full,
+                kind: 'pro-rated',
+                firstDay: '2026-09-27',
+                lastDay: '2026-09-30',
+                days: 4,
+                amountCentavos: 1277,
+              },
+              { ...full, firstDay: '2026-10-01', lastDay: '2026-10-31' },
+            ],
+            ...given,
+          }),
+        ],
+      },
+    };
+    open();
+    const eye = await within(await table()).findByRole('button', {
+      name: 'Ver Outubro 2026',
+    });
+    await user.click(eye);
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Fatura de Outubro 2026',
+    });
+    expect(dialog).toHaveTextContent(
+      `Fatura de Outubro 2026${standing}Emitida em 01/10 · venceu em 10/10Escala de voluntários27/09 a 30/09, proporcional (4 dias)R$ 12,77Escala de voluntáriosOutubro 2026, mês inteiroR$ 99,00TotalR$ 111,77${reason}`,
+    );
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(eye).toHaveFocus();
   });
 
   it('says there is none yet', async () => {
@@ -2531,7 +2601,7 @@ describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
     expect(screen.getByTestId('bill-standing')).toHaveTextContent('Waived');
   });
 
-  it('reads Dispensada on a waived Bill among the past ones, with its amount and no action', async () => {
+  it('reads Dispensada on a waived Bill among the past ones, with its amount and only its eye', async () => {
     pastPages = {
       '': {
         showsServiceInvoices: false,
@@ -2554,7 +2624,9 @@ describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
     expect(row).toHaveTextContent(
       'Março 2026Escala de voluntáriosR$ 99,00Dispensada',
     );
-    expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
+    expect(within(row as HTMLElement).getAllByRole('button')).toEqual([
+      within(row as HTMLElement).getByRole('button', { name: /^Ver / }),
+    ]);
   });
 });
 

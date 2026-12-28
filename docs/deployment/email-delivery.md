@@ -73,3 +73,11 @@ Compose deployment (`-f compose.yml -f compose.mailpit.yml`):
 
 Provisioning these values, the Tailscale membership and the Dokploy
 applications is a separate infrastructure step.
+
+## How long an outbox email is kept
+
+- A sent row is deleted after 30 days, unless the bell or an invitation's
+  delivery still reads it.
+- A failed row is emptied 30 days after its last try: who it went to, its text
+  and its links go; that it failed and why stay. It can't be sent again, also not
+  by setting its `status` back to `pending`. Send a new one from the app instead.

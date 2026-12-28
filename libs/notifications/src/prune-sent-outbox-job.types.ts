@@ -1,14 +1,14 @@
 import type { DeliverableEmail } from '@lunalabs/email';
 import type { OutboxMessage, OutboxRepository } from './outbox.repository';
 
-/** The one outbox call the clean-up makes. */
-export type SentOutboxRows = Pick<
+/** The two outbox calls the clean-up makes. */
+export type SettledOutboxRows = Pick<
   OutboxRepository<
     unknown,
     OutboxMessage<unknown, DeliverableEmail>,
     DeliverableEmail
   >,
-  'deleteSentBefore'
+  'deleteSentBefore' | 'emptyFailedBefore'
 >;
 
 export interface PruneSentOutboxPolicy {
@@ -16,9 +16,13 @@ export interface PruneSentOutboxPolicy {
   sentRetentionMs: number;
   /** How often the clean-up runs. */
   sentPruneIntervalMs: number;
+  /** How long after its last try a failed row keeps its content. */
+  failedRetentionMs: number;
+  /** How many failed rows one run empties. */
+  failedBatchSize: number;
 }
 
 export interface PruneSentOutboxJobDependencies {
-  outboxRepository: SentOutboxRows;
+  outboxRepository: SettledOutboxRows;
   policy: PruneSentOutboxPolicy;
 }

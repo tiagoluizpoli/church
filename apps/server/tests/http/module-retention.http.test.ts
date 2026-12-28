@@ -28,6 +28,7 @@ import {
 } from 'vitest';
 import type { RetainOffModuleDataJob } from '@/modules/core/application/retain-off-module-data-job';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleRuntimeConfigurationRepository } from '@/modules/core/infrastructure/repositories/drizzle-runtime-configuration.repository';
 import { retentionStatus } from '@/scripts/retention-status';
 import { buildChurch } from '@/seeds/builders/church';
@@ -187,6 +188,40 @@ async function warnings() {
     seen.set(key, [...(seen.get(key) ?? []), to]);
   }
   return [...seen].map(([key, to]) => `${key} → ${to.sort().join(',')}`);
+}
+
+/** The Owner's waiting warning, given up on at that instant. */
+async function failOwnersPending(at: Instant) {
+  await db
+    .update(outboxMessage)
+    .set({
+      status: 'failed',
+      lastError: 'planted',
+      claimedAt: toDate({ instant: at }),
+    })
+    .where(
+      sql`${outboxMessage.payload}->'to'->>'userId' = 'olga' and ${outboxMessage.status} = 'pending'`,
+    );
+}
+
+interface EmptyFailedInput {
+  at: Instant;
+  /** How many rows it must have emptied. */
+  emptied: number;
+}
+
+/** The hourly clean-up's second part, run at that instant. */
+async function emptyFailed({ at, emptied }: EmptyFailedInput) {
+  await new DrizzleOutboxRepository({ db }).emptyFailedBefore({
+    triedBefore: toDate({ instant: at }),
+    limit: OUTBOX_BATCH,
+    at,
+  });
+  const rows = await db
+    .select({ id: outboxMessage.id })
+    .from(outboxMessage)
+    .where(sql`${outboxMessage.payload} ? 'emptiedAt'`);
+  expect(rows).toHaveLength(emptied);
 }
 
 const soon = (day: string) => `module_data_deletion_soon ${day} → fin,olga`;
@@ -479,6 +514,52 @@ describe('job modules.retain-off-data: the dates (spec #1555, Testing 1)', () =>
     expect(await dryRunAt(midnight('2028-03-02'))).toContain(
       'first warning failed, not stored (queued 2028-01-31T03:00:00.000Z)',
     );
+  });
+
+  it.each([
+    'first',
+    'last',
+  ] as const)('an emptied %s warning (#2076) changes no answer: nothing is due, and the dry run still says it failed', async (warning) => {
+    await offSince(midnight('2027-03-01'));
+    const day = warning === 'first' ? '2028-01-31' : '2028-02-24';
+    if (warning === 'last') await runAt(midnight('2028-01-31'));
+    await runAt(midnight(day), { deliver: false });
+    await failOwnersPending(midnight(day));
+    await deliverAt(saoPaulo(`${day} 10:00`));
+    const later = midnight('2028-06-02');
+    const dryRun = await dryRunAt(later);
+    const markedBefore = await marks();
+
+    await emptyFailed({ at: later, emptied: 1 });
+
+    expect(await dryRunAt(later)).toBe(dryRun);
+    expect(dryRun).toContain(`${warning} warning failed, not stored`);
+    await runAt(later);
+    expect(await marks()).toEqual(markedBefore);
+    expect(await isDueAt(later)).toBe(false);
+  });
+
+  it("an emptied Finance copy (#2076) doesn't hold the deletion the Owner's bells counted for", async () => {
+    await offSince(midnight('2027-03-01'));
+    await runAt(midnight('2028-01-31'), { deliver: false });
+    await db
+      .update(outboxMessage)
+      .set({
+        status: 'failed',
+        lastError: 'planted',
+        claimedAt: toDate({ instant: midnight('2028-01-31') }),
+      })
+      .where(sql`${outboxMessage.payload}->'to'->>'userId' = 'fin'`);
+    await deliverAt(midnight('2028-01-31'));
+    await runAt(midnight('2028-02-24'));
+    const dueDay = midnight('2028-03-02');
+    const dryRun = await dryRunAt(dueDay);
+
+    await emptyFailed({ at: midnight('2028-03-02'), emptied: 1 });
+
+    expect(await dryRunAt(dueDay)).toBe(dryRun);
+    expect(await isDueAt(lastMinute('2028-03-01'))).toBe(false);
+    expect(await isDueAt(dueDay)).toBe(true);
   });
 
   it.each([

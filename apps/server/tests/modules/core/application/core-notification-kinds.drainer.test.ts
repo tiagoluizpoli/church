@@ -28,6 +28,7 @@ const outboxRepository = {
   recordEmailPrepared: vi.fn(),
   recordEmailDelivered: vi.fn(),
   deleteSentBefore: vi.fn(),
+  emptyFailedBefore: vi.fn(),
 };
 const invitationRepository = {
   findById: vi.fn(),

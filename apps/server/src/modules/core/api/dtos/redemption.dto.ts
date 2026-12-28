@@ -244,16 +244,12 @@ export const churchInvitationAcceptOutcomeResponseSchema = z.discriminatedUnion(
     z.object({ kind: z.literal('offer-changed') }),
     z.object({ kind: z.literal('already-accepted'), churchId: z.string() }),
     z.object({
-      kind: z.literal('identity-mismatch'),
-      maskedEmail: z.string(),
-    }),
-    z.object({
       kind: z.literal('retryable-failure'),
       reason: z.literal('IDENTITY_FAILED'),
     }),
     z.object({
       kind: z.literal('terminal-failure'),
-      reason: z.enum(['INVITATION_UNAVAILABLE', 'IDENTITY_FAILED']),
+      reason: z.literal('IDENTITY_FAILED'),
     }),
   ],
 );

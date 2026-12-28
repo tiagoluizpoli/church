@@ -332,11 +332,8 @@ describe('they accept an invitation', () => {
     })) as [Reply, Reply];
 
     expect(deleted.json()).toEqual({ kind: 'deleted' });
-    expect(accepted.statusCode, accepted.body).toBe(200);
-    expect(accepted.json()).toEqual({
-      kind: 'terminal-failure',
-      reason: 'INVITATION_UNAVAILABLE',
-    });
+    expect(accepted.statusCode, accepted.body).toBe(404);
+    expect(accepted.json()).toMatchObject({ error: 'INVITATION_UNAVAILABLE' });
     expect(await membersOf(CHURCH_A)).toEqual([owner.id]);
     expect(await userExists(person.id)).toBe(false);
   });
@@ -1078,11 +1075,8 @@ describe('someone accepts an admin invitation while the operator deletes the Chu
       logoRemovalFailures: [],
       photoRemovalFailed: false,
     });
-    expect(accepted.statusCode, accepted.body).toBe(200);
-    expect(accepted.json()).toEqual({
-      kind: 'terminal-failure',
-      reason: 'INVITATION_UNAVAILABLE',
-    });
+    expect(accepted.statusCode, accepted.body).toBe(404);
+    expect(accepted.json()).toMatchObject({ error: 'INVITATION_UNAVAILABLE' });
     expect(await churchExists(CHURCH_A)).toBe(false);
     expect(await membersOf(CHURCH_A)).toEqual([]);
     expect(await userExists(owner.id)).toBe(false);

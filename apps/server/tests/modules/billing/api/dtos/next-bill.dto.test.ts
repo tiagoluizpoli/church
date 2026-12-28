@@ -17,6 +17,7 @@ const billWith = (line: object) => ({
   memberRange: { from: 151, upTo: 500 },
   lines: [line],
   notes: [{ module: 'scheduling', locked: true }],
+  runningTrials: [],
   totalCentavos: 6387,
 });
 

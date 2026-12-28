@@ -203,6 +203,7 @@ describe('getBilling', () => {
     expect(res.json()).toEqual({
       isBillingOff: false,
       currentBill: null,
+      billCounts: { open: 0, overdue: 0 },
       paymentMethod: 'pix-or-boleto-monthly',
       // The app's own settings: Pix Automático is off, so it has no state.
       pixAutomatic: null,
@@ -370,6 +371,38 @@ describe('getBilling', () => {
     expect(res.json().currentBill).toEqual(
       shown(october, '2026-10-01', 'overdue', true),
     );
+  });
+
+  it('counts every unpaid Bill once, as open or overdue, whatever its month', async () => {
+    // Late by the overdue rule: two past ones, one of them with no payer.
+    await issueBill({ month: '2026-08-01', charged: true });
+    await issueBill({ month: '2026-09-01', hasPayer: false });
+    // Past its due day with no charge yet: its badge reads Em aberto.
+    await issueBill({ month: '2026-10-01' });
+    await issueBill({ month: NOVEMBER, charged: true });
+    // None of these is owed, and one is another Church's.
+    await issueBill({ month: '2026-07-01', status: 'paid' });
+    await issueBill({
+      month: '2026-06-01',
+      status: 'forgiven',
+      forgivenReason: 'waived',
+    });
+    await issueBill({
+      month: '2026-05-01',
+      status: 'nothing-to-pay',
+      totalCentavos: 0,
+    });
+    await issueBill({ month: '2026-08-01', churchId: OTHER_CHURCH });
+
+    const before = await get('fin', '/billing');
+    // Fri 13/11: November's clearing days are over.
+    setTestClock({
+      instant: parseInstant({ value: '2026-11-13T12:00:00.000Z' }),
+    });
+    const after = await get('fin', '/billing');
+
+    expect(before.json().billCounts).toEqual({ open: 2, overdue: 2 });
+    expect(after.json().billCounts).toEqual({ open: 1, overdue: 3 });
   });
 
   it('never shows another Church’s Bill', async () => {

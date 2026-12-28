@@ -68,6 +68,13 @@ export const billingResponseSchema = z.object({
   isBillingOff: z.boolean(),
   /** This month's Bill, in the Church's time zone; null without one. */
   currentBill: billSchema.nullable(),
+  /** Every unpaid Bill of the Church, whatever its month, in one of the two. */
+  billCounts: z.object({
+    /** Unpaid and not overdue. */
+    open: z.number().int().nonnegative(),
+    /** By the same rule as the standing `overdue`. */
+    overdue: z.number().int().nonnegative(),
+  }),
   /** Pix or boleto each month, or Pix Automático while it is active. */
   paymentMethod: z.enum(['pix-or-boleto-monthly', 'pix-automatic']),
   /**

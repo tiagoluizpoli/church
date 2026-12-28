@@ -1,5 +1,7 @@
 import {
+  addCalendarDays,
   addCalendarMonths,
+  compareCalendarDays,
   compareInstants,
   firstOfMonth,
   now,
@@ -98,17 +100,9 @@ export class NextBillPreviewer implements INextBillPreviewer {
       modules: [],
       at,
     });
-    const thisMonth = firstOfMonth({ day: today({ instant: at, timeZone }) });
+    const churchToday = today({ instant: at, timeZone });
+    const thisMonth = firstOfMonth({ day: churchToday });
     const issuedOn = addCalendarMonths({ day: thisMonth, months: 1 });
-    // The one question: a month a Courtesy leaves without a Bill needs no price.
-    if (!getsBill({ periods, month: issuedOn, timeZone })) {
-      return { kind: 'no-bill', bill: noBillOf({ issuedOn, memberCount }) };
-    }
-    const prices = await this.priceTableRepository.listPrices({ modules });
-    const billedThisMonth = await this.billRepository.findBilledMonth({
-      churchId,
-      month: thisMonth,
-    });
     const states = modules.map((module): NextBillModule => {
       const state = stored.find((row) => row.module === module);
       const trial = trials.find((row) => row.module === module);
@@ -163,6 +157,31 @@ export class NextBillPreviewer implements INextBillPreviewer {
       // A locked Module shows no line and the note: the same calculation as the 1st's.
       return { module, isOn, offAppliesNotBefore, chargeableFrom, lockedFrom };
     });
+    // Under a Courtesy it is the Courtesy that makes them free, not the Trial.
+    const runningTrials = courtesyInForceAt({ periods, at, timeZone })
+      ? []
+      : states.flatMap(({ module, isOn, chargeableFrom }) =>
+          isOn &&
+          chargeableFrom !== null &&
+          compareCalendarDays({ left: churchToday, right: chargeableFrom }) < 0
+            ? [
+                {
+                  module,
+                  lastDay: addCalendarDays({ day: chargeableFrom, days: -1 }),
+                },
+              ]
+            : [],
+        );
+    // The one question: a month a Courtesy leaves without a Bill needs no price.
+    if (!getsBill({ periods, month: issuedOn, timeZone })) {
+      const bill = noBillOf({ issuedOn, memberCount });
+      return { kind: 'no-bill', bill, runningTrials };
+    }
+    const prices = await this.priceTableRepository.listPrices({ modules });
+    const billedThisMonth = await this.billRepository.findBilledMonth({
+      churchId,
+      month: thisMonth,
+    });
     try {
       const bill = nextBillOf({
         at,
@@ -173,7 +192,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
         billedThisMonth,
         thisMonthFree: !getsBill({ periods, month: thisMonth, timeZone }),
       });
-      return { kind: 'previewed', bill };
+      return { kind: 'previewed', bill, runningTrials };
     } catch (error) {
       if (!(error instanceof BillPriceMissingError)) throw error;
       // The previewed Bill is next month's: the Platform Operator adds its price.

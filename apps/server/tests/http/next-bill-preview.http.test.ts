@@ -83,6 +83,7 @@ const DECEMBER_BILL = {
     },
   ],
   notes: [],
+  runningTrials: [{ module: 'scheduling', lastDay: '2026-11-30' }],
   totalCentavos: 5000,
 };
 
@@ -124,6 +125,7 @@ describe('previewing the next Bill', () => {
       issuedOn: '2027-01-01',
       dueOn: '2027-01-10',
       lines: [],
+      runningTrials: [],
       totalCentavos: 0,
     });
     expect((await change({ as: 'olga', changes })).statusCode).toBe(200);
@@ -149,6 +151,7 @@ describe('previewing the next Bill', () => {
           firstBillOn: '2027-01-01',
         },
       ],
+      runningTrials: [{ module: 'scheduling', lastDay: '2026-12-14' }],
       totalCentavos: 0,
     });
     expect((await change({ as: 'olga', changes })).statusCode).toBe(200);
@@ -181,10 +184,17 @@ describe('previewing the next Bill', () => {
         },
         { ...DECEMBER_BILL.lines[0], days: 31 },
       ],
+      runningTrials: [],
       totalCentavos: 5645,
     });
     expect((await change({ as: 'olga', changes })).statusCode).toBe(200);
     expect((await preview()).json()).toEqual(previewed.json());
+  });
+
+  it('names no running Trial for a Module turned off inside it', async () => {
+    const changes = [{ module: 'scheduling', isOn: false }];
+
+    expect((await preview({ changes })).json().runningTrials).toEqual([]);
   });
 
   it('changes nothing', async () => {

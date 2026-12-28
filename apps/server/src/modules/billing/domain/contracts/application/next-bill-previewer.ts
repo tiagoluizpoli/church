@@ -1,4 +1,5 @@
 import type { AppConfig } from '@church/app-config';
+import type { CalendarDay } from '@lunalabs/time';
 import type { BillRepository } from '@/modules/billing/domain/contracts/infrastructure/bill.repository';
 import type { CourtesyRepository } from '@/modules/billing/domain/contracts/infrastructure/courtesy.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
@@ -20,10 +21,17 @@ export interface PreviewNextBillInput {
   changes: readonly ProposedModuleChange[];
 }
 
+/** An on Module's Trial that still runs today, whenever it ends. */
+export interface RunningTrial {
+  module: string;
+  /** The last day at no charge. */
+  lastDay: CalendarDay;
+}
+
 export type PreviewNextBillOutcome =
-  | { kind: 'previewed'; bill: NextBill }
+  | { kind: 'previewed'; bill: NextBill; runningTrials: RunningTrial[] }
   /** Next month gets no Bill: a Courtesy is in force at its first instant. */
-  | { kind: 'no-bill'; bill: NextBill }
+  | { kind: 'no-bill'; bill: NextBill; runningTrials: RunningTrial[] }
   | { kind: 'not-switchable' }
   /** A line's price is missing on the next Bill's 1st: no line is invented. */
   | { kind: 'price-missing' };

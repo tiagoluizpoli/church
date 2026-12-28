@@ -1,11 +1,18 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { formatWeekdayPluralOfIndex } from '@lunalabs/time';
-import { ChevronDownIcon, ChevronUpIcon, FilterIcon } from 'lucide-react';
+import {
+  CheckIcon,
+  ChevronDownIcon,
+  ChevronUpIcon,
+  FilterIcon,
+  XIcon,
+} from 'lucide-react';
+import { dateLabel } from '../../../utils/builder/cycle-builder-date.utils';
 import type {
-  DateMode,
-  DateSpanMode,
-} from '../../../utils/builder/cycle-builder-date.utils.types';
+  CycleBuilderDateFiltersProps,
+  DateChoice,
+} from './cycle-builder-date-filters.types';
 import { DatePickerField } from '@/components/date-picker-field';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -23,50 +30,29 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
+import { useMediaQuery } from '@/hooks/use-media-query';
 
 /** `Label`'s type treatment for a `<legend>`, which names a group of controls. */
 const GROUP_LABEL_CLASS =
   'flex select-none items-center gap-2 text-xs leading-none';
-
-interface CycleBuilderDateFiltersProps {
-  open: boolean;
-  onOpenChange: (open: boolean) => void;
-  eventQuery: string;
-  onEventQueryChange: (value: string) => void;
-  dateMode: DateMode;
-  onDateModeChange: (mode: DateMode) => void;
-  dateSpanMode: DateSpanMode;
-  onDateSpanModeChange: (mode: DateSpanMode) => void;
-  rangeStart: string;
-  onRangeStartChange: (value: string) => void;
-  rangeEnd: string;
-  onRangeEndChange: (value: string) => void;
-  cycleStartDate: string;
-  cycleEndDate: string;
-  weekdayFilters: number[];
-  weekday: number | null;
-  onWeekdayChange: (weekday: number | null) => void;
-  activeDateFilterCount: number;
-  filtersAreDefault: boolean;
-  onClearFilters: () => void;
-  visibleDateCount: number;
-  totalDateCount: number;
-}
+/** A chosen toggle has a border, a tint and a tick, never a tint alone. */
+const TOGGLE_CLASS =
+  'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:hover:bg-primary/15';
 
 /**
- * The date-filter toolbar. Search and "Show" (event dates vs. all cycle
- * dates) stay visible — a leader touches those every session — while
- * everything date-shaped (span mode, range, weekday) folds behind one
- * disclosure that says how many of its filters are on, so a folded filter
- * still announces itself instead of silently hiding dates (B-4).
+ * The date-filter toolbar. The row of dates has one control (hidden, the days
+ * with events, every day of the cycle). Date filters fold behind one disclosure
+ * that says how many are on (B-4); on a phone the search folds there too.
  */
 export function CycleBuilderDateFilters({
   open,
   onOpenChange,
   eventQuery,
   onEventQueryChange,
-  dateMode,
-  onDateModeChange,
+  dateChoice,
+  onDateChoiceChange,
+  selectedDates,
+  onClearSelectedDates,
   dateSpanMode,
   onDateSpanModeChange,
   rangeStart,
@@ -84,6 +70,41 @@ export function CycleBuilderDateFilters({
   visibleDateCount,
   totalDateCount,
 }: CycleBuilderDateFiltersProps) {
+  const isPhone = useMediaQuery('(max-width: 767px)');
+  const locale = getLocale();
+  const choices: { value: DateChoice; label: string }[] = [
+    { value: 'hidden', label: m.builder_ui_dates_hidden_choice() },
+    { value: 'event_dates', label: m.builder_ui_event_dates() },
+    { value: 'all_cycle_dates', label: m.builder_ui_all_cycle_dates() },
+  ];
+  const [firstSelected, ...otherSelected] = selectedDates;
+  const onlyLabel =
+    dateChoice !== 'hidden' || !firstSelected
+      ? null
+      : otherSelected.length
+        ? m.builder_ui_dates_only_many({ count: selectedDates.length })
+        : m.builder_ui_dates_only_one({
+            date: dateLabel({ day: firstSelected, locale }).toLocaleLowerCase(
+              locale,
+            ),
+          });
+  const foldedCount =
+    activeDateFilterCount + (isPhone && eventQuery !== '' ? 1 : 0);
+  const search = (
+    <div className="space-y-1">
+      <Label htmlFor="cycle-builder-event-search">
+        {m.builder_ui_search_events()}
+      </Label>
+      <Input
+        id="cycle-builder-event-search"
+        value={eventQuery}
+        onChange={(event) => onEventQueryChange(event.target.value)}
+        placeholder={m.builder_ui_search_events_placeholder()}
+        aria-label={m.builder_ui_search_events()}
+        className="w-40"
+      />
+    </div>
+  );
   return (
     <Collapsible
       open={open}
@@ -91,41 +112,26 @@ export function CycleBuilderDateFilters({
       className="space-y-3 border-b pb-3"
     >
       <section className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        <div className="space-y-1">
-          <Label htmlFor="cycle-builder-event-search">
-            {m.builder_ui_search_events()}
-          </Label>
-          <Input
-            id="cycle-builder-event-search"
-            value={eventQuery}
-            onChange={(event) => onEventQueryChange(event.target.value)}
-            placeholder={m.builder_ui_search_events_placeholder()}
-            aria-label={m.builder_ui_search_events()}
-            className="w-40"
-          />
-        </div>
-        {/* A fieldset, not a `Label`: "Show" names a group of toggles, and a
-            <label> that owns no control is announced with nothing attached
-            to it (B-3). */}
+        {isPhone ? null : search}
+        {/* A fieldset, not a `Label`: the legend names a group of toggles (B-3). */}
         <fieldset className="space-y-1">
-          <legend className={GROUP_LABEL_CLASS}>{m.builder_ui_show()}</legend>
-          <div className="flex gap-1">
-            <Button
-              type="button"
-              variant={dateMode === 'event_dates' ? 'secondary' : 'ghost'}
-              aria-pressed={dateMode === 'event_dates'}
-              onClick={() => onDateModeChange('event_dates')}
-            >
-              {m.builder_ui_event_dates()}
-            </Button>
-            <Button
-              type="button"
-              variant={dateMode === 'all_cycle_dates' ? 'secondary' : 'ghost'}
-              aria-pressed={dateMode === 'all_cycle_dates'}
-              onClick={() => onDateModeChange('all_cycle_dates')}
-            >
-              {m.builder_ui_all_cycle_dates()}
-            </Button>
+          <legend className={GROUP_LABEL_CLASS}>{m.builder_ui_dates()}</legend>
+          <div className="flex flex-wrap gap-1">
+            {choices.map(({ value, label }) => (
+              <Button
+                key={value}
+                type="button"
+                variant="outline"
+                aria-pressed={dateChoice === value}
+                className={TOGGLE_CLASS}
+                onClick={() => onDateChoiceChange(value)}
+              >
+                {dateChoice === value ? (
+                  <CheckIcon aria-hidden="true" data-icon="inline-start" />
+                ) : null}
+                {label}
+              </Button>
+            ))}
           </div>
         </fieldset>
         <CollapsibleTrigger
@@ -133,9 +139,11 @@ export function CycleBuilderDateFilters({
           render={<Button type="button" variant="outline" />}
         >
           <FilterIcon className="size-3.5" />
-          {m.builder_ui_date_filters()}
-          {activeDateFilterCount > 0 ? (
-            <Badge variant="secondary">{activeDateFilterCount}</Badge>
+          {isPhone
+            ? m.my_schedule_filters_button()
+            : m.builder_ui_date_filters()}
+          {foldedCount > 0 ? (
+            <Badge variant="secondary">{foldedCount}</Badge>
           ) : null}
           {open ? (
             <ChevronUpIcon className="size-3.5" />
@@ -143,15 +151,25 @@ export function CycleBuilderDateFilters({
             <ChevronDownIcon className="size-3.5" />
           )}
         </CollapsibleTrigger>
-        <div className="ml-auto flex items-end gap-3">
+        {onlyLabel ? (
           <Button
             type="button"
-            variant="ghost"
-            disabled={filtersAreDefault}
-            onClick={onClearFilters}
+            variant="outline"
+            data-testid="cycle-builder-selected-days"
+            aria-label={`${onlyLabel}: ${m.builder_ui_dates_show_every()}`}
+            className="border-primary bg-primary/10 text-primary hover:bg-primary/15"
+            onClick={onClearSelectedDates}
           >
-            {m.builder_ui_clear_filters()}
+            {onlyLabel}
+            <XIcon aria-hidden="true" data-icon="inline-end" />
           </Button>
+        ) : null}
+        <div className="ml-auto flex items-end gap-3">
+          {filtersAreDefault ? null : (
+            <Button type="button" variant="ghost" onClick={onClearFilters}>
+              {m.builder_ui_clear_filters()}
+            </Button>
+          )}
           <span className="pb-1.5 text-muted-foreground text-xs">
             {m.builder_ui_dates_visible({
               visible: visibleDateCount,
@@ -161,6 +179,7 @@ export function CycleBuilderDateFilters({
         </div>
       </section>
       <CollapsibleContent className="flex flex-wrap items-end gap-x-6 gap-y-3">
+        {isPhone ? search : null}
         <div className="flex flex-wrap items-end gap-2">
           <div className="space-y-1">
             <Label htmlFor="cycle-builder-date-span-mode">
@@ -185,7 +204,15 @@ export function CycleBuilderDateFilters({
                 data-testid="cycle-builder-date-span-mode"
                 className="w-32"
               >
-                <SelectValue />
+                <SelectValue>
+                  {
+                    {
+                      starts: m.builder_ui_starts(),
+                      ends: m.builder_ui_ends(),
+                      within: m.builder_ui_within(),
+                    }[dateSpanMode]
+                  }
+                </SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="starts">{m.builder_ui_starts()}</SelectItem>
@@ -231,10 +258,14 @@ export function CycleBuilderDateFilters({
                 <Button
                   key={day}
                   type="button"
-                  variant={weekday === day ? 'secondary' : 'ghost'}
+                  variant="outline"
                   aria-pressed={weekday === day}
+                  className={TOGGLE_CLASS}
                   onClick={() => onWeekdayChange(weekday === day ? null : day)}
                 >
+                  {weekday === day ? (
+                    <CheckIcon aria-hidden="true" data-icon="inline-start" />
+                  ) : null}
                   {formatWeekdayPluralOfIndex({
                     index: day as 0 | 1 | 2 | 3 | 4 | 5 | 6,
                     locale: getLocale(),

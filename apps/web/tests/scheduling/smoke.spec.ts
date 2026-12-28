@@ -41,6 +41,12 @@ test('builder renders the cycle board, volunteer rail, and publish control', asy
   });
   await expect(page.getByTestId('volunteer-pool')).toBeVisible();
   await expect(page.getByTestId('cycle-board-scroll')).toBeVisible();
+  // The row of date chips opens hidden.
+  await page
+    .getByRole('button', {
+      name: m.builder_ui_event_dates({}, { locale: 'pt-BR' }),
+    })
+    .click();
   // The board's per-date staffing readout is the production status indicator.
   await expect(
     page.getByTestId('cycle-date-staffing-percent').first(),
@@ -141,6 +147,12 @@ test('a draft assignment persists through publish and can be reassigned', async 
   // so neither pick can collide with an assignment made elsewhere: each seat
   // starts empty and ends with exactly the one chip this test adds.
   await page.goto(worshipBuilderPath({ journey }));
+  // The row of date chips opens hidden.
+  await page
+    .getByRole('button', {
+      name: m.builder_ui_event_dates({}, { locale: 'pt-BR' }),
+    })
+    .click();
   await page
     .getByRole('button', { name: dayFilterName({ day: service.day }) })
     .click();

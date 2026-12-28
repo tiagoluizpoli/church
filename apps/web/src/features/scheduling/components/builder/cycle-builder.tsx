@@ -1,5 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
+import { getLocale } from '@church/i18n/runtime';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
@@ -27,6 +28,11 @@ import {
   useCycleBuilderActions,
 } from '../../hooks/use-cycle-builder-actions';
 import { proposalAdditionKey } from '../../utils/builder/assignment-proposal.utils';
+import {
+  churchDayOf,
+  dateLabel,
+  timeLabel,
+} from '../../utils/builder/cycle-builder-date.utils';
 import {
   summarizeCycleCounts,
   summarizeCycleStaffing,
@@ -79,6 +85,7 @@ import type { CycleBuilderHeaderProps } from '@/features/scheduling/components/b
 import { useBlockAvailability } from '@/features/scheduling/hooks/use-block-availability';
 import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import type { ApplyAssignmentProposalBodyExcludedAdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
+import { useTimezone } from '@/shared/hooks/use-timezone';
 import { randomId } from '@/shared/utils/id';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
@@ -157,6 +164,7 @@ export function CycleBuilder({
   const [selectedVolunteerId, setSelectedVolunteerId] = useState<
     string | undefined
   >();
+  const { churchTimezone } = useTimezone();
   const [auditOpen, setAuditOpen] = useState(false);
   const [pendingRemovalId, setPendingRemovalId] = useState<string | null>(null);
   const staffing = summarizeCycleStaffing({ data });
@@ -311,6 +319,16 @@ export function CycleBuilder({
     removedAssignment?.volunteerId === null
       ? m.person_deleted_account()
       : (removedAssignment?.volunteerName ?? m.builder_ui_the_volunteer());
+
+  const removedPlace = removedAssignment
+    ? data.events
+        .flatMap((event) =>
+          event.eventTimeBlocks.flatMap(({ shifts }) =>
+            shifts.map((shift) => ({ event, shift })),
+          ),
+        )
+        .find(({ shift }) => shift.shiftId === removedAssignment.shiftId)
+    : undefined;
 
   // Requests an action found no longer open, until the list is read again.
   const [staleSwapRequestIds, setStaleSwapRequestIds] = useState<
@@ -651,9 +669,33 @@ export function CycleBuilder({
           >
             <DialogContent>
               <DialogHeader>
-                <DialogTitle>{m.builder_ui_remove_title()}</DialogTitle>
+                <DialogTitle>
+                  {m.builder_ui_remove_title({ name: removedVolunteerName })}
+                </DialogTitle>
                 <DialogDescription>
+                  {removedPlace ? (
+                    <span className="block font-medium text-foreground">
+                      {`${removedPlace.event.title} · ${dateLabel({
+                        day: churchDayOf({
+                          value: removedPlace.shift.startTime,
+                          timeZone: churchTimezone,
+                        }),
+                        locale: getLocale(),
+                      })} · ${timeLabel({ instant: removedPlace.shift.startTime, timeZone: churchTimezone })} – ${timeLabel({ instant: removedPlace.shift.endTime, timeZone: churchTimezone })}`}
+                    </span>
+                  ) : null}
                   {m.builder_ui_remove_description()}
+                  {removedPlace?.event.state === 'published' ? (
+                    <span className="block">
+                      {openRequestByAssignment.has(pendingRemovalId ?? '')
+                        ? m.builder_ui_remove_told_now({
+                            name: removedVolunteerName,
+                          })
+                        : m.builder_ui_remove_told_on_send({
+                            name: removedVolunteerName,
+                          })}
+                    </span>
+                  ) : null}
                 </DialogDescription>
               </DialogHeader>
               <DialogFooter>

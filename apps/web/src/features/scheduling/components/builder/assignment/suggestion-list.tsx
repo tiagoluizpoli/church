@@ -13,7 +13,7 @@ const MAX_VISIBLE_RECOMMENDATIONS = 5;
 
 const AVAILABLE_STATUS: Pick<SuggestionStatusPresentation, 'className'> = {
   className:
-    'border border-green-600/30 bg-green-600/10 text-green-700 dark:text-green-400',
+    'border border-green-600/30 bg-green-600/10 text-green-800 dark:text-green-400',
 };
 
 const PARTIAL_STATUS: Pick<SuggestionStatusPresentation, 'className'> = {

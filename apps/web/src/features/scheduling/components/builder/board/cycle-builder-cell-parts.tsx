@@ -375,7 +375,7 @@ export function RoleFocusButton({
       onClick={onToggleFocus}
       className={cn(
         '-my-1 -ml-1 h-auto min-w-0 gap-1.5 rounded-md px-1 py-1 font-medium text-foreground text-xs aria-pressed:text-primary',
-        isTouch && 'gap-2 py-2 text-sm',
+        isTouch && 'min-h-11 gap-2 py-2 text-sm',
       )}
     >
       <span className="truncate">{roleLabel}</span>

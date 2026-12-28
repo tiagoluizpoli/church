@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { CalendarDays } from 'lucide-react';
 import {
+  type CSSProperties,
   memo,
   useEffect,
   useLayoutEffect,
@@ -250,8 +251,9 @@ export function CycleBuilderBoardGrid({
     };
   }, [dragScroll.viewportRef]);
   const gridStyle = {
-    gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(320px, 1fr))`,
-  };
+    // A variable, not the property: the phone rule in `cycle-builder.css` overrides it.
+    '--board-columns': `repeat(${Math.max(columns.length, 1)}, minmax(320px, 1fr))`,
+  } as CSSProperties;
 
   return (
     // 23.75rem = 380px. Widened from 320px so the AE card's three columns each
@@ -269,10 +271,11 @@ export function CycleBuilderBoardGrid({
       onLostPointerCapture={dragScroll.onLostPointerCapture}
       onClickCapture={dragScroll.onClickCapture}
     >
-      <CardContent className="workspace-panel min-w-0">
+      <CardContent className="workspace-panel builder-board-content min-w-0">
         <ScrollArea
           className="min-w-0 pb-3"
           viewportClassName={cn(
+            'builder-board-viewport',
             edge.start && edge.end
               ? 'builder-board-fade-both'
               : edge.start
@@ -286,14 +289,17 @@ export function CycleBuilderBoardGrid({
           viewportTestId="cycle-board-viewport"
           scrollbarOrientation="horizontal"
         >
-          <div className={columns.length > 0 ? 'min-w-[960px]' : ''}>
+          <div className={columns.length > 0 ? 'md:min-w-[960px]' : ''}>
             {columns.length === 0 ? (
               <BoardEmptyState
                 isFiltered={!filtersAreDefault}
                 onClearFilters={onClearFilters}
               />
             ) : null}
-            <div className="grid items-start gap-3 text-xs" style={gridStyle}>
+            <div
+              className="builder-board-grid grid items-start gap-3 text-xs"
+              style={gridStyle}
+            >
               {columns.map((date) => (
                 <section
                   key={date}

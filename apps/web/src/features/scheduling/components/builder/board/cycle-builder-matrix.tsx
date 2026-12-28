@@ -55,6 +55,10 @@ import {
   focusKey,
   requirementHasRoom,
 } from '../../../utils/builder/cycle-builder-shift-lookup.utils';
+import {
+  readDateRowMemory,
+  writeDateRowMemory,
+} from '../../../utils/builder/date-row-memory';
 import { isActiveAssignment } from '../../../utils/scheduling-rules';
 import {
   allowsAdding,
@@ -131,7 +135,16 @@ export function CycleBuilderMatrix(props: Props) {
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
   const boardDragScroll = useBoardDragScroll();
   const dateStripDragScroll = useDateStripDragScroll();
-  const [dateMode, setDateMode] = useState<DateMode>('event_dates');
+  const [dateRow, setDateRow] = useState(readDateRowMemory);
+  const { hidden: dateRowHidden, mode: dateMode } = dateRow;
+  const chooseDates = (choice: 'hidden' | DateMode) => {
+    const next =
+      choice === 'hidden'
+        ? { hidden: true, mode: dateMode }
+        : { hidden: false, mode: choice };
+    setDateRow(next);
+    writeDateRowMemory(next);
+  };
   const [dateSpanMode, setDateSpanMode] = useState<DateSpanMode>('starts');
   const [rangeStart, setRangeStart] = useState('');
   const [rangeEnd, setRangeEnd] = useState('');
@@ -259,7 +272,6 @@ export function CycleBuilderMatrix(props: Props) {
     ? dates.filter((date) => selectedDates.includes(date))
     : dates;
   const filtersAreDefault =
-    dateMode === 'event_dates' &&
     dateSpanMode === 'starts' &&
     rangeStart === cycleStartDate &&
     rangeEnd === cycleEndDate &&
@@ -273,7 +285,6 @@ export function CycleBuilderMatrix(props: Props) {
     (rangeEnd === cycleEndDate ? 0 : 1) +
     (weekday === null ? 0 : 1);
   const clearFilters = () => {
-    setDateMode('event_dates');
     setDateSpanMode('starts');
     setRangeStart(cycleStartDate);
     setRangeEnd(cycleEndDate);
@@ -538,8 +549,10 @@ export function CycleBuilderMatrix(props: Props) {
           onOpenChange={setDateFiltersOpen}
           eventQuery={eventQuery}
           onEventQueryChange={setEventQuery}
-          dateMode={dateMode}
-          onDateModeChange={setDateMode}
+          dateChoice={dateRowHidden ? 'hidden' : dateMode}
+          onDateChoiceChange={chooseDates}
+          selectedDates={selectedDates}
+          onClearSelectedDates={() => props.onSelectedDatesChange([])}
           dateSpanMode={dateSpanMode}
           onDateSpanModeChange={setDateSpanMode}
           rangeStart={rangeStart}
@@ -555,15 +568,19 @@ export function CycleBuilderMatrix(props: Props) {
           filtersAreDefault={filtersAreDefault}
           onClearFilters={clearFilters}
           visibleDateCount={columns.length}
-          totalDateCount={dates.length}
+          totalDateCount={
+            (dateMode === 'all_cycle_dates' ? allCycleDates : eventDates).length
+          }
         />
-        <CycleBuilderDateStrip
-          selectedDates={selectedDates}
-          onSelectedDatesChange={props.onSelectedDatesChange}
-          dates={dates}
-          eventsForDate={eventsForDate}
-          dragScroll={dateStripDragScroll}
-        />
+        {dateRowHidden ? null : (
+          <CycleBuilderDateStrip
+            selectedDates={selectedDates}
+            onSelectedDatesChange={props.onSelectedDatesChange}
+            dates={dates}
+            eventsForDate={eventsForDate}
+            dragScroll={dateStripDragScroll}
+          />
+        )}
         <DndContext
           sensors={sensors}
           onDragStart={(event) =>

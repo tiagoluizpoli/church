@@ -22,6 +22,11 @@ import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { renderWithProviders } from '@/tests/setup/render';
 
 beforeEachLocale(() => {
+  // The row of dates opens hidden; these tests are about it shown.
+  window.localStorage.setItem(
+    'schedule-board:date-row:v1',
+    JSON.stringify({ hidden: false, mode: 'event_dates' }),
+  );
   overwriteGetLocale(() => 'en');
   setTestClock({
     instant: parseInstant({ value: '2026-08-01T00:00:00.000Z' }),
@@ -218,7 +223,7 @@ describe('CycleBuilderMatrix', () => {
     );
     expect(rank).toHaveBeenCalled();
     rank.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: /date filters/i }));
+    fireEvent.click(screen.getByTestId('cycle-builder-date-filters'));
     expect(rank).not.toHaveBeenCalled();
     rank.mockRestore();
   });
@@ -368,7 +373,9 @@ describe('CycleBuilderMatrix', () => {
       }),
     );
     await user.click(within(babiesCell).getByText('Local Volunteer'));
-    await user.click(screen.getByRole('button', { name: 'Unassign' }));
+    await user.click(
+      screen.getByRole('button', { name: m.builder_ui_unassign() }),
+    );
     expect(onRemoveAssignment).toHaveBeenCalledWith(assigned.id);
     expect(within(kidsCell).getByText('0/2')).toBeVisible();
   });
@@ -654,10 +661,9 @@ describe('CycleBuilderMatrix', () => {
       'workspace-panel',
     );
     expect(screen.getByTestId('cycle-board-viewport')).not.toHaveClass('pb-3');
-    expect(boardSurface.querySelector('.min-w-\\[960px\\]')).not.toHaveClass(
-      'px-2',
-      'pb-2',
-    );
+    expect(
+      boardSurface.querySelector('.md\\:min-w-\\[960px\\]'),
+    ).not.toHaveClass('px-2', 'pb-2');
   });
 
   it('lets leaders drag the date columns', () => {
@@ -828,17 +834,17 @@ describe('CycleBuilderMatrix', () => {
         />,
       );
 
-      expect(screen.getByText('Show')).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Event dates' })).toBeVisible();
+      expect(screen.getByText('Dates')).toBeVisible();
+      expect(screen.getByRole('button', { name: 'With events' })).toBeVisible();
       expect(
-        screen.getByRole('button', { name: 'All cycle dates' }),
+        screen.getByRole('button', { name: 'All in the cycle' }),
       ).toBeVisible();
-      expect(screen.getByLabelText('Search events')).toBeVisible();
-
+      // jsdom matches the phone query, so the search waits in the fold.
       // The date-shaped filters live behind one disclosure (B-4) — eight
       // controls in a single wrapping row was over the working-memory limit.
       await openDateFilters();
 
+      expect(screen.getByLabelText('Search events')).toBeVisible();
       expect(screen.getByLabelText('From')).toBeVisible();
       expect(screen.getByLabelText('To')).toBeVisible();
       // base-ui's Select mirrors the matching item's label into the trigger
@@ -877,20 +883,20 @@ describe('CycleBuilderMatrix', () => {
       // Collapsed: the row carries two filter clusters and the disclosure, so
       // the leader reads three decisions, not eight.
       expect(
-        screen.getAllByText(/^(Search events|Date range|Show|Repeats on)$/),
-      ).toHaveLength(2);
+        screen.getAllByText(/^(Search events|Date range|Dates|Repeats on)$/),
+      ).toHaveLength(1);
       expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
       expect(screen.queryByText('Repeats on')).not.toBeInTheDocument();
 
       await openDateFilters();
 
       const labelTexts = screen
-        .getAllByText(/^(Search events|Date range|Show|Repeats on)$/)
+        .getAllByText(/^(Search events|Date range|Dates|Repeats on)$/)
         .map((node) => node.textContent);
 
       expect(labelTexts).toEqual([
+        'Dates',
         'Search events',
-        'Show',
         'Date range',
         'Repeats on',
       ]);
@@ -910,7 +916,7 @@ describe('CycleBuilderMatrix', () => {
       );
 
       const trigger = screen.getByTestId('cycle-builder-date-filters');
-      expect(trigger).toHaveTextContent(/^Date filters$/);
+      expect(trigger).toHaveTextContent(/^Filters$/);
 
       await user.click(trigger);
       await user.click(screen.getByTestId('cycle-builder-date-span-mode'));
@@ -944,11 +950,11 @@ describe('CycleBuilderMatrix', () => {
 
       // "Show" and "Repeats on" were <label>s owning no control — announced
       // with nothing attached to them. They name a group of toggles.
-      expect(screen.getByText('Show').tagName).toBe('LEGEND');
+      expect(screen.getByText('Dates').tagName).toBe('LEGEND');
       expect(screen.getByText('Repeats on').tagName).toBe('LEGEND');
-      expect(screen.getByRole('group', { name: 'Show' })).toBeInTheDocument();
+      expect(screen.getByRole('group', { name: 'Dates' })).toBeInTheDocument();
       expect(
-        screen.getByRole('button', { name: 'Event dates' }),
+        screen.getByRole('button', { name: 'With events' }),
       ).toHaveAttribute('aria-pressed', 'true');
       expect(screen.getByRole('button', { name: 'Sundays' })).toHaveAttribute(
         'aria-pressed',
@@ -985,8 +991,9 @@ describe('CycleBuilderMatrix', () => {
         />,
       );
 
+      fireEvent.click(screen.getByTestId('cycle-builder-date-filters'));
       const search = screen.getByLabelText('Search events');
-      const modeButton = screen.getByRole('button', { name: 'Event dates' });
+      const modeButton = screen.getByRole('button', { name: 'With events' });
       // jsdom's `matchMedia` stub (see tests/setup/component.ts) makes
       // `useMediaQuery('(max-width: 767px)')` resolve true, so this panel
       // renders under the touch form-control size here — both controls
@@ -1039,7 +1046,7 @@ describe('CycleBuilderMatrix', () => {
       expect(clearChip).toHaveTextContent('1 day');
     });
 
-    it('no longer renders "All dates" inside the filter row itself', () => {
+    it('no longer renders "All dates" inside the filter row itself', async () => {
       renderWithProviders(
         <CycleBuilderMatrix
           data={boardData}
@@ -1051,6 +1058,8 @@ describe('CycleBuilderMatrix', () => {
         />,
       );
 
+      await openDateFilters();
+      await userEvent.type(screen.getByLabelText('Search events'), 'Sunday');
       const clearFiltersButton = screen.getByRole('button', {
         name: 'Clear filters',
       });
@@ -1060,7 +1069,7 @@ describe('CycleBuilderMatrix', () => {
       );
     });
 
-    it('"Clear filters" is disabled at defaults, enables once dirtied, and resets the search input', async () => {
+    it('"Clear filters" is absent at defaults, appears once dirtied, and resets the search input', async () => {
       const user = userEvent.setup();
       renderWithProviders(
         <CycleBuilderMatrix
@@ -1073,16 +1082,15 @@ describe('CycleBuilderMatrix', () => {
         />,
       );
 
-      const clearButton = screen.getByRole('button', { name: 'Clear filters' });
-      expect(clearButton).toBeDisabled();
+      await openDateFilters();
+      const clear = { name: 'Clear filters' };
+      expect(screen.queryByRole('button', clear)).not.toBeInTheDocument();
 
       const search = screen.getByLabelText('Search events');
       await user.type(search, 'gathering');
-      expect(clearButton).not.toBeDisabled();
-
-      await user.click(clearButton);
+      await user.click(screen.getByRole('button', clear));
       expect(search).toHaveValue('');
-      expect(clearButton).toBeDisabled();
+      expect(screen.queryByRole('button', clear)).not.toBeInTheDocument();
     });
 
     it('filters events by span under "Ends" mode instead of the raw column date', async () => {
@@ -1344,6 +1352,7 @@ describe('CycleBuilderMatrix', () => {
         screen.queryByTestId('cycle-date-strip-hidden'),
       ).not.toBeInTheDocument();
 
+      await user.click(screen.getByTestId('cycle-builder-date-filters'));
       // The search narrows the chips to Aug 9; Aug 16 stays selected.
       await user.type(screen.getByLabelText('Search events'), 'Service 2');
 
@@ -1665,3 +1674,101 @@ for (const locale of ['en', 'pt-BR'] as const) {
     });
   });
 }
+
+describe('the date row, the filters and the phone board (#2065)', () => {
+  const secondSunday = {
+    ...boardData.events[0],
+    eventId: 'event-2',
+    participationId: 'participation-2',
+    title: 'Second Sunday Gathering',
+    start: '2026-08-09T09:00:00.000Z',
+    end: '2026-08-09T11:00:00.000Z',
+    eventTimeBlocks: [],
+  };
+  const board = ({
+    selectedDates = [],
+    onSelectedDatesChange = vi.fn(),
+  }: {
+    selectedDates?: string[];
+    onSelectedDatesChange?: (dates: string[]) => void;
+  } = {}) => (
+    <CycleBuilderMatrix
+      data={{ ...boardData, events: [boardData.events[0], secondSunday] }}
+      selectedDates={selectedDates}
+      onSelectedDatesChange={onSelectedDatesChange}
+      onSelectVolunteer={vi.fn()}
+      onSelectAssignment={vi.fn()}
+      onRemoveAssignment={vi.fn()}
+    />
+  );
+  const press = (name: string) =>
+    userEvent.click(screen.getByRole('button', { name }));
+
+  it('opens with the row hidden, and remembers the choice on this device', async () => {
+    window.localStorage.clear();
+    const first = renderWithProviders(board());
+    expect(screen.queryByTestId('cycle-date-chip')).not.toBeInTheDocument();
+    expect(screen.getByRole('group', { name: 'Dates' })).toBeInTheDocument();
+
+    await press('With events');
+    expect(screen.getAllByTestId('cycle-date-chip')).toHaveLength(2);
+
+    first.unmount();
+    renderWithProviders(board());
+    expect(screen.getAllByTestId('cycle-date-chip')).toHaveLength(2);
+  });
+
+  it('keeps the chosen days on the board when the row is hidden', async () => {
+    renderWithProviders(board());
+    await press('All in the cycle');
+    const allDays = screen.getByText(/dates visible/).textContent;
+
+    await press('Hidden');
+
+    expect(screen.queryByTestId('cycle-date-chip')).not.toBeInTheDocument();
+    expect(screen.getByText(/dates visible/).textContent).toBe(allDays);
+  });
+
+  it('says which day is chosen while the row is hidden, with the way back', async () => {
+    window.localStorage.clear();
+    const onSelectedDatesChange = vi.fn();
+    renderWithProviders(
+      board({ selectedDates: ['2026-08-02'], onSelectedDatesChange }),
+    );
+
+    const only = screen.getByTestId('cycle-builder-selected-days');
+    expect(only).toHaveTextContent('Only sun, 02/08');
+    expect(screen.getByText('1 of 2 dates visible')).toBeVisible();
+
+    await userEvent.click(only);
+    expect(onSelectedDatesChange).toHaveBeenCalledWith([]);
+  });
+
+  it('counts the days a date filter leaves out, and offers to clear only then', async () => {
+    renderWithProviders(board());
+    expect(
+      screen.queryByRole('button', { name: 'Clear filters' }),
+    ).not.toBeInTheDocument();
+
+    await userEvent.click(screen.getByTestId('cycle-builder-date-filters'));
+    expect(
+      screen.getByTestId('cycle-builder-date-span-mode'),
+    ).toHaveTextContent('Starts');
+    await press('Sundays');
+
+    // The chosen weekday carries a tick as well as a tint.
+    expect(
+      screen.getByRole('button', { name: 'Sundays' }).querySelector('svg'),
+    ).not.toBeNull();
+    expect(screen.getByRole('button', { name: 'Clear filters' })).toBeVisible();
+  });
+
+  it('sizes the board columns so that a phone can show one whole day', () => {
+    renderWithProviders(board());
+    const grid = screen
+      .getByTestId('cycle-board-drag-surface')
+      .querySelector('.builder-board-grid');
+    expect(grid).not.toBeNull();
+    expect(grid?.parentElement).not.toHaveClass('min-w-[960px]');
+  });
+});

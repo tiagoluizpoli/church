@@ -1,9 +1,12 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
+import { ChevronDownIcon, ChevronUpIcon, FilterIcon } from 'lucide-react';
+import { useState } from 'react';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { RowActions } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
@@ -37,6 +40,7 @@ import {
   ListSchedulesPeriod,
   ListSchedulesStage,
 } from '@/infrastructure/api/churchAPI.schemas';
+import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
@@ -147,6 +151,13 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
   const ministryId = filters.ministryId ?? ANY;
   const stage = filters.attention ? ATTENTION : (filters.stage ?? ANY);
   const period = filters.period ?? 'current';
+  const [open, setOpen] = useState(false);
+  // What a phone folds and has changed from its default.
+  const activeCount = [
+    ministryId !== ANY,
+    stage !== ANY,
+    period !== 'current',
+  ].filter(Boolean).length;
   return (
     <form
       aria-label={m.schedules_filters_label()}
@@ -169,113 +180,137 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
           className="min-h-11 md:min-h-0"
         />
       </div>
-      {seesWholeChurch || ministries.length > 1 ? (
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 md:hidden"
+        aria-expanded={open}
+        aria-controls="schedules-more-filters"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <FilterIcon className="size-3.5" />
+        {m.my_schedule_filters_button()}
+        {activeCount > 0 ? (
+          <Badge variant="secondary">{activeCount}</Badge>
+        ) : null}
+        {open ? (
+          <ChevronUpIcon className="size-3.5" />
+        ) : (
+          <ChevronDownIcon className="size-3.5" />
+        )}
+      </Button>
+      <div
+        id="schedules-more-filters"
+        className={cn('flex-col gap-3 md:contents', open ? 'flex' : 'hidden')}
+      >
+        {seesWholeChurch || ministries.length > 1 ? (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="schedules-filter-ministry">
+              {m.schedules_filter()}
+            </Label>
+            <Select
+              value={ministryId}
+              onValueChange={(value) =>
+                onChange({
+                  ...filters,
+                  ministryId: !value || value === ANY ? undefined : value,
+                })
+              }
+            >
+              <SelectTrigger
+                id="schedules-filter-ministry"
+                className="min-h-11 w-full md:min-h-0 md:w-48"
+              >
+                <SelectValue>
+                  {ministries.find((ministry) => ministry.id === ministryId)
+                    ?.name ?? m.schedules_all_ministries()}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>
+                  {m.schedules_all_ministries()}
+                </SelectItem>
+                {ministries.map((ministry) => (
+                  <SelectItem key={ministry.id} value={ministry.id}>
+                    {ministry.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
         <div className="flex flex-col gap-1">
-          <Label htmlFor="schedules-filter-ministry">
-            {m.schedules_filter()}
+          <Label htmlFor="schedules-filter-status">
+            {m.schedules_filter_status()}
           </Label>
           <Select
-            value={ministryId}
+            value={stage}
             onValueChange={(value) =>
               onChange({
                 ...filters,
-                ministryId: !value || value === ANY ? undefined : value,
+                attention: value === ATTENTION || undefined,
+                stage:
+                  !value || value === ANY || value === ATTENTION
+                    ? undefined
+                    : (value as ListSchedulesStage),
               })
             }
           >
             <SelectTrigger
-              id="schedules-filter-ministry"
+              id="schedules-filter-status"
               className="min-h-11 w-full md:min-h-0 md:w-48"
             >
               <SelectValue>
-                {ministries.find((ministry) => ministry.id === ministryId)
-                  ?.name ?? m.schedules_all_ministries()}
+                {stage === ANY
+                  ? m.schedules_filter_any_status()
+                  : stage === ATTENTION
+                    ? m.schedules_filter_needs_attention()
+                    : stageName(stage)}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>
-                {m.schedules_all_ministries()}
+                {m.schedules_filter_any_status()}
               </SelectItem>
-              {ministries.map((ministry) => (
-                <SelectItem key={ministry.id} value={ministry.id}>
-                  {ministry.name}
+              <SelectItem value={ATTENTION}>
+                {m.schedules_filter_needs_attention()}
+              </SelectItem>
+              {Object.values(ListSchedulesStage).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {stageName(value)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-      ) : null}
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="schedules-filter-status">
-          {m.schedules_filter_status()}
-        </Label>
-        <Select
-          value={stage}
-          onValueChange={(value) =>
-            onChange({
-              ...filters,
-              attention: value === ATTENTION || undefined,
-              stage:
-                !value || value === ANY || value === ATTENTION
-                  ? undefined
-                  : (value as ListSchedulesStage),
-            })
-          }
-        >
-          <SelectTrigger
-            id="schedules-filter-status"
-            className="min-h-11 w-full md:min-h-0 md:w-48"
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="schedules-filter-period">
+            {m.schedules_filter_period()}
+          </Label>
+          <Select
+            value={period}
+            onValueChange={(value) =>
+              onChange({
+                ...filters,
+                period: (value as ListSchedulesPeriod | null) ?? undefined,
+              })
+            }
           >
-            <SelectValue>
-              {stage === ANY
-                ? m.schedules_filter_any_status()
-                : stage === ATTENTION
-                  ? m.schedules_filter_needs_attention()
-                  : stageName(stage)}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY}>
-              {m.schedules_filter_any_status()}
-            </SelectItem>
-            <SelectItem value={ATTENTION}>
-              {m.schedules_filter_needs_attention()}
-            </SelectItem>
-            {Object.values(ListSchedulesStage).map((value) => (
-              <SelectItem key={value} value={value}>
-                {stageName(value)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="schedules-filter-period">
-          {m.schedules_filter_period()}
-        </Label>
-        <Select
-          value={period}
-          onValueChange={(value) =>
-            onChange({
-              ...filters,
-              period: (value as ListSchedulesPeriod | null) ?? undefined,
-            })
-          }
-        >
-          <SelectTrigger
-            id="schedules-filter-period"
-            className="min-h-11 w-full md:min-h-0 md:w-40"
-          >
-            <SelectValue>{periodName(period)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {Object.values(ListSchedulesPeriod).map((value) => (
-              <SelectItem key={value} value={value}>
-                {periodName(value)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <SelectTrigger
+              id="schedules-filter-period"
+              className="min-h-11 w-full md:min-h-0 md:w-40"
+            >
+              <SelectValue>{periodName(period)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {Object.values(ListSchedulesPeriod).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {periodName(value)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
     </form>
   );

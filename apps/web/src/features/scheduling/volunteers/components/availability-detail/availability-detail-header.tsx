@@ -38,7 +38,7 @@ export function AvailabilityDetailHeader({
   const description = readOnly
     ? m.availability_detail_read_only()
     : allPublished
-      ? m.availability_detail_help_locked()
+      ? m.availability_detail_help_published()
       : !canEdit
         ? m.availability_detail_nothing_open()
         : [

@@ -11,7 +11,7 @@ interface Crumb {
 }
 
 /**
- * "Kids · Outubro 2026" on the ministry segment, cycle segment hidden.
+ * "Kids · Outubro 2026" on the cycle segment, the page itself; ministry hidden.
  * Observes the page's authorized read; never fetches just to name a crumb.
  */
 export function useMyMinistryScheduleBreadcrumb(): Crumb[] {
@@ -37,12 +37,13 @@ export function useMyMinistryScheduleBreadcrumb(): Crumb[] {
   }
   const schedule = query.isError ? undefined : query.data;
   return [
+    // The ministry segment alone matches the shift route (a 404), so it stays hidden.
+    { segment: ministryId, label: null },
     {
-      segment: ministryId,
+      segment: cycleId,
       label: schedule?.published
         ? `${schedule.ministryName} · ${schedule.cycleName}`
         : null,
     },
-    { segment: cycleId, label: null },
   ];
 }

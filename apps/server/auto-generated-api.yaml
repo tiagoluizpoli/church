@@ -43210,6 +43210,8 @@ paths:
                           type: number
                         unavailableShiftCount:
                           type: number
+                        openShiftCount:
+                          type: number
                       required:
                         - id
                         - cycleId
@@ -43220,6 +43222,7 @@ paths:
                         - answerBy
                         - totalShiftCount
                         - unavailableShiftCount
+                        - openShiftCount
                       additionalProperties: false
                   counts:
                     type: object

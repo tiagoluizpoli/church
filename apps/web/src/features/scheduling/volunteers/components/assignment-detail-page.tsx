@@ -43,7 +43,7 @@ import { RosterSeats } from './roster-seats';
 import { SwapRequestSheet } from './swap-request-sheet';
 import { SwapWithdrawButton } from './swap-withdraw-button';
 import { HeaderStatChip } from '@/components/header-stat-chip';
-import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent, CardHeader } from '@/components/ui/card';
 import { Pending } from '@/components/ui/pending';
@@ -56,6 +56,7 @@ import { useSchedulingLocked } from '@/features/scheduling/hooks/use-scheduling-
 import { arrivalLabel } from '@/features/scheduling/utils/arrival-label';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { FallbackPanel } from '@/shared/components/full-screen-fallback';
 import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
@@ -557,21 +558,21 @@ export function AssignmentDetailPage({
       return (
         <WorkspacePage>
           <MyScheduleBackLink />
-          <Alert role="status">
-            <AlertTitle>{m.assignment_stale_heading()}</AlertTitle>
-            <AlertDescription className="space-y-3">
-              <p>{m.assignment_stale()}</p>
-              <Link
-                to="/app/my-schedule"
-                className={buttonVariants({
-                  variant: 'outline',
-                  className: TOUCH_TO_DESKTOP,
-                })}
-              >
-                {m.assignment_stale_back()}
-              </Link>
-            </AlertDescription>
-          </Alert>
+          <FallbackPanel
+            role="status"
+            title={m.assignment_stale_heading()}
+            description={m.assignment_stale()}
+          >
+            <Link
+              to="/app/my-schedule"
+              className={buttonVariants({
+                variant: 'outline',
+                className: TOUCH_TO_DESKTOP,
+              })}
+            >
+              {m.assignment_stale_back()}
+            </Link>
+          </FallbackPanel>
         </WorkspacePage>
       );
     return (

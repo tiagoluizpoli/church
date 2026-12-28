@@ -1,4 +1,4 @@
-import { existsSync, mkdtempSync, rmSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'bun:test';
@@ -344,5 +344,49 @@ describe('formatStepTable', () => {
         '| test:e2e | skipped | - |',
       ].join('\n'),
     );
+  });
+});
+
+describe('a step that could not start', () => {
+  // Over Linux's 128 KiB limit for the one string `bun run` hands its shell.
+  const overLimit = ['x'.repeat(70_000), 'y'.repeat(70_000)];
+
+  it('is failed, although `bun run` exits 0', async () => {
+    writeFileSync(
+      markerPath('package.json'),
+      JSON.stringify({ scripts: { check: 'echo' } }),
+    );
+
+    const [result] = await runLanes({
+      cwd: scratchDir,
+      lanes: [
+        [
+          {
+            args: ['run', 'check', '--', ...overLimit],
+            command: 'bun',
+            label: 'lint',
+          },
+        ],
+      ],
+      output: captureOutput(),
+    });
+
+    expect(result?.status).toBe('failed');
+  });
+
+  it('is failed when turbo prefixes the line', async () => {
+    const [result] = await runLanes({
+      lanes: [
+        [
+          scriptStep({
+            code: `console.log('@church/web:lint: error: Failed to run script lint due to error:')`,
+            label: 'lint',
+          }),
+        ],
+      ],
+      output: captureOutput(),
+    });
+
+    expect(result?.status).toBe('failed');
   });
 });

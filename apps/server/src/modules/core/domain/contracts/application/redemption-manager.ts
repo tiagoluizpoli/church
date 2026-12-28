@@ -295,7 +295,7 @@ export interface RetryableChurchAcceptanceFailure {
 
 export interface TerminalChurchAcceptanceFailure {
   kind: 'terminal-failure';
-  reason: 'INVITATION_UNAVAILABLE' | 'IDENTITY_FAILED';
+  reason: 'IDENTITY_FAILED';
 }
 
 export type AcceptChurchInvitationOutcome =
@@ -304,6 +304,7 @@ export type AcceptChurchInvitationOutcome =
   | AlreadyAcceptedInvitationStatus
   | MaskedIdentityMismatchStatus
   | RetryableChurchAcceptanceFailure
+  | InvitationUnavailableFailure
   | TerminalChurchAcceptanceFailure;
 
 export interface DeclineInvitationInput {

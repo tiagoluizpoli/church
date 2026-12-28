@@ -8,6 +8,7 @@ import { HttpResponse, http } from 'msw';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  GetBilling200,
   GetBillingProfile200,
   GetChurchModules200,
   GetSetupProgress200,
@@ -128,7 +129,51 @@ const billFor = ({ changes }: PreviewNextBillBody): PreviewNextBill200 => {
 
 /** A Bill is overdue: no Module turns on until it is paid. */
 let turnOnBlocked: boolean;
+/** The Church's Bills, as Faturamento reads them. */
+let billing: GetBilling200;
 let standingReads: number;
+
+const NO_BILLS: GetBilling200 = {
+  currentBill: null,
+  billCounts: { open: 0, overdue: 0 },
+  paymentMethod: 'pix-or-boleto-monthly',
+  pixAutomatic: null,
+  alerts: [],
+  isBillingOff: false,
+  showsServiceInvoices: false,
+  courtesy: null,
+};
+/** December's Bill, in one standing, with the count that goes with it. */
+const billed = (
+  standing: NonNullable<GetBilling200['currentBill']>['standing'],
+  kind: 'full' | 'pro-rated' = 'full',
+): GetBilling200 => ({
+  ...NO_BILLS,
+  currentBill: {
+    id: 'b111ca00-0000-4000-8000-000000008012',
+    month: '2026-12-01',
+    issuedAt: '2026-12-01T03:00:00.000Z',
+    dueOn: '2026-12-10',
+    totalCentavos: 9900,
+    standing,
+    paidOn: standing === 'paid' ? '2026-12-08' : null,
+    forgivenReason: null,
+    canPay: standing === 'open',
+    serviceInvoice: null,
+    lines: [
+      {
+        ...JANUARY_LINE,
+        kind,
+        firstDay: '2026-12-01',
+        lastDay: '2026-12-31',
+      },
+    ],
+  },
+  billCounts: {
+    open: standing === 'open' || standing === 'no-payer' ? 1 : 0,
+    overdue: standing === 'overdue' ? 1 : 0,
+  },
+});
 
 const answer = (): GetChurchModules200 => ({
   ...range,
@@ -208,6 +253,7 @@ beforeEach(() => {
   cancels = 0;
   previews = [];
   turnOnBlocked = false;
+  billing = NO_BILLS;
   standingReads = 0;
   accessHasScheduling = undefined;
   mswServer.use(
@@ -256,6 +302,7 @@ beforeEach(() => {
       else stored.isOn = false;
       return HttpResponse.json(answer());
     }),
+    http.get(`${API}/billing`, () => HttpResponse.json(billing)),
     http.get(`${API}/billing/standing`, () => {
       standingReads += 1;
       return HttpResponse.json({
@@ -862,15 +909,95 @@ describe("the confirm window and the Module's Trial", () => {
   });
 
   it('off after its Trial: it keeps working to the end of the paid month', async () => {
+    caller = OWNER;
+    billing = billed('paid');
     stored = { ...stored, ...trialTo('2026-12-20') };
     open();
 
     const asked = await ask();
-    expect(asked).toHaveTextContent(
-      'Continua funcionando até 31/12 e desliga no fim do mês pago. Sem reembolso.',
+    await waitFor(() =>
+      expect(asked).toHaveTextContent(
+        'Continua funcionando até 31/12 e desliga no fim do mês pago. Sem reembolso.',
+      ),
     );
+    expect(asked).not.toHaveTextContent('Desligar não cancela');
     expect(asked).not.toHaveTextContent('Desliga agora');
     expect(asked).not.toHaveTextContent('teste');
+  });
+
+  it.each([
+    ['open, its clearing days included', billed('open')],
+    ['open with no payer', billed('no-payer')],
+  ])('off with a Bill %s: it is still owed, and no month is called paid (#2057)', async (_, bills) => {
+    caller = OWNER;
+    billing = bills;
+    stored = { ...stored, ...trialTo('2026-11-20') };
+    open();
+
+    const asked = await ask();
+    await waitFor(() =>
+      expect(asked).toHaveTextContent(
+        'Desligar não cancela a fatura em aberto: ela continua valendo.',
+      ),
+    );
+    expect(asked).toHaveTextContent(
+      'Continua funcionando até 31/12 e desliga no fim do mês.',
+    );
+    expect(asked).not.toHaveTextContent(/mês pago|reembolso|atrasada/);
+  });
+
+  it.each([
+    ['there is no Bill', NO_BILLS],
+    ['this month’s Bill had nothing to pay', billed('nothing-to-pay')],
+    ['the paid Bill covers only days before', billed('paid', 'pro-rated')],
+  ])('off while %s: no month is called paid, and nothing is owed (#2057)', async (_, bills) => {
+    caller = OWNER;
+    billing = bills;
+    stored = { ...stored, ...trialTo('2026-11-20') };
+    open();
+
+    const asked = await ask();
+    await waitFor(() =>
+      expect(button(TURN_OFF)).toHaveAttribute('aria-disabled', 'false'),
+    );
+    expect(asked).toHaveTextContent(
+      'Continua funcionando até 31/12 e desliga no fim do mês.',
+    );
+    expect(asked).not.toHaveTextContent(/mês pago|reembolso|não cancela/);
+  });
+
+  it('off after its Trial: an Admin without bills reads the same whatever the Bills are, and asks for none (#2057)', async () => {
+    let billingReads = 0;
+    mswServer.use(
+      http.get(`${API}/billing`, () => {
+        billingReads += 1;
+        return HttpResponse.json(billed('open'));
+      }),
+    );
+    stored = { ...stored, ...trialTo('2026-11-20') };
+    open();
+
+    const asked = await ask();
+    expect(asked).toHaveTextContent(
+      'Continua funcionando até 31/12 e desliga no fim do mês.',
+    );
+    expect(asked).not.toHaveTextContent(/mês pago|reembolso|não cancela/);
+    expect(billingReads).toBe(0);
+  });
+
+  it('confirms nothing while the Bills as they are now are unread (#2057)', async () => {
+    caller = OWNER;
+    mswServer.use(
+      http.get(`${API}/billing`, () =>
+        HttpResponse.json({ error: 'BOOM', message: 'x' }, { status: 422 }),
+      ),
+    );
+    stored = { ...stored, ...trialTo('2026-11-20') };
+    open();
+
+    const asked = await ask();
+    expect(await within(asked).findByRole('alert')).toBeVisible();
+    expect(button(TURN_OFF)).toHaveAttribute('aria-disabled', 'true');
   });
 
   it("off after its Trial late on a month's last day: that month, in the Church's day", async () => {
@@ -1795,6 +1922,58 @@ describe('while a Bill is overdue', () => {
     expect(await theSwitch()).toHaveAttribute('aria-readonly', 'true');
     expect(screen.queryByText(m.error_bill_overdue())).toBeNull();
     expect(screen.queryByText(m.error_module_turn_on_blocked())).toBeNull();
+  });
+
+  it.each([
+    ['one Bill', 1, 'Para ligar, pague a fatura atrasada.'],
+    ['two Bills', 2, 'Para ligar, pague as faturas atrasadas.'],
+  ])('the off row says what turning on needs, on the switch too: %s (#2057)', async (_, overdue, reason) => {
+    caller = OWNER;
+    billing = { ...NO_BILLS, billCounts: { open: 0, overdue } };
+    stored.dataRetention = {
+      periodMonths: 12,
+      deletionOn: '2027-12-28',
+      toldDeletionOn: null,
+      deletedOn: null,
+    };
+    open();
+
+    const toggle = await theSwitch();
+    await waitFor(() =>
+      expect(toggle).toHaveAccessibleDescription(
+        expect.stringContaining(reason),
+      ),
+    );
+    const row = screen.getByRole('listitem', { name: NAME });
+    expect(row).toHaveTextContent(
+      'Os dados ficam guardados e são apagados em 28/12/2027.',
+    );
+    expect(row).not.toHaveTextContent('Ao ligar antes desse dia');
+  });
+
+  it('the off row sends an Admin to the Owner, with no word about a Bill (#2057)', async () => {
+    open();
+
+    const toggle = await theSwitch();
+    expect(toggle).toHaveAccessibleDescription(
+      expect.stringContaining('Para ligar, fale com o Responsável.'),
+    );
+    expect(screen.getByRole('listitem', { name: NAME })).not.toHaveTextContent(
+      /fatura|pague|cobran/i,
+    );
+  });
+
+  it('a Module with no price gives that as the reason, not the Bill (#2057)', async () => {
+    caller = OWNER;
+    stored.listPriceReais = null;
+    open();
+
+    expect(await theSwitch()).toHaveAccessibleDescription(
+      expect.stringContaining('Este módulo ainda não tem preço.'),
+    );
+    expect(screen.getByRole('listitem', { name: NAME })).not.toHaveTextContent(
+      'Para ligar',
+    );
   });
 
   it('turning off says to who sees the bills that the debt stays, and calls no month paid', async () => {

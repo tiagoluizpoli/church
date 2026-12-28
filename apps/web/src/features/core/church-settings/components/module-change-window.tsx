@@ -46,6 +46,7 @@ function ChurchSide({
   openCycles,
   turnOnBlocked,
   seesBills,
+  bills,
 }: ChurchSideProps) {
   const texts = MODULE_TEXTS[module];
   if (!isOn) {
@@ -93,7 +94,18 @@ function ChurchSide({
       ) : null}
       {/* Whoever may see bills is told that turning off forgives none. */}
       {seesBills && turnOnBlocked ? (
-        <li>{m.church_modules_turn_off_still_owed()}</li>
+        <li>
+          {bills && bills.overdue > 1
+            ? m.church_modules_turn_off_still_owed_many()
+            : m.church_modules_turn_off_still_owed()}
+        </li>
+      ) : null}
+      {bills && bills.open > 0 ? (
+        <li>
+          {bills.open === 1
+            ? m.church_modules_turn_off_still_open()
+            : m.church_modules_turn_off_still_open_many()}
+        </li>
       ) : null}
     </ul>
   );
@@ -102,8 +114,8 @@ function ChurchSide({
 function PaymentSide({
   item,
   memberRange,
-  turnOnBlocked,
   seesBills,
+  bills,
   payment,
   billId,
 }: PaymentSideProps) {
@@ -115,7 +127,7 @@ function PaymentSide({
       item,
       timeZone: churchTimezone,
       proRatedCentavos: payment?.proRatedCentavos,
-      owes: turnOnBlocked,
+      isMonthPaid: bills?.isMonthPaid ?? false,
     });
   return (
     <div className="space-y-3">
@@ -162,6 +174,7 @@ export function ModuleChangeWindow({
   terms,
   turnOnBlocked,
   seesBills,
+  bills,
   payment,
   save,
   isAccepting,
@@ -193,6 +206,7 @@ export function ModuleChangeWindow({
           openCycles={openCycles}
           turnOnBlocked={turnOnBlocked}
           seesBills={seesBills}
+          bills={bills}
         />
       </section>
       <section aria-labelledby={`${id}-payment`} className="space-y-3">
@@ -202,8 +216,8 @@ export function ModuleChangeWindow({
         <PaymentSide
           item={item}
           memberRange={memberRange}
-          turnOnBlocked={turnOnBlocked}
           seesBills={seesBills}
+          bills={bills}
           payment={payment}
           billId={`${id}-bill`}
         />

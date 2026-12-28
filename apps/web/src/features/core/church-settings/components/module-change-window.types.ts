@@ -25,6 +25,15 @@ export interface ChangePayment {
   proRatedCentavos: number | undefined;
 }
 
+/** The Church's Bills as they are now. */
+export interface BillsNow {
+  /** Unpaid and not overdue, the days a payment takes to clear included. */
+  open: number;
+  overdue: number;
+  /** The asked Module's whole month is on a paid Bill. */
+  isMonthPaid: boolean;
+}
+
 export interface ModuleChangeWindowProps {
   asked: AskedChange;
   /** The Module as it is now, whatever was asked. */
@@ -34,6 +43,8 @@ export interface ModuleChangeWindowProps {
   terms: ChurchTerms;
   turnOnBlocked: boolean;
   seesBills: boolean;
+  /** Null for who may not see them, and while unread. */
+  bills: BillsNow | null;
   /** Null when no amount belongs to the change. */
   payment: ChangePayment | null;
   save: SaveState;
@@ -59,13 +70,13 @@ export interface CannotChangeInput
 
 export type ChurchSideProps = Pick<
   ModuleChangeWindowProps,
-  'item' | 'openCycles' | 'turnOnBlocked' | 'seesBills'
+  'item' | 'openCycles' | 'turnOnBlocked' | 'seesBills' | 'bills'
 >;
 
 export interface PaymentSideProps
   extends Pick<
     ModuleChangeWindowProps,
-    'item' | 'memberRange' | 'turnOnBlocked' | 'seesBills' | 'payment'
+    'item' | 'memberRange' | 'seesBills' | 'bills' | 'payment'
   > {
   /** Names Billing's part, which says why Confirm waits. */
   billId: string;

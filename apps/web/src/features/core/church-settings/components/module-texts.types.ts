@@ -10,6 +10,7 @@ export interface RetentionDayInput {
 export interface RetentionTexts {
   turnOffRetention: (input: RetentionPeriodInput) => string;
   offKept: (input: RetentionDayInput) => string;
+  offKeptRefused: (input: RetentionDayInput) => string;
   offTold: (input: RetentionDayInput) => string;
   offToldRefused: (input: RetentionDayInput) => string;
   offDeleted: (input: RetentionDayInput) => string;

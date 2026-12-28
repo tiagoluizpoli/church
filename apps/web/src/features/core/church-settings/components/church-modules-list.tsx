@@ -14,6 +14,7 @@ export function ModulesList({
   terms,
   turnOnBlocked,
   seesBills,
+  bills,
   asked,
   onAsked,
   payment,
@@ -55,6 +56,8 @@ export function ModulesList({
             key={item.module}
             item={item}
             turnOnBlocked={turnOnBlocked}
+            seesBills={seesBills}
+            overdueBills={bills?.overdue}
             setupProgress={setupProgress}
             onFlip={() => {
               save.reset();
@@ -77,6 +80,7 @@ export function ModulesList({
           terms={terms}
           turnOnBlocked={turnOnBlocked}
           seesBills={seesBills}
+          bills={bills}
           payment={payment}
           save={save}
           isAccepting={isAccepting}

@@ -221,7 +221,9 @@ describe('TemplateManagerCard table view (US1)', () => {
     await user.click(await screen.findByRole('menuitem', { name: 'Excluir' }));
 
     expect(
-      await screen.findByRole('alertdialog', { name: 'Excluir este modelo?' }),
+      await screen.findByRole('alertdialog', {
+        name: 'Excluir o modelo “Sunday Service”?',
+      }),
     ).toBeInTheDocument();
     expect(deleteEventTemplate).not.toHaveBeenCalled();
   });

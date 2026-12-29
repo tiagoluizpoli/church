@@ -45,6 +45,7 @@ function renderDialog(queryClient?: QueryClient, publicBlockCount = 0) {
   renderWithProviders(
     <TemplateDeleteDialog
       templateId="template-1"
+      templateName="Culto de Domingo"
       publicBlockCount={publicBlockCount}
       onClose={onClose}
       onDeleted={onDeleted}
@@ -64,6 +65,16 @@ beforeEach(() => {
 });
 
 describe('TemplateDeleteDialog', () => {
+  it('names the template in the question', () => {
+    renderDialog();
+
+    expect(
+      screen.getByRole('alertdialog', {
+        name: 'Excluir o modelo “Culto de Domingo”?',
+      }),
+    ).toBeInTheDocument();
+  });
+
   it.each([
     [0, null],
     [1, '1 item público será removido da Programação.'],

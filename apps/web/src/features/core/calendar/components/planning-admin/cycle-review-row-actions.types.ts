@@ -3,7 +3,7 @@ import type { CycleCalendarTableRow } from './planning-admin.types';
 export interface EventRowActionsProps {
   cycleId: string;
   row: CycleCalendarTableRow;
-  isReadOnly: boolean;
+  canView: boolean;
   canPreviewMove: boolean;
   canEdit: boolean;
   canCancel: boolean;

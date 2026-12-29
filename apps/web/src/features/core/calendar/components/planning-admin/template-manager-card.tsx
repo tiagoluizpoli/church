@@ -203,6 +203,7 @@ export function TemplateManagerCard() {
         {deleteTarget ? (
           <TemplateDeleteDialog
             templateId={deleteTarget.id}
+            templateName={deleteTarget.name}
             publicBlockCount={deleteTarget.publicBlockCount}
             onClose={() => setDeleteTargetId(null)}
             onDeleted={() => setDeleteTargetId(null)}

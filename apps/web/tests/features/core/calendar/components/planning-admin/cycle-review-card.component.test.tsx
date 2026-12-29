@@ -87,12 +87,12 @@ async function selectTheOnlyCycle() {
   return user;
 }
 
-/** `dd/MM/yyyy HH:mm – HH:mm`, or `dd/MM/yyyy HH:mm – dd/MM/yyyy HH:mm` when
- * the time block's range crosses a church-local day boundary. */
+/** `dom., 02/08 · 09:00 – 11:00`, a second day after the dash when the range
+ * crosses one; a time block on its Event's day is its hours alone. */
 function isTimeRangeText(content: string): boolean {
-  return /^\d{2}\/\d{2}\/\d{4} \d{2}:\d{2}\s?[–-]\s?(\d{2}\/\d{2}\/\d{4}\s)?\d{2}:\d{2}$/.test(
-    content,
-  );
+  const day = '[a-záçã]{3}\\.?, \\d{2}/\\d{2} · ';
+  const time = '\\d{2}:\\d{2}';
+  return new RegExp(`^(${day})?${time} – (${day})?${time}$`, 'i').test(content);
 }
 
 interface TwoEventCycleResponseInput {
@@ -788,6 +788,67 @@ describe('CycleReviewCard desktop bulk expand/collapse (US5)', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('keeps the two buttons on the title row', async () => {
+    listCycles.mockResolvedValue({
+      cycles: [
+        {
+          id: 'cycle-1',
+          name: 'August 2026',
+          startDate: '2026-08-01',
+          endDate: '2026-08-31',
+          state: 'open',
+        },
+      ],
+    });
+    getCycle.mockResolvedValue(twoEventCycleResponse({ state: 'open' }));
+
+    render();
+    await selectTheOnlyCycle();
+
+    const titleRow = await screen.findByTestId('cycle-review-title-row');
+    expect(titleRow).toHaveTextContent(m.cycle_review_title());
+    for (const name of [
+      m.cycle_review_expand_all(),
+      m.cycle_review_collapse_all(),
+    ])
+      expect(within(titleRow).getByRole('button', { name })).toBeVisible();
+  });
+
+  it.each([
+    ['open', 'scheduled', true],
+    ['open', 'cancelled', false],
+    ['past', 'scheduled', false],
+  ])('in a %s Cycle offers the eye on a %s Event: %s', async (state, status, offered) => {
+    listCycles.mockResolvedValue({
+      cycles: [
+        {
+          id: 'cycle-1',
+          name: 'August 2026',
+          startDate: '2026-08-01',
+          endDate: '2026-08-31',
+          state,
+        },
+      ],
+    });
+    const response = twoEventCycleResponse({ state: state as 'open' });
+    for (const { event } of response.events) event.status = status;
+    getCycle.mockResolvedValue(response);
+
+    render({ isReadOnly: true });
+    await selectTheOnlyCycle();
+    const table = await screen.findByRole('grid', {
+      name: m.cycle_review_title(),
+    });
+
+    expect(
+      within(table).queryAllByRole('link', { name: /^Ver / }),
+    ).toHaveLength(offered ? 2 : 0);
+    const list = screen.getByTestId('planning-events-list');
+    expect(within(list).queryAllByRole('link', { name: /^Ver / })).toHaveLength(
+      offered ? 2 : 0,
+    );
+  });
+
   it('does not leak expanded time block rows into the mobile card list', async () => {
     listCycles.mockResolvedValue({
       cycles: [
@@ -975,7 +1036,7 @@ describe('CycleReviewCard weekly review', () => {
       ),
     ).toBeInTheDocument();
     expect(
-      within(table).getByText('16/10/2026 19:00 – 19/10/2026 11:00'),
+      within(table).getByText('sex., 16/10 · 19:00 – seg., 19/10 · 11:00'),
     ).toBeInTheDocument();
   });
 });

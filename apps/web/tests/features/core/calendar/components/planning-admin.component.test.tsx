@@ -543,6 +543,39 @@ describe('CyclesActions (US4)', () => {
     );
   });
 
+  it('leaves the header of an Event page to the page itself', async () => {
+    listCycles.mockResolvedValue({ cycles: [] });
+    getCycle.mockResolvedValue({
+      cycle: {
+        id: 'cycle-1',
+        name: 'August 2026',
+        startDate: '2026-08-01',
+        endDate: '2026-08-31',
+        state: 'open',
+      },
+      events: [
+        {
+          event: {
+            id: 'event-1',
+            title: 'Retreat',
+            status: 'scheduled',
+            start: '2026-08-02T09:00:00Z',
+            end: '2026-08-02T11:00:00Z',
+          },
+          eventTimeBlocks: [],
+        },
+      ],
+      counts: { eventCount: 1, eventTimeBlockCount: 0 },
+    });
+
+    renderCycles('/app/cycles/cycle-1/events/event-1');
+
+    await screen.findByTestId('event-details-form');
+    expect(
+      screen.getAllByRole('heading', { level: 1 }).map((h) => h.textContent),
+    ).toEqual(['Retreat']);
+  });
+
   it('does not render a "Manual exceptions" panel in the review body', async () => {
     listCycles.mockResolvedValue({
       cycles: [

@@ -166,3 +166,18 @@ export interface CanCancelEventInput {
   eventStatus: string;
   start: string;
 }
+
+export interface ReviewWindowInput {
+  start: string;
+  end: string;
+  /** Given for a Time block: its Event's start. */
+  eventStart?: string;
+  /** The Cycle's first day; its year goes unsaid. */
+  cycleStart: string;
+  timeZone: string;
+}
+
+export interface CanOpenEventInput {
+  cycleState: string;
+  eventStatus: string;
+}

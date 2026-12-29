@@ -29,6 +29,7 @@ import {
   canCancelEvent,
   canCancelEventBlocks,
   canEditEvent,
+  canOpenEvent,
   groupRowsByWeek,
   isNotFoundError,
   toCycleCalendarTableRow,
@@ -225,32 +226,23 @@ export function CycleReviewCard({
           </Pending>
         ) : (
           <div className="space-y-3">
-            {isReadOnly ? (
-              <div className="font-medium text-sm">
-                {m.cycle_review_title()}
-              </div>
-            ) : (
-              <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <div className="font-medium text-sm">
-                    {m.cycle_review_title()}
-                  </div>
+            <div
+              className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"
+              data-testid="cycle-review-title-row"
+            >
+              <div>
+                <div className="font-medium text-sm">
+                  {m.cycle_review_title()}
+                </div>
+                {isReadOnly ? null : (
                   <div className="text-muted-foreground text-xs">
                     {m.cycle_review_open_hint()}
                   </div>
-                </div>
-                <CycleOpenAction
-                  cycleId={reviewedCycle.id}
-                  cycleName={reviewedCycle.name}
-                  eventCount={plannedCounts?.eventCount ?? 0}
-                />
+                )}
               </div>
-            )}
-
-            {cycleEvents.length > 0 ? (
-              <>
-                <div className="hidden md:block">
-                  <div className="mb-2 flex justify-end gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {cycleEvents.length > 0 ? (
+                  <div className="hidden gap-2 md:flex">
                     <Button type="button" variant="outline" onClick={expandAll}>
                       {m.cycle_review_expand_all()}
                     </Button>
@@ -262,139 +254,154 @@ export function CycleReviewCard({
                       {m.cycle_review_collapse_all()}
                     </Button>
                   </div>
-                </div>
+                ) : null}
+                {isReadOnly ? null : (
+                  <CycleOpenAction
+                    cycleId={reviewedCycle.id}
+                    cycleName={reviewedCycle.name}
+                    eventCount={plannedCounts?.eventCount ?? 0}
+                  />
+                )}
+              </div>
+            </div>
 
-                <DataTable<CalendarVisibleRow>
-                  aria-label={m.cycle_review_title()}
-                  columns={calendarTableColumns({ compact })}
-                  items={visibleCalendarRows}
-                  dependencies={[compact]}
-                  mobileItems={visibleCalendarRows.filter(
-                    (row) => row.kind !== 'event-time-block',
-                  )}
-                  mobileListTestId="planning-events-list"
-                  rowTestId={({ item }) =>
-                    item.kind === 'parent' && item.row.eventId === revealEventId
-                      ? 'revealed-event-row'
-                      : undefined
-                  }
-                  rowId={({ item }) => visibleRowId({ visibleRow: item })}
-                  rowKey={({ item }) =>
-                    calendarRowKey({
-                      visibleRow: item,
-                      isExpanded: calendarRowsState.expandedEventIds.has(
-                        calendarRowEventId({ visibleRow: item }),
+            {cycleEvents.length > 0 ? (
+              <DataTable<CalendarVisibleRow>
+                aria-label={m.cycle_review_title()}
+                columns={calendarTableColumns({ compact })}
+                items={visibleCalendarRows}
+                dependencies={[compact]}
+                mobileItems={visibleCalendarRows.filter(
+                  (row) => row.kind !== 'event-time-block',
+                )}
+                mobileListTestId="planning-events-list"
+                rowTestId={({ item }) =>
+                  item.kind === 'parent' && item.row.eventId === revealEventId
+                    ? 'revealed-event-row'
+                    : undefined
+                }
+                rowId={({ item }) => visibleRowId({ visibleRow: item })}
+                rowKey={({ item }) =>
+                  calendarRowKey({
+                    visibleRow: item,
+                    isExpanded: calendarRowsState.expandedEventIds.has(
+                      calendarRowEventId({ visibleRow: item }),
+                    ),
+                    isConfirmingDeleteEventTimeBlock:
+                      item.kind === 'event-time-block' &&
+                      isConfirmingDeleteEventTimeBlock({
+                        dialogState,
+                        eventTimeBlockId: item.eventTimeBlockId,
+                      }),
+                    deleteEventTimeBlockPending,
+                  })
+                }
+                renderCell={({ item, column }) => {
+                  const permissions = cancelPermissions({
+                    cycleState: reviewedCycle.state,
+                    item,
+                  });
+                  return renderCalendarCell({
+                    item,
+                    column,
+                    cycleId: reviewedCycle.id,
+                    isExpanded: calendarRowsState.expandedEventIds.has(
+                      calendarRowEventId({ visibleRow: item }),
+                    ),
+                    isReadOnly,
+                    canView:
+                      item.kind === 'parent' &&
+                      canOpenEvent({
+                        cycleState: reviewedCycle.state,
+                        eventStatus: item.row.status,
+                      }),
+                    cycleStart: reviewedCycle.startDate,
+                    // A single active block moves too, as on a phone.
+                    canPreviewMove:
+                      item.kind === 'parent'
+                        ? canPreviewEventMove({
+                            cycleState: reviewedCycle.state,
+                            eventStatus: item.row.status,
+                          })
+                        : item.kind === 'event-time-block' &&
+                          item.status === 'active' &&
+                          canPreviewEventMove({
+                            cycleState: reviewedCycle.state,
+                            eventStatus: item.parentStatus,
+                          }),
+                    canEdit:
+                      item.kind === 'parent' &&
+                      canEditEvent({
+                        cycleState: reviewedCycle.state,
+                        eventStatus: item.row.status,
+                        end: item.row.end,
+                      }),
+                    ...permissions,
+                    isConfirmingDeleteEventTimeBlock:
+                      item.kind === 'event-time-block' &&
+                      isConfirmingDeleteEventTimeBlock({
+                        dialogState,
+                        eventTimeBlockId: item.eventTimeBlockId,
+                      }),
+                    deleteEventTimeBlockPending,
+                    timeZone: churchTimezone,
+                    compact,
+                    onToggleExpand: toggleEventExpanded,
+                    onDeleteEventTimeBlockOpenChange: ({
+                      eventTimeBlockId,
+                      open,
+                    }) =>
+                      dispatchDialog(
+                        open
+                          ? {
+                              type: 'confirm-delete-event-time-block',
+                              eventTimeBlockId,
+                            }
+                          : { type: 'close' },
                       ),
-                      isConfirmingDeleteEventTimeBlock:
-                        item.kind === 'event-time-block' &&
-                        isConfirmingDeleteEventTimeBlock({
-                          dialogState,
-                          eventTimeBlockId: item.eventTimeBlockId,
-                        }),
-                      deleteEventTimeBlockPending,
-                    })
-                  }
-                  renderCell={({ item, column }) => {
-                    const permissions = cancelPermissions({
-                      cycleState: reviewedCycle.state,
-                      item,
-                    });
-                    return renderCalendarCell({
-                      item,
-                      column,
-                      cycleId: reviewedCycle.id,
-                      isExpanded: calendarRowsState.expandedEventIds.has(
-                        calendarRowEventId({ visibleRow: item }),
-                      ),
-                      isReadOnly,
-                      // A single active block moves too, as on a phone.
-                      canPreviewMove:
-                        item.kind === 'parent'
-                          ? canPreviewEventMove({
-                              cycleState: reviewedCycle.state,
-                              eventStatus: item.row.status,
-                            })
-                          : item.kind === 'event-time-block' &&
-                            item.status === 'active' &&
-                            canPreviewEventMove({
-                              cycleState: reviewedCycle.state,
-                              eventStatus: item.parentStatus,
-                            }),
-                      canEdit:
-                        item.kind === 'parent' &&
-                        canEditEvent({
-                          cycleState: reviewedCycle.state,
-                          eventStatus: item.row.status,
-                          end: item.row.end,
-                        }),
-                      ...permissions,
-                      isConfirmingDeleteEventTimeBlock:
-                        item.kind === 'event-time-block' &&
-                        isConfirmingDeleteEventTimeBlock({
-                          dialogState,
-                          eventTimeBlockId: item.eventTimeBlockId,
-                        }),
-                      deleteEventTimeBlockPending,
-                      timeZone: churchTimezone,
-                      compact,
-                      onToggleExpand: toggleEventExpanded,
-                      onDeleteEventTimeBlockOpenChange: ({
-                        eventTimeBlockId,
-                        open,
-                      }) =>
-                        dispatchDialog(
-                          open
-                            ? {
-                                type: 'confirm-delete-event-time-block',
-                                eventTimeBlockId,
-                              }
-                            : { type: 'close' },
-                        ),
-                      onDeleteEventTimeBlockConfirm: ({
+                    onDeleteEventTimeBlockConfirm: ({
+                      eventId,
+                      eventTimeBlockId,
+                    }) =>
+                      handleDeleteEventTimeBlock({
                         eventId,
                         eventTimeBlockId,
-                      }) =>
-                        handleDeleteEventTimeBlock({
-                          eventId,
-                          eventTimeBlockId,
-                        }),
-                    });
-                  }}
-                  renderMobileCard={({ item }) => {
-                    const permissions = cancelPermissions({
-                      cycleState: reviewedCycle.state,
-                      item,
-                    });
-                    return item.kind === 'week' ? (
-                      <h3 className="font-semibold text-sm">
-                        {weekLabel(item)}
-                      </h3>
-                    ) : item.kind === 'parent' ? (
-                      <PlanningEventCard
-                        row={item.row}
-                        cycleId={reviewedCycle.id}
-                        isReadOnly={isReadOnly}
-                        canPreviewMove={canPreviewEventMove({
-                          cycleState: reviewedCycle.state,
-                          eventStatus: item.row.status,
-                        })}
-                        canEdit={canEditEvent({
-                          cycleState: reviewedCycle.state,
-                          eventStatus: item.row.status,
-                          end: item.row.end,
-                        })}
-                        {...permissions}
-                        deleteEventTimeBlockPending={
-                          deleteEventTimeBlockPending
-                        }
-                        onDeleteEventTimeBlockConfirm={
-                          handleDeleteEventTimeBlock
-                        }
-                      />
-                    ) : null;
-                  }}
-                />
-              </>
+                      }),
+                  });
+                }}
+                renderMobileCard={({ item }) => {
+                  const permissions = cancelPermissions({
+                    cycleState: reviewedCycle.state,
+                    item,
+                  });
+                  return item.kind === 'week' ? (
+                    <h3 className="font-semibold text-sm">{weekLabel(item)}</h3>
+                  ) : item.kind === 'parent' ? (
+                    <PlanningEventCard
+                      row={item.row}
+                      cycleId={reviewedCycle.id}
+                      isReadOnly={isReadOnly}
+                      canView={canOpenEvent({
+                        cycleState: reviewedCycle.state,
+                        eventStatus: item.row.status,
+                      })}
+                      cycleStart={reviewedCycle.startDate}
+                      canPreviewMove={canPreviewEventMove({
+                        cycleState: reviewedCycle.state,
+                        eventStatus: item.row.status,
+                      })}
+                      canEdit={canEditEvent({
+                        cycleState: reviewedCycle.state,
+                        eventStatus: item.row.status,
+                        end: item.row.end,
+                      })}
+                      {...permissions}
+                      deleteEventTimeBlockPending={deleteEventTimeBlockPending}
+                      onDeleteEventTimeBlockConfirm={handleDeleteEventTimeBlock}
+                    />
+                  ) : null;
+                }}
+              />
             ) : (
               <p
                 className="text-muted-foreground text-sm"

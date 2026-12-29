@@ -208,6 +208,7 @@ export function EventEditorForm({
         <Input
           id="event-location"
           value={form.location}
+          placeholder={m.event_editor_location_placeholder()}
           onChange={(event) =>
             onEventChange({ field: 'location', value: event.target.value })
           }

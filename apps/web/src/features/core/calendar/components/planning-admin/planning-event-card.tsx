@@ -6,6 +6,7 @@ import {
   canCancelEventTimeBlock,
   eventStatusBadgeVariant,
   eventStatusLabel,
+  formatReviewWindow,
   timeBlockCountLabel,
 } from './planning-admin.utils';
 import type {
@@ -16,7 +17,6 @@ import { CancelledBadge } from '@/components/cancelled-badge';
 import { Badge } from '@/components/ui/badge';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-import { formatInstantRangeOf } from '@/shared/utils/church-time';
 
 export type { PlanningEventCardProps } from './planning-event-card.types';
 
@@ -24,6 +24,8 @@ export function PlanningEventCard({
   row,
   cycleId,
   isReadOnly,
+  canView,
+  cycleStart,
   canPreviewMove = false,
   canEdit = false,
   canCancel = false,
@@ -86,9 +88,10 @@ export function PlanningEventCard({
             </div>
           ) : null}
           <div className="text-muted-foreground text-xs">
-            {formatInstantRangeOf({
+            {formatReviewWindow({
               start: row.start,
               end: row.end,
+              cycleStart,
               timeZone: churchTimezone,
             })}
           </div>
@@ -107,7 +110,7 @@ export function PlanningEventCard({
           <EventRowActions
             cycleId={cycleId}
             row={row}
-            isReadOnly={isReadOnly}
+            canView={canView}
             canPreviewMove={canPreviewMove}
             canEdit={canEdit}
             canCancel={canCancel}
@@ -132,9 +135,11 @@ export function PlanningEventCard({
                 >
                   <span>{eventTimeBlock.label}</span> ·{' '}
                   <span>
-                    {formatInstantRangeOf({
+                    {formatReviewWindow({
                       start: eventTimeBlock.startTime,
                       end: eventTimeBlock.endTime,
+                      eventStart: row.start,
+                      cycleStart,
                       timeZone: churchTimezone,
                     })}
                   </span>

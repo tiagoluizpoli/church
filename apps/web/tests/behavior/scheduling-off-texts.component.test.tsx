@@ -4,14 +4,11 @@ import { screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactElement, ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { EventDetailsForm } from '@/features/core/calendar/components/planning-admin/event-details-form';
+import { EventEditPage } from '@/features/core/calendar/components/planning-admin/event-edit-page';
 import { InviteDialog } from '@/features/core/invitations/components/invite-dialog';
 import { ChangeMinistryAccessDialog } from '@/features/core/people/components/change-ministry-access-dialog';
 import { GiveRoleDialog } from '@/features/core/people/components/give-role-dialog';
-import type {
-  GetCycle200EventsItem,
-  GetPerson200,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { GetPerson200 } from '@/infrastructure/api/churchAPI.schemas';
 import { AccessReadsProvider } from '@/shared/components/access-reads';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
 import { DEFAULT_CHURCH_ID } from '@/tests/setup/active-church';
@@ -24,6 +21,22 @@ const church = vi.hoisted(() => ({ schedulingOff: false, isResolving: false }));
 
 vi.mock('@/utils/api-instances', () => ({
   adminApi: {
+    // An Open Cycle's scheduled Event: its details page.
+    getCycle: async () => ({
+      cycle: { id: 'c-1', state: 'open' },
+      events: [
+        {
+          event: {
+            id: 'e-1',
+            title: 'Culto',
+            status: 'scheduled',
+            start: '2026-10-18T12:00:00.000Z',
+            end: '2026-10-18T15:00:00.000Z',
+          },
+          eventTimeBlocks: [],
+        },
+      ],
+    }),
     listMinistries: async () => ({ ministries: [] }),
     listMinistryRoles: async () => ({ roles: [] }),
   },
@@ -60,17 +73,6 @@ const card = (ministryAccessLevel: 'leader' | 'volunteer') => ({
   canEndMembership: true,
   canDropLeadership: false,
 });
-
-const graph = {
-  event: {
-    id: 'e-1',
-    title: 'Culto',
-    location: null,
-    start: '2026-10-18T12:00:00.000Z',
-    end: '2026-10-18T15:00:00.000Z',
-  },
-  eventTimeBlocks: [],
-} as unknown as GetCycle200EventsItem;
 
 const churchAccess = {
   accessLevel: 'member',
@@ -115,7 +117,7 @@ interface TextCase {
 const CASES: TextCase[] = [
   {
     place: "editing an Event's title or place",
-    ui: <EventDetailsForm cycleId="c-1" graph={graph} />,
+    ui: <EventEditPage cycleId="c-1" eventId="e-1" />,
     on: {
       pt: 'Corrija o título ou o local. Horários, turnos e escalas permanecem como estão e ninguém é notificado.',
       en: 'Correct the title or location. Time blocks, shifts and assignments stay as they are, and nobody is notified.',

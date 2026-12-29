@@ -1,5 +1,11 @@
 import { m } from '@church/i18n/messages';
-import { compareInstants, now, parseInstant, today } from '@lunalabs/time';
+import {
+  addMilliseconds,
+  compareInstants,
+  now,
+  parseInstant,
+  today,
+} from '@lunalabs/time';
 import { Link } from '@tanstack/react-router';
 import { TriangleAlert } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
@@ -67,13 +73,19 @@ export function ModuleCell({
   const { churchTimezone } = useTimezone();
   const appliesNotBefore =
     turningOff && parseInstant({ value: turningOff.appliesNotBefore });
-  // The day it turns off, while it waits for the month's end; past it only a
-  // running block holds it.
-  const turnsOffOn =
+  // Its last day on, while it waits for the month's end; past it only a running
+  // block holds it.
+  const lastDayOn =
     appliesNotBefore &&
     compareInstants({ left: appliesNotBefore, right: now() }) > 0
       ? dayAndMonth(
-          today({ instant: appliesNotBefore, timeZone: churchTimezone }),
+          today({
+            instant: addMilliseconds({
+              instant: appliesNotBefore,
+              milliseconds: -1,
+            }),
+            timeZone: churchTimezone,
+          }),
         )
       : null;
   const payment = paymentNow({
@@ -81,8 +93,10 @@ export function ModuleCell({
     cannotTurnOn,
     stops: !turningOff
       ? null
-      : turnsOffOn
-        ? m.church_modules_pay_stops_on({ date: turnsOffOn })
+      : lastDayOn
+        ? (isLocked
+            ? m.church_modules_pay_stops_after
+            : m.church_modules_pay_works_until)({ date: lastDayOn })
         : m.church_modules_pay_stops_after_event(),
     timeZone: churchTimezone,
   });
@@ -98,7 +112,7 @@ export function ModuleCell({
   const isHeldByBill =
     isAsked &&
     (item.locked || item.lockWaiting) &&
-    turnsOffOn === null &&
+    lastDayOn === null &&
     turningOff.appliesNotBefore !== turningOff.requestedAt;
   // Why no button cancels it; the debt is named only to who may see bills.
   const notCancellable = isHeldByBill
@@ -279,7 +293,7 @@ export function ModuleCell({
         item={item}
         memberRange={memberRange}
         payment={payment}
-        turnsOffOn={turnsOffOn}
+        lastDayOn={lastDayOn}
         cannotTurnOn={cannotTurnOn}
         seesBills={seesBills}
       />

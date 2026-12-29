@@ -20,7 +20,7 @@ export function ModuleDetailsWindow({
   item,
   memberRange,
   payment,
-  turnsOffOn,
+  lastDayOn,
   cannotTurnOn,
   seesBills,
 }: ModuleDetailsWindowProps) {
@@ -61,10 +61,10 @@ export function ModuleDetailsWindow({
         </div>
         {turningOff ? (
           <p>
-            {turnsOffOn
+            {lastDayOn
               ? (locked
                   ? m.church_modules_month_end_waiting_locked
-                  : m.church_modules_month_end_waiting)({ date: turnsOffOn })
+                  : m.church_modules_month_end_waiting)({ date: lastDayOn })
               : (turningOff.kind === 'automatic'
                   ? texts.automaticWaiting
                   : texts.waiting)({
@@ -75,7 +75,7 @@ export function ModuleDetailsWindow({
                 })}
           </p>
         ) : null}
-        {isOn && locked && !turnsOffOn ? (
+        {isOn && locked && !lastDayOn ? (
           <p>
             {seesBills
               ? m.church_modules_locked_note_bills()

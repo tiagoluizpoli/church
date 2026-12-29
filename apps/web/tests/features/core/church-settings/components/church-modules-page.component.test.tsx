@@ -337,12 +337,12 @@ describe('what is paid today', () => {
     [
       'turning off',
       { turningOff: TURNING_OFF },
-      /Desligando.*R\$\s99\/mês, desliga em 01\/01\s?Cancelar desligamento$/,
+      /Desligando.*R\$\s99\/mês, funciona até 31\/12\s?Cancelar desligamento$/,
     ],
     [
       'turning off, under an open Courtesy',
       { turningOff: TURNING_OFF, free: { lastDay: null } },
-      /Desligando.*Sem custo durante a cortesia, desliga em 01\/01\s?Cancelar desligamento$/,
+      /Desligando.*Sem custo durante a cortesia, funciona até 31\/12\s?Cancelar desligamento$/,
     ],
     ['locked', { locked: true }, /Só leitura.*R\$\s99\/mês$/],
     [

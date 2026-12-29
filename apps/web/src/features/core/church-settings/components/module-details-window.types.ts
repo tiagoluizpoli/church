@@ -7,7 +7,7 @@ export interface ModuleDetailsWindowProps
   onClose: () => void;
   /** As the cell shows it; null with no price in effect. */
   payment: PaymentNow | null;
-  /** The day a turn-off that waits applies; null when only an Event holds it. */
-  turnsOffOn: string | null;
+  /** The last day before a turn-off that waits applies; null when only an Event holds it. */
+  lastDayOn: string | null;
   cannotTurnOn: boolean;
 }

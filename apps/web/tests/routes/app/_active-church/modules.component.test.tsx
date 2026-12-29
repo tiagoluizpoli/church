@@ -1118,9 +1118,9 @@ describe("the confirm window and the Module's Trial", () => {
 
     expect(
       await screen.findByRole('listitem', { name: NAME }),
-    ).toHaveTextContent('desliga em 01/01');
+    ).toHaveTextContent('desliga depois de 31/12');
     expect(await openDetails()).toHaveTextContent(
-      'Desliga em 01/01. Até lá, continua só para leitura.',
+      'Continua só para leitura até 31/12 e depois desliga.',
     );
   });
 
@@ -1737,7 +1737,7 @@ describe('a turn-off that waits', () => {
     expect(saved).toHaveLength(1);
   });
 
-  it("waiting for the month's end: says the day it turns off, and Cancelar cancels it", async () => {
+  it("waiting for the month's end: says its last day, as the window did, and Cancelar cancels it", async () => {
     setTestClock({
       instant: parseInstant({ value: '2026-12-22T02:30:00.000Z' }),
     });
@@ -1752,10 +1752,10 @@ describe('a turn-off that waits', () => {
 
     const row = await screen.findByRole('listitem', { name: NAME });
     expect(await within(row).findByText('Desligando')).toBeVisible();
-    expect(row).toHaveTextContent('desliga em 01/01');
+    expect(row).toHaveTextContent('funciona até 31/12');
     const details = await openDetails();
     expect(details).toHaveTextContent(
-      'Desliga em 01/01. Até lá, continua funcionando.',
+      'Continua funcionando até 31/12 e depois desliga.',
     );
     expect(details).not.toHaveTextContent('Há um evento acontecendo agora');
     await userEvent.keyboard('{Escape}');
@@ -1788,7 +1788,7 @@ describe('a turn-off that waits', () => {
     expect(details).toHaveTextContent(
       'o mais tardar em 02/01/2027 00:00, no horário da igreja',
     );
-    expect(details).not.toHaveTextContent('Desliga em');
+    expect(details).not.toHaveTextContent('depois desliga');
   });
 
   it.each([

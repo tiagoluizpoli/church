@@ -423,7 +423,7 @@ describe('Delete a Draft Event', () => {
 
     await user.click(
       within(dialog).getByRole('button', {
-        name: m.event_editor_delete_dismiss(),
+        name: m.event_editor_cancel(),
       }),
     );
 

@@ -432,8 +432,11 @@ function ChurchInvitationJoinRoute() {
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
-                <AlertDialogCancel>{m.join_decline_cancel()}</AlertDialogCancel>
+                <AlertDialogCancel size="touch">
+                  {m.join_decline_cancel()}
+                </AlertDialogCancel>
                 <AlertDialogAction
+                  size="touch"
                   variant="destructive"
                   disabled={declineMutation.isPending}
                   onClick={() => declineMutation.mutate()}

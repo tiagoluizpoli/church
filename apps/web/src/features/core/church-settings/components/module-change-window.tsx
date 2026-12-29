@@ -189,7 +189,7 @@ export function ModuleChangeWindow({
       {problem}
     </p>
   ) : (
-    <div className="grid gap-6 pt-2 text-sm md:grid-cols-2 md:pt-0">
+    <div className="grid gap-6 text-sm md:grid-cols-2">
       {/* First of all, so nobody confirms on a small screen without having seen it. */}
       {change.isOn ? null : (
         <dl className="md:col-span-2">
@@ -312,12 +312,7 @@ export function ModuleChangeWindow({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={
-        // Above its own headings: the shared title is as small as they are.
-        <span className="font-semibold text-base">
-          {change.isOn ? texts.turnOnTitle() : texts.turnOffTitle()}
-        </span>
-      }
+      title={change.isOn ? texts.turnOnTitle() : texts.turnOffTitle()}
       description={m.church_modules_window_scope()}
       data-testid="module-change-window"
       footer={shown.current?.footer}

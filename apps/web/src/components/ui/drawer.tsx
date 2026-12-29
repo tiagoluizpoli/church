@@ -1,13 +1,7 @@
 import { Drawer as DrawerPrimitive } from '@base-ui/react/drawer';
 import * as React from 'react';
+import type { DrawerContextProps, DrawerProps } from './drawer.types';
 import { cn } from '@/lib/utils';
-
-type DrawerContextProps = {
-  hasSnapPoints: boolean;
-  modal: DrawerPrimitive.Root.Props['modal'];
-  showSwipeHandle: boolean;
-  swipeDirection: NonNullable<DrawerPrimitive.Root.Props['swipeDirection']>;
-};
 
 const DrawerContext = React.createContext<DrawerContextProps | null>(null);
 
@@ -20,10 +14,6 @@ function useDrawer() {
 
   return context;
 }
-
-type DrawerProps = DrawerPrimitive.Root.Props & {
-  showSwipeHandle?: boolean;
-};
 
 function Drawer({
   modal = true,
@@ -192,7 +182,10 @@ function DrawerTitle({ className, ...props }: DrawerPrimitive.Title.Props) {
   return (
     <DrawerPrimitive.Title
       data-slot="drawer-title"
-      className={cn('text-sm font-medium text-foreground', className)}
+      className={cn(
+        'text-base leading-tight font-semibold text-foreground',
+        className,
+      )}
       {...props}
     />
   );

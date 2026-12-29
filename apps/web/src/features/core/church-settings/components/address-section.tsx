@@ -37,14 +37,6 @@ import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -477,9 +469,12 @@ function AddressDialog({
           ? m.church_settings_address_dialog_description_add()
           : m.church_settings_address_dialog_description_edit()
       }
+      // The search is one field; the fields sit beside the map.
+      medium={stage === 'search'}
+      wide={stage === 'fields'}
       footer={
         <>
-          <Button variant="ghost" onClick={onCancel}>
+          <Button variant="outline" onClick={onCancel}>
             {m.church_settings_address_cancel()}
           </Button>
           <Button disabled={!complete} onClick={() => onConfirm(fields)}>
@@ -490,17 +485,16 @@ function AddressDialog({
         </>
       }
     >
-      {/* Desktop scrolls the body under a fixed footer; the mobile drawer scrolls on its own. */}
-      <div className="pt-2 md:-mx-1 md:max-h-[65dvh] md:overflow-y-auto md:px-1 md:pt-0 md:pb-1">
-        {stage === 'search' ? (
-          <AddressSearch
-            mapsEnabled={mapsEnabled}
-            onCep={fillFromCep}
-            onPlace={pick}
-            onManual={() => reveal('street')}
-          />
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-2">
+      {stage === 'search' ? (
+        <AddressSearch
+          mapsEnabled={mapsEnabled}
+          onCep={fillFromCep}
+          onPlace={pick}
+          onManual={() => reveal('street')}
+        />
+      ) : (
+        <div className="grid gap-x-8 gap-y-4 md:grid-cols-2">
+          <div className="grid content-start gap-4 sm:grid-cols-2">
             <div className="flex flex-wrap items-center justify-between gap-2 sm:col-span-2">
               {cepFilled ? (
                 <p className="text-muted-foreground text-sm" role="status">
@@ -623,8 +617,10 @@ function AddressDialog({
                 onChange={(event) => set({ label: event.target.value })}
               />
             </div>
+          </div>
+          <div className="space-y-4">
             {mapsEnabled ? (
-              <div className="space-y-2 sm:col-span-2">
+              <div className="space-y-2">
                 <p className="font-medium text-sm">
                   {m.church_settings_address_pin_label()}
                 </p>
@@ -676,28 +672,26 @@ function AddressDialog({
                 </div>
               </div>
             ) : null}
-          </div>
-        )}
-        {stage === 'fields' ? (
-          <div className="mt-4 space-y-2 border-t pt-4">
-            <Label className="flex items-center justify-between gap-3 font-medium text-sm">
-              <span>
-                {m.church_settings_address_public()}
-                <span className="block font-normal text-muted-foreground">
-                  {m.church_settings_address_public_hint()}
+            <div className="space-y-2 border-t pt-4 md:first:border-t-0 md:first:pt-0">
+              <Label className="flex items-center justify-between gap-3 font-medium text-sm">
+                <span>
+                  {m.church_settings_address_public()}
+                  <span className="block font-normal text-muted-foreground">
+                    {m.church_settings_address_public_hint()}
+                  </span>
                 </span>
-              </span>
-              <Switch
-                checked={fields.isPublic}
-                onCheckedChange={(isPublic) => set({ isPublic })}
-              />
-            </Label>
-            <p className="radius-control bg-muted/50 p-3 text-muted-foreground text-sm">
-              {m.church_settings_address_home_note()}
-            </p>
+                <Switch
+                  checked={fields.isPublic}
+                  onCheckedChange={(isPublic) => set({ isPublic })}
+                />
+              </Label>
+              <p className="radius-control bg-muted/50 p-3 text-muted-foreground text-sm">
+                {m.church_settings_address_home_note()}
+              </p>
+            </div>
           </div>
-        ) : null}
-      </div>
+        </div>
+      )}
     </ResponsiveFormSurface>
   );
 }
@@ -724,18 +718,29 @@ function DeleteInUseDialog({
       ? m.church_settings_address_replacement_none()
       : label(options.find((option) => option.id === choice) ?? address);
   return (
-    <Dialog open onOpenChange={(open) => (open ? undefined : onCancel())}>
-      <DialogContent className="sm:max-w-2xl">
-        <DialogHeader>
-          <DialogTitle>
-            {m.church_settings_address_in_use_title({
-              name: address.label ?? addressSummary({ address }),
-            })}
-          </DialogTitle>
-          <DialogDescription>
-            {m.church_settings_address_in_use_description()}
-          </DialogDescription>
-        </DialogHeader>
+    <ResponsiveFormSurface
+      open
+      onOpenChange={(open) => (open ? undefined : onCancel())}
+      title={m.church_settings_address_in_use_title({
+        name: address.label ?? addressSummary({ address }),
+      })}
+      description={m.church_settings_address_in_use_description()}
+      medium
+      footer={
+        <>
+          <Button variant="outline" onClick={onCancel}>
+            {m.church_settings_address_cancel()}
+          </Button>
+          <Button
+            variant="destructive"
+            onClick={() => onConfirm(choice === NO_PLACE ? null : choice)}
+          >
+            {m.church_settings_address_in_use_confirm()}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4">
         <ul className="dialog-list-fade list-disc space-y-1 pl-5 text-sm md:grid md:max-h-40 md:grid-cols-2 md:gap-x-8 md:gap-y-1 md:space-y-0 md:overflow-y-auto">
           {usage.templates.map((template) => (
             <li key={template.id}>
@@ -782,19 +787,8 @@ function DeleteInUseDialog({
             </SelectContent>
           </Select>
         </div>
-        <DialogFooter>
-          <Button variant="ghost" onClick={onCancel}>
-            {m.church_settings_address_cancel()}
-          </Button>
-          <Button
-            variant="destructive"
-            onClick={() => onConfirm(choice === NO_PLACE ? null : choice)}
-          >
-            {m.church_settings_address_in_use_confirm()}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+      </div>
+    </ResponsiveFormSurface>
   );
 }
 

@@ -31,17 +31,17 @@ export function AvailabilityLeaveDialog({
     >
       <AlertDialogContent className="data-[size=default]:max-w-sm data-[size=default]:sm:max-w-lg">
         <AlertDialogHeader>
-          <AlertDialogTitle className="text-base">
-            {m.availability_leave_title()}
-          </AlertDialogTitle>
-          <AlertDialogDescription className="text-sm">
+          <AlertDialogTitle>{m.availability_leave_title()}</AlertDialogTitle>
+          <AlertDialogDescription>
             {answer.confirmed
               ? m.availability_leave_body_changes()
               : m.availability_leave_body()}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>
-          <AlertDialogCancel>{m.availability_leave_stay()}</AlertDialogCancel>
+          <AlertDialogCancel size="touch">
+            {m.availability_leave_stay()}
+          </AlertDialogCancel>
           <Button
             variant="outline"
             size="touch"
@@ -50,6 +50,7 @@ export function AvailabilityLeaveDialog({
             {m.availability_leave_exit()}
           </Button>
           <AlertDialogAction
+            size="touch"
             disabled={answer.pending}
             onClick={() => {
               // Sending ends on the list, like the main button.

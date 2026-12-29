@@ -1,6 +1,8 @@
 import { AlertDialog as AlertDialogPrimitive } from '@base-ui/react/alert-dialog';
 import type * as React from 'react';
 import { Button } from '@/components/ui/button';
+import { FormControlSizeProvider } from '@/components/ui/form-control-size';
+import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 
 function AlertDialog({ ...props }: AlertDialogPrimitive.Root.Props) {
@@ -41,9 +43,21 @@ type AlertDialogContentProps = AlertDialogPrimitive.Popup.Props & {
   size?: 'default' | 'sm';
 };
 
+/** Its own component, inside the popup, so a closed question never watches the viewport. */
+function AlertDialogControls({ children }: React.PropsWithChildren) {
+  const isDesktop = useMediaQuery(MD_MEDIA_QUERY);
+  return (
+    <FormControlSizeProvider size={isDesktop ? 'default' : 'touch'}>
+      {children}
+    </FormControlSizeProvider>
+  );
+}
+
+/** One short question: a centred box on every width, its controls 44px on a phone. */
 function AlertDialogContent({
   className,
   size = 'default',
+  children,
   ...props
 }: AlertDialogContentProps) {
   return (
@@ -53,11 +67,13 @@ function AlertDialogContent({
         data-slot="alert-dialog-content"
         data-size={size}
         className={cn(
-          'group/alert-dialog-content radius-floating data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto bg-popover p-4 text-popover-foreground outline-none ring-1 ring-foreground/10 duration-100 data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-closed:animate-out data-open:animate-in data-[size=default]:sm:max-w-sm has-data-[slot=alert-dialog-body]:flex has-data-[slot=alert-dialog-body]:flex-col',
+          'group/alert-dialog-content radius-floating data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 fixed top-1/2 left-1/2 z-50 grid max-h-[calc(100dvh-2rem)] w-full -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto bg-popover p-4 text-popover-foreground shadow-xl outline-none ring-1 ring-foreground/10 duration-100 data-[size=default]:max-w-xs data-[size=sm]:max-w-xs data-closed:animate-out data-open:animate-in data-[size=default]:sm:max-w-sm has-data-[slot=alert-dialog-body]:flex has-data-[slot=alert-dialog-body]:flex-col',
           className,
         )}
         {...props}
-      />
+      >
+        <AlertDialogControls>{children}</AlertDialogControls>
+      </AlertDialogPrimitive.Popup>
     </AlertDialogPortal>
   );
 }
@@ -135,7 +151,7 @@ function AlertDialogTitle({
     <AlertDialogPrimitive.Title
       data-slot="alert-dialog-title"
       className={cn(
-        'font-medium text-sm sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2',
+        'font-semibold text-base leading-tight sm:group-data-[size=default]/alert-dialog-content:group-has-data-[slot=alert-dialog-media]/alert-dialog-content:col-start-2',
         className,
       )}
       {...props}
@@ -151,7 +167,7 @@ function AlertDialogDescription({
     <AlertDialogPrimitive.Description
       data-slot="alert-dialog-description"
       className={cn(
-        'text-balance text-muted-foreground text-xs/relaxed md:text-pretty *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground',
+        'text-balance text-muted-foreground text-sm md:text-pretty *:[a]:underline *:[a]:underline-offset-3 *:[a]:hover:text-foreground',
         className,
       )}
       {...props}
@@ -161,13 +177,11 @@ function AlertDialogDescription({
 
 function AlertDialogAction({
   className,
-  size = 'touch',
   ...props
 }: React.ComponentProps<typeof Button>) {
   return (
     <Button
       data-slot="alert-dialog-action"
-      size={size}
       className={cn(className)}
       {...props}
     />
@@ -177,7 +191,7 @@ function AlertDialogAction({
 function AlertDialogCancel({
   className,
   variant = 'outline',
-  size = 'touch',
+  size,
   ...props
 }: AlertDialogPrimitive.Close.Props &
   Pick<React.ComponentProps<typeof Button>, 'variant' | 'size'>) {

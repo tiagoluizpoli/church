@@ -12,11 +12,12 @@ import type {
   SectorActionsProps,
   SectorRegistryProps,
 } from './sector-registry.types';
-import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import {
   AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
   AlertDialogContent,
   AlertDialogDescription,
   AlertDialogFooter,
@@ -25,7 +26,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
-import { DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import {
@@ -35,7 +35,7 @@ import {
   archiveRemovableOf,
   useArchiveDialogClass,
 } from '@/features/core/ministries/components/archive-blockers';
-import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
+import { MinistryNameDialog } from '@/features/core/ministries/components/ministry-name-dialog';
 import type { ArchiveSector409 } from '@/infrastructure/api/churchAPI.schemas';
 import {
   invalidateSectorReads,
@@ -153,91 +153,40 @@ export function SectorRegistry({ ministryId }: SectorRegistryProps) {
         />
       )}
 
-      <ResponsiveFormSurface
-        open={dialog.kind === 'add' || dialog.kind === 'rename'}
-        onOpenChange={(open) => {
-          if (!open) close();
-        }}
-        title={
-          dialog.kind === 'rename' ? m.sectors_rename_title() : m.sectors_add()
-        }
-        description={
-          dialog.kind === 'add' ? m.sectors_add_description() : undefined
-        }
-      >
-        {dialog.kind === 'add' ? (
-          <>
-            <MinistryNameForm
-              initialName=""
-              autoFocus
-              onSave={add}
-              renderActions={({ pending }) => (
-                <DialogFooter>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={pending}
-                    onClick={close}
-                  >
-                    {m.ministries_cancel()}
-                  </Button>
-                  <Button type="submit" disabled={pending}>
-                    {pending ? <Spinner /> : null}
-                    {m.sectors_add_submit()}
-                  </Button>
-                </DialogFooter>
-              )}
-            />
-          </>
-        ) : null}
-        {dialog.kind === 'rename' ? (
-          <>
+      <MinistryNameDialog
+        open={dialog.kind === 'add'}
+        onClose={close}
+        title={m.sectors_add()}
+        description={m.sectors_add_description()}
+        submitLabel={m.sectors_add_submit()}
+        initialName=""
+        onSave={add}
+      />
+      {dialog.kind === 'rename' ? (
+        <MinistryNameDialog
+          open
+          onClose={close}
+          title={m.sectors_rename_title()}
+          submitLabel={m.sectors_rename_submit()}
+          notice={
             <Alert>
               <AlertTitle>{m.sectors_rename_warning_title()}</AlertTitle>
               <AlertDescription>{m.sectors_rename_warning()}</AlertDescription>
             </Alert>
-            <MinistryNameForm
-              key={dialog.sector.id}
-              initialName={dialog.sector.name}
-              autoFocus
-              onSave={rename(dialog.sector)}
-              renderActions={({ pending }) => (
-                <DialogFooter className="sm:justify-between">
-                  <Button
-                    type="button"
-                    variant="link"
-                    className="px-0"
-                    disabled={pending}
-                    onClick={() =>
-                      setDialog({
-                        kind: 'archive',
-                        sector: dialog.sector,
-                        alternative: true,
-                      })
-                    }
-                  >
-                    {m.sectors_archive_instead()}
-                  </Button>
-                  <span className="flex gap-2">
-                    <Button
-                      type="button"
-                      variant="outline"
-                      disabled={pending}
-                      onClick={close}
-                    >
-                      {m.ministries_cancel()}
-                    </Button>
-                    <Button type="submit" disabled={pending}>
-                      {pending ? <Spinner /> : null}
-                      {m.sectors_rename_submit()}
-                    </Button>
-                  </span>
-                </DialogFooter>
-              )}
-            />
-          </>
-        ) : null}
-      </ResponsiveFormSurface>
+          }
+          otherAction={{
+            label: m.sectors_archive_instead(),
+            onClick: () =>
+              setDialog({
+                kind: 'archive',
+                sector: dialog.sector,
+                alternative: true,
+              }),
+          }}
+          initialName={dialog.sector.name}
+          onSave={rename(dialog.sector)}
+        />
+      ) : null}
 
       {dialog.kind === 'archive' ? (
         <ArchiveSectorDialog
@@ -342,21 +291,13 @@ function ArchiveSectorDialog({
         ) : null}
         <AlertDialogFooter>
           {refused && !refused.retryable ? (
-            <Button type="button" variant="outline" onClick={onClose}>
-              {m.sectors_close()}
-            </Button>
+            <AlertDialogCancel>{m.sectors_close()}</AlertDialogCancel>
           ) : (
             <>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={pending}
-                onClick={onClose}
-              >
+              <AlertDialogCancel disabled={pending}>
                 {m.ministries_cancel()}
-              </Button>
-              <Button
-                type="button"
+              </AlertDialogCancel>
+              <AlertDialogAction
                 variant="destructive"
                 disabled={pending}
                 onClick={archive}
@@ -369,7 +310,7 @@ function ArchiveSectorDialog({
                     : alternative
                       ? m.sectors_archive_and_create_confirm()
                       : m.sectors_archive_confirm()}
-              </Button>
+              </AlertDialogAction>
             </>
           )}
         </AlertDialogFooter>

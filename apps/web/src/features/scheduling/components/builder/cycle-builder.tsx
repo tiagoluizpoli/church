@@ -70,15 +70,17 @@ import type {
   CoverPick,
 } from './swap-request/swap-request-flow.types';
 import { SwapRequestOutcomeSheet } from './swap-request/swap-request-outcome';
-import { Button } from '@/components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { WorkspacePage } from '@/components/workspace-page';
 import type { CycleBuilderHeaderProps } from '@/features/scheduling/components/builder/cycle-builder-header.types';
@@ -664,16 +666,16 @@ export function CycleBuilder({
             />
           ) : null}
 
-          <Dialog
+          <AlertDialog
             open={pendingRemovalId !== null}
             onOpenChange={(open) => !open && setPendingRemovalId(null)}
           >
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
                   {m.builder_ui_remove_title({ name: removedVolunteerName })}
-                </DialogTitle>
-                <DialogDescription>
+                </AlertDialogTitle>
+                <AlertDialogDescription>
                   {removedPlace ? (
                     <span className="block font-medium text-foreground">
                       {`${removedPlace.event.title} · ${dateLabel({
@@ -697,18 +699,11 @@ export function CycleBuilder({
                           })}
                     </span>
                   ) : null}
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPendingRemovalId(null)}
-                >
-                  {m.builder_ui_keep()}
-                </Button>
-                <Button
-                  type="button"
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{m.builder_ui_cancel()}</AlertDialogCancel>
+                <AlertDialogAction
                   variant="destructive"
                   disabled={deleteAssignment.isPending}
                   onClick={() => {
@@ -725,10 +720,10 @@ export function CycleBuilder({
                   {deleteAssignment.isPending
                     ? m.builder_ui_removing()
                     : m.builder_ui_remove()}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           {proposal.data ? (
             <AssignmentProposalPreview

@@ -128,7 +128,7 @@ test('panel closes with a slide-out, X is guarded, and has an h2 at xl', async (
   await page.screenshot({ path: `${SHOTS}/xl-x-dirty-guard.png` });
   await page
     .getByRole('button', {
-      name: m.prepare_block_stay({}, { locale: 'pt-BR' }),
+      name: m.leave_guard_stay({}, { locale: 'pt-BR' }),
     })
     .click();
   await expect(panel).toBeVisible();
@@ -154,7 +154,7 @@ test('panel closes with a slide-out, X is guarded, and has an h2 at xl', async (
   });
   await page
     .getByRole('button', {
-      name: m.prepare_block_leave({}, { locale: 'pt-BR' }),
+      name: m.leave_guard_confirm({}, { locale: 'pt-BR' }),
     })
     .click();
   await expect(page).toHaveURL(new RegExp(`${path}(#.*)?$`));

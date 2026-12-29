@@ -655,7 +655,7 @@ describe('Cycle deletion', () => {
     expect(
       await screen.findByRole('alertdialog', { name: 'Excluir August 2026?' }),
     ).toBeVisible();
-    await user.click(screen.getByRole('button', { name: 'Manter rascunho' }));
+    await user.click(screen.getByRole('button', { name: 'Cancelar' }));
     expect(deleteCycle).not.toHaveBeenCalled();
     expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });

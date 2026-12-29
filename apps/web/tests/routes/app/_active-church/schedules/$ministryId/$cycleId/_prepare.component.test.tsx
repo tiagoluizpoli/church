@@ -900,16 +900,16 @@ it('previews counts and unheld Roles with People and Invitations links that open
   const dialog = await screen.findByRole('dialog');
   expect(dialog).toHaveTextContent(
     m.prepare_ask_counts({
-      volunteers: '34 Voluntários',
-      shifts: '12 Turnos',
-      events: '9 Eventos',
+      volunteers: '34 voluntários',
+      shifts: '12 turnos',
+      events: '9 eventos',
     }),
   );
   expect(dialog).toHaveTextContent(
-    m.prepare_ask_role_warning({ role: 'Guitarrista', shifts: '3 Turnos' }),
+    m.prepare_ask_role_warning({ role: 'Guitarrista', shifts: '3 turnos' }),
   );
   expect(dialog).toHaveTextContent(
-    m.prepare_ask_role_warning({ role: 'Tecladista', shifts: '1 Turno' }),
+    m.prepare_ask_role_warning({ role: 'Tecladista', shifts: '1 turno' }),
   );
   for (const [label, href] of [
     [m.nav_people(), '/app/people'],
@@ -947,9 +947,9 @@ it('keeps the dialog confirmation disabled and explains when no Volunteers are e
   const dialog = await screen.findByRole('dialog');
   expect(dialog).toHaveTextContent(
     m.prepare_ask_counts({
-      volunteers: '0 Voluntários',
-      shifts: '1 Turno',
-      events: '1 Evento',
+      volunteers: '0 voluntários',
+      shifts: '1 turno',
+      events: '1 evento',
     }),
   );
   expect(dialog).toHaveTextContent(m.prepare_ask_zero_eligible());
@@ -1239,9 +1239,9 @@ it('keeps Ask disabled while the preview loads, then retries a failed preview', 
   await user.click(ask);
   expect(await screen.findByRole('dialog')).toHaveTextContent(
     m.prepare_ask_counts({
-      volunteers: '1 Voluntário',
-      shifts: '1 Turno',
-      events: '1 Evento',
+      volunteers: '1 voluntário',
+      shifts: '1 turno',
+      events: '1 evento',
     }),
   );
 });

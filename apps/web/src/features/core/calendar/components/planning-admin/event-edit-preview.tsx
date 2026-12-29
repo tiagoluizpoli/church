@@ -365,7 +365,7 @@ export function EventEditPreview({
               >
                 <h3
                   id="event-edit-blocks-title"
-                  className="font-medium text-sm"
+                  className="font-semibold text-sm"
                 >
                   {m.event_edit_preview_blocks_title()}
                 </h3>
@@ -408,7 +408,10 @@ export function EventEditPreview({
                     'surface-subtle @[52rem]:sticky @[52rem]:top-0 @[52rem]:block hidden self-start p-4 text-sm'
               }
             >
-              <h3 id="event-edit-result-title" className="font-medium text-sm">
+              <h3
+                id="event-edit-result-title"
+                className="font-semibold text-sm"
+              >
                 {m.event_edit_preview_result_title()}
               </h3>
               {messages.form ? (

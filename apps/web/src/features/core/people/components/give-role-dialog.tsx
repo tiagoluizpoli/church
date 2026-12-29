@@ -305,8 +305,7 @@ export function GiveRoleDialog({
         </>
       }
     >
-      {/* The phone drawer's header has no bottom gap: keep the first field off the description. */}
-      <div className="space-y-2 max-md:pt-3">
+      <div className="space-y-2">
         <p id={legendId} className="font-medium text-sm">
           {m.person_access_give_role_legend()}
         </p>

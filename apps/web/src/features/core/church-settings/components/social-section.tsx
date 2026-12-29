@@ -265,7 +265,7 @@ function SocialLinkDialog({
       }
       footer={
         <>
-          <Button variant="ghost" onClick={onCancel}>
+          <Button variant="outline" onClick={onCancel}>
             {m.church_settings_address_cancel()}
           </Button>
           <Button
@@ -279,7 +279,7 @@ function SocialLinkDialog({
         </>
       }
     >
-      <div className="grid gap-4 pt-2 sm:grid-cols-2 md:pt-0">
+      <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex flex-col gap-1.5">
           <Label id={networkLabelId} className="font-medium text-sm">
             {m.church_settings_social_network()}

@@ -113,8 +113,7 @@ export function EditRolesDialog({
         </>
       }
     >
-      {/* The phone drawer's header has no bottom gap: keep the first field off the description. */}
-      <form id={formId} onSubmit={save} className="max-md:pt-3">
+      <form id={formId} onSubmit={save}>
         <MinistryPlaceFields
           ministryId={card.ministryId}
           level={{ mode: 'held', value: card.ministryAccessLevel }}

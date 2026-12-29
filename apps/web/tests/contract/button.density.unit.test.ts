@@ -7,10 +7,13 @@ import { describe, expect, it } from 'vitest';
 // `FormControlSizeProvider` (phone drawers) or a device check, not a hard-coded size.
 const SOURCE_ROOT = join(import.meta.dirname, '../../src');
 const TOUCH_SIZES = new Set(['touch', 'icon-touch']);
+/** The confirmation's buttons take their size the same way. */
+const BUTTONS = new Set(['Button', 'AlertDialogAction', 'AlertDialogCancel']);
 /** Volunteer-facing screens, built for a phone first, may fix the 44px size. */
 const VOLUNTEER_FACING = [
   /^features\/scheduling\/volunteers\//,
   /^shared\/components\/church-opening-screen\.tsx$/,
+  /^routes\/invitations\/church\//,
 ];
 /** A fixed touch size is fine when the desktop sizes it down for a mouse. */
 const DESKTOP_SIZE_DOWN = /\bmd:pointer-fine:(?:size|h)-8\b/;
@@ -48,7 +51,7 @@ function fixedTouchButtons(path: string, source: string): string[] {
   const visit = (node: ts.Node) => {
     if (
       (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) &&
-      node.tagName.getText() === 'Button'
+      BUTTONS.has(node.tagName.getText())
     ) {
       const size = attributeText(node, 'size')?.replace(/^["']|["']$/g, '');
       const className = attributeText(node, 'className') ?? '';
@@ -67,6 +70,12 @@ describe('button density (DESIGN.md, Density)', () => {
   it('finds a fixed touch size, and accepts a desktop size-down', () => {
     expect(
       fixedTouchButtons('x.tsx', '<Button size="touch">Aplicar</Button>'),
+    ).toEqual(['x.tsx:1']);
+    expect(
+      fixedTouchButtons(
+        'x.tsx',
+        '<AlertDialogAction size="touch">Excluir</AlertDialogAction>',
+      ),
     ).toEqual(['x.tsx:1']);
     expect(
       fixedTouchButtons(

@@ -442,7 +442,7 @@ export function AddMinistryMemberDialog({
             <div className="add-member-how">{howPanel}</div>
           </div>
         ) : picked ? (
-          <div className="add-member-phone space-y-5">
+          <div className="space-y-5">
             <PickedCard
               candidate={picked}
               onChange={() => setPicked(undefined)}
@@ -450,7 +450,7 @@ export function AddMinistryMemberDialog({
             {howPanel}
           </div>
         ) : (
-          <div className="add-member-phone">{list}</div>
+          list
         )}
       </ResponsiveFormSurface>
     </>

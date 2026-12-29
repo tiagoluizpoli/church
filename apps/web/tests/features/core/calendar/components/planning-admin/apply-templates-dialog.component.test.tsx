@@ -93,12 +93,13 @@ describe('ApplyTemplatesDialog', () => {
     ).toBeVisible();
   });
 
-  it('puts Close above the main button, as every other dialog does', async () => {
+  it('puts Cancelar before the main button, as every other window does', async () => {
     renderDialog();
     await checkboxes();
 
-    // The first button of the footer; the corner "×" has the same name.
-    expect(submit().previousElementSibling).toHaveTextContent(m.shell_close());
+    expect(submit().previousElementSibling).toHaveTextContent(
+      m.cycles_form_cancel(),
+    );
   });
 
   it('applies only the selected templates and reports localized counts', async () => {

@@ -3,11 +3,8 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import { toast } from 'sonner';
-import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
-import { DialogFooter } from '@/components/ui/dialog';
-import { Spinner } from '@/components/ui/spinner';
-import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
+import { MinistryNameDialog } from '@/features/core/ministries/components/ministry-name-dialog';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { invalidateMinistryReads } from '@/shared/queries/ministry-queries';
 import { adminApi } from '@/utils/api-instances';
@@ -43,36 +40,15 @@ export function CreateMinistryDialog() {
       >
         {m.ministries_new()}
       </Button>
-      <ResponsiveFormSurface
+      <MinistryNameDialog
         open={open}
-        onOpenChange={setOpen}
+        onClose={() => setOpen(false)}
         title={m.ministries_create_title()}
         description={m.ministries_create_description()}
-      >
-        {open ? (
-          <MinistryNameForm
-            initialName=""
-            autoFocus
-            onSave={create}
-            renderActions={({ pending }) => (
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() => setOpen(false)}
-                >
-                  {m.ministries_cancel()}
-                </Button>
-                <Button type="submit" disabled={pending}>
-                  {pending ? <Spinner /> : null}
-                  {m.ministries_create_submit()}
-                </Button>
-              </DialogFooter>
-            )}
-          />
-        ) : null}
-      </ResponsiveFormSurface>
+        submitLabel={m.ministries_create_submit()}
+        initialName=""
+        onSave={create}
+      />
     </>
   );
 }

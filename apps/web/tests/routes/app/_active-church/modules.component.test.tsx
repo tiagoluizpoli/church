@@ -1862,7 +1862,7 @@ describe('the missing billing details alert', () => {
     expect(alert).toHaveTextContent(m.billing_profile_alert_description());
     // Módulos has no Dados de cobrança of its own: the alert links to Faturamento.
     expect(
-      within(alert).getByRole('link', { name: 'Abrir Faturamento' }),
+      within(alert).getByRole('link', { name: 'Adicionar dados de cobrança' }),
     ).toHaveAttribute('href', '/app/billing');
   });
 

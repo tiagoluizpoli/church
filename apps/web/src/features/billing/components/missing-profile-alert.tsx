@@ -24,7 +24,12 @@ export function MissingProfileAlert({
     data && !data.saved && data.paidModuleOn && !data.courtesyHidesAlert;
   if (!isMissing && !editing) return null;
   return (
-    <Alert role="status" aria-labelledby={titleId}>
+    <Alert
+      role="status"
+      aria-labelledby={titleId}
+      // On Módulos its text starts where the panels' does.
+      className={linksToBilling ? 'px-5 xl:px-6' : undefined}
+    >
       <CreditCard aria-hidden />
       <AlertTitle id={titleId} className="text-sm">
         {m.billing_profile_alert_title()}
@@ -36,7 +41,7 @@ export function MissingProfileAlert({
             to="/app/billing"
             className="inline-flex min-h-11 items-center font-medium text-primary underline underline-offset-4 md:min-h-0"
           >
-            {m.billing_profile_alert_open()}
+            {m.billing_profile_add()}
           </Link>
         ) : (
           <AddProfileButton onEditingChange={setEditing} />

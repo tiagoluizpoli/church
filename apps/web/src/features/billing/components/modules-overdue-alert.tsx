@@ -18,7 +18,7 @@ export function ModulesOverdueAlert({
   const hasBanner = seesBills || locked || lockWaiting;
   if (!turnOnBlocked || hasBanner) return null;
   return (
-    <Alert role="status">
+    <Alert role="status" className="px-5 xl:px-6">
       <CircleAlert aria-hidden />
       <AlertDescription className="text-sm">
         {m.error_module_turn_on_blocked()}

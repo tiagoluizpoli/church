@@ -19,6 +19,7 @@ import {
 import { memberRangeOf } from '../domain/services/pricing/member-range';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -37,6 +38,10 @@ export const COURTESY_NOTICE_BATCH_SIZE = 20;
 export class NotifyCourtesyEndingJob implements TimedJob {
   readonly name = 'billing.notify-courtesy-ending';
   readonly intervalMs: number;
+  private readonly churchAccessRepository: Pick<
+    ChurchAccessRepository,
+    'keepChurch'
+  >;
   private readonly courtesyRepository: Pick<
     CourtesyRepository,
     'listEndingsDue' | 'markNoticeSent'
@@ -59,6 +64,7 @@ export class NotifyCourtesyEndingJob implements TimedJob {
   private readonly unitOfWork: UnitOfWork;
 
   constructor({
+    churchAccessRepository,
     courtesyRepository,
     churchModuleRepository,
     listPriceReader,
@@ -69,6 +75,7 @@ export class NotifyCourtesyEndingJob implements TimedJob {
     unitOfWork,
     policy,
   }: NotifyCourtesyEndingJobDependencies) {
+    this.churchAccessRepository = churchAccessRepository;
     this.courtesyRepository = courtesyRepository;
     this.churchModuleRepository = churchModuleRepository;
     this.listPriceReader = listPriceReader;
@@ -108,6 +115,8 @@ export class NotifyCourtesyEndingJob implements TimedJob {
     due: { id, churchId, timeZone, until },
   }: SendCourtesyNoticeInput) {
     return this.unitOfWork.run(async (tx) => {
+      // The Church before its own row, the order the Church's deletion takes.
+      await this.churchAccessRepository.keepChurch({ churchId, tx });
       const at = now();
       const isMarked = await this.courtesyRepository.markNoticeSent({
         id,

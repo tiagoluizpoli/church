@@ -27,6 +27,7 @@ import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/r
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { buildChurch } from '@/seeds/builders/church';
@@ -594,6 +595,7 @@ describe('the near flag', () => {
       await buildPerson({ key: `near-${index}`, church: churchId });
     }
     const job = new CountMembersJob({
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
       memberCountRepository: new DrizzleMemberCountRepository({ db }),
       courtesyRepository: new DrizzleCourtesyRepository({ db }),
       churchModuleRepository: new DrizzleChurchModuleRepository({ db }),

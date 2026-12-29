@@ -10,11 +10,14 @@ import type {
 } from '@/modules/billing/domain/contracts/infrastructure/member-count.repository';
 import type { PriceTableRepository } from '@/modules/billing/domain/contracts/infrastructure/price-table.repository';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface CountMembersJobDependencies {
+  /** Keeps the Church from being deleted halfway through a notice. */
+  churchAccessRepository: Pick<ChurchAccessRepository, 'keepChurch'>;
   memberCountRepository: MemberCountRepository;
   courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   /** Which paid Modules are on: a Range notice goes only with one. */

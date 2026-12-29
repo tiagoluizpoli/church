@@ -70,7 +70,7 @@ function StateBadge({ check }: CheckProps) {
   return check.state === 'confirmed' ? (
     <Badge
       variant="outline"
-      className="border-green-600/30 bg-green-600/10 text-green-700 dark:text-green-400"
+      className="border-green-600/30 bg-green-600/10 text-green-800 dark:text-green-400"
     >
       {m.availability_detail_confirmed()}
     </Badge>
@@ -205,6 +205,12 @@ function AvailabilityListContent({
   const counts = checksQuery.data?.counts;
   const pendingCount = counts?.pending ?? 0;
   const answered = checks.find((check) => check.id === answeredCheckId);
+  const nothingToChange = checks.every((check) => check.openShiftCount === 0);
+  const allAnswered = locked
+    ? m.availability_list_all_answered_locked()
+    : nothingToChange
+      ? m.availability_list_all_answered_closed()
+      : m.availability_list_all_answered();
 
   // The empty and error states carry their own message, so no instruction precedes them.
   const description = checksQuery.isError
@@ -216,9 +222,7 @@ function AvailabilityListContent({
             : m.availability_list_pending_count({ count: pendingCount })
         } ${m.availability_list_help()}`
       : checks.length > 0
-        ? locked
-          ? m.availability_list_all_answered_locked()
-          : m.availability_list_all_answered()
+        ? allAnswered
         : checksQuery.isSuccess
           ? undefined
           : m.availability_list_description();

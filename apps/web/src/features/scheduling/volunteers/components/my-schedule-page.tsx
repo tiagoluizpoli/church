@@ -11,6 +11,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import {
+  CheckIcon,
   ChevronDownIcon,
   ChevronRight,
   ChevronUpIcon,
@@ -722,11 +723,14 @@ function FilterBar({ filters, options, disabled, onChange }: FilterBarProps) {
               <Button
                 key={level}
                 type="button"
-                variant={levels.includes(level) ? 'secondary' : 'ghost'}
+                variant="outline"
                 aria-pressed={levels.includes(level)}
-                className="min-h-11 md:min-h-0"
+                className="min-h-11 aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:hover:bg-primary/15 md:min-h-0"
                 onClick={() => toggle(level)}
               >
+                {levels.includes(level) ? (
+                  <CheckIcon aria-hidden="true" data-icon="inline-start" />
+                ) : null}
                 {groupLevelName(level)}
               </Button>
             ))}

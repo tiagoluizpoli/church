@@ -106,6 +106,7 @@ describe('volunteerSchedulingMapper', () => {
             confirmedAt,
             totalShiftCount: 5,
             unavailableShiftCount: 1,
+            openShiftCount: 0,
           },
         ]);
 
@@ -126,6 +127,7 @@ describe('volunteerSchedulingMapper', () => {
             state: 'pending',
             totalShiftCount: 3,
             unavailableShiftCount: 0,
+            openShiftCount: 0,
           },
         ]);
 

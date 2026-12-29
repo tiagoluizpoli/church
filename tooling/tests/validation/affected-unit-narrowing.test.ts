@@ -78,6 +78,21 @@ describe('validate:affected unit narrowing', () => {
     );
   });
 
+  it('runs the whole suite when the changed files do not fit a command line', () => {
+    const steps = stepsFor({
+      changedPaths: Array.from(
+        { length: 3000 },
+        (_, index) =>
+          `apps/server/src/modules/scheduling/domain/services/changed-file-${index}.ts`,
+      ),
+      tier: 'affected',
+    });
+    const args = unitSteps(steps).flatMap((step) => step.args);
+
+    expect(args).not.toContain('tooling/validation/vitest-related.ts');
+    expect(args.slice(-2)).toEqual(['--only', '--']);
+  });
+
   it('keeps whole-workspace unit steps when asked (CI Develop Gate)', () => {
     const steps = stepsFor({
       changedPaths: [

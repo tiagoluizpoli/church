@@ -1,7 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
-import { AxiosError } from 'axios';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
 import {
@@ -70,6 +70,14 @@ const REDEEMABLE = {
   expiresAt: '2099-01-01T00:00:00.000Z',
   reviewToken: 'token-1',
 };
+
+/** The server's refusal of an accept. */
+function refusal(status: number, error: string): AxiosError {
+  return new AxiosError(error, 'ERR_BAD_REQUEST', undefined, undefined, {
+    status,
+    data: { error, message: error },
+  } as AxiosResponse);
+}
 
 const CHURCH_OPTION = {
   churchId: 'church-b',
@@ -502,11 +510,13 @@ describe('the signed-in Church Invitation review route', () => {
   });
 
   it('on an accept-time identity mismatch, shows the wrong login with the masked email', async () => {
-    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
-    acceptChurchInvitation.mockResolvedValue({
-      kind: 'identity-mismatch',
-      maskedEmail: 'b***@example.test',
-    });
+    getChurchInvitationReviewStatus
+      .mockResolvedValueOnce(REDEEMABLE)
+      .mockResolvedValue({
+        kind: 'identity-mismatch',
+        maskedEmail: 'b***@example.test',
+      });
+    acceptChurchInvitation.mockRejectedValue(refusal(403, 'FORBIDDEN'));
     const { user } = await setup();
 
     await clickAccept(user);
@@ -559,10 +569,9 @@ describe('the signed-in Church Invitation review route', () => {
 
   it('on a terminal failure, says to ask for a new invitation, with no sign-in, and disables Accept', async () => {
     getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
-    acceptChurchInvitation.mockResolvedValue({
-      kind: 'terminal-failure',
-      reason: 'INVITATION_UNAVAILABLE',
-    });
+    acceptChurchInvitation.mockRejectedValue(
+      refusal(404, 'INVITATION_UNAVAILABLE'),
+    );
     const { user } = await setup();
 
     await clickAccept(user);

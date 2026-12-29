@@ -451,6 +451,7 @@ export function buildManagers({
     volunteerTransferRepository,
     ownershipTransferRepository,
     schedulingFacts: new SchedulingNotificationFacts({
+      authorityManager,
       churchRepository,
       ministryRepository,
       cycleRepository,
@@ -458,6 +459,7 @@ export function buildManagers({
       availabilityCheckRepository,
       participationRepository: ministryParticipationRepository,
       swapRequestRepository,
+      ministrySchedulingSettingsRepository,
       webBaseUrl: env.CORS_ORIGIN,
     }),
     emailPreparer: emailSender,

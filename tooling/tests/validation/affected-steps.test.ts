@@ -206,6 +206,47 @@ describe('buildValidationSteps', () => {
     expect(checkLane).toContainEqual(JOURNEY_MAP_STEP);
   });
 
+  // Existing files under long spellings: together too long for one command line.
+  const manyPaths = Array.from(
+    { length: 3000 },
+    (_, index) => `./${'./'.repeat(index % 50)}${LINT_PATH}`,
+  );
+
+  it('lints the whole project when the paths do not fit a command line', () => {
+    const { checkLane } = buildValidationSteps({
+      onlyE2e: false,
+      plan: makePlan({ lintPaths: manyPaths }),
+      skipE2e: false,
+    });
+
+    expect(checkLane.find(({ label }) => label === 'lint')?.args).toEqual([
+      'run',
+      'lint:files',
+      '--',
+      '.',
+    ]);
+  });
+
+  it('runs a whole suite when its test files do not fit a command line', () => {
+    const { integrationLane } = buildValidationSteps({
+      onlyE2e: false,
+      plan: makePlan({
+        testLayers: ['test:integration'],
+        testTargets: manyPaths.map((testPath) => ({
+          testLayer: 'test:integration' as const,
+          testPath,
+          workspaceName: '@church/server',
+        })),
+        workspaceNames: ['@church/server'],
+      }),
+      skipE2e: false,
+    });
+
+    expect(integrationLane.map(({ args }) => args.slice(-2))).toEqual([
+      ['--only', '--'],
+    ]);
+  });
+
   it('plans lint and typecheck in the first lane', () => {
     const { checkLane } = buildValidationSteps({
       onlyE2e: false,

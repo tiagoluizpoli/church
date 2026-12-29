@@ -36457,7 +36457,8 @@ paths:
         - redemption
       description: Accept the reviewed plain Church Invitation as the signed-in User
         it is addressed to, granting the Church Access Level and making that
-        Church active.
+        Church active. Somebody the invitation is not for is refused with 403;
+        one that is unknown, expired or revoked is 404.
       requestBody:
         required: true
         content:
@@ -36528,18 +36529,6 @@ paths:
                       kind:
                         type: string
                         enum:
-                          - identity-mismatch
-                      maskedEmail:
-                        type: string
-                    required:
-                      - kind
-                      - maskedEmail
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      kind:
-                        type: string
-                        enum:
                           - retryable-failure
                       reason:
                         type: string
@@ -36558,7 +36547,6 @@ paths:
                       reason:
                         type: string
                         enum:
-                          - INVITATION_UNAVAILABLE
                           - IDENTITY_FAILED
                     required:
                       - kind
@@ -36586,29 +36574,33 @@ paths:
           content:
             application/json:
               schema:
-                anyOf:
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                        enum:
-                          - FORBIDDEN
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: false
-                  - type: object
-                    properties:
-                      error:
-                        type: string
-                      message:
-                        type: string
-                    required:
-                      - error
-                      - message
-                    additionalProperties: {}
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - INVITATION_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
         "422":
           description: Default Response
           content:
@@ -43218,6 +43210,8 @@ paths:
                           type: number
                         unavailableShiftCount:
                           type: number
+                        openShiftCount:
+                          type: number
                       required:
                         - id
                         - cycleId
@@ -43228,6 +43222,7 @@ paths:
                         - answerBy
                         - totalShiftCount
                         - unavailableShiftCount
+                        - openShiftCount
                       additionalProperties: false
                   counts:
                     type: object

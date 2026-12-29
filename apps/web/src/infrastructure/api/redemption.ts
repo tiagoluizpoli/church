@@ -92,7 +92,7 @@ const getChurchInvitationReviewStatus = (
       );
     }
   /**
- * Accept the reviewed plain Church Invitation as the signed-in User it is addressed to, granting the Church Access Level and making that Church active.
+ * Accept the reviewed plain Church Invitation as the signed-in User it is addressed to, granting the Church Access Level and making that Church active. Somebody the invitation is not for is refused with 403; one that is unknown, expired or revoked is 404.
  * @summary Accept a Church Invitation as a signed-in User
  */
 const acceptChurchInvitation = (

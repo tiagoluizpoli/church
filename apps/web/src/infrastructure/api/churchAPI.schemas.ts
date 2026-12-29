@@ -15785,14 +15785,11 @@ export type AcceptChurchInvitation200 = {
   kind: 'already-accepted';
   churchId: string;
 } | {
-  kind: 'identity-mismatch';
-  maskedEmail: string;
-} | {
   kind: 'retryable-failure';
   reason: 'IDENTITY_FAILED';
 } | {
   kind: 'terminal-failure';
-  reason: 'INVITATION_UNAVAILABLE' | 'IDENTITY_FAILED';
+  reason: 'IDENTITY_FAILED';
 };
 
 export type AcceptChurchInvitation401Error = typeof AcceptChurchInvitation401Error[keyof typeof AcceptChurchInvitation401Error];
@@ -15808,12 +15805,20 @@ export type AcceptChurchInvitation401 = {
 };
 
 export type AcceptChurchInvitation403 = {
-  error: 'FORBIDDEN';
-  message: string;
-} | {
   error: string;
   message: string;
-  [key: string]: unknown;
+};
+
+export type AcceptChurchInvitation404Error = typeof AcceptChurchInvitation404Error[keyof typeof AcceptChurchInvitation404Error];
+
+
+export const AcceptChurchInvitation404Error = {
+  INVITATION_UNAVAILABLE: 'INVITATION_UNAVAILABLE',
+} as const;
+
+export type AcceptChurchInvitation404 = {
+  error: AcceptChurchInvitation404Error;
+  message: string;
 };
 
 export type AcceptChurchInvitation422 = {
@@ -18341,6 +18346,7 @@ export type ListAvailabilityChecks200ChecksItem = {
   answerBy: string | null;
   totalShiftCount: number;
   unavailableShiftCount: number;
+  openShiftCount: number;
 };
 
 export type ListAvailabilityChecks200Counts = {

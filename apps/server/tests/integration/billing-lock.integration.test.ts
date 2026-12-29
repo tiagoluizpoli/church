@@ -219,6 +219,7 @@ describe('the Billing Lock (spec #1552, 2027, America/Sao_Paulo)', () => {
     expect(texts).toHaveLength(2);
     for (const text of texts) {
       expect(text).toContain(m.notification_billing_lock_applied_title());
+      expect(text).toContain(`/app/billing?church=${CHURCH}`);
     }
 
     // Asked once per timeline: later runs ask nothing and tell nobody again.

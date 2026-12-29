@@ -99,6 +99,12 @@ const DRAIN_GRACE_MS = 2000;
  */
 const WORKFLOW_COMMAND = /^::[a-z][\w-]*(?: |::)/;
 
+/**
+ * `bun run <script>` exits 0 when it cannot start the script's shell (E2BIG),
+ * also under turbo, which prefixes the line, so the exit code is not enough.
+ */
+const COULD_NOT_START = /^(?:\S+: )?error: Failed to run script /;
+
 function labelled({ label, line }: LabelledInput): string {
   return WORKFLOW_COMMAND.test(line) ? `${line}\n` : `[${label}] ${line}\n`;
 }
@@ -179,6 +185,14 @@ async function runStep({
   const startedAt = performance.now();
   const elapsed = () => Math.round(performance.now() - startedAt);
   let child: Subprocess<'inherit', 'pipe', 'pipe'> | undefined;
+  let couldNotStart = false;
+  const watched =
+    (write: (input: WriteTextInput) => void) =>
+    ({ text }: WriteTextInput) => {
+      const line = Bun.stripANSI(text).replace(`[${step.label}] `, '');
+      couldNotStart ||= COULD_NOT_START.test(line);
+      write({ text });
+    };
 
   try {
     child = Bun.spawn([step.command, ...step.args], {
@@ -200,19 +214,19 @@ async function runStep({
         label: step.label,
         stop,
         stream: child.stdout,
-        write: output.stdout,
+        write: watched(output.stdout),
       }),
       pumpStream({
         label: step.label,
         stop,
         stream: child.stderr,
-        write: output.stderr,
+        write: watched(output.stderr),
       }),
     ]);
     return {
       label: step.label,
       ms: elapsed(),
-      status: exitCode === 0 ? 'passed' : 'failed',
+      status: exitCode === 0 && !couldNotStart ? 'passed' : 'failed',
     };
   } catch (error) {
     child?.kill();

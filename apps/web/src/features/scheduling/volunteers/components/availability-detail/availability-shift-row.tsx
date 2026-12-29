@@ -15,6 +15,8 @@ export interface AvailabilityShiftRowProps {
   /** Stable id for the switch and its note. */
   id: string;
   disabled: boolean;
+  /** The answer was sent: a published Shift then shows it beside its lock. */
+  answered: boolean;
   onToggle: () => void;
 }
 
@@ -24,6 +26,7 @@ export function AvailabilityShiftRow({
   available,
   id,
   disabled,
+  answered,
   onToggle,
 }: AvailabilityShiftRowProps) {
   const { churchTimezone } = useTimezone();
@@ -81,34 +84,45 @@ export function AvailabilityShiftRow({
           />
         </label>
       ) : shift.published ? (
-        <Badge
-          variant="secondary"
-          className={cn(
-            'h-7 shrink-0 px-2.5 text-sm md:h-5 md:px-2 md:text-xs',
-            shift.assigned
-              ? 'bg-green-600/10 text-green-700 dark:text-green-400'
-              : SECONDARY_TONE,
-          )}
-        >
-          <Lock aria-hidden />
-          {shift.assigned
-            ? m.availability_detail_locked_assigned()
-            : m.availability_detail_locked_unassigned()}
-        </Badge>
+        <span className="flex shrink-0 flex-wrap items-center justify-end gap-1.5">
+          {answered ? <AnswerBadge available={available} /> : null}
+          <Badge
+            variant="secondary"
+            className={cn(
+              'h-7 shrink-0 px-2.5 text-sm md:h-5 md:px-2 md:text-xs',
+              shift.assigned
+                ? 'bg-green-600/10 text-green-800 dark:text-green-400'
+                : SECONDARY_TONE,
+            )}
+          >
+            <Lock aria-hidden />
+            {shift.assigned
+              ? m.availability_detail_locked_assigned()
+              : m.availability_detail_locked_unassigned()}
+          </Badge>
+        </span>
       ) : (
         // Over or read-only: the answer as it stands, nothing left to change.
-        <Badge
-          variant="secondary"
-          className={cn(
-            'h-7 shrink-0 px-2.5 text-sm md:h-5 md:px-2 md:text-xs',
-            SECONDARY_TONE,
-          )}
-        >
-          {available
-            ? m.availability_detail_available()
-            : m.availability_detail_unavailable()}
-        </Badge>
+        <AnswerBadge available={available} />
       )}
     </li>
+  );
+}
+
+function AnswerBadge({
+  available,
+}: Pick<AvailabilityShiftRowProps, 'available'>) {
+  return (
+    <Badge
+      variant="secondary"
+      className={cn(
+        'h-7 shrink-0 px-2.5 text-sm md:h-5 md:px-2 md:text-xs',
+        SECONDARY_TONE,
+      )}
+    >
+      {available
+        ? m.availability_detail_available()
+        : m.availability_detail_unavailable()}
+    </Badge>
   );
 }

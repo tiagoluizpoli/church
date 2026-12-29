@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { Link, Outlet } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
 import { Alert, AlertDescription } from '@/components/ui/alert';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
@@ -16,6 +16,7 @@ import type {
 import { PersonFacts } from '@/features/core/people/components/person-facts';
 import { PersonTabs } from '@/features/core/people/components/person-tabs';
 import { usePerson } from '@/features/core/people/people-queries';
+import { FallbackPanel } from '@/shared/components/full-screen-fallback';
 
 /** The scoped member detail: the intro panel, then the routed tabs; Church access shows only when the server sent it. */
 export function MemberDetail({ person }: MemberDetailProps) {
@@ -50,17 +51,22 @@ export function MemberDetailPage({ memberId }: MemberDetailPageProps) {
       : undefined;
     if (status === 403 || status === 404) {
       return (
-        <div className="space-y-3" role="status">
-          <p className="text-muted-foreground">
-            {status === 403 ? m.shell_no_access() : m.people_detail_not_found()}
-          </p>
+        <FallbackPanel
+          role="status"
+          title={
+            status === 403
+              ? m.shell_no_access_title()
+              : m.person_not_found_title()
+          }
+          description={status === 403 ? m.shell_no_access() : undefined}
+        >
           <Link
             to="/app/people"
-            className="text-sm underline underline-offset-2"
+            className={buttonVariants({ className: 'min-h-11' })}
           >
             {m.people_detail_back()}
           </Link>
-        </div>
+        </FallbackPanel>
       );
     }
     return (

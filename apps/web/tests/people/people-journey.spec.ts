@@ -107,6 +107,14 @@ test.describe('J2 — maintain People after joining', () => {
       await page
         .getByRole('link', { name: m.person_tab_access({}, PT) })
         .click();
+      // On a phone the × that takes a role away is a whole 44px target.
+      const desktop = page.viewportSize();
+      await page.setViewportSize({ width: 390, height: 844 });
+      const remove = page.locator('.access-chip-remove').first();
+      await expect
+        .poll(async () => (await remove.boundingBox())?.height)
+        .toBeGreaterThanOrEqual(44);
+      if (desktop) await page.setViewportSize(desktop);
       await page
         .getByRole('button', { name: m.person_access_give({}, PT) })
         .click();

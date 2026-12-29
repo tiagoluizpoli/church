@@ -174,9 +174,11 @@ const trialEmail = (to: string) => ({
 const buttons = () =>
   server.emailSender.delivered.map(({ payload, request }) => ({
     to: payload.to,
-    url: request.text.match(/https?:\/\/\S+\/app\/\w+/)?.[0] ?? null,
+    url: request.text.match(/https?:\/\/\S+\/app\/\S+/)?.[0] ?? null,
   }));
-const MODULES_BUTTON = expect.stringMatching(/\/app\/modules$/);
+/** Módulos of the Church the email is about, whichever one the reader has open. */
+const modulesButton = (church = CHURCH) =>
+  expect.stringMatching(new RegExp(`/app/modules\\?church=${church}$`));
 
 /** The job as the composition root builds it, apart from Timed work's claim. */
 function buildTrialJob() {
@@ -247,8 +249,8 @@ describe('job billing.notify-trial-ending', () => {
     // Finance can't open Módulos, so gets no button.
     expect(buttons()).toEqual(
       expect.arrayContaining([
-        { to: 'olga@modules.test', url: MODULES_BUTTON },
-        { to: 'bea@modules.test', url: MODULES_BUTTON },
+        { to: 'olga@modules.test', url: modulesButton() },
+        { to: 'bea@modules.test', url: modulesButton(OTHER_CHURCH) },
         { to: 'fin@modules.test', url: null },
       ]),
     );
@@ -721,7 +723,7 @@ describe('the Terms notice on its effective day, from billing.notify-trial-endin
       },
     ]);
     expect(buttons()).toEqual([
-      { to: 'olga@modules.test', url: MODULES_BUTTON },
+      { to: 'olga@modules.test', url: modulesButton() },
     ]);
   });
 

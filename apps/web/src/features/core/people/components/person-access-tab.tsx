@@ -37,7 +37,7 @@ const FOCUS_SETTLE_MS = 200;
 const HELP_LINK =
   'flex min-h-11 w-fit items-center underline underline-offset-2 md:inline md:whitespace-nowrap';
 
-/** Acesso e configurações: the Access Roles the person holds, in the Church and in each Ministry. */
+/** Acesso: the Access Roles the person holds, in the Church and in each Ministry. */
 export function PersonAccessTab({ person }: MemberDetailProps) {
   const access = person.churchAccess;
   return access ? <PersonAccessPanel person={person} access={access} /> : null;
@@ -194,10 +194,10 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
       <h2 id="person-access" className="sr-only">
         {m.person_access_title()}
       </h2>
-      <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
-        <div className="max-w-[72ch] space-y-1 text-muted-foreground text-sm">
+      {(isOwner && !transfer) || canGiveRoles ? (
+        <div className="flex min-h-9 flex-wrap items-center justify-between gap-3">
           {isOwner && !transfer ? (
-            <p>
+            <p className="max-w-[72ch] text-muted-foreground text-sm">
               {isSelf ? (
                 <>
                   {m.person_access_help_owner_self()}{' '}
@@ -210,21 +210,20 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
               )}
             </p>
           ) : null}
-          <p>{m.person_access_note()}</p>
+          {canGiveRoles ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="ms-auto min-h-11 md:min-h-0"
+              onClick={() => show({ kind: 'give', opening: randomId() })}
+            >
+              <Plus aria-hidden="true" />
+              {m.person_access_give()}
+            </Button>
+          ) : null}
         </div>
-        {canGiveRoles ? (
-          <Button
-            type="button"
-            variant="outline"
-            size="sm"
-            className="ms-auto min-h-11 md:min-h-0"
-            onClick={() => show({ kind: 'give', opening: randomId() })}
-          >
-            <Plus aria-hidden="true" />
-            {m.person_access_give()}
-          </Button>
-        ) : null}
-      </div>
+      ) : null}
       {transfer ? (
         <PendingOwnershipTransfer
           memberId={person.id}
@@ -264,16 +263,19 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
               </div>
             )}
           />
-          {held.length > 0 ? (
-            <ul className="mt-4 max-w-[72ch] space-y-1 text-muted-foreground text-sm">
-              {held.map(({ name: role, allows }) => (
-                <li key={role}>
-                  <span className="font-medium text-foreground">{role}:</span>{' '}
-                  {allows}
-                </li>
-              ))}
-            </ul>
-          ) : null}
+          <div className="mt-4 max-w-[72ch] space-y-1 text-muted-foreground text-sm">
+            {held.length > 0 ? (
+              <ul className="space-y-1">
+                {held.map(({ name: role, allows }) => (
+                  <li key={role}>
+                    <span className="font-medium text-foreground">{role}:</span>{' '}
+                    {allows}
+                  </li>
+                ))}
+              </ul>
+            ) : null}
+            <p>{m.person_access_note()}</p>
+          </div>
         </CardContent>
       </Card>
       {start ? (
@@ -348,6 +350,7 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
           card={dialog.card}
           isSelf={isSelf}
           drop={isSelf ? { canTakeBack: canGiveRoles } : undefined}
+          take={!isSelf}
           open={open}
           onOpenChange={setOpen}
         />

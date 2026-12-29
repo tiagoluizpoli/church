@@ -214,6 +214,18 @@ describe('Assign board route', () => {
     ).toBeVisible();
   });
 
+  it('ignores a filter that no longer exists in an old address', async () => {
+    renderRoute({
+      initialPath:
+        '/app/schedules/ministry-1/cycle-1/assign?weekday=0&dateSpan=ends',
+      churchTimezone: 'UTC',
+    });
+
+    expect(
+      await screen.findByTestId('cycle-builder-dates-button'),
+    ).toBeInTheDocument();
+  });
+
   it('shows the screen switch with Montar escala as the current screen and Horários one click away', async () => {
     renderRoute({
       initialPath: '/app/schedules/ministry-1/cycle-1/assign?days=2026-07-12',

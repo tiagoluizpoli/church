@@ -7,7 +7,6 @@ import type {
 import {
   deriveEventDates,
   enumerateDates,
-  eventMatchesDateSpan,
   eventOccursOnDay,
   eventTimeBlocksOnDay,
 } from '@/features/scheduling/utils/builder/cycle-builder-date.utils';
@@ -224,27 +223,6 @@ describe('a 22:00 Friday → 01:00 Saturday church-local Event', () => {
       }),
     ).toEqual([]);
   });
-
-  it('matches a "starts" date-span filter on Friday, not Saturday', () => {
-    expect(
-      eventMatchesDateSpan({
-        event,
-        mode: 'starts',
-        rangeStart: '2027-01-08',
-        rangeEnd: '2027-01-08',
-        timeZone: CHURCH_TIMEZONE,
-      }),
-    ).toBe(true);
-    expect(
-      eventMatchesDateSpan({
-        event,
-        mode: 'starts',
-        rangeStart: '2027-01-09',
-        rangeEnd: '2027-01-09',
-        timeZone: CHURCH_TIMEZONE,
-      }),
-    ).toBe(false);
-  });
 });
 
 describe('eventOccursOnDay', () => {
@@ -370,34 +348,6 @@ describe('eventTimeBlocksOnDay', () => {
         timeZone: CHURCH_TIMEZONE,
       }),
     ).toEqual([dayTwo]);
-  });
-});
-
-describe('eventMatchesDateSpan', () => {
-  it('reads the event span in church-local days', () => {
-    const event = makeEvent();
-    // The Jan 5 UTC end bound must not push the event outside a Jan 4 range.
-    expect(
-      eventMatchesDateSpan({
-        event,
-        mode: 'within',
-        rangeStart: '2027-01-04',
-        rangeEnd: '2027-01-04',
-        timeZone: CHURCH_TIMEZONE,
-      }),
-    ).toBe(true);
-  });
-
-  it('still excludes an event outside the range', () => {
-    expect(
-      eventMatchesDateSpan({
-        event: makeEvent(),
-        mode: 'starts',
-        rangeStart: '2027-01-06',
-        rangeEnd: '2027-01-31',
-        timeZone: CHURCH_TIMEZONE,
-      }),
-    ).toBe(false);
   });
 });
 

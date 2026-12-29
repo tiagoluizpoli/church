@@ -1,282 +1,258 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatWeekdayPluralOfIndex } from '@lunalabs/time';
 import {
+  formatDayAndMonth,
+  formatWeekdayPluralOfIndex,
+  parseCalendarDay,
+} from '@lunalabs/time';
+import {
+  CalendarIcon,
   CheckIcon,
   ChevronDownIcon,
   ChevronUpIcon,
-  FilterIcon,
   XIcon,
 } from 'lucide-react';
-import { dateLabel } from '../../../utils/builder/cycle-builder-date.utils';
+import { useId } from 'react';
+import {
+  dateLabel,
+  weekdayForDayKey,
+} from '../../../utils/builder/cycle-builder-date.utils';
 import type {
   CycleBuilderDateFiltersProps,
-  DateChoice,
+  DayRange,
+  WeekdayIndex,
 } from './cycle-builder-date-filters.types';
 import { DatePickerField } from '@/components/date-picker-field';
-import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from '@/components/ui/collapsible';
 import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { cn } from '@/lib/utils';
 
-/** `Label`'s type treatment for a `<legend>`, which names a group of controls. */
-const GROUP_LABEL_CLASS =
-  'flex select-none items-center gap-2 text-xs leading-none';
+// The outline button sets its own dark border and fill, hence the `dark:` pairs.
+const CHOSEN_CLASS =
+  'border-primary bg-primary/10 text-primary hover:bg-primary/15 dark:border-primary dark:bg-primary/15 dark:hover:bg-primary/20';
 /** A chosen toggle has a border, a tint and a tick, never a tint alone. */
 const TOGGLE_CLASS =
-  'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:hover:bg-primary/15';
+  'aria-pressed:border-primary aria-pressed:bg-primary/10 aria-pressed:text-primary aria-pressed:hover:bg-primary/15 dark:aria-pressed:border-primary dark:aria-pressed:bg-primary/15';
 
 /**
- * The date-filter toolbar. The row of dates has one control (hidden, the days
- * with events, every day of the cycle). Date filters fold behind one disclosure
- * that says how many are on (B-4); on a phone the search folds there too.
+ * The board's date controls: the search, one button saying which dates show, and
+ * the row it opens. Dates, weekdays and De/Até all write the one selection, so
+ * choosing one visibly replaces the other.
  */
 export function CycleBuilderDateFilters({
   open,
   onOpenChange,
   eventQuery,
   onEventQueryChange,
-  dateChoice,
-  onDateChoiceChange,
   selectedDates,
-  onClearSelectedDates,
-  dateSpanMode,
-  onDateSpanModeChange,
-  rangeStart,
-  onRangeStartChange,
-  rangeEnd,
-  onRangeEndChange,
+  onSelectedDatesChange,
+  selectableDates,
+  shownCount,
+  eventDates,
+  showEmptyDays,
+  onShowEmptyDaysChange,
   cycleStartDate,
   cycleEndDate,
-  weekdayFilters,
-  weekday,
-  onWeekdayChange,
-  activeDateFilterCount,
-  filtersAreDefault,
-  onClearFilters,
-  visibleDateCount,
-  totalDateCount,
+  children,
 }: CycleBuilderDateFiltersProps) {
   const isPhone = useMediaQuery('(max-width: 767px)');
   const locale = getLocale();
-  const choices: { value: DateChoice; label: string }[] = [
-    { value: 'hidden', label: m.builder_ui_dates_hidden_choice() },
-    { value: 'event_dates', label: m.builder_ui_event_dates() },
-    { value: 'all_cycle_dates', label: m.builder_ui_all_cycle_dates() },
-  ];
-  const [firstSelected, ...otherSelected] = selectedDates;
-  const onlyLabel =
-    dateChoice !== 'hidden' || !firstSelected
-      ? null
-      : otherSelected.length
-        ? m.builder_ui_dates_only_many({ count: selectedDates.length })
-        : m.builder_ui_dates_only_one({
-            date: dateLabel({ day: firstSelected, locale }).toLocaleLowerCase(
-              locale,
-            ),
-          });
-  const foldedCount =
-    activeDateFilterCount + (isPhone && eventQuery !== '' ? 1 : 0);
-  const search = (
-    <div className="space-y-1">
-      <Label htmlFor="cycle-builder-event-search">
-        {m.builder_ui_search_events()}
-      </Label>
-      <Input
-        id="cycle-builder-event-search"
-        value={eventQuery}
-        onChange={(event) => onEventQueryChange(event.target.value)}
-        placeholder={m.builder_ui_search_events_placeholder()}
-        aria-label={m.builder_ui_search_events()}
-        className="w-40"
-      />
-    </div>
-  );
+  const id = useId();
+  const size = isPhone ? 'touch' : 'default';
+  const count = selectedDates.length;
+  const [first] = selectedDates;
+  const last = selectedDates.at(-1);
+
+  const ofWeekday = (weekday: number) =>
+    selectableDates.filter((day) => weekdayForDayKey({ day }) === weekday);
+  const isSelection = (days: string[]) =>
+    days.length === count && days.every((day) => selectedDates.includes(day));
+  const repeats = [0, 1, 2, 3, 4, 5, 6].filter(
+    (weekday) =>
+      eventDates.filter((day) => weekdayForDayKey({ day }) === weekday).length >
+      1,
+  ) as WeekdayIndex[];
+  const weekday = repeats.find((day) => isSelection(ofWeekday(day)));
+  const from = first ? selectableDates.indexOf(first) : -1;
+  const isRange =
+    weekday === undefined &&
+    from !== -1 &&
+    isSelection(selectableDates.slice(from, from + count));
+  const rangeStart = isRange && first ? first : cycleStartDate;
+  const rangeEnd = isRange && last ? last : cycleEndDate;
+  const chooseRange = ({ start, end }: DayRange) => {
+    const days = selectableDates.filter((day) => day >= start && day <= end);
+    // A range with no date in it would read as "show everything".
+    if (!days.length) return;
+    onSelectedDatesChange(
+      days.length === selectableDates.length ? [] : [...days],
+    );
+  };
+  const short = (day: string) =>
+    formatDayAndMonth({ day: parseCalendarDay({ value: day }) });
+  const label = () => {
+    if (!first || !last)
+      return m.builder_ui_dates_button_all({ count: shownCount });
+    if (count === 1)
+      return m.builder_ui_dates_only_one({
+        date: dateLabel({ day: first, locale }).toLocaleLowerCase(locale),
+      });
+    if (weekday !== undefined)
+      return m.builder_ui_dates_button_weekday({
+        weekdays: formatWeekdayPluralOfIndex({
+          index: weekday,
+          locale,
+        }).toLocaleLowerCase(locale),
+        count,
+      });
+    if (isRange)
+      return m.builder_ui_dates_button_range({
+        from: short(first),
+        to: short(last),
+        count,
+      });
+    return m.builder_ui_dates_only_many({ count });
+  };
+
   return (
-    <Collapsible
-      open={open}
-      onOpenChange={onOpenChange}
-      className="space-y-3 border-b pb-3"
-    >
-      <section className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        {isPhone ? null : search}
-        {/* A fieldset, not a `Label`: the legend names a group of toggles (B-3). */}
-        <fieldset className="space-y-1">
-          <legend className={GROUP_LABEL_CLASS}>{m.builder_ui_dates()}</legend>
-          <div className="flex flex-wrap gap-1">
-            {choices.map(({ value, label }) => (
-              <Button
-                key={value}
-                type="button"
-                variant="outline"
-                aria-pressed={dateChoice === value}
-                // The three fit one line at 390 px.
-                className={`${TOGGLE_CLASS} max-md:gap-1 max-md:px-2`}
-                onClick={() => onDateChoiceChange(value)}
-              >
-                {dateChoice === value ? (
-                  <CheckIcon aria-hidden="true" data-icon="inline-start" />
-                ) : null}
-                {label}
-              </Button>
-            ))}
-          </div>
-        </fieldset>
-        <CollapsibleTrigger
-          data-testid="cycle-builder-date-filters"
-          render={<Button type="button" variant="outline" />}
+    <div className="space-y-3 border-b pb-3">
+      <div className="flex flex-wrap items-center gap-2">
+        <Input
+          value={eventQuery}
+          onChange={(event) => onEventQueryChange(event.target.value)}
+          placeholder={m.builder_ui_search_events_placeholder()}
+          aria-label={m.builder_ui_search_events()}
+          className={cn('w-52', isPhone && 'h-11 w-full text-sm')}
+        />
+        <Button
+          type="button"
+          variant="outline"
+          size={size}
+          aria-expanded={open}
+          aria-controls={id}
+          data-testid="cycle-builder-dates-button"
+          className={cn(count > 0 && CHOSEN_CLASS)}
+          onClick={() => onOpenChange(!open)}
         >
-          <FilterIcon className="size-3.5" />
-          {isPhone
-            ? m.my_schedule_filters_button()
-            : m.builder_ui_date_filters()}
-          {foldedCount > 0 ? (
-            <Badge variant="secondary">{foldedCount}</Badge>
-          ) : null}
+          <CalendarIcon aria-hidden="true" data-icon="inline-start" />
+          {label()}
           {open ? (
-            <ChevronUpIcon className="size-3.5" />
+            <ChevronUpIcon aria-hidden="true" data-icon="inline-end" />
           ) : (
-            <ChevronDownIcon className="size-3.5" />
+            <ChevronDownIcon aria-hidden="true" data-icon="inline-end" />
           )}
-        </CollapsibleTrigger>
-        {onlyLabel ? (
+        </Button>
+        {/* Open, the row has its own "Todas". */}
+        {!open && count > 0 ? (
           <Button
             type="button"
             variant="outline"
+            size={size}
             data-testid="cycle-builder-selected-days"
-            aria-label={`${onlyLabel}: ${m.builder_ui_dates_show_every()}`}
-            className="border-primary bg-primary/10 text-primary hover:bg-primary/15"
-            onClick={onClearSelectedDates}
+            aria-label={m.builder_ui_dates_show_every()}
+            onClick={() => onSelectedDatesChange([])}
           >
-            {onlyLabel}
-            <XIcon aria-hidden="true" data-icon="inline-end" />
+            <XIcon aria-hidden="true" data-icon="inline-start" />
+            {m.builder_ui_dates_all_short()}
           </Button>
         ) : null}
-        <div className="ml-auto flex items-end gap-3">
-          {filtersAreDefault ? null : (
-            <Button type="button" variant="ghost" onClick={onClearFilters}>
-              {m.builder_ui_clear_filters()}
-            </Button>
-          )}
-          <span className="pb-1.5 text-muted-foreground text-xs">
-            {m.builder_ui_dates_visible({
-              visible: visibleDateCount,
-              total: totalDateCount,
-            })}
-          </span>
-        </div>
-      </section>
-      <CollapsibleContent className="flex flex-wrap items-end gap-x-6 gap-y-3">
-        {isPhone ? search : null}
-        <div className="flex flex-wrap items-end gap-2">
-          <div className="space-y-1">
-            <Label htmlFor="cycle-builder-date-span-mode">
-              {m.builder_ui_date_range()}
-            </Label>
-            {/* No height-forcing wrapper: `SelectTrigger` now reads the
-                surrounding `FormControlSizeProvider` like every other
-                control on this row (B-7). */}
-            <Select
-              value={dateSpanMode}
-              onValueChange={(value) => {
-                if (
-                  value === 'starts' ||
-                  value === 'ends' ||
-                  value === 'within'
-                )
-                  onDateSpanModeChange(value);
-              }}
-            >
-              <SelectTrigger
-                id="cycle-builder-date-span-mode"
-                data-testid="cycle-builder-date-span-mode"
-                className="w-32"
-              >
-                <SelectValue>
-                  {
-                    {
-                      starts: m.builder_ui_starts(),
-                      ends: m.builder_ui_ends(),
-                      within: m.builder_ui_within(),
-                    }[dateSpanMode]
-                  }
-                </SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="starts">{m.builder_ui_starts()}</SelectItem>
-                <SelectItem value="ends">{m.builder_ui_ends()}</SelectItem>
-                <SelectItem value="within">{m.builder_ui_within()}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="cycle-builder-date-start-filter">
-              {m.builder_ui_from()}
-            </Label>
-            <DatePickerField
-              id="cycle-builder-date-start-filter"
-              value={rangeStart}
-              onChange={onRangeStartChange}
-              placeholder={m.builder_ui_from()}
-              minDate={cycleStartDate}
-              maxDate={cycleEndDate}
-            />
-          </div>
-          <div className="space-y-1">
-            <Label htmlFor="cycle-builder-date-end-filter">
-              {m.builder_ui_to()}
-            </Label>
-            <DatePickerField
-              id="cycle-builder-date-end-filter"
-              value={rangeEnd}
-              onChange={onRangeEndChange}
-              placeholder={m.builder_ui_to()}
-              minDate={cycleStartDate}
-              maxDate={cycleEndDate}
-            />
-          </div>
-        </div>
-        {weekdayFilters.length > 0 ? (
-          <fieldset className="space-y-1">
-            <legend className={GROUP_LABEL_CLASS}>
-              {m.builder_ui_repeats()}
-            </legend>
-            <div className="flex flex-wrap gap-1">
-              {weekdayFilters.map((day) => (
-                <Button
-                  key={day}
-                  type="button"
-                  variant="outline"
-                  aria-pressed={weekday === day}
-                  className={TOGGLE_CLASS}
-                  onClick={() => onWeekdayChange(weekday === day ? null : day)}
+        <p className="sr-only" aria-live="polite">
+          {count === 0
+            ? m.builder_ui_dates_showing_all()
+            : count === 1
+              ? m.builder_ui_dates_selected_one()
+              : m.builder_ui_dates_selected_many({ count })}
+        </p>
+      </div>
+      <div id={id} hidden={!open} className="space-y-3">
+        {open ? (
+          <>
+            {children}
+            <div className="flex flex-wrap items-center gap-x-6 gap-y-2">
+              {repeats.length > 0 ? (
+                // biome-ignore lint/a11y/useSemanticElements: a fieldset needs a form legend; these toggle buttons are not form fields.
+                <div
+                  role="group"
+                  aria-label={m.builder_ui_repeats()}
+                  className="flex flex-wrap gap-1"
                 >
-                  {weekday === day ? (
-                    <CheckIcon aria-hidden="true" data-icon="inline-start" />
-                  ) : null}
-                  {formatWeekdayPluralOfIndex({
-                    index: day as 0 | 1 | 2 | 3 | 4 | 5 | 6,
-                    locale: getLocale(),
-                  })}
-                </Button>
-              ))}
+                  {repeats.map((day) => (
+                    <Button
+                      key={day}
+                      type="button"
+                      variant="outline"
+                      size={size}
+                      aria-pressed={weekday === day}
+                      className={TOGGLE_CLASS}
+                      onClick={() =>
+                        onSelectedDatesChange(
+                          weekday === day ? [] : ofWeekday(day),
+                        )
+                      }
+                    >
+                      {weekday === day ? (
+                        <CheckIcon
+                          aria-hidden="true"
+                          data-icon="inline-start"
+                        />
+                      ) : null}
+                      {formatWeekdayPluralOfIndex({ index: day, locale })}
+                    </Button>
+                  ))}
+                </div>
+              ) : null}
+              <div
+                data-testid="cycle-builder-date-range"
+                data-chosen={isRange || undefined}
+                className={cn(
+                  'grid grid-cols-[auto_1fr_auto_1fr] items-center gap-2 text-xs max-md:w-full md:flex',
+                  isRange &&
+                    '[&_button]:border-primary [&_button]:bg-primary/10 [&_button]:text-primary dark:[&_button]:border-primary dark:[&_button]:bg-primary/15',
+                )}
+              >
+                <span id={`${id}-from-label`}>{m.builder_ui_from()}</span>
+                <DatePickerField
+                  id={`${id}-from`}
+                  aria-labelledby={`${id}-from-label ${id}-from`}
+                  data-testid="cycle-builder-date-from"
+                  value={rangeStart}
+                  onChange={(value) =>
+                    chooseRange({ start: value, end: rangeEnd })
+                  }
+                  minDate={cycleStartDate}
+                  maxDate={rangeEnd}
+                />
+                <span id={`${id}-to-label`}>{m.builder_ui_to()}</span>
+                <DatePickerField
+                  id={`${id}-to`}
+                  aria-labelledby={`${id}-to-label ${id}-to`}
+                  data-testid="cycle-builder-date-to"
+                  value={rangeEnd}
+                  onChange={(value) =>
+                    chooseRange({ start: rangeStart, end: value })
+                  }
+                  minDate={rangeStart}
+                  maxDate={cycleEndDate}
+                />
+              </div>
+              <Button
+                type="button"
+                variant="outline"
+                size={size}
+                aria-pressed={showEmptyDays}
+                className={TOGGLE_CLASS}
+                onClick={() => onShowEmptyDaysChange(!showEmptyDays)}
+              >
+                {showEmptyDays ? (
+                  <CheckIcon aria-hidden="true" data-icon="inline-start" />
+                ) : null}
+                {m.builder_ui_dates_show_empty()}
+              </Button>
             </div>
-          </fieldset>
+          </>
         ) : null}
-      </CollapsibleContent>
-    </Collapsible>
+      </div>
+    </div>
   );
 }

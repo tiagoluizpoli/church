@@ -164,7 +164,7 @@ export function paymentNow({
   }
   return {
     today: price,
-    later: isOn ? stops : m.church_modules_pay_at_once(),
+    later: isOn ? stops : m.church_modules_pay_from_turn_on(),
   };
 }
 

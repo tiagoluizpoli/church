@@ -1163,13 +1163,15 @@ describe("the confirm window and the Module's Trial", () => {
     );
   });
 
-  it('off after its Trial: says that charging starts with the switch', async () => {
+  it('off after its Trial: says from which day it counts, not that it is charged then', async () => {
     stored = { ...stored, isOn: false, ...trialTo('2026-12-20') };
     open();
     await theSwitch();
 
     const item = screen.getByRole('listitem', { name: NAME });
-    expect(item).toHaveTextContent(/R\$\s99\/mês, cobrado já ao ligar/);
+    expect(item).toHaveTextContent(
+      /R\$\s99\/mês, a partir do dia em que ligar/,
+    );
     expect(item).not.toHaveTextContent(/grátis/i);
   });
 });

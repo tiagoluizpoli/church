@@ -297,7 +297,7 @@ describe('what is paid today', () => {
     [
       'off, its Trial used',
       { isOn: false },
-      /Desligada.*R\$\s99\/mês, cobrado já ao ligar$/,
+      /Desligada.*R\$\s99\/mês, a partir do dia em que ligar$/,
     ],
   ])('%s', async (_, given, said) => {
     modules = [item('scheduling', [50, 99, 139], given)];

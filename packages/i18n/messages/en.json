@@ -2966,7 +2966,7 @@
   "church_modules_pay_courtesy_until": "Courtesy until {date}",
   "church_modules_pay_courtesy": "No cost during the courtesy",
   "church_modules_pay_later": "then {price}",
-  "church_modules_pay_at_once": "charged as soon as it is on",
+  "church_modules_pay_from_turn_on": "from the day it is turned on",
   "church_modules_pay_stops_on": "turns off on {date}",
   "church_modules_pay_stops_after_event": "turns off after the event",
   "church_modules_next_size_price": "If the church goes over {upTo} members: {price}",

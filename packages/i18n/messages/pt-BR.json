@@ -2966,7 +2966,7 @@
   "church_modules_pay_courtesy_until": "Cortesia até {date}",
   "church_modules_pay_courtesy": "Sem custo durante a cortesia",
   "church_modules_pay_later": "depois {price}",
-  "church_modules_pay_at_once": "cobrado já ao ligar",
+  "church_modules_pay_from_turn_on": "a partir do dia em que ligar",
   "church_modules_pay_stops_on": "desliga em {date}",
   "church_modules_pay_stops_after_event": "desliga depois do evento",
   "church_modules_next_size_price": "Se a igreja passar de {upTo} membros: {price}",

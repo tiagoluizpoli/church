@@ -8,6 +8,7 @@ import { EventEditPage } from '@/features/core/calendar/components/planning-admi
 import { InviteDialog } from '@/features/core/invitations/components/invite-dialog';
 import { ChangeMinistryAccessDialog } from '@/features/core/people/components/change-ministry-access-dialog';
 import { GiveRoleDialog } from '@/features/core/people/components/give-role-dialog';
+import { RemoveFromMinistryDialog } from '@/features/core/people/components/remove-from-ministry-dialog';
 import type { GetPerson200 } from '@/infrastructure/api/churchAPI.schemas';
 import { AccessReadsProvider } from '@/shared/components/access-reads';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
@@ -105,6 +106,17 @@ const levelDialog = (held: 'leader' | 'volunteer') => (
   />
 );
 
+const removeDialog = (isSelf: boolean) => (
+  <RemoveFromMinistryDialog
+    memberId="u-ana"
+    personName="Ana"
+    card={card('volunteer')}
+    isSelf={isSelf}
+    open
+    onOpenChange={vi.fn()}
+  />
+);
+
 interface TextCase {
   place: string;
   ui: ReactElement;
@@ -195,6 +207,30 @@ const CASES: TextCase[] = [
     off: {
       pt: 'Cuida das pessoas de um ministério.',
       en: "Looks after a ministry's people.",
+    },
+  },
+  {
+    place: 'removing someone from a Ministry',
+    ui: removeDialog(false),
+    on: {
+      pt: 'Ana deixa de servir em Louvor, e as consultas de disponibilidade em aberto deste ministério são retiradas. O serviço anterior, as funções e os outros ministérios continuam. Para voltar, adicione a pessoa ao ministério de novo.',
+      en: 'Ana stops serving in Louvor, and their open availability checks for it are withdrawn. Past service, Roles and other Ministries stay. To rejoin, add them to the Ministry again.',
+    },
+    off: {
+      pt: 'Ana deixa de servir em Louvor. O serviço anterior, as funções e os outros ministérios continuam. Para voltar, adicione a pessoa ao ministério de novo.',
+      en: 'Ana stops serving in Louvor. Past service, Roles and other Ministries stay. To rejoin, add them to the Ministry again.',
+    },
+  },
+  {
+    place: 'leaving a Ministry',
+    ui: removeDialog(true),
+    on: {
+      pt: 'Você deixa de servir em Louvor, e as consultas de disponibilidade em aberto deste ministério são retiradas. Seu serviço anterior, suas funções e seus outros ministérios continuam. Para voltar, alguém precisa adicionar você ao ministério de novo.',
+      en: 'You stop serving in Louvor, and its open availability requests are withdrawn. Your past service, Roles and other Ministries stay. To come back, someone needs to add you to the Ministry again.',
+    },
+    off: {
+      pt: 'Você deixa de servir em Louvor. Seu serviço anterior, suas funções e seus outros ministérios continuam. Para voltar, alguém precisa adicionar você ao ministério de novo.',
+      en: 'You stop serving in Louvor. Your past service, Roles and other Ministries stay. To come back, someone needs to add you to the Ministry again.',
     },
   },
 ];

@@ -1,49 +1,26 @@
 import { m } from '@church/i18n/messages';
 import { ChevronDown, ChevronRight } from 'lucide-react';
-import { type ReactNode, useCallback, useState } from 'react';
+import { useCallback, useState } from 'react';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { DataTableItemInput } from '@/components/ui/data-table';
+import type {
+  GroupedGroupRow,
+  GroupedRow,
+  GroupedRowPropsInput,
+  GroupLeavesInput,
+  GroupRowLabelProps,
+  LeafIndentInput,
+  LeafRowClassNameInput,
+  MobileGroupHeadingProps,
+  UseGroupCollapseInput,
+  VisibleRowsInput,
+} from '@/components/ui/data-table-groups.types';
 import { cn } from '@/lib/utils';
 
 /** Nested rows for `DataTable`: a pre-ordered list folded into group rows
  * (month → week → day, week → day → block, template → block …) above its
  * leaf rows, with the shared indent, underline, fold button and phone rails. */
-
-export interface GroupedGroupRow<L> {
-  kind: 'group';
-  /** Unique within the list: the keys of every enclosing level, joined. */
-  key: string;
-  /** 0 for the outermost level. */
-  depth: number;
-  /** Keys of the enclosing groups, outermost first; folding any hides it. */
-  path: string[];
-  /** The group's first leaf, which carries its labels. */
-  leaf: L;
-  /** Leaves inside it. */
-  count: number;
-  /** Folded on screen; set per render so react-aria re-renders the row. */
-  isCollapsed?: boolean;
-}
-
-export interface GroupedLeafRow<L> {
-  kind: 'leaf';
-  key: string;
-  /** How many groups it sits in. */
-  depth: number;
-  path: string[];
-  leaf: L;
-}
-
-export type GroupedRow<L> = GroupedGroupRow<L> | GroupedLeafRow<L>;
-
-export interface GroupLeavesInput<L> {
-  /** Already in display order: a group starts wherever its key changes. */
-  leaves: L[];
-  /** One key per level, outermost first. */
-  levels: ((leaf: L) => string)[];
-  leafKey: (leaf: L) => string;
-}
 
 /** Flattens ordered leaves into group and leaf rows. A new outer group
  * restarts every group inside it. */
@@ -86,15 +63,6 @@ export function groupLeaves<L>({
       },
     ];
   });
-}
-
-export interface UseGroupCollapseInput {
-  /** Group keys folded on first render. */
-  defaultCollapsed?: Iterable<string>;
-}
-
-export interface VisibleRowsInput<L> {
-  rows: GroupedRow<L>[];
 }
 
 /** Fold state for grouped rows. `visible` drops rows inside a folded group
@@ -173,12 +141,6 @@ const SELECTED_START = [
   '[&>:first-child]:before:left-[7.75rem]',
 ];
 
-interface LeafRowClassNameInput {
-  step: number;
-  selected: boolean;
-  extra?: string;
-}
-
 function leafRowClassName({ step, selected, extra }: LeafRowClassNameInput) {
   return cn(
     LEAF_LINE[step],
@@ -192,11 +154,6 @@ function leafRowClassName({ step, selected, extra }: LeafRowClassNameInput) {
  * for groups with a fold button, whose label already sits a step in. */
 export function leafIndentStep({ depth, nested }: LeafIndentInput): number {
   return nested ? depth + 1 : depth;
-}
-
-export interface LeafIndentInput {
-  depth: number;
-  nested?: boolean;
 }
 
 /** Phone tree lines: one 1px rail per enclosing group, each under its group's
@@ -215,17 +172,6 @@ const HEADINGS = ['h2', 'h3', 'h4', 'h5', 'h6'] as const;
 /** Group weight by depth: the outermost semibold, the rest medium. */
 export function groupWeight(depth: number): string {
   return depth === 0 ? 'font-semibold' : 'font-medium';
-}
-
-export interface GroupedRowPropsInput<L> {
-  /** Classes for a group row; defaults to `groupWeight` and `text-sm`. */
-  groupClassName?: (row: GroupedGroupRow<L>) => string | undefined;
-  /** Extra classes for a leaf row. */
-  leafClassName?: (row: GroupedLeafRow<L>) => string | undefined;
-  /** Leaves sit one step deeper than their group's label (see `leafIndentStep`). */
-  nestLeaves?: boolean;
-  /** The leaf the page has open; painted inset, its other cues (aria-current, weight) stay the caller's. */
-  isSelected?: (row: GroupedLeafRow<L>) => boolean;
 }
 
 /** Spread into `DataTable`: group rows span every column, and each underline
@@ -251,18 +197,6 @@ export function groupedRowProps<L>({
             extra: leafClassName?.(item),
           }),
   };
-}
-
-export interface GroupRowLabelProps<L> {
-  item: GroupedGroupRow<L>;
-  label: ReactNode;
-  /** Plain-text name for the fold button's label. */
-  name: string;
-  /** False renders the label alone, with no fold button or count. */
-  collapsible?: boolean;
-  onToggle?: (key: string) => void;
-  /** Extra classes for the fold button. */
-  buttonClassName?: string;
 }
 
 /** A desktop group row's cell: the fold chevron, the label, the count. */
@@ -314,19 +248,6 @@ export function GroupRowLabel<L>({
       )}
     </span>
   );
-}
-
-export interface MobileGroupHeadingProps<L> {
-  item: GroupedGroupRow<L>;
-  label: ReactNode;
-  collapsible?: boolean;
-  onToggle?: (key: string) => void;
-  /** Heading classes; defaults to `groupWeight` plus `text-sm`. */
-  className?: string;
-  /** Draw the tree rails of its enclosing groups. */
-  rails?: boolean;
-  /** Heading level of the outermost group: the next under the page's last heading. */
-  headingLevel?: 2 | 3;
 }
 
 /** A phone group heading, its level from depth (`headingLevel` outermost). Collapsible,

@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { ChevronRightIcon } from 'lucide-react';
+import { useId } from 'react';
 import {
   describeUsualSetupEntry,
   formatTimeRange,
@@ -12,22 +13,20 @@ import type {
   UsualSetupListProps,
 } from './usual-setup-list.types';
 import { RowActions, RowViewAction } from '@/components/row-actions';
-import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import {
   GROUP_INDENT,
-  type GroupedRow,
   GroupRowLabel,
   groupedRowProps,
   groupLeaves,
   MobileGroupHeading,
 } from '@/components/ui/data-table-groups';
+import type { GroupedRow } from '@/components/ui/data-table-groups.types';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useUsualSetup } from '@/features/scheduling/components/usual-setup/usual-setup-queries';
-import { useMinistryScheduling } from '@/features/scheduling/hooks/use-ministry-scheduling';
 import { cn } from '@/lib/utils';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -54,7 +53,7 @@ function TemplateLabel({ block }: TemplateLabelProps) {
   );
 }
 
-/** The Usual setup tab: every current Time block and what this Ministry serves there. */
+/** The Usual setup: every current Time block and what this Ministry serves there. */
 export function UsualSetupList({ ministryId }: UsualSetupListProps) {
   const { access } = useCallerCapabilities();
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
@@ -63,7 +62,7 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
     record: { churchId },
   });
   const setup = useUsualSetup({ ministryId });
-  const scheduling = useMinistryScheduling({ ministryId }).data;
+  const headingId = useId();
   // One group per template, in order of first appearance: groupLeaves starts a
   // group wherever the key changes, so blocks that arrive apart are gathered first.
   const byTemplate = new Map<string, UsualSetupBlock[]>();
@@ -79,18 +78,15 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
   });
 
   return (
-    <section className="space-y-4" aria-label={m.usual_setup_list_label()}>
-      <p className="text-muted-foreground text-sm">
-        {m.usual_setup_description()}
-      </p>
-      {scheduling?.state === 'stopping' ? (
-        <Alert role="note">
-          <AlertDescription>
-            <strong>{m.usual_setup_stopping_title()}</strong>{' '}
-            {m.usual_setup_stopping_description()}
-          </AlertDescription>
-        </Alert>
-      ) : null}
+    <section aria-labelledby={headingId} className="min-w-0 space-y-4">
+      <div className="space-y-1">
+        <h3 id={headingId} className="workspace-section-title">
+          {m.usual_setup_list_label()}
+        </h3>
+        <p className="max-w-[72ch] text-muted-foreground text-sm">
+          {m.usual_setup_description()}
+        </p>
+      </div>
       {setup.isPending ? (
         <Pending label={m.usual_setup_loading()} className="space-y-2">
           <Skeleton className="h-6 w-48" />
@@ -187,6 +183,7 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
                   label={<TemplateLabel block={item.leaf} />}
                   collapsible={false}
                   rails={false}
+                  headingLevel={4}
                   // Keeps this list's divider heading: one level, nothing to fold.
                   className="border-b pb-1 font-semibold text-sm"
                 />
@@ -194,7 +191,7 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
             const block = item.leaf;
             return (
               <Link
-                to="/app/ministries/$ministryId/usual-setup/$blockId"
+                to="/app/ministries/$ministryId/settings/scheduling/$blockId"
                 params={{
                   ministryId,
                   blockId: block.sourceTemplateTimeBlockId,
@@ -236,7 +233,7 @@ export function UsualSetupList({ ministryId }: UsualSetupListProps) {
                   label={m.row_actions_view_label({ name: item.leaf.label })}
                   render={
                     <Link
-                      to="/app/ministries/$ministryId/usual-setup/$blockId"
+                      to="/app/ministries/$ministryId/settings/scheduling/$blockId"
                       params={{
                         ministryId,
                         blockId: item.leaf.sourceTemplateTimeBlockId,

@@ -30,6 +30,7 @@ import { memberRangeOf } from '../domain/services/pricing/member-range';
 import { dueTrialNotice } from '../domain/services/trial/trial-notice';
 import type { BillingNotificationRequestSchemas } from '@/modules/billing/domain/billing-notification-kinds';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 /** How many Trials, or Churches, the job reads at a time; a run reads every batch. */
@@ -54,6 +55,10 @@ const TERMS_LOOKBACK_MS = 2 * 24 * 60 * 60 * 1000;
 export class NotifyTrialEndingJob implements TimedJob {
   readonly name = 'billing.notify-trial-ending';
   readonly intervalMs: number;
+  private readonly churchAccessRepository: Pick<
+    ChurchAccessRepository,
+    'keepChurch'
+  >;
   private readonly moduleTrialRepository: ModuleTrialRepository;
   private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly billingAudienceRepository: BillingAudienceRepository;
@@ -65,6 +70,7 @@ export class NotifyTrialEndingJob implements TimedJob {
   private readonly noticeDays: readonly number[];
 
   constructor({
+    churchAccessRepository,
     moduleTrialRepository,
     courtesyRepository,
     billingAudienceRepository,
@@ -75,6 +81,7 @@ export class NotifyTrialEndingJob implements TimedJob {
     unitOfWork,
     policy,
   }: NotifyTrialEndingJobDependencies) {
+    this.churchAccessRepository = churchAccessRepository;
     this.moduleTrialRepository = moduleTrialRepository;
     this.courtesyRepository = courtesyRepository;
     this.billingAudienceRepository = billingAudienceRepository;
@@ -203,6 +210,8 @@ export class NotifyTrialEndingJob implements TimedJob {
     const { churchId, module, lastDay, chargeableFrom, timeZone } = trial;
     const firstBillOn = firstBillOnOf({ chargeableFrom });
     return this.unitOfWork.run(async (tx) => {
+      // The Church before its own row, the order the Church's deletion takes.
+      await this.churchAccessRepository.keepChurch({ churchId, tx });
       // No notice, and no mark, while its first Bill's month gets no Bill
       // (spec #1554, section 6). Read here: the batch may predate a Courtesy.
       const { periods } = await this.courtesyRepository.findFacts({

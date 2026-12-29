@@ -178,7 +178,7 @@ export class SectorController implements FastifyController {
           operationId: 'archiveSector',
           summary: 'Archive a Sector',
           description:
-            'Retire an active Sector from new use, keeping its history. Refused with typed blocker locations while upcoming ShiftRequirements or a UsualSetup headcount use it. While Volunteer Scheduling is off, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.',
+            'Retire an active Sector from new use, keeping its history. Refused with typed blocker locations while upcoming ShiftRequirements or a UsualSetup headcount use it. While Volunteer Scheduling is off or the Ministry stopped serving it, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.',
           params: sectorParamsSchema,
           body: archiveBodySchema,
           response: {

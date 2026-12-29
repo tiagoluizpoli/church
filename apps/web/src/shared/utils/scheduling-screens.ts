@@ -7,8 +7,8 @@ const SCHEDULING_SCREEN_PREFIXES = [
   '/app/_active-church/schedules',
   '/app/_active-church/my-schedule',
   '/app/_active-church/availability',
-  '/app/_active-church/ministries/$ministryId/usual-setup',
-  '/app/_active-church/ministries/$ministryId/event-groups',
+  '/app/_active-church/ministries/$ministryId/settings/scheduling',
+  '/app/_active-church/ministries/$ministryId/settings_/scheduling',
 ] as const;
 
 interface IsSchedulingScreenInput {

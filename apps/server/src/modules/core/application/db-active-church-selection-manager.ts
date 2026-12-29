@@ -30,6 +30,7 @@ function toSelectionOption({
     name: comparison.churchName,
     timezone: comparison.timezone,
     accessLevel: comparison.accessLevel,
+    isOwner: comparison.isOwner,
     availableAreas,
     logoUrl: churchLogoUrl({ objectStorage, logoKey: comparison.logoKey }),
     accentColor: comparison.accentColor,

@@ -16,7 +16,7 @@ import {
   WELCOME,
   WELCOME_ID,
   WORSHIP,
-} from './usual-setup.fixtures';
+} from '@/tests/routes/app/_active-church/ministries/$ministryId/settings/usual-setup.fixtures';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
@@ -34,6 +34,17 @@ vi.mock('@/utils/api-instances', async () => ({
     getMinistry: async () => WORSHIP,
     listSectors: (...args: unknown[]) => listSectors(...args),
     listMinistryRoles: (...args: unknown[]) => listMinistryRoles(...args),
+    getMinistryScheduling: async () => ({
+      state: 'serving',
+      stopWouldWait: false,
+      prepMinutes: 0,
+      wrapUpMinutes: 0,
+    }),
+    getEventGroups: async () => ({
+      groups: [],
+      catchAllName: null,
+      templates: [],
+    }),
     listUsualSetup: (...args: unknown[]) => listUsualSetup(...args),
     saveUsualSetupBlock: (...args: unknown[]) => saveUsualSetupBlock(...args),
   },
@@ -71,13 +82,13 @@ beforeEach(() => {
   listSectors.mockResolvedValue({ sectors: SECTORS });
   listMinistryRoles.mockResolvedValue({ roles: ROLES });
   getCallerCapabilities.mockResolvedValue(
-    callerCapabilitiesFixture({ ledMinistries: 1 }),
+    callerCapabilitiesFixture({ ledMinistryIds: [MINISTRY_ID] }),
   );
 });
 
 function renderEditor(blockId: string) {
   return renderRoute({
-    initialPath: `/app/ministries/${MINISTRY_ID}/usual-setup/${blockId}`,
+    initialPath: `/app/ministries/${MINISTRY_ID}/settings/scheduling/${blockId}`,
     churchTimezone: 'UTC',
   });
 }
@@ -111,7 +122,7 @@ function refusal(status: number, data: unknown) {
   } as AxiosResponse);
 }
 
-describe('/app/ministries/$ministryId/usual-setup/$blockId', () => {
+describe('/app/ministries/$ministryId/settings/scheduling/$blockId', () => {
   it('shows a skeleton while the reads first load, then the form', async () => {
     let release: (value: unknown) => void = () => undefined;
     listSectors.mockReturnValueOnce(
@@ -249,7 +260,7 @@ describe('/app/ministries/$ministryId/usual-setup/$blockId', () => {
     const list = await screen.findByTestId('data-table-mobile-list');
     expect(
       within(list).getByRole('link', { name: /^Welcome/ }),
-    ).toHaveTextContent(m.usual_setup_people_count_other({ count: 2 }));
+    ).toHaveTextContent(m.usual_setup_people_short_other({ count: 2 }));
   });
 
   it('refuses to save a serving block without people or with an invalid count', async () => {

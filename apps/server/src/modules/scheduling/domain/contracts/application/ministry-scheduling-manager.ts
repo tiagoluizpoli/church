@@ -72,7 +72,10 @@ export interface IMinistrySchedulingManager {
   getMinistryScheduling(
     input: GetMinistrySchedulingInput,
   ): Promise<MinistrySchedulingView>;
-  /** Saves the given values, then answers as `getMinistryScheduling`. */
+  /**
+   * Saves the given values, then answers as `getMinistryScheduling`.
+   * `MinistryNotServingError` for minutes of a stopped Ministry that stays so.
+   */
   updateMinistryScheduling(
     input: UpdateMinistrySchedulingInput,
   ): Promise<MinistrySchedulingView>;

@@ -80,6 +80,26 @@ describe('PublicEventsSection', () => {
     expect(screen.queryByRole('button', { name: 'Carregar mais' })).toBeNull();
   });
 
+  it('dates each event once, with the weekday, and lists only the times', async () => {
+    listPublicChurchEvents.mockResolvedValue(
+      page([
+        event('Culto', {
+          blocks: [
+            block(),
+            block({ label: 'Vigília', start: '2099-03-02T13:00:00.000Z' }),
+          ],
+        }),
+      ]),
+    );
+    renderWithProviders(<PublicEventsSection slug="ib" />);
+    await screen.findByRole('heading', { name: 'Culto' });
+
+    expect(screen.getByText('domingo, 01/03')).toBeInTheDocument();
+    expect(screen.getByText('10:00')).toBeInTheDocument();
+    // A block on another day keeps its own date.
+    expect(screen.getByText('02/03/2099 10:00')).toBeInTheDocument();
+  });
+
   it('marks cancelled events and blocks', async () => {
     listPublicChurchEvents.mockResolvedValue(
       page([

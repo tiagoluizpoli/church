@@ -52,6 +52,7 @@ export type ListActiveChurchOptions200ChurchesItem = {
   name: string;
   timezone: string;
   accessLevel: ListActiveChurchOptions200ChurchesItemAccessLevel;
+  isOwner: boolean;
   availableAreas: ListActiveChurchOptions200ChurchesItemAvailableAreasItem[];
   /** @nullable */
   logoUrl: string | null;
@@ -4193,7 +4194,6 @@ export type SetMinistryDefaultDirection409 = {
 } | {
   error: string;
   message: string;
-  [key: string]: unknown;
 };
 
 export type SetMinistryDefaultDirection422 = {
@@ -9182,7 +9182,6 @@ export type SaveUsualSetupBlock409 = {
 } | {
   error: string;
   message: string;
-  [key: string]: unknown;
 };
 
 export type SaveUsualSetupBlock422 = {
@@ -9380,7 +9379,6 @@ export type UpdateMinistryScheduling409 = {
 } | {
   error: string;
   message: string;
-  [key: string]: unknown;
 };
 
 export type UpdateMinistryScheduling422 = {
@@ -9533,11 +9531,25 @@ export type ListSchedules200Options = {
   ministries: ListSchedules200OptionsMinistriesItem[];
 };
 
+export type ListSchedules200FirstSwapRequest = {
+  ministryId: string;
+  ministryName: string;
+  cycleId: string;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  count: number;
+  /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
+  shiftStart: string;
+};
+
 export type ListSchedules200 = {
   schedules: ListSchedules200SchedulesItem[];
   nextCursor?: string;
   counts: ListSchedules200Counts;
   options: ListSchedules200Options;
+  firstSwapRequest?: ListSchedules200FirstSwapRequest;
 };
 
 export type ListSchedules401 = {
@@ -12474,7 +12486,6 @@ export type SaveEventGroups409 = {
 } | {
   error: string;
   message: string;
-  [key: string]: unknown;
 };
 
 export type SaveEventGroups422 = {
@@ -15738,6 +15749,8 @@ export type GetChurchInvitationReviewStatus200 = {
   churchAccessLevel: 'member' | 'admin';
   /** @pattern ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))T(?:(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z))$ */
   expiresAt: string;
+  /** @nullable */
+  inviterName: string | null;
   reviewToken: string;
 } | {
   kind: 'paired';

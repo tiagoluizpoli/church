@@ -4014,7 +4014,7 @@ describe('ministry_leader_level_changed through the outbox', () => {
     );
   }
 
-  it('names the Ministry at delivery for a new leader: one pt-BR email and one bell row, opening Início', async () => {
+  it('names the Ministry at delivery for a new leader: one pt-BR email and one bell row, opening the Ministry', async () => {
     const pt = { locale: 'pt-BR' } as const;
     await enqueueLevelChanged('leader');
     const emailSender = new CaptureEmailSender({
@@ -4038,7 +4038,7 @@ describe('ministry_leader_level_changed through the outbox', () => {
       m.notification_ministry_leader_level_leader_body({}, pt),
     );
     expect(text).toContain(
-      `${m.notification_ministry_leader_level_changed_action({}, pt)}: https://app.test/app`,
+      `${m.notification_ministry_leader_level_open_ministry({}, pt)}: https://app.test/app/ministries/${ids.ministryId}`,
     );
     const inbox = await schedulingTestDb.select().from(notification);
     expect(inbox).toHaveLength(1);
@@ -4074,6 +4074,9 @@ describe('ministry_leader_level_changed through the outbox', () => {
     );
     expect(email?.request.text ?? '').toContain(
       m.notification_ministry_leader_level_volunteer_body({}, pt),
+    );
+    expect(email?.request.text ?? '').toMatch(
+      /Ir para o início: https:\/\/app\.test\/app(\?|\n|$)/,
     );
     const [row] = await schedulingTestDb.select().from(notification);
     expect(row).toMatchObject({

@@ -15,6 +15,7 @@ import type {
   StatusFailedNoticeProps,
   WrongLoginNoticeProps,
 } from '@/features/core/invitations/components/invitation-review-parts.types';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
 
@@ -77,10 +78,14 @@ export function RequestFailedAlert({ error }: RequestFailedAlertProps) {
 export function UnavailableNotice() {
   return (
     <div className="space-y-4">
+      <DocumentTitle
+        name={m.ministry_invitation_unavailable_title()}
+        rank="state"
+      />
       <Alert>
-        <p className="font-medium">
+        <h1 className="font-medium">
           {m.ministry_invitation_unavailable_title()}
-        </p>
+        </h1>
         <p className="text-muted-foreground">
           {m.ministry_invitation_unavailable_signed_in_description()}
         </p>
@@ -137,6 +142,10 @@ export function WrongLoginNotice({
           <ShieldAlert className="size-5" />
         </div>
       ) : null}
+      <DocumentTitle
+        name={m.ministry_invitation_wrong_login_title()}
+        rank="state"
+      />
       <h1 className="text-balance font-semibold text-2xl tracking-tight">
         {m.ministry_invitation_wrong_login_title()}
       </h1>
@@ -154,6 +163,7 @@ export function AlreadyAcceptedNotice({
 }: AlreadyAcceptedNoticeProps) {
   return (
     <div className="space-y-4">
+      <DocumentTitle name={m.ministry_invitation_already_accepted_title()} />
       <h1 className="text-balance font-semibold text-2xl tracking-tight">
         {m.ministry_invitation_already_accepted_title()}
       </h1>
@@ -201,6 +211,7 @@ export function DeclinedNotice({ churchName }: DeclinedNoticeProps) {
   return (
     <div className="space-y-4">
       <div className="space-y-1.5" role="status">
+        <DocumentTitle name={m.join_declined_title()} />
         <h1 className="text-balance font-semibold text-2xl tracking-tight">
           {m.join_declined_title()}
         </h1>

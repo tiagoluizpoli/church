@@ -179,15 +179,18 @@ export function ShiftLiveStatus({
           </span>
         </span>
       )}
-      <span className="text-muted-foreground text-sm">
-        {m.home_live_weekday_at({
-          weekday: formatWeekdayInSentence({
-            day: dayOf({ value: startTime, timeZone }),
-            locale: getLocale(),
-          }),
-          time: startLabel,
-        })}
-      </span>
+      {/* Past six days "domingo" would name the wrong Sunday; the card has the date. */}
+      {days <= 6 ? (
+        <span className="text-muted-foreground text-sm">
+          {m.home_live_weekday_at({
+            weekday: formatWeekdayInSentence({
+              day: dayOf({ value: startTime, timeZone }),
+              locale: getLocale(),
+            }),
+            time: startLabel,
+          })}
+        </span>
+      ) : null}
     </div>
   );
 }

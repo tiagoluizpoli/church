@@ -6,6 +6,7 @@ import {
   PublicChurchPage,
 } from '@/features/core/public-church/components/public-church-page';
 import { ShellErrorFallback } from '@/shared/components/route-fallbacks';
+import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import { isOutageError } from '@/shared/utils/outage';
 import { SERVER_ERROR_RETRIES, shouldRetry } from '@/utils/api';
 import { publicChurchProfileApi } from '@/utils/api-instances';
@@ -53,5 +54,8 @@ export const Route = createFileRoute('/$slug')({
 });
 
 function PublicChurchRoute() {
-  return <PublicChurchPage profile={Route.useLoaderData()} />;
+  const profile = Route.useLoaderData();
+  // The same words the server put in the HTML.
+  useDocumentTitle({ name: profile.name });
+  return <PublicChurchPage profile={profile} />;
 }

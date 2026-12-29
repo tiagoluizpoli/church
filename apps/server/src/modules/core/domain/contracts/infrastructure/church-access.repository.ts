@@ -13,6 +13,8 @@ export interface LockChurchAccessInput {
   tx: TransactionContext;
 }
 
+export type KeepChurchInput = Pick<LockChurchAccessInput, 'churchId' | 'tx'>;
+
 export interface FindChurchAccessTargetInput {
   churchId: ChurchId;
   /** Church Membership id: opaque, not a User or Volunteer id. */
@@ -46,11 +48,17 @@ export interface SaveAccessRoleChangeInput {
 
 /**
  * Church access is an Admin or Owner grant. Every method runs inside the
- * caller's transaction, after `lockChurch`.
+ * caller's transaction, after `lockChurch`; `keepChurch` stands alone.
  */
 export interface ChurchAccessRepository {
   /** Serializes every Church access change of one Church until the transaction ends. */
   lockChurch(input: LockChurchAccessInput): Promise<void>;
+  /**
+   * Keeps the Church from being deleted until the transaction ends, and waits
+   * for nothing but its deletion: no `lockChurch` holds it up. For a
+   * transaction that writes rows of the Church but changes no access.
+   */
+  keepChurch(input: KeepChurchInput): Promise<void>;
   /** The Church's Church Membership, or undefined when missing or in another Church. */
   findTarget(
     input: FindChurchAccessTargetInput,

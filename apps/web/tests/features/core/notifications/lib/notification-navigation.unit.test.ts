@@ -158,11 +158,31 @@ const targets: TargetCase[] = [
     target: HOME,
   },
   {
-    name: 'leader level changed opens Início',
+    name: 'made a leader opens that Ministry',
     item: notification('ministry_leader_level_changed', {
       ministryId: MINISTRY_A,
+      ministryAccessLevel: 'leader',
+    }),
+    target: {
+      to: '/app/ministries/$ministryId',
+      params: { ministryId: MINISTRY_A },
+    },
+  },
+  {
+    name: 'leadership taken away opens Início',
+    item: notification('ministry_leader_level_changed', {
+      ministryId: MINISTRY_A,
+      ministryAccessLevel: 'volunteer',
     }),
     target: HOME,
+  },
+  {
+    name: 'a Module turned off for late bills opens Faturamento for who pays',
+    item: notification('module_turned_off', {
+      reason: 'automatic',
+      audience: 'billing',
+    }),
+    target: { to: '/app/billing' },
   },
   {
     name: 'Event changed for one Ministry opens its Schedule',

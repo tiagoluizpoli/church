@@ -1123,7 +1123,7 @@ describe('the confirm window', () => {
     const asked = await ask();
 
     expect(asked).toHaveTextContent(
-      'Todos os ministérios começam atuando na escala. Para tirar um, abra as Configurações dele.',
+      'Todos os ministérios começam usando a escala. Para tirar um, abra Configurações › Escala de voluntários na página dele.',
     );
     expect(asked).not.toHaveTextContent('guardado');
   });
@@ -2261,7 +2261,7 @@ describe.each([
       'Os dados deste módulo foram apagados em 02/03/2028. Ele começa vazio: todos os ministérios voltam a atuar na escala, com tempo de preparo e de encerramento 0.',
     comesBack: 'Volta tudo o que estava guardado.',
     first:
-      'Todos os ministérios começam atuando na escala. Para tirar um, abra as Configurações dele.',
+      'Todos os ministérios começam usando a escala. Para tirar um, abra Configurações › Escala de voluntários na página dele.',
     promise: /Nada (é|foi) apagado/,
     retention: /apagad|guardados/,
   },
@@ -2280,7 +2280,7 @@ describe.each([
       "This module's data was deleted on 02/03/2028. It starts empty: every Ministry serves in scheduling again, with Prep and Wrap-up times of 0.",
     comesBack: 'Everything that was kept comes back.',
     first:
-      'Every Ministry starts out serving in scheduling. To take one out, open its Settings.',
+      'Every Ministry starts out using scheduling. To take one out, open Settings › Volunteer Scheduling on its page.',
     promise: /Nothing (is|was) deleted/,
     retention: /deleted|is kept/,
   },

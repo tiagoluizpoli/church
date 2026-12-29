@@ -68,7 +68,7 @@ export function RecentUpdatesWidget({ churchId, userId }: HomeSectionProps) {
           ) : null}
           <Link
             to="/app/notifications"
-            className="-my-3 inline-flex min-h-11 items-center underline"
+            className="inline-flex min-h-11 items-center underline"
           >
             {m.home_updates_see_all()}
           </Link>

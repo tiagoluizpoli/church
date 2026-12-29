@@ -306,6 +306,8 @@ export interface ChurchInvitationContext {
   status: ChurchInvitationStatus;
   churchAccessLevel: ChurchInvitationAccessLevel;
   expiresAt: Date;
+  /** Null for a deleted account, and for an inviter who is no Church Member. */
+  inviterName: string | null;
 }
 
 export interface IsChurchInvitationAddressedToUserInput {

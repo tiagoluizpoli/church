@@ -17,7 +17,10 @@ import type { IAuthorityGuard } from '@/modules/core/domain/contracts/applicatio
 import type { SessionGateway } from '@/modules/core/domain/contracts/infrastructure/session-gateway';
 import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
-import { authErrorResponses } from '@/shared/api/dtos/error-response.dto';
+import {
+  authErrorResponses,
+  errorResponseSchema,
+} from '@/shared/api/dtos/error-response.dto';
 
 /** Church-admin routes for a Ministry's Scheduling settings kept under `/admin`. */
 export class MinistryAdminController implements FastifyController {
@@ -67,11 +70,12 @@ export class MinistryAdminController implements FastifyController {
           operationId: 'setMinistryDefaultDirection',
           summary: "Set a Ministry's default direction",
           description:
-            "Set a Ministry's defaultDirection (all_in or all_out) for source-linked EventTimeBlocks with no UsualSetup entry at Open: all_out (the default) excludes them, all_in includes them with one whole-block Shift and no requirements. An explicit UsualSetup entry always wins, and source-less blocks are never auto-included.",
+            "Set a Ministry's defaultDirection (all_in or all_out) for source-linked EventTimeBlocks with no UsualSetup entry at Open: all_out (the default) excludes them, all_in includes them with one whole-block Shift and no requirements. An explicit UsualSetup entry always wins, and source-less blocks are never auto-included. 409 `MINISTRY_NOT_SERVING` once the Ministry stopped serving Volunteer Scheduling.",
           body: setDefaultDirectionBodySchema,
           response: {
             200: ministryDirectionResponseSchema,
             ...authErrorResponses,
+            409: errorResponseSchema,
           },
         },
       },

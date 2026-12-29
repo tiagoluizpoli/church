@@ -270,7 +270,7 @@ describe('TemplateEditDialog', () => {
     await user.click(screen.getByTestId('create-template-button'));
     const dialog = await screen.findByTestId('template-block-removal-dialog');
     expect(dialog).toHaveTextContent(
-      'Vigil: a configuração padrão de 2 ministérios será removida',
+      'Vigil: o que 2 ministérios configuraram será removido',
     );
     expect(dialog).not.toHaveTextContent('Welcome');
     // The confirmation stacks over the edit dialog, which stays open beneath it.
@@ -315,9 +315,7 @@ describe('TemplateEditDialog', () => {
 
     expect(
       await screen.findByTestId('template-block-removal-dialog'),
-    ).toHaveTextContent(
-      'Vigil: a configuração padrão de 1 ministério será removida',
-    );
+    ).toHaveTextContent('Vigil: o que 1 ministério configurou será removido');
   });
 
   it('saves without a dialog when every removed block is unused', async () => {

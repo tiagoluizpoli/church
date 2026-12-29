@@ -180,7 +180,7 @@ export class MinistryRoleController implements FastifyController {
           body: archiveBodySchema,
           summary: 'Archive a Role',
           description:
-            'Hide a Role from new use, keeping qualifications, Memberships and Assignments. Refused with blockers while an upcoming ShiftRequirement or a UsualSetup headcount uses it. While Volunteer Scheduling is off, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.',
+            'Hide a Role from new use, keeping qualifications, Memberships and Assignments. Refused with blockers while an upcoming ShiftRequirement or a UsualSetup headcount uses it. While Volunteer Scheduling is off or the Ministry stopped serving it, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.',
           response: {
             204: z.null(),
             ...authErrorResponses,

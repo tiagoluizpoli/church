@@ -70,23 +70,17 @@ describe('SignInForm pt-BR copy', () => {
       screen.getByLabelText(m.password_recovery_email_label()),
       'user@example.test',
     );
-    await userEvent.type(
-      screen.getByLabelText(m.auth_password_label()),
-      'short',
-    );
     await userEvent.click(
       screen.getByRole('button', { name: m.auth_sign_in_submit() }),
     );
-    expect(
-      await screen.findByText(m.password_recovery_password_too_short()),
-    ).toBeVisible();
+    // An empty password is asked for, not measured against the minimum.
+    expect(await screen.findByText(m.auth_password_required())).toBeVisible();
 
     mockSignInEmail.mockImplementation(
       (_data: unknown, callbacks: { onSuccess: () => void }) =>
         callbacks.onSuccess(),
     );
     mockNavigate.mockClear();
-    await userEvent.clear(screen.getByLabelText(m.auth_password_label()));
     await userEvent.type(
       screen.getByLabelText(m.auth_password_label()),
       'longenough1',

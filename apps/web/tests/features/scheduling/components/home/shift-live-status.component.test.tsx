@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { parseInstant, setTestClock } from '@lunalabs/time';
-import { render, screen } from '@testing-library/react';
+import { cleanup, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import { ShiftLiveStatus } from '@/features/scheduling/components/home/shift-live-status';
 
@@ -21,6 +21,15 @@ describe('ShiftLiveStatus', () => {
     renderAt('2026-10-08T12:00:00.000Z');
     expect(screen.getByText(m.home_live_in())).toBeVisible();
     expect(screen.getByText(m.home_live_days())).toBeVisible();
+  });
+
+  it('names the weekday only when it can mean one day', () => {
+    const weekdayAt = /às 10:30/;
+    renderAt('2026-09-07T12:00:00.000Z'); // 34 days before
+    expect(screen.queryByText(weekdayAt)).not.toBeInTheDocument();
+    cleanup();
+    renderAt('2026-10-05T12:00:00.000Z'); // 6 days before
+    expect(screen.getByText(weekdayAt)).toBeVisible();
   });
 
   it('says tomorrow with the start time the day before', () => {

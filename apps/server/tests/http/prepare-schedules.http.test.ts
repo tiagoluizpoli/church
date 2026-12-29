@@ -1909,3 +1909,138 @@ describe('GET /prepare/ministries/:ministryId/cycles-summary', () => {
     expect(response.json().error).toBe('NOT_FOUND');
   });
 });
+
+describe('GET /prepare/schedules firstSwapRequest', () => {
+  const HOUR = 3_600_000;
+
+  /** One Ministry with an open Swap request per offset, in hours from now. */
+  async function seedRequests({
+    churchId,
+    cycleId,
+    name,
+    offsets,
+  }: {
+    churchId: string;
+    cycleId: string;
+    name: string;
+    offsets: number[];
+  }) {
+    const ministry = await buildMinistry({ db, churchId, name });
+    const { participation, block } = await seedParticipation({
+      churchId,
+      cycleId,
+      ministryId: ministry.id,
+      state: 'published',
+      // The block holds every Shift, all of them still to start.
+      startsAt: new Date(Date.now()).toISOString(),
+      endsAt: new Date(Date.now() + 100 * HOUR).toISOString(),
+    });
+    const role = await seedRole({
+      churchId,
+      ministryId: ministry.id,
+      name: `${name} role`,
+    });
+    const starts: string[] = [];
+    for (const [index, offset] of offsets.entries()) {
+      const startTime = new Date(Date.now() + offset * HOUR);
+      starts.push(startTime.toISOString());
+      const shift = await seedShift({
+        churchId,
+        participationId: participation.id,
+        eventTimeBlockId: block.id,
+        startTime,
+        endTime: new Date(startTime.getTime() + HOUR),
+        label: `Shift ${index}`,
+      });
+      const requirement = await seedRequirement({
+        churchId,
+        participationId: participation.id,
+        shiftId: shift.id,
+        roleId: role.id,
+        peopleNeeded: 1,
+      });
+      const person = await seedVolunteerMembership({
+        churchId,
+        ministryId: ministry.id,
+        name: `${name} ${index}`,
+        email: `${name}-${index}@test.com`,
+      });
+      const assigned = await buildAssignment({
+        db,
+        churchId,
+        participationId: participation.id,
+        shiftId: shift.id,
+        roleId: role.id,
+        shiftRequirementId: requirement.id,
+        volunteerId: person.volunteer.id,
+        status: 'pending',
+      });
+      await db.insert(swapRequest).values({
+        churchId,
+        assignmentId: assigned.id,
+        status: 'open',
+        raisedBy: person.volunteer.userId,
+      });
+    }
+    return { ministry, starts };
+  }
+
+  it('names the soonest request, among only the Ministries the reader reaches', async () => {
+    const base = await seedSchedulingPhase3Base();
+    const churchId = base.churchAId;
+    const cycle = await seedCycle({
+      churchId,
+      name: 'October 2026',
+      month: '2026-10',
+      lastDay: '31',
+      state: 'open',
+    });
+    const later = await seedRequests({
+      churchId,
+      cycleId: cycle.id,
+      name: 'Alpha',
+      offsets: [72],
+    });
+    const sooner = await seedRequests({
+      churchId,
+      cycleId: cycle.id,
+      name: 'Beta',
+      offsets: [48, 24],
+    });
+    signIn({
+      userId: await seedMember({ churchId, accessLevel: 'admin' }),
+      churchId,
+    });
+
+    expect((await listSchedules()).json().firstSwapRequest).toEqual({
+      ministryId: sooner.ministry.id,
+      ministryName: 'Beta',
+      cycleId: cycle.id,
+      count: 2,
+      shiftStart: sooner.starts[1],
+    });
+
+    signIn({
+      userId: await seedServingMember({
+        churchId,
+        ministryIds: [later.ministry.id],
+        ministryAccessLevel: 'leader',
+      }),
+      churchId,
+    });
+    expect((await listSchedules()).json().firstSwapRequest).toMatchObject({
+      ministryName: 'Alpha',
+      count: 1,
+      shiftStart: later.starts[0],
+    });
+  });
+
+  it('is absent with no open request', async () => {
+    const base = await seedSchedulingPhase3Base();
+    signIn({ userId: base.adminUserId, churchId: base.churchAId });
+
+    expect((await listSchedules()).json()).not.toHaveProperty(
+      'firstSwapRequest',
+    );
+  });
+});

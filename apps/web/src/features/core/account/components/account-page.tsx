@@ -1,13 +1,14 @@
 import { m } from '@church/i18n/messages';
 import { AccountDeletionSection } from './account-deletion-section';
 import type { AccountPageProps } from './account-page.types';
+import { AccountPasswordSection } from './account-password-section';
 import { AccountPhotoSection } from './account-photo-section';
 import {
   WorkspaceIntroPanel,
   WorkspacePage,
 } from '@/components/workspace-page';
 
-/** "Minha conta" (W11): the account's name and email, read only, its photo, then its deletion. */
+/** "Minha conta" (W11): the account's name and email, read only, its photo, then its password and its deletion. */
 export function AccountPage({
   userId,
   name,
@@ -39,7 +40,8 @@ export function AccountPage({
         </WorkspaceIntroPanel>
         <AccountPhotoSection userId={userId} name={name} />
       </div>
-      <AccountDeletionSection onDeleted={onDeleted} />
+      <AccountPasswordSection email={email} />
+      <AccountDeletionSection userId={userId} onDeleted={onDeleted} />
     </WorkspacePage>
   );
 }

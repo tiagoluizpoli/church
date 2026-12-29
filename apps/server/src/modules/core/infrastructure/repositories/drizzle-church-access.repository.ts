@@ -13,6 +13,7 @@ import type {
   ChurchAccessRepository,
   ChurchAccessTarget,
   FindChurchAccessTargetInput,
+  KeepChurchInput,
   LockChurchAccessInput,
   SaveAccessRoleChangeInput,
 } from '../../domain/contracts/infrastructure/church-access.repository';
@@ -52,6 +53,15 @@ export class DrizzleChurchAccessRepository implements ChurchAccessRepository {
       .from(church)
       .where(eq(church.id, churchId))
       .for('no key update');
+  }
+
+  async keepChurch({ churchId, tx }: KeepChurchInput): Promise<void> {
+    // list-order: locks one church by primary key; no rows read
+    await getClient({ db: this.db, tx })
+      .select({ id: church.id })
+      .from(church)
+      .where(eq(church.id, churchId))
+      .for('key share');
   }
 
   async findTarget({

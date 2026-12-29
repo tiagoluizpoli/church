@@ -27,6 +27,15 @@ Load for backend, API, database, security, tenancy, or infrastructure work.
   integration suite.
   A kind whose facts can stop being true sets `rereadsFacts`: every attempt
   then reads them again, and `gone` skips the row (#1913).
+- The hourly job `outbox.prune-sent` deletes a sent row after 30 days, unless
+  an inbox Notification or an invitation's delivery still needs it. It empties a
+  failed row 30 days after its last try (#2076), 500 rows a run: the address, the
+  prepared email, the message data and who it names go, and `last_error` keeps
+  only the kind of failure and its code. The status, the outcomes and the payload
+  keys listed in `emptied-message.ts` stay. A query that reads another payload key
+  of a failed row adds it to that list, and a new failure sentence of ours joins
+  `OWN_REASONS` there; anything else goes. `payload.emptiedAt` marks the row, and
+  `claimPending` never takes a marked one.
 - Enforce Church tenancy with `church_id`. Keep credential-sensitive work on
   the server.
 - Functions, methods, constructors and function types take at most one

@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
-import { useState } from 'react';
+import { useId, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AlertDialog,
@@ -91,7 +91,12 @@ function MinistryInUse({ blockers }: ArchiveRefusal) {
 }
 
 /** Archive + confirmation; a 409 lists the blocking Cycles to resolve first. */
-export function MinistryArchive({ ministryId, name }: MinistryArchiveProps) {
+export function MinistryArchive({
+  ministryId,
+  name,
+  hasSchedules,
+}: MinistryArchiveProps) {
+  const headingId = useId();
   const queryClient = useQueryClient();
   const churchId = useCallerCapabilitiesScope()?.churchId;
   const navigate = useNavigate();
@@ -105,7 +110,8 @@ export function MinistryArchive({ ministryId, name }: MinistryArchiveProps) {
     setPending(true);
     try {
       await adminApi.archiveMinistry(ministryId);
-      await navigate({ to: '/app/ministries' });
+      // Archived: a name typed beside it has nothing left to be saved to.
+      await navigate({ to: '/app/ministries', ignoreBlocker: true });
       await invalidateMinistryReads({ queryClient });
       // The archive revoked the Ministry's pending offers server-side.
       await queryClient.invalidateQueries({
@@ -128,10 +134,14 @@ export function MinistryArchive({ ministryId, name }: MinistryArchiveProps) {
   };
 
   return (
-    <section className="surface-panel max-w-xl space-y-3 p-4">
-      <h2 className="font-semibold text-lg">{m.ministry_archive_title()}</h2>
-      <p className="text-muted-foreground text-sm">
-        {m.ministry_archive_hint()}
+    <section aria-labelledby={headingId} className="min-w-0 space-y-3">
+      <h3 id={headingId} className="workspace-section-title">
+        {m.ministry_archive_title()}
+      </h3>
+      <p className="max-w-[72ch] text-muted-foreground text-sm">
+        {hasSchedules
+          ? m.ministry_archive_hint()
+          : m.ministry_archive_hint_no_schedules()}
       </p>
       {refusal === 'failed' ? (
         <p role="alert" className="text-destructive text-sm">
@@ -151,7 +161,9 @@ export function MinistryArchive({ ministryId, name }: MinistryArchiveProps) {
               {m.ministry_archive_dialog_title({ name })}
             </AlertDialogTitle>
             <AlertDialogDescription>
-              {m.ministry_archive_description()}
+              {hasSchedules
+                ? m.ministry_archive_description()
+                : m.ministry_archive_description_no_schedules()}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

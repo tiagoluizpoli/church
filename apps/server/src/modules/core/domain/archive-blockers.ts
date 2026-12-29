@@ -35,7 +35,7 @@ export type ArchiveBlocker =
   | RequirementArchiveBlocker
   | UsualSetupArchiveBlocker;
 
-/** A Ministry whose Configuração padrão loses the item's headcount lines on a confirmed archive. */
+/** A Ministry whose usual setup loses the item's headcount lines on a confirmed archive. */
 export interface RemovableArchiveUse {
   ministryId: string;
   ministryName: string;
@@ -44,10 +44,10 @@ export interface RemovableArchiveUse {
 /** A Module's answer: what blocks the archive, and what a confirmed one removes. */
 export interface ArchiveUses {
   blockers: ArchiveBlocker[];
-  /** Only while the Module is off: the one place an off Module's data changes (spec #1550 §14). */
+  /** Only while the Module is off, or the Ministry stopped using it: the one place such data changes (spec #1550 §14, #2072). */
   removable: RemovableArchiveUse[];
   /**
-   * Only while the Module is locked and the item is in a Configuração padrão it
+   * Only while the Module is locked and the item is in a usual setup it
    * can't change then (spec #1552): the Module's refusal code. Core refuses
    * with it, every blocker in the body, and removes nothing.
    */

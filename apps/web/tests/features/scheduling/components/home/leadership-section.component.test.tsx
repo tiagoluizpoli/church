@@ -200,7 +200,7 @@ describe('LeadershipSection', () => {
       limit: 5,
     });
     expect(
-      screen.getByRole('link', { name: m.home_see_all() }),
+      screen.getByRole('link', { name: m.home_see_all_schedules() }),
     ).toHaveAttribute('href', '/app/schedules?attention=true');
   });
 
@@ -212,7 +212,7 @@ describe('LeadershipSection', () => {
     const { router } = renderHomePage();
 
     await userEvent.click(
-      await screen.findByRole('link', { name: m.home_see_all() }),
+      await screen.findByRole('link', { name: m.home_see_all_schedules() }),
     );
 
     await waitFor(() =>
@@ -236,7 +236,7 @@ describe('LeadershipSection', () => {
 
     expect(await screen.findByText(m.home_leadership_empty())).toBeVisible();
     expect(
-      screen.queryByRole('link', { name: m.home_see_all() }),
+      screen.queryByRole('link', { name: m.home_see_all_schedules() }),
     ).not.toBeInTheDocument();
   });
 

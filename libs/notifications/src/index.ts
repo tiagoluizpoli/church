@@ -58,6 +58,7 @@ export type {
   DeleteNotificationsOfKindsInput,
   DeleteSentOutboxMessagesInput,
   EmailOutboxMessage,
+  EmptyFailedOutboxMessagesInput,
   EnqueueNotificationOutboxMessageInput,
   FindOutboxEmailDeliveryInput,
   HeldOutboxRow,

@@ -12,7 +12,7 @@ import {
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { env } from '@church/env/server';
-import { fromDate } from '@lunalabs/time';
+import { fromDate, parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { makeSignature } from 'better-auth/crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -28,10 +28,13 @@ import {
 } from 'vitest';
 import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
 import { DbRedemptionManager } from '@/modules/core/application/db-redemption-manager';
 import { InvitationVerificationCodeManager } from '@/modules/core/application/invitation-verification-code-manager';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { ChurchInvitationId } from '@/modules/core/domain/branded-ids/church-invitation-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
 import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
 import { MinistryInvitationId } from '@/modules/core/domain/branded-ids/ministry-invitation-id';
 import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
@@ -41,18 +44,36 @@ import { AddChurchMemberInsteadError } from '@/modules/core/domain/errors/add-ch
 import { InvitationNotPendingError } from '@/modules/core/domain/errors/invitation-not-pending';
 import { InviteeAlreadyChurchMemberError } from '@/modules/core/domain/errors/invitee-already-church-member';
 import { MinistryGrantWithoutChurchMembershipError } from '@/modules/core/domain/errors/ministry-grant-without-church-membership';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
 import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
 import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
 import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
 import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
 import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
 import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
 import { BetterAuthRedemptionIdentityGateway } from '@/modules/core/infrastructure/services/better-auth-redemption-identity-gateway';
 import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildMinistryInvitation } from '@/seeds/builders/ministry';
+import {
+  buildCycle,
+  buildEvent,
+  buildEventTimeBlock,
+  buildMinistryParticipations,
+} from '@/seeds/builders/scheduling';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import {
+  restoreWatchedCalls,
+  watchCall,
+} from '@/tests/test-support/held-calls';
 import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
@@ -114,6 +135,18 @@ const redemptionManager = new DbRedemptionManager({
   membershipChanges: buildDrizzleMembershipChanges({ db: raceDb }),
 });
 
+const planningEventManager = new DbPlanningEventManager({
+  cycleEventGenerator: new CycleEventGenerator(),
+  calendarChanges: buildDrizzleCalendarChanges({ db: raceDb }),
+  cycleRepository: new DrizzleCycleRepository({ db: raceDb }),
+  eventRepository: new DrizzlePlanningEventRepository({ db: raceDb }),
+  precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db: raceDb }),
+  templateRepository: new DrizzleEventTemplateRepository({ db: raceDb }),
+  churchRepository: harness.churchRepository,
+  unitOfWork: new DrizzleUnitOfWork({ db: raceDb }),
+  eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db: raceDb }),
+});
+
 let fixture: TwoChurchIdentityFixture;
 let churchId: ChurchId;
 let adminId: UserId;
@@ -126,6 +159,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  restoreWatchedCalls();
   vi.restoreAllMocks();
 });
 
@@ -909,5 +943,95 @@ describe('signed-in decline of a multi-Ministry offer', () => {
       status: 'pending',
     });
     expect(await membershipMinistries(invitee.userId)).toEqual([]);
+  });
+});
+
+describe('acceptance versus an Event change', () => {
+  it('waits for the change of an Event both Ministries serve, instead of a deadlock', async () => {
+    const offer = await sharedOffer({ halves: 2 });
+    const invitee = await signedInInvitee();
+    const reviewToken = await reviewedToken({
+      redemptionManager,
+      ministryInvitationId: offer.worshipId,
+      userId: invitee.userId,
+    });
+    const sunday = parseCalendarDay({ value: '2099-10-18' });
+    const cycle = await buildCycle({
+      db: testDb,
+      churchId,
+      name: 'Outubro',
+      startDate: sunday,
+      endDate: parseCalendarDay({ value: '2099-10-31' }),
+      state: 'open',
+    });
+    const start = parseInstant({ value: '2099-10-18T12:00:00Z' });
+    const end = parseInstant({ value: '2099-10-18T14:00:00Z' });
+    const event = await buildEvent({
+      db: testDb,
+      churchId,
+      cycleId: cycle.id,
+      title: 'Culto',
+      start,
+      end,
+      status: 'scheduled',
+    });
+    const block = await buildEventTimeBlock({
+      db: testDb,
+      churchId,
+      eventId: event.id,
+      label: 'Celebração',
+      start,
+      end,
+    });
+    // The acceptance locks Ministry by Ministry, the cancellation row by row
+    // in Participation id order: opposite here on purpose.
+    const ministryIds = [fixture.ministryOneA, fixture.ministryTwoA].sort();
+    await buildMinistryParticipations({
+      db: testDb,
+      churchId,
+      participations: ministryIds.map((ministryId, index) => ({
+        id: `${index === 0 ? 'ffffffff' : '00000000'}-0000-4000-8000-000000000000`,
+        ministryId,
+        eventId: event.id,
+        state: 'preparing',
+        eventTimeBlockIds: [block.id],
+      })),
+    });
+    const firstLocked = watchCall({
+      prototype: DrizzleMinistryParticipationRepository.prototype,
+      method: 'lockMinistrySchedules',
+      label: 'locked',
+      events: [],
+      hold: 'after',
+    });
+
+    const accepting = redemptionManager.acceptExistingMember({
+      ministryInvitationId: offer.worshipId,
+      userId: invitee.userId,
+      sessionCookie: invitee.sessionCookie,
+      idempotencyKey: crypto.randomUUID(),
+      reviewToken,
+    });
+    await parked({ gate: firstLocked.reached, work: accepting });
+    const cancelling = planningEventManager.confirmCancellation({
+      modulesOn: ['scheduling'],
+      churchId,
+      cycleId: CycleId.from(cycle.id),
+      eventId: EventId.from(event.id),
+      scope: { kind: 'event' },
+      actingUserId: adminId,
+    });
+    await untilLockWait();
+    firstLocked.release();
+    const settled = await Promise.allSettled([accepting, cancelling]);
+
+    expect(
+      settled.map((side) =>
+        side.status === 'rejected' ? String(side.reason.cause) : 'done',
+      ),
+    ).toEqual(['done', 'done']);
+    expect((await membershipMinistries(invitee.userId)).sort()).toEqual(
+      ministryIds,
+    );
   });
 });

@@ -365,7 +365,7 @@ describe('/app/ministries/$ministryId/operational (sectors panel)', () => {
     });
     expect(usualSetup).toHaveAttribute(
       'href',
-      `/app/ministries/${MINISTRY_ID}/usual-setup`,
+      `/app/ministries/${MINISTRY_ID}/settings/scheduling`,
     );
     expect(usualSetup).toHaveAttribute('target', '_blank');
     expect(

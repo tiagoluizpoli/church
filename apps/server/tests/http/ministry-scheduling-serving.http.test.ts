@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
 import {
   actuallyServes,
+  churchModule,
   event,
   eventTimeBlock,
   ministry,
@@ -227,6 +228,187 @@ async function dropSettingsRow(ministryId: string) {
     .delete(ministrySchedulingSettings)
     .where(eq(ministrySchedulingSettings.ministryId, ministryId));
 }
+
+/** What a Ministry configures for Volunteer Scheduling, each through its own route. */
+async function configuration(ministryId: string) {
+  const { blocks } = await buildEventTemplate({
+    db,
+    churchId: CHURCH_ID,
+    name: 'Sunday',
+    recurrence: { kind: 'weekly', weekdays: [0] },
+    blocks: [
+      {
+        label: 'Service',
+        startTime: parseTimeOfDay({ value: '10:00' }),
+        endTime: parseTimeOfDay({ value: '12:00' }),
+      },
+    ],
+  });
+  const blockId = blocks[0]?.id;
+  if (!blockId) throw new Error('Sunday has no block');
+  const child = { db, churchId: CHURCH_ID, ministryId };
+  const sector = await buildSector({ ...child, name: 'Room' });
+  const role = await buildRole({ ...child, name: 'Teacher' });
+  const url = `/ministries/${ministryId}`;
+  const write = (method: 'PUT' | 'PATCH', path: string, payload: object) => {
+    return (userId: string) =>
+      app.inject({
+        method,
+        url: `/api/v1${path}`,
+        headers: { 'x-user': userId },
+        payload,
+      });
+  };
+  const read = async (path: string) => {
+    const response = await app.inject({
+      method: 'GET',
+      url: `/api/v1${path}`,
+      headers: { 'x-user': ADMIN },
+    });
+    expect(response.statusCode).toBe(200);
+    return response.json();
+  };
+  return {
+    /** Who may save each one today, beside an administrator. */
+    writes: {
+      usualSetup: write('PUT', `${url}/usual-setup/${blockId}`, {
+        serves: true,
+        shiftSplit: { kind: 'equal', count: 1 },
+        headcounts: [
+          {
+            shiftIndex: 0,
+            sectorId: sector.id,
+            roleId: role.id,
+            peopleNeeded: 2,
+          },
+        ],
+      }),
+      eventGroups: write('PUT', `${url}/event-groups`, {
+        groups: [{ name: 'Evenings', templateIds: [] }],
+        catchAllName: 'Rest',
+      }),
+      minutes: write('PATCH', `${url}/scheduling`, { prepMinutes: 30 }),
+      defaultDirection: write('PATCH', `/admin${url}/default-direction`, {
+        defaultDirection: 'all_in',
+      }),
+    },
+    stored: async () => ({
+      usualSetup: await read(`${url}/usual-setup`),
+      eventGroups: await read(`${url}/event-groups`),
+      minutes: (await read(`${url}/scheduling`)).prepMinutes,
+      directions: await db
+        .select({
+          defaultDirection: ministrySchedulingSettings.defaultDirection,
+        })
+        .from(ministrySchedulingSettings)
+        .where(eq(ministrySchedulingSettings.ministryId, ministryId)),
+    }),
+  };
+}
+
+const WRITERS = [
+  ['usualSetup', ADMIN],
+  ['usualSetup', KIDS_LEADER],
+  ['eventGroups', ADMIN],
+  ['eventGroups', KIDS_LEADER],
+  ['minutes', ADMIN],
+  ['minutes', KIDS_LEADER],
+  ['defaultDirection', ADMIN],
+] as const;
+
+describe('saving what a Ministry configures for Volunteer Scheduling (#2072)', () => {
+  it.each(
+    WRITERS,
+  )('%s by %s: refused once stopped, with nothing changed', async (what, userId) => {
+    const { kidsId } = await seed();
+    const { writes, stored } = await configuration(kidsId);
+    const saved = await writes[what](userId);
+    expect(saved.statusCode).toBe(200);
+    expect(await stop(kidsId)).toMatchObject({ state: 'stopped' });
+    const before = await stored();
+
+    const refused = await writes[what](userId);
+
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toEqual({
+      error: 'MINISTRY_NOT_SERVING',
+      message: expect.any(String),
+    });
+    expect(await stored()).toEqual(before);
+  });
+
+  it.each(
+    WRITERS,
+  )('%s by %s: still saved while stopping', async (what, userId) => {
+    const { kidsId, juneCycleId } = await seed();
+    const { writes } = await configuration(kidsId);
+    await serve({
+      ministryId: kidsId,
+      cycleId: juneCycleId,
+      title: 'Last',
+      start: at(60),
+      end: at(120),
+    });
+    expect(await stop(kidsId)).toMatchObject({ state: 'stopping' });
+
+    expect((await writes[what](userId)).statusCode).toBe(200);
+  });
+
+  it.each(
+    WRITERS,
+  )('%s by %s: MODULE_OFF, not the Ministry, while the Church has it off', async (what, userId) => {
+    const { kidsId } = await seed();
+    const { writes } = await configuration(kidsId);
+    await stop(kidsId);
+    await db
+      .update(churchModule)
+      .set({ isOn: false })
+      .where(eq(churchModule.churchId, CHURCH_ID));
+
+    const refused = await writes[what](userId);
+
+    expect(refused.statusCode).toBe(403);
+    expect(refused.json().error).toBe('MODULE_OFF');
+  });
+
+  it('brings back what was configured when it is turned on again', async () => {
+    const { kidsId } = await seed();
+    const { writes, stored } = await configuration(kidsId);
+    for (const [what, userId] of WRITERS) {
+      expect((await writes[what](userId)).statusCode).toBe(200);
+    }
+    const before = await stored();
+    await stop(kidsId);
+
+    expect((await updateScheduling(kidsId, { serving: true })).statusCode).toBe(
+      200,
+    );
+
+    expect(await stored()).toEqual(before);
+    expect(before).toMatchObject({
+      minutes: 30,
+      directions: [{ defaultDirection: 'all_in' }],
+      eventGroups: { catchAllName: 'Rest' },
+    });
+    expect((await writes.usualSetup(KIDS_LEADER)).statusCode).toBe(200);
+  });
+
+  it('takes minutes with the switch that turns it on, not with one that keeps it off', async () => {
+    const { kidsId } = await seed();
+    await stop(kidsId);
+
+    const kept = await updateScheduling(kidsId, {
+      serving: false,
+      prepMinutes: 5,
+    });
+    expect(kept.statusCode).toBe(409);
+    const turnedOn = await updateScheduling(kidsId, {
+      serving: true,
+      prepMinutes: 5,
+    });
+    expect(turnedOn.json()).toMatchObject({ state: 'serving', prepMinutes: 5 });
+  });
+});
 
 describe('GET and PATCH /ministries/:ministryId/scheduling', () => {
   it('answers a new Ministry serving, with nothing to wait for and no Prep or Wrap-up time', async () => {
@@ -1147,11 +1329,11 @@ describe('way in 4: turning a block on by hand', () => {
   }
 
   const REFUSAL =
-    'Este ministério está encerrando a Escala de voluntários. Ele termina os eventos em que já atua, mas não entra em eventos novos. Para voltar a escalar aqui, um administrador pode cancelar o encerramento em Configurações › Módulos.';
+    'Este ministério está encerrando a Escala de voluntários. Ele termina os eventos em que já atua, mas não entra em eventos novos. Para voltar a escalar aqui, um administrador da igreja pode cancelar o encerramento na página do ministério, em Configurações › Escala de voluntários.';
   const NOT_SERVING =
-    'Este ministério não atua na Escala de voluntários. Para voltar a escalar aqui, um administrador pode ligar a Escala de voluntários em Configurações › Módulos.';
+    'Este ministério não usa a Escala de voluntários. Para usar, um administrador da igreja pode ligá-la na página do ministério, em Configurações › Escala de voluntários.';
   const NOT_SERVING_EN =
-    "This Ministry doesn't serve Volunteer Scheduling. To schedule here again, an administrator can switch Volunteer Scheduling on in Settings › Modules.";
+    "This Ministry doesn't use Volunteer Scheduling. To use it, a church administrator can switch it on in the Ministry's page, in Settings › Volunteer Scheduling.";
 
   it('turns a block on in an Event the Stopping Ministry already serves, and refuses one in an Event it does not', async () => {
     const fixture = await seed();

@@ -228,21 +228,11 @@ export function CycleBand({ showCycles, ...props }: CycleBandProps) {
     enabled: showCycles,
   });
   const counts = schedules.data?.counts;
-  const total = counts
-    ? STAGES.reduce((sum, { stage }) => sum + counts[stage], 0)
-    : 0;
   return (
     <HomeWidget
-      title={m.home_cycle_band()}
+      title={showCycles ? m.home_cycle_band() : m.home_cycle_band_stages()}
       icon={<Workflow aria-hidden className="size-4" />}
       tone="agenda"
-      action={
-        counts ? (
-          <span className="text-muted-foreground text-sm">
-            {m.home_pipeline_total({ count: total })}
-          </span>
-        ) : undefined
-      }
       loading={schedules.isPending || (showCycles && anchors.isPending)}
       error={
         schedules.isError

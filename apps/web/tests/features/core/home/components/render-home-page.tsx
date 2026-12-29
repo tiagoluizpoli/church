@@ -4,6 +4,7 @@ import { HomePage } from '@/features/core/home/components/home-page';
 import {
   homePrioritySources,
   homeWidgets,
+  useServingQuiet,
 } from '@/routes/app/_active-church/-home-widgets';
 import { notificationCatalog } from '@/routes/app/-notification-catalog';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
@@ -52,6 +53,7 @@ export function renderHomePage({
               notice={nextNotice}
               widgets={widgets}
               prioritySources={prioritySources}
+              useServingQuiet={useServingQuiet}
             />
           </NotificationCatalogProvider>
         </TimezoneProvider>

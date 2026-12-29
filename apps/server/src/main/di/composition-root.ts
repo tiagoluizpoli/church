@@ -177,6 +177,7 @@ export function createCompositionRoot(
       logError: (message) => console.error(message),
     }),
     new CountMembersJob({
+      churchAccessRepository,
       memberCountRepository,
       courtesyRepository,
       churchModuleRepository,
@@ -187,6 +188,7 @@ export function createCompositionRoot(
       policy: config.billing,
     }),
     new NotifyTrialEndingJob({
+      churchAccessRepository,
       moduleTrialRepository,
       courtesyRepository,
       billingAudienceRepository,
@@ -201,6 +203,7 @@ export function createCompositionRoot(
     ...(issuesBills
       ? [
           new NotifyCourtesyEndingJob({
+            churchAccessRepository,
             courtesyRepository,
             churchModuleRepository,
             listPriceReader: managers.listPriceReader,

@@ -22,38 +22,40 @@ function NoAccessRoute() {
   const email = session.data?.user.email;
 
   return (
-    <FullScreenFallback
-      title={m.no_access_title()}
-      description={
-        removedFrom
-          ? m.no_access_removed_from({ churchName: removedFrom })
-          : m.no_access_generic_body()
-      }
-    >
-      {email ? (
-        <p className="wrap-anywhere text-muted-foreground">
-          {m.no_access_signed_in_as({ email })}
-        </p>
-      ) : null}
-      <div className="flex flex-wrap justify-center gap-2">
-        {/* A person with no Church can still delete their account (W11). */}
-        <Link
-          to="/app/account"
-          className={cn(buttonVariants({ variant: 'outline' }), PHONE_TARGET)}
-        >
-          <UserRound />
-          {m.account_page_title()}
-        </Link>
-        <Button
-          type="button"
-          variant="outline"
-          className={PHONE_TARGET}
-          onClick={() => signOut()}
-        >
-          <LogOut />
-          {m.no_access_sign_out()}
-        </Button>
-      </div>
-    </FullScreenFallback>
+    <main>
+      <FullScreenFallback
+        title={m.no_access_title()}
+        description={
+          removedFrom
+            ? m.no_access_removed_from({ churchName: removedFrom })
+            : m.no_access_generic_body()
+        }
+      >
+        {email ? (
+          <p className="wrap-anywhere text-muted-foreground">
+            {m.no_access_signed_in_as({ email })}
+          </p>
+        ) : null}
+        <div className="flex flex-wrap justify-center gap-2">
+          {/* A person with no Church can still delete their account (W11). */}
+          <Link
+            to="/app/account"
+            className={cn(buttonVariants({ variant: 'outline' }), PHONE_TARGET)}
+          >
+            <UserRound />
+            {m.account_page_title()}
+          </Link>
+          <Button
+            type="button"
+            variant="outline"
+            className={PHONE_TARGET}
+            onClick={() => signOut()}
+          >
+            <LogOut />
+            {m.no_access_sign_out()}
+          </Button>
+        </div>
+      </FullScreenFallback>
+    </main>
   );
 }

@@ -381,6 +381,34 @@ describe('GET /ministries/:ministryId/usual-setup', () => {
     });
   });
 
+  it('orders accented and lower-case template names as a reader does', async () => {
+    for (const name of ['Última Ceia', 'ágape', 'Éden', 'Zelo', 'Ação']) {
+      await buildEventTemplate({
+        db: schedulingTestDb,
+        churchId: CHURCH_A,
+        name,
+        recurrence: { kind: 'weekly', weekdays: [0] },
+        blocks: [{ label: 'Único', startTime: NINE, endTime: TEN }],
+      });
+    }
+    signIn('admin');
+
+    const res = await list(fixture.worshipId);
+
+    const names = res
+      .json()
+      .blocks.map((block: { templateName: string }) => block.templateName);
+    expect([...new Set(names)]).toEqual([
+      'Ação',
+      'ágape',
+      'Éden',
+      'Sunday',
+      'Última Ceia',
+      'Vigil',
+      'Zelo',
+    ]);
+  });
+
   it('keeps an existing multi-Shift entry as stored', async () => {
     const twoShifts = {
       serves: true,

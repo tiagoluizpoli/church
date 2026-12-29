@@ -186,6 +186,28 @@ describe('Invitation page', () => {
     ).toBeInTheDocument();
   });
 
+  it('says "Expirou em" once the day has passed (#2063)', async () => {
+    getInvitation.mockResolvedValue(invitation({ displayStatus: 'expired' }));
+    open();
+
+    await screen.findByRole('heading', { level: 1, name: 'ana@example.com' });
+    expect(fact('Expirou em')).toHaveTextContent('20/11/2026 13:00');
+    expect(fact(m.invitation_fact_expires())).toBeNull();
+  });
+
+  it.each([
+    ['revoked', 'canceled'],
+    ['accepted', 'accepted'],
+    ['declined', 'rejected'],
+  ] as const)('says nothing about expiry on a %s invitation (#2063)', async (displayStatus, status) => {
+    getInvitation.mockResolvedValue(invitation({ status, displayStatus }));
+    open();
+
+    await screen.findByRole('heading', { level: 1, name: 'ana@example.com' });
+    expect(fact(m.invitation_fact_expires())).toBeNull();
+    expect(fact('Expirou em')).toBeNull();
+  });
+
   it('says plainly when the email state is unknown and the invitation was never resent', async () => {
     getInvitation.mockResolvedValue(
       invitation({
@@ -200,9 +222,8 @@ describe('Invitation page', () => {
     expect(fact(m.invitations_fact_email())).toHaveTextContent(
       m.invitations_email_unavailable(),
     );
-    expect(fact(m.invitation_fact_last_resent())).toHaveTextContent(
-      m.invitation_never_resent(),
-    );
+    // No resend, no line for one (#2063).
+    expect(fact(m.invitation_fact_last_resent())).toBeNull();
   });
 
   it('never shows a leader the Church-wide access level, nor actions they cannot take', async () => {

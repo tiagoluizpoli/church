@@ -289,7 +289,8 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
     permission: 'core:people.view',
     record: { churchId, ministryId: null },
   });
-  const showMinistry = seesNoMinistry || (options?.ministries.length ?? 0) > 0;
+  // One choice is no filter: a leader of one Ministry only ever sees that one.
+  const showMinistry = seesNoMinistry || (options?.ministries.length ?? 0) > 1;
   const broadOptions = broadMinistryOptions({ seesNoMinistry });
   return (
     <form

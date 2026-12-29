@@ -346,16 +346,18 @@ describe('an open page when Scheduling goes off', () => {
 
   it('takes only the Scheduling section off Início, a Core page', async () => {
     goesOffAfterFirstAccessRead();
+    mswServer.use(
+      http.get(`${API}/notifications`, () =>
+        HttpResponse.json({ items: [], unreadCount: 2, nextCursor: null }),
+      ),
+    );
     open('/app');
 
     expect(
-      await screen.findByText(m.home_welcome({ churchName: 'Igreja Graça' })),
+      await screen.findByRole('heading', { name: m.home_updates_title() }),
     ).toBeVisible();
-    expect(
-      await screen.findByRole('link', { name: /Notificações · 0 não lidas/ }),
-    ).toBeVisible();
+    await waitFor(() => expect(accessReads).toBe(2));
     expect(screen.queryByText(SENTENCE)).not.toBeInTheDocument();
-    expect(accessReads).toBe(2);
   });
 });
 

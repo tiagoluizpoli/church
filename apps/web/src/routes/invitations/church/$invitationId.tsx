@@ -24,7 +24,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
-import { Button } from '@/components/ui/button';
+import { Button, buttonVariants } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
@@ -51,6 +51,7 @@ import type {
   SignedInReviewLinkProps,
   StatusOfInput,
 } from '@/routes/invitations/church/-church-invitation.types';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { finishRedemptionAtHome } from '@/shared/utils/active-church-switch';
 import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { randomId } from '@/shared/utils/id';
@@ -322,6 +323,7 @@ function ChurchInvitationJoinRoute() {
           <DeclinedNotice churchName={preview.churchName} />
         ) : (
           <div className="space-y-1.5">
+            <DocumentTitle name={m.join_declined_title()} />
             <h1 className="font-semibold text-2xl tracking-tight">
               {m.join_declined_title()}
             </h1>
@@ -639,6 +641,7 @@ function InvitationSummary({ preview }: InvitationSummaryProps) {
   const accessLevel = CHURCH_ACCESS_LABELS[preview.churchAccessLevel]();
   return (
     <div className="space-y-1.5 border-border border-b pb-4">
+      <DocumentTitle name={m.join_title({ churchName: preview.churchName })} />
       <h1 className="text-balance font-semibold text-2xl tracking-tight">
         {m.join_title({ churchName: preview.churchName })}
       </h1>
@@ -690,7 +693,12 @@ function FieldErrors({ id, errors, children }: FieldErrorsProps) {
   );
 }
 
-function Notice({ title, description, children }: NoticeProps) {
+function Notice({
+  title,
+  description,
+  titleAs: Title = 'p',
+  children,
+}: NoticeProps) {
   return (
     <div
       role="alert"
@@ -698,7 +706,7 @@ function Notice({ title, description, children }: NoticeProps) {
     >
       <CircleAlert className="mt-0.5 size-5 shrink-0 text-destructive" />
       <div className="space-y-1 text-sm">
-        <p className="font-medium">{title}</p>
+        <Title className="font-medium">{title}</Title>
         {description ? (
           <p className="text-muted-foreground">{description}</p>
         ) : null}
@@ -711,10 +719,22 @@ function Notice({ title, description, children }: NoticeProps) {
 function UnavailableNotice() {
   return (
     <Notice
+      // The notice is all there is on the page, so it names it.
+      titleAs="h1"
       title={m.redemption_failure_unavailable_title()}
       description={m.redemption_failure_unavailable_description()}
     >
-      <Link to="/login" className="font-medium text-primary underline">
+      <DocumentTitle
+        name={m.redemption_failure_unavailable_title()}
+        rank="state"
+      />
+      <Link
+        to="/login"
+        className={buttonVariants({
+          variant: 'outline',
+          className: 'mt-2 min-h-11',
+        })}
+      >
         {m.join_log_in()}
       </Link>
     </Notice>

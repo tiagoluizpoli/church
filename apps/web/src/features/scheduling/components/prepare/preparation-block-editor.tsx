@@ -74,6 +74,7 @@ import type {
 } from '@/infrastructure/api/churchAPI.schemas';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { useSectorList } from '@/shared/queries/ministry-queries';
 import { useMinistryRoles } from '@/shared/queries/role-queries';
@@ -136,6 +137,7 @@ export function PreparationBlockEditor({
   ) {
     return (
       <Alert variant="destructive">
+        <DocumentTitle name={m.shell_not_found_title()} rank="state" />
         <AlertDescription>{m.error_not_found()}</AlertDescription>
       </Alert>
     );
@@ -143,6 +145,7 @@ export function PreparationBlockEditor({
   if (statuses.includes(403))
     return (
       <Alert variant="destructive">
+        <DocumentTitle name={m.shell_no_access_title()} rank="state" />
         <AlertDescription>{m.shell_no_access()}</AlertDescription>
       </Alert>
     );

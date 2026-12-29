@@ -58,6 +58,7 @@ export interface FieldErrorsProps {
 }
 
 export interface NoticeProps {
+  titleAs?: 'h1' | 'p';
   title: string;
   description?: string;
   children?: ReactNode;

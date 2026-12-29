@@ -760,7 +760,10 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
         churchName: church.name,
         actionUrl: webLink({
           baseUrl: this.webBaseUrl,
-          path: '/app',
+          path:
+            data.ministryAccessLevel === 'leader'
+              ? `/app/ministries/${ministry.id}`
+              : '/app',
           churchId,
         }),
       };

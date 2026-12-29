@@ -86,7 +86,7 @@ function page(
   items: ListPeople200ItemsItem[],
   { counts = COUNTS, ...extra }: Partial<ListPeople200> = {},
 ): ListPeople200 {
-  return { ...extra, items, options: OPTIONS, counts };
+  return { items, counts, options: OPTIONS, ...extra };
 }
 
 function renderPeople(initialPath = '/app/people') {
@@ -573,6 +573,23 @@ describe('People directory', () => {
     expect(
       (await screen.findAllByRole('option')).map((o) => o.textContent),
     ).toEqual(['Todos os ministérios', 'Kids', 'Worship']);
+  });
+
+  it('gives a leader of one Ministry no Ministry filter (#2063)', async () => {
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ ledMinistries: 1 }),
+    );
+    listPeople.mockResolvedValue(
+      page([person({})], {
+        options: { ministries: [{ id: KIDS_ID, name: 'Kids' }] },
+      }),
+    );
+
+    renderPeople();
+    await rows();
+
+    expect(screen.getByLabelText(m.people_filter_access())).toBeVisible();
+    expect(screen.queryByLabelText(m.people_filter_ministry())).toBeNull();
   });
 
   it('ignores a stale withoutMinistry param and loads unfiltered', async () => {

@@ -41,8 +41,9 @@ export interface RemoveSectorUsesInput {
  * The archive blockers extension point (ADR-0022): a Module's answer to what
  * blocks archiving a Role or a Sector. Each answer runs inside the archive's
  * transaction, after its locks; Core combines the answers in injection order.
- * Blockers apply whatever the Module's state; only an off Module may answer
- * uses as removable, which a confirmed archive then removes through it.
+ * Blockers apply whatever the Module's state; only an off Module, or one the
+ * Ministry stopped using, may answer uses as removable, which a confirmed
+ * archive then removes through it.
  */
 export interface ArchiveBlockerAnswer {
   /** The Module that answers. */

@@ -1,13 +1,13 @@
 import { act, render, renderHook, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
 import {
-  type GroupedRow,
   groupedRowProps,
   groupLeaves,
   leafIndentStep,
   MobileGroupHeading,
   useGroupCollapse,
 } from '@/components/ui/data-table-groups';
+import type { GroupedRow } from '@/components/ui/data-table-groups.types';
 
 interface Leaf {
   id: string;

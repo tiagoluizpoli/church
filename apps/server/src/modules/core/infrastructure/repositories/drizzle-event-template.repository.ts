@@ -32,6 +32,7 @@ import {
   assertPlaceAddresses,
   getClient,
   isValidUuid,
+  nameOrder,
   withChurchIsolation,
 } from './helpers';
 import { isUniqueViolation } from './unique-violation';
@@ -329,8 +330,7 @@ export class DrizzleEventTemplateRepository implements EventTemplateRepository {
         withChurchIsolation({ table: eventTemplate, churchId: input.churchId }),
       )
       .orderBy(
-        asc(sql`lower(${eventTemplate.name})`),
-        asc(eventTemplate.name),
+        asc(nameOrder({ name: eventTemplate.name })),
         asc(eventTemplate.id),
       );
 

@@ -14,6 +14,7 @@ import {
   AlertDialogTrigger,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 
 export interface EventDeleteButtonProps {
   cycleId: string;
@@ -29,6 +30,7 @@ export function EventDeleteButton({
   title,
 }: EventDeleteButtonProps) {
   const [open, setOpen] = useState(false);
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const { pending, error, onDelete } = useDeleteEvent({ cycleId, eventId });
 
   return (
@@ -53,7 +55,9 @@ export function EventDeleteButton({
         <AlertDialogHeader>
           <AlertDialogTitle>{m.event_editor_delete_title()}</AlertDialogTitle>
           <AlertDialogDescription>
-            {m.event_editor_delete_description({ title })}
+            {schedulingOff
+              ? m.event_editor_delete_description_scheduling_off({ title })
+              : m.event_editor_delete_description({ title })}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {error ? (

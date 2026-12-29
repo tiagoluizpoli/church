@@ -23,6 +23,7 @@ import { DrizzleMemberCountRepository } from '@/modules/billing/infrastructure/r
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { buildChurch } from '@/seeds/builders/church';
@@ -48,6 +49,7 @@ const APRIL = new Date('2027-04-01T00:00:00.000Z');
 const memberCountRepository = new DrizzleMemberCountRepository({ db });
 const unitOfWork = new DrizzleUnitOfWork({ db });
 const job = new CountMembersJob({
+  churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
   memberCountRepository,
   courtesyRepository: new DrizzleCourtesyRepository({ db }),
   churchModuleRepository: new DrizzleChurchModuleRepository({ db }),

@@ -91,10 +91,11 @@ beforeAll(async () => {
     db,
     reviewAnswers: [],
   });
+  const ministrySchedulingSettingsRepository =
+    new DrizzleMinistrySchedulingSettingsRepository({ db });
   const eventGroupRepository = new DrizzleEventGroupRepository({
     db,
-    ministrySchedulingSettingsRepository:
-      new DrizzleMinistrySchedulingSettingsRepository({ db }),
+    ministrySchedulingSettingsRepository,
   });
   const unitOfWork = new DrizzleUnitOfWork({ db });
   const sessionGateway = testSessionGateway();
@@ -109,6 +110,8 @@ beforeAll(async () => {
   const groups = new EventGroupController({
     eventGroupManager: new DbEventGroupManager({
       eventGroupRepository,
+      ministryRepository,
+      ministrySchedulingSettingsRepository,
       unitOfWork,
     }),
     activeChurchResolver: activeChurchResolver as never,

@@ -274,6 +274,17 @@ export interface ScheduleCountRow {
   count: number;
 }
 
+export interface ScheduleSwapCountRow extends ScheduleCountRow {
+  /** When the first of those Shifts starts. */
+  firstShiftStart: Date;
+}
+
+/** Without `cycleIds`, every Schedule of those Ministries. */
+export interface CountScheduleSwapsInput
+  extends Omit<ListSchedulesFactsInput, 'cycleIds'> {
+  cycleIds?: CycleId[];
+}
+
 export interface ListCycleStaffingInput {
   churchId: ChurchId;
   visibleTo: ScheduleListAccess;
@@ -492,10 +503,10 @@ export interface MinistryParticipationRepository {
   countScheduleAssignments(
     input: ListSchedulesFactsInput,
   ): Promise<ScheduleCountRow[]>;
-  /** Persisted-open requests whose Shift has not started, per Schedule. */
+  /** Persisted-open requests whose Shift has not started, per Schedule, soonest first. */
   countScheduleOpenSwapRequests(
-    input: ListSchedulesFactsInput,
-  ): Promise<ScheduleCountRow[]>;
+    input: CountScheduleSwapsInput,
+  ): Promise<ScheduleSwapCountRow[]>;
   /** Unfilled headcount of active, not-started requirements, per Schedule. */
   countScheduleGaps(
     input: ListSchedulesFactsInput,

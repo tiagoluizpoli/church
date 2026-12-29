@@ -402,6 +402,68 @@ describe.each(items)('archiving a $item while Volunteer Scheduling is off', ({
   });
 });
 
+describe.each(
+  items,
+)('archiving a $item of a Ministry that stopped serving (#2072)', ({
+  item,
+  code,
+  idOf,
+}) => {
+  const stopServing = async () => {
+    const answer = await louvor.ask({
+      method: 'PATCH',
+      path: `/ministries/${louvor.ministryId}/scheduling`,
+      payload: { serving: false },
+    });
+    return answer.state;
+  };
+
+  it('asks to confirm, then takes it out of the setup nobody can open', async () => {
+    expect(await stopServing()).toBe('stopped');
+
+    const refused = await archive({ item, id: idOf(louvor) });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json()).toMatchObject({
+      error: code,
+      blockers: [],
+      removable: [{ ministryId: louvor.ministryId, ministryName: 'Louvor' }],
+    });
+
+    const archived = await archive({
+      item,
+      id: idOf(louvor),
+      payload: CONFIRMED,
+    });
+    expect(archived.statusCode).toBe(204);
+    const lines = linesOf(await everyUsualSetup(), louvor.morningBlockId);
+    expect(lines).toEqual([
+      expect.objectContaining({ roleId: louvor.keptRoleId }),
+    ]);
+  });
+
+  it('still blocks while it is stopping: the setup is open to edit', async () => {
+    const { eventId } = await louvor.staffedEvent({
+      title: 'Culto',
+      day: 8,
+      bounds: ['09:00', '10:00'],
+      blocks: [{ label: 'Primeiro', bounds: ['09:00', '10:00'] }],
+    });
+    // Only the setup uses the item; the Event keeps the Ministry stopping.
+    await db.delete(shiftRequirement);
+    expect(eventId).toBeDefined();
+    expect(await stopServing()).toBe('stopping');
+
+    const refused = await archive({
+      item,
+      id: idOf(louvor),
+      payload: CONFIRMED,
+    });
+    expect(refused.statusCode).toBe(409);
+    expect(refused.json().blockers).toHaveLength(2);
+    expect(refused.json().removable).toBeUndefined();
+  });
+});
+
 describe.each(items)('archiving a $item while Volunteer Scheduling is on', ({
   item,
   code,

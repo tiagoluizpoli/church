@@ -945,9 +945,9 @@ describe('AppShell Module nav per persona (#1431)', () => {
   it.each([
     ['operational', () => m.ministry_tab_structure()],
     ['members', () => m.ministry_tab_members()],
-    ['usual-setup', () => m.ministry_tab_usual_setup()],
-    ['event-groups', () => m.ministry_tab_event_groups()],
     ['settings', () => m.ministry_tab_settings()],
+    ['settings/general', () => m.ministry_tab_settings()],
+    ['settings/scheduling', () => m.ministry_tab_settings()],
   ])('reads Home › Ministries › name › tab on the Ministry %s tab', (tab, label) => {
     asPersona({ isChurchAdmin: true });
     const ministryId = '33333333-3333-4333-8333-333333333331';
@@ -994,11 +994,11 @@ describe('AppShell Module nav per persona (#1431)', () => {
     expect(item.querySelector('.min-w-12') !== null).toBe(hasFloor);
   });
 
-  it('reads Home › Ministries › name › Usual setup › block on a nested Usual setup page', () => {
+  it('reads Home › Ministries › name › Settings › time on the page of a time', () => {
     asPersona({ leadsMinistries: true });
     const ministryId = '33333333-3333-4333-8333-333333333331';
     const blockId = '55555555-5555-4555-8555-555555555551';
-    mockPathname = `/app/ministries/${ministryId}/usual-setup/${blockId}`;
+    mockPathname = `/app/ministries/${ministryId}/settings/scheduling/${blockId}`;
 
     renderWithProviders(
       <AppShell
@@ -1021,7 +1021,7 @@ describe('AppShell Module nav per persona (#1431)', () => {
       HOME,
       m.nav_ministries(),
       'Worship',
-      m.ministry_tab_usual_setup(),
+      m.ministry_tab_settings(),
       'Sunday · Welcome',
     ]);
   });
@@ -1565,23 +1565,20 @@ describe('AppShell church switcher menu', () => {
     });
   });
 
-  it('opens the church lobby from the mobile drawer and closes the drawer', async () => {
+  // The church's name in the phone header already opens the list (#2061).
+  it('holds no churches row or account label in the mobile drawer', async () => {
     asPersona();
     asChurches(CHURCH_A, CHURCH_B);
     renderShell();
-    const user = userEvent.setup();
 
-    await user.click(screen.getByTestId('mobile-drawer-trigger'));
+    await userEvent.setup().click(screen.getByTestId('mobile-drawer-trigger'));
     const drawer = await screen.findByTestId('mobile-drawer-content');
-    await user.click(
-      await within(drawer).findByRole('button', {
-        name: m.nav_church_menu_all(),
-      }),
-    );
+    await within(drawer).findByRole('navigation');
 
-    expect(mockNavigate).toHaveBeenCalledWith({
-      to: '/app/select-church?redirect=%2Fapp%2Fdashboard',
-    });
+    expect(
+      within(drawer).queryByRole('button', { name: m.nav_church_menu_all() }),
+    ).toBeNull();
+    expect(within(drawer).queryByText('Conta')).toBeNull();
   });
 
   it('opens the menu from the Church logo when the sidebar is collapsed', async () => {
@@ -1736,5 +1733,27 @@ describe('AppShell Church header (F9)', () => {
         name: new RegExp(m.nav_switch_church()),
       }),
     ).toBeNull();
+  });
+});
+
+describe('AppShell tab title', () => {
+  afterEach(() => {
+    mockPathname = '/app/dashboard';
+  });
+
+  it('names the tab after the page, without the Church', () => {
+    asPersona({ isChurchAdmin: true });
+    mockPathname = '/app/people';
+    renderShell();
+
+    expect(document.title).toBe(`${m.nav_people()} | Church`);
+  });
+
+  it("keeps the section's name while a record's own is not known", () => {
+    asPersona({ isChurchAdmin: true });
+    mockPathname = '/app/people/0b0f6a52-1c2d-4e3f-8a9b-1234567890ab';
+    renderShell();
+
+    expect(document.title).toBe(`${m.nav_people()} | Church`);
   });
 });

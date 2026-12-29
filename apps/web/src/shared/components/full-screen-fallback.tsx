@@ -1,4 +1,5 @@
 import { type ReactNode, useEffect, useId, useRef } from 'react';
+import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 
 interface FallbackPanelProps {
   title: string;
@@ -21,6 +22,11 @@ export function FallbackPanel({
   const Heading = headingLevel === 2 ? 'h2' : 'h1';
   const headingId = useId();
   const headingRef = useRef<HTMLHeadingElement>(null);
+  // A panel inside a page that keeps its own title doesn't rename the tab.
+  useDocumentTitle({
+    name: headingLevel === 1 ? title : null,
+    rank: 'state',
+  });
 
   useEffect(() => {
     headingRef.current?.focus();

@@ -269,7 +269,7 @@ function RowButtons({
           />
         ) : (
           // Opens nothing: no eye, and the column still lines up.
-          <span className="size-9 max-md:hidden" />
+          <span className="size-8 max-md:hidden" />
         )}
         {item.isUnread ? (
           <RowActionsMenu label={m.row_actions_menu_label({ name: title })}>
@@ -286,7 +286,7 @@ function RowButtons({
         ) : (
           // Keeps the eyes in one column whether or not a row has its menu.
           <span
-            className={cn('size-9 max-md:size-11', !target && 'max-md:hidden')}
+            className={cn('size-8 max-md:size-11', !target && 'max-md:hidden')}
           />
         )}
       </RowActions>

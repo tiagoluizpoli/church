@@ -14,6 +14,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Spinner } from '@/components/ui/spinner';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { pluralMessage } from '@/shared/utils/plural';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
@@ -37,6 +38,7 @@ export function CycleDeleteDialog({
   onDeleted,
 }: CycleDeleteDialogProps) {
   const queryClient = useQueryClient();
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const remove = useMutation({
     mutationFn: () => adminApi.deleteCycle(cycleId),
     onError: async (error) => {
@@ -69,7 +71,9 @@ export function CycleDeleteDialog({
             {m.cycles_delete_title({ name: cycleName })}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {m.cycles_delete_description()}
+            {schedulingOff
+              ? m.cycles_delete_description_scheduling_off()
+              : m.cycles_delete_description()}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <p className="text-sm" data-testid="cycle-delete-count">
@@ -77,8 +81,15 @@ export function CycleDeleteDialog({
             ? m.cycles_delete_count_zero()
             : pluralMessage({
                 count: eventCount,
-                one: m.cycles_delete_count_one,
-                other: () => m.cycles_delete_count_other({ count: eventCount }),
+                one: schedulingOff
+                  ? m.cycles_delete_count_scheduling_off_one
+                  : m.cycles_delete_count_one,
+                other: () =>
+                  schedulingOff
+                    ? m.cycles_delete_count_scheduling_off_other({
+                        count: eventCount,
+                      })
+                    : m.cycles_delete_count_other({ count: eventCount }),
               })}
         </p>
         {remove.isError ? (

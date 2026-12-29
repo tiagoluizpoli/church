@@ -253,7 +253,11 @@ export const billingNotificationKinds: NotificationKinds<BillingNotificationKind
           details: [],
         };
       },
-      destination: () => null,
+      // Like its email's button: only who pays, and only when a late bill did it.
+      destination: ({ data }) =>
+        data.reason === 'automatic' && data.audience === 'billing'
+          ? BILLING
+          : null,
     },
     // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
     member_range_approaching: {

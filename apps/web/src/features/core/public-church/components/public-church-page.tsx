@@ -8,6 +8,7 @@ import { PublicEventsSection } from './public-events-section';
 import { PublicLegalSection } from './public-legal-section';
 import { PublicProgrammeSection } from './public-programme-section';
 import type { GetPublicChurchProfile200 } from '@/infrastructure/api/churchAPI.schemas';
+import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 
 interface PublicChurchPageProps {
   profile: GetPublicChurchProfile200;
@@ -58,15 +59,15 @@ export function PublicChurchPage({ profile }: PublicChurchPageProps) {
             ) : null}
           </div>
         </header>
-        {/* #1001 order: contacts with Social Links, legal, addresses, programme, events. */}
-        <PublicContactsSection contactGroups={profile.contactGroups} />
-        <PublicLegalSection legalProfile={profile.legalProfile} />
+        {/* #2067 order: a visitor looks for when and where first; the CNPJ is last. */}
+        <PublicProgrammeSection programme={profile.programme} />
         <PublicAddressesSection
           addresses={profile.addresses}
           mapsEmbedKey={env.VITE_GOOGLE_MAPS_EMBED_KEY}
         />
-        <PublicProgrammeSection programme={profile.programme} />
         <PublicEventsSection slug={profile.slug} />
+        <PublicContactsSection contactGroups={profile.contactGroups} />
+        <PublicLegalSection legalProfile={profile.legalProfile} />
       </main>
       <PoweredByFooter
         appName={appConfig.appName}
@@ -78,6 +79,10 @@ export function PublicChurchPage({ profile }: PublicChurchPageProps) {
 
 /** A wrong or never-held slug. */
 export function PublicChurchNotFound() {
+  useDocumentTitle({
+    name: m.public_church_not_found_title(),
+    rank: 'state',
+  });
   return (
     <div className="flex min-h-svh flex-col bg-background">
       <main className="flex flex-1 flex-col gap-2 px-4 py-12 sm:px-6">

@@ -13,7 +13,6 @@ import {
   Clock,
   House,
   Layers,
-  LayoutGrid,
   LayoutTemplate,
   Menu,
   PanelLeftClose,
@@ -33,6 +32,7 @@ import { CommandPalette } from './command-palette';
 import { MobileDrawer } from './mobile-drawer';
 import { ModeToggle } from './mode-toggle';
 import UserMenu from './user-menu';
+import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import './app-shell-nav.css';
 import { readNavMemory, writeNavMemory } from './app-shell-nav-memory';
 import type {
@@ -339,8 +339,6 @@ const BREADCRUMB_SEGMENT_LABELS: Record<string, () => string> = {
   members: () => m.ministry_tab_members(),
   sectors: () => m.ministry_tab_sectors(),
   roles: () => m.ministry_tab_roles(),
-  'usual-setup': () => m.ministry_tab_usual_setup(),
-  'event-groups': () => m.ministry_tab_event_groups(),
   settings: () => m.ministry_tab_settings(),
   access: () => m.person_tab_access(),
 };
@@ -781,6 +779,9 @@ export function AppShell({
           },
         ]
       : [];
+  // Which entry of a Ministry's Configurações is open is the page's own title to say.
+  const isSettingsEntry = (index: number) =>
+    pathSegments[0] === 'ministries' && index === 3;
   const breadcrumbs: BreadcrumbItemModel[] = [
     {
       key: APP_HOME,
@@ -791,6 +792,7 @@ export function AppShell({
     },
     ...pathSegments.flatMap((segment, index) => {
       if (isSchedulePath && index === 1) return [];
+      if (isSettingsEntry(index)) return [];
       const segmentLabel = resolveBreadcrumbLabel({
         segment,
         overridesBySegment,
@@ -813,7 +815,9 @@ export function AppShell({
         key: to,
         label,
         to,
-        isLast: index === pathSegments.length - 1,
+        isLast:
+          index === pathSegments.length - 1 ||
+          (isSettingsEntry(index + 1) && index === pathSegments.length - 2),
         linked: !(isSchedulePath && index >= 2),
         named: overridesBySegment.has(segment),
       };
@@ -822,6 +826,12 @@ export function AppShell({
         : [crumb];
     }),
   ];
+
+  // The deepest crumb with a name: while a record loads, its section's.
+  useDocumentTitle({
+    name: breadcrumbs.at(-1)?.label ?? null,
+    rank: 'shell',
+  });
 
   const remember = (next: NavMemory) => {
     setNavMemory(next);
@@ -1179,35 +1189,13 @@ export function AppShell({
         title={m.shell_drawer_title()}
         description={m.shell_drawer_description()}
         footer={
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground text-sm">
-              {m.shell_account()}
-            </span>
-            <UserMenu />
+          <div className="flex items-center gap-2">
+            <UserMenu wide />
+            <ModeToggle className="size-11 shrink-0" />
           </div>
         }
       >
-        <div className="flex flex-col space-y-4">
-          <div className="flex justify-end border-sidebar-border border-b pb-2">
-            <ModeToggle className="size-11" />
-          </div>
-
-          {canSwitchChurch ? (
-            <button
-              type="button"
-              onClick={() => {
-                handleShowAllChurches();
-                setIsDrawerOpen(false);
-              }}
-              className="radius-surface flex h-12 items-center gap-3 border border-sidebar-border/55 px-4 py-3 font-medium text-base text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="radius-icon flex h-9 w-9 shrink-0 items-center justify-center bg-background/80 text-muted-foreground">
-                <LayoutGrid className="h-4 w-4 shrink-0" />
-              </span>
-              {m.nav_church_menu_all()}
-            </button>
-          ) : null}
-
+        <div className="flex flex-col">
           <NavList
             nodes={navTree}
             pathname={location.pathname}

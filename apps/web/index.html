@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>base-fullstack-template</title>
+    <title>Church</title>
     <!-- The first-paint stylesheet (src/first-paint.css), inlined by tooling/vite/first-paint.ts:
          theme colours, page background, AuthShell's frame and the scene stills. -->
     <!-- first-paint.css -->
@@ -71,6 +71,11 @@
         font-size: 0.75rem;
         line-height: 1;
       }
+      .boot-hint {
+        margin-top: 0.5rem;
+        font-size: 0.875rem;
+        line-height: 1.25rem;
+      }
       .boot-input,
       .boot-button {
         display: block;
@@ -112,6 +117,18 @@
         line-height: 1rem;
         font-weight: 500;
         white-space: nowrap;
+      }
+      /* The 44px the links around signing in take on a phone. */
+      @media (width < 48rem) {
+        .boot-link {
+          display: flex;
+          justify-content: flex-end;
+          align-items: center;
+          min-height: 2.75rem;
+        }
+        .boot-back > span {
+          height: 2.75rem;
+        }
       }
       @media (width >= 48rem) {
         .boot-form h1 {
@@ -285,7 +302,7 @@
           <div class="auth-shell-form-body boot-form" data-form="reset-password">
             <h1 class="boot-heading-only"><span data-m="password_recovery_reset_title"></span></h1>
             <div class="boot-fields">
-              <div><div class="boot-label"><span data-m="password_recovery_new_password_label"></span></div><i class="boot-input"></i></div>
+              <div><div class="boot-label"><span data-m="password_recovery_new_password_label"></span></div><i class="boot-input"></i><div class="boot-hint"><span data-m="password_recovery_password_hint"></span></div></div>
               <i class="boot-button"></i>
             </div>
           </div>

@@ -9,6 +9,7 @@ import UserMenu from '@/components/user-menu';
 import { AccountPhotoSection } from '@/features/core/account/components/account-photo-section';
 import { authClient } from '@/lib/auth-client';
 import { stubImageLoading } from '@/tests/setup/fake-image';
+import { atViewportWidth } from '@/tests/setup/viewport';
 import { accountApi } from '@/utils/api-instances';
 
 vi.mock('@tanstack/react-router', () => ({
@@ -281,6 +282,72 @@ describe('the Foto section on "Minha conta"', () => {
 
     expect(await screen.findByRole('alert')).toHaveTextContent(message());
     expect(await menuPhoto()).toBeNull();
+  });
+});
+
+describe('the frame window and the keyboard (#2060)', () => {
+  it.each([
+    { way: 'Escape', leave: '{Escape}' },
+    { way: 'Cancelar', leave: null },
+  ])('gives the keyboard back to the button after $way', async ({ leave }) => {
+    const user = userEvent.setup();
+    renderPage();
+    const button = await screen.findByRole('button', {
+      name: m.account_photo_add(),
+    });
+    button.focus();
+
+    await openCrop();
+    // A native disabled button drops focus in a browser; jsdom would keep it.
+    expect(button).not.toHaveAttribute('disabled');
+    if (leave) await user.keyboard(leave);
+    else {
+      await user.click(
+        screen.getByRole('button', { name: m.account_photo_crop_cancel() }),
+      );
+    }
+
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it('keeps the button focusable while the photo is checked and sent', async () => {
+    const user = userEvent.setup();
+    api.uploadAccountPhoto.mockReturnValue(new Promise(() => {}));
+    renderPage();
+    const button = await screen.findByRole('button', {
+      name: m.account_photo_add(),
+    });
+    button.focus();
+
+    await addPhoto(user);
+
+    await waitFor(() =>
+      expect(button).toHaveAttribute('aria-disabled', 'true'),
+    );
+    expect(button).not.toHaveAttribute('disabled');
+    await waitFor(() => expect(button).toHaveFocus());
+  });
+
+  it('speaks of fingers on a touch screen, once', async () => {
+    renderPage();
+    await openCrop();
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(
+      'Arraste para mover e use dois dedos para aproximar.',
+    );
+    expect(dialog).not.toHaveTextContent('roda do mouse');
+    expect(dialog).not.toHaveTextContent(m.account_photo_crop_description());
+  });
+
+  it('keeps the mouse and keyboard text on a computer', async () => {
+    atViewportWidth(1440);
+    renderPage();
+    await openCrop();
+
+    const dialog = screen.getByRole('dialog');
+    expect(dialog).toHaveTextContent(m.account_photo_crop_hint());
+    expect(dialog).toHaveTextContent(m.account_photo_crop_description());
   });
 });
 

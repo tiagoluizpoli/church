@@ -5,6 +5,7 @@ import type {
   IUsualSetupManager,
   ListUsualSetupBlocksInput,
   MinistryDirection,
+  MinistryInTransactionInput,
   SaveUsualSetupBlockInput,
   SetDefaultDirectionInput,
   ToUsualSetupBlockViewInput,
@@ -18,6 +19,7 @@ import {
   toSaveableUsualSetupEntry,
 } from '../domain/entities/usual-setup';
 import { usualSetupNeedsReview } from '../domain/services/scheduling/usual-setup-planner';
+import { assertUsesScheduling } from './scheduling-use-guard';
 import type { EventTemplateRepository } from '@/modules/core/domain/contracts/infrastructure/event-template.repository';
 import type { MinistryRepository } from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
 import type { UsuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/usually-serves.repository';
@@ -86,11 +88,7 @@ export class DbUsualSetupManager implements IUsualSetupManager {
     const entriesByBlock = new Map(
       entries.map((entry) => [entry.sourceTemplateTimeBlockId, entry]),
     );
-    // list-order: the query already orders by name; this keeps today's order for accented names
-    const byName = [...templates].sort((left, right) =>
-      left.name.localeCompare(right.name),
-    );
-    return byName.flatMap((template) =>
+    return templates.flatMap((template) =>
       template.blocks.map((block) =>
         toUsualSetupBlockView({
           template,
@@ -118,6 +116,7 @@ export class DbUsualSetupManager implements IUsualSetupManager {
         strength: 'share',
         tx,
       });
+      await this.assertUsesScheduling({ churchId, ministryId, tx });
       // Any same-Church block is valid; another Church's is indistinguishable from a missing one.
       const templates = await this.eventTemplateRepository.list({
         churchId,
@@ -166,12 +165,36 @@ export class DbUsualSetupManager implements IUsualSetupManager {
   async setDefaultDirection(
     input: SetDefaultDirectionInput,
   ): Promise<MinistryDirection> {
-    const ministry = await this.unitOfWork.run((tx) =>
-      this.ministrySchedulingSettingsRepository.setDefaultDirection({
+    const ministry = await this.unitOfWork.run(async (tx) => {
+      // `update`: the save touches the Ministry's row itself.
+      await this.ministryRepository.lockActive({
+        churchId: input.churchId,
+        ministryId: input.ministryId,
+        strength: 'update',
+        tx,
+      });
+      await this.assertUsesScheduling({ ...input, tx });
+      return this.ministrySchedulingSettingsRepository.setDefaultDirection({
         ...input,
         tx,
-      }),
-    );
+      });
+    });
     return { ministry, defaultDirection: input.defaultDirection };
+  }
+
+  /** A stopped Ministry's setup is kept as it was, never saved (#2072). */
+  private async assertUsesScheduling({
+    churchId,
+    ministryId,
+    tx,
+  }: MinistryInTransactionInput): Promise<void> {
+    await assertUsesScheduling({
+      churchId,
+      ministryId,
+      ministryRepository: this.ministryRepository,
+      ministrySchedulingSettingsRepository:
+        this.ministrySchedulingSettingsRepository,
+      tx,
+    });
   }
 }

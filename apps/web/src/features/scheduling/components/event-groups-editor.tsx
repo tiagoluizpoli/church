@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { Link, useBlocker } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { ArrowDownIcon, ArrowUpIcon, Trash2Icon, XIcon } from 'lucide-react';
 import { useId, useState } from 'react';
 import { toast } from 'sonner';
@@ -26,10 +26,7 @@ import {
   AlertDialogTitle,
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
-import {
-  FormControlSizeProvider,
-  useFormControlSize,
-} from '@/components/ui/form-control-size';
+import { useFormControlSize } from '@/components/ui/form-control-size';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
@@ -43,7 +40,7 @@ import {
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import { useReportDraft } from '@/features/scheduling/hooks/use-report-draft';
 import type { GetEventGroups200 } from '@/infrastructure/api/churchAPI.schemas';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { RetryAlert } from '@/shared/components/retry-alert';
@@ -54,15 +51,16 @@ import {
 import { adminApi } from '@/utils/api-instances';
 
 /**
- * The Ministry's "Grupos de eventos" tab (#1247): one plain list, or named
+ * How the Ministry's exported Schedule shows its Events (#1247): one plain list, or named
  * groups of EventTemplates with the catch-all fixed last. Saved whole.
  */
 export function EventGroupsEditor({
   ministryId,
   cycleId,
+  onDraftChange,
 }: EventGroupsEditorProps) {
   const query = useEventGroups({ ministryId });
-  const isMobile = useMediaQuery('(max-width: 767px)');
+  const headingId = useId();
   const back = cycleId ? (
     <Link
       to="/app/schedules/$ministryId/$cycleId/assign"
@@ -92,22 +90,27 @@ export function EventGroupsEditor({
     );
   }
   return (
-    <section className="surface-panel space-y-4 p-4">
+    <section aria-labelledby={headingId} className="space-y-1">
       <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-2">
-        <h2 className="font-semibold text-lg">
-          {m.ministry_tab_event_groups()}
-        </h2>
+        <h3 id={headingId} className="workspace-section-title">
+          {m.event_groups_title()}
+        </h3>
         {back}
       </div>
-      {/* 44px fields and buttons on a phone, the house density on a computer. */}
-      <FormControlSizeProvider size={isMobile ? 'touch' : 'default'}>
-        <EventGroupsForm ministryId={ministryId} saved={query.data} />
-      </FormControlSizeProvider>
+      <EventGroupsForm
+        ministryId={ministryId}
+        saved={query.data}
+        onDraftChange={onDraftChange}
+      />
     </section>
   );
 }
 
-function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
+function EventGroupsForm({
+  ministryId,
+  saved,
+  onDraftChange,
+}: EventGroupsFormProps) {
   const queryClient = useQueryClient();
   const churchId = useCallerCapabilitiesScope()?.churchId;
   const [mode, setMode] = useState<Mode>(savedMode(saved));
@@ -178,13 +181,8 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
     onError: () => toast.error(m.event_groups_save_failed()),
   });
 
-  // Any way off the tab (back link, another tab, browser Back) asks first.
-  const blocker = useBlocker({
-    shouldBlockFn: () => dirty || save.isPending,
-    enableBeforeUnload: () => dirty || save.isPending,
-    withResolver: true,
-  });
-
+  const isLocked = !dirty || save.isPending;
+  useReportDraft({ hasDraft: dirty || save.isPending, onDraftChange });
   function addGroup() {
     setGroups((current) => [
       ...current,
@@ -230,6 +228,7 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
   }
 
   function submit() {
+    if (isLocked) return;
     const unnamed =
       savedAs === 'split' && groups.some((group) => group.name.trim() === '');
     setNameMissing(unnamed);
@@ -327,7 +326,13 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
           {m.event_groups_name_required()}
         </p>
       ) : null}
-      <Button type="button" disabled={save.isPending} onClick={submit}>
+      {/* aria-disabled (not disabled) keeps it focusable through a save. */}
+      <Button
+        type="button"
+        className="aria-disabled:opacity-50"
+        aria-disabled={isLocked || undefined}
+        onClick={submit}
+      >
         {save.isPending ? <Spinner /> : null}
         {m.event_groups_save()}
       </Button>
@@ -349,28 +354,6 @@ function EventGroupsForm({ ministryId, saved }: EventGroupsFormProps) {
               }}
             >
               {m.event_groups_clear_confirm()}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-      <AlertDialog open={blocker.status === 'blocked'}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{m.event_groups_leave_title()}</AlertDialogTitle>
-            <AlertDialogDescription>
-              {m.event_groups_leave_description()}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel onClick={() => blocker.reset?.()}>
-              {m.event_groups_leave_stay()}
-            </AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              disabled={save.isPending}
-              onClick={() => blocker.proceed?.()}
-            >
-              {m.event_groups_leave_confirm()}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -534,9 +517,9 @@ function CatchAllCard({ name, onRename }: CatchAllCardProps) {
       aria-label={m.event_groups_catch_all_title()}
       className="radius-surface min-w-0 space-y-2 border border-border border-dashed p-3"
     >
-      <h3 className="font-medium text-sm">
+      <h4 className="font-medium text-sm">
         {m.event_groups_catch_all_title()}
-      </h3>
+      </h4>
       <p className="text-muted-foreground text-sm">
         {m.event_groups_catch_all_hint()}
       </p>

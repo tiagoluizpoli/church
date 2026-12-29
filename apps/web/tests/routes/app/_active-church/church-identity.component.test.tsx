@@ -2679,7 +2679,7 @@ describe('Church Contacts section', () => {
     ).toHaveTextContent('1');
     expect(
       screen.getByTestId('church-preview-admin-contacts'),
-    ).toHaveTextContent('+5511987654321');
+    ).toHaveTextContent('(11) 98765-4321');
 
     await user.click(publicSwitch);
     await user.click(
@@ -2706,7 +2706,7 @@ describe('Church Contacts section', () => {
     ).toHaveTextContent('0');
     expect(
       screen.getByTestId('church-preview-public-contacts'),
-    ).toHaveTextContent('+5511987654321');
+    ).toHaveTextContent('(11) 98765-4321');
   });
 
   it('making a contact private again needs no confirmation', async () => {
@@ -3093,7 +3093,7 @@ describe('Contact Groups', () => {
 
     const [church, helena, louvor] = groupBlocks();
     expect(church).toHaveTextContent(m.church_settings_preview_group_church());
-    expect(church).toHaveTextContent('+5511987654321');
+    expect(church).toHaveTextContent('(11) 98765-4321');
     expect(helena).toHaveTextContent('Instagram');
     expect(louvor).toHaveTextContent('louvor@igreja.org');
     expect(groupBlocks()).toHaveLength(3);

@@ -24,6 +24,7 @@ import {
 } from '../domain/services/pricing/member-count-month';
 import { dueRangeNotices } from '../domain/services/pricing/range-notice';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
@@ -43,6 +44,10 @@ export const MEMBER_COUNT_BATCH_SIZE = 20;
 export class CountMembersJob implements TimedJob {
   readonly name = 'billing.count-members';
   readonly intervalMs: number;
+  private readonly churchAccessRepository: Pick<
+    ChurchAccessRepository,
+    'keepChurch'
+  >;
   private readonly memberCountRepository: MemberCountRepository;
   private readonly courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   private readonly churchModuleRepository: Pick<
@@ -56,6 +61,7 @@ export class CountMembersJob implements TimedJob {
   private readonly approachingRatio: number;
 
   constructor({
+    churchAccessRepository,
     memberCountRepository,
     courtesyRepository,
     churchModuleRepository,
@@ -65,6 +71,7 @@ export class CountMembersJob implements TimedJob {
     unitOfWork,
     policy,
   }: CountMembersJobDependencies) {
+    this.churchAccessRepository = churchAccessRepository;
     this.memberCountRepository = memberCountRepository;
     this.courtesyRepository = courtesyRepository;
     this.churchModuleRepository = churchModuleRepository;
@@ -94,6 +101,8 @@ export class CountMembersJob implements TimedJob {
         try {
           const count = await repository.countLive({ churchId });
           await this.unitOfWork.run(async (tx) => {
+            // The Church before its own row, the order the Church's deletion takes.
+            await this.churchAccessRepository.keepChurch({ churchId, tx });
             const saved = await repository.saveCount({
               churchId,
               month,

@@ -10,7 +10,7 @@ import {
 } from '@lunalabs/time';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { CalendarRange, Church, HandHeart } from 'lucide-react';
-import { useEffect } from 'react';
+import { useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import type {
   ClearUnheldSectionsInput,
@@ -19,6 +19,7 @@ import type {
   HomeRoleSectionProps,
   PlainWelcomeProps,
   RoleLook,
+  ServingOrderProps,
   WidgetCellsInput,
 } from './home-page.types';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -134,6 +135,27 @@ const ROLE_LOOK: Record<HomeRole, RoleLook> = {
   },
 };
 const ROLES = Object.keys(ROLE_LOOK) as HomeRole[];
+/** For someone who also leads or manages, while nothing in Servindo needs them. */
+const QUIET_SERVING_ROLES: HomeRole[] = ['scheduling', 'church', 'serving'];
+
+/** Orders the sections once the serving reads have answered, and keeps that order so nothing jumps. */
+function ServingOrder({
+  sectionProps,
+  useServingQuiet,
+  children,
+}: ServingOrderProps) {
+  const quiet = useServingQuiet(sectionProps);
+  const [decided, setDecided] = useState(quiet);
+  if (decided === undefined && quiet !== undefined) setDecided(quiet);
+  if (decided === undefined) {
+    return (
+      <Pending label={m.home_loading()}>
+        <Skeleton className="h-24 w-full" />
+      </Pending>
+    );
+  }
+  return children(decided ? QUIET_SERVING_ROLES : ROLES);
+}
 
 function HomeRoleSection({
   role,
@@ -209,7 +231,12 @@ function useClearStaleLeadershipScope(capacities: HomeCapacities | null) {
  * Priority shows in the section it belongs to. A plain Church Member sees a
  * neutral welcome only after the capability read succeeded.
  */
-export function HomePage({ notice, widgets, prioritySources }: HomePageProps) {
+export function HomePage({
+  notice,
+  widgets,
+  prioritySources,
+  useServingQuiet,
+}: HomePageProps) {
   const scope = useCallerCapabilitiesScope();
   const { churchTimezone } = useTimezone();
   const { data: session } = authClient.useSession();
@@ -249,7 +276,6 @@ export function HomePage({ notice, widgets, prioritySources }: HomePageProps) {
     capacities ? widgets.filter((widget) => widget.capacity(capacities)) : [],
     (widget) => widget.role,
   );
-  const sections = ROLES.filter((role) => held[role]);
   const widgetCells = ({ widgets = [] }: WidgetCellsInput) =>
     widgets.map(({ id, span, Component }) =>
       sectionProps && capacities ? (
@@ -258,6 +284,20 @@ export function HomePage({ notice, widgets, prioritySources }: HomePageProps) {
         </div>
       ) : null,
     );
+
+  const roleSections = (order: HomeRole[]) => {
+    const sections = order.filter((role) => held[role]);
+    return sections.map((role) => (
+      <HomeRoleSection
+        key={role}
+        role={role}
+        titled={sections.length > 1}
+        churchWide={capacities?.churchWide ?? false}
+      >
+        {widgetCells({ widgets: held[role] })}
+      </HomeRoleSection>
+    ));
+  };
 
   return (
     <WorkspacePage>
@@ -299,16 +339,17 @@ export function HomePage({ notice, widgets, prioritySources }: HomePageProps) {
             </div>
             {widgetCells({ widgets: held.page })}
           </div>
-          {sections.map((role) => (
-            <HomeRoleSection
-              key={role}
-              role={role}
-              titled={sections.length > 1}
-              churchWide={capacities.churchWide}
+          {capacities.serving &&
+          (capacities.leadership || capacities.church) ? (
+            <ServingOrder
+              sectionProps={sectionProps}
+              useServingQuiet={useServingQuiet}
             >
-              {widgetCells({ widgets: held[role] })}
-            </HomeRoleSection>
-          ))}
+              {roleSections}
+            </ServingOrder>
+          ) : (
+            roleSections(ROLES)
+          )}
         </div>
       )}
     </WorkspacePage>

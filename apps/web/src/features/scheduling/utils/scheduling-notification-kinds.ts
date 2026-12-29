@@ -11,9 +11,9 @@ import {
 } from '@lunalabs/time';
 import {
   ArrowLeftRight,
+  Calendar,
   CalendarCheck2,
   CalendarClock,
-  CalendarX2,
 } from 'lucide-react';
 import type {
   AvailabilityBodyInput,
@@ -62,7 +62,7 @@ export const schedulingNotificationCategories: Record<
   },
   events: {
     label: () => m.notification_category_events(),
-    Icon: CalendarX2,
+    Icon: Calendar,
     tone: 'notice',
   },
 };
@@ -488,7 +488,6 @@ function eventChangedWords(data: EventChangedData): NotificationWords {
     summary: m.notification_event_changed_add_body({ adminName, when }),
     details: [
       {
-        change: 'added',
         text: pluralMessage({
           count: ministries.length,
           one: () => m.notification_event_changed_ministries_one(ministryList),

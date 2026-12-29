@@ -17,9 +17,12 @@ import type {
   TermsRepository,
 } from '@/modules/billing/domain/contracts/infrastructure/terms.repository';
 import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { ChurchAccessRepository } from '@/modules/core/domain/contracts/infrastructure/church-access.repository';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface NotifyTrialEndingJobDependencies {
+  /** Keeps the Church from being deleted halfway through a notice. */
+  churchAccessRepository: Pick<ChurchAccessRepository, 'keepChurch'>;
   moduleTrialRepository: ModuleTrialRepository;
   courtesyRepository: Pick<CourtesyRepository, 'findFacts'>;
   billingAudienceRepository: BillingAudienceRepository;

@@ -339,7 +339,9 @@ describe('UserMenu as the foot of the phone menu', () => {
     const menu = await screen.findByRole('menu');
 
     expect(screen.getByTestId('mobile-drawer-content')).toContainElement(menu);
-    await waitFor(() => expect(menu).toContainElement(document.activeElement));
+    await waitFor(() =>
+      expect(menu.contains(document.activeElement)).toBe(true),
+    );
     await user.keyboard('{Escape}');
 
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());

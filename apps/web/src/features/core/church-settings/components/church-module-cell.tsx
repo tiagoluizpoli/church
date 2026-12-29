@@ -184,7 +184,7 @@ export function ModuleCell({
             {isLocked || turningOff ? (
               <Badge
                 variant="outline"
-                className="border-amber-600/40 bg-amber-500/8 text-amber-700 dark:text-amber-300"
+                className="border-amber-600/40 bg-amber-500/8 text-amber-800 dark:text-amber-300"
               >
                 {isLocked
                   ? m.church_modules_read_only()

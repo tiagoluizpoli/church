@@ -14,13 +14,19 @@ import {
 } from '@lunalabs/time';
 import type {
   ChurchModule,
+  InTrialInput,
+  NextSizePriceInput,
   NextStepInput,
+  OffDataLine,
+  OffDataLineInput,
   OffDataTextInput,
+  PaymentNow,
+  PaymentNowInput,
   TrialMeaningInput,
-  TrialStateInput,
 } from '@/features/core/church-settings/components/module-state-meaning.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatListPrice } from '@/shared/billing/format-list-price';
+import { formatCount } from '@/shared/billing/member-range-text';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
 
 /** A list price a month: whole reais, tax included. */
@@ -75,6 +81,29 @@ export function offDataText({
   return cannotTurnOn ? texts.offToldRefused({ day }) : texts.offTold({ day });
 }
 
+/** The same in a few words, for a Module's cell; a warning once the Church was told the day. */
+export function offDataLine({
+  dataRetention,
+  cannotTurnOn,
+}: OffDataLineInput): OffDataLine | null {
+  if (!dataRetention) return null;
+  const { deletionOn, toldDeletionOn, deletedOn } = dataRetention;
+  if (deletedOn) {
+    const day = formatCalendarDateOnly({ value: deletedOn });
+    return { text: m.church_modules_data_deleted({ day }), isWarning: false };
+  }
+  if (toldDeletionOn) {
+    const day = formatCalendarDateOnly({ value: toldDeletionOn });
+    const text = cannotTurnOn
+      ? m.church_modules_data_told_refused({ day })
+      : m.church_modules_data_told({ day });
+    return { text, isWarning: true };
+  }
+  if (!deletionOn) return null;
+  const day = formatCalendarDateOnly({ value: deletionOn });
+  return { text: m.church_modules_data_kept({ day }), isWarning: false };
+}
+
 /**
  * What to do first with a Module just turned on, while Início still lists its
  * setup steps: gone for good once the Church has opened a Cycle.
@@ -94,20 +123,62 @@ export function nextStepText({
     : texts.nextSectorsAndRoles();
 }
 
-/** An on Module still inside its Trial: free to its last day, then its price. */
-export function trialRunning({
-  item: { isOn, trial, free, listPriceReais },
-  timeZone,
-}: TrialStateInput): string | null {
-  if (!isOn || !trial || free || listPriceReais === null) return null;
-  const lastDay = parseCalendarDay({ value: trial.lastDay });
+/** Inside the Module's Trial, its last day included, in the Church's days. */
+export function isInTrial({ trial, timeZone }: InTrialInput): boolean {
+  if (!trial) return false;
   const churchToday = today({ instant: now(), timeZone });
-  if (compareCalendarDays({ left: churchToday, right: lastDay }) > 0) {
+  const lastDay = parseCalendarDay({ value: trial.lastDay });
+  return compareCalendarDays({ left: churchToday, right: lastDay }) <= 0;
+}
+
+/**
+ * What a Module costs, what is paid today first; null with no price in effect.
+ * An off one says what turning it on costs, one that is turning off when it
+ * stops instead of what comes later.
+ */
+export function paymentNow({
+  item: { isOn, trial, free, listPriceReais },
+  cannotTurnOn,
+  stops,
+  timeZone,
+}: PaymentNowInput): PaymentNow | null {
+  if (listPriceReais === null) return null;
+  const price = pricePerMonth({ priceReais: listPriceReais });
+  if (cannotTurnOn) return { today: price, later: null };
+  const later = stops ?? m.church_modules_pay_later({ price });
+  if (free) {
+    if (!free.lastDay) {
+      return { today: m.church_modules_pay_courtesy(), later: stops };
+    }
+    const date = formatCalendarDateOnly({ value: free.lastDay });
+    return { today: m.church_modules_pay_courtesy_until({ date }), later };
+  }
+  if (trial && isInTrial({ trial, timeZone })) {
+    const date = dayAndMonth(parseCalendarDay({ value: trial.lastDay }));
+    return { today: m.church_modules_pay_free_until({ date }), later };
+  }
+  if (!isOn && !trial) {
+    const days = appConfig.billing.trialDays;
+    return { today: m.church_modules_pay_free_days({ days }), later };
+  }
+  return {
+    today: price,
+    later: isOn ? stops : m.church_modules_pay_at_once(),
+  };
+}
+
+/** A Module's price once the Church outgrows its Member Range; null when there is none to name. */
+export function nextSizePrice({
+  rangePrices,
+  memberRange,
+}: NextSizePriceInput): string | null {
+  const next = rangePrices.find(({ from }) => from > memberRange.from);
+  if (memberRange.upTo === null || !next || next.priceReais === null) {
     return null;
   }
-  return m.church_modules_trial_running({
-    date: dayAndMonth(lastDay),
-    price: pricePerMonth({ priceReais: listPriceReais }),
+  return m.church_modules_next_size_price({
+    upTo: formatCount(memberRange.upTo),
+    price: pricePerMonth({ priceReais: next.priceReais }),
   });
 }
 

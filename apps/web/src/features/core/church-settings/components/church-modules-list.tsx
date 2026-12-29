@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useState } from 'react';
 import { toast } from 'sonner';
 import { useSaveChurchModules } from '@/features/core/church-settings/church-modules-queries';
-import { ModuleRow } from '@/features/core/church-settings/components/church-module-row';
+import { ModuleCell } from '@/features/core/church-settings/components/church-module-cell';
 import type { ModulesListProps } from '@/features/core/church-settings/components/church-modules-list.types';
 import { ModuleChangeWindow } from '@/features/core/church-settings/components/module-change-window';
 
@@ -10,6 +10,7 @@ import { ModuleChangeWindow } from '@/features/core/church-settings/components/m
 export function ModulesList({
   modules,
   memberRange,
+  reasonId,
   openCycles,
   terms,
   turnOnBlocked,
@@ -39,8 +40,11 @@ export function ModulesList({
       {
         onSuccess: (answer) => {
           onAsked({ change, isOpen: false });
-          // A turn-off that waits isn't done: its row says so.
-          if (!answer.modules.some(({ turningOff }) => turningOff)) {
+          // A turn-off that waits isn't done: its cell says so.
+          const isWaiting = answer.modules.some(
+            ({ module, turningOff }) => module === change.module && turningOff,
+          );
+          if (!isWaiting) {
             toast.success(m.church_modules_saved_toast());
           }
         },
@@ -50,11 +54,14 @@ export function ModulesList({
 
   return (
     <>
-      <ul className="divide-y divide-border">
+      {/* Each cell draws its top and start rule; the first column's start rule falls outside the panel. */}
+      <ul className="-ms-px grid min-[88rem]:grid-cols-2">
         {modules.map((item) => (
-          <ModuleRow
+          <ModuleCell
             key={item.module}
             item={item}
+            memberRange={memberRange}
+            reasonId={reasonId}
             turnOnBlocked={turnOnBlocked}
             seesBills={seesBills}
             overdueBills={bills?.overdue}

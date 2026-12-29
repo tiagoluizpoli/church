@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { OpenCycle } from '@/features/core/church-settings/components/church-module-row.types';
+import type { OpenCycle } from '@/features/core/church-settings/components/church-module-cell.types';
 import type { ChurchTerms } from '@/features/core/church-settings/components/church-modules-terms.types';
 import type { ChurchModule } from '@/features/core/church-settings/components/module-state-meaning.types';
 import type {

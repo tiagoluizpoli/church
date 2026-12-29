@@ -3,6 +3,7 @@ import type {
   RetentionTexts,
 } from '@/features/core/church-settings/components/module-texts.types';
 import type {
+  GetChurchModules200,
   GetChurchModules200ModulesItem,
   GetSetupProgress200,
 } from '@/infrastructure/api/churchAPI.schemas';
@@ -21,14 +22,38 @@ export interface TrialMeaningInput {
   isMonthPaid: boolean;
 }
 
-export interface TrialStateInput extends Pick<TrialMeaningInput, 'timeZone'> {
-  item: Pick<ChurchModule, 'isOn' | 'trial' | 'free' | 'listPriceReais'>;
+export interface InTrialInput extends Pick<TrialMeaningInput, 'timeZone'> {
+  trial: ChurchModule['trial'];
 }
 
-export interface OffDataTextInput {
-  texts: RetentionTexts;
+export interface PaymentNowInput extends Pick<TrialMeaningInput, 'timeZone'> {
+  item: Pick<ChurchModule, 'isOn' | 'trial' | 'free' | 'listPriceReais'>;
+  cannotTurnOn: boolean;
+  /** When a turn-off that waits applies; null while none does. */
+  stops: string | null;
+}
+
+export interface PaymentNow {
+  today: string;
+  later: string | null;
+}
+
+export interface NextSizePriceInput
+  extends Pick<ChurchModule, 'rangePrices'>,
+    Pick<GetChurchModules200, 'memberRange'> {}
+
+export interface OffDataLineInput {
   dataRetention: ChurchModule['dataRetention'];
   cannotTurnOn: boolean;
+}
+
+export interface OffDataLine {
+  text: string;
+  isWarning: boolean;
+}
+
+export interface OffDataTextInput extends OffDataLineInput {
+  texts: RetentionTexts;
 }
 
 /** Início's setup facts; undefined while unread, or for who may not see them. */

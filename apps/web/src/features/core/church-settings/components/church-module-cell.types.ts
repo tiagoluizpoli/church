@@ -6,8 +6,11 @@ import type { GetChurchModules200 } from '@/infrastructure/api/churchAPI.schemas
 
 export type OpenCycle = GetChurchModules200['openCycles'][number];
 
-export interface ModuleRowProps {
+export interface ModuleCellProps
+  extends Pick<GetChurchModules200, 'memberRange'> {
   item: ChurchModule;
+  /** Names the line that says why the prices are these. */
+  reasonId: string;
   /** While a Bill is overdue no off Module can be turned on. */
   turnOnBlocked: boolean;
   seesBills: boolean;

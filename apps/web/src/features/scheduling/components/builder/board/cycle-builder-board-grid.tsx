@@ -289,7 +289,8 @@ export function CycleBuilderBoardGrid({
           viewportTestId="cycle-board-viewport"
           scrollbarOrientation="horizontal"
         >
-          <div className={columns.length > 0 ? 'md:min-w-[960px]' : ''}>
+          {/* Three 320px days need 960px; forced on one or two, it cut them off. */}
+          <div className={columns.length >= 3 ? 'md:min-w-[960px]' : ''}>
             {columns.length === 0 ? (
               <BoardEmptyState
                 isFiltered={!filtersAreDefault}

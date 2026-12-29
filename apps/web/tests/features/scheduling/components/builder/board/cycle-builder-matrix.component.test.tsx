@@ -662,7 +662,7 @@ describe('CycleBuilderMatrix', () => {
     );
     expect(screen.getByTestId('cycle-board-viewport')).not.toHaveClass('pb-3');
     expect(
-      boardSurface.querySelector('.md\\:min-w-\\[960px\\]'),
+      boardSurface.querySelector('.builder-board-grid')?.parentElement,
     ).not.toHaveClass('px-2', 'pb-2');
   });
 
@@ -1770,5 +1770,13 @@ describe('the date row, the filters and the phone board (#2065)', () => {
       .querySelector('.builder-board-grid');
     expect(grid).not.toBeNull();
     expect(grid?.parentElement).not.toHaveClass('min-w-[960px]');
+  });
+
+  it('lets one chosen day fit the board instead of forcing three columns', () => {
+    renderWithProviders(board({ selectedDates: ['2026-08-02'] }));
+    const grid = screen
+      .getByTestId('cycle-board-drag-surface')
+      .querySelector('.builder-board-grid');
+    expect(grid?.parentElement).not.toHaveClass('md:min-w-[960px]');
   });
 });

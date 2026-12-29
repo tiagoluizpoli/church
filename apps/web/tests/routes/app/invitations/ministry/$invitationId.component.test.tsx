@@ -150,6 +150,7 @@ const CHURCH_OPTION = {
   name: 'St. Peter',
   timezone: 'UTC',
   accessLevel: 'member' as const,
+  isOwner: false,
   availableAreas: ['dashboard' as const],
   lastOpenedAt: null,
 };

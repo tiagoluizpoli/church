@@ -387,6 +387,16 @@ describe('LogoCropDialog', () => {
     ).toBeInTheDocument();
   });
 
+  it('says the gestures of a finger on a touch screen, not mouse and keys (#2060)', () => {
+    renderDialog();
+
+    // The default test screen answers `(pointer: coarse)`.
+    expect(
+      screen.getByText(m.church_settings_logo_crop_hint_touch()),
+    ).toBeVisible();
+    expect(screen.queryByText(m.church_settings_logo_crop_hint())).toBeNull();
+  });
+
   it('cancels without sending', async () => {
     const user = userEvent.setup();
     const { onConfirm, onCancel } = renderDialog();

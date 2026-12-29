@@ -16,6 +16,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
+import { TOUCH_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { ImageCropStage } from '@/shared/components/image-crop-stage';
 import type {
   ImageCropLabels,
@@ -65,14 +66,18 @@ export function PhotoCropDialog({
   onConfirm,
   onCancel,
 }: PhotoCropDialogProps) {
+  const isTouch = useMediaQuery(TOUCH_MEDIA_QUERY);
   return (
     <Dialog open={file !== null} onOpenChange={(open) => !open && onCancel()}>
       <DialogContent className="sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle>{m.account_photo_crop_title()}</DialogTitle>
-          <DialogDescription>
-            {m.account_photo_crop_description()}
-          </DialogDescription>
+          {/* On touch the stage's own line says it all, once. */}
+          {isTouch ? null : (
+            <DialogDescription>
+              {m.account_photo_crop_description()}
+            </DialogDescription>
+          )}
         </DialogHeader>
         {file ? (
           <PhotoCropEditor
@@ -94,6 +99,7 @@ function PhotoCropEditor({
   onCancel,
 }: PhotoCropEditorProps) {
   const editor = useImageCrop({ file });
+  const isTouch = useMediaQuery(TOUCH_MEDIA_QUERY);
   const { imageRef, image, crop } = editor;
   const [preview, setPreview] = React.useState<string | null>(null);
   const rect = image && crop ? cropRect({ image, crop }) : null;
@@ -118,7 +124,9 @@ function PhotoCropEditor({
 
   const labels: ImageCropLabels = {
     area: m.account_photo_crop_area(),
-    hint: m.account_photo_crop_hint(),
+    hint: isTouch
+      ? m.account_photo_crop_hint_touch()
+      : m.account_photo_crop_hint(),
     zoom: m.account_photo_crop_zoom(),
     zoomIn: m.account_photo_crop_zoom_in(),
     zoomOut: m.account_photo_crop_zoom_out(),

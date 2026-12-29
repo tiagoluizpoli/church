@@ -119,12 +119,12 @@ const CASES: TextCase[] = [
     place: "editing an Event's title or place",
     ui: <EventEditPage cycleId="c-1" eventId="e-1" />,
     on: {
-      pt: 'Corrija o título ou o local. Horários, turnos e escalas permanecem como estão e ninguém é notificado.',
-      en: 'Correct the title or location. Time blocks, shifts and assignments stay as they are, and nobody is notified.',
+      pt: 'Corrija o título, os locais e o que aparece na página pública. As horas, os turnos e as escalas permanecem como estão e ninguém é notificado.',
+      en: 'Correct the title, the places and what shows on the public page. Times, shifts and assignments stay as they are, and nobody is notified.',
     },
     off: {
-      pt: 'Corrija o título ou o local. Os horários permanecem como estão e ninguém é notificado.',
-      en: 'Correct the title or location. Time blocks stay as they are, and nobody is notified.',
+      pt: 'Corrija o título, os locais e o que aparece na página pública. As horas permanecem como estão e ninguém é notificado.',
+      en: 'Correct the title, the places and what shows on the public page. Times stay as they are, and nobody is notified.',
     },
   },
   {

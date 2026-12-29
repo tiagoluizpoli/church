@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { formatShortWeekdayDate, parseCalendarDay } from '@lunalabs/time';
 import { expect, type Page, test } from '@playwright/test';
 import { createCycleViaApi } from './cycle-api.helpers';
 import { addEventOnNestedPage } from './event-create.helpers';
@@ -11,14 +12,13 @@ import {
 
 const LOCALE = { locale: 'pt-BR' } as const;
 
-/** Mirrors `formatDayOf` (apps/web/src/shared/utils/church-time.ts), which
- * every event display renders through — assertions against
- * `planning-events-list` must match its fixed `dd/MM/yyyy` output, not the
- * `YYYY-MM-DD` the day was picked with. */
+/** The review list writes an Event's day as `sex., 15/01`: no year inside the Cycle's. */
 function toDisplayDate(isoDate: string): string {
-  const [year, month, day] = isoDate.split('-').map(Number);
-  const pad = (value: number) => String(value).padStart(2, '0');
-  return `${pad(day)}/${pad(month)}/${year}`;
+  return formatShortWeekdayDate({
+    day: parseCalendarDay({ value: isoDate }),
+    locale: 'pt-BR',
+    withYear: false,
+  });
 }
 
 interface CreateOpenCycleParams {

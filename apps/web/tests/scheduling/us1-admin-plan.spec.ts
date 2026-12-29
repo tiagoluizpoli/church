@@ -2,7 +2,7 @@ import { m } from '@church/i18n/messages';
 import {
   addCalendarDays,
   enumerateCalendarDays,
-  formatCalendarDay,
+  formatShortWeekdayDate,
   parseCalendarDay,
   weekdayIndex,
 } from '@lunalabs/time';
@@ -69,7 +69,11 @@ function getLastRequiredDate({
 }
 
 function toDisplayDate(isoDate: string): string {
-  return formatCalendarDay({ day: parseCalendarDay({ value: isoDate }) });
+  return formatShortWeekdayDate({
+    day: parseCalendarDay({ value: isoDate }),
+    locale: 'pt-BR',
+    withYear: false,
+  });
 }
 
 interface CreatePlanningMonthParams {

@@ -507,7 +507,10 @@ describe('the readers of an emptied row (#2076, integration)', () => {
       .set({ email: `${fixture.adminA}@fixture.test` })
       .where(eq(churchInvitation.id, half.churchInvitationId ?? ''));
     await unitOfWork.run((tx) =>
-      repository.eraseSupportingShare({ userId: fixture.adminA, tx }),
+      repository.eraseSupportingShare({
+        userId: UserId.from(fixture.adminA),
+        tx,
+      }),
     );
     expect(await ids()).toEqual([ofChurch.id]);
 

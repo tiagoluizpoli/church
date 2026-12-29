@@ -31,6 +31,7 @@ import type {
   ReturnTargetInput,
 } from '@/routes/app/invitations/church/-church-invitation-review.types';
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { randomId } from '@/shared/utils/id';
 import { invitationRefusalOf } from '@/shared/utils/invitation-refusal';
@@ -224,6 +225,11 @@ function ChurchInvitationReviewContent({
         churchName: status.churchName,
       })}
     >
+      <DocumentTitle
+        name={m.church_invitation_review_title({
+          churchName: status.churchName,
+        })}
+      />
       <div role="status" className="empty:hidden">
         {acceptData?.kind === 'offer-changed' ? (
           <Alert>

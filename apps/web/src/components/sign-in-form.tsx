@@ -13,6 +13,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth-client';
 import { authErrorMessage } from '@/lib/auth-error-message';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 
 const NOTICES = {
   'password-changed': () => m.password_recovery_password_changed(),
@@ -66,6 +67,7 @@ export default function SignInForm({
 
   return (
     <div className="w-full">
+      <DocumentTitle name={m.auth_sign_in_title()} />
       <h1 className="text-balance font-bold text-2xl tracking-tight md:text-[1.75rem]">
         {m.auth_sign_in_title()}
       </h1>

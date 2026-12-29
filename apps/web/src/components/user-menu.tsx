@@ -1,7 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { UserRound } from 'lucide-react';
+import { ChevronUp, UserRound } from 'lucide-react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -20,7 +20,12 @@ import { accountPhotoQuery } from '@/shared/utils/account-photo-query';
 import { sessionQuery } from '@/shared/utils/entry-gate-cache';
 import { formatVolunteerInitials } from '@/utils/format-volunteer-initials';
 
-export default function UserMenu() {
+interface UserMenuProps {
+  /** A whole row with the person's name, for the foot of the phone menu. */
+  wide?: boolean;
+}
+
+export default function UserMenu({ wide = false }: UserMenuProps) {
   // The entry gate's own read: the shell never asks the server for the session again.
   const { data: session, isPending } = useQuery(sessionQuery());
   const signOut = useSignOut();
@@ -54,7 +59,11 @@ export default function UserMenu() {
           <button
             type="button"
             aria-label={m.user_menu_account_label({ name: user.name })}
-            className="radius-icon flex h-11 w-11 shrink-0 items-center justify-center transition-opacity hover:opacity-80 md:h-9 md:w-9"
+            className={
+              wide
+                ? 'radius-surface flex min-h-11 min-w-0 flex-1 items-center gap-3 px-1.5 text-left transition-colors hover:bg-sidebar-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring'
+                : 'radius-icon flex h-11 w-11 shrink-0 items-center justify-center transition-opacity hover:opacity-80 md:h-9 md:w-9'
+            }
           />
         }
       >
@@ -67,8 +76,22 @@ export default function UserMenu() {
             {formatVolunteerInitials({ volunteerName: user.name })}
           </AvatarFallback>
         </Avatar>
+        {wide ? (
+          <>
+            <span className="min-w-0 flex-1 truncate font-medium text-sm">
+              {user.name}
+            </span>
+            <ChevronUp
+              aria-hidden="true"
+              className="size-4 shrink-0 text-muted-foreground"
+            />
+          </>
+        ) : null}
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-72 bg-card">
+      <DropdownMenuContent
+        align={wide ? 'start' : 'end'}
+        className="w-72 bg-card"
+      >
         <DropdownMenuGroup>
           <DropdownMenuLabel className="flex flex-col gap-0.5 py-2">
             <span className="font-semibold text-foreground text-sm">

@@ -9,6 +9,7 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth-client';
 import { authErrorMessage } from '@/lib/auth-error-message';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { clearNotificationCache } from '@/shared/utils/notification-storage';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -19,6 +20,7 @@ const PASSWORD_REFUSALS = new Set(['PASSWORD_TOO_SHORT', 'PASSWORD_TOO_LONG']);
 export function ExpiredResetLink() {
   return (
     <div className="w-full space-y-6">
+      <DocumentTitle name={m.password_recovery_reset_title()} rank="state" />
       <p role="alert">{m.password_recovery_link_expired()}</p>
       <Link to="/forgot-password" className={buttonVariants()}>
         {m.password_recovery_request_new_link()}
@@ -78,6 +80,7 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
   return (
     <div className="w-full">
+      <DocumentTitle name={m.password_recovery_reset_title()} />
       <h1 className="mb-8 text-balance font-bold text-2xl tracking-tight md:text-[1.75rem]">
         {m.password_recovery_reset_title()}
       </h1>

@@ -13,7 +13,6 @@ import {
   Clock,
   House,
   Layers,
-  LayoutGrid,
   LayoutTemplate,
   Menu,
   PanelLeftClose,
@@ -33,6 +32,7 @@ import { CommandPalette } from './command-palette';
 import { MobileDrawer } from './mobile-drawer';
 import { ModeToggle } from './mode-toggle';
 import UserMenu from './user-menu';
+import { useDocumentTitle } from '@/shared/hooks/use-document-title';
 import './app-shell-nav.css';
 import { readNavMemory, writeNavMemory } from './app-shell-nav-memory';
 import type {
@@ -827,6 +827,12 @@ export function AppShell({
     }),
   ];
 
+  // The deepest crumb with a name: while a record loads, its section's.
+  useDocumentTitle({
+    name: breadcrumbs.at(-1)?.label ?? null,
+    rank: 'shell',
+  });
+
   const remember = (next: NavMemory) => {
     setNavMemory(next);
     writeNavMemory(next);
@@ -1183,35 +1189,13 @@ export function AppShell({
         title={m.shell_drawer_title()}
         description={m.shell_drawer_description()}
         footer={
-          <div className="flex items-center justify-between">
-            <span className="text-muted-foreground text-sm">
-              {m.shell_account()}
-            </span>
-            <UserMenu />
+          <div className="flex items-center gap-2">
+            <UserMenu wide />
+            <ModeToggle className="size-11 shrink-0" />
           </div>
         }
       >
-        <div className="flex flex-col space-y-4">
-          <div className="flex justify-end border-sidebar-border border-b pb-2">
-            <ModeToggle className="size-11" />
-          </div>
-
-          {canSwitchChurch ? (
-            <button
-              type="button"
-              onClick={() => {
-                handleShowAllChurches();
-                setIsDrawerOpen(false);
-              }}
-              className="radius-surface flex h-12 items-center gap-3 border border-sidebar-border/55 px-4 py-3 font-medium text-base text-muted-foreground transition-colors hover:bg-accent hover:text-accent-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <span className="radius-icon flex h-9 w-9 shrink-0 items-center justify-center bg-background/80 text-muted-foreground">
-                <LayoutGrid className="h-4 w-4 shrink-0" />
-              </span>
-              {m.nav_church_menu_all()}
-            </button>
-          ) : null}
-
+        <div className="flex flex-col">
           <NavList
             nodes={navTree}
             pathname={location.pathname}

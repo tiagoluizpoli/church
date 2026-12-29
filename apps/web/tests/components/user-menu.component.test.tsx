@@ -294,3 +294,25 @@ describe('UserMenu (F8)', () => {
     });
   });
 });
+
+describe('UserMenu as the foot of the phone menu', () => {
+  it("shows the person's name on the row, and the name opens the menu", async () => {
+    answerSession({
+      id: 'user-1',
+      name: 'Ana Souza',
+      email: 'ana@example.com',
+    });
+    mockedGetAccountPhoto.mockResolvedValue({ photoUrl: null } as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UserMenu wide />
+      </QueryClientProvider>,
+    );
+
+    await userEvent.setup().click(await screen.findByText('Ana Souza'));
+
+    expect(
+      await screen.findByRole('menuitem', { name: m.account_page_title() }),
+    ).toBeInTheDocument();
+  });
+});

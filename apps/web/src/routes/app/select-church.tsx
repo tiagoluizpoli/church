@@ -29,6 +29,7 @@ import { ChurchBanner } from '@/shared/components/church-banner';
 import { ChurchOpeningScreen } from '@/shared/components/church-opening-screen';
 import { RetryAlert } from '@/shared/components/retry-alert';
 import { useChooseChurch } from '@/shared/hooks/use-choose-church';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { releaseBootOpening } from '@/shared/utils/church-opening';
 import { removedFromSearchSchema } from '@/shared/utils/membership-removal';
@@ -223,6 +224,7 @@ function SelectChurchRoute() {
       </header>
 
       <main className="w-full px-(--workspace-pad-x) pt-6 pb-16 md:pt-10">
+        <DocumentTitle name={m.select_church_title()} />
         <h1 className="max-w-3xl text-balance font-semibold text-3xl tracking-[-0.02em] md:text-4xl">
           {m.select_church_title()}
         </h1>

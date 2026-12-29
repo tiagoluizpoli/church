@@ -35,6 +35,7 @@ import type {
 } from '@/routes/app/invitations/ministry/-ministry-invitation.types';
 import { KindChip } from '@/shared/components/kind-chip';
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { formatDayOf } from '@/shared/utils/church-time';
 import { activeChurchStatusQuery } from '@/shared/utils/entry-gate-cache';
@@ -301,6 +302,9 @@ function AcceptedInvitationReview({
           className="size-11!"
         />
         <div className="space-y-1">
+          <DocumentTitle
+            name={m.ministry_invitation_accepted_on({ date: acceptedOn })}
+          />
           <h1 className="text-balance font-semibold text-2xl tracking-tight">
             {m.ministry_invitation_accepted_on({ date: acceptedOn })}
           </h1>
@@ -445,6 +449,13 @@ function RedeemableInvitationCard({
   return (
     <div className="space-y-5">
       <div className="space-y-1.5 border-border border-b pb-4">
+        <DocumentTitle
+          name={
+            isBundle
+              ? m.ministry_invitation_bundle_title({ churchName })
+              : m.ministry_invitation_title({ ministryName })
+          }
+        />
         <h1 className="text-balance font-semibold text-2xl tracking-tight">
           {isBundle
             ? m.ministry_invitation_bundle_title({ churchName })

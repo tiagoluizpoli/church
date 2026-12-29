@@ -10,6 +10,8 @@ export interface ChurchMembershipSummary {
 
 /** One row of the Active Church selector's compare-access listing (spec.md §1.5). */
 export interface ChurchMembershipComparison extends ChurchMembershipSummary {
+  /** Whether this User is the Church's Owner. */
+  isOwner: boolean;
   churchName: string;
   timezone: string;
   logoKey: string | null;

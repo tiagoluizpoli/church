@@ -216,6 +216,7 @@ describe('GET /api/v1/active-church/options reads', () => {
     expect(churches.find((church: Option) => church.name === 'Leader')).toEqual(
       {
         churchId: leaderId,
+        isOwner: false,
         name: 'Leader',
         timezone: 'UTC',
         accessLevel: 'member',

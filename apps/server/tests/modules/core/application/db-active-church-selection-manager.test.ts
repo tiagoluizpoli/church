@@ -40,6 +40,7 @@ describe('DbActiveChurchSelectionManager', () => {
         {
           churchId: churchAId,
           accessLevel: 'admin',
+          isOwner: true,
           churchName: 'Church A',
           timezone: 'America/Sao_Paulo',
           logoKey: 'public/churches/chu_a/logo/abc.png',
@@ -50,6 +51,7 @@ describe('DbActiveChurchSelectionManager', () => {
         {
           churchId: churchBId,
           accessLevel: 'member',
+          isOwner: false,
           churchName: 'Church B',
           timezone: 'UTC',
           logoKey: null,
@@ -71,6 +73,7 @@ describe('DbActiveChurchSelectionManager', () => {
           name: 'Church A',
           timezone: 'America/Sao_Paulo',
           accessLevel: 'admin',
+          isOwner: true,
           availableAreas: ['dashboard', 'scheduling'],
           logoUrl: 'https://files.test/public/churches/chu_a/logo/abc.png',
           accentColor: '#0f766e',
@@ -82,6 +85,7 @@ describe('DbActiveChurchSelectionManager', () => {
           name: 'Church B',
           timezone: 'UTC',
           accessLevel: 'member',
+          isOwner: false,
           availableAreas: ['dashboard'],
           logoUrl: null,
           accentColor: null,

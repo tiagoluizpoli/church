@@ -102,7 +102,10 @@ export default function ForgotPasswordForm() {
       <div className="mt-6">
         <Link
           to="/login"
-          className={cn(buttonVariants({ variant: 'link' }), 'px-0')}
+          className={cn(
+            buttonVariants({ variant: 'link' }),
+            'px-0 max-md:h-11',
+          )}
         >
           {m.password_recovery_back_to_login()}
         </Link>

@@ -140,6 +140,7 @@ describe('DrizzleChurchMembershipRepository (integration)', () => {
         expect.objectContaining({
           churchId: churchAId,
           accessLevel: 'member',
+          isOwner: false,
           churchName: 'Membership Church A',
           timezone: 'UTC',
           logoKey: null,
@@ -149,6 +150,7 @@ describe('DrizzleChurchMembershipRepository (integration)', () => {
         expect.objectContaining({
           churchId: churchBId,
           accessLevel: 'admin',
+          isOwner: true,
           churchName: 'Membership Church B',
           timezone: 'UTC',
           lastOpenedAt: null,

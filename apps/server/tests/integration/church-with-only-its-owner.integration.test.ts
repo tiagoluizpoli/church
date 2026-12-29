@@ -200,7 +200,7 @@ describe('a Church whose only admin is its Owner', () => {
       { churchId, accessLevel: 'admin' },
     ]);
     expect(await churches.listComparisonsByUserId(input)).toMatchObject([
-      { churchId, accessLevel: 'admin' },
+      { churchId, accessLevel: 'admin', isOwner: true },
     ]);
     const scopes = new DrizzleSchedulingScopeResolver({ db: testDb });
     expect(

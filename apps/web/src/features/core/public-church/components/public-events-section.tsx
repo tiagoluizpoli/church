@@ -1,5 +1,12 @@
 import { m } from '@church/i18n/messages';
-import { formatInstant, parseInstant } from '@lunalabs/time';
+import { getLocale } from '@church/i18n/runtime';
+import {
+  type CalendarDay,
+  formatCalendarDay,
+  formatInstant,
+  formatWeekday,
+  parseInstant,
+} from '@lunalabs/time';
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import type {
@@ -10,6 +17,7 @@ import type {
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import type { ListPublicChurchEvents200 } from '@/infrastructure/api/churchAPI.schemas';
+import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
 import { publicChurchProfileApi } from '@/utils/api-instances';
 
 const MOVED_ONCE_STEPS = 2;
@@ -54,10 +62,17 @@ export function PublicEventsSection({ slug }: PublicEventsSectionProps) {
                 <Badge variant="outline">{m.public_events_cancelled()}</Badge>
               ) : null}
             </div>
+            <p className="text-muted-foreground text-sm">
+              {dayLabel(dayOf({ value: event.start, timeZone: timezone }))}
+            </p>
             <ul className="mt-2 flex flex-col gap-2">
               {event.blocks.map((block) => (
                 <li key={`${block.start}-${block.label}`}>
-                  <BlockRow block={block} timeZone={timezone} />
+                  <BlockRow
+                    block={block}
+                    eventDay={dayOf({ value: event.start, timeZone: timezone })}
+                    timeZone={timezone}
+                  />
                 </li>
               ))}
             </ul>
@@ -79,7 +94,17 @@ export function PublicEventsSection({ slug }: PublicEventsSectionProps) {
   );
 }
 
-function BlockRow({ block, timeZone }: BlockRowProps) {
+/** `domingo, 10/01`: the one date an event is listed under. */
+function dayLabel(day: CalendarDay) {
+  const locale = getLocale();
+  // pt-BR names the weekday alone here: "segunda", not "segunda-feira".
+  const weekday = formatWeekday({ day, locale }).replace(/-feira$/, '');
+  // `dd/mm`: the year is left out of a list of what is coming.
+  const date = formatCalendarDay({ day }).slice(0, 'dd/mm'.length);
+  return `${locale === 'pt-BR' ? weekday.toLowerCase() : weekday}, ${date}`;
+}
+
+function BlockRow({ block, eventDay, timeZone }: BlockRowProps) {
   const { label, start, place, cancelled, movePath } = block;
   return (
     <div className="flex flex-wrap items-baseline gap-x-2 text-sm">
@@ -87,6 +112,7 @@ function BlockRow({ block, timeZone }: BlockRowProps) {
       <BlockTime
         start={start}
         movePath={movePath}
+        eventDay={eventDay}
         timeZone={timeZone}
         cancelled={cancelled}
       />
@@ -98,7 +124,13 @@ function BlockRow({ block, timeZone }: BlockRowProps) {
   );
 }
 
-function BlockTime({ start, movePath, timeZone, cancelled }: BlockTimeProps) {
+function BlockTime({
+  start,
+  movePath,
+  eventDay,
+  timeZone,
+  cancelled,
+}: BlockTimeProps) {
   const [open, setOpen] = useState(false);
   const show = (instant: string) =>
     formatInstant({ instant: parseInstant({ value: instant }), timeZone });
@@ -108,7 +140,16 @@ function BlockTime({ start, movePath, timeZone, cancelled }: BlockTimeProps) {
     </span>
   );
   const [original] = movePath;
-  if (!original) return current;
+  if (!original) {
+    // The event's date is above; a block on another day still says its own.
+    return dayOf({ value: start, timeZone }) === eventDay ? (
+      <span className={cancelled ? 'line-through' : undefined}>
+        {formatTimeOf({ value: start, timeZone })}
+      </span>
+    ) : (
+      current
+    );
+  }
   if (movePath.length === MOVED_ONCE_STEPS) {
     return (
       <span>

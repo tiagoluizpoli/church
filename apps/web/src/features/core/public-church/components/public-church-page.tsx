@@ -59,15 +59,15 @@ export function PublicChurchPage({ profile }: PublicChurchPageProps) {
             ) : null}
           </div>
         </header>
-        {/* #1001 order: contacts with Social Links, legal, addresses, programme, events. */}
-        <PublicContactsSection contactGroups={profile.contactGroups} />
-        <PublicLegalSection legalProfile={profile.legalProfile} />
+        {/* #2067 order: a visitor looks for when and where first; the CNPJ is last. */}
+        <PublicProgrammeSection programme={profile.programme} />
         <PublicAddressesSection
           addresses={profile.addresses}
           mapsEmbedKey={env.VITE_GOOGLE_MAPS_EMBED_KEY}
         />
-        <PublicProgrammeSection programme={profile.programme} />
         <PublicEventsSection slug={profile.slug} />
+        <PublicContactsSection contactGroups={profile.contactGroups} />
+        <PublicLegalSection legalProfile={profile.legalProfile} />
       </main>
       <PoweredByFooter
         appName={appConfig.appName}

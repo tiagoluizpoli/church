@@ -591,7 +591,7 @@ describe('HomePage', () => {
       screen.getByRole('link', { name: /Convites pendentes 4/ }),
     ).toHaveAttribute('href', '/app/people/invitations?status=pending');
     expect(
-      screen.getByRole('link', { name: /Convites vencidos 2/ }),
+      screen.getByRole('link', { name: /Convites expirados 2/ }),
     ).toHaveAttribute('href', '/app/people/invitations?status=expired');
     expect(
       screen.getByRole('link', { name: /Ministérios para revisar 3/ }),
@@ -639,7 +639,7 @@ describe('HomePage', () => {
       within(attention).queryByRole('link', { name: /Pessoas sem ministério/ }),
     ).not.toBeInTheDocument();
     expect(
-      within(attention).queryByRole('link', { name: /Convites vencidos/ }),
+      within(attention).queryByRole('link', { name: /Convites expirados/ }),
     ).not.toBeInTheDocument();
     expect(
       within(attention).getByText(

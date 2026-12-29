@@ -52,6 +52,7 @@ export type ListActiveChurchOptions200ChurchesItem = {
   name: string;
   timezone: string;
   accessLevel: ListActiveChurchOptions200ChurchesItemAccessLevel;
+  isOwner: boolean;
   availableAreas: ListActiveChurchOptions200ChurchesItemAvailableAreasItem[];
   /** @nullable */
   logoUrl: string | null;

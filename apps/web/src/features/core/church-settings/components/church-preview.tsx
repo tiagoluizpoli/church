@@ -25,6 +25,7 @@ import { formatCnpj } from '@/shared/church-settings/church-settings-format';
 import { AddressActions } from '@/shared/components/address-actions';
 import { useControlSizes } from '@/shared/hooks/use-control-sizes';
 import { formatAddress } from '@/shared/utils/directions';
+import { formatPhone } from '@/shared/utils/phone';
 
 /** "Como sua igreja aparece": the public face as the form stands, empty fields left out. */
 export function ChurchPreview({
@@ -146,9 +147,9 @@ function PreviewContacts({ title, contacts, testId }: PreviewContactsProps) {
     <div data-testid={testId} className="space-y-1 border-t p-4">
       <p className="font-medium text-muted-foreground text-xs">{title}</p>
       <ul className="space-y-0.5 text-sm">
-        {filled.map(({ key, value, description }) => (
+        {filled.map(({ key, type, value, description }) => (
           <li key={key} className="truncate">
-            {value}
+            {type === 'email' ? value : formatPhone(value)}
             {description ? (
               <span className="text-muted-foreground"> · {description}</span>
             ) : null}
@@ -205,7 +206,9 @@ function PreviewPublic({ form, onChange }: PreviewPublicProps) {
           <ul className="space-y-0.5 text-sm">
             {membersOf({ rows: contacts, name }).map((contact) => (
               <li key={contact.key} className="truncate">
-                {contact.value}
+                {contact.type === 'email'
+                  ? contact.value
+                  : formatPhone(contact.value)}
                 {contact.description ? (
                   <span className="text-muted-foreground">
                     {' · '}

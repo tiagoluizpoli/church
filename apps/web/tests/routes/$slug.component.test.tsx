@@ -98,7 +98,7 @@ describe('/$slug', () => {
     expect(screen.queryByRole('link', { name: /esperanca\.test/ })).toBeNull();
   });
 
-  it('orders the sections contacts, legal, addresses, programme, events, and names the Main Address area', async () => {
+  it('answers when and where before the contacts, with the CNPJ last, and names the Main Address area', async () => {
     getPublicChurchProfile.mockResolvedValue({
       ...PROFILE,
       mainAddressArea: { bairro: 'Centro', city: 'Campinas', uf: 'SP' },
@@ -153,10 +153,10 @@ describe('/$slug', () => {
       .getAllByRole('heading', { level: 2 })
       .map((heading) => heading.textContent);
     expect(titles).toEqual([
+      m.public_programme_title(),
+      m.public_addresses_title(),
       m.public_contacts_title(),
       m.public_legal_title(),
-      m.public_addresses_title(),
-      m.public_programme_title(),
     ]);
   });
 

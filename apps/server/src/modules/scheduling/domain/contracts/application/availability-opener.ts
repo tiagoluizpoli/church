@@ -149,8 +149,9 @@ export interface IAvailabilityOpener {
     input: LockAskingScheduleInput,
   ): Promise<AskingScheduleLock>;
   /**
-   * Takes the Ministry share lock, then the Schedule lock of every Cycle of
-   * the Ministry that is not past (asked or not, so an Ask that commits later
+   * Takes the calendar lock an Event change takes, so several Ministries may
+   * be locked in one transaction. Then the Ministry share lock and the
+   * Schedule lock of every Cycle of the Ministry that is not past (asked or not, so an Ask that commits later
    * still serializes), in Cycle id order: the locks `open` will need, taken
    * before the caller locks any membership. An archived Ministry throws
    * `NotFoundError`.

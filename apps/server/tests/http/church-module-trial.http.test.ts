@@ -29,6 +29,7 @@ import {
   SEEDED_TRIAL,
   trialsOf,
 } from '@/tests/test-support/church-modules';
+import { LAUNCH_PRICES, rangePricesOf } from '@/tests/test-support/price-table';
 import {
   startUserHeaderApp,
   type UserHeaderApp,
@@ -85,6 +86,7 @@ describe("a paid Module's Trial", () => {
       locked: false,
       lockWaiting: false,
       listPriceReais: 50,
+      rangePrices: rangePricesOf(LAUNCH_PRICES),
       trial: null,
       chargeableFrom: null,
       dataRetention: null,
@@ -103,6 +105,7 @@ describe("a paid Module's Trial", () => {
       locked: false,
       lockWaiting: false,
       listPriceReais: 50,
+      rangePrices: rangePricesOf(LAUNCH_PRICES),
       ...FIRST_TRIAL,
       free: null,
     });

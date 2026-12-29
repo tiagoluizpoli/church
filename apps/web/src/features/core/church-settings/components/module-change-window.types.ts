@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import type { OpenCycle } from '@/features/core/church-settings/components/church-module-row.types';
+import type { OpenCycle } from '@/features/core/church-settings/components/church-module-cell.types';
 import type { ChurchTerms } from '@/features/core/church-settings/components/church-modules-terms.types';
 import type { ChurchModule } from '@/features/core/church-settings/components/module-state-meaning.types';
 import type {
@@ -76,7 +76,7 @@ export type ChurchSideProps = Pick<
 export interface PaymentSideProps
   extends Pick<
     ModuleChangeWindowProps,
-    'item' | 'memberRange' | 'seesBills' | 'bills' | 'payment'
+    'item' | 'memberRange' | 'seesBills' | 'payment'
   > {
   /** Names Billing's part, which says why Confirm waits. */
   billId: string;

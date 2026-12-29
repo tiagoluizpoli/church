@@ -1,3 +1,19 @@
+import type { LinkProps } from '@tanstack/react-router';
+import type {
+  HeldPermission,
+  OwnPermission,
+} from '@/shared/hooks/caller-access.types';
+
+/** One thing a Module gives the Church, and the screen where it happens. */
+export interface ModuleResult {
+  /** The screen's name, as the menu has it. */
+  screen: () => string;
+  to: LinkProps['to'];
+  /** What the menu asks before it lists the screen. */
+  permission: HeldPermission | OwnPermission;
+  text: () => string;
+}
+
 export interface RetentionPeriodInput {
   months: number;
 }
@@ -21,4 +37,14 @@ export interface NextStepTexts {
   nextMinistries: () => string;
   nextSectorsAndRoles: () => string;
   nextCycle: () => string;
+}
+
+export interface WaitingTimeInput {
+  time: string;
+}
+
+/** A Module's own words while a running Event holds its turn-off. */
+export interface WaitingTexts {
+  waiting: (input: WaitingTimeInput) => string;
+  automaticWaiting: (input: WaitingTimeInput) => string;
 }

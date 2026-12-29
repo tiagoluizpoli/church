@@ -1,6 +1,10 @@
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { afterEach, describe, expect, it } from 'vitest';
-import { rangeText, rangeValue } from '@/shared/billing/member-range-text';
+import {
+  rangeBounds,
+  rangeText,
+  rangeValue,
+} from '@/shared/billing/member-range-text';
 
 afterEach(() => overwriteGetLocale(() => 'pt-BR'));
 
@@ -20,6 +24,11 @@ describe('a Member Range in words', () => {
       '501 a 1.500 membros',
       'acima de 5.000 membros',
     ]);
+    expect([FIRST, BETWEEN, LAST].map(rangeBounds)).toEqual([
+      'até 150',
+      '501 a 1.500',
+      'acima de 5.000',
+    ]);
   });
 
   it('says them in English', () => {
@@ -33,6 +42,11 @@ describe('a Member Range in words', () => {
       'up to 150 members',
       '501 to 1,500 members',
       'over 5,000 members',
+    ]);
+    expect([FIRST, BETWEEN, LAST].map(rangeBounds)).toEqual([
+      'up to 150',
+      '501 to 1,500',
+      'over 5,000',
     ]);
   });
 });

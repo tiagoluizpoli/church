@@ -3,14 +3,18 @@ import type {
   IListPriceReader,
   ListPriceReaderDependencies,
 } from '../domain/contracts/application/list-price-reader';
+import { priceOn } from '../domain/services/bill/next-bill';
 import { memberCountMonthOf } from '../domain/services/pricing/member-count-month';
-import { memberRangeOf } from '../domain/services/pricing/member-range';
+import {
+  MEMBER_RANGES,
+  memberRangeOf,
+} from '../domain/services/pricing/member-range';
 import type {
   FindListPricesInput,
   ListPrices,
 } from '@/modules/core/domain/contracts/application/module-switch-billing';
 
-/** What each Module costs a Church now: its list price at the Church's Member Range. */
+/** What each Module costs now: at every Member Range, and at the Church's own. */
 export class ListPriceReader implements IListPriceReader {
   private readonly churchRepository: ListPriceReaderDependencies['churchRepository'];
   private readonly memberCountRepository: ListPriceReaderDependencies['memberCountRepository'];
@@ -34,17 +38,18 @@ export class ListPriceReader implements IListPriceReader {
   }: FindListPricesInput): Promise<ListPrices> {
     const memberCount = await this.findMemberRangeCount({ churchId, at, tx });
     const { position, from, upTo } = memberRangeOf({ count: memberCount });
-    const prices = [];
-    for (const module of modules) {
-      const priceReais = await this.priceTableRepository.findPriceInEffect({
-        module,
-        memberRange: position,
-        at,
-        tx,
-      });
-      prices.push({ module, priceReais });
-    }
-    return { memberCount, memberRange: { from, upTo }, modules: prices };
+    const prices = await this.priceTableRepository.listPrices({ modules, tx });
+    const listPrices = modules.map((module) => {
+      const rangePrices = MEMBER_RANGES.map((range) => ({
+        from: range.from,
+        upTo: range.upTo,
+        priceReais:
+          priceOn({ prices, module, memberRange: range.position, at }) ?? null,
+      }));
+      const priceReais = rangePrices[position - 1]?.priceReais ?? null;
+      return { module, priceReais, rangePrices };
+    });
+    return { memberCount, memberRange: { from, upTo }, modules: listPrices };
   }
 
   /**

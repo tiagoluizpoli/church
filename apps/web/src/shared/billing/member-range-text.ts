@@ -35,3 +35,16 @@ export function rangeValue(range: MemberRangeBounds): string {
     },
   });
 }
+
+/** A Member Range under a "Membros" heading: "151 a 500". */
+export function rangeBounds(range: MemberRangeBounds): string {
+  return memberRangeText({
+    range,
+    locale: getLocale(),
+    wording: {
+      first: (words) => m.church_modules_prices_range_first(words),
+      between: (words) => m.church_modules_prices_range_between(words),
+      last: (words) => m.church_modules_prices_range_last(words),
+    },
+  });
+}

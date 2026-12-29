@@ -1,4 +1,4 @@
-import type { OpenCycle } from '@/features/core/church-settings/components/church-module-row.types';
+import type { OpenCycle } from '@/features/core/church-settings/components/church-module-cell.types';
 import type { ChurchTerms } from '@/features/core/church-settings/components/church-modules-terms.types';
 import type {
   AskedChange,
@@ -14,6 +14,8 @@ import type { GetChurchModules200 } from '@/infrastructure/api/churchAPI.schemas
 export interface ModulesListProps {
   modules: ChurchModule[];
   memberRange: GetChurchModules200['memberRange'];
+  /** Names the line that says why the prices are these. */
+  reasonId: string;
   openCycles: OpenCycle[];
   terms: ChurchTerms;
   turnOnBlocked: boolean;

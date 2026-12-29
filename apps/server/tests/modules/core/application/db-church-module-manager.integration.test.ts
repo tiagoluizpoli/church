@@ -58,7 +58,12 @@ import {
   stateOf,
 } from '@/tests/test-support/church-modules';
 import { buildListPriceReader } from '@/tests/test-support/list-price-reader';
-import { buildPrice, LAUNCHED_AT } from '@/tests/test-support/price-table';
+import {
+  buildPrice,
+  LAUNCH_PRICES,
+  LAUNCHED_AT,
+  rangePricesOf,
+} from '@/tests/test-support/price-table';
 import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 
 /** Billing as the composition root builds it. */
@@ -208,6 +213,7 @@ describe('two changes in one request', () => {
             locked: false,
             lockWaiting: false,
             listPriceReais: 50,
+            rangePrices: rangePricesOf(LAUNCH_PRICES),
             ...SEEDED_TRIAL,
             ...dataRetentionTo('2027-11-02'),
             free: null,
@@ -219,6 +225,7 @@ describe('two changes in one request', () => {
             locked: false,
             lockWaiting: false,
             listPriceReais: 30,
+            rangePrices: rangePricesOf([30]),
             ...SEEDED_TRIAL,
             // Kids has no retention share: nothing of it is counted.
             dataRetention: null,
@@ -354,6 +361,7 @@ describe('what Billing answers the Module switch', () => {
       locked: false,
       lockWaiting: false,
       listPriceReais: 50,
+      rangePrices: rangePricesOf(LAUNCH_PRICES),
       ...SEEDED_TRIAL,
       ...NO_DATA_RETENTION,
       free: null,
@@ -376,6 +384,7 @@ describe('what Billing answers the Module switch', () => {
       locked: false,
       lockWaiting: false,
       listPriceReais: 50,
+      rangePrices: rangePricesOf(LAUNCH_PRICES),
       ...SEEDED_TRIAL,
       ...dataRetentionTo('2027-11-02'),
       free: null,

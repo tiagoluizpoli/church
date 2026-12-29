@@ -1,7 +1,7 @@
 import { member, memberCount, priceTable } from '@church/db';
 import { m } from '@church/i18n/messages';
 import { resetClock, setTestClock } from '@lunalabs/time';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -30,7 +30,11 @@ import {
   stateOf,
   trialsOf,
 } from '@/tests/test-support/church-modules';
-import { buildPrice } from '@/tests/test-support/price-table';
+import {
+  buildPrice,
+  LAUNCH_PRICES,
+  rangePricesOf,
+} from '@/tests/test-support/price-table';
 import {
   startUserHeaderApp,
   type UserHeaderApp,
@@ -88,6 +92,7 @@ describe("the list price for the Church's Member Range", () => {
           locked: false,
           lockWaiting: false,
           listPriceReais: 50,
+          rangePrices: rangePricesOf(LAUNCH_PRICES),
           ...SEEDED_TRIAL,
           ...NO_DATA_RETENTION,
           free: null,
@@ -165,6 +170,38 @@ describe("the list price for the Church's Member Range", () => {
 
     await priceFrom(0, 66);
     expect((await read()).json().modules[0].listPriceReais).toBe(66);
+  });
+
+  it('lists every Range’s price in effect: the latest, never an announced one, null with none', async () => {
+    await db
+      .delete(priceTable)
+      .where(
+        and(
+          eq(priceTable.module, 'scheduling'),
+          inArray(priceTable.memberRange, [4, 5]),
+        ),
+      );
+    await priceFrom(-DAY_MS, 60);
+    for (const memberRange of [2, 5]) {
+      await buildPrice({
+        memberRange,
+        priceReais: 999,
+        effectiveFrom: dateAfter(1),
+      });
+    }
+
+    const [scheduling] = (await read()).json().modules;
+    expect(scheduling.rangePrices).toEqual(
+      rangePricesOf([60, 99, 139, null, null, 376]),
+    );
+    expect(scheduling.listPriceReais).toBe(60);
+
+    for (let index = 0; index < 147; index += 1) {
+      await buildPerson({ key: `p${index}` });
+    }
+    const [grown] = (await read()).json().modules;
+    expect(grown.rangePrices).toEqual(scheduling.rangePrices);
+    expect(grown.listPriceReais).toBe(99);
   });
 
   it('answers no price when none is in effect for the Range', async () => {

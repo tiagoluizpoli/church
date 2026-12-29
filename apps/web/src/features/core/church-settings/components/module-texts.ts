@@ -1,11 +1,14 @@
 import { m } from '@church/i18n/messages';
+import type { ModuleResult } from '@/features/core/church-settings/components/module-texts.types';
 import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
-/** Each Module's own words; one the app doesn't know yet has no row. */
+/** Each Module's own words and screens; one the app doesn't know yet isn't listed. */
 export const MODULE_TEXTS = {
   scheduling: {
     name: m.church_modules_scheduling_name,
     description: m.church_modules_scheduling_description,
+    on: m.church_modules_scheduling_on,
+    off: m.church_modules_scheduling_off,
     turnOnTitle: m.church_modules_scheduling_turn_on_title,
     turnOffTitle: m.church_modules_scheduling_turn_off_title,
     turnOffRetention: m.church_modules_scheduling_turn_off_retention,
@@ -25,6 +28,26 @@ export const MODULE_TEXTS = {
     offDeleted: m.church_modules_scheduling_off_deleted,
     cancelled: m.church_modules_scheduling_turn_off_cancelled,
     cancelTooLate: m.church_modules_scheduling_cancel_too_late,
+    results: [
+      {
+        screen: m.nav_availability,
+        to: '/app/availability',
+        permission: 'scheduling:own-availability.view',
+        text: m.church_modules_scheduling_result_availability,
+      },
+      {
+        screen: m.nav_schedules,
+        to: '/app/schedules',
+        permission: 'scheduling:schedules.view',
+        text: m.church_modules_scheduling_result_schedules,
+      },
+      {
+        screen: m.nav_my_schedule,
+        to: '/app/my-schedule',
+        permission: 'scheduling:own-schedule.view',
+        text: m.church_modules_scheduling_result_my_schedule,
+      },
+    ] satisfies ModuleResult[],
   },
 } satisfies Record<SwitchableModule, object>;
 

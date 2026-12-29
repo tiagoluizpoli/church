@@ -16,7 +16,8 @@ import type {
 import {
   courtesyMeaning,
   pricePerMonth,
-  trialMeaning,
+  turnOffMeaning,
+  turnOnMeaning,
 } from '@/features/core/church-settings/components/module-state-meaning';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { rangeText } from '@/shared/billing/member-range-text';
@@ -115,20 +116,19 @@ function PaymentSide({
   item,
   memberRange,
   seesBills,
-  bills,
   payment,
   billId,
 }: PaymentSideProps) {
   const { churchTimezone } = useTimezone();
   const { isOn, listPriceReais } = item;
-  const when =
-    (isOn ? null : courtesyMeaning(item)) ??
-    trialMeaning({
-      item,
-      timeZone: churchTimezone,
-      proRatedCentavos: payment?.proRatedCentavos,
-      isMonthPaid: bills?.isMonthPaid ?? false,
-    });
+  const starts = isOn
+    ? null
+    : (courtesyMeaning(item) ??
+      turnOnMeaning({
+        item,
+        timeZone: churchTimezone,
+        proRatedCentavos: payment?.proRatedCentavos,
+      }));
   return (
     <div className="space-y-3">
       <dl className="space-y-3">
@@ -140,16 +140,8 @@ function PaymentSide({
             })}
           </Fact>
         )}
-        {when ? (
-          <Fact
-            term={
-              isOn
-                ? m.church_modules_window_stops()
-                : m.church_modules_window_starts()
-            }
-          >
-            {when}
-          </Fact>
+        {starts ? (
+          <Fact term={m.church_modules_window_starts()}>{starts}</Fact>
         ) : null}
         {seesBills ? null : (
           <Fact term={m.church_modules_window_bills()}>
@@ -183,6 +175,7 @@ export function ModuleChangeWindow({
   onClose,
 }: ModuleChangeWindowProps) {
   const id = useId();
+  const { churchTimezone } = useTimezone();
   const texts = MODULE_TEXTS[item.module];
   const problem = cannotChange({ change, item, turnOnBlocked, seesBills });
   // A paid Module turns on only with the Terms accepted, before or now.
@@ -197,8 +190,20 @@ export function ModuleChangeWindow({
     </p>
   ) : (
     <div className="grid gap-6 pt-2 text-sm md:grid-cols-2 md:pt-0">
+      {/* First of all, so nobody confirms on a small screen without having seen it. */}
+      {change.isOn ? null : (
+        <dl className="md:col-span-2">
+          <Fact term={m.church_modules_window_stops()}>
+            {turnOffMeaning({
+              item,
+              timeZone: churchTimezone,
+              isMonthPaid: bills?.isMonthPaid ?? false,
+            })}
+          </Fact>
+        </dl>
+      )}
       <section aria-labelledby={`${id}-church`} className="space-y-3">
-        <h3 id={`${id}-church`} className="font-semibold text-base">
+        <h3 id={`${id}-church`} className="font-semibold text-sm">
           {m.church_modules_window_church()}
         </h3>
         <ChurchSide
@@ -210,14 +215,13 @@ export function ModuleChangeWindow({
         />
       </section>
       <section aria-labelledby={`${id}-payment`} className="space-y-3">
-        <h3 id={`${id}-payment`} className="font-semibold text-base">
+        <h3 id={`${id}-payment`} className="font-semibold text-sm">
           {m.church_modules_window_payment()}
         </h3>
         <PaymentSide
           item={item}
           memberRange={memberRange}
           seesBills={seesBills}
-          bills={bills}
           payment={payment}
           billId={`${id}-bill`}
         />
@@ -308,7 +312,12 @@ export function ModuleChangeWindow({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={change.isOn ? texts.turnOnTitle() : texts.turnOffTitle()}
+      title={
+        // Above its own headings: the shared title is as small as they are.
+        <span className="font-semibold text-base">
+          {change.isOn ? texts.turnOnTitle() : texts.turnOffTitle()}
+        </span>
+      }
       description={m.church_modules_window_scope()}
       data-testid="module-change-window"
       footer={shown.current?.footer}

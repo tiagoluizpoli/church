@@ -5722,6 +5722,26 @@ export type GetChurchModules200ModulesItemTurningOff = {
   latestAt: string;
 } | null;
 
+export type GetChurchModules200ModulesItemRangePricesItem = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  from: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  upTo: number | null;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  priceReais: number | null;
+};
+
 /**
  * @nullable
  */
@@ -5782,6 +5802,7 @@ export type GetChurchModules200ModulesItem = {
      * @nullable
      */
   listPriceReais: number | null;
+  rangePrices: GetChurchModules200ModulesItemRangePricesItem[];
   /** @nullable */
   trial: GetChurchModules200ModulesItemTrial;
   /**
@@ -5922,6 +5943,26 @@ export type UpdateChurchModules200ModulesItemTurningOff = {
   latestAt: string;
 } | null;
 
+export type UpdateChurchModules200ModulesItemRangePricesItem = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  from: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  upTo: number | null;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  priceReais: number | null;
+};
+
 /**
  * @nullable
  */
@@ -5982,6 +6023,7 @@ export type UpdateChurchModules200ModulesItem = {
      * @nullable
      */
   listPriceReais: number | null;
+  rangePrices: UpdateChurchModules200ModulesItemRangePricesItem[];
   /** @nullable */
   trial: UpdateChurchModules200ModulesItemTrial;
   /**

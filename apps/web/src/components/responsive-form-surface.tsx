@@ -27,7 +27,7 @@ import { cn } from '@/lib/utils';
 export interface ResponsiveFormSurfaceProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: string;
+  title: ReactNode;
   description?: string;
   /** Save/Cancel-style buttons. Rendered by the surface itself, outside the
    * mobile scroll region, so the primary action stays in thumb reach. */

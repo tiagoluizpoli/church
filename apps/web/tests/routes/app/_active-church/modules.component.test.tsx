@@ -72,7 +72,10 @@ const OPEN_CYCLES = [
 const NAME = 'Escala de voluntários';
 const CHURCH_OPTIONS_KEY = ['active-church', 'options'];
 
-type Stored = Omit<GetChurchModules200['modules'][number], 'module'>;
+type Stored = Omit<
+  GetChurchModules200['modules'][number],
+  'module' | 'rangePrices'
+>;
 
 /** The server: one Church's stored state, and what each change does to it. */
 let stored: Stored;
@@ -175,9 +178,25 @@ const billed = (
   },
 });
 
+/** The launch prices, with the Church's own Range at `listPriceReais`. */
+const rangePrices = () =>
+  [
+    { from: 0, upTo: 150, priceReais: 50 },
+    { from: 151, upTo: 500, priceReais: 99 },
+    { from: 501, upTo: 1000, priceReais: 139 },
+    { from: 1001, upTo: 2000, priceReais: 188 },
+    { from: 2001, upTo: 5000, priceReais: 267 },
+    { from: 5001, upTo: null, priceReais: 376 },
+  ].map((each) =>
+    // A Module with no price at all has none at any Range.
+    each.from === range.memberRange.from || stored.listPriceReais === null
+      ? { ...each, priceReais: stored.listPriceReais }
+      : each,
+  );
+
 const answer = (): GetChurchModules200 => ({
   ...range,
-  modules: [{ module: 'scheduling', ...stored }],
+  modules: [{ module: 'scheduling', ...stored, rangePrices: rangePrices() }],
   openCycles,
   terms,
   turnOnBlocked,
@@ -390,8 +409,27 @@ const confirm = async (name: string) => {
   );
   await userEvent.click(button(name));
 };
+/** The window with the rest of a Module, which its eye opens. */
+const openDetails = async (name = NAME) => {
+  await userEvent.click(
+    await screen.findByRole('button', {
+      name: m.row_actions_view_label({ name }),
+    }),
+  );
+  await waitForDialogFocus();
+  return screen.findByRole('dialog', { name });
+};
+/** Asks to cancel a turn-off that waits, on the Module's cell. */
+const cancelTurnOff = async () =>
+  userEvent.click(
+    within(await screen.findByRole('listitem', { name: NAME })).getByRole(
+      'button',
+      { name: 'Cancelar desligamento' },
+    ),
+  );
 /** The one switch behind an open window, which hides it and its name. */
 const switchBehind = () => screen.getByRole('switch', { hidden: true });
+const PRICES = 'Preços por mês, pelo tamanho da igreja';
 const OWNER = { isChurchAdmin: true, seesBills: true };
 
 describe('who opens Módulos', () => {
@@ -426,9 +464,11 @@ describe('who opens Módulos', () => {
     ).toHaveFocus();
     const paid = screen.getByRole('region', { name: 'Módulos pagos' });
     expect(within(paid).getByText('R$ 99/mês')).toBeVisible();
-    expect(paid).toHaveTextContent('Preço pela faixa de 151 a 500 membros');
+    expect(paid).toHaveTextContent(
+      'Preços da sua igreja, na faixa de 151 a 500 membros.',
+    );
     expect(
-      screen.getByRole('region', { name: 'Módulos sem custo' }),
+      screen.getByRole('region', { name: 'Já incluído, sem custo' }),
     ).toHaveTextContent('Eventos, ciclos e modelos de evento');
     // Neither a next Bill nor a chip: both are Faturamento's.
     expect(screen.queryByRole('region', { name: 'Próxima fatura' })).toBeNull();
@@ -438,42 +478,45 @@ describe('who opens Módulos', () => {
   it.each([
     [
       'pt-BR',
-      'Preço pela faixa de 151 a 500 membros (maior número neste mês: 212). O número só baixa no dia 1º, mesmo que a lista de pessoas diminua antes.',
+      'Preços da sua igreja, na faixa de 151 a 500 membros.',
+      'Conta o maior número de membros do mês: 212 até agora. Ele só baixa no dia 1º.',
     ],
     [
       'en',
-      "Priced for the range of 151 to 500 members (this month's highest: 212). The number only goes down on the 1st, even if the people list gets shorter before.",
+      "Your church's prices, in the range of 151 to 500 members.",
+      "Counts the month's highest number of members: 212 so far. It only goes down on the 1st.",
     ],
-  ] as const)('says once, under the prices, what sets them and why the count can be higher than the people list, in %s (#2007)', async (locale, note) => {
+  ] as const)('says what sets the prices beside them, and once, under the table, what counts, in %s (#2007)', async (locale, reason, note) => {
     overwriteGetLocale(() => locale);
     open();
 
-    expect(await screen.findByTestId('modules-range-note')).toHaveTextContent(
-      note,
-    );
-    expect(document.body.textContent?.split('151')).toHaveLength(2);
+    expect(await screen.findByText(reason)).toBeVisible();
+    expect(screen.getByText(note)).toBeVisible();
+    expect(document.body.textContent?.split('212')).toHaveLength(2);
   });
 
   it.each([
     [
       { memberCount: 1, memberRange: { from: 0, upTo: 150 } },
-      'faixa até 150 membros (maior número neste mês: 1)',
+      'Preços da sua igreja, na faixa até 150 membros.',
+      '1 até agora',
     ],
     [
       { memberCount: 1200, memberRange: { from: 1001, upTo: 2000 } },
-      'faixa de 1.001 a 2.000 membros (maior número neste mês: 1.200)',
+      'Preços da sua igreja, na faixa de 1.001 a 2.000 membros.',
+      '1.200 até agora',
     ],
     [
       { memberCount: 5001, memberRange: { from: 5001, upTo: null } },
-      'faixa acima de 5.000 membros (maior número neste mês: 5.001)',
+      'Preços da sua igreja, na faixa acima de 5.000 membros.',
+      '5.001 até agora',
     ],
-  ])('names the Range of %o', async (given, said) => {
+  ])('names the Range of %o', async (given, reason, count) => {
     range = given;
     open();
 
-    expect(await screen.findByTestId('modules-range-note')).toHaveTextContent(
-      said,
-    );
+    expect(await screen.findByText(reason)).toBeVisible();
+    expect(screen.getByText(count, { exact: false })).toBeVisible();
   });
 
   it('leads who sees the bills to Faturamento', async () => {
@@ -482,7 +525,7 @@ describe('who opens Módulos', () => {
 
     expect(
       await screen.findByRole('link', {
-        name: 'Ver as faturas em Faturamento',
+        name: 'Ver faturas',
       }),
     ).toHaveAttribute('href', '/app/billing');
     expect(
@@ -498,7 +541,7 @@ describe('who opens Módulos', () => {
         'As faturas ficam com o Responsável e quem tem o perfil Financeiro.',
       ),
     ).toBeVisible();
-    expect(screen.queryByRole('link', { name: /Faturamento/ })).toBeNull();
+    expect(screen.queryByRole('link', { name: /fatura/i })).toBeNull();
   });
 
   it('offers to try again when the Modules cannot be read', async () => {
@@ -744,6 +787,8 @@ describe('a Module with no price in effect', () => {
     expect(await theSwitch()).not.toBeChecked();
     expect(screen.getByText('Este módulo ainda não tem preço.')).toBeVisible();
     expect(screen.queryByText('R$', { exact: false })).toBeNull();
+    // No table of nothing.
+    expect(screen.queryByRole('region', { name: PRICES })).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(saved).toEqual([]);
   });
@@ -859,7 +904,7 @@ describe("the confirm window and the Module's Trial", () => {
 
     const asked = await ask();
     expect(asked).toHaveTextContent(
-      'Desliga agora. O período de teste continua contando até 19/01, mesmo com o módulo desligado.',
+      'Desliga agora ou, se houver um evento acontecendo, quando ele terminar. O período de teste continua contando até 19/01, mesmo com o módulo desligado.',
     );
     expect(asked).toHaveTextContent(
       'Os dados da escala ficam guardados por 12 meses e depois são apagados. Ao ligar antes disso, volta tudo.',
@@ -872,7 +917,7 @@ describe("the confirm window and the Module's Trial", () => {
 
     const asked = await ask();
     expect(asked).toHaveTextContent(
-      'Desliga agora. Hoje é o último dia do período de teste.',
+      'Desliga agora ou, se houver um evento acontecendo, quando ele terminar. Hoje é o último dia do período de teste.',
     );
     expect(asked).not.toHaveTextContent('continua contando');
   });
@@ -880,11 +925,11 @@ describe("the confirm window and the Module's Trial", () => {
   it.each([
     [
       '2027-06-30',
-      'Desliga agora. A cortesia da igreja vale até 30/06/2027, mesmo com o módulo desligado.',
+      'Desliga agora ou, se houver um evento acontecendo, quando ele terminar. A cortesia da igreja vale até 30/06/2027, mesmo com o módulo desligado.',
     ],
     [
       null,
-      'Desliga agora. A cortesia da igreja continua, mesmo com o módulo desligado.',
+      'Desliga agora ou, se houver um evento acontecendo, quando ele terminar. A cortesia da igreja continua, mesmo com o módulo desligado.',
     ],
   ])('off inside its Trial under a Courtesy to %s: speaks of the Courtesy', async (courtesyDay, said) => {
     stored = {
@@ -923,6 +968,42 @@ describe("the confirm window and the Module's Trial", () => {
     expect(asked).not.toHaveTextContent('Desligar não cancela');
     expect(asked).not.toHaveTextContent('Desliga agora');
     expect(asked).not.toHaveTextContent('teste');
+  });
+
+  it.each<[string, () => void, string]>([
+    [
+      'in its Trial',
+      () => {
+        stored = { ...stored, ...trialTo('2027-01-19') };
+      },
+      '%s O período de teste continua contando até 19/01, mesmo com o módulo desligado.',
+    ],
+    ['with no Trial', () => {}, '%s'],
+    [
+      'past its Trial',
+      () => {
+        stored = { ...stored, ...trialTo('2026-12-20') };
+      },
+      'Continua funcionando até 31/12 e desliga no fim do mês.',
+    ],
+    [
+      'past its Trial, locked',
+      () => {
+        stored = { ...stored, ...trialTo('2026-12-20'), locked: true };
+      },
+      'Continua só para leitura até 31/12 e desliga no fim do mês.',
+    ],
+  ])('off %s: the window opens on when, and what the church loses comes with it', async (_, given, said) => {
+    const when = said.replace(
+      '%s',
+      'Desliga agora ou, se houver um evento acontecendo, quando ele terminar.',
+    );
+    given();
+    open();
+
+    expect(await ask()).toHaveTextContent(
+      `Quando desliga${when}O que muda na igrejaQuando desligar, a Escala de voluntários some para todos da igreja`,
+    );
   });
 
   it.each([
@@ -1037,7 +1118,10 @@ describe("the confirm window and the Module's Trial", () => {
 
     expect(
       await screen.findByRole('listitem', { name: NAME }),
-    ).toHaveTextContent('Desliga em 01/01. Até lá, continua só para leitura.');
+    ).toHaveTextContent('desliga depois de 31/12');
+    expect(await openDetails()).toHaveTextContent(
+      'Continua só para leitura até 31/12 e depois desliga.',
+    );
   });
 
   it('never tried: says what it costs before the switch is used too', async () => {
@@ -1046,7 +1130,7 @@ describe("the confirm window and the Module's Trial", () => {
 
     expect(
       await screen.findByRole('listitem', { name: NAME }),
-    ).toHaveTextContent('30 dias grátis, até 19/01. Depois, R$ 99/mês.');
+    ).toHaveTextContent('30 dias grátis, depois R$ 99/mês');
   });
 
   it('on inside its Trial: says until when it is free, to who sees bills too', async () => {
@@ -1056,9 +1140,7 @@ describe("the confirm window and the Module's Trial", () => {
 
     expect(
       await screen.findByRole('listitem', { name: NAME }),
-    ).toHaveTextContent(
-      'Em período de teste: grátis até 19/01. Depois, R$ 99/mês.',
-    );
+    ).toHaveTextContent(/Em teste.*Grátis até 19\/01, depois R\$\s99\/mês/);
   });
 
   it('on after its Trial: says nothing more of it', async () => {
@@ -1066,17 +1148,31 @@ describe("the confirm window and the Module's Trial", () => {
     open();
     await theSwitch();
 
-    expect(
-      screen.queryByText('Em período de teste', { exact: false }),
-    ).toBeNull();
+    const item = screen.getByRole('listitem', { name: NAME });
+    expect(item).toHaveTextContent(/Ligada.*R\$\s99\/mês/);
+    expect(item).not.toHaveTextContent(/teste|grátis|depois/i);
   });
 
-  it('off inside its Trial, nothing asked: says nothing of it', async () => {
+  it('off inside its Trial: says the days that turning on again still gives', async () => {
     stored = { ...stored, isOn: false, ...trialTo('2027-01-19') };
     open();
     await theSwitch();
 
-    expect(screen.queryByText('grátis', { exact: false })).toBeNull();
+    expect(screen.getByRole('listitem', { name: NAME })).toHaveTextContent(
+      /Desligada.*Grátis até 19\/01, depois R\$\s99\/mês/,
+    );
+  });
+
+  it('off after its Trial: says from which day it counts, not that it is charged then', async () => {
+    stored = { ...stored, isOn: false, ...trialTo('2026-12-20') };
+    open();
+    await theSwitch();
+
+    const item = screen.getByRole('listitem', { name: NAME });
+    expect(item).toHaveTextContent(
+      /R\$\s99\/mês, a partir do dia em que ligar/,
+    );
+    expect(item).not.toHaveTextContent(/grátis/i);
   });
 });
 
@@ -1449,9 +1545,7 @@ describe('what the confirm window says of the payment', () => {
     );
     open();
     await waitFor(() => expect(profileReads).toBe(1));
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Cancelar desligamento' }),
-    );
+    await cancelTurnOff();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível cancelar. Tente novamente.',
@@ -1475,7 +1569,7 @@ describe('a cancel refused until an overdue Bill is paid (#1918)', () => {
     );
     open();
     await screen.findByText('Desligando');
-    await userEvent.click(button('Cancelar desligamento'));
+    await cancelTurnOff();
 
     expect((await screen.findByRole('alert')).textContent).toBe(message);
     expect(screen.getByText('Desligando')).toBeVisible();
@@ -1610,9 +1704,7 @@ describe('a turn-off that waits', () => {
 
     const row = screen.getByRole('listitem', { name: NAME });
     expect(await within(row).findByText('Desligando')).toBeVisible();
-    expect(row).toHaveTextContent(
-      'o mais tardar em 20/12/2026 19:00, no horário da igreja',
-    );
+    expect(row).toHaveTextContent('desliga depois do evento');
     expect(await theSwitch()).toBeChecked();
     expect(screen.queryByText('Mudanças salvas')).toBeNull();
     await flip();
@@ -1621,7 +1713,18 @@ describe('a turn-off that waits', () => {
     expect(screen.queryByText(/já tinha sido feita/)).toBeNull();
     expect(cancels).toBe(0);
 
-    await userEvent.click(button('Cancelar desligamento'));
+    const details = await openDetails();
+    expect(details).toHaveTextContent(
+      'o mais tardar em 20/12/2026 19:00, no horário da igreja',
+    );
+    // Only on the cell: never said twice.
+    expect(
+      within(details).queryByRole('button', { name: 'Cancelar desligamento' }),
+    ).toBeNull();
+    await userEvent.keyboard('{Escape}');
+    await noWindow();
+    expect(cancels).toBe(0);
+    await cancelTurnOff();
     expect(
       await screen.findByText(
         'Desligamento cancelado. A Escala de voluntários continua ligada.',
@@ -1634,7 +1737,7 @@ describe('a turn-off that waits', () => {
     expect(saved).toHaveLength(1);
   });
 
-  it("waiting for the month's end: says the day it turns off, and Cancelar cancels it", async () => {
+  it("waiting for the month's end: says its last day, as the window did, and Cancelar cancels it", async () => {
     setTestClock({
       instant: parseInstant({ value: '2026-12-22T02:30:00.000Z' }),
     });
@@ -1649,11 +1752,15 @@ describe('a turn-off that waits', () => {
 
     const row = await screen.findByRole('listitem', { name: NAME });
     expect(await within(row).findByText('Desligando')).toBeVisible();
-    expect(row).toHaveTextContent(
-      'Desliga em 01/01. Até lá, continua funcionando.',
+    expect(row).toHaveTextContent('funciona até 31/12');
+    const details = await openDetails();
+    expect(details).toHaveTextContent(
+      'Continua funcionando até 31/12 e depois desliga.',
     );
-    expect(row).not.toHaveTextContent('Há um evento acontecendo agora');
-    await userEvent.click(button('Cancelar desligamento'));
+    expect(details).not.toHaveTextContent('Há um evento acontecendo agora');
+    await userEvent.keyboard('{Escape}');
+    await noWindow();
+    await cancelTurnOff();
     expect(
       await screen.findByText(
         'Desligamento cancelado. A Escala de voluntários continua ligada.',
@@ -1676,10 +1783,66 @@ describe('a turn-off that waits', () => {
 
     const row = await screen.findByRole('listitem', { name: NAME });
     await within(row).findByText('Desligando');
-    expect(row).toHaveTextContent(
+    expect(row).toHaveTextContent('desliga depois do evento');
+    const details = await openDetails();
+    expect(details).toHaveTextContent(
       'o mais tardar em 02/01/2027 00:00, no horário da igreja',
     );
-    expect(row).not.toHaveTextContent('Desliga em');
+    expect(details).not.toHaveTextContent('depois desliga');
+  });
+
+  it.each([
+    [
+      'who sees the bills to pay first',
+      OWNER,
+      'Este desligamento não pode ser cancelado enquanto houver uma fatura em atraso.',
+      { locked: true },
+    ],
+    [
+      'who sees the bills to pay first, its Lock still waiting',
+      OWNER,
+      'Este desligamento não pode ser cancelado enquanto houver uma fatura em atraso.',
+      { lockWaiting: true },
+    ],
+    [
+      'an Admin to ask the Owner',
+      { isChurchAdmin: true },
+      'Este desligamento não pode ser cancelado agora. Fale com o Responsável pela igreja.',
+      { locked: true },
+    ],
+  ])('due at the month’s end while locked, or while its Lock waits: offers no cancel and tells %s', async (_, who, said, lock) => {
+    setTestClock({
+      instant: parseInstant({ value: '2027-01-01T04:00:00.000Z' }),
+    });
+    caller = who;
+    stored = { ...stored, ...lock };
+    stored.turningOff = {
+      kind: 'requested',
+      requestedAt: '2026-12-21T15:00:00.000Z',
+      appliesNotBefore: '2027-01-01T03:00:00.000Z',
+      latestAt: '2027-01-02T03:00:00.000Z',
+    };
+    open();
+
+    expect(
+      await screen.findByRole('listitem', { name: NAME }),
+    ).toHaveTextContent(said);
+    expect(
+      screen.queryByRole('button', { name: 'Cancelar desligamento' }),
+    ).toBeNull();
+  });
+
+  it('asked inside the Trial and locked since: a running block holds it, and it can still be cancelled', async () => {
+    caller = OWNER;
+    stored.locked = true;
+    stored.turningOff = WAITING;
+    open();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    expect(row).toHaveTextContent('desliga depois do evento');
+    expect(row).not.toHaveTextContent('não pode ser cancelado');
+    await cancelTurnOff();
+    await waitFor(() => expect(cancels).toBe(1));
   });
 
   it('a cancel that comes too late says it is already off, shows it off and never turns it on', async () => {
@@ -1687,7 +1850,7 @@ describe('a turn-off that waits', () => {
     open();
     await screen.findByText('Desligando');
     stored = { ...stored, isOn: false, turningOff: null, listPriceReais: 99 };
-    await userEvent.click(button('Cancelar desligamento'));
+    await cancelTurnOff();
 
     expect(
       await screen.findByText(
@@ -1704,7 +1867,7 @@ describe('a turn-off that waits', () => {
     open();
     await screen.findByText('Desligando');
     stored.turningOff = null;
-    await userEvent.click(button('Cancelar desligamento'));
+    await cancelTurnOff();
 
     expect(
       await screen.findByText(
@@ -1724,7 +1887,7 @@ describe('a turn-off that waits', () => {
     );
     open();
     await screen.findByText('Desligando');
-    await userEvent.click(button('Cancelar desligamento'));
+    await cancelTurnOff();
 
     expect(await screen.findByRole('alert')).toHaveTextContent(
       'Não foi possível cancelar. Tente novamente.',
@@ -1844,7 +2007,7 @@ describe('the missing billing details alert', () => {
     expect(alert).toHaveTextContent(m.billing_profile_alert_description());
     // Módulos has no Dados de cobrança of its own: the alert links to Faturamento.
     expect(
-      within(alert).getByRole('link', { name: 'Abrir Faturamento' }),
+      within(alert).getByRole('link', { name: 'Adicionar dados de cobrança' }),
     ).toHaveAttribute('href', '/app/billing');
   });
 
@@ -1945,10 +2108,15 @@ describe('while a Bill is overdue', () => {
       ),
     );
     const row = screen.getByRole('listitem', { name: NAME });
+    expect(row).toHaveTextContent(reason);
     expect(row).toHaveTextContent(
+      'Dados guardados. Serão apagados em 28/12/2027.',
+    );
+    const details = await openDetails();
+    expect(details).toHaveTextContent(
       'Os dados ficam guardados e são apagados em 28/12/2027.',
     );
-    expect(row).not.toHaveTextContent('Ao ligar antes desse dia');
+    expect(details).not.toHaveTextContent('Ao ligar antes desse dia');
   });
 
   it.each([
@@ -2045,20 +2213,48 @@ describe('while a Bill is overdue', () => {
 });
 
 describe('a turn-off Billing asked for', () => {
+  it.each([
+    [
+      'who sees the bills',
+      OWNER,
+      'Este desligamento é automático porque há uma fatura em atraso. Ele é cancelado quando a fatura for paga.',
+    ],
+    [
+      'an Admin, with no word about a Bill',
+      { isChurchAdmin: true },
+      'Este desligamento é automático e não pode ser cancelado aqui. Fale com o Responsável pela igreja.',
+    ],
+  ])('tells on the cell why no button cancels it: %s', async (_, who, said) => {
+    caller = who;
+    stored.locked = true;
+    stored.turningOff = { ...WAITING, kind: 'automatic' };
+    open();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    expect(row).toHaveTextContent(said);
+    expect(row.textContent?.match(/fatura/g) ?? []).toHaveLength(
+      said.match(/fatura/g)?.length ?? 0,
+    );
+    expect(within(row).queryByRole('button', { name: /Cancelar/ })).toBeNull();
+  });
+
   it('says when it applies and offers no cancel', async () => {
     stored.locked = true;
     stored.turningOff = { ...WAITING, kind: 'automatic' };
     open();
 
     const row = await screen.findByRole('listitem', { name: NAME });
-    // Locked now, which no line says; its turn-off is in the line below.
+    // Locked now, which no line says; its turn-off is beside the price.
     expect(await within(row).findByText('Só leitura')).toBeVisible();
     expect(within(row).queryByText('Desligando')).toBeNull();
-    expect(row).toHaveTextContent(
+    expect(row).toHaveTextContent('desliga depois do evento');
+    const details = await openDetails();
+    expect(details).toHaveTextContent(
       m.church_modules_scheduling_automatic_waiting({
         time: '20/12/2026 19:00',
       }),
     );
+    expect(details).toHaveTextContent(m.church_modules_locked_note());
     expect(
       screen.queryByRole('button', {
         name: m.church_modules_cancel_turn_off(),
@@ -2094,7 +2290,7 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     open();
 
     expect(await row()).toHaveTextContent(
-      'Cortesia: sem custo até 30/06/2027. Depois, R$ 99/mês.',
+      'Cortesia até 30/06/2027, depois R$ 99/mês',
     );
     expect(document.body.textContent?.split('30/06/2027')).toHaveLength(2);
     const asked = await ask();
@@ -2113,7 +2309,7 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     open();
 
     expect(await row()).toHaveTextContent(
-      'Cortesia: sem custo até 30/06/2027. Depois, R$ 99/mês.',
+      'Cortesia até 30/06/2027, depois R$ 99/mês',
     );
   });
 
@@ -2137,7 +2333,7 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     open();
 
     expect(await row()).toHaveTextContent(
-      'Cortesia: sem custo até 30/06/2027. Depois, R$ 99/mês.',
+      'Cortesia até 30/06/2027, depois R$ 99/mês',
     );
     expect(previews).toEqual([]);
     expect([profileReads, standingReads]).toEqual([0, 0]);
@@ -2154,16 +2350,19 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
   });
 
   it("says the cost in the switch's description, and Space asks before changing it", async () => {
-    const cost =
-      /Cortesia: sem custo até 30\/06\/2027\. Depois, R\$\s99\/mês\./;
     open();
     const toggle = await theSwitch();
-    expect(toggle).toHaveAccessibleDescription(cost);
+    // What is paid today, and the church size that sets the price.
+    expect(toggle).toHaveAccessibleDescription(
+      /Cortesia até 30\/06\/2027\s?, depois R\$\s99\/mês.*faixa de 151 a 500 membros/,
+    );
 
     toggle.focus();
     await userEvent.keyboard(' ');
 
-    expect(await theWindow()).toHaveTextContent(cost);
+    expect(await theWindow()).toHaveTextContent(
+      /Cortesia: sem custo até 30\/06\/2027\. Depois, R\$\s99\/mês\./,
+    );
     expect(toggle).not.toBeChecked();
   });
 
@@ -2172,7 +2371,8 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     stored = { ...stored, free: { lastDay: null } };
     open();
 
-    expect(await row()).toHaveTextContent('Sem custo durante a cortesia.');
+    expect(await row()).toHaveTextContent('Sem custo durante a cortesia');
+    expect(await row()).not.toHaveTextContent(/R\$|até|depois/);
   });
 
   it('keeps the row quiet while an overdue Bill blocks turning on', async () => {
@@ -2188,10 +2388,8 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     open();
 
     expect(
-      await screen.findByText(
-        'Courtesy: no cost until 30/06/2027. Then R$99/month.',
-      ),
-    ).toBeVisible();
+      await screen.findByRole('listitem', { name: 'Volunteer Scheduling' }),
+    ).toHaveTextContent('Courtesy until 30/06/2027, then R$99/month');
     await userEvent.click(
       screen.getByRole('switch', { name: 'Volunteer Scheduling' }),
     );
@@ -2253,6 +2451,12 @@ describe.each([
       `só deixa de aparecer quem serve, onde e quando. Os dados da escala ficam guardados por ${months} meses e depois são apagados. Ao ligar antes disso, volta tudo.`,
     off: (day: string) =>
       `Os dados ficam guardados e são apagados em ${day}. Ao ligar antes desse dia, volta tudo.`,
+    short: {
+      kept: (day: string) => `Dados guardados. Serão apagados em ${day}.`,
+      told: 'Os dados serão apagados em 02/03/2028 se você não ligar.',
+      refused: 'Os dados serão apagados em 02/03/2028.',
+      deleted: 'Dados apagados em 02/03/2028.',
+    },
     told: 'Os dados da Escala de voluntários serão apagados em 02/03/2028. Ligue o módulo antes dessa data para mantê-los.',
     refused:
       'Os dados da Escala de voluntários serão apagados em 02/03/2028. Para mantê-los, o módulo precisa ser ligado antes dessa data.',
@@ -2272,6 +2476,12 @@ describe.each([
       `only who serves, where and when stops showing. The scheduling data is kept for ${months} months and then deleted. Turn it on before that and everything comes back.`,
     off: (day: string) =>
       `The data is kept and will be deleted on ${day}. Turn it on before that day and everything comes back.`,
+    short: {
+      kept: (day: string) => `Data kept. It will be deleted on ${day}.`,
+      told: 'The data will be deleted on 02/03/2028 unless you turn it on.',
+      refused: 'The data will be deleted on 02/03/2028.',
+      deleted: 'Data deleted on 02/03/2028.',
+    },
     told: 'Volunteer Scheduling data will be deleted on 02/03/2028. Turn the module on before that date to keep it.',
     refused:
       'Volunteer Scheduling data will be deleted on 02/03/2028. To keep it, the module has to be turned on before then.',
@@ -2344,7 +2554,8 @@ describe.each([
     off();
     open();
 
-    const item = await row();
+    expect(await row()).toHaveTextContent(text.short.kept('02/03/2028'));
+    const item = await openDetails(text.name);
     expect(within(item).queryByRole('status')).toBeNull();
     expect(item).toHaveTextContent(text.off('02/03/2028'));
     expect(item).not.toHaveTextContent(text.promise);
@@ -2355,7 +2566,8 @@ describe.each([
     off({ periodMonths: 24, deletionOn: '2029-03-02' });
     open();
 
-    const item = await row();
+    expect(await row()).toHaveTextContent(text.short.kept('02/03/2029'));
+    const item = await openDetails(text.name);
     expect(item).toHaveTextContent(text.off('02/03/2029'));
     expect(item).not.toHaveTextContent('02/03/2028');
   });
@@ -2370,7 +2582,8 @@ describe.each([
     off({ toldDeletionOn: TOLD });
     open();
 
-    const item = await row();
+    expect(await row()).toHaveTextContent(text.short.told);
+    const item = await openDetails(text.name);
     expect(within(item).getByRole('status')).toHaveTextContent(text.told);
     expect(item).not.toHaveTextContent(text.off('02/03/2028'));
   });
@@ -2403,7 +2616,8 @@ describe.each([
     off({ deletedOn: TOLD });
     open();
 
-    const item = await row();
+    expect(await row()).toHaveTextContent(text.short.deleted);
+    const item = await openDetails(text.name);
     expect(item).toHaveTextContent(text.deleted);
     expect(item).not.toHaveTextContent(text.off('02/03/2028'));
     expect(item).not.toHaveTextContent(text.told);
@@ -2429,7 +2643,9 @@ describe.each([
     refuse();
     open();
 
-    const item = await row();
+    expect(await row()).toHaveTextContent(text.short.refused);
+    expect(await row()).not.toHaveTextContent(text.short.told);
+    const item = await openDetails(text.name);
     expect(item).toHaveTextContent(text.refused);
     expect(item).not.toHaveTextContent(text.told);
   });
@@ -2439,7 +2655,8 @@ describe.each([
     turnOnBlocked = true;
     open();
 
-    const item = await row();
+    expect(await row()).toHaveTextContent(text.short.deleted);
+    const item = await openDetails(text.name);
     expect(item).toHaveTextContent(text.deleted);
     expect(item).not.toHaveTextContent(text.refused);
   });

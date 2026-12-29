@@ -18,8 +18,9 @@ import {
   AnnouncedTermsLine,
   TermsAlert,
 } from '@/features/core/church-settings/components/church-modules-terms';
+import { ModulePrices } from '@/features/core/church-settings/components/module-prices';
 import { isKnown } from '@/features/core/church-settings/components/module-texts';
-import { formatCount, rangeText } from '@/shared/billing/member-range-text';
+import { rangeText } from '@/shared/billing/member-range-text';
 import { RetryAlert } from '@/shared/components/retry-alert';
 
 const INCLUDED = [
@@ -48,9 +49,14 @@ export function ChurchModulesPage({
   const { data } = modulesQuery;
   useAccessFollowsModules(data?.modules);
   const listTitleId = useId();
+  const reasonId = useId();
   const includedTitleId = useId();
   const modules = data?.modules.flatMap(({ module, ...state }) =>
     isKnown(module) ? [{ ...state, module }] : [],
+  );
+  // One with no price at any size has nothing to compare.
+  const priced = modules?.filter(({ rangePrices }) =>
+    rangePrices.some(({ priceReais }) => priceReais !== null),
   );
 
   return (
@@ -63,67 +69,83 @@ export function ChurchModulesPage({
       {billingAlert}
       <section
         aria-labelledby={listTitleId}
-        className="surface-panel workspace-panel-lg space-y-4"
+        className="surface-panel overflow-hidden"
       >
-        <h2 id={listTitleId} className="workspace-section-title">
-          {m.church_modules_list_title()}
-        </h2>
-        {data?.terms && !data.terms.isAccepted ? (
-          <TermsAlert
-            terms={data.terms}
-            hasModuleOn={data.modules.some(({ isOn }) => isOn)}
-          />
-        ) : null}
-        {data?.terms?.announced ? (
-          <AnnouncedTermsLine announced={data.terms.announced} />
-        ) : null}
-        {data && modules ? (
-          <>
-            <ModulesList
-              modules={modules}
-              memberRange={data.memberRange}
-              openCycles={data.openCycles}
-              terms={data.terms}
-              turnOnBlocked={data.turnOnBlocked}
-              seesBills={seesBills}
-              bills={bills}
-              asked={asked}
-              onAsked={onAsked}
-              payment={payment}
-              setupProgress={setupProgress}
-              onModulesChanged={onModulesChanged}
-            />
-            <div className="space-y-1 border-t pt-4 text-muted-foreground text-sm">
-              <p className="text-pretty" data-testid="modules-range-note">
-                {m.church_modules_range_note({
-                  range: rangeText(data.memberRange),
-                  count: formatCount(data.memberCount),
-                })}
-              </p>
-              {seesBills ? (
-                <Link
-                  to="/app/billing"
-                  className="inline-block font-medium text-primary underline underline-offset-4 max-md:py-3"
-                >
-                  {m.church_modules_see_bills()}
-                </Link>
-              ) : (
-                <p>{m.church_modules_bills_with()}</p>
+        <div className="workspace-panel-lg space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+            <div className="space-y-1">
+              <h2 id={listTitleId} className="workspace-section-title">
+                {m.church_modules_list_title()}
+              </h2>
+              {data && priced && priced.length > 0 ? (
+                <p id={reasonId} className="text-muted-foreground text-sm">
+                  {m.church_modules_prices_reason({
+                    range: rangeText(data.memberRange),
+                  })}
+                </p>
+              ) : null}
+              {seesBills ? null : (
+                <p className="text-pretty text-muted-foreground text-sm">
+                  {m.church_modules_bills_with()}
+                </p>
               )}
             </div>
-          </>
-        ) : modulesQuery.isError ? (
-          <RetryAlert
-            testId="church-modules-error"
-            message={m.church_modules_load_failed()}
-            onRetry={() => modulesQuery.refetch()}
+            {seesBills ? (
+              <Link
+                to="/app/billing"
+                className="font-medium text-primary text-sm underline underline-offset-4 max-md:py-3"
+              >
+                {m.church_modules_see_bills()}
+              </Link>
+            ) : null}
+          </div>
+          {data?.terms && !data.terms.isAccepted ? (
+            <TermsAlert
+              terms={data.terms}
+              hasModuleOn={data.modules.some(({ isOn }) => isOn)}
+            />
+          ) : null}
+          {data?.terms?.announced ? (
+            <AnnouncedTermsLine announced={data.terms.announced} />
+          ) : null}
+          {data ? null : modulesQuery.isError ? (
+            <RetryAlert
+              testId="church-modules-error"
+              message={m.church_modules_load_failed()}
+              onRetry={() => modulesQuery.refetch()}
+            />
+          ) : (
+            <Pending label={m.church_modules_loading()}>
+              <Skeleton className="h-28 w-full" />
+            </Pending>
+          )}
+        </div>
+        {data && modules ? (
+          <ModulesList
+            modules={modules}
+            memberRange={data.memberRange}
+            reasonId={reasonId}
+            openCycles={data.openCycles}
+            terms={data.terms}
+            turnOnBlocked={data.turnOnBlocked}
+            seesBills={seesBills}
+            bills={bills}
+            asked={asked}
+            onAsked={onAsked}
+            payment={payment}
+            setupProgress={setupProgress}
+            onModulesChanged={onModulesChanged}
           />
-        ) : (
-          <Pending label={m.church_modules_loading()}>
-            <Skeleton className="h-28 w-full" />
-          </Pending>
-        )}
+        ) : null}
       </section>
+      {data && priced && priced.length > 0 ? (
+        <ModulePrices
+          modules={priced}
+          on={modules?.filter(({ isOn }) => isOn) ?? []}
+          memberRange={data.memberRange}
+          memberCount={data.memberCount}
+        />
+      ) : null}
       <section
         aria-labelledby={includedTitleId}
         className="surface-panel workspace-panel-lg space-y-4"

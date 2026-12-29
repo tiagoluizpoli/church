@@ -108,7 +108,7 @@ export default function UserMenu({ wide = false }: UserMenuProps) {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            className="min-h-11 md:min-h-0"
+            className={wide ? 'min-h-11' : 'min-h-11 md:min-h-0'}
             render={<Link to="/app/account" />}
           >
             <UserRound />
@@ -116,6 +116,7 @@ export default function UserMenu({ wide = false }: UserMenuProps) {
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
+            className={wide ? 'min-h-11' : undefined}
             onClick={() => signOut({ to: '/' })}
           >
             {m.user_menu_sign_out()}

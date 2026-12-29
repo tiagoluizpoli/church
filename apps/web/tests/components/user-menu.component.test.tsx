@@ -345,4 +345,18 @@ describe('UserMenu as the foot of the phone menu', () => {
     await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
     expect(onOpenChange).not.toHaveBeenCalled();
   });
+
+  it('gives the phone menu entries 44px', async () => {
+    answerSession({ name: 'Ana Souza', email: 'ana@example.com' });
+    mockedGetAccountPhoto.mockResolvedValue({ photoUrl: null } as never);
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <UserMenu wide />
+      </QueryClientProvider>,
+    );
+    await userEvent.setup().click(await screen.findByText('Ana Souza'));
+
+    for (const item of await screen.findAllByRole('menuitem'))
+      expect(item).toHaveClass('min-h-11');
+  });
 });

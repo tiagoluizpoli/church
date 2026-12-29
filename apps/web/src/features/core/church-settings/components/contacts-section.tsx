@@ -135,7 +135,9 @@ export function ContactsSection({
               const Icon = contact.type === 'email' ? AtSign : Phone;
               const details = [
                 TYPE_LABELS[contact.type](),
-                contact.isWhatsApp ? m.church_settings_contact_whatsapp() : '',
+                contact.isWhatsApp && contact.type !== 'email'
+                  ? m.church_settings_contact_whatsapp()
+                  : '',
                 contact.description,
                 contact.group,
               ]

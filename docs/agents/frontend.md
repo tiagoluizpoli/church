@@ -41,7 +41,7 @@ Load for frontend or UI work.
   `crypto.randomUUID`: it exists only in a secure context, so over plain HTTP
   off `localhost` (a phone on the LAN) it is undefined and the page crashes.
   `tooling/biome/no-random-uuid.grit` fails it in `apps/web/src` outside `id.ts`.
-- The entry CSS has about 1,180 bytes of headroom under its 30,900-byte gzip
+- The entry CSS has about 130 bytes of headroom under its 30,900-byte gzip
   budget (`validate:bundle-budget`): styles one feature uses go in that route's
   own stylesheet, imported by the route component (precedent:
   `apps/web/src/features/core/home/components/home-dash.css`); check with

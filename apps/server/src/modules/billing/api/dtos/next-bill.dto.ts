@@ -77,10 +77,30 @@ export const nextBillResponseSchema = z.object({
       lastDay: calendarDaySchema,
     }),
   ),
+  /** The on Modules whose turn-off waits. */
+  turningOff: z.array(
+    z.object({
+      module: z.string(),
+      /**
+       * The day it goes off, in the Church's time zone; null once only a
+       * running time block holds it.
+       */
+      day: calendarDaySchema.nullable(),
+    }),
+  ),
   totalCentavos: z.number().int(),
   /**
-   * `courtesy`: that month gets no Bill, because a Courtesy is in force at its
-   * first instant; no line, no note, nothing to pay. Left out for every other Bill.
+   * Why that month gets no Bill, with no line and nothing to pay: `courtesy`,
+   * in force at its first instant; `no-module`, no paid Module on; `locked`,
+   * the ones on are read-only, or about to be, for an overdue Bill; `turning-off`, the ones on go off before the 1st. Left out when a
+   * Bill is issued, at R$ 0 too.
    */
-  noBillReason: z.enum(['courtesy']).optional(),
+  noBillReason: z
+    .enum(['courtesy', 'no-module', 'locked', 'turning-off'])
+    .optional(),
+  /**
+   * Only with `locked`: how many Bills are overdue. Once all are paid before
+   * the 1st, that month gets its Bill.
+   */
+  overdueBills: z.number().int().optional(),
 });

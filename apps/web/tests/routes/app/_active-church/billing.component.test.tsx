@@ -97,6 +97,7 @@ const BILL: PreviewNextBill200 = {
   lines: [],
   notes: [],
   runningTrials: [],
+  turningOff: [],
   totalCentavos: 0,
 };
 
@@ -460,6 +461,24 @@ describe('Dados de cobrança', () => {
 
     expect(within(await panel()).getByText('Ainda não salvos')).toBeVisible();
     expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+  });
+
+  it.each([
+    ['not saved', PREFILL],
+    ['saved', SAVED],
+  ])('keeps Editar on the title row while the details are %s', async (_, given) => {
+    profile = given;
+    open();
+
+    const region = await panel();
+    const row = within(region).getByRole('heading', {
+      name: 'Dados de cobrança',
+    }).parentElement?.parentElement;
+    expect(row).toContainElement(
+      within(region).getByRole('button', { name: 'Editar' }),
+    );
+    expect(row).not.toHaveTextContent('Confira e salve');
+    expect(row).not.toHaveClass('flex-wrap');
   });
 
   it('shows the saved profile, with no mark and no alert', async () => {
@@ -886,7 +905,7 @@ describe('a Bill that is in the overdue alert (#1984)', () => {
     ).toBeNull();
   });
 
-  it('gets no ⋯ menu among the past Bills', async () => {
+  it('gets its eye and no ⋯ menu among the past Bills', async () => {
     mswServer.use(standing());
     pastPages = {
       '': { bills: [overdue()], showsServiceInvoices: false },
@@ -898,7 +917,9 @@ describe('a Bill that is in the overdue alert (#1984)', () => {
       name: m.billing_past_title(),
     });
 
-    expect(within(grid).queryByRole('button')).toBeNull();
+    expect(within(grid).getAllByRole('button')).toEqual([
+      within(grid).getByRole('button', { name: /^Ver / }),
+    ]);
   });
 });
 
@@ -1711,6 +1732,86 @@ describe('Próxima fatura', () => {
   });
 });
 
+describe('Próxima fatura when no Bill comes, or a Module turns off (#2058)', () => {
+  const answer = (given: Partial<PreviewNextBill200>) =>
+    mswServer.use(
+      http.post(`${API}/church-settings/modules/next-bill`, () =>
+        HttpResponse.json({ ...BILL, ...given }),
+      ),
+    );
+  const nextBill = () =>
+    screen.findByRole('region', { name: 'Próxima fatura' });
+  const LOCKED: PreviewNextBill200['notes'] = [
+    { module: 'scheduling', locked: true },
+  ];
+
+  it.each<[string, Partial<PreviewNextBill200>, string]>([
+    [
+      'no paid Module is on',
+      { noBillReason: 'no-module' },
+      'Nenhuma fatura: nenhum módulo pago ligado',
+    ],
+    [
+      'the paid Modules are locked for one late Bill',
+      { noBillReason: 'locked', overdueBills: 1, notes: LOCKED },
+      'Nenhuma fatura em 01/01, a não ser que a fatura atrasada seja paga antes.',
+    ],
+    [
+      'the paid Modules are locked for two late Bills',
+      { noBillReason: 'locked', overdueBills: 2, notes: LOCKED },
+      'Nenhuma fatura em 01/01, a não ser que as faturas atrasadas sejam pagas antes.',
+    ],
+    [
+      'a running Event still holds the turn-off of a Module in its Trial',
+      {
+        noBillReason: 'turning-off',
+        runningTrials: [{ module: 'scheduling', lastDay: '2026-12-19' }],
+        turningOff: [{ module: 'scheduling', day: null }],
+      },
+      'Nenhuma fatura: nenhum módulo pago estará ligado no dia 1ºEscala de voluntários desliga quando o evento em andamento terminar.',
+    ],
+  ])('says only why while %s', async (_, given, text) => {
+    answer(given);
+    open();
+
+    const region = await nextBill();
+    await waitFor(() =>
+      expect(region).toHaveTextContent(new RegExp(`^Próxima fatura${text}$`)),
+    );
+  });
+
+  it('says the day a Module turns off, to Finance alone too', async () => {
+    // `caller` sees the Bills and is no Admin: Módulos is closed to them.
+    answer({ turningOff: [{ module: 'scheduling', day: '2027-01-01' }] });
+    open();
+
+    const region = await nextBill();
+    expect(
+      await within(region).findByText(
+        'Escala de voluntários desliga em 01/01.',
+      ),
+    ).toBeVisible();
+    // A R$ 0 Bill is still issued.
+    expect(region).toHaveTextContent('Emitida em 01/01 · vence em 10/01');
+    expect(region).toHaveTextContent('TotalNada a pagar');
+  });
+
+  it('says it under a Courtesy too', async () => {
+    answer({
+      noBillReason: 'courtesy',
+      turningOff: [{ module: 'scheduling', day: '2027-01-01' }],
+    });
+    open();
+
+    const region = await nextBill();
+    await waitFor(() =>
+      expect(region).toHaveTextContent(
+        /^Próxima faturaSem fatura durante a cortesiaEscala de voluntários desliga em 01\/01\.$/,
+      ),
+    );
+  });
+});
+
 describe('Pix Automático, with its setting on', () => {
   /** Pagar e ativar and Desativar requests; a refusal or failure set answers the next one. */
   let starts: number;
@@ -2100,7 +2201,11 @@ describe('Faturas anteriores', () => {
     expect(rows()[1]).toHaveTextContent(
       /^Setembro 2026Escala de voluntáriosR\$ 99,00Paga em 08\/09$/,
     );
-    expect(within(rows()[1] as HTMLElement).queryByRole('button')).toBeNull();
+    expect(
+      within(rows()[1] as HTMLElement)
+        .getAllByRole('button')
+        .map((button) => button.getAttribute('aria-label')),
+    ).toEqual(['Ver Setembro 2026']);
     await user.click(screen.getByRole('button', { name: 'Carregar mais' }));
     await waitFor(() => expect(rows()).toHaveLength(4));
     expect(rows()[3]).toHaveTextContent(
@@ -2125,6 +2230,70 @@ describe('Faturas anteriores', () => {
     await waitFor(() =>
       expect(paymentReads).toEqual(['b0000000-0000-4000-8000-000000000010']),
     );
+  });
+
+  it.each<[string, Partial<Bill>, string, string]>([
+    ['paid', { standing: 'paid', paidOn: '2026-10-08' }, 'Paga em 08/10', ''],
+    ['paid with no day kept', { standing: 'paid' }, 'Paga', ''],
+    ['late', { standing: 'overdue', canPay: true }, 'Atrasada', ''],
+    [
+      'forgiven',
+      { standing: 'nothing-to-pay', forgivenReason: 'waived' },
+      'Dispensada',
+      'Esta fatura foi dispensada.',
+    ],
+    [
+      'below the minimum',
+      { standing: 'nothing-to-pay', forgivenReason: 'below_minimum' },
+      'Nada a pagar',
+      'Abaixo do valor mínimo de cobrança: esta fatura não é cobrada.',
+    ],
+  ])('opens a Bill from its eye with its parts, dates and total: %s (#2058)', async (_, given, standing, reason) => {
+    const user = userEvent.setup();
+    const [full] = bill().lines;
+    if (!full) throw new Error('The fixture has a line.');
+    pastPages = {
+      '': {
+        showsServiceInvoices: false,
+        bills: [
+          bill({
+            month: '2026-10-01',
+            issuedAt: '2026-10-01T03:00:00.000Z',
+            dueOn: '2026-10-10',
+            canPay: false,
+            totalCentavos: 11177,
+            lines: [
+              {
+                ...full,
+                kind: 'pro-rated',
+                firstDay: '2026-09-27',
+                lastDay: '2026-09-30',
+                days: 4,
+                amountCentavos: 1277,
+              },
+              { ...full, firstDay: '2026-10-01', lastDay: '2026-10-31' },
+            ],
+            ...given,
+          }),
+        ],
+      },
+    };
+    open();
+    const eye = await within(await table()).findByRole('button', {
+      name: 'Ver Outubro 2026',
+    });
+    await user.click(eye);
+
+    const dialog = await screen.findByRole('dialog', {
+      name: 'Fatura de Outubro 2026',
+    });
+    expect(dialog).toHaveTextContent(
+      `Fatura de Outubro 2026${standing}Emitida em 01/10 · venceu em 10/10Escala de voluntários27/09 a 30/09, proporcional (4 dias)R$ 12,77Escala de voluntáriosOutubro 2026, mês inteiroR$ 99,00TotalR$ 111,77${reason}`,
+    );
+
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(eye).toHaveFocus();
   });
 
   it('says there is none yet', async () => {
@@ -2432,7 +2601,7 @@ describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
     expect(screen.getByTestId('bill-standing')).toHaveTextContent('Waived');
   });
 
-  it('reads Dispensada on a waived Bill among the past ones, with its amount and no action', async () => {
+  it('reads Dispensada on a waived Bill among the past ones, with its amount and only its eye', async () => {
     pastPages = {
       '': {
         showsServiceInvoices: false,
@@ -2455,7 +2624,9 @@ describe('under a Courtesy, and after a Waiver (spec #1554, section 8)', () => {
     expect(row).toHaveTextContent(
       'Março 2026Escala de voluntáriosR$ 99,00Dispensada',
     );
-    expect(within(row as HTMLElement).queryByRole('button')).toBeNull();
+    expect(within(row as HTMLElement).getAllByRole('button')).toEqual([
+      within(row as HTMLElement).getByRole('button', { name: /^Ver / }),
+    ]);
   });
 });
 

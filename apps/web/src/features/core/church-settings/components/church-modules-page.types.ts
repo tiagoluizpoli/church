@@ -5,6 +5,7 @@ export interface ChurchModulesPageProps
   extends Pick<
     ModulesListProps,
     | 'seesBills'
+    | 'bills'
     | 'asked'
     | 'onAsked'
     | 'payment'

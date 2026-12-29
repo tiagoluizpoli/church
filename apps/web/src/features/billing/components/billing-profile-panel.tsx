@@ -44,9 +44,9 @@ export function BillingProfilePanel({ profile }: BillingProfilePanelProps) {
       className="surface-panel workspace-panel-lg space-y-4"
       data-testid="billing-profile"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
+      <div className="space-y-1">
+        <div className="flex items-start justify-between gap-3">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
             <h2 id={titleId} className="workspace-section-title">
               {m.billing_profile_title()}
             </h2>
@@ -54,25 +54,25 @@ export function BillingProfilePanel({ profile }: BillingProfilePanelProps) {
               <Badge variant="secondary">{m.billing_profile_not_saved()}</Badge>
             )}
           </div>
-          {saved ? null : (
-            <p className="text-muted-foreground text-sm">
-              {known
-                ? m.billing_profile_prefill_note()
-                : m.billing_profile_empty()}
-            </p>
-          )}
+          {mayChange ? (
+            <Button
+              variant="outline"
+              className="min-h-11 shrink-0 md:min-h-0"
+              onClick={() => setEditing(true)}
+            >
+              {saved || known
+                ? m.billing_profile_edit()
+                : m.billing_profile_add()}
+            </Button>
+          ) : null}
         </div>
-        {mayChange ? (
-          <Button
-            variant="outline"
-            className="min-h-11 md:min-h-0"
-            onClick={() => setEditing(true)}
-          >
-            {saved || known
-              ? m.billing_profile_edit()
-              : m.billing_profile_add()}
-          </Button>
-        ) : null}
+        {saved ? null : (
+          <p className="text-pretty text-muted-foreground text-sm">
+            {known
+              ? m.billing_profile_prefill_note()
+              : m.billing_profile_empty()}
+          </p>
+        )}
       </div>
       {known ? (
         <dl className="grid gap-3 sm:grid-cols-2">

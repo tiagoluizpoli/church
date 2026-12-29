@@ -6,6 +6,7 @@ import {
   BILLING_PROFILE_KEY,
   BILLS_KEY,
   NEXT_BILL_KEY,
+  useBilling,
   useChangedBill,
 } from '@/features/billing/billing-queries';
 import { ChangedBillFacts } from '@/features/billing/components/changed-bill-facts';
@@ -60,6 +61,7 @@ function ModulesWithBilling() {
     change: asked?.change,
     enabled: seesBills && isPriced === true && asked?.isOpen === true,
   });
+  const { data: billing } = useBilling({ enabled: seesBills });
   // Início's own read: which steps are left is decided there, for who sees them there.
   const setup = useSetupProgress({
     churchId,
@@ -74,6 +76,19 @@ function ModulesWithBilling() {
   return (
     <ChurchModulesPage
       seesBills={seesBills}
+      bills={
+        seesBills && billing
+          ? {
+              ...billing.billCounts,
+              isMonthPaid:
+                billing.currentBill?.standing === 'paid' &&
+                billing.currentBill.lines.some(
+                  ({ module, kind }) =>
+                    module === asked?.change.module && kind === 'full',
+                ),
+            }
+          : null
+      }
       asked={asked}
       onAsked={setAsked}
       payment={

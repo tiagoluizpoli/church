@@ -194,6 +194,7 @@ beforeEach(() => {
         lines: [],
         notes: [],
         runningTrials: [],
+        turningOff: [],
         totalCentavos: 0,
       }),
     ),

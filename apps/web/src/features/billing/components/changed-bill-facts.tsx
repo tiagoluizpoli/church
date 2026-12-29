@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { formatDayAndMonth, parseCalendarDay } from '@lunalabs/time';
 import type { ChangedBillFactsProps } from '@/features/billing/components/changed-bill-facts.types';
+import { noBillText } from '@/features/billing/components/no-bill-text';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { Fact } from '@/shared/components/fact';
 import { RetryAlert } from '@/shared/components/retry-alert';
@@ -31,10 +32,19 @@ export function ChangedBillFacts({
       </p>
     );
   }
-  if (after.noBillReason === 'courtesy') {
+  const without = m.next_bill_change_without({
+    total: formatCentavos({ centavos: before.totalCentavos }),
+  });
+  const noBill = noBillText(after);
+  if (noBill) {
     return (
       <dl>
-        <Fact term={m.next_bill_title()}>{m.next_bill_courtesy()}</Fact>
+        <Fact term={m.next_bill_title()}>
+          {noBill}
+          {before.totalCentavos > 0 ? (
+            <span className="block">{without}</span>
+          ) : null}
+        </Fact>
       </dl>
     );
   }
@@ -72,9 +82,7 @@ export function ChangedBillFacts({
                 ? m.next_bill_change_nothing()
                 : m.next_bill_change_total({ total, due })}
             </strong>{' '}
-            {m.next_bill_change_without({
-              total: formatCentavos({ centavos: before.totalCentavos }),
-            })}
+            {without}
           </>
         )}
       </Fact>

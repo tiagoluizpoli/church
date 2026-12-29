@@ -19,6 +19,7 @@ export const MODULE_TEXTS = {
     nextSectorsAndRoles: m.church_modules_scheduling_next_sectors_roles,
     nextCycle: m.church_modules_scheduling_next_cycle,
     offKept: m.church_modules_scheduling_off_kept,
+    offKeptRefused: m.church_modules_scheduling_off_kept_refused,
     offTold: m.church_modules_scheduling_off_told,
     offToldRefused: m.church_modules_scheduling_off_told_refused,
     offDeleted: m.church_modules_scheduling_off_deleted,

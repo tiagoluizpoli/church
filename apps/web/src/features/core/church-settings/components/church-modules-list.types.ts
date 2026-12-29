@@ -2,6 +2,7 @@ import type { OpenCycle } from '@/features/core/church-settings/components/churc
 import type { ChurchTerms } from '@/features/core/church-settings/components/church-modules-terms.types';
 import type {
   AskedChange,
+  BillsNow,
   ChangePayment,
 } from '@/features/core/church-settings/components/module-change-window.types';
 import type {
@@ -17,6 +18,8 @@ export interface ModulesListProps {
   terms: ChurchTerms;
   turnOnBlocked: boolean;
   seesBills: boolean;
+  /** Null for who may not see them, and while unread. */
+  bills: BillsNow | null;
   /** Null until a switch asks for a change. */
   asked: AskedChange | null;
   onAsked: (asked: AskedChange) => void;

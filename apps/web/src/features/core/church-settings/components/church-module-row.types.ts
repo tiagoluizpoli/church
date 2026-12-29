@@ -10,6 +10,9 @@ export interface ModuleRowProps {
   item: ChurchModule;
   /** While a Bill is overdue no off Module can be turned on. */
   turnOnBlocked: boolean;
+  seesBills: boolean;
+  /** How many; undefined for who may not see them, and while unread. */
+  overdueBills: number | undefined;
   setupProgress: SetupProgress;
   /** The switch was used: nothing changes before its window confirms. */
   onFlip: () => void;

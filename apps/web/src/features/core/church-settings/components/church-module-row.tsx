@@ -35,14 +35,27 @@ const TURN_OFF_NOT_CANCELLABLE = 'MODULE_TURN_OFF_AUTOMATIC';
 export function ModuleRow({
   item,
   turnOnBlocked,
+  seesBills,
+  overdueBills,
   setupProgress,
   onFlip,
   onModulesChanged,
 }: ModuleRowProps) {
   const { module, isOn, turningOff, listPriceReais, dataRetention } = item;
   const texts = MODULE_TEXTS[module];
+  const isLocked = isOn && item.locked;
   // Fails closed, as the server does: no price, or a Bill overdue, no turning on.
   const cannotTurnOn = !isOn && (listPriceReais === null || turnOnBlocked);
+  // Why the switch is greyed; the debt is named only to who may see bills.
+  const refusal = !cannotTurnOn
+    ? null
+    : listPriceReais === null
+      ? m.church_modules_no_price()
+      : !seesBills
+        ? m.church_modules_turn_on_ask_owner()
+        : overdueBills !== undefined && overdueBills > 1
+          ? m.church_modules_turn_on_pay_many()
+          : m.church_modules_turn_on_pay_one();
   const offText = offDataText({ texts, dataRetention, cannotTurnOn });
   const deletedOn = dataRetention?.deletedOn;
   // Told the day its data goes: a warning, not a line of the row's text.
@@ -63,7 +76,7 @@ export function ModuleRow({
             item,
             timeZone: churchTimezone,
             proRatedCentavos: undefined,
-            owes: turnOnBlocked,
+            isMonthPaid: false,
           })
         : trialRunning({ item, timeZone: churchTimezone });
   const nextStep = nextStepText({ item, texts, setupProgress });
@@ -107,7 +120,7 @@ export function ModuleRow({
       <Switch
         ref={switchRef}
         id={`${id}-switch`}
-        aria-describedby={`${id}-description ${id}-state ${id}-price ${id}-courtesy`}
+        aria-describedby={`${id}-description ${id}-state ${id}-price ${id}-courtesy ${id}-refusal`}
         checked={isOn}
         // Not disabled, so it keeps the focus; while a turn-off waits only Cancelar cancels it.
         readOnly={cancel.isPending || turningOff !== null || cannotTurnOn}
@@ -131,12 +144,15 @@ export function ModuleRow({
             aria-live="polite"
             className="inline-flex empty:hidden"
           >
-            {turningOff ? (
+            {/* Read-only first: it is so now, and a line below says the turn-off's day. */}
+            {isLocked || turningOff ? (
               <Badge
                 variant="outline"
                 className="border-amber-600/40 bg-amber-500/8 text-amber-700 dark:text-amber-300"
               >
-                {m.church_modules_turning_off()}
+                {isLocked
+                  ? m.church_modules_read_only()
+                  : m.church_modules_turning_off()}
               </Badge>
             ) : isOn ? null : (
               <Badge variant="outline">{m.church_modules_off()}</Badge>
@@ -161,8 +177,13 @@ export function ModuleRow({
           aria-live="polite"
           className="max-w-[72ch] space-y-1 text-pretty pt-1 text-sm empty:hidden"
         >
-          {listPriceReais === null ? (
+          {isOn && listPriceReais === null ? (
             <p className="font-medium">{m.church_modules_no_price()}</p>
+          ) : null}
+          {refusal ? (
+            <p id={`${id}-refusal`} className="font-medium">
+              {refusal}
+            </p>
           ) : null}
           {isTooLate ? (
             <p className="font-medium">{texts.cancelTooLate()}</p>

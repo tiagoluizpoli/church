@@ -37,8 +37,8 @@ pre-push:
       # A push whose every ref is a deletion (local sha all zeros) sends no code: skip.
       # A push whose every ref is a ticket branch runs only lint and typecheck: its
       # PR's Develop Gate is the full check (ADR-0004). A ticket branch has a ticket's
-      # name, a `ticketBase` git setting naming a spec branch, and CI on that spec
-      # branch's PRs. Anything else, or any error, runs the whole check.
+      # name, a `ticketBase` git setting naming a spec branch or develop-modules, and
+      # CI on that branch's PRs. Anything else, or any error, runs the whole check.
       env:
         CHURCH_VALIDATE_LOCK_TIMEOUT_MS: "300000"
       use_stdin: true
@@ -49,7 +49,7 @@ pre-push:
           exit 0
         fi
 
-        # Prints the spec branch a pushed ref's PR goes into; fails unless it is a ticket.
+        # Prints the shared branch a pushed ref's PR goes into; fails unless it is a ticket.
         ticket_base() {
           branch=${1#refs/heads/}
           case "$1" in
@@ -59,12 +59,16 @@ pre-push:
           esac
           printf '%s\n' "$branch" | grep -Eq "$name" || return 1
           base=$(git config --get "branch.$branch.ticketBase") || return 1
-          case "$base" in spec/?*) ;; *) return 1 ;; esac
-          git grep -Fq "'spec/**'" "refs/remotes/origin/$base" -- .github/workflows/ci.yml 2>/dev/null || return 1
+          case "$base" in
+            spec/?*) runs_on="'spec/**'" ;;
+            develop-modules) runs_on=develop-modules ;;
+            *) return 1 ;;
+          esac
+          git grep -Fq "$runs_on" "refs/remotes/origin/$base" -- .github/workflows/ci.yml 2>/dev/null || return 1
           printf '%s\n' "$base"
         }
 
-        # Every ref must be a ticket of the same spec branch, or the push gets the whole check.
+        # Every ref must be a ticket of the same shared branch, or the push gets the whole check.
         spec=''
         while read -r _ _ remote_ref _; do
           base=$(ticket_base "$remote_ref") && [ "${spec:-$base}" = "$base" ] || { spec=''; break; }

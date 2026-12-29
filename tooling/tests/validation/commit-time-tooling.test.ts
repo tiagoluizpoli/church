@@ -221,6 +221,22 @@ describe('pre-push hook on ticket branches', () => {
     ).toEqual({ status: 0, output: TICKET_CHECK });
   });
 
+  it('runs only lint and typecheck for a ticket straight into develop-modules', () => {
+    addSpecBranch({ branch: 'develop-modules', ciBranches: 'develop-modules' });
+    markTicket({ base: 'develop-modules', branch: 'fix/1983-hook' });
+
+    expect(runPrePush([pushOf('fix/1983-hook')]).output).toBe(
+      TICKET_CHECK.replaceAll(SPEC_BASE, 'develop-modules'),
+    );
+  });
+
+  it('validates when CI does not run on PRs into develop-modules', () => {
+    addSpecBranch({ branch: 'develop-modules', ciBranches: 'develop' });
+    markTicket({ base: 'develop-modules', branch: 'fix/1983-hook' });
+
+    expect(runPrePush([pushOf('fix/1983-hook')]).output).toBe(FULL_CHECK);
+  });
+
   it('fails the push when the ticket check fails', () => {
     markTicket();
 
@@ -259,6 +275,7 @@ describe('pre-push hook on ticket branches', () => {
     'develop',
     'master',
     'chore/tidy-hooks',
+    'develop-modules',
   ])('validates %s even with the marker', (branch) => {
     markTicket({ branch });
 

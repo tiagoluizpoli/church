@@ -60,8 +60,8 @@ through it. It:
 - The pre-push hook runs `validate:no-docker`. Integration and browser-journey
   failures are reported by the Develop Gate on the pull request.
 - The per-ticket check is the Develop Gate on the ticket's pull request into
-  its `spec/**` branch, not a local run. A ticket is never merged into its spec
-  branch before its Develop Gate is green on the final head.
+  its `spec/**` branch or `develop-modules`, not a local run. A ticket is never
+  merged there before its Develop Gate is green on the final head.
 - So a push whose every ref is a ticket branch skips `validate:no-docker` and
   runs only lint and typecheck (owner, 2026-12-22: "skip it for tickets, keep
   it for the shared branches"). `spec/**`, `develop-modules`, `develop`,

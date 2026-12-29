@@ -942,7 +942,7 @@ names the fix: fetch full history (`fetch-depth: 0` on `actions/checkout`, or
 `git fetch --unshallow origin`). None has a flag to skip a missing base; every
 CI job that runs them checks out with `fetch-depth: 0`.
 
-### Ticket PR into its spec branch
+### Ticket PR into its spec branch or `develop-modules`
 
 A ticket's full check is the Develop Gate on its PR into its `spec/**` branch
 ([ADR-0004](../adr/0004-test-strategy-and-ci-gate-policy.md)), not a local
@@ -964,6 +964,9 @@ A ticket's full check is the Develop Gate on its PR into its `spec/**` branch
    `Develop Gate (Fast + Affected)` is green on the final head. The spec PR
    into `develop` still runs the gate as before.
 
+A ticket that goes straight into `develop-modules` works the same way, with
+`develop-modules` as its `ticketBase` and as the PR's base.
+
 The deploy workflows do not run for these PRs.
 
 **What the pre-push hook does.** When every pushed ref is a ticket branch of
@@ -976,9 +979,8 @@ hold for the name it has on origin:
 
 - it is named `spec/<n>-t<m>-<slug>`, or `<type>/<ticket>-<slug>` outside
   `spec/`;
-- its `ticketBase` setting starts with `spec/`;
-- `origin/<that spec branch>` is fetched here and its `ci.yml` runs on
-  `spec/**` PRs.
+- its `ticketBase` setting starts with `spec/`, or is `develop-modules`;
+- `origin/<that branch>` is fetched here and its `ci.yml` runs on PRs into it.
 
 Any other ref in the push, a missing setting or an error runs the full
 `validate:no-docker`. The hook does not check that the PR exists, because the

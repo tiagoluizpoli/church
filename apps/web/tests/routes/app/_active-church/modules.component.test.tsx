@@ -1796,18 +1796,26 @@ describe('a turn-off that waits', () => {
       'who sees the bills to pay first',
       OWNER,
       'Este desligamento não pode ser cancelado enquanto houver uma fatura em atraso.',
+      { locked: true },
+    ],
+    [
+      'who sees the bills to pay first, its Lock still waiting',
+      OWNER,
+      'Este desligamento não pode ser cancelado enquanto houver uma fatura em atraso.',
+      { lockWaiting: true },
     ],
     [
       'an Admin to ask the Owner',
       { isChurchAdmin: true },
       'Este desligamento não pode ser cancelado agora. Fale com o Responsável pela igreja.',
+      { locked: true },
     ],
-  ])('due at the month’s end while locked: offers no cancel and tells %s', async (_, who, said) => {
+  ])('due at the month’s end while locked, or while its Lock waits: offers no cancel and tells %s', async (_, who, said, lock) => {
     setTestClock({
       instant: parseInstant({ value: '2027-01-01T04:00:00.000Z' }),
     });
     caller = who;
-    stored.locked = true;
+    stored = { ...stored, ...lock };
     stored.turningOff = {
       kind: 'requested',
       requestedAt: '2026-12-21T15:00:00.000Z',
@@ -1822,6 +1830,19 @@ describe('a turn-off that waits', () => {
     expect(
       screen.queryByRole('button', { name: 'Cancelar desligamento' }),
     ).toBeNull();
+  });
+
+  it('asked inside the Trial and locked since: a running block holds it, and it can still be cancelled', async () => {
+    caller = OWNER;
+    stored.locked = true;
+    stored.turningOff = WAITING;
+    open();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    expect(row).toHaveTextContent('desliga depois do evento');
+    expect(row).not.toHaveTextContent('não pode ser cancelado');
+    await cancelTurnOff();
+    await waitFor(() => expect(cancels).toBe(1));
   });
 
   it('a cancel that comes too late says it is already off, shows it off and never turns it on', async () => {
@@ -2192,6 +2213,31 @@ describe('while a Bill is overdue', () => {
 });
 
 describe('a turn-off Billing asked for', () => {
+  it.each([
+    [
+      'who sees the bills',
+      OWNER,
+      'Este desligamento é automático porque há uma fatura em atraso. Ele é cancelado quando a fatura for paga.',
+    ],
+    [
+      'an Admin, with no word about a Bill',
+      { isChurchAdmin: true },
+      'Este desligamento é automático e não pode ser cancelado aqui. Fale com o Responsável pela igreja.',
+    ],
+  ])('tells on the cell why no button cancels it: %s', async (_, who, said) => {
+    caller = who;
+    stored.locked = true;
+    stored.turningOff = { ...WAITING, kind: 'automatic' };
+    open();
+
+    const row = await screen.findByRole('listitem', { name: NAME });
+    expect(row).toHaveTextContent(said);
+    expect(row.textContent?.match(/fatura/g) ?? []).toHaveLength(
+      said.match(/fatura/g)?.length ?? 0,
+    );
+    expect(within(row).queryByRole('button', { name: /Cancelar/ })).toBeNull();
+  });
+
   it('says when it applies and offers no cancel', async () => {
     stored.locked = true;
     stored.turningOff = { ...WAITING, kind: 'automatic' };

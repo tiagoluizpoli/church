@@ -100,6 +100,16 @@ export function ModuleCell({
     (item.locked || item.lockWaiting) &&
     turnsOffOn === null &&
     turningOff.appliesNotBefore !== turningOff.requestedAt;
+  // Why no button cancels it; the debt is named only to who may see bills.
+  const notCancellable = isHeldByBill
+    ? seesBills
+      ? m.error_module_turn_off_held_billing()
+      : m.error_module_turn_off_held()
+    : turningOff?.kind === 'automatic'
+      ? seesBills
+        ? m.error_module_turn_off_automatic_billing()
+        : m.error_module_turn_off_automatic()
+      : null;
   const cancel = useCancelModuleTurnOff({ onModulesChanged });
   const [isTooLate, setIsTooLate] = useState(false);
   const [isDetailed, setIsDetailed] = useState(false);
@@ -212,13 +222,7 @@ export function ModuleCell({
           {isTooLate ? (
             <p className="font-medium">{texts.cancelTooLate()}</p>
           ) : null}
-          {isHeldByBill && mayChange ? (
-            <p>
-              {seesBills
-                ? m.error_module_turn_off_held_billing()
-                : m.error_module_turn_off_held()}
-            </p>
-          ) : null}
+          {notCancellable && mayChange ? <p>{notCancellable}</p> : null}
           {nextStep ? (
             <p>
               {nextStep}{' '}

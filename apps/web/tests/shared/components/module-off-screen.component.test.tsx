@@ -356,8 +356,8 @@ describe('an open page when Scheduling goes off', () => {
     expect(
       await screen.findByRole('heading', { name: m.home_updates_title() }),
     ).toBeVisible();
+    await waitFor(() => expect(accessReads).toBe(2));
     expect(screen.queryByText(SENTENCE)).not.toBeInTheDocument();
-    expect(accessReads).toBe(2);
   });
 });
 

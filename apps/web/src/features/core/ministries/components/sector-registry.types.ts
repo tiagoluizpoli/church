@@ -40,6 +40,6 @@ export interface Refusal {
   blockers: ArchiveBlocker[];
   /** A failure, not a rule refusal: the dialog keeps its confirm button to try again. */
   retryable: boolean;
-  /** While Scheduling is off: confirming again removes the Sector from these Configurações padrão. */
+  /** Confirming again removes the Sector from the usual setup of these Ministries, which don't use Scheduling now. */
   removable?: RemovableArchiveUse[];
 }

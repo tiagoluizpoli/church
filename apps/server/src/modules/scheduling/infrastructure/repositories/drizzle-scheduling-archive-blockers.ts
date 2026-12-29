@@ -18,6 +18,7 @@ import type {
   UsesLineInput,
   UsualSetupUsesInput,
 } from './drizzle-scheduling-archive-blockers.types';
+import { hasStoppedServing } from './serving-ministries';
 import type {
   ArchiveBlocker,
   ArchiveUses,
@@ -92,6 +93,7 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
     const usualSetups = await this.usualSetupUses({
       churchId,
       match: { roleId },
+      now,
       moduleOn,
       tx,
     });
@@ -157,6 +159,7 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
     const usualSetups = await this.usualSetupUses({
       churchId,
       match: { sectorId },
+      now,
       moduleOn,
       tx,
     });
@@ -195,11 +198,13 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
    * The UsualSetup headcounts using the item: blockers while Scheduling is
    * on, and while it is off the Ministries that lose them on a confirmed
    * archive, the one change to an off Module's data (spec #1550 section 14).
+   * A stopped Ministry's are removable too: nobody can edit them (#2072).
    * Locked, they still block, under Scheduling's read-only refusal.
    */
   private async usualSetupUses({
     churchId,
     match,
+    now,
     moduleOn,
     tx,
   }: UsualSetupUsesInput): Promise<ArchiveUses> {
@@ -225,18 +230,31 @@ export class DrizzleSchedulingArchiveBlockers implements ArchiveBlockerAnswer {
         ministryId: ministry.id,
         ministryName: ministry.name,
         templateTimeBlockId: usualSetup.sourceTemplateTimeBlockId,
+        hasStopped: hasStoppedServing({ db: client, churchId, now }).mapWith(
+          Boolean,
+        ),
       })
       .from(usualSetup)
       .innerJoin(ministry, eq(ministry.id, usualSetup.ministryId))
       .where(using)
       .orderBy(asc(usualSetup.sourceTemplateTimeBlockId), asc(usualSetup.id));
     const locked = rows.length > 0 && (await this.isLocked({ churchId, tx }));
+    const stopped = locked ? [] : rows.filter((row) => row.hasStopped);
     return {
-      blockers: rows.map((location) => ({
-        kind: 'usual_setup' as const,
-        ...location,
-      })),
-      removable: [],
+      blockers: rows
+        .filter((row) => !stopped.includes(row))
+        .map(({ hasStopped: _hasStopped, ...location }) => ({
+          kind: 'usual_setup' as const,
+          ...location,
+        })),
+      removable: [
+        ...new Map(
+          stopped.map(({ ministryId, ministryName }) => [
+            ministryId,
+            { ministryId, ministryName },
+          ]),
+        ).values(),
+      ],
       // Locked is on, never off: nothing is removable, and "change them first"
       // asks for what the Lock refuses (spec #1552).
       ...(locked && { lockedCode: 'SCHEDULING_READ_ONLY' }),

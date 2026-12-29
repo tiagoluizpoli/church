@@ -52,13 +52,13 @@ import {
 import { HeadcountBelowAssignedError } from '../domain/errors/headcount-below-assigned';
 import { InvalidShiftIndexError } from '../domain/errors/invalid-shift-index';
 import { InvalidShiftSplitError } from '../domain/errors/invalid-shift-split';
-import { MinistryNotServingError } from '../domain/errors/ministry-not-serving';
 import { MinistryStoppingError } from '../domain/errors/ministry-stopping';
 import { PreparationEmptyError } from '../domain/errors/preparation-empty';
 import { ShiftHasResponsesError } from '../domain/errors/shift-has-responses';
 import type { IShiftSplitter } from '../domain/services/scheduling/shift-splitter.types';
 import { spansFitBlock } from '../domain/services/scheduling/usual-setup-planner';
 import { filterCycleParticipation } from './participation-view-filter';
+import { assertUsesScheduling } from './scheduling-use-guard';
 import type { ActuallyServesRepository } from '@/modules/core/domain/contracts/infrastructure/actually-serves.repository';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { CycleRepository } from '@/modules/core/domain/contracts/infrastructure/cycle.repository';
@@ -612,18 +612,15 @@ export class DbPrepareManager implements IPrepareManager {
     tx,
   }: AssertMayServeInput): Promise<void> {
     const { ministryId } = participation;
-    const serving = await this.ministrySchedulingSettingsRepository.listServing(
-      { churchId, ministryIds: [ministryId], tx },
-    );
-    if (serving.length > 0) return;
-    const underWay =
-      await this.ministryRepository.listUnendedParticipationCycles({
-        churchId,
-        ministryId,
-        now: now(),
-        tx,
-      });
-    if (underWay.length === 0) throw new MinistryNotServingError();
+    const use = await assertUsesScheduling({
+      churchId,
+      ministryId,
+      ministryRepository: this.ministryRepository,
+      ministrySchedulingSettingsRepository:
+        this.ministrySchedulingSettingsRepository,
+      tx,
+    });
+    if (use === 'serving') return;
     const servesEvent = await this.participationRepository.servesLiveBlock({
       churchId,
       participationId: participation.id,

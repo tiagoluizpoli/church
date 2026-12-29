@@ -240,7 +240,7 @@ describe('/app/ministries', () => {
       await screen.findByRole('menuitem', {
         name: m.ministries_review_label({ name: 'kids' }),
       }),
-    ).toHaveAttribute('href', '/app/ministries/m-kids/usual-setup');
+    ).toHaveAttribute('href', '/app/ministries/m-kids/settings/scheduling');
     expect(empty).toHaveTextContent(m.ministries_no_sectors());
     expect(
       within(empty as HTMLElement).queryByRole('button', {

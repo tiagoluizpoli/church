@@ -31,8 +31,8 @@ export function archiveBlockersOf({
 }
 
 /**
- * The Ministries whose Configuração padrão a confirmed archive changes: given
- * only while Scheduling is off and nothing else blocks.
+ * The Ministries whose usual setup a confirmed archive changes: given only
+ * while Scheduling is off or the Ministry has stopped it, and nothing else blocks.
  */
 export function archiveRemovableOf({
   error,
@@ -48,7 +48,7 @@ const REMOVABLE_TEXTS = {
   sector: m.ministry_sector_in_usual_setup_removable,
 };
 
-/** The warning before an archive takes the item out of these Configurações padrão. */
+/** The warning before an archive takes the item out of the times these Ministries serve. */
 export function ArchiveRemovableWarning({
   item,
   removable,
@@ -69,7 +69,7 @@ function BlockerItem({ blocker }: BlockerItemProps) {
   if (blocker.kind === 'usual_setup') {
     return (
       <Link
-        to="/app/ministries/$ministryId/usual-setup"
+        to="/app/ministries/$ministryId/settings/scheduling"
         params={{ ministryId: blocker.ministryId }}
         target="_blank"
         rel="noopener noreferrer"
@@ -107,8 +107,8 @@ const OFF_TEXTS = {
 
 /**
  * The refusal while Scheduling is off. A future Shift's text wins: removing
- * the Configuração padrão lines alone wouldn't let the archive through. A
- * Configuração padrão alone is removable while off, so its refusal comes
+ * the usual setup lines alone wouldn't let the archive through. A
+ * usual setup alone is removable while off, so its refusal comes
  * only from a server that has Scheduling on again, and never offers waiting.
  * Cancelling the Event is no way out: a cancelled one still blocks here.
  */

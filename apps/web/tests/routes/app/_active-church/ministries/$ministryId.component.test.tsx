@@ -309,7 +309,7 @@ describe('/app/ministries/$ministryId workspace', () => {
 
   it('keeps the Settings form during a refetch of the Ministry', async () => {
     asAdmin();
-    const { queryClient } = renderWorkspace('/settings');
+    const { queryClient } = renderWorkspace('/settings/general');
     const name = await screen.findByRole('textbox', {
       name: m.ministries_name_label(),
     });
@@ -342,7 +342,7 @@ describe('/app/ministries/$ministryId workspace', () => {
     ).toBeVisible();
   });
 
-  it('shows the five routed tabs in order to a ChurchAdmin, Membros right after Estrutura', async () => {
+  it('shows the three routed tabs in order to a ChurchAdmin, Membros right after Estrutura', async () => {
     asAdmin();
 
     renderWorkspace('/operational');
@@ -350,8 +350,6 @@ describe('/app/ministries/$ministryId workspace', () => {
     expect(await tabNames()).toEqual([
       m.ministry_tab_structure(),
       m.ministry_tab_members(),
-      m.ministry_tab_usual_setup(),
-      m.ministry_tab_event_groups(),
       m.ministry_tab_settings(),
     ]);
     expect(
@@ -445,7 +443,7 @@ describe('/app/ministries/$ministryId workspace', () => {
   it('hides Settings from the leader of another Ministry and refuses its direct URL', async () => {
     asOtherLeader();
 
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     expect(await screen.findByText(m.shell_no_access())).toBeVisible();
     expect(await tabNames()).not.toContain(m.ministry_tab_settings());
@@ -497,7 +495,7 @@ describe('Ministry setup guide and tab bar', () => {
     expect(screen.queryByText(m.ministry_setup_guide_title())).toBeNull();
   });
 
-  it("shows Scheduling's tabs and guide step from the route, in today's place", async () => {
+  it("shows Scheduling's guide step from the route, last", async () => {
     asLeader();
     renderWorkspace('/operational');
 
@@ -515,16 +513,14 @@ describe('Ministry setup guide and tab bar', () => {
     expect(await tabNames()).toEqual([
       m.ministry_tab_structure(),
       m.ministry_tab_members(),
-      m.ministry_tab_usual_setup(),
-      m.ministry_tab_event_groups(),
       m.ministry_tab_settings(),
     ]);
   });
 
   it.each([
     ['a ChurchAdmin', asAdmin, [m.ministry_tab_settings()]],
-    ['its leader', asLeader, [m.ministry_tab_settings()]],
-  ] as const)("hides Scheduling's tabs and guide step of a stopped Ministry from %s", async (_who, signIn, ownTabs) => {
+    ['its leader', asLeader, []],
+  ] as const)("hides Scheduling's guide step of a stopped Ministry from %s, and Settings with nothing to set", async (_who, signIn, ownTabs) => {
     signIn();
     getMinistryScheduling.mockResolvedValue(scheduling('stopped'));
     renderWorkspace('/operational');
@@ -552,7 +548,7 @@ describe('Ministry setup guide and tab bar', () => {
     ['Stopping', () => Promise.resolve(scheduling('stopping'))],
     ['loading', () => new Promise(() => undefined)],
     ['unreadable', () => Promise.reject(refusal(403, {}))],
-  ] as const)("keeps Scheduling's tabs and guide step while its part is %s", async (_state, read) => {
+  ] as const)("keeps Settings and Scheduling's guide step while its part is %s", async (_state, read) => {
     asLeader();
     getMinistryScheduling.mockImplementation(read);
     renderWorkspace('/operational');
@@ -562,8 +558,6 @@ describe('Ministry setup guide and tab bar', () => {
     expect(await tabNames()).toEqual([
       m.ministry_tab_structure(),
       m.ministry_tab_members(),
-      m.ministry_tab_usual_setup(),
-      m.ministry_tab_event_groups(),
       m.ministry_tab_settings(),
     ]);
     expect(
@@ -652,7 +646,7 @@ describe('Ministry setup guide and tab bar', () => {
           ? rect(380, 460)
           : rect(0, 300);
       });
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     await screen.findByRole('heading', { name: 'Worship' });
     const bar = screen
@@ -695,7 +689,7 @@ describe('Ministry Settings', () => {
     asAdmin();
     renameMinistry.mockResolvedValue(ministry('Praise'));
     const user = userEvent.setup();
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     const input = await screen.findByLabelText(m.ministries_name_label());
     expect(input).toHaveValue('Worship');
@@ -719,7 +713,7 @@ describe('Ministry Settings', () => {
   it('rests Salvar while the name is the saved one, and sends nothing', async () => {
     asAdmin();
     const user = userEvent.setup();
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     const input = await screen.findByLabelText(m.ministries_name_label());
     const save = nameSaveButton(input);
@@ -741,7 +735,7 @@ describe('Ministry Settings', () => {
       }),
     );
     const user = userEvent.setup();
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     const input = await screen.findByLabelText(m.ministries_name_label());
     await user.clear(input);
@@ -761,7 +755,7 @@ describe('Ministry archive', () => {
 
   async function confirmArchive() {
     const user = userEvent.setup();
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
     await user.click(
       await screen.findByRole('button', { name: m.ministry_archive_open() }),
     );
@@ -779,7 +773,7 @@ describe('Ministry archive', () => {
   it('confirms, archives and returns to the refreshed Ministries list and capabilities', async () => {
     asAdmin();
     archiveMinistry.mockResolvedValue(undefined);
-    const { router } = renderWorkspace('/settings');
+    const { router } = renderWorkspace('/settings/general');
     await screen.findByLabelText(m.ministries_name_label());
     const capabilityReads = getCallerCapabilities.mock.calls.length;
     listMinistries.mockResolvedValue({ ministries: [] });
@@ -808,7 +802,7 @@ describe('Ministry archive', () => {
   it('refetches the current Church Invitations after an archive revoked its pending offers', async () => {
     asAdmin();
     archiveMinistry.mockResolvedValue(undefined);
-    const { queryClient } = renderWorkspace('/settings');
+    const { queryClient } = renderWorkspace('/settings/general');
     const current = invitationListQueryKey({ churchId: DEFAULT_CHURCH_ID });
     const other = invitationListQueryKey({ churchId: 'another-church' });
     queryClient.setQueryData(current, { pages: [], pageParams: [] });
@@ -833,7 +827,7 @@ describe('Ministry archive', () => {
   it('archives nothing when the confirmation is cancelled', async () => {
     asAdmin();
     const user = userEvent.setup();
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     await user.click(
       await screen.findByRole('button', { name: m.ministry_archive_open() }),
@@ -1756,7 +1750,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     // The toast lives until the server's window end, never a client setting.
     expect(options.duration).toBeGreaterThan(6000);
     expect(options.duration).toBeLessThanOrEqual(7000);
-    render(<>{options.description}</>);
+    render(options.description);
     expect(
       screen.getByText(
         m.undo_toast_notice_person_other({ names: 'Carla Dias', count: 7 }),
@@ -1904,7 +1898,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     expect(options.action.label).toBe(m.undo_toast_action());
     expect(options.duration).toBeGreaterThan(6000);
     expect(options.duration).toBeLessThanOrEqual(7000);
-    const notice = render(<>{options.description}</>);
+    const notice = render(options.description);
     // Only that line: no "recebe um aviso em N segundos" for a self-add.
     expect(notice.container.textContent).toBe(m.undo_toast_no_notice());
     notice.unmount();

@@ -1,6 +1,6 @@
 import { MAX_MINISTRY_MINUTES } from '@church/domain-rules/ministry-minutes';
 import { m } from '@church/i18n/messages';
-import { type FormEvent, useEffect, useRef, useState } from 'react';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { IconInputField } from '@/components/icon-input-field';
 import { Button } from '@/components/ui/button';
@@ -12,9 +12,14 @@ import type {
   MinutesField,
   MinutesRefusal,
 } from '@/features/scheduling/components/ministry-scheduling-minutes.types';
+import {
+  formatTimeRange,
+  movedTimeOfDay,
+} from '@/features/scheduling/components/usual-setup/usual-setup.utils';
+import { useUsualSetup } from '@/features/scheduling/components/usual-setup/usual-setup-queries';
 import { useSaveMinistryMinutes } from '@/features/scheduling/hooks/use-ministry-scheduling';
 import type { SaveMinutesInput } from '@/features/scheduling/hooks/use-ministry-scheduling.types';
-import { LeaveGuard } from '@/shared/components/leave-guard';
+import { useReportDraft } from '@/features/scheduling/hooks/use-report-draft';
 
 const FIELDS: readonly MinutesField[] = ['prepMinutes', 'wrapUpMinutes'];
 const WHOLE_NUMBER = /^\d+$/;
@@ -37,7 +42,9 @@ export function MinistrySchedulingMinutes({
   prepMinutes,
   wrapUpMinutes,
   canChange,
+  onDraftChange,
 }: MinistrySchedulingMinutesProps) {
+  const headingId = useId();
   const save = useSaveMinistryMinutes({ ministryId });
   // Only the fields typed in: a read or an answer never replaces them, and an
   // untyped field keeps following the read.
@@ -56,6 +63,7 @@ export function MinistrySchedulingMinutes({
   );
   const isDirty = changed.length > 0;
   const isLocked = !isDirty || save.isPending;
+  useReportDraft({ hasDraft: isDirty || save.isPending, onDraftChange });
 
   // The first refused field takes focus.
   useEffect(() => {
@@ -96,6 +104,15 @@ export function MinistrySchedulingMinutes({
     });
   };
 
+  // What the minutes mean, on the first time the Ministry serves.
+  const example = useUsualSetup({ ministryId }).data?.blocks.find(
+    ({ entry }) => entry?.serves,
+  );
+  const typed = {
+    prepMinutes: toMinutes(shown.prepMinutes),
+    wrapUpMinutes: toMinutes(shown.wrapUpMinutes),
+  };
+
   // Read-only, not disabled, while saving: the focus stays where it was.
   const fieldProps = {
     inputMode: 'numeric',
@@ -106,14 +123,27 @@ export function MinistrySchedulingMinutes({
   } as const;
 
   return (
-    <form ref={formRef} className="space-y-3" noValidate onSubmit={submit}>
-      {/* Two columns by the card's width: beside the name card it can be narrow. */}
+    <form
+      ref={formRef}
+      aria-labelledby={headingId}
+      className="min-w-0 space-y-4"
+      noValidate
+      onSubmit={submit}
+    >
+      <div className="space-y-1">
+        <h3 id={headingId} className="workspace-section-title">
+          {m.ministry_module_minutes_title()}
+        </h3>
+        <p className="max-w-[72ch] text-muted-foreground text-sm">
+          {m.ministry_module_minutes_description()}
+        </p>
+      </div>
+      {/* Two columns by the form's own width: beside the times it is narrow. */}
       <div className="@container">
-        <div className="grid @md:grid-cols-2 gap-4">
+        <div className="grid max-w-xl @sm:grid-cols-2 items-end gap-4">
           <IconInputField
             {...fieldProps}
             label={m.ministry_module_prep_minutes_label()}
-            hint={m.ministry_module_prep_minutes_hint()}
             error={refusal.prepMinutes}
             value={shown.prepMinutes}
             onChange={(event) =>
@@ -123,7 +153,6 @@ export function MinistrySchedulingMinutes({
           <IconInputField
             {...fieldProps}
             label={m.ministry_module_wrap_up_minutes_label()}
-            hint={m.ministry_module_wrap_up_minutes_hint()}
             error={refusal.wrapUpMinutes}
             value={shown.wrapUpMinutes}
             onChange={(event) =>
@@ -132,6 +161,24 @@ export function MinistrySchedulingMinutes({
           />
         </div>
       </div>
+      {example &&
+      typed.prepMinutes !== undefined &&
+      typed.wrapUpMinutes !== undefined ? (
+        <p className="text-sm" aria-live="polite">
+          {m.ministry_module_minutes_example({
+            block: example.label,
+            range: formatTimeRange(example),
+            from: movedTimeOfDay({
+              time: example.startTime,
+              minutes: -typed.prepMinutes,
+            }),
+            to: movedTimeOfDay({
+              time: example.endTime,
+              minutes: typed.wrapUpMinutes,
+            }),
+          })}
+        </p>
+      ) : null}
       {save.isError ? (
         <p role="alert" className="text-destructive text-sm">
           {m.ministry_module_volunteer_scheduling_save_failed()}
@@ -150,10 +197,6 @@ export function MinistrySchedulingMinutes({
             : m.ministry_settings_save()}
         </Button>
       ) : null}
-      <LeaveGuard
-        shouldBlock={() => isDirty || save.isPending}
-        description={m.ministry_module_minutes_leave_description()}
-      />
     </form>
   );
 }

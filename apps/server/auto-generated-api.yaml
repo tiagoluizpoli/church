@@ -9757,7 +9757,8 @@ paths:
         source-linked EventTimeBlocks with no UsualSetup entry at Open: all_out
         (the default) excludes them, all_in includes them with one whole-block
         Shift and no requirements. An explicit UsualSetup entry always wins, and
-        source-less blocks are never auto-included."
+        source-less blocks are never auto-included. 409 `MINISTRY_NOT_SERVING`
+        once the Ministry stopped serving Volunteer Scheduling."
       requestBody:
         required: true
         content:
@@ -9874,7 +9875,7 @@ paths:
                     required:
                       - error
                       - message
-                    additionalProperties: {}
+                    additionalProperties: false
         "422":
           description: Default Response
           content:
@@ -17696,9 +17697,10 @@ paths:
         - ministries
       description: "Hide a Role from new use, keeping qualifications, Memberships and
         Assignments. Refused with blockers while an upcoming ShiftRequirement or
-        a UsualSetup headcount uses it. While Volunteer Scheduling is off, a
-        UsualSetup headcount is removable instead: refused with the removable
-        Ministries unless `confirmRemoval`, then removed with the archive."
+        a UsualSetup headcount uses it. While Volunteer Scheduling is off or the
+        Ministry stopped serving it, a UsualSetup headcount is removable
+        instead: refused with the removable Ministries unless `confirmRemoval`,
+        then removed with the archive."
       requestBody:
         required: true
         content:
@@ -19527,9 +19529,10 @@ paths:
         - ministries
       description: "Retire an active Sector from new use, keeping its history. Refused
         with typed blocker locations while upcoming ShiftRequirements or a
-        UsualSetup headcount use it. While Volunteer Scheduling is off, a
-        UsualSetup headcount is removable instead: refused with the removable
-        Ministries unless `confirmRemoval`, then removed with the archive."
+        UsualSetup headcount use it. While Volunteer Scheduling is off or the
+        Ministry stopped serving it, a UsualSetup headcount is removable
+        instead: refused with the removable Ministries unless `confirmRemoval`,
+        then removed with the archive."
       requestBody:
         required: true
         content:
@@ -20046,7 +20049,9 @@ paths:
         - ministries
       description: "Insert or replace the managed Ministry's UsualSetup entry for one
         TemplateTimeBlock: whether it serves, its Shift split and per-Shift
-        headcounts. Other blocks' entries are untouched."
+        headcounts. Other blocks' entries are untouched. 409
+        `MINISTRY_NOT_SERVING` once the Ministry stopped serving Volunteer
+        Scheduling; a stopping one still saves."
       requestBody:
         required: true
         content:
@@ -20327,7 +20332,7 @@ paths:
                     required:
                       - error
                       - message
-                    additionalProperties: {}
+                    additionalProperties: false
         "422":
           description: Default Response
           content:
@@ -20591,8 +20596,9 @@ paths:
         at once. serving true clears the stop, which cancels a stopping one and
         serves a stopped one again. Prep and Wrap-up are whole minutes from 0 to
         240. A leader of the Ministry may change the minutes only: with serving,
-        alone or beside them, the whole request is refused. Answers as the
-        read."
+        alone or beside them, the whole request is refused. Minutes without
+        serving true are 409 `MINISTRY_NOT_SERVING` for a stopped Ministry.
+        Answers as the read."
       requestBody:
         required: true
         content:
@@ -20754,7 +20760,7 @@ paths:
                     required:
                       - error
                       - message
-                    additionalProperties: {}
+                    additionalProperties: false
         "422":
           description: Default Response
           content:
@@ -28000,7 +28006,9 @@ paths:
         - ministries
       description: Replace the whole ordered list; an empty list returns to one plain
         list and the last save wins. Each EventTemplate sits in at most one
-        group (422 otherwise); a template outside the Church is 404.
+        group (422 otherwise); a template outside the Church is 404. 409
+        `MINISTRY_NOT_SERVING` once the Ministry stopped serving Volunteer
+        Scheduling; a stopping one still saves.
       requestBody:
         required: true
         content:
@@ -28167,7 +28175,7 @@ paths:
                     required:
                       - error
                       - message
-                    additionalProperties: {}
+                    additionalProperties: false
         "422":
           description: Default Response
           content:

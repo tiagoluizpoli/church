@@ -29,7 +29,7 @@ export const archiveBlockerSchema = z.discriminatedUnion('kind', [
   }),
 ]);
 
-/** A Ministry whose Configuração padrão a confirmed archive changes. */
+/** A Ministry whose usual setup a confirmed archive changes. */
 export const removableArchiveUseSchema = z.object(blockerMinistry);
 
 /** A 409 archive refusal: the localized envelope plus where the item is used. */
@@ -39,7 +39,7 @@ export const archiveBlockedResponseSchema = errorResponseSchema.extend({
 
 /**
  * A Role or Sector archive's 409. `removable`, only while Volunteer
- * Scheduling is off and nothing blocks, lists what an archive with
+ * Scheduling is off or not used by the Ministry and nothing blocks, lists what an archive with
  * `confirmRemoval` removes.
  */
 export const itemArchiveBlockedResponseSchema =

@@ -349,7 +349,7 @@ describe('the template dialogs read the same while Scheduling is off and on, but
         onClose={vi.fn()}
         onDeleted={vi.fn()}
       />,
-      'A configuração padrão de 2 ministérios será removida.',
+      'O que 2 ministérios configuraram nos horários deste modelo será removido.',
       {
         on: 'Os eventos existentes e suas escalas continuam como estão.',
         off: 'Os eventos existentes continuam como estão.',
@@ -365,7 +365,7 @@ describe('the template dialogs read the same while Scheduling is off and on, but
         onConfirm={vi.fn()}
         onCancel={vi.fn()}
       />,
-      'Vigília: a configuração padrão de 2 ministérios será removida',
+      'Vigília: o que 2 ministérios configuraram será removido',
       { on: '', off: '' },
     ],
   ])('%s', async (_, ui, count, sentence) => {

@@ -107,12 +107,13 @@ export class MinistrySchedulingController implements FastifyController {
           params: ministryParamsSchema,
           summary: "Change a Ministry's Volunteer Scheduling part",
           description:
-            'serving false asks for a stop unless one was asked already: with work under way the Ministry is stopping until it ends, otherwise stopped at once. serving true clears the stop, which cancels a stopping one and serves a stopped one again. Prep and Wrap-up are whole minutes from 0 to 240. A leader of the Ministry may change the minutes only: with serving, alone or beside them, the whole request is refused. Answers as the read.',
+            'serving false asks for a stop unless one was asked already: with work under way the Ministry is stopping until it ends, otherwise stopped at once. serving true clears the stop, which cancels a stopping one and serves a stopped one again. Prep and Wrap-up are whole minutes from 0 to 240. A leader of the Ministry may change the minutes only: with serving, alone or beside them, the whole request is refused. Minutes without serving true are 409 `MINISTRY_NOT_SERVING` for a stopped Ministry. Answers as the read.',
           body: ministrySchedulingBodySchema,
           response: {
             200: ministrySchedulingResponseSchema,
             ...authErrorResponses,
             404: errorResponseSchema,
+            409: errorResponseSchema,
           },
         },
       },

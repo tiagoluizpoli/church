@@ -1,24 +1,14 @@
-import {
-  actuallyServes,
-  cycle,
-  event,
-  eventTimeBlock,
-  ministry,
-  ministrySchedulingSettings,
-  templateTimeBlock,
-  usualSetup,
-} from '@church/db';
+import { ministry, templateTimeBlock, usualSetup } from '@church/db';
 import { now } from '@lunalabs/time';
-import { and, eq, exists, notExists, type SQL, sql } from 'drizzle-orm';
+import { and, eq, exists, not, type SQL, sql } from 'drizzle-orm';
 import { SCHEDULING_MODULE } from '../../domain/scheduling-module';
 import type { SchedulingMinistryReviewInput } from './ministry-needs-review.sql.types';
-import { stopAskedFor } from './serving-ministries';
+import { hasStoppedServing } from './serving-ministries';
 import type {
   MinistryNeedsReviewInput,
   MinistryReviewAnswer,
   MinistryRowCondition,
 } from '@/modules/core/domain/contracts/infrastructure/ministry-review-answer';
-import { workUnderWay } from '@/modules/core/infrastructure/repositories/work-under-way';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 const MINUTES_PER_HOUR = 60;
@@ -93,33 +83,10 @@ export class SchedulingMinistryReview implements MinistryReviewAnswer {
           ),
         ),
     );
-    const condition = and(setupNeedsReview, this.hasNotStopped({ churchId }));
-    return condition as unknown as MinistryRowCondition;
-  }
-
-  /** Serving or Stopping: no stop asked for, or work still under way. */
-  private hasNotStopped({ churchId }: MinistryNeedsReviewInput): SQL {
-    const hasWorkUnderWay = this.db
-      .select({ one: sql`1` })
-      .from(actuallyServes)
-      .innerJoin(
-        eventTimeBlock,
-        eq(eventTimeBlock.id, actuallyServes.eventTimeBlockId),
-      )
-      .innerJoin(event, eq(event.id, eventTimeBlock.eventId))
-      .innerJoin(cycle, eq(cycle.id, event.cycleId))
-      .where(workUnderWay({ churchId, ministryId: ministry.id, now: now() }));
-    return notExists(
-      this.db
-        .select({ one: sql`1` })
-        .from(ministrySchedulingSettings)
-        .where(
-          and(
-            stopAskedFor({ ministryId: ministry.id }),
-            eq(ministrySchedulingSettings.churchId, churchId),
-            notExists(hasWorkUnderWay),
-          ),
-        ),
+    const condition = and(
+      setupNeedsReview,
+      not(hasStoppedServing({ db: this.db, churchId, now: now() })),
     );
+    return condition as unknown as MinistryRowCondition;
   }
 }

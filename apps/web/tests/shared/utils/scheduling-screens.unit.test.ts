@@ -33,7 +33,7 @@ describe('Volunteer Scheduling screens', () => {
   );
 
   it('finds them in the code', () => {
-    expect(found).toContain('ministries/$ministryId/event-groups.tsx');
+    expect(found).toContain('ministries/$ministryId/settings/scheduling.tsx');
     expect(found.length).toBeGreaterThan(8);
   });
 

@@ -12,7 +12,7 @@ import {
   setupOf,
   WELCOME,
   WORSHIP,
-} from './usual-setup.fixtures';
+} from '@/tests/routes/app/_active-church/ministries/$ministryId/settings/usual-setup.fixtures';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
@@ -20,6 +20,12 @@ import { renderRoute } from '@/tests/setup/render-route';
 const getCallerCapabilities = vi.fn();
 const listUsualSetup = vi.fn();
 const getMinistryScheduling = vi.fn();
+const SERVING = {
+  state: 'serving',
+  stopWouldWait: false,
+  prepMinutes: 0,
+  wrapUpMinutes: 0,
+};
 
 vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
@@ -28,6 +34,11 @@ vi.mock('@/utils/api-instances', async () => ({
     listSectors: async () => ({ sectors: SECTORS }),
     listMinistryRoles: async () => ({ roles: ROLES }),
     listUsualSetup: (...args: unknown[]) => listUsualSetup(...args),
+    getEventGroups: async () => ({
+      groups: [],
+      catchAllName: null,
+      templates: [],
+    }),
     getMinistryScheduling: (...args: unknown[]) =>
       getMinistryScheduling(...args),
   },
@@ -62,19 +73,15 @@ vi.mock('@/components/ui/sonner', () => ({
 beforeEach(() => {
   vi.clearAllMocks();
   listUsualSetup.mockResolvedValue(setupOf(WELCOME, SERVICE, NIGHT));
-  getMinistryScheduling.mockResolvedValue(schedulingPart('serving'));
+  getMinistryScheduling.mockResolvedValue(SERVING);
   getCallerCapabilities.mockResolvedValue(
-    callerCapabilitiesFixture({ ledMinistries: 1 }),
+    callerCapabilitiesFixture({ ledMinistryIds: [MINISTRY_ID] }),
   );
 });
 
-function schedulingPart(state: 'serving' | 'stopping') {
-  return { state, stopWouldWait: true, prepMinutes: 0, wrapUpMinutes: 0 };
-}
-
 function renderList() {
   return renderRoute({
-    initialPath: `/app/ministries/${MINISTRY_ID}/usual-setup`,
+    initialPath: `/app/ministries/${MINISTRY_ID}/settings/scheduling`,
     churchTimezone: 'UTC',
   });
 }
@@ -97,7 +104,7 @@ function rowsOf(templateName: string) {
   return results;
 }
 
-describe('/app/ministries/$ministryId/usual-setup', () => {
+describe('when the Ministry serves, in /app/ministries/$ministryId/settings/scheduling', () => {
   it('shows a skeleton on first load, then keeps the setup during a refetch', async () => {
     let release: (value: unknown) => void = () => undefined;
     listUsualSetup.mockReturnValueOnce(
@@ -126,26 +133,6 @@ describe('/app/ministries/$ministryId/usual-setup', () => {
     expect(document.querySelector('[aria-busy="true"]')).toBeNull();
   });
 
-  it('says a Stopping Ministry enters no new Events, above its setup', async () => {
-    getMinistryScheduling.mockResolvedValue(schedulingPart('stopping'));
-
-    renderList();
-
-    const note = await screen.findByRole('note');
-    expect(note).toHaveTextContent(
-      'Este ministério está encerrando a Escala de voluntários. Ele termina os eventos em que já atua, mas não entra em eventos novos.',
-    );
-    expect(await screen.findByTestId('data-table-mobile-list')).toBeVisible();
-  });
-
-  it('shows no such note while the Ministry serves', async () => {
-    renderList();
-
-    expect(await screen.findByTestId('data-table-mobile-list')).toBeVisible();
-    await waitFor(() => expect(getMinistryScheduling).toHaveBeenCalled());
-    expect(screen.queryByRole('note')).toBeNull();
-  });
-
   it('marks a block whose manual split needs review and explains the whole-block fallback', async () => {
     listUsualSetup.mockResolvedValue(setupOf(WELCOME, FLAGGED_SERVICE));
 
@@ -172,7 +159,7 @@ describe('/app/ministries/$ministryId/usual-setup', () => {
     expect(listUsualSetup).toHaveBeenCalledWith(MINISTRY_ID);
     expect(rowsOf('Sunday')).toEqual([
       `Welcome09:00–10:00${m.usual_setup_not_served()}`,
-      `Service10:00–12:00${m.usual_setup_shift_count_one()} · ${m.usual_setup_people_count_other({ count: 3 })}`,
+      `Service10:00–12:00${m.usual_setup_people_short_other({ count: 3 })}`,
     ]);
     expect(rowsOf('Vigil')).toEqual([
       `Night22:00–02:00 (${m.usual_setup_next_day()})${m.usual_setup_not_served()}`,
@@ -185,11 +172,11 @@ describe('/app/ministries/$ministryId/usual-setup', () => {
 
     await screen.findByTestId('data-table-mobile-list');
     expect(
-      screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
+      screen.getAllByRole('heading', { level: 4 }).map((h) => h.textContent),
     ).toEqual(['Sunday · Domingo', 'Vigil · Sábado']);
     expect(rowsOf('Sunday')).toEqual([
       `Welcome09:00–10:00${m.usual_setup_not_served()}`,
-      `Service10:00–12:00${m.usual_setup_shift_count_one()} · ${m.usual_setup_people_count_other({ count: 3 })}`,
+      `Service10:00–12:00${m.usual_setup_people_short_other({ count: 3 })}`,
     ]);
     expect(rowsOf('Vigil')).toEqual([
       `Night22:00–02:00 (${m.usual_setup_next_day()})${m.usual_setup_not_served()}`,
@@ -240,7 +227,7 @@ describe('/app/ministries/$ministryId/usual-setup', () => {
     const list = await screen.findByTestId('data-table-mobile-list');
     expect(
       within(list).getByText(
-        `${m.usual_setup_shift_count_other({ count: 2 })} · ${m.usual_setup_people_count_one()}`,
+        `${m.usual_setup_shift_count_other({ count: 2 })} · ${m.usual_setup_people_short_one()}`,
       ),
     ).toBeVisible();
   });

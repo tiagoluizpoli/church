@@ -389,7 +389,7 @@ describe('/app/ministries/$ministryId/operational (roles panel)', () => {
     });
     expect(usualSetup).toHaveAttribute(
       'href',
-      `/app/ministries/${MINISTRY_ID}/usual-setup`,
+      `/app/ministries/${MINISTRY_ID}/settings/scheduling`,
     );
     expect(usualSetup).toHaveAttribute('target', '_blank');
     // The Role stays listed behind the still-open dialog.

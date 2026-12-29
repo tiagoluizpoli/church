@@ -19,6 +19,7 @@ import type {
 import type { TemplateTimeBlock } from '@/modules/core/domain/entities/template-time-block';
 import type { MinistrySchedulingSettingsRepository } from '@/modules/scheduling/domain/contracts/infrastructure/ministry-scheduling-settings.repository';
 import type { UsualSetupRepository } from '@/modules/scheduling/domain/contracts/infrastructure/usual-setup.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type { UnitOfWork } from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 export interface ListUsualSetupBlocksInput {
@@ -54,6 +55,12 @@ export interface ToUsualSetupBlockViewInput {
   entry: UsualSetup | undefined;
 }
 
+export interface MinistryInTransactionInput {
+  churchId: ChurchId;
+  ministryId: MinistryId;
+  tx: TransactionContext;
+}
+
 export interface SetDefaultDirectionInput {
   churchId: ChurchId;
   ministryId: MinistryId;
@@ -82,11 +89,14 @@ export interface IUsualSetupManager {
   listUsualSetupBlocks(
     input: ListUsualSetupBlocksInput,
   ): Promise<UsualSetupBlockView[]>;
-  /** Saves one block's entry, leaving the Ministry's other blocks untouched. */
+  /**
+   * Saves one block's entry, leaving the Ministry's other blocks untouched.
+   * `MinistryNotServingError` once the Ministry stopped serving Scheduling.
+   */
   saveUsualSetupBlock(
     input: SaveUsualSetupBlockInput,
   ): Promise<UsualSetupBlockView>;
-  /** `NotFoundError` when the Ministry is not the Church's. */
+  /** `NotFoundError` when the Ministry is not the Church's; refused once stopped, as a save. */
   setDefaultDirection(
     input: SetDefaultDirectionInput,
   ): Promise<MinistryDirection>;

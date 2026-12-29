@@ -30,13 +30,20 @@ interface LinkMockProps {
   to: string;
   params: Record<string, string>;
   search: Record<string, string>;
+  hash?: string;
   children: ReactNode;
 }
 
 vi.mock('@tanstack/react-router', () => ({
-  Link: ({ to, params, search, children }: LinkMockProps) => {
+  Link: ({ to, params, search, hash, children }: LinkMockProps) => {
     const path = to.replace(/\$(\w+)/g, (_, key: string) => params[key] ?? '');
-    return <a href={`${path}?${new URLSearchParams(search)}`}>{children}</a>;
+    return (
+      <a
+        href={`${path}?${new URLSearchParams(search)}${hash ? `#${hash}` : ''}`}
+      >
+        {children}
+      </a>
+    );
   },
 }));
 
@@ -72,7 +79,10 @@ it('shows the Ministry groups with the catch-all last, and links to organize the
   ).toBeVisible();
   expect(
     within(dialog).getByRole('link', { name: m.export_groups_organize() }),
-  ).toHaveAttribute('href', '/app/ministries/m/event-groups?cycleId=c');
+  ).toHaveAttribute(
+    'href',
+    '/app/ministries/m/settings/scheduling?cycleId=c#export',
+  );
 });
 
 it('names a renamed catch-all, and says one list when there are no groups', async () => {
@@ -95,7 +105,7 @@ it('says one list when the Ministry has no groups', async () => {
   expect(await within(dialog).findByText(m.export_groups_none())).toBeVisible();
 });
 
-it('opens at once when the Event groups tab links back', async () => {
+it('opens at once when the settings link back', async () => {
   state.getEventGroups.mockResolvedValue({
     groups: [],
     catchAllName: null,

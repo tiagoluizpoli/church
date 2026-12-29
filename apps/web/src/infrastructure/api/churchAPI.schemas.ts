@@ -4193,7 +4193,6 @@ export type SetMinistryDefaultDirection409 = {
 } | {
   error: string;
   message: string;
-  [key: string]: unknown;
 };
 
 export type SetMinistryDefaultDirection422 = {
@@ -9182,7 +9181,6 @@ export type SaveUsualSetupBlock409 = {
 } | {
   error: string;
   message: string;
-  [key: string]: unknown;
 };
 
 export type SaveUsualSetupBlock422 = {
@@ -9380,7 +9378,6 @@ export type UpdateMinistryScheduling409 = {
 } | {
   error: string;
   message: string;
-  [key: string]: unknown;
 };
 
 export type UpdateMinistryScheduling422 = {
@@ -12474,7 +12471,6 @@ export type SaveEventGroups409 = {
 } | {
   error: string;
   message: string;
-  [key: string]: unknown;
 };
 
 export type SaveEventGroups422 = {

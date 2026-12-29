@@ -99,12 +99,13 @@ export class UsualSetupController implements FastifyController {
           params: usualSetupBlockParamsSchema,
           summary: "Save one block's Usual setup",
           description:
-            "Insert or replace the managed Ministry's UsualSetup entry for one TemplateTimeBlock: whether it serves, its Shift split and per-Shift headcounts. Other blocks' entries are untouched.",
+            "Insert or replace the managed Ministry's UsualSetup entry for one TemplateTimeBlock: whether it serves, its Shift split and per-Shift headcounts. Other blocks' entries are untouched. 409 `MINISTRY_NOT_SERVING` once the Ministry stopped serving Volunteer Scheduling; a stopping one still saves.",
           body: usualSetupEntryBodySchema,
           response: {
             200: usualSetupBlockResponseSchema,
             ...authErrorResponses,
             404: errorResponseSchema,
+            409: errorResponseSchema,
           },
         },
       },

@@ -2,16 +2,17 @@ import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import {
-  MINISTRY_ID,
-  ROLES,
-  SECTORS,
-  WORSHIP,
-} from './usual-setup/usual-setup.fixtures';
 import type {
   GetEventGroups200,
   SaveEventGroupsBody,
 } from '@/infrastructure/api/churchAPI.schemas';
+import {
+  MINISTRY_ID,
+  ROLES,
+  SECTORS,
+  setupOf,
+  WORSHIP,
+} from '@/tests/routes/app/_active-church/ministries/$ministryId/settings/usual-setup.fixtures';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
@@ -31,6 +32,13 @@ vi.mock('@/utils/api-instances', async () => ({
     getMinistry: async () => WORSHIP,
     listSectors: async () => ({ sectors: SECTORS }),
     listMinistryRoles: async () => ({ roles: ROLES }),
+    getMinistryScheduling: async () => ({
+      state: 'serving',
+      stopWouldWait: false,
+      prepMinutes: 0,
+      wrapUpMinutes: 0,
+    }),
+    listUsualSetup: async () => setupOf(),
     getEventGroups: (...args: unknown[]) => getEventGroups(...args),
     saveEventGroups: (...args: unknown[]) => saveEventGroups(...args),
   },
@@ -79,7 +87,7 @@ const GROUPED: GetEventGroups200 = {
 beforeEach(() => {
   vi.clearAllMocks();
   getCallerCapabilities.mockResolvedValue(
-    callerCapabilitiesFixture({ ledMinistries: 1 }),
+    callerCapabilitiesFixture({ ledMinistryIds: [MINISTRY_ID] }),
   );
   getEventGroups.mockResolvedValue(GROUPED);
   saveEventGroups.mockImplementation(
@@ -98,7 +106,7 @@ beforeEach(() => {
 
 function renderTab(search = '') {
   return renderRoute({
-    initialPath: `/app/ministries/${MINISTRY_ID}/event-groups${search}`,
+    initialPath: `/app/ministries/${MINISTRY_ID}/settings/scheduling${search}`,
     churchTimezone: 'UTC',
   });
 }
@@ -119,15 +127,7 @@ async function save() {
   );
 }
 
-describe('/app/ministries/$ministryId/event-groups', () => {
-  it('is a tab of the Ministry page', async () => {
-    renderTab();
-    const tab = await screen.findByRole('link', {
-      name: m.ministry_tab_event_groups(),
-    });
-    expect(tab).toHaveAttribute('data-status', 'active');
-  });
-
+describe('the exported Schedule in /app/ministries/$ministryId/settings/scheduling', () => {
   it('offers "Tentar novamente" when the groups fail to load', async () => {
     getEventGroups.mockRejectedValueOnce(new Error('offline'));
     renderTab();
@@ -423,7 +423,7 @@ describe('/app/ministries/$ministryId/event-groups', () => {
       'href',
       `/app/schedules/${MINISTRY_ID}/cycle-1/assign?export=true`,
     );
-    expect(router.state.location.pathname).toContain('event-groups');
+    expect(router.state.location.pathname).toContain('settings/scheduling');
   });
 
   it('asks before leaving with unsaved changes, and stays on Continuar editando', async () => {
@@ -438,15 +438,15 @@ describe('/app/ministries/$ministryId/event-groups', () => {
       screen.getByRole('link', { name: m.event_groups_back_to_schedule() }),
     );
     const leave = await screen.findByRole('alertdialog', {
-      name: m.event_groups_leave_title(),
+      name: m.leave_guard_title(),
     });
     await userEvent.click(
       within(leave).getByRole('button', {
-        name: m.event_groups_leave_stay(),
+        name: m.leave_guard_stay(),
       }),
     );
 
-    expect(router.state.location.pathname).toContain('event-groups');
+    expect(router.state.location.pathname).toContain('settings/scheduling');
     expect(name).toHaveValue('Quartas e sextas');
   });
 
@@ -485,7 +485,7 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     await queryClient.invalidateQueries({ queryKey: ['ministries'] });
 
     await router.navigate({
-      to: '/app/ministries/$ministryId/event-groups',
+      to: '/app/ministries/$ministryId/settings/scheduling',
       params: { ministryId: MINISTRY_ID },
     });
     const domingos = groupCard((await groupNames())[0] ?? '');
@@ -505,10 +505,19 @@ describe('/app/ministries/$ministryId/event-groups', () => {
     expect(screen.queryByRole('alertdialog')).toBeNull();
 
     await router.navigate({
-      to: '/app/ministries/$ministryId/event-groups',
+      to: '/app/ministries/$ministryId/settings/scheduling',
       params: { ministryId: MINISTRY_ID },
     });
     await groupNames();
+    // Nothing to save until something changes.
+    await save();
+    expect(saveEventGroups).not.toHaveBeenCalled();
+    await userEvent.type(
+      screen.getByRole('textbox', {
+        name: m.event_groups_catch_all_name_label(),
+      }),
+      'Especiais',
+    );
     await save();
 
     await waitFor(() =>
@@ -517,7 +526,7 @@ describe('/app/ministries/$ministryId/event-groups', () => {
           { name: 'Domingos', templateIds: [SUNDAY.id] },
           { name: 'Quartas', templateIds: [WEDNESDAY.id] },
         ],
-        catchAllName: null,
+        catchAllName: 'Especiais',
       }),
     );
   });

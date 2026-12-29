@@ -1,3 +1,4 @@
+import type { ReportsDraftProps } from '@/features/scheduling/hooks/use-report-draft.types';
 import type {
   GetEventGroups200,
   GetEventGroups200TemplatesItem,
@@ -29,13 +30,13 @@ export interface GroupMove {
   by: number;
 }
 
-export interface EventGroupsEditorProps {
+export interface EventGroupsEditorProps extends ReportsDraftProps {
   ministryId: string;
   /** The Schedule the leader came from, to link back and reopen the export. */
   cycleId?: string;
 }
 
-export interface EventGroupsFormProps {
+export interface EventGroupsFormProps extends ReportsDraftProps {
   ministryId: string;
   saved: GetEventGroups200;
 }

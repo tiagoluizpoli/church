@@ -216,7 +216,7 @@ const renameMinistryRole = (
       );
     }
   /**
- * Hide a Role from new use, keeping qualifications, Memberships and Assignments. Refused with blockers while an upcoming ShiftRequirement or a UsualSetup headcount uses it. While Volunteer Scheduling is off, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.
+ * Hide a Role from new use, keeping qualifications, Memberships and Assignments. Refused with blockers while an upcoming ShiftRequirement or a UsualSetup headcount uses it. While Volunteer Scheduling is off or the Ministry stopped serving it, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.
  * @summary Archive a Role
  */
 const archiveMinistryRole = (
@@ -346,7 +346,7 @@ const renameSector = (
       );
     }
   /**
- * Retire an active Sector from new use, keeping its history. Refused with typed blocker locations while upcoming ShiftRequirements or a UsualSetup headcount use it. While Volunteer Scheduling is off, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.
+ * Retire an active Sector from new use, keeping its history. Refused with typed blocker locations while upcoming ShiftRequirements or a UsualSetup headcount use it. While Volunteer Scheduling is off or the Ministry stopped serving it, a UsualSetup headcount is removable instead: refused with the removable Ministries unless `confirmRemoval`, then removed with the archive.
  * @summary Archive a Sector
  */
 const archiveSector = (
@@ -374,7 +374,7 @@ const listUsualSetup = (
       );
     }
   /**
- * Insert or replace the managed Ministry's UsualSetup entry for one TemplateTimeBlock: whether it serves, its Shift split and per-Shift headcounts. Other blocks' entries are untouched.
+ * Insert or replace the managed Ministry's UsualSetup entry for one TemplateTimeBlock: whether it serves, its Shift split and per-Shift headcounts. Other blocks' entries are untouched. 409 `MINISTRY_NOT_SERVING` once the Ministry stopped serving Volunteer Scheduling; a stopping one still saves.
  * @summary Save one block's Usual setup
  */
 const saveUsualSetupBlock = (
@@ -402,7 +402,7 @@ const getMinistryScheduling = (
       );
     }
   /**
- * serving false asks for a stop unless one was asked already: with work under way the Ministry is stopping until it ends, otherwise stopped at once. serving true clears the stop, which cancels a stopping one and serves a stopped one again. Prep and Wrap-up are whole minutes from 0 to 240. A leader of the Ministry may change the minutes only: with serving, alone or beside them, the whole request is refused. Answers as the read.
+ * serving false asks for a stop unless one was asked already: with work under way the Ministry is stopping until it ends, otherwise stopped at once. serving true clears the stop, which cancels a stopping one and serves a stopped one again. Prep and Wrap-up are whole minutes from 0 to 240. A leader of the Ministry may change the minutes only: with serving, alone or beside them, the whole request is refused. Minutes without serving true are 409 `MINISTRY_NOT_SERVING` for a stopped Ministry. Answers as the read.
  * @summary Change a Ministry's Volunteer Scheduling part
  */
 const updateMinistryScheduling = (
@@ -429,7 +429,7 @@ const getEventGroups = (
       );
     }
   /**
- * Replace the whole ordered list; an empty list returns to one plain list and the last save wins. Each EventTemplate sits in at most one group (422 otherwise); a template outside the Church is 404.
+ * Replace the whole ordered list; an empty list returns to one plain list and the last save wins. Each EventTemplate sits in at most one group (422 otherwise); a template outside the Church is 404. 409 `MINISTRY_NOT_SERVING` once the Ministry stopped serving Volunteer Scheduling; a stopping one still saves.
  * @summary Save a Ministry's Event groups
  */
 const saveEventGroups = (

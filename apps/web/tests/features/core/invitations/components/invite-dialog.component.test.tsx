@@ -285,6 +285,16 @@ describe('Invite dialog', () => {
     const { user, dialog } = await openInvite();
 
     expect(within(dialog).queryByRole('radio')).toBeNull();
+    // One Ministry is read, not picked, and no word of inviting leaders (#2063).
+    expect(await within(dialog).findByText('Worship')).toBeVisible();
+    expect(
+      within(dialog).queryByRole('combobox', {
+        name: m.invitations_invite_ministry_label(),
+      }),
+    ).toBeNull();
+    expect(
+      within(dialog).getByText(m.invitations_invite_description_volunteers()),
+    ).toBeVisible();
     expect(
       within(dialog).getByText(m.ministry_add_member_as_volunteer()),
     ).toBeVisible();

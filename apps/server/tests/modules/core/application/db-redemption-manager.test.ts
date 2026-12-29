@@ -120,6 +120,7 @@ function createHarness({
       status: 'pending',
       churchAccessLevel: 'member',
       expiresAt: CHURCH_EXPIRES_AT,
+      inviterName: 'Pastor Paulo',
     }),
     isChurchInvitationAddressedToUser: vi.fn().mockResolvedValue(true),
     findRedemptionBundle: vi.fn().mockResolvedValue(CHURCH_ONLY_BUNDLE),

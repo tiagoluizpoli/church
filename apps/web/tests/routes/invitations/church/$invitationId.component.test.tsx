@@ -516,6 +516,16 @@ describe('the public Church Invitation join route', () => {
       'href',
       '/login',
     );
+    // The sentence titles the page, and Entrar is button-sized (#2063).
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: m.redemption_failure_unavailable_title(),
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: m.join_log_in() })).toHaveClass(
+      'min-h-11',
+    );
   });
 
   it('keeps throttling distinct from an unavailable invitation', async () => {

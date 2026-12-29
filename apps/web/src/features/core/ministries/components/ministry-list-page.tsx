@@ -224,23 +224,28 @@ export function MinistryListPage({
         aside={
           counts ? (
             <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
-              <HeaderStatChip
-                testId="ministries-total-chip"
-                label={m.nav_ministries()}
-                value={counts.total}
-              />
-              {showsReview ? (
-                <HeaderStatChip
-                  testId="ministries-review-chip"
-                  label={m.ministries_filter_review()}
-                  value={counts.review}
-                />
-              ) : null}
-              <HeaderStatChip
-                testId="ministries-no-sectors-chip"
-                label={m.ministries_filter_no_sectors()}
-                value={counts.noSectors}
-              />
+              {[
+                {
+                  testId: 'ministries-total-chip',
+                  label: m.nav_ministries(),
+                  value: counts.total,
+                },
+                {
+                  testId: 'ministries-review-chip',
+                  label: m.ministries_filter_review(),
+                  value: showsReview ? counts.review : 0,
+                },
+                {
+                  testId: 'ministries-no-sectors-chip',
+                  label: m.ministries_filter_no_sectors(),
+                  value: counts.noSectors,
+                },
+              ]
+                // A 0 says nothing is waiting, as in Pessoas.
+                .filter((chip) => chip.value > 0)
+                .map((chip) => (
+                  <HeaderStatChip key={chip.testId} {...chip} />
+                ))}
             </div>
           ) : undefined
         }
@@ -330,12 +335,13 @@ export function MinistryListPage({
                       {item.needsReview ? <ReviewBadge /> : null}
                     </div>
                     <p className="text-muted-foreground text-xs">
-                      {item.sectorCount === 0
-                        ? m.ministries_no_sectors()
-                        : m.ministries_counts_summary({
-                            sectors: sectorCountLabel(item),
-                            roles: roleCountLabel(item),
-                          })}
+                      {m.ministries_counts_summary({
+                        sectors:
+                          item.sectorCount === 0
+                            ? m.ministries_no_sectors()
+                            : sectorCountLabel(item),
+                        roles: roleCountLabel(item),
+                      })}
                     </p>
                   </div>
                   <MinistryAction {...item} />

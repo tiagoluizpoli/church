@@ -8,10 +8,7 @@ import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  WorkspaceIntroPanel,
-  WorkspacePage,
-} from '@/components/workspace-page';
+import { WorkspaceIntroPanel } from '@/components/workspace-page';
 import {
   Alert,
   AlreadyAcceptedNotice,
@@ -63,10 +60,9 @@ function ChurchInvitationReviewRoute() {
     <InvitationFrame
       userId={session.data?.user.id ?? null}
       breadcrumbOverrides={breadcrumbOverrides}
+      centred
     >
-      <WorkspacePage>
-        <ChurchInvitationReviewContent invitationId={invitationId} />
-      </WorkspacePage>
+      <ChurchInvitationReviewContent invitationId={invitationId} />
     </InvitationFrame>
   );
 }
@@ -244,6 +240,13 @@ function ChurchInvitationReviewContent({
       </div>
 
       <dl className="space-y-2">
+        {/* Nameless for a deleted account or the Platform Operator, as before signing in. */}
+        {status.inviterName ? (
+          <InvitationFact
+            label={m.ministry_invitation_inviter_label()}
+            value={status.inviterName}
+          />
+        ) : null}
         <InvitationFact
           label={m.ministry_invitation_church_access_label()}
           value={CHURCH_ACCESS_LABELS[status.churchAccessLevel]()}

@@ -750,12 +750,22 @@ export class DrizzleMinistryInvitationRepository
         status: churchInvitation.status,
         offeredAccessRole: churchInvitation.offeredAccessRole,
         expiresAt: churchInvitation.expiresAt,
+        inviterName: user.name,
       })
       .from(churchInvitation)
       .innerJoin(
         organization,
         eq(organization.id, churchInvitation.organizationId),
       )
+      // Only a Church Member is named, as on the public page.
+      .leftJoin(
+        member,
+        and(
+          eq(member.organizationId, churchInvitation.organizationId),
+          eq(member.userId, churchInvitation.inviterId),
+        ),
+      )
+      .leftJoin(user, eq(user.id, member.userId))
       .where(eq(churchInvitation.id, churchInvitationId));
     if (!row) return null;
     return {
@@ -765,6 +775,7 @@ export class DrizzleMinistryInvitationRepository
       status: row.status as ChurchInvitationStatus,
       churchAccessLevel: churchAccessLevelOf(row),
       expiresAt: row.expiresAt,
+      inviterName: row.inviterName,
     };
   }
 

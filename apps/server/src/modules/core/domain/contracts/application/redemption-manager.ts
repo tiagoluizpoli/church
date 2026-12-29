@@ -253,6 +253,7 @@ export interface RedeemableChurchInvitationStatus {
   email: string;
   churchAccessLevel: ChurchAccessLevel;
   expiresAt: Date;
+  inviterName: string | null;
   /** Echoed on accept; see `reviewTokenFor`. */
   reviewToken: string;
 }

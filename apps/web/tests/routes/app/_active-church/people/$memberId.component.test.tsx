@@ -333,17 +333,16 @@ describe('Member detail', () => {
     ).toHaveClass('sr-only');
   });
 
-  it('says the person leads no Ministry', async () => {
+  it('shows no chip for leading nothing (#2063)', async () => {
     getPerson.mockResolvedValue(detail({ ministries: [kidsVolunteer()] }));
 
     open();
 
-    const facts = await screen.findByRole('list', {
+    await screen.findByRole('list', {
       name: m.person_facts_label({ name: 'Ana Souza' }),
     });
-    expect(within(facts).getAllByRole('listitem')[1]).toHaveTextContent(
-      `${m.person_fact_leads()}${m.person_fact_leads_none()}`,
-    );
+    // No "Lidera Nenhum": a 0 is not shown (#2063).
+    expect(screen.queryByTestId('person-leads-chip')).toBeNull();
   });
 
   it('names the tab Acesso', async () => {

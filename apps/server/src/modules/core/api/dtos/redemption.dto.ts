@@ -219,6 +219,7 @@ export const churchInvitationReviewStatusResponseSchema = z.discriminatedUnion(
       email: z.string().email(),
       churchAccessLevel: z.enum(CHURCH_ACCESS_LEVEL_OPTIONS),
       expiresAt: instantSchema,
+      inviterName: z.string().nullable(),
       /** Echo it on accept: a changed offer is refused without any grant. */
       reviewToken: z.string(),
     }),

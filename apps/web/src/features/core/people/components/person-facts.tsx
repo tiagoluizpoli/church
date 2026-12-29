@@ -17,21 +17,22 @@ export function PersonFacts({ person }: MemberDetailProps) {
       aria-label={m.person_facts_label({ name: person.name })}
       className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end"
     >
-      <li>
-        <HeaderStatChip
-          testId="person-ministries-chip"
-          label={m.person_fact_ministries()}
-          value={person.ministries.length}
-        />
-      </li>
-      <li>
-        <HeaderStatChip
-          testId="person-leads-chip"
-          label={m.person_fact_leads()}
-          value={
-            led.length === 0 ? (
-              m.person_fact_leads_none()
-            ) : (
+      {/* A 0 says nothing, so neither chip shows one. */}
+      {person.ministries.length > 0 ? (
+        <li>
+          <HeaderStatChip
+            testId="person-ministries-chip"
+            label={m.person_fact_ministries()}
+            value={person.ministries.length}
+          />
+        </li>
+      ) : null}
+      {led.length > 0 ? (
+        <li>
+          <HeaderStatChip
+            testId="person-leads-chip"
+            label={m.person_fact_leads()}
+            value={
               <>
                 {led.slice(0, NAMED_LEADS).join(', ')}
                 {rest.length > 0 ? (
@@ -44,10 +45,10 @@ export function PersonFacts({ person }: MemberDetailProps) {
                   </>
                 ) : null}
               </>
-            )
-          }
-        />
-      </li>
+            }
+          />
+        </li>
+      ) : null}
       {/* For who gives roles: a leader who reads their own gets the tab, not the chip. */}
       {access?.canGiveRoles ? (
         <li>

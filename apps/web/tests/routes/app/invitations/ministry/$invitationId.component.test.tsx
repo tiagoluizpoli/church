@@ -1327,7 +1327,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
 
     expect(
       await screen.findByText(
-        'Ele pode ter vencido, sido cancelado ou já ter sido usado. Peça um novo convite para quem convidou você.',
+        'Ele pode ter expirado, sido cancelado ou já ter sido usado. Peça um novo convite a quem convidou você.',
       ),
     ).toBeVisible();
     // The page content, not the shell's user menu.

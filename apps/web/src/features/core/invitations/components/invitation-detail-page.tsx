@@ -138,24 +138,31 @@ function factsOf({ invitation, timeZone }: InvitationFactInput): Fact[] {
       label: m.invitations_fact_created(),
       value: when(invitation.createdAt),
     },
-    {
+  );
+  // Only an offer nobody answered or withdrew still expires, or did.
+  const { displayStatus } = invitation;
+  if (displayStatus === 'pending' || displayStatus === 'expired') {
+    facts.push({
       key: 'expires',
-      label: m.invitation_fact_expires(),
+      label:
+        displayStatus === 'expired'
+          ? m.invitation_fact_expired()
+          : m.invitation_fact_expires(),
       value: when(invitation.expiresAt),
-    },
-    {
-      key: 'email',
-      label: m.invitations_fact_email(),
-      value: emailFact({ invitation, timeZone }),
-    },
-    {
+    });
+  }
+  facts.push({
+    key: 'email',
+    label: m.invitations_fact_email(),
+    value: emailFact({ invitation, timeZone }),
+  });
+  if (invitation.lastResentAt) {
+    facts.push({
       key: 'resent',
       label: m.invitation_fact_last_resent(),
-      value: invitation.lastResentAt
-        ? when(invitation.lastResentAt)
-        : m.invitation_never_resent(),
-    },
-  );
+      value: when(invitation.lastResentAt),
+    });
+  }
   return facts;
 }
 

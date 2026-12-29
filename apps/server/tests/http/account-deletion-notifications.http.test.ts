@@ -183,6 +183,80 @@ const outboxRows = () =>
   db.select().from(outboxMessage).orderBy(asc(outboxMessage.createdAt));
 
 describe('a notice to someone else that names her', () => {
+  it('that failed and was emptied (#2076) lets her delete her account, and stays as it is', async () => {
+    const { id: mariaId, cookie } = await maria();
+    const to = await member({ name: 'Ana Lima' });
+    await queueRemoval({
+      ministryId: randomUUID(),
+      membershipId: randomUUID(),
+      to,
+      actorId: mariaId,
+    });
+    // An invitation's email names her through the invitation she sent.
+    const ministry = await buildMinistry({ db, churchId: CHURCH, name: 'Som' });
+    const churchInvitationId = randomUUID();
+    const expiresAt = new Date(Date.now() + 24 * 60 * 60_000);
+    await buildChurchInvitation({
+      db,
+      id: churchInvitationId,
+      churchId: CHURCH,
+      email: 'rita@offer.test',
+      accessLevel: 'member',
+      inviterId: mariaId,
+      createdAt: toDate({ instant: NOW }),
+      expiresAt,
+    });
+    const invited = await buildMinistryInvitation({
+      db,
+      churchId: CHURCH,
+      ministryId: ministry.id,
+      churchInvitationId,
+      inviterId: mariaId,
+      expiresAt,
+      createdAt: toDate({ instant: NOW }),
+    });
+    const subject = { ministryInvitationId: invited.id, churchInvitationId };
+    await db.insert(outboxMessage).values({
+      churchId: CHURCH,
+      kind: 'invitation.chained',
+      payload: { ...subject, churchLogoUrl: null, churchAccent: null },
+      emailRequest: { payload: { inviterName: MARIA } },
+      correlationId: randomUUID(),
+      scheduledFor: toDate({ instant: NOW }),
+      createdAt: new Date(Date.now() + 60_000),
+    });
+    await db.update(outboxMessage).set({
+      status: 'failed',
+      claimedAt: toDate({ instant: NOW }),
+      lastError: `email: ${WORDS}`,
+    });
+    const at = addMilliseconds({ instant: NOW, milliseconds: 1 });
+    await new DrizzleOutboxRepository({ db }).emptyFailedBefore({
+      triedBefore: toDate({ instant: at }),
+      limit: 10,
+      at,
+    });
+    const emptied = await outboxRows();
+    expect(emptied.map(({ payload }) => payload)).toEqual([
+      {
+        kind: 'ministry_removed',
+        to: { userId: to, churchId: CHURCH },
+        emptiedAt: at,
+      },
+      { ...subject, emptiedAt: at },
+    ]);
+    expect(JSON.stringify(emptied)).not.toContain(mariaId);
+    expect(JSON.stringify(emptied)).not.toContain(MARIA);
+
+    const response = await requestDeletion({ app: server.app, cookie });
+
+    expect(response.statusCode, response.body).toBe(200);
+    const anyTime = { updatedAt: expect.any(Date) };
+    expect(await outboxRows()).toEqual(
+      emptied.map((row) => ({ ...row, ...anyTime })),
+    );
+  });
+
   it('reads "Conta excluída" without her words: sent, stored and waiting alike', async () => {
     const { id: mariaId, cookie } = await maria();
     const anaId = await member({ name: 'Ana Ribeiro' });

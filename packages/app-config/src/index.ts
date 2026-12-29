@@ -88,8 +88,12 @@ export const appConfigSchema = z.object({
      * `notification` row or an Invitation's delivery history still reads them.
      */
     sentRetentionMs: positiveInt,
-    /** How often the `outbox.prune-sent` timed job deletes sent rows past their retention. */
+    /** How often the `outbox.prune-sent` timed job deletes sent rows, and empties failed ones, past their retention. */
     sentPruneIntervalMs: positiveInt,
+    /** How long after its last try a failed row keeps its address and text (#2076). */
+    failedRetentionMs: positiveInt,
+    /** How many failed rows one run empties; the rest wait for the next run. */
+    failedBatchSize: positiveInt,
   }),
   /** Timed work: the app's repeating jobs, run on their own loop (spec #1548). */
   timedWork: z.object({
@@ -326,6 +330,8 @@ export const appConfig = appConfigSchema.parse({
     emailIdempotencyRetentionMs: DAY_MS,
     sentRetentionMs: 30 * DAY_MS,
     sentPruneIntervalMs: HOUR_MS,
+    failedRetentionMs: 30 * DAY_MS,
+    failedBatchSize: 500,
   },
   timedWork: {
     pollIntervalMs: 10 * SECOND_MS,

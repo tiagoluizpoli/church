@@ -185,6 +185,15 @@ export interface DeleteSentOutboxMessagesInput {
   sentBefore: Date;
 }
 
+export interface EmptyFailedOutboxMessagesInput {
+  /** Only rows whose last try was before this. */
+  triedBefore: Date;
+  /** How many rows one call empties at most. */
+  limit: number;
+  /** The Instant the emptied rows are marked with. */
+  at: Instant;
+}
+
 export interface DeleteNotificationsOfKindsInput<TTx> {
   /** The scope whose rows go; every other scope's stay. */
   scopeId: string;
@@ -272,6 +281,14 @@ export interface OutboxRepository<
    * points at and the rows the app keeps as delivery history.
    */
   deleteSentBefore(input: DeleteSentOutboxMessagesInput): Promise<void>;
+
+  /**
+   * Empties up to `limit` rows that failed for good and were last tried before
+   * `triedBefore`: the address, the prepared email and the message data go;
+   * the status, the kind, the outcomes, the ids the app still reads and the
+   * kind of failure stay. An emptied row is marked, and never claimed again.
+   */
+  emptyFailedBefore(input: EmptyFailedOutboxMessagesInput): Promise<void>;
 
   /** Deletes the still-pending rows tagged with `undoKey`. */
   deletePendingByUndoKey(input: UndoKeyRowsInput<TTx>): Promise<void>;

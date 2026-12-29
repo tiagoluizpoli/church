@@ -10,6 +10,7 @@ import type {
   DeletedNotificationsOfKinds,
   DeleteNotificationsOfKindsInput,
   DeleteSentOutboxMessagesInput,
+  EmptyFailedOutboxMessagesInput,
   FindOutboxEmailDeliveryInput,
   HeldOutboxRow,
   MarkOutboxMessageFailedInput,
@@ -45,6 +46,10 @@ import type {
   OutboxMessage,
   OutboxRepository,
 } from '../../domain/contracts/infrastructure/outbox.repository';
+import {
+  emptiedPayload,
+  failureKind,
+} from '../../domain/services/notifications/emptied-message';
 import type {
   DrizzleOutboxRepositoryInput,
   OutboxMessageRow,
@@ -65,6 +70,15 @@ const heldBy = (claimToken: string) =>
     eq(outboxMessage.status, 'processing'),
     eq(outboxMessage.claimToken, claimToken),
   );
+
+/** Not emptied (#2076): an emptied row has nothing to send, whoever puts it back to pending. */
+const keepsContent = sql`${outboxMessage.payload} ->> 'emptiedAt' IS NULL`;
+
+/**
+ * The last try: its claim. A row that failed before claims were recorded, or
+ * was superseded unclaimed, has only its last change, which is never earlier.
+ */
+const lastTriedAt = sql`coalesce(${outboxMessage.claimedAt}, ${outboxMessage.updatedAt})`;
 
 /** The scope's `notification` outbox rows of these kinds: what goes, and what is counted. */
 const outboxOfKinds = ({
@@ -103,14 +117,17 @@ export class DrizzleOutboxRepository implements OutboxRepository {
       .select({ id: outboxMessage.id })
       .from(outboxMessage)
       .where(
-        or(
-          and(
-            eq(outboxMessage.status, 'pending'),
-            lte(outboxMessage.scheduledFor, now),
-          ),
-          and(
-            eq(outboxMessage.status, 'processing'),
-            lte(outboxMessage.claimedAt, staleBefore),
+        and(
+          keepsContent,
+          or(
+            and(
+              eq(outboxMessage.status, 'pending'),
+              lte(outboxMessage.scheduledFor, now),
+            ),
+            and(
+              eq(outboxMessage.status, 'processing'),
+              lte(outboxMessage.claimedAt, staleBefore),
+            ),
           ),
         ),
       )
@@ -305,6 +322,45 @@ export class DrizzleOutboxRepository implements OutboxRepository {
           ),
         ),
       );
+  }
+
+  async emptyFailedBefore({
+    triedBefore,
+    limit,
+    at,
+  }: EmptyFailedOutboxMessagesInput): Promise<void> {
+    // Platform maintenance across every Church, like the drain's claim.
+    await getClient({ db: this.db }).transaction(async (client) => {
+      const rows = await client
+        .select({
+          id: outboxMessage.id,
+          payload: outboxMessage.payload,
+          lastError: outboxMessage.lastError,
+        })
+        .from(outboxMessage)
+        .where(
+          and(
+            eq(outboxMessage.status, 'failed'),
+            sql`${lastTriedAt} < ${triedBefore}::timestamptz`,
+            keepsContent,
+          ),
+        )
+        .orderBy(asc(outboxMessage.id))
+        .limit(limit)
+        // A row somebody else is changing waits for the next run.
+        .for('update', { skipLocked: true });
+      for (const { id, payload, lastError } of rows) {
+        await client
+          .update(outboxMessage)
+          .set({
+            payload: emptiedPayload({ payload, at }),
+            lastError: lastError && failureKind({ lastError }),
+            emailRequest: null,
+            namedPeople: [],
+          })
+          .where(eq(outboxMessage.id, id));
+      }
+    });
   }
 
   async deletePendingByUndoKey(

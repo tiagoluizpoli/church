@@ -98,6 +98,12 @@ const SHIFT_CLOCK_REFRESH_INTERVAL_MS = 30_000;
 // Module-level: fresh options each render give dnd-kit new sensors, which
 // re-renders every draggable and droppable on the board.
 const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
+const SILENT_ANNOUNCEMENTS = {
+  onDragStart: () => undefined,
+  onDragOver: () => undefined,
+  onDragEnd: () => undefined,
+  onDragCancel: () => undefined,
+};
 
 interface Props {
   data: CycleBuilderData;
@@ -111,6 +117,7 @@ interface Props {
   onSelectAssignment: (input: CycleBuilderCellSelectInput) => void;
   onRemoveAssignment: (id: string) => void;
   onMoveAssignment?: (input: MoveAssignmentInput) => void;
+  onMoveRefused?: (message: string) => void;
   /** Writes the server rejected, still shown in the cell they were made in. */
   failedWrites?: FailedAssignmentWrite[];
   onRetryFailedWrite?: (failedWriteId: string) => void;
@@ -583,6 +590,9 @@ export function CycleBuilderMatrix(props: Props) {
         )}
         <DndContext
           sensors={sensors}
+          // Moved and refused are spoken in our words by the builder's own
+          // live region; dnd-kit's English defaults would talk over it.
+          accessibility={{ announcements: SILENT_ANNOUNCEMENTS }}
           onDragStart={(event) =>
             setDragIdentity({
               volunteerId: draggedVolunteerId({ active: event.active }),
@@ -596,18 +606,31 @@ export function CycleBuilderMatrix(props: Props) {
             const target = dropTargetData({ over: event.over ?? null });
             if (moving) {
               if (
-                target?.shiftId === moving.shiftId &&
+                target?.shiftId &&
                 target.shiftRequirementId &&
                 target.shiftRequirementId !== moving.shiftRequirementId
               ) {
-                const context = findShiftContextById({
+                const shift = findShiftContextById({
                   data: props.data,
-                  shiftId: moving.shiftId,
-                });
-                const requirement = context?.shift.requirements.find(
+                  shiftId: target.shiftId,
+                })?.shift;
+                const requirement = shift?.requirements.find(
                   (item) => item.id === target.shiftRequirementId,
                 );
-                if (requirement?.roleId === moving.roleId)
+                if (
+                  !shift ||
+                  target.shiftId !== moving.shiftId ||
+                  requirement?.roleId !== moving.roleId
+                )
+                  props.onMoveRefused?.(m.builder_ui_move_refused_elsewhere());
+                else if (
+                  !requirementHasRoom({
+                    shift,
+                    shiftRequirementId: target.shiftRequirementId,
+                  })
+                )
+                  props.onMoveRefused?.(m.builder_ui_move_refused_full());
+                else
                   props.onMoveAssignment?.({
                     assignmentId: moving.assignmentId,
                     shiftRequirementId: target.shiftRequirementId,

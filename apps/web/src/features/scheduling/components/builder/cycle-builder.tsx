@@ -647,6 +647,7 @@ export function CycleBuilder({
             }
             onSelectAssignment={onSelectAssignment}
             onMoveAssignment={actions.handleMove}
+            onMoveRefused={actions.handleMoveRefused}
             onRemoveAssignment={setPendingRemovalId}
             failedWrites={actions.boardFailedWrites}
             onRetryFailedWrite={actions.retryFailedWrite}

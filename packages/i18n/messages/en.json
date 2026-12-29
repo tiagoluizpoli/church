@@ -1747,6 +1747,8 @@
   "builder_header_filled_one": "{filled} of 1 place filled",
   "builder_ui_move": "Move",
   "builder_ui_move_full": "Full",
+  "builder_ui_move_refused_elsewhere": "You can only move to the same role at the same time",
+  "builder_ui_move_refused_full": "This role is already full at this time",
   "builder_ui_drag_assignment": "Drag {name} to another sector",
   "builder_ui_moved": "Moved {name}",
   "builder_late_mark_tooltip": "Unavailable after assignment: {shift}",

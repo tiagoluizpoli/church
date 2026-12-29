@@ -223,6 +223,9 @@ export function useCycleBuilderActions({
     void applyAssignment({ input });
   };
 
+  const handleMoveRefused = (message: string) =>
+    report({ message, tone: 'warning' });
+
   const handleMove = async (move: MoveAssignmentInput) => {
     const assignment = data.assignments.find(
       (item) => item.id === move.assignmentId,
@@ -349,6 +352,7 @@ export function useCycleBuilderActions({
     failedWrites,
     handleSelectAssignment,
     handleMove,
+    handleMoveRefused,
     isSaving,
     unavailable,
     removeAssignment,

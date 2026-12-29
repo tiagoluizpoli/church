@@ -1747,6 +1747,8 @@
   "builder_header_filled_one": "{filled} de 1 vaga preenchida",
   "builder_ui_move": "Mover",
   "builder_ui_move_full": "Lotado",
+  "builder_ui_move_refused_elsewhere": "Só dá para mover para a mesma função no mesmo horário",
+  "builder_ui_move_refused_full": "Essa função já está completa neste horário",
   "builder_ui_drag_assignment": "Arrastar {name} para outro setor",
   "builder_ui_moved": "{name} foi movido",
   "builder_late_mark_tooltip": "Indisponível após a escala: {shift}",

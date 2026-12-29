@@ -35,6 +35,7 @@ import {
   nearestShape,
   settleCrop,
 } from '@/features/core/church-settings/logo-crop';
+import { TOUCH_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { ImageCropStage } from '@/shared/components/image-crop-stage';
 import type {
@@ -207,9 +208,12 @@ function CropEditor({
     square: m.church_settings_logo_crop_square(),
     landscape: m.church_settings_logo_crop_landscape(),
   };
+  const isTouch = useMediaQuery(TOUCH_MEDIA_QUERY);
   const cropLabels: ImageCropLabels = {
     area: m.church_settings_logo_crop_area(),
-    hint: m.church_settings_logo_crop_hint(),
+    hint: isTouch
+      ? m.church_settings_logo_crop_hint_touch()
+      : m.church_settings_logo_crop_hint(),
     zoom: m.church_settings_logo_crop_zoom(),
     zoomIn: m.church_settings_logo_crop_zoom_in(),
     zoomOut: m.church_settings_logo_crop_zoom_out(),

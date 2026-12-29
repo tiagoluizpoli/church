@@ -11,6 +11,7 @@ export interface AccountPageProps {
 }
 
 export interface AccountDeletionSectionProps {
+  userId: string;
   onDeleted: () => Promise<void>;
 }
 
@@ -59,4 +60,8 @@ export interface AccountPhotoSectionProps {
   userId: string;
   /** For the initials while there is no photo. */
   name: string;
+}
+
+export interface AccountPasswordSectionProps {
+  email: string;
 }

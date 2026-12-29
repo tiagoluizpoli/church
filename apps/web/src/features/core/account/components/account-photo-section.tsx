@@ -107,7 +107,11 @@ export function AccountPhotoSection({
                 <Button
                   type="button"
                   variant="outline"
+                  // A native disabled button drops the keyboard, and the frame
+                  // window would have nothing to give it back to.
                   disabled={busy}
+                  focusableWhenDisabled
+                  className="aria-disabled:opacity-50"
                   aria-describedby={error ? errorId : undefined}
                   onClick={() => inputRef.current?.click()}
                 >

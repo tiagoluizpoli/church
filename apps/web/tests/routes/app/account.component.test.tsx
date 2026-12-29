@@ -14,11 +14,13 @@ const accountApiMock = vi.hoisted(() => ({
   deleteAccount: vi.fn(),
   getAccountPhoto: vi.fn(),
 }));
+const requestPasswordReset = vi.hoisted(() => vi.fn());
 
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
     getSession: (...args: unknown[]) => getSession(...args),
     signOut: vi.fn(),
+    requestPasswordReset,
   },
 }));
 
@@ -154,13 +156,6 @@ describe('the "Minha conta" route', () => {
 
     const main = await screen.findByRole('main');
     expect(main.parentElement).toHaveClass('mx-auto', 'max-w-5xl');
-  });
-
-  it('lists the photo among what the deletion removes (#1803)', async () => {
-    renderAccount();
-
-    await openDeletion();
-    expect(await screen.findByText(m.account_delete_photo())).toBeVisible();
   });
 
   it("shows the Foto section with the person's initials and no photo yet (#1803)", async () => {
@@ -337,6 +332,12 @@ describe('the "Minha conta" route', () => {
         m.account_delete_blocked_owner({ churchName: 'Igreja Alfa' }),
       ),
     ).toBeVisible();
+    // How the handover goes, and that it takes a while (#2060).
+    expect(
+      screen.getByText(
+        'Você é Responsável por Igreja Alfa. Em Pessoas, abra a página de quem vai assumir e use “Tornar Responsável”. A passagem não é imediata: volte aqui quando ela terminar.',
+      ),
+    ).toBeVisible();
     expect(
       screen.getByRole('link', {
         name: m.account_delete_blocked_owner_link({
@@ -464,6 +465,106 @@ describe('the "Minha conta" route', () => {
     expect(
       screen.getByLabelText(m.account_delete_password_label()),
     ).toHaveValue(PASSWORD);
+  });
+
+  it('says so when a Church box has nothing but a name (#2060)', async () => {
+    accountApiMock.getAccountDeletion.mockResolvedValue({
+      ...MEMBER,
+      churches: MEMBER.churches.map((church) => ({
+        ...church,
+        endedMinistries: [],
+        leaderlessMinistries: [],
+        withdrawnAssignments: [],
+      })),
+    });
+    renderAccount();
+    await openDeletion();
+
+    expect(
+      await screen.findByText(
+        'Você não está em nenhum ministério nem escala aqui.',
+      ),
+    ).toBeVisible();
+  });
+
+  it('names the photo at the top only for who has one, with no line of its own (#2060)', async () => {
+    accountApiMock.getAccountPhoto.mockResolvedValue({
+      photoUrl: 'https://storage.test/photo.webp',
+    });
+    renderAccount();
+
+    expect(
+      await screen.findByText(
+        'Sua conta e sua foto são excluídas na hora, e não tem volta. Leia o que acontece antes de confirmar.',
+      ),
+    ).toBeVisible();
+    await openDeletion();
+    expect(screen.queryByText(/Sua foto também/)).toBeNull();
+  });
+
+  it('gives the delete button the size of the photo button on a phone (#2060)', async () => {
+    renderAccount();
+
+    expect(
+      await screen.findByRole('button', { name: m.account_delete_open() }),
+    ).toHaveClass('text-sm');
+  });
+
+  describe('the password (#2060)', () => {
+    const send = () =>
+      screen.findByRole('button', {
+        name: 'Enviar link para trocar a senha',
+      });
+
+    it('says first that every device is signed out, then where the link went', async () => {
+      let answer: (value: { error: null }) => void = () => {};
+      requestPasswordReset.mockReturnValue(
+        new Promise((resolve) => {
+          answer = resolve;
+        }),
+      );
+      const user = userEvent.setup();
+      renderAccount();
+      const button = await send();
+      expect(
+        screen.getByText(
+          'Ao escolher a nova senha, você sai da conta em todos os aparelhos.',
+        ),
+      ).toBeVisible();
+
+      await user.click(button);
+      expect(button).toHaveAttribute('aria-disabled', 'true');
+      await user.click(button);
+      answer({ error: null });
+
+      // Not `findByRole`: the spinner is a status too.
+      expect(
+        await screen.findByText('Enviamos o link para marta@example.test.'),
+      ).toHaveAttribute('role', 'status');
+      expect(requestPasswordReset).toHaveBeenCalledExactlyOnceWith({
+        email: 'marta@example.test',
+        redirectTo: `${window.location.origin}/reset-password`,
+      });
+    });
+
+    it.each([
+      {
+        status: 429,
+        message: 'Muitos pedidos. Espere um minuto e tente de novo.',
+      },
+      {
+        status: 500,
+        message: 'Não foi possível enviar o link. Tente de novo.',
+      },
+    ])('says why nothing was sent on $status', async ({ status, message }) => {
+      requestPasswordReset.mockResolvedValue({ error: { status } });
+      const user = userEvent.setup();
+      renderAccount();
+
+      await user.click(await send());
+
+      expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    });
   });
 
   it('says there is no Church when the person is in none', async () => {

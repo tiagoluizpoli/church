@@ -9,3 +9,7 @@ export interface SchedulingFocusProps extends LeadershipSectionProps {
   /** Core's priority line when the priority is the leader's; the list takes the row alone otherwise. */
   priority?: ReactNode;
 }
+
+export interface HomeSchedulesInput extends LeadershipSectionProps {
+  enabled?: boolean;
+}

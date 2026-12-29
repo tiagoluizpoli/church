@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { ChevronUp, UserRound } from 'lucide-react';
+import { useRef } from 'react';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -35,6 +36,8 @@ export default function UserMenu({ wide = false }: UserMenuProps) {
     enabled: Boolean(user),
   });
   const photoUrl = photo?.photoUrl ?? null;
+  // In the phone drawer the menu has to open inside it, or its focus trap keeps the menu out of reach.
+  const menuHome = useRef<HTMLSpanElement>(null);
 
   if (isPending) {
     return (
@@ -88,7 +91,9 @@ export default function UserMenu({ wide = false }: UserMenuProps) {
           </>
         ) : null}
       </DropdownMenuTrigger>
+      {wide ? <span ref={menuHome} className="contents" /> : null}
       <DropdownMenuContent
+        container={wide ? menuHome : undefined}
         align={wide ? 'start' : 'end'}
         className="w-72 bg-card"
       >
@@ -103,7 +108,7 @@ export default function UserMenu({ wide = false }: UserMenuProps) {
           </DropdownMenuLabel>
           <DropdownMenuSeparator />
           <DropdownMenuItem
-            className="min-h-11 md:min-h-0"
+            className={wide ? 'min-h-11' : 'min-h-11 md:min-h-0'}
             render={<Link to="/app/account" />}
           >
             <UserRound />
@@ -111,6 +116,7 @@ export default function UserMenu({ wide = false }: UserMenuProps) {
           </DropdownMenuItem>
           <DropdownMenuItem
             variant="destructive"
+            className={wide ? 'min-h-11' : undefined}
             onClick={() => signOut({ to: '/' })}
           >
             {m.user_menu_sign_out()}

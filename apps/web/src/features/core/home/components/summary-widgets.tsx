@@ -14,16 +14,14 @@ import {
   UserX,
 } from 'lucide-react';
 import type {
+  AdminSummaryProps,
   AttentionRowProps,
   PeopleRowProps,
   ShareLabelInput,
 } from './summary-widgets.types';
-import { Badge } from '@/components/ui/badge';
+import { cn } from '@/lib/utils';
 import { HomeEmpty } from '@/shared/components/home-empty';
-import type {
-  HomeReadProps,
-  HomeSectionProps,
-} from '@/shared/components/home-section-props.types';
+import type { HomeReadProps } from '@/shared/components/home-section-props.types';
 import { HomeWidget } from '@/shared/components/home-widget';
 import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { NO_MINISTRY } from '@/shared/people/people-query-keys';
@@ -111,7 +109,11 @@ export function usePeopleCounts({
   });
 }
 
-export function AdminSummary({ churchId, userId }: HomeSectionProps) {
+export function AdminSummary({
+  churchId,
+  userId,
+  priority,
+}: AdminSummaryProps) {
   const schedulingOff = useModuleOff({ module: 'scheduling' });
   const people = usePeopleCounts({ churchId, userId });
   const invitations = useQuery({
@@ -137,10 +139,11 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
   const error = people.isError || invitations.isError || ministries.isError;
   const counts = people.data?.counts;
   const serving = counts ? counts.total - counts.withoutMinistry : 0;
-  const attention =
+  const allAttention =
     people.data && invitations.data && ministries.data
       ? [
           {
+            id: 'people-without-ministry',
             label: m.home_people_without_ministry(),
             clear: m.home_clear_people_without_ministry(),
             count: people.data.counts.withoutMinistry,
@@ -196,6 +199,11 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
           },
         ]
       : null;
+  // What "Agora" is saying is not said again here.
+  const attention = allAttention?.filter(
+    (row) => !('id' in row && row.id === priority?.id),
+  );
+  const saidAbove = (allAttention?.length ?? 0) > (attention?.length ?? 0);
   // The people card needs only its own read; the attention card needs all three.
   const peopleError = people.isError
     ? {
@@ -262,6 +270,7 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
           action={
             <Link
               to="/app/people"
+              aria-label={m.home_see_all_people()}
               className="inline-flex min-h-11 items-center underline"
             >
               {m.home_see_all()}
@@ -314,17 +323,16 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
           icon={<ListChecks aria-hidden className="size-4" />}
           tone="notice"
           loading={
-            people.isPending || invitations.isPending || ministries.isPending
+            people.isPending ||
+            invitations.isPending ||
+            ministries.isPending ||
+            // Until "Agora" knows what it says, a row could show and then leave.
+            priority === undefined
           }
           error={attentionError}
-          action={
-            waiting.length ? (
-              <Badge className="tabular-nums">{waiting.length}</Badge>
-            ) : null
-          }
         >
           {attention ? (
-            waiting.length === 0 ? (
+            waiting.length === 0 && !saidAbove ? (
               <HomeEmpty
                 icon={Check}
                 tone="time"
@@ -334,13 +342,20 @@ export function AdminSummary({ churchId, userId }: HomeSectionProps) {
               </HomeEmpty>
             ) : (
               <div className="grid gap-3">
-                <ul className="grid divide-y">
-                  {waiting.map((row) => (
-                    <AttentionRow key={row.label} {...row} />
-                  ))}
-                </ul>
+                {waiting.length ? (
+                  <ul className="grid divide-y">
+                    {waiting.map((row) => (
+                      <AttentionRow key={row.label} {...row} />
+                    ))}
+                  </ul>
+                ) : null}
                 {clear.length ? (
-                  <p className="flex items-start gap-2 border-t pt-3 text-muted-foreground text-sm">
+                  <p
+                    className={cn(
+                      'flex items-start gap-2 text-muted-foreground text-sm',
+                      waiting.length && 'border-t pt-3',
+                    )}
+                  >
                     <Check aria-hidden className="mt-0.5 size-4 shrink-0" />
                     {m.home_attention_clear_list({
                       items: new Intl.ListFormat(locale, {

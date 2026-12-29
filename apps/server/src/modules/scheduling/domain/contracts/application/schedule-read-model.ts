@@ -1,4 +1,4 @@
-import type { CalendarDay } from '@lunalabs/time';
+import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { MinistryParticipationId } from '../../branded-ids/ministry-participation-id';
 import type { ScheduleStage } from '../../entities/ministry-participation';
 import type { ScheduleListAccess } from '../../permissions/scheduling-access';
@@ -144,6 +144,17 @@ export interface ScheduleListPage {
   /** Current Schedules per stage in the caller's scope, ignoring the filters and the cursor. */
   counts: ScheduleStageCounts;
   options: ScheduleListOptions;
+  /** Where the soonest open Swap request waits; ignores filters and cursor, as `counts` does. */
+  firstSwapRequest?: ScheduleSwapRequestView;
+}
+
+export interface ScheduleSwapRequestView {
+  ministryId: string;
+  ministryName: string;
+  cycleId: string;
+  /** Open requests of that Schedule. */
+  count: number;
+  shiftStart: Instant;
 }
 
 export interface ScheduleAskingView {
@@ -184,6 +195,11 @@ export interface ScheduleListFacts {
   assignmentCountBySchedule: Map<string, number>;
   /** Volunteers with untold changes, for published Schedules only. */
   changeCountBySchedule: Map<string, number>;
+}
+
+export interface FindFirstSwapRequestInput {
+  churchId: ChurchId;
+  ministries: Ministry[];
 }
 
 export interface LoadScheduleListFactsInput {

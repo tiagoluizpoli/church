@@ -35,6 +35,16 @@ export type FocusPriority =
       needed: number;
     }
   | {
+      kind: 'swap-requests';
+      ministryId: string;
+      ministryName: string;
+      cycleId: string;
+      /** Open requests of that Schedule. */
+      count: number;
+      /** When the first of those Shifts starts. */
+      shiftStart: string;
+    }
+  | {
       kind: 'unanswered';
       cycleName: string;
       count: number;
@@ -54,6 +64,11 @@ export interface CheckPrioritiesInput {
 export interface FocusPrioritiesInput {
   focus?: PriorityFocus | null;
   focusAvailability?: { asked: number; answered: number };
+  /** The Schedule holding the soonest open Swap request the caller reaches. */
+  firstSwapRequest?: Omit<
+    Extract<FocusPriority, { kind: 'swap-requests' }>,
+    'kind'
+  >;
 }
 
 export interface PriorityCheckCardProps {
@@ -63,6 +78,15 @@ export interface PriorityCheckCardProps {
 
 export interface FocusPrioritySpotlightProps {
   priority: FocusPriority;
+}
+
+export interface FocusContentInput extends FocusPrioritySpotlightProps {
+  timeZone: string;
+}
+
+export interface SwapDayInput {
+  shiftStart: string;
+  timeZone: string;
 }
 
 export interface ShareInput {

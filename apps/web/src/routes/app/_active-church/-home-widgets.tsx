@@ -3,17 +3,26 @@ import { OwnershipTransferLine } from '@/features/core/home/components/ownership
 import { PriorityLine } from '@/features/core/home/components/priority-line';
 import { AdminSummary } from '@/features/core/home/components/summary-widgets';
 import { useChurchPriority } from '@/features/core/home/hooks/use-church-priority';
-import { useSectionPriority } from '@/features/core/home/hooks/use-priority';
+import {
+  usePriority,
+  useSectionPriority,
+} from '@/features/core/home/hooks/use-priority';
 import { NotificationSummary } from '@/features/core/notifications/components/notification-summary';
 import { RecentUpdatesWidget } from '@/features/core/notifications/components/recent-updates';
+import { useUnreadNotifications } from '@/features/core/notifications/hooks/use-unread-notifications';
 import { schedulingHomeWidgets } from '@/features/scheduling/components/home/home-widgets';
 import { SchedulingFocus } from '@/features/scheduling/components/home/leadership-section';
-import { ServingActionsWidget } from '@/features/scheduling/components/home/my-serving-section';
+import {
+  ServingActionsWidget,
+  usePendingChecks,
+  useVolunteerDashboard,
+} from '@/features/scheduling/components/home/my-serving-section';
 import {
   useLeadershipPriority,
   useServingPriority,
 } from '@/features/scheduling/hooks/use-home-priority';
 import type { PrioritySource } from '@/shared/components/home-priority.types';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
 import type {
   WidgetDefinition,
   WidgetProps,
@@ -54,6 +63,42 @@ function Leadership({ capacities, ...props }: WidgetProps) {
   return <SchedulingFocus {...props} priority={priority?.display} />;
 }
 
+/** Core's numbers, leaving out what "Agora" is already saying. */
+function AdminNumbers({ capacities, ...props }: WidgetProps) {
+  const priority = usePriority({
+    ...props,
+    capacities,
+    sources: homePrioritySources,
+  });
+  return <AdminSummary {...props} priority={priority} />;
+}
+
+/**
+ * Whether a serving caller has no shift, no availability request and nothing
+ * new; `undefined` until every one of those reads has answered. A failed read
+ * is not quiet, so Servindo keeps its place.
+ */
+export function useServingQuiet(props: HomeSectionProps): boolean | undefined {
+  const dashboard = useVolunteerDashboard(props);
+  const { query: checks, pending } = usePendingChecks(props);
+  const unread = useUnreadNotifications(props);
+  if (dashboard.isError || checks.isError || unread.isError) return false;
+  // A copy kept on the device is not an answer yet.
+  if (
+    dashboard.isPending ||
+    dashboard.isPlaceholderData ||
+    checks.isPending ||
+    unread.isPending
+  )
+    return undefined;
+  return (
+    !dashboard.data.nextAssignment &&
+    dashboard.data.upcomingAssignments.length === 0 &&
+    pending.length === 0 &&
+    unread.unreadCount === 0
+  );
+}
+
 /** To add a widget: write a component on `HomeWidget` that queries via `homeSectionQueryKey`, then add one entry here or to its Module's list (rendered in order, grouped by `role`). */
 export const homeWidgets: WidgetDefinition[] = [
   // Only the two people a waiting Ownership Transfer names get an answer; it shows nothing otherwise.
@@ -91,7 +136,7 @@ export const homeWidgets: WidgetDefinition[] = [
     capacity: (caps) => caps.church,
     span: 12,
     role: 'church',
-    Component: AdminSummary,
+    Component: AdminNumbers,
     cacheSection: 'church',
   },
   {

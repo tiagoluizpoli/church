@@ -71,7 +71,7 @@ import { volunteerApi } from '@/utils/api-instances';
 /** A deadline this many Church days away (or fewer) gets the accent. */
 const DEADLINE_SOON_DAYS = 3;
 
-function useVolunteerDashboard({ churchId, userId }: HomeSectionProps) {
+export function useVolunteerDashboard({ churchId, userId }: HomeSectionProps) {
   const isOnline = useOnlineState();
   // Instant Home: the last read stays on this device (cleared on sign-out with My schedule's copies),
   // so a returning volunteer sees their shifts on the first frame while the read refreshes.
@@ -203,7 +203,7 @@ export function NextAssignmentWidget(props: HomeSectionProps) {
                   to="/app/my-schedule/$assignmentId"
                   params={{ assignmentId: next.assignmentId }}
                   {...shiftLink({ assignmentId: next.assignmentId, titleRef })}
-                  className="inline-flex items-center text-balance font-semibold text-2xl tracking-tight hover:underline focus-visible:outline-2 focus-visible:outline-ring"
+                  className="inline-flex min-h-11 items-center text-balance font-semibold text-2xl tracking-tight hover:underline focus-visible:outline-2 focus-visible:outline-ring md:min-h-0"
                 >
                   <span ref={titleRef} data-morph-title>
                     {next.eventTitle}
@@ -617,7 +617,8 @@ export function UpcomingAssignmentsWidget(props: HomeSectionProps) {
       action={
         <Link
           to="/app/my-schedule"
-          className="-my-3 inline-flex min-h-11 items-center underline"
+          aria-label={m.home_see_all_my_schedules()}
+          className="inline-flex min-h-11 items-center underline"
         >
           {m.home_see_all()}
         </Link>

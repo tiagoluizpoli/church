@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { PrioritySource } from '@/shared/components/home-priority.types';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
 import type {
   HomeRole,
   WidgetDefinition,
@@ -14,6 +15,14 @@ export interface HomePageProps {
   widgets: WidgetDefinition[];
   /** Every Module's priority candidate sources, for the page-top line. */
   prioritySources: PrioritySource[];
+  /** Whether nothing in Servindo needs a serving caller; `undefined` while unknown. */
+  useServingQuiet: (props: HomeSectionProps) => boolean | undefined;
+}
+
+export interface ServingOrderProps {
+  sectionProps: HomeSectionProps;
+  useServingQuiet: HomePageProps['useServingQuiet'];
+  children: (roles: HomeRole[]) => ReactNode;
 }
 
 export interface ClearUnheldSectionsInput {

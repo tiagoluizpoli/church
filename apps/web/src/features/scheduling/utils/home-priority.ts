@@ -19,6 +19,7 @@ export const SCHEDULING_PRIORITY_RANK: Record<
 > = {
   'check-overdue': { rank: 10, role: 'serving' },
   'coverage-gap': { rank: 30, role: 'scheduling' },
+  'swap-requests': { rank: 35, role: 'scheduling' },
   unanswered: { rank: 40, role: 'scheduling' },
   'check-pending': { rank: 50, role: 'serving' },
 };
@@ -59,13 +60,16 @@ export function checkPriorities({
   ];
 }
 
-/** The focus Cycle's biggest staffing gap (server order on a tie) and its unanswered availability. */
+/** The focus Cycle's biggest staffing gap (server order on a tie) and its unanswered availability, and the Swap requests that wait. */
 export function focusPriorities({
   focus,
   focusAvailability,
+  firstSwapRequest,
 }: FocusPrioritiesInput): RankedPriority<FocusPriority>[] {
-  if (!focus) return [];
   const priorities: RankedPriority<FocusPriority>[] = [];
+  if (firstSwapRequest)
+    priorities.push(ranked({ kind: 'swap-requests', ...firstSwapRequest }));
+  if (!focus) return priorities;
   const gap = focus.ministries.reduce<
     PriorityFocus['ministries'][number] | null
   >(

@@ -4,6 +4,7 @@ import { HomePage } from '@/features/core/home/components/home-page';
 import {
   homePrioritySources,
   homeWidgets,
+  useServingQuiet,
 } from '@/routes/app/_active-church/-home-widgets';
 import { type HomeNotice, takeHomeNotice } from '@/shared/utils/home-notice';
 
@@ -29,6 +30,7 @@ function RouteComponent() {
       notice={notice}
       widgets={homeWidgets}
       prioritySources={homePrioritySources}
+      useServingQuiet={useServingQuiet}
     />
   );
 }

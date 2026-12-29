@@ -63,13 +63,16 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
     params = {},
     children,
     className,
+    'aria-label': label,
   }: {
+    'aria-label'?: string;
     to: string;
     params?: Record<string, string>;
     children: React.ReactNode;
     className?: string;
   }) => (
     <a
+      aria-label={label}
       className={className}
       href={to.replace(/\$(\w+)/g, (_, key: string) => params[key] ?? '')}
     >
@@ -275,7 +278,9 @@ describe('Home serving widgets', () => {
       '/app/my-schedule/a-3',
     ]);
     expect(
-      within(upcoming).getByRole('link', { name: m.home_see_all() }),
+      within(upcoming).getByRole('link', {
+        name: m.home_see_all_my_schedules(),
+      }),
     ).toHaveAttribute('href', '/app/my-schedule');
   });
 
@@ -455,6 +460,21 @@ describe('Home serving widgets', () => {
     expect(
       screen.queryByRole('status', { name: m.my_schedule_loading() }),
     ).toBeNull();
+  });
+
+  it('gives the next shift a 44px link and names the see-all link', async () => {
+    volunteerApi.getVolunteerDashboard.mockResolvedValue(
+      dashboard({ nextAssignment: assignment('a', 11) }),
+    );
+    givenServing({ hasVolunteerMembership: true });
+    renderHomePage();
+
+    expect(await screen.findByRole('link', { name: 'Sunday' })).toHaveClass(
+      'min-h-11',
+    );
+    expect(
+      screen.getByRole('link', { name: m.home_see_all_my_schedules() }),
+    ).toHaveTextContent(m.home_see_all());
   });
 
   it('serves a mixed persona and never reads for a non-serving caller', async () => {

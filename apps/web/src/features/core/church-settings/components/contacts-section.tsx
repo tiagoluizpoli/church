@@ -1,12 +1,23 @@
 import { m } from '@church/i18n/messages';
-import { ArrowDown, ArrowUp, AtSign, Phone, Trash2, Type } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  AtSign,
+  Pencil,
+  Phone,
+  Trash2,
+  Type,
+} from 'lucide-react';
 import * as React from 'react';
 import type {
+  ContactDialogProps,
   ContactsSectionProps,
   MoveInput,
+  RowErrorsInput,
   UpdateInput,
 } from './contacts-section.types';
 import { IconInputField } from '@/components/icon-input-field';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -28,9 +39,11 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
-import type { ContactType } from '@/features/core/church-settings/church-settings-form.types';
+import type {
+  ContactForm,
+  ContactType,
+} from '@/features/core/church-settings/church-settings-form.types';
 import { GroupField } from '@/features/core/church-settings/components/group-field';
-import { cn } from '@/lib/utils';
 import { useControlSizes } from '@/shared/hooks/use-control-sizes';
 
 const CONTACT_TYPES: ContactType[] = ['mobile', 'landline', 'email'];
@@ -39,6 +52,16 @@ const TYPE_LABELS: Record<ContactType, () => string> = {
   mobile: m.church_settings_contact_kind_mobile,
   landline: m.church_settings_contact_kind_landline,
   email: m.church_settings_contact_kind_email,
+};
+
+const NEW_CONTACT: ContactForm = {
+  key: 'draft',
+  type: 'mobile',
+  value: '',
+  description: '',
+  isWhatsApp: false,
+  isPublic: false,
+  group: '',
 };
 
 function isContactType(value: unknown): value is ContactType {
@@ -54,7 +77,11 @@ export function ContactsSection({
 }: ContactsSectionProps) {
   const sizes = useControlSizes();
   const [confirming, setConfirming] = React.useState<string | null>(null);
+  const [editingKey, setEditingKey] = React.useState<string | null | undefined>(
+    undefined,
+  );
   const counter = React.useRef(0);
+  const editing = contacts.find(({ key }) => key === editingKey);
   const confirmingContact = contacts.find(({ key }) => key === confirming);
 
   const update = ({ key, changes }: UpdateInput) =>
@@ -64,20 +91,18 @@ export function ContactsSection({
       ),
     );
 
-  const add = () => {
-    counter.current += 1;
-    onChange([
-      ...contacts,
-      {
-        key: `new-${counter.current}`,
-        type: 'mobile',
-        value: '',
-        description: '',
-        isWhatsApp: false,
-        isPublic: false,
-        group: '',
-      },
-    ]);
+  const confirm = (draft: ContactForm) => {
+    if (editing) {
+      onChange(
+        contacts.map((contact) =>
+          contact.key === editing.key ? draft : contact,
+        ),
+      );
+    } else {
+      counter.current += 1;
+      onChange([...contacts, { ...draft, key: `new-${counter.current}` }]);
+    }
+    setEditingKey(undefined);
   };
 
   const move = ({ index, offset }: MoveInput) => {
@@ -104,174 +129,110 @@ export function ContactsSection({
           <p className="text-muted-foreground text-sm">
             {m.church_settings_group_note()}
           </p>
-          {/* One line per contact once the list is wide enough; narrower, the value takes its own full-width line. */}
-          <ul className="@container divide-y rounded-lg border">
+          <ul className="divide-y rounded-lg border">
             {contacts.map((contact, index) => {
               const position = index + 1;
-              const isEmail = contact.type === 'email';
-              const toggleHeight = sizes.touch ? 'min-h-11' : 'min-h-6';
+              const Icon = contact.type === 'email' ? AtSign : Phone;
+              const details = [
+                TYPE_LABELS[contact.type](),
+                contact.isWhatsApp ? m.church_settings_contact_whatsapp() : '',
+                contact.description,
+                contact.group,
+              ]
+                .filter(Boolean)
+                .join(' · ');
+              const refusals = Object.entries(rowErrors({ errors, index })).map(
+                ([field, message]) => (
+                  <p
+                    key={field}
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {message}
+                  </p>
+                ),
+              );
               return (
                 <li
                   key={contact.key}
-                  className="grid @5xl:grid-cols-[minmax(0,1fr)_8.5rem_14rem_minmax(0,1fr)_auto] grid-cols-[minmax(0,1fr)_8.5rem] items-end gap-x-3 gap-y-2 p-3"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3"
                   data-testid="church-contact-row"
                 >
-                  <GroupField
-                    value={contact.group}
-                    suggestions={groups}
-                    rowLabel={String(position)}
-                    error={errors[`contacts.${index}.group`]}
-                    onChange={(group) =>
-                      update({ key: contact.key, changes: { group } })
-                    }
-                  />
-                  <div className="flex flex-col gap-1.5">
-                    <Label className="font-medium text-sm">
-                      {m.church_settings_contact_kind_label()}
-                    </Label>
-                    <Select
-                      value={contact.type}
-                      onValueChange={(type) => {
-                        if (isContactType(type))
-                          update({ key: contact.key, changes: { type } });
-                      }}
-                    >
-                      <SelectTrigger
-                        aria-label={`${m.church_settings_contact_kind_label()} ${position}`}
-                        className="w-full"
-                      >
-                        <SelectValue>{TYPE_LABELS[contact.type]()}</SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {CONTACT_TYPES.map((type) => (
-                          <SelectItem key={type} value={type}>
-                            {TYPE_LABELS[type]()}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                  <div className="min-w-0 flex-1 basis-56">
+                    <p className="flex items-center gap-2 font-medium text-sm">
+                      <Icon aria-hidden className="size-4 shrink-0" />
+                      <span className="truncate" title={contact.value}>
+                        {contact.value}
+                      </span>
+                    </p>
+                    <p className="truncate text-muted-foreground text-sm">
+                      {details}
+                    </p>
+                    {refusals}
                   </div>
-                  <div className="@5xl:col-span-1 col-span-2">
-                    <IconInputField
-                      icon={isEmail ? AtSign : Phone}
-                      label={
-                        isEmail
-                          ? m.church_settings_contact_email_label()
-                          : m.church_settings_contact_phone_label()
-                      }
-                      value={contact.value}
-                      title={contact.value || undefined}
-                      className="truncate"
-                      error={errors[`contacts.${index}.value`]}
-                      inputMode={isEmail ? 'email' : 'tel'}
-                      autoComplete="off"
-                      onChange={(event) =>
-                        update({
-                          key: contact.key,
-                          changes: { value: event.target.value },
-                        })
-                      }
-                    />
-                  </div>
-                  <div className="col-span-2 flex @5xl:contents flex-wrap items-end gap-x-3 gap-y-2">
-                    <div className="min-w-48 flex-1">
-                      <IconInputField
-                        icon={Type}
-                        label={m.church_settings_contact_description_label()}
-                        placeholder={m.church_settings_contact_description_placeholder()}
-                        value={contact.description}
-                        error={errors[`contacts.${index}.description`]}
-                        onChange={(event) =>
+                  <div className="flex items-center gap-1">
+                    <Switch
+                      aria-label={m.church_settings_contact_public()}
+                      checked={contact.isPublic}
+                      onCheckedChange={(checked) => {
+                        if (checked) setConfirming(contact.key);
+                        else
                           update({
                             key: contact.key,
-                            changes: { description: event.target.value },
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="flex items-end gap-3">
-                      <div className="flex w-24 flex-col justify-end gap-1">
-                        {isEmail ? null : (
-                          <Label
-                            className={cn(
-                              'flex items-center gap-2 font-normal text-sm',
-                              toggleHeight,
-                            )}
-                          >
-                            <Checkbox
-                              checked={contact.isWhatsApp}
-                              onCheckedChange={(checked) =>
-                                update({
-                                  key: contact.key,
-                                  changes: { isWhatsApp: checked === true },
-                                })
-                              }
-                            />
-                            {m.church_settings_contact_whatsapp()}
-                          </Label>
-                        )}
-                        <div
-                          className={cn(
-                            'flex items-center gap-2 text-sm',
-                            toggleHeight,
-                          )}
-                        >
-                          <Switch
-                            aria-label={m.church_settings_contact_public()}
-                            checked={contact.isPublic}
-                            onCheckedChange={(checked) => {
-                              if (checked) setConfirming(contact.key);
-                              else
-                                update({
-                                  key: contact.key,
-                                  changes: { isPublic: false },
-                                });
-                            }}
-                          />
-                          <span aria-hidden>
-                            {m.church_settings_contact_public()}
-                          </span>
-                        </div>
-                      </div>
-                      <div className="flex items-center">
-                        <Button
-                          variant="ghost"
-                          size={sizes.icon}
-                          disabled={index === 0}
-                          aria-label={m.church_settings_contact_move_up({
-                            position,
-                          })}
-                          onClick={() => move({ index, offset: -1 })}
-                        >
-                          <ArrowUp aria-hidden />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size={sizes.icon}
-                          disabled={index === contacts.length - 1}
-                          aria-label={m.church_settings_contact_move_down({
-                            position,
-                          })}
-                          onClick={() => move({ index, offset: 1 })}
-                        >
-                          <ArrowDown aria-hidden />
-                        </Button>
-                        <Button
-                          variant="ghost"
-                          size={sizes.icon}
-                          aria-label={m.church_settings_contact_remove({
-                            position,
-                          })}
-                          onClick={() =>
-                            onChange(
-                              contacts.filter(({ key }) => key !== contact.key),
-                            )
-                          }
-                        >
-                          <Trash2 aria-hidden />
-                        </Button>
-                      </div>
-                    </div>
+                            changes: { isPublic: false },
+                          });
+                      }}
+                    />
+                    <span
+                      aria-hidden
+                      className="w-14 text-muted-foreground text-xs"
+                    >
+                      {m.church_settings_contact_public()}
+                    </span>
+                    <Button
+                      variant="ghost"
+                      size={sizes.icon}
+                      disabled={index === 0}
+                      aria-label={m.church_settings_contact_move_up({
+                        position,
+                      })}
+                      onClick={() => move({ index, offset: -1 })}
+                    >
+                      <ArrowUp aria-hidden />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size={sizes.icon}
+                      disabled={index === contacts.length - 1}
+                      aria-label={m.church_settings_contact_move_down({
+                        position,
+                      })}
+                      onClick={() => move({ index, offset: 1 })}
+                    >
+                      <ArrowDown aria-hidden />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size={sizes.icon}
+                      aria-label={m.church_settings_contact_edit({ position })}
+                      onClick={() => setEditingKey(contact.key)}
+                    >
+                      <Pencil aria-hidden />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size={sizes.icon}
+                      aria-label={m.church_settings_contact_remove({
+                        position,
+                      })}
+                      onClick={() =>
+                        onChange(
+                          contacts.filter(({ key }) => key !== contact.key),
+                        )
+                      }
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
                   </div>
                 </li>
               );
@@ -279,9 +240,22 @@ export function ContactsSection({
           </ul>
         </>
       )}
-      <Button variant="outline" onClick={add}>
+      <Button variant="outline" onClick={() => setEditingKey(null)}>
         {m.church_settings_contacts_add()}
       </Button>
+      {editingKey === undefined ? null : (
+        <ContactDialog
+          contact={editing}
+          groups={groups}
+          errors={
+            editing
+              ? rowErrors({ errors, index: contacts.indexOf(editing) })
+              : {}
+          }
+          onCancel={() => setEditingKey(undefined)}
+          onConfirm={confirm}
+        />
+      )}
       <AlertDialog
         open={confirmingContact !== undefined}
         onOpenChange={(open) => {
@@ -316,5 +290,126 @@ export function ContactsSection({
         </AlertDialogContent>
       </AlertDialog>
     </div>
+  );
+}
+
+/** The window that adds or changes one contact; nothing is staged until confirmed. */
+function ContactDialog({
+  contact,
+  groups,
+  errors,
+  onCancel,
+  onConfirm,
+}: ContactDialogProps) {
+  const [draft, setDraft] = React.useState<ContactForm>(contact ?? NEW_CONTACT);
+  const set = (changes: Partial<ContactForm>) =>
+    setDraft((current) => ({ ...current, ...changes }));
+  const isEmail = draft.type === 'email';
+  const adding = contact === undefined;
+  const kindLabelId = React.useId();
+
+  return (
+    <ResponsiveFormSurface
+      open
+      medium
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+      title={
+        adding
+          ? m.church_settings_contact_dialog_add()
+          : m.church_settings_contact_dialog_edit()
+      }
+      footer={
+        <>
+          <Button variant="ghost" onClick={onCancel}>
+            {m.church_settings_address_cancel()}
+          </Button>
+          <Button
+            disabled={draft.value.trim() === ''}
+            onClick={() => onConfirm(draft)}
+          >
+            {adding
+              ? m.church_settings_address_confirm_add()
+              : m.church_settings_address_confirm_edit()}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 pt-2 sm:grid-cols-2 md:pt-0">
+        <div className="flex flex-col gap-1.5">
+          <Label id={kindLabelId} className="font-medium text-sm">
+            {m.church_settings_contact_kind_label()}
+          </Label>
+          <Select
+            value={draft.type}
+            onValueChange={(type) => {
+              if (isContactType(type)) set({ type });
+            }}
+          >
+            <SelectTrigger aria-labelledby={kindLabelId} className="w-full">
+              <SelectValue>{TYPE_LABELS[draft.type]()}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {CONTACT_TYPES.map((type) => (
+                <SelectItem key={type} value={type}>
+                  {TYPE_LABELS[type]()}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <IconInputField
+          icon={isEmail ? AtSign : Phone}
+          label={
+            isEmail
+              ? m.church_settings_contact_email_label()
+              : m.church_settings_contact_phone_label()
+          }
+          value={draft.value}
+          error={errors.value}
+          inputMode={isEmail ? 'email' : 'tel'}
+          autoComplete="off"
+          onChange={(event) => set({ value: event.target.value })}
+        />
+        <IconInputField
+          icon={Type}
+          label={m.church_settings_contact_description_label()}
+          placeholder={m.church_settings_contact_description_placeholder()}
+          value={draft.description}
+          error={errors.description}
+          onChange={(event) => set({ description: event.target.value })}
+        />
+        <div className="flex flex-col gap-1.5">
+          <GroupField
+            value={draft.group}
+            suggestions={groups}
+            error={errors.group}
+            onChange={(group) => set({ group })}
+          />
+        </div>
+        {isEmail ? null : (
+          <Label className="flex min-h-11 items-center gap-2 font-normal text-sm md:min-h-6">
+            <Checkbox
+              checked={draft.isWhatsApp}
+              onCheckedChange={(checked) =>
+                set({ isWhatsApp: checked === true })
+              }
+            />
+            {m.church_settings_contact_whatsapp()}
+          </Label>
+        )}
+      </div>
+    </ResponsiveFormSurface>
+  );
+}
+
+/** The refusals of one row, keyed by field name (`contacts.2.value` → `value`). */
+function rowErrors({ errors, index }: RowErrorsInput): Record<string, string> {
+  const prefix = `contacts.${index}.`;
+  return Object.fromEntries(
+    Object.entries(errors)
+      .filter(([field]) => field.startsWith(prefix))
+      .map(([field, message]) => [field.slice(prefix.length), message]),
   );
 }

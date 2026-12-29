@@ -30,15 +30,20 @@ export interface SocialSectionProps {
   onChange: (links: SocialLinkDraft[]) => void;
 }
 
-export interface UpdateInput {
-  key: string;
-  changes: Partial<SocialLinkDraft>;
-}
-
 export interface AddMenuProps {
   onAdd: (url: string) => void;
 }
 
 export interface NetworkLabelProps {
   network: SocialNetwork;
+}
+
+export interface SocialLinkDialogProps {
+  link: SocialLinkDraft;
+  adding: boolean;
+  groups: string[];
+  /** Refusals of this row by field name, e.g. `url`. */
+  errors: FieldErrors;
+  onCancel: () => void;
+  onConfirm: (link: SocialLinkDraft) => void;
 }

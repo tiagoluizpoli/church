@@ -249,6 +249,8 @@ export interface VolunteerAvailabilityCheckSummary {
   /** Answerable Shifts only, while any are; otherwise every Shift of the check. */
   totalShiftCount: number;
   unavailableShiftCount: number;
+  /** Shifts that still take an answer; 0 once nothing can be changed. */
+  openShiftCount: number;
 }
 
 export interface VolunteerCheckShift {

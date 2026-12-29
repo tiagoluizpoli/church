@@ -18346,6 +18346,7 @@ export type ListAvailabilityChecks200ChecksItem = {
   answerBy: string | null;
   totalShiftCount: number;
   unavailableShiftCount: number;
+  openShiftCount: number;
 };
 
 export type ListAvailabilityChecks200Counts = {

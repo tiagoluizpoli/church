@@ -791,6 +791,13 @@ export class DbVolunteerManager implements IVolunteerManager {
       churchId,
       ministryId,
     });
+    // A covered place is no Assignment any more: only who still serves here sees it.
+    if (
+      coveredSpot &&
+      !memberships.some((member) => member.volunteerId === volunteerId)
+    ) {
+      throw notFound();
+    }
     const leaderIds = memberships
       .filter((member) => member.ministryAccessLevel === 'leader')
       .map((member) => member.volunteerId);
@@ -1094,6 +1101,7 @@ export class DbVolunteerManager implements IVolunteerManager {
         unavailableShiftCount: countedShifts.filter((shift) =>
           markedShiftIds.has(shift.shiftId),
         ).length,
+        openShiftCount: openShifts.length,
       };
     });
   }

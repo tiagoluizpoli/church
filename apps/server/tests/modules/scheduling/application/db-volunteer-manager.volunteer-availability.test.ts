@@ -217,6 +217,7 @@ describe('volunteer availability', () => {
         state: 'pending',
         totalShiftCount: 2,
         unavailableShiftCount: 0,
+        openShiftCount: 2,
       }),
     ]);
     const detail = await manager.getAvailabilityCheck(input);
@@ -237,6 +238,7 @@ describe('volunteer availability', () => {
       expect.objectContaining({
         totalShiftCount: 1,
         unavailableShiftCount: 0,
+        openShiftCount: 1,
       }),
     ]);
     const detail = await manager.getAvailabilityCheck(input);

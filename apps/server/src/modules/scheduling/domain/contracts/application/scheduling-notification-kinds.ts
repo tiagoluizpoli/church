@@ -23,6 +23,7 @@ export interface SchedulingNotificationKindsDependencies {
 export interface SchedulingActionUrlInput {
   /** Starts with `/`; may carry a query. */
   path: string;
+  churchId: ChurchRecipient['churchId'];
 }
 
 export interface EventChangedPathInput {

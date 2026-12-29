@@ -541,6 +541,14 @@ describe('filters and grouping', () => {
       'false',
       'true',
     ]);
+    // A tick as well as a tint says which levels are on.
+    const ticked = (name: string) =>
+      screen.getByRole('button', { name }).querySelector('svg') !== null;
+    expect([ticked('Month'), ticked('Week'), ticked('Day')]).toEqual([
+      true,
+      false,
+      true,
+    ]);
     screen.getByRole('button', { name: 'Week' }).click();
     expect(onFiltersChange).toHaveBeenCalledWith({
       group: ['month', 'week', 'day'],

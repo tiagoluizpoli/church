@@ -9,6 +9,7 @@ import type {
   PreparedMessageEmail as PackagePreparedMessageEmail,
 } from '@lunalabs/notifications';
 import type { Instant } from '@lunalabs/time';
+import type { ChurchId } from '../../branded-ids/church-id';
 import type { Notification } from '../../entities/notification';
 import type {
   NotificationPayload,
@@ -39,7 +40,11 @@ export type {
  */
 
 /** A Church Member's email address, in the language they read. */
-export type EmailRecipientAddress = PackageEmailRecipientAddress<EmailLocale>;
+export interface EmailRecipientAddress
+  extends PackageEmailRecipientAddress<EmailLocale> {
+  /** The Church the email is about: its links name it. */
+  churchId: ChurchId;
+}
 
 /**
  * One notification kind. Methods (not function properties) so a handler typed

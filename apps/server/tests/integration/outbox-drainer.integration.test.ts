@@ -1056,7 +1056,7 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
           churchTimezone: 'America/Sao_Paulo',
           volunteerName: 'Fixture Dual Member AB',
           ministryName,
-          actionUrl: 'https://app.test/app/schedules',
+          actionUrl: `https://app.test/app/schedules?church=${fixture.churchB.id}`,
         },
         request: {
           from: expect.stringContaining(`"${fixture.churchB.name}" <`),
@@ -1074,7 +1074,7 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
         ),
       );
       expect(email.request.text).toContain(
-        `${m.email_transfer_digest_action({}, ptBR)}: https://app.test/app/schedules`,
+        `${m.email_transfer_digest_action({}, ptBR)}: https://app.test/app/schedules?church=${fixture.churchB.id}`,
       );
       expect(email.request.text).toContain(
         m.email_footer_membership({ churchName: fixture.churchB.name }, ptBR),

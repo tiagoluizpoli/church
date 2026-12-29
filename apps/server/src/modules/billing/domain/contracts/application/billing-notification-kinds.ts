@@ -139,6 +139,10 @@ export interface RecipientInput {
   to: ChurchRecipient;
 }
 
+export interface ChurchPageUrlInput {
+  churchId: ChurchId;
+}
+
 export interface ChurchNameOfInput {
   churchId: ChurchId;
 }

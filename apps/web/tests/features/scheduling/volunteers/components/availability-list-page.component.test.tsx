@@ -37,6 +37,7 @@ const CHECK: ListAvailabilityChecks200ChecksItem = {
   answerBy: '2026-10-01',
   totalShiftCount: 12,
   unavailableShiftCount: 3,
+  openShiftCount: 12,
 };
 
 /** The list response as the server sends it, header counts included. */
@@ -167,7 +168,7 @@ describe('Availability checks list', () => {
     ).toHaveAttribute('href', '/app/availability/kids-check');
     expect(
       within(cards[2]).getByText(m.availability_detail_confirmed()),
-    ).toHaveClass('text-green-700');
+    ).toHaveClass('text-green-800');
     expect(
       within(cards[2]).getByText(m.availability_list_available_all()),
     ).toBeVisible();
@@ -308,6 +309,19 @@ describe('Availability checks list', () => {
     renderPage();
     expect(
       await screen.findByText(m.availability_list_all_answered_locked()),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(m.availability_list_all_answered()),
+    ).not.toBeInTheDocument();
+  });
+
+  it('points at a swap, not a review, once no check takes an answer', async () => {
+    api.listAvailabilityChecks.mockResolvedValue(
+      listOf([{ ...CHECK, state: 'confirmed', openShiftCount: 0 }]),
+    );
+    renderPage();
+    expect(
+      await screen.findByText(m.availability_list_all_answered_closed()),
     ).toBeVisible();
     expect(
       screen.queryByText(m.availability_list_all_answered()),

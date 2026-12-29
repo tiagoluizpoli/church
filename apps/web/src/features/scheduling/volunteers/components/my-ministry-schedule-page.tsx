@@ -40,6 +40,7 @@ import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { AnimatedNumber } from '@/shared/components/animated-number';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
+import { FallbackPanel } from '@/shared/components/full-screen-fallback';
 import { useOnlineState } from '@/shared/hooks/use-online-state';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatTimeOf } from '@/shared/utils/church-time';
@@ -415,13 +416,19 @@ export function MyMinistrySchedulePage({
     return (
       <div className="space-y-4">
         {backLink}
-        <Alert>
-          <AlertDescription>
-            {notAvailable
-              ? m.my_schedule_ministry_unavailable()
-              : m.my_schedule_ministry_load_failed()}
-          </AlertDescription>
-        </Alert>
+        {notAvailable ? (
+          <FallbackPanel
+            role="alert"
+            title={m.nav_my_schedule()}
+            description={m.my_schedule_ministry_unavailable()}
+          />
+        ) : (
+          <Alert>
+            <AlertDescription>
+              {m.my_schedule_ministry_load_failed()}
+            </AlertDescription>
+          </Alert>
+        )}
         {notAvailable ? null : (
           <Button
             variant="outline"

@@ -8,6 +8,7 @@ import type {
   GetDestinationPathnameInput,
   SwitchActiveChurchInput,
 } from '@/shared/utils/active-church-switch.types';
+import { stripCrossChurchLinkParam } from '@/shared/utils/cross-church-link';
 import { ACTIVE_CHURCH_STATUS_QUERY_KEY } from '@/shared/utils/entry-gate-cache';
 
 export type { ActiveChurchArea } from '@/shared/utils/active-church-switch.types';
@@ -94,9 +95,10 @@ export function getActiveChurchDestination({
     pattern.test(pathname),
   );
 
+  // An email's link names the Church being left: kept, it would ask to go back.
   return routePolicy?.policy === 'preserve' &&
     availableAreas.includes(routePolicy.requiredArea)
-    ? destination
+    ? stripCrossChurchLinkParam({ href: destination })
     : HOME_DESTINATION;
 }
 

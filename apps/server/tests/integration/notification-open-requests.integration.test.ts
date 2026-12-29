@@ -1,9 +1,12 @@
 import {
+  accessGrant,
   actuallyServes,
   availabilityCheck,
+  churchModule,
   cycle,
   ministryInvitation,
   ministryParticipation,
+  ministrySchedulingSettings,
   shiftRequirement,
   swapRequest,
 } from '@church/db';
@@ -13,6 +16,7 @@ import type { NotificationKind } from '@/main/di/notification-kinds.types';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 import { Notification } from '@/modules/core/domain/entities/notification';
+import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildMinistryInvitation } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import { notificationKindCases } from '@/tests/main/di/notification-kind-cases';
@@ -74,6 +78,14 @@ async function seedRequests() {
     ministryId,
     name: 'Maria Souza',
     email: 'maria@test.com',
+    // A leader who serves too, so she may do all that a notice asks.
+    ministryAccessLevel: 'leader',
+  });
+  await buildChurchMembership({
+    db,
+    churchId,
+    userId: volunteer.userId,
+    accessLevel: 'member',
   });
   await seedRoleQualification({
     churchId,
@@ -131,6 +143,7 @@ async function seedRequests() {
     base,
     cycleId,
     ministryId,
+    readerId: volunteer.userId,
     participationId,
     shiftId: shift.id,
     swapId: swap.id,
@@ -158,14 +171,15 @@ async function askingKinds({
   seeded: Seeded;
   churchId?: string;
 }) {
-  const { cycleId, ministryId, swapId, checkId, invitationId } = seeded;
+  const { cycleId, ministryId, swapId, checkId, invitationId, readerId } =
+    seeded;
   const asking = await kinds.listNeedingAction({
-    owner: { userId: UserId.from('reader'), churchId: ChurchId.from(churchId) },
+    owner: { userId: UserId.from(readerId), churchId: ChurchId.from(churchId) },
     notices: [
       notice('ministry_invitation', { ministryInvitationId: invitationId }),
       notice('availability_opened', { checkId }),
       notice('availability_reminder', { checkId }),
-      notice('swap_request', { swapRequestId: swapId }),
+      notice('swap_request', { swapRequestId: swapId, ministryId }),
       notice('cycle_ready_to_prepare', {
         cycleId,
         ministries: [{ id: ministryId, name: 'Kids' }],
@@ -301,6 +315,52 @@ describe('which notices still ask for something', () => {
       .update(ministryParticipation)
       .set({ touchedAt: new Date() })
       .where(eq(ministryParticipation.id, seeded.participationId));
+    expect(await askingKinds({ seeded })).not.toContain(
+      'cycle_ready_to_prepare',
+    );
+  });
+
+  it.each([
+    { state: 'off', set: { isOn: false } },
+    { state: 'locked', set: { lockedSince: inHours(-1) } },
+  ])('drops all of Scheduling’s while its Module is $state (#2074)', async ({
+    set,
+  }) => {
+    const seeded = await seedRequests();
+    await db
+      .update(churchModule)
+      .set(set)
+      .where(eq(churchModule.churchId, seeded.base.churchAId));
+    expect(await askingKinds({ seeded })).toEqual(['ministry_invitation']);
+  });
+
+  it('drops what only a leader may do once the reader leads no more (#2074)', async () => {
+    const seeded = await seedRequests();
+    await db.delete(accessGrant).where(eq(accessGrant.userId, seeded.readerId));
+    expect(await askingKinds({ seeded })).toEqual(
+      without('cycle_ready_to_prepare', 'swap_request'),
+    );
+  });
+
+  it('a Ministry that stops serving finishes the blocks it has and is asked for no others (#2074)', async () => {
+    const seeded = await seedRequests();
+    const { ministryId } = seeded;
+    await db
+      .insert(ministrySchedulingSettings)
+      .values({
+        ministryId,
+        churchId: seeded.base.churchAId,
+        stopRequestedAt: new Date(),
+      })
+      .onConflictDoUpdate({
+        target: ministrySchedulingSettings.ministryId,
+        set: { stopRequestedAt: new Date() },
+      });
+    expect(await askingKinds({ seeded })).toEqual(ALL);
+
+    await db
+      .delete(actuallyServes)
+      .where(eq(actuallyServes.ministryId, ministryId));
     expect(await askingKinds({ seeded })).not.toContain(
       'cycle_ready_to_prepare',
     );

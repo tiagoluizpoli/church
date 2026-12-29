@@ -548,6 +548,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
               redemptionUrl: webLink({
                 baseUrl: this.webBaseUrl,
                 path: redemptionPathFor(invitation),
+                churchId: null,
               }),
             };
             return this.prepared({ payload, email });
@@ -613,6 +614,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
               redemptionUrl: webLink({
                 baseUrl: this.webBaseUrl,
                 path: `/invitations/church/${churchInvitationId}`,
+                churchId: null,
               }),
               ministryOffers: ministryOffers.map(
                 ({
@@ -717,6 +719,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       redemptionUrl: webLink({
         baseUrl: this.webBaseUrl,
         path: redemptionPathFor(invitation),
+        churchId: null,
       }),
     };
     return { inviterId: invitation.inviterId, facts };
@@ -755,7 +758,11 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
         ministryAccessLevel: data.ministryAccessLevel,
         peopleOnly: data.peopleOnly,
         churchName: church.name,
-        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+        actionUrl: webLink({
+          baseUrl: this.webBaseUrl,
+          path: '/app',
+          churchId,
+        }),
       };
     } catch (error) {
       if (error instanceof NotFoundError) return null;
@@ -799,7 +806,11 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
           publishedSchedules: data.publishedSchedules,
         }),
         churchName: church.name,
-        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+        actionUrl: webLink({
+          baseUrl: this.webBaseUrl,
+          path: '/app',
+          churchId,
+        }),
       };
     } catch (error) {
       if (error instanceof NotFoundError) return null;
@@ -829,7 +840,11 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
         actorName,
         ...(data.message ? { message: data.message } : {}),
         churchName: church.name,
-        actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app' }),
+        actionUrl: webLink({
+          baseUrl: this.webBaseUrl,
+          path: '/app',
+          churchId,
+        }),
       };
     } catch (error) {
       if (error instanceof NotFoundError) return null;
@@ -872,7 +887,7 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       churchTimezone: church.timezone,
       cancelReason: notice.cancelReason,
       ...(cancelledByName !== null && { cancelledByName }),
-      actionUrl: webLink({ baseUrl: this.webBaseUrl, path }),
+      actionUrl: webLink({ baseUrl: this.webBaseUrl, path, churchId }),
     };
   }
 
@@ -910,7 +925,11 @@ export class CoreNotificationKinds implements ICoreNotificationKinds {
       ...(data.accountDeleted && { accountDeleted: true as const }),
       // Saved by the transfer; only read back here.
       withdrawnAssignments: data.withdrawnAssignments,
-      actionUrl: webLink({ baseUrl: this.webBaseUrl, path: '/app/schedules' }),
+      actionUrl: webLink({
+        baseUrl: this.webBaseUrl,
+        path: '/app/schedules',
+        churchId: to.churchId,
+      }),
     };
   }
 }

@@ -41,6 +41,7 @@ import { SchedulingNotificationFacts } from '@/modules/scheduling/application/sc
 import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
 import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { DrizzleSwapRequestRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-swap-request.repository';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
@@ -120,6 +121,7 @@ export function createMinistryInvitationTestHarness({
     namedFields: notificationNamedFields,
   });
   const schedulingFacts = new SchedulingNotificationFacts({
+    authorityManager,
     churchRepository,
     ministryRepository,
     cycleRepository: new DrizzleCycleRepository({ db }),
@@ -127,6 +129,8 @@ export function createMinistryInvitationTestHarness({
     availabilityCheckRepository: new DrizzleAvailabilityCheckRepository({ db }),
     participationRepository: new DrizzleMinistryParticipationRepository({ db }),
     swapRequestRepository: new DrizzleSwapRequestRepository({ db }),
+    ministrySchedulingSettingsRepository:
+      new DrizzleMinistrySchedulingSettingsRepository({ db }),
     webBaseUrl: 'https://app.test',
   });
   const manager = new DbMinistryInvitationManager({

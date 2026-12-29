@@ -1,4 +1,9 @@
-import { assignment, ministryParticipation, swapRequest } from '@church/db';
+import {
+  assignment,
+  ministryMembership,
+  ministryParticipation,
+  swapRequest,
+} from '@church/db';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
@@ -18,7 +23,9 @@ import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositor
 import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
+import { buildMinistry } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
+import { buildMinistryMembership } from '@/seeds/builders/volunteer';
 import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
@@ -555,6 +562,27 @@ describe('Volunteer Assignment detail after a cover (#1456)', () => {
 
     at('2026-10-12T12:00:00Z');
     signIn(other.volunteer.userId);
+    expect((await get(mine.id)).statusCode).toBe(404);
+  });
+
+  it('gives today’s 404 to a requester who left the Ministry, still a Volunteer elsewhere in the Church (#2074)', async () => {
+    const { mine, me, churchId } = await coverMine();
+    const elsewhere = await buildMinistry({ db, churchId, name: 'Music' });
+    await buildMinistryMembership({
+      db,
+      churchId,
+      ministryId: elsewhere.id,
+      volunteerId: me.volunteer.id,
+      ministryAccessLevel: 'volunteer',
+      roleIds: [],
+    });
+    at('2026-10-12T12:00:00Z');
+    expect((await get(mine.id)).statusCode).toBe(200);
+
+    await db
+      .update(ministryMembership)
+      .set({ status: 'inactive', leftAt: new Date() })
+      .where(eq(ministryMembership.id, me.membership.id));
     expect((await get(mine.id)).statusCode).toBe(404);
   });
 

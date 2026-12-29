@@ -129,17 +129,20 @@ function PaymentSide({
       proRatedCentavos: payment?.proRatedCentavos,
       isMonthPaid: bills?.isMonthPaid ?? false,
     });
+  const price =
+    listPriceReais === null ? null : (
+      <Fact term={m.church_modules_window_price()}>
+        {m.church_modules_window_price_value({
+          price: pricePerMonth({ priceReais: listPriceReais }),
+          range: rangeText(memberRange),
+        })}
+      </Fact>
+    );
   return (
     <div className="space-y-3">
       <dl className="space-y-3">
-        {listPriceReais === null ? null : (
-          <Fact term={m.church_modules_window_price()}>
-            {m.church_modules_window_price_value({
-              price: pricePerMonth({ priceReais: listPriceReais }),
-              range: rangeText(memberRange),
-            })}
-          </Fact>
-        )}
+        {/* Turning off, when it stops is what matters; the price is only what stops. */}
+        {isOn ? null : price}
         {when ? (
           <Fact
             term={
@@ -151,6 +154,7 @@ function PaymentSide({
             {when}
           </Fact>
         ) : null}
+        {isOn ? price : null}
         {seesBills ? null : (
           <Fact term={m.church_modules_window_bills()}>
             {m.church_modules_window_bills_value()}
@@ -198,7 +202,7 @@ export function ModuleChangeWindow({
   ) : (
     <div className="grid gap-6 pt-2 text-sm md:grid-cols-2 md:pt-0">
       <section aria-labelledby={`${id}-church`} className="space-y-3">
-        <h3 id={`${id}-church`} className="font-semibold text-base">
+        <h3 id={`${id}-church`} className="font-semibold text-sm">
           {m.church_modules_window_church()}
         </h3>
         <ChurchSide
@@ -210,7 +214,7 @@ export function ModuleChangeWindow({
         />
       </section>
       <section aria-labelledby={`${id}-payment`} className="space-y-3">
-        <h3 id={`${id}-payment`} className="font-semibold text-base">
+        <h3 id={`${id}-payment`} className="font-semibold text-sm">
           {m.church_modules_window_payment()}
         </h3>
         <PaymentSide
@@ -308,7 +312,12 @@ export function ModuleChangeWindow({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={change.isOn ? texts.turnOnTitle() : texts.turnOffTitle()}
+      title={
+        // Above its own headings: the shared title is as small as they are.
+        <span className="font-semibold text-base">
+          {change.isOn ? texts.turnOnTitle() : texts.turnOffTitle()}
+        </span>
+      }
       description={m.church_modules_window_scope()}
       data-testid="module-change-window"
       footer={shown.current?.footer}

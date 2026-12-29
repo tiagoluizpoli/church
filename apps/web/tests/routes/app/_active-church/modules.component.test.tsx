@@ -941,6 +941,8 @@ describe("the confirm window and the Module's Trial", () => {
     expect(asked).not.toHaveTextContent('Desligar não cancela');
     expect(asked).not.toHaveTextContent('Desliga agora');
     expect(asked).not.toHaveTextContent('teste');
+    // When it stops comes before what it costs.
+    expect(asked).toHaveTextContent(/Quando desliga.*Preço/);
   });
 
   it.each([

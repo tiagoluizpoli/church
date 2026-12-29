@@ -1,12 +1,14 @@
 import {
   addCalendarDays,
   addCalendarMonths,
+  calendarDayBounds,
   compareCalendarDays,
   compareInstants,
   firstOfMonth,
   now,
   today,
 } from '@lunalabs/time';
+import type { IBillingStanding } from '../domain/contracts/application/billing-standing';
 import type {
   INextBillPreviewer,
   NextBillPreviewerDependencies,
@@ -24,6 +26,7 @@ import {
   lockedFromOf,
   nextBillOf,
   noBillOf,
+  noBillReasonOf,
 } from '../domain/services/bill/next-bill';
 import type { NextBillModule } from '../domain/services/bill/next-bill.types';
 import {
@@ -53,6 +56,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
   private readonly priceTableRepository: PriceTableRepository;
   private readonly billRepository: Pick<BillRepository, 'findBilledMonth'>;
   private readonly moduleSwitchBilling: IModuleSwitchBilling;
+  private readonly billingStanding: Pick<IBillingStanding, 'countOverdueBills'>;
   private readonly switchableModules: readonly string[];
   private readonly errorReporter: ErrorReporter;
   private readonly trialDays: number;
@@ -64,6 +68,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
     priceTableRepository,
     billRepository,
     moduleSwitchBilling,
+    billingStanding,
     switchableModules,
     errorReporter,
     config,
@@ -74,6 +79,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
     this.priceTableRepository = priceTableRepository;
     this.billRepository = billRepository;
     this.moduleSwitchBilling = moduleSwitchBilling;
+    this.billingStanding = billingStanding;
     this.switchableModules = switchableModules;
     this.errorReporter = errorReporter;
     this.trialDays = config.billing.trialDays;
@@ -172,10 +178,27 @@ export class NextBillPreviewer implements INextBillPreviewer {
               ]
             : [],
         );
+    const turningOff = states.flatMap(
+      ({ module, isOn, offAppliesNotBefore }) => {
+        if (!isOn || !offAppliesNotBefore) return [];
+        const waitsForDay =
+          compareInstants({ left: offAppliesNotBefore, right: at }) > 0;
+        const day = waitsForDay
+          ? today({ instant: offAppliesNotBefore, timeZone })
+          : null;
+        return [{ module, day }];
+      },
+    );
     // The one question: a month a Courtesy leaves without a Bill needs no price.
     if (!getsBill({ periods, month: issuedOn, timeZone })) {
       const bill = noBillOf({ issuedOn, memberCount });
-      return { kind: 'no-bill', bill, runningTrials };
+      return {
+        kind: 'previewed',
+        bill,
+        runningTrials,
+        turningOff,
+        noBillReason: 'courtesy',
+      };
     }
     const prices = await this.priceTableRepository.listPrices({ modules });
     const billedThisMonth = await this.billRepository.findBilledMonth({
@@ -192,7 +215,35 @@ export class NextBillPreviewer implements INextBillPreviewer {
         billedThisMonth,
         thisMonthFree: !getsBill({ periods, month: thisMonth, timeZone }),
       });
-      return { kind: 'previewed', bill, runningTrials };
+      const { start: issuedAt } = calendarDayBounds({
+        day: issuedOn,
+        timeZone,
+      });
+      // Off by the 1st, even at the latest a running block may hold it.
+      const goingOff = states.flatMap(
+        ({ module, isOn, offAppliesNotBefore }) => {
+          if (!isOn || !offAppliesNotBefore) return [];
+          const state = stored.find((row) => row.module === module);
+          const offBy = state?.turningOff?.latestAt ?? offAppliesNotBefore;
+          return compareInstants({ left: offBy, right: issuedAt }) < 0
+            ? [module]
+            : [];
+        },
+      );
+      const noBillReason = noBillReasonOf({ bill, modules: states, goingOff });
+      return {
+        kind: 'previewed',
+        bill,
+        runningTrials,
+        turningOff,
+        noBillReason,
+        ...(noBillReason === 'locked' && {
+          overdueBills: await this.billingStanding.countOverdueBills({
+            churchId,
+            at,
+          }),
+        }),
+      };
     } catch (error) {
       if (!(error instanceof BillPriceMissingError)) throw error;
       // The previewed Bill is next month's: the Platform Operator adds its price.

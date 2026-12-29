@@ -25,7 +25,11 @@ import {
   BillPriceMissingError,
 } from '../domain/errors/bill-price-missing-error';
 import { issuedBillOf } from '../domain/services/bill/issued-bill';
-import { lockedFromOf, nextBillOf } from '../domain/services/bill/next-bill';
+import {
+  hasBilledModuleOn,
+  lockedFromOf,
+  nextBillOf,
+} from '../domain/services/bill/next-bill';
 import type {
   NextBill,
   NextBillModule,
@@ -179,10 +183,7 @@ export class BillIssuer implements IBillIssuer {
       bill: calculated,
       issuedAt: at,
       timeZone,
-      // A locked Module is on but billed no more: with nothing else, no Bill.
-      hasPaidModuleOn: modules.some(
-        ({ module, isOn }) => isOn && !lockedModules.includes(module),
-      ),
+      hasPaidModuleOn: hasBilledModuleOn({ modules, notes: calculated.notes }),
       churchName: church.name,
       payer: saved?.profile ?? null,
       minimumChargeCents: this.minimumChargeCents,

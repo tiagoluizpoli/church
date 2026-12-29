@@ -16,6 +16,7 @@ import {
   formatMonthYear,
   formatRecency,
   formatRelative,
+  formatShortWeekdayDate,
   formatTimeOfDay,
   formatWeekday,
   formatWeekdayInSentence,
@@ -592,5 +593,22 @@ describe('formatMonthYear', () => {
     expect(formatMonthYear({ day: day('2026-12-31'), locale: 'en' })).toBe(
       'December 2026',
     );
+  });
+});
+
+describe('formatShortWeekdayDate', () => {
+  const day = parseCalendarDay({ value: '2027-01-03' });
+
+  it('writes the short weekday with the day and month, in the locale’s order', () => {
+    expect(formatShortWeekdayDate({ day, locale: 'pt-BR' })).toBe(
+      'dom., 03/01',
+    );
+    expect(formatShortWeekdayDate({ day, locale: 'en' })).toBe('Sun, 01/03');
+  });
+
+  it('adds the year on request', () => {
+    expect(
+      formatShortWeekdayDate({ day, locale: 'pt-BR', withYear: true }),
+    ).toBe('dom., 03/01/2027');
   });
 });

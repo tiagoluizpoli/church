@@ -17,6 +17,7 @@ import {
 } from './event-editor-page';
 import { canCancelEvent } from './planning-admin.utils';
 import { useEditEvent } from './use-edit-event';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 export type { EventEditPageProps } from './event-edit-page.types';
@@ -26,37 +27,26 @@ export type { EventEditPageProps } from './event-edit-page.types';
  * direct visit or refresh works; an Event outside this Cycle is not found.
  */
 export function EventEditPage({ cycleId, eventId }: EventEditPageProps) {
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
   return (
     <EventEditorPage
       cycleId={cycleId}
       testId="event-edit"
-      // An Event no longer editable shows its own name, not "Editar evento".
-      title={({ cycle, events }) => {
-        const graph = findGraph({ events, eventId });
-        return graph && isReadOnly({ cycle, graph })
-          ? graph.event.title
-          : m.event_editor_edit_title();
-      }}
+      title={({ events }) =>
+        findGraph({ events, eventId })?.event.title ??
+        m.event_editor_edit_title()
+      }
       // The Draft copy invites time and block changes an Open Event refuses.
       description={({ cycle, events }) => {
         const graph = findGraph({ events, eventId });
-        return editsOpenDetails({ cycle, graph }) ||
-          (graph && isReadOnly({ cycle, graph }))
-          ? null
-          : m.event_editor_edit_description();
-      }}
-      action={({ cycle, events }) => {
-        const graph = findGraph({ events, eventId });
-        if (!graph) return null;
-        const { status: eventStatus, start, title } = graph.event;
-        const { state: cycleState } = cycle;
-        return canCancelEvent({ cycleState, eventStatus, start }) ? (
-          <EventCancelDialog
-            cycleId={cycleId}
-            eventId={eventId}
-            title={title}
-          />
-        ) : null;
+        if (editsOpenDetails({ cycle, graph })) {
+          return schedulingOff
+            ? m.event_details_description_scheduling_off()
+            : m.event_details_description();
+        }
+        return graph && !isReadOnly({ cycle, graph })
+          ? m.event_editor_edit_description()
+          : null;
       }}
     >
       {({ cycle, events }) => {
@@ -75,7 +65,23 @@ export function EventEditPage({ cycleId, eventId }: EventEditPageProps) {
           );
         }
         if (editsOpenDetails({ cycle, graph })) {
-          return <EventDetailsForm cycleId={cycleId} graph={graph} />;
+          const { status: eventStatus, start, title } = graph.event;
+          const { state: cycleState } = cycle;
+          return (
+            <EventDetailsForm
+              cycleId={cycleId}
+              graph={graph}
+              actions={
+                canCancelEvent({ cycleState, eventStatus, start }) ? (
+                  <EventCancelDialog
+                    cycleId={cycleId}
+                    eventId={eventId}
+                    title={title}
+                  />
+                ) : null
+              }
+            />
+          );
         }
         if (isReadOnly({ cycle, graph })) {
           return (

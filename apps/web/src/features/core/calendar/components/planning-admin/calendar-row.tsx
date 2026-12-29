@@ -18,6 +18,7 @@ import {
   canCancelEventTimeBlock,
   eventStatusBadgeVariant,
   eventStatusLabel,
+  formatReviewWindow,
   timeBlockCountLabel,
 } from './planning-admin.utils';
 import { CancelledBadge } from '@/components/cancelled-badge';
@@ -27,10 +28,7 @@ import type { DataTableColumn } from '@/components/ui/data-table';
 import { CutTooltip } from '@/components/ui/tooltip';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
-import {
-  formatCalendarDateOnly,
-  formatInstantRangeOf,
-} from '@/shared/utils/church-time';
+import { formatCalendarDateOnly } from '@/shared/utils/church-time';
 
 export type {
   BuildVisibleCalendarRowsInput,
@@ -81,6 +79,7 @@ export function buildVisibleCalendarRows({
             kind: 'event-time-block',
             parentId: row.eventId,
             parentStatus: row.status,
+            parentStart: row.start,
             parentIsHidden: row.isHidden,
             eventTimeBlockId: eventTimeBlock.eventTimeBlockId,
             label: eventTimeBlock.label,
@@ -158,6 +157,8 @@ export function renderCalendarCell({
   cycleId,
   isExpanded,
   isReadOnly,
+  canView = false,
+  cycleStart,
   canPreviewMove = false,
   canEdit = false,
   canCancel = false,
@@ -182,7 +183,8 @@ export function renderCalendarCell({
       row={item.row}
       cycleId={cycleId}
       isExpanded={isExpanded}
-      isReadOnly={isReadOnly}
+      canView={canView}
+      cycleStart={cycleStart}
       canPreviewMove={canPreviewMove}
       canEdit={canEdit}
       canCancel={canCancel}
@@ -202,6 +204,7 @@ export function renderCalendarCell({
         start: item.startTime,
       })}
       isReadOnly={isReadOnly}
+      cycleStart={cycleStart}
       isConfirmingDelete={isConfirmingDeleteEventTimeBlock}
       deletePending={deleteEventTimeBlockPending}
       timeZone={timeZone}
@@ -217,7 +220,8 @@ function ParentRowCell({
   row,
   cycleId,
   isExpanded,
-  isReadOnly,
+  canView,
+  cycleStart,
   canPreviewMove,
   canEdit,
   canCancel,
@@ -256,9 +260,10 @@ function ParentRowCell({
             )}
             {compact ? (
               <span className="whitespace-normal font-normal text-muted-foreground text-xs">
-                {formatInstantRangeOf({
+                {formatReviewWindow({
                   start: row.start,
                   end: row.end,
+                  cycleStart,
                   timeZone,
                 })}
               </span>
@@ -272,7 +277,12 @@ function ParentRowCell({
         </span>
       ) : null}
       {column.id === 'window'
-        ? formatInstantRangeOf({ start: row.start, end: row.end, timeZone })
+        ? formatReviewWindow({
+            start: row.start,
+            end: row.end,
+            cycleStart,
+            timeZone,
+          })
         : null}
       {column.id === 'eventTimeBlocks'
         ? timeBlockCountLabel({ count: row.eventTimeBlocks.length })
@@ -289,7 +299,7 @@ function ParentRowCell({
         <EventRowActions
           cycleId={cycleId}
           row={row}
-          isReadOnly={isReadOnly}
+          canView={canView}
           canPreviewMove={canPreviewMove}
           canEdit={canEdit}
           canCancel={canCancel}
@@ -306,6 +316,7 @@ function EventTimeBlockRowCell({
   canPreviewMove,
   canCancelBlock,
   isReadOnly,
+  cycleStart,
   isConfirmingDelete,
   deletePending,
   timeZone,
@@ -326,9 +337,11 @@ function EventTimeBlockRowCell({
           {visibleRow.label}
           {compact ? (
             <span className="block whitespace-normal text-xs">
-              {formatInstantRangeOf({
+              {formatReviewWindow({
                 start: visibleRow.startTime,
                 end: visibleRow.endTime,
+                eventStart: visibleRow.parentStart,
+                cycleStart,
                 timeZone,
               })}
             </span>
@@ -337,9 +350,11 @@ function EventTimeBlockRowCell({
       ) : null}
       {column.id === 'window' ? (
         <span className="text-muted-foreground">
-          {formatInstantRangeOf({
+          {formatReviewWindow({
             start: visibleRow.startTime,
             end: visibleRow.endTime,
+            eventStart: visibleRow.parentStart,
+            cycleStart,
             timeZone,
           })}
         </span>

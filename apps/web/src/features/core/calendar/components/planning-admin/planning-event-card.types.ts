@@ -6,6 +6,10 @@ export interface PlanningEventCardProps {
   /** The reviewed Cycle, for the nested Edit Event link. */
   cycleId: string;
   isReadOnly: boolean;
+  /** The Event has a page to open. */
+  canView: boolean;
+  /** The Cycle's first day, for the dates' year. */
+  cycleStart: string;
   /** A scheduled Event of an Open Cycle can be previewed for a move. */
   canPreviewMove?: boolean;
   /** A scheduled Event of an Open Cycle can be edited until it ends. */

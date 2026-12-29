@@ -162,7 +162,7 @@ describe('Público and place visibility', () => {
     renderPage();
     await screen.findByTestId('event-editor-form');
     expect(
-      screen.queryByTestId('event-block-public-checkbox'),
+      screen.queryByTestId('event-block-public-switch'),
     ).not.toBeInTheDocument();
     capabilities.isChurchAdmin = true;
   });
@@ -335,7 +335,7 @@ describe('EventCreatePage', () => {
     await setTime({ user, testId: 'event-block-2-start', time: '22:00' });
     await setDay({ user, testId: 'event-block-2-end', date: '2026-10-26' });
     await setTime({ user, testId: 'event-block-2-end', time: '02:00' });
-    const [publicBox] = screen.getAllByTestId('event-block-public-checkbox');
+    const [publicBox] = screen.getAllByTestId('event-block-public-switch');
     const [placeInput] = screen.getAllByTestId('event-block-place-input');
     await user.click(publicBox as HTMLElement);
     await user.type(placeInput as HTMLElement, 'Camp hall');

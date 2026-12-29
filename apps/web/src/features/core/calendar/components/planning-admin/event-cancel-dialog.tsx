@@ -28,6 +28,7 @@ import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
 import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatInstantRangeOf } from '@/shared/utils/church-time';
@@ -134,7 +135,7 @@ export function EventCancelDialog({
   const word = m.cancellation_confirm_word();
   // The server's rule: trimmed, any letter case, nothing else.
   const typedMatches = typed.trim().toLowerCase() === word.toLowerCase();
-  const error = cancel.error ?? preview.error;
+  const error = cancel.error;
 
   // Opening previews the impact, whether the trigger or a row's menu opened it.
   useEffect(() => {
@@ -285,6 +286,12 @@ export function EventCancelDialog({
                   />
                 </div>
               </div>
+            ) : preview.isError ? (
+              <RetryAlert
+                message={requestErrorMessage(preview.error)}
+                testId="event-cancel-preview-error"
+                onRetry={() => preview.mutate()}
+              />
             ) : preview.isPending ? (
               <Pending
                 label={

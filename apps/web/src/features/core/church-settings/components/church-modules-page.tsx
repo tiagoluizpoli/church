@@ -36,6 +36,7 @@ const INCLUDED = [
  */
 export function ChurchModulesPage({
   seesBills,
+  bills,
   asked,
   onAsked,
   payment,
@@ -85,6 +86,7 @@ export function ChurchModulesPage({
               terms={data.terms}
               turnOnBlocked={data.turnOnBlocked}
               seesBills={seesBills}
+              bills={bills}
               asked={asked}
               onAsked={onAsked}
               payment={payment}

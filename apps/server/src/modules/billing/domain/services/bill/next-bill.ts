@@ -17,12 +17,15 @@ import { billDueDayOf } from './bill-due-day';
 import type {
   CentavosOfInput,
   FirstBillOnInput,
+  HasBilledModuleOnInput,
   LockedFromOfInput,
   NextBill,
   NextBillLine,
   NextBillNote,
   NextBillOfInput,
   NoBillOfInput,
+  NoBillReason,
+  NoBillReasonOfInput,
   PriceOnInput,
   UncoveredFromInput,
 } from './next-bill.types';
@@ -221,6 +224,33 @@ export function nextBillOf({
     notes,
     totalCentavos: lines.reduce((sum, line) => sum + line.amountCentavos, 0),
   };
+}
+
+/** Whether a paid Module is on that is billed: a locked one is on but billed no more. */
+export function hasBilledModuleOn({
+  modules,
+  notes,
+}: HasBilledModuleOnInput): boolean {
+  return modules.some(
+    ({ module, isOn }) =>
+      isOn && !notes.some((note) => 'locked' in note && note.module === module),
+  );
+}
+
+/**
+ * Why the 1st will issue no Bill, by the rule `issuedBillOf` issues by: no
+ * line and no paid Module billed then. Null when a Bill comes, at R$ 0 too.
+ */
+export function noBillReasonOf({
+  bill: { lines, notes },
+  modules,
+  goingOff,
+}: NoBillReasonOfInput): Exclude<NoBillReason, 'courtesy'> | null {
+  if (lines.length > 0) return null;
+  const staying = modules.filter(({ module }) => !goingOff.includes(module));
+  if (hasBilledModuleOn({ modules: staying, notes })) return null;
+  if (notes.some((note) => 'locked' in note)) return 'locked';
+  return goingOff.length > 0 ? 'turning-off' : 'no-module';
 }
 
 /** The answer for a month a Courtesy leaves without a Bill: no line, nothing to pay. */

@@ -82,12 +82,14 @@ export function useChangedBill({
 }: UseChangedBillInput): ChangedBill {
   const before = useNextBill({ changes: [], enabled });
   const after = useNextBill({ changes: change ? [change] : [], enabled });
-  const queries = [before, after];
+  // The window speaks of the Bills as they are now too: nobody confirms before that is read.
+  const billing = useBilling({ enabled });
+  const queries = [before, after, billing];
   const status = queries.some(({ isFetching }) => isFetching)
     ? 'loading'
     : queries.some(({ isError }) => isError)
       ? 'failed'
-      : before.data && after.data
+      : before.data && after.data && billing.data
         ? 'ready'
         : 'loading';
   const proRated =

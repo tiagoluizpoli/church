@@ -29,6 +29,7 @@ import { adminApi } from '@/utils/api-instances';
 export interface TemplateDeleteDialogProps {
   /** Mount only while a delete is being attempted, so each attempt reads fresh usage. */
   templateId: string;
+  templateName: string;
   /** Public blocks the deletion removes from the Church Programme. */
   publicBlockCount: number;
   onClose: () => void;
@@ -38,6 +39,7 @@ export interface TemplateDeleteDialogProps {
 /** Confirms deletion with the distinct-Ministry count; never deletes on an unread count. */
 export function TemplateDeleteDialog({
   templateId,
+  templateName,
   publicBlockCount,
   onClose,
   onDeleted,
@@ -88,7 +90,7 @@ export function TemplateDeleteDialog({
       <AlertDialogContent data-testid="template-delete-dialog">
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {m.event_templates_delete_title()}
+            {m.event_templates_delete_title({ name: templateName })}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {schedulingOff

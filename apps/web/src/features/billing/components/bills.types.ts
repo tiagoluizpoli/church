@@ -29,6 +29,30 @@ export interface CurrentBillPanelProps extends BillPanelProps {
   showsServiceInvoices: boolean;
 }
 
+export interface BillDatesProps {
+  bill: Pick<ChurchBill, 'month' | 'issuedAt' | 'dueOn' | 'standing'>;
+  /** The month first, where no heading names it. */
+  showsMonth?: boolean;
+}
+
+export interface BillPartsProps extends BillPanelProps {
+  bill: Pick<ChurchBill, 'lines' | 'totalCentavos' | 'forgivenReason'>;
+}
+
+export interface PastBillWindowProps extends BillPanelProps {
+  bill: ChurchBill;
+  /** The Bill stays while the window closes. */
+  isOpen: boolean;
+  showsServiceInvoices: boolean;
+  onClose: () => void;
+}
+
+/** The past Bill last opened from its eye. */
+export interface ViewedBill {
+  bill: ChurchBill;
+  isOpen: boolean;
+}
+
 export interface BillInvoiceProps {
   bill: Pick<ChurchBill, 'id' | 'month' | 'serviceInvoice'>;
   /** The table's column: a word per state, on the row's one line. */

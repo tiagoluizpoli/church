@@ -155,26 +155,30 @@ function PlanningAdminLayout() {
     // Dialogs inherit it through their portals: 44px controls on a phone.
     <FormControlSizeProvider size={isPhone ? 'touch' : 'default'}>
       <WorkspacePage data-testid="planning-admin-page">
-        <WorkspaceIntroPanel
-          key={pathname}
-          title={intro.title}
-          titleTestId={
-            nameAndStatus && intro.title === nameAndStatus.name
-              ? 'selected-cycle-name'
-              : undefined
-          }
-          description={intro.description}
-          autoFocusTitle
-          aside={
-            isReviewingCyclePath({ pathname }) ? (
-              <CycleHeader showName={false} />
-            ) : isTemplatesView ? (
-              <PlanningTemplateLibraryStats />
-            ) : isPlainListView ? (
-              <CycleListStats />
-            ) : null
-          }
-        />
+        {/* An Event's own page heads itself, with the Event's name. */}
+        {isEventEditorPath({ pathname }) &&
+        !isEventCreatePath({ pathname }) ? null : (
+          <WorkspaceIntroPanel
+            key={pathname}
+            title={intro.title}
+            titleTestId={
+              nameAndStatus && intro.title === nameAndStatus.name
+                ? 'selected-cycle-name'
+                : undefined
+            }
+            description={intro.description}
+            autoFocusTitle
+            aside={
+              isReviewingCyclePath({ pathname }) ? (
+                <CycleHeader showName={false} />
+              ) : isTemplatesView ? (
+                <PlanningTemplateLibraryStats />
+              ) : isPlainListView ? (
+                <CycleListStats />
+              ) : null
+            }
+          />
+        )}
 
         {isTemplatesView ||
         isPlainListView ||

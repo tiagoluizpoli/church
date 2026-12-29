@@ -17,7 +17,6 @@ import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
-import { useModuleOff } from '@/shared/hooks/use-module-off';
 import { adminApi } from '@/utils/api-instances';
 
 export type { EventDetailsFormProps } from './event-details-form.types';
@@ -29,7 +28,11 @@ function updateBlock({ blocks, key, patch }: UpdateBlockInput) {
 }
 
 /** Open-state title/location correction; no graph change, no Notification. */
-export function EventDetailsForm({ cycleId, graph }: EventDetailsFormProps) {
+export function EventDetailsForm({
+  cycleId,
+  graph,
+  actions,
+}: EventDetailsFormProps) {
   const {
     event: { id: eventId, title: savedTitle, location: savedLocation },
   } = graph;
@@ -39,7 +42,6 @@ export function EventDetailsForm({ cycleId, graph }: EventDetailsFormProps) {
   const [location, setLocation] = useState(savedLocation ?? '');
   const [blocks, setBlocks] = useState(() => editEventForm({ graph }).blocks);
   const { access } = useCallerCapabilities();
-  const schedulingOff = useModuleOff({ module: 'scheduling' });
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
   // Público and place are sent only by who may change the Church's Events.
   const changesEvents = access.can({
@@ -97,18 +99,13 @@ export function EventDetailsForm({ cycleId, graph }: EventDetailsFormProps) {
 
   return (
     <form
-      className="space-y-4"
+      className="max-w-3xl space-y-4"
       data-testid="event-details-form"
       onSubmit={(event) => {
         event.preventDefault();
         if (canSave) mutation.mutate();
       }}
     >
-      <p className="text-muted-foreground text-sm">
-        {schedulingOff
-          ? m.event_details_description_scheduling_off()
-          : m.event_details_description()}
-      </p>
       <div className="space-y-1">
         <Label htmlFor="event-title">{m.event_editor_title_label()}</Label>
         <Input
@@ -127,6 +124,7 @@ export function EventDetailsForm({ cycleId, graph }: EventDetailsFormProps) {
         <Input
           id="event-location"
           value={location}
+          placeholder={m.event_editor_location_placeholder()}
           onChange={(event) => {
             setError(null);
             setLocation(event.target.value);
@@ -184,6 +182,7 @@ export function EventDetailsForm({ cycleId, graph }: EventDetailsFormProps) {
             : m.event_details_submit()}
         </Button>
         <CancelToCycle cycleId={cycleId} />
+        {actions}
       </div>
     </form>
   );

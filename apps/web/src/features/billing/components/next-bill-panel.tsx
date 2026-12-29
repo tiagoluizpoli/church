@@ -15,6 +15,7 @@ import type {
   NextBillPanelProps,
   TrialEndInput,
 } from '@/features/billing/components/next-bill-panel.types';
+import { noBillText } from '@/features/billing/components/no-bill-text';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatListPrice } from '@/shared/billing/format-list-price';
 import { formatCount, rangeText } from '@/shared/billing/member-range-text';
@@ -66,8 +67,19 @@ export function NextBillPanel({ nameOf }: NextBillPanelProps) {
   const titleId = useId();
   const query = useNextBill({ changes: [], enabled: true });
   const bill = query.data;
-  // A Courtesy month gets no Bill: no dates, lines, notes or total to show.
-  const isCourtesy = bill?.noBillReason === 'courtesy';
+  // A month with no Bill: no dates, lines, notes or total to show.
+  const noBill = bill ? noBillText(bill) : null;
+  // Said here too: Finance alone can't open Módulos.
+  const turnOffs = bill?.turningOff.map(({ module, day }) => (
+    <p key={module} className="text-pretty text-muted-foreground text-sm">
+      {day
+        ? m.next_bill_turns_off_on({
+            module: nameOf(module),
+            date: dayAndMonth(day),
+          })
+        : m.next_bill_turns_off_after_event({ module: nameOf(module) })}
+    </p>
+  ));
 
   return (
     <section
@@ -79,7 +91,7 @@ export function NextBillPanel({ nameOf }: NextBillPanelProps) {
         <h2 id={titleId} className="workspace-section-title">
           {m.next_bill_title()}
         </h2>
-        {bill && !isCourtesy ? (
+        {bill && !noBill ? (
           <p className="text-muted-foreground text-sm">
             {m.next_bill_dates({
               issued: dayAndMonth(bill.issuedOn),
@@ -88,10 +100,11 @@ export function NextBillPanel({ nameOf }: NextBillPanelProps) {
           </p>
         ) : null}
       </div>
-      {isCourtesy ? (
-        <p className="text-pretty text-muted-foreground text-sm">
-          {m.next_bill_courtesy()}
-        </p>
+      {noBill ? (
+        <>
+          <p className="text-pretty text-muted-foreground text-sm">{noBill}</p>
+          {turnOffs}
+        </>
       ) : bill ? (
         <>
           {bill.lines.length > 0 ? (
@@ -136,6 +149,7 @@ export function NextBillPanel({ nameOf }: NextBillPanelProps) {
                   })}
             </p>
           ))}
+          {turnOffs}
           <div className="flex items-baseline justify-between gap-3 border-t pt-3">
             <span className="font-semibold text-base">
               {m.next_bill_total()}

@@ -21,7 +21,7 @@ export interface UseChangedBillInput {
   enabled: boolean;
 }
 
-/** The next Bill with the asked change beside the one without it. */
+/** The next Bill with the asked change beside the one without it, once the Bills as they are now are read too. */
 export interface ChangedBill {
   /** Ready only with both answers just read, for this very change. */
   status: 'loading' | 'failed' | 'ready';

@@ -71,6 +71,25 @@ export function formatMonthName({
   }).format(new Date(`${day}T00:00:00Z`));
 }
 
+export interface ShortWeekdayDateInput extends CalendarDayLocaleInput {
+  withYear?: boolean;
+}
+
+/** `dom., 03/01` / `Sun, 01/03`: short weekday, day and month in the locale's order. */
+export function formatShortWeekdayDate({
+  day,
+  locale,
+  withYear,
+}: ShortWeekdayDateInput): string {
+  return new Intl.DateTimeFormat(locale, {
+    weekday: 'short',
+    day: '2-digit',
+    month: '2-digit',
+    year: withYear ? 'numeric' : undefined,
+    timeZone: 'UTC',
+  }).format(new Date(`${day}T00:00:00Z`));
+}
+
 /** `Monday, 04/01/2027` / `Segunda-feira, 04/01/2027`. */
 export function formatCalendarDayWithWeekday({
   day,

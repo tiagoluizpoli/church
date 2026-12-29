@@ -66,9 +66,10 @@ export function offDataText({
   }
   if (!toldDeletionOn) {
     if (!deletionOn) return null;
-    return texts.offKept({
-      day: formatCalendarDateOnly({ value: deletionOn }),
-    });
+    const day = formatCalendarDateOnly({ value: deletionOn });
+    return cannotTurnOn
+      ? texts.offKeptRefused({ day })
+      : texts.offKept({ day });
   }
   const day = formatCalendarDateOnly({ value: toldDeletionOn });
   return cannotTurnOn ? texts.offToldRefused({ day }) : texts.offTold({ day });
@@ -114,13 +115,13 @@ export function trialRunning({
  * What a flipped switch means for the Module's Trial, in the Church's days: a
  * first turn-on starts it, one inside it is free to its last day, one after it
  * costs money from today; a turn-off inside it applies at once and stops no
- * day of it, one after it waits for the end of the month already paid for.
+ * day of it, one after it waits for the month's end.
  */
 export function trialMeaning({
   item: { isOn, locked, trial, free, listPriceReais },
   timeZone,
   proRatedCentavos,
-  owes,
+  isMonthPaid,
 }: TrialMeaningInput): string | null {
   const churchToday = today({ instant: now(), timeZone });
   if (isOn) {
@@ -146,10 +147,9 @@ export function trialMeaning({
     const monthEnd = addCalendarDays({ day: nextMonth, days: -1 });
     const date = dayAndMonth(monthEnd);
     if (locked) return m.church_modules_month_end_off_locked({ date });
-    // Under a Courtesy, or with a Bill overdue, no month is paid.
-    return free || owes
-      ? m.church_modules_month_end_off_courtesy({ date })
-      : m.church_modules_month_end_off({ date });
+    return isMonthPaid && !free
+      ? m.church_modules_month_end_off({ date })
+      : m.church_modules_month_end_off_unpaid({ date });
   }
   if (listPriceReais === null) return null;
   const price = pricePerMonth({ priceReais: listPriceReais });

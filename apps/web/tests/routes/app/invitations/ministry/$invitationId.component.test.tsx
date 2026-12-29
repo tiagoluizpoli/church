@@ -893,7 +893,7 @@ describe('the existing-member Ministry Invitation redemption route', () => {
     ).toBeEnabled();
   });
 
-  it('when the decline request fails, says so and keeps "Sim, recusar" usable (#1578)', async () => {
+  it('when the decline request fails, says so and keeps "Recusar convite" usable (#1578)', async () => {
     const { default: userEvent } = await import('@testing-library/user-event');
     getMinistryInvitationStatus.mockResolvedValue(REDEEMABLE);
     declineMinistryInvitation.mockRejectedValue(

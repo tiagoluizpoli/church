@@ -2114,7 +2114,7 @@ describe('Pix Automático, with its setting on', () => {
     );
     await user.click(
       within(await screen.findByRole('alertdialog')).getByRole('button', {
-        name: 'Manter Pix Automático',
+        name: 'Cancelar',
       }),
     );
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
@@ -2133,9 +2133,7 @@ describe('Pix Automático, with its setting on', () => {
     );
     expect(cancels).toBe(1);
 
-    await user.click(
-      within(confirm).getByRole('button', { name: 'Manter Pix Automático' }),
-    );
+    await user.click(within(confirm).getByRole('button', { name: 'Cancelar' }));
     await waitFor(() => expect(screen.queryByRole('alertdialog')).toBeNull());
     await user.click(
       within(await option()).getByRole('button', { name: 'Desativar' }),

@@ -60,7 +60,7 @@ export function ProposalRail({
       {days}
       {people.length > 0 && (
         <section className="space-y-2">
-          <h3 className="font-semibold text-base">
+          <h3 className="font-semibold text-sm">
             {m.builder_proposal_rail_load_heading()}
           </h3>
           <ul className="divide-y">
@@ -109,7 +109,7 @@ export function ProposalRail({
         </section>
       )}
       <section className="space-y-2">
-        <h3 className="font-semibold text-base">
+        <h3 className="font-semibold text-sm">
           {m.builder_proposal_rail_open_heading()}{' '}
           <span className="font-normal text-muted-foreground tabular-nums">
             ({openCount})

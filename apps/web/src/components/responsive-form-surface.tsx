@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -173,9 +174,9 @@ export function ResponsiveFormSurface({
             >
               {children}
             </ScrollArea>
-          ) : (
-            children
-          )}
+          ) : children ? (
+            <DialogBody>{children}</DialogBody>
+          ) : null}
           {footer ? (
             <DialogFooter
               className={

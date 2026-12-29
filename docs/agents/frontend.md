@@ -9,8 +9,9 @@ Load for frontend or UI work.
   a screen that mixes several is put together in its route (`src/routes/`).
   `bun run validate:boundaries` enforces it.
 - Build UI from shadcn components where one exists.
-- A dialog you edit puts long content in the shared `DialogBody` and its actions in
-  `DialogFooter`, so they stay on screen
+- A window is a `ResponsiveFormSurface`, with its actions in `footer` so they stay on
+  screen, or an `AlertDialog` for a short yes/no question; never `Dialog` or `Drawer`
+  directly ([Sheets & Overlays](../../apps/web/DESIGN.md#sheets--overlays))
   ([Adopt house components on touch](../../.specify/memory/constitution.md#core-rules)).
 - Keep sensitive operations on the server.
 - Ask what the caller may do through `useCallerCapabilities().access`, never by

@@ -61,7 +61,9 @@ describe('CycleDeleteDialog', () => {
     renderDialog({ eventCount: count });
 
     expect(
-      await screen.findByRole('alertdialog', { name: 'Excluir Outubro?' }),
+      await screen.findByRole('alertdialog', {
+        name: 'Excluir o ciclo Outubro?',
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText(line)).toBeInTheDocument();
     expect(deleteCycle).not.toHaveBeenCalled();

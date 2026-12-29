@@ -146,7 +146,6 @@ export function SwapRequestSheet({
       }
     >
       {step === 'reason' ? (
-        // The phone drawer's header ends flush on the body; the dialog spaces it itself.
         <div className="space-y-2">
           <Label htmlFor="swap-reason">{m.swap_reason_label()}</Label>
           <Textarea

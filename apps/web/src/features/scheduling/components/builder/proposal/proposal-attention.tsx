@@ -145,7 +145,7 @@ export function ProposalAttention({
     <div className="space-y-6 py-3">
       {people.length > 0 && (
         <section className="space-y-2">
-          <h3 className="font-semibold text-base">
+          <h3 className="font-semibold text-sm">
             {m.builder_proposal_attention_load_heading()}
           </h3>
           <p className="text-muted-foreground">
@@ -185,7 +185,7 @@ export function ProposalAttention({
       )}
       {onlyOption.length > 0 && (
         <section className="space-y-2">
-          <h3 className="font-semibold text-base">
+          <h3 className="font-semibold text-sm">
             {m.builder_proposal_attention_only_heading()}
           </h3>
           <ul>

@@ -164,26 +164,24 @@ export function MinistryRoles({ ministryId }: MinistryRolesProps) {
         />
       )}
       <MinistryNameDialog
-        open={nameDialog !== null}
+        open={nameDialog?.mode === 'add'}
         onClose={() => setNameDialog(null)}
-        title={
-          nameDialog?.mode === 'rename'
-            ? m.ministry_roles_rename_title()
-            : m.ministry_roles_add_title()
-        }
-        description={
-          nameDialog?.mode === 'add'
-            ? m.ministry_roles_add_description()
-            : undefined
-        }
-        submitLabel={
-          nameDialog?.mode === 'rename'
-            ? m.ministry_roles_rename_submit()
-            : m.ministry_roles_add_submit()
-        }
-        initialName={nameDialog?.mode === 'rename' ? nameDialog.role.name : ''}
+        title={m.ministry_roles_add_title()}
+        description={m.ministry_roles_add_description()}
+        submitLabel={m.ministry_roles_add_submit()}
+        initialName=""
         onSave={save}
       />
+      {nameDialog?.mode === 'rename' ? (
+        <MinistryNameDialog
+          open
+          onClose={() => setNameDialog(null)}
+          title={m.ministry_roles_rename_title()}
+          submitLabel={m.ministry_roles_rename_submit()}
+          initialName={nameDialog.role.name}
+          onSave={save}
+        />
+      ) : null}
       {archiving ? (
         <ArchiveRoleDialog
           ministryId={ministryId}

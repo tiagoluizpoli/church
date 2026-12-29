@@ -73,9 +73,15 @@ export function NextBillPanel({ nameOf }: NextBillPanelProps) {
   const turnOffs = bill?.turningOff.map(({ module, day }) => (
     <p key={module} className="text-pretty text-muted-foreground text-sm">
       {day
-        ? m.next_bill_turns_off_on({
+        ? m.next_bill_turns_off_after({
             module: nameOf(module),
-            date: dayAndMonth(day),
+            // Its last day on, as Módulos says it.
+            date: formatDayAndMonth({
+              day: addCalendarDays({
+                day: parseCalendarDay({ value: day }),
+                days: -1,
+              }),
+            }),
           })
         : m.next_bill_turns_off_after_event({ module: nameOf(module) })}
     </p>

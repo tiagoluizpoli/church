@@ -1788,7 +1788,7 @@ describe('Próxima fatura when no Bill comes, or a Module turns off (#2058)', ()
     const region = await nextBill();
     expect(
       await within(region).findByText(
-        'Escala de voluntários desliga em 01/01.',
+        'Escala de voluntários desliga depois de 31/12.',
       ),
     ).toBeVisible();
     // A R$ 0 Bill is still issued.
@@ -1806,7 +1806,7 @@ describe('Próxima fatura when no Bill comes, or a Module turns off (#2058)', ()
     const region = await nextBill();
     await waitFor(() =>
       expect(region).toHaveTextContent(
-        /^Próxima faturaSem fatura durante a cortesiaEscala de voluntários desliga em 01\/01\.$/,
+        /^Próxima faturaSem fatura durante a cortesiaEscala de voluntários desliga depois de 31\/12\.$/,
       ),
     );
   });

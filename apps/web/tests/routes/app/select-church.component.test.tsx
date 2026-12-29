@@ -242,6 +242,27 @@ describe('select-church route (church lobby)', () => {
     ).not.toHaveLength(0);
   });
 
+  it("calls the Owner by that role on the Church's card", async () => {
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [
+        {
+          ...church({ churchId: 'church-a', name: 'Igreja Central' }),
+          accessLevel: 'admin',
+          isOwner: true,
+        },
+      ],
+    });
+
+    renderSelectChurch();
+
+    expect(
+      await screen.findAllByText(new RegExp(`^${m.access_role_owner()} · `)),
+    ).not.toHaveLength(0);
+    expect(
+      screen.queryByText(new RegExp(`^${m.select_church_access_admin()} · `)),
+    ).toBeNull();
+  });
+
   it('selects a Church and reloads the app into the dashboard', async () => {
     const user = userEvent.setup();
     listActiveChurchOptions.mockResolvedValue({

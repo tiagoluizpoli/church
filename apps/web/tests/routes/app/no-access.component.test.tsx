@@ -46,6 +46,14 @@ describe('no-access route (F10)', () => {
     ).toHaveFocus();
   });
 
+  it('puts the panel inside the main landmark', async () => {
+    renderRoute({ initialPath: '/app/no-access' });
+
+    expect(await screen.findByRole('main')).toHaveTextContent(
+      m.no_access_title(),
+    );
+  });
+
   it('names the former Church when redirected here with removedFrom', async () => {
     renderRoute({ initialPath: '/app/no-access?removedFrom=Igreja+Central' });
 

@@ -61,8 +61,9 @@ function ChurchCard({
   disabled,
   onOpen,
 }: ChurchCardProps) {
-  const role =
-    church.accessLevel === 'admin'
+  const role = church.isOwner
+    ? m.access_role_owner()
+    : church.accessLevel === 'admin'
       ? m.select_church_access_admin()
       : m.select_church_access_member();
   const lastOpened = church.lastOpenedAt

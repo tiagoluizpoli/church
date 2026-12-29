@@ -9,13 +9,22 @@ import type {
   ListChurchMembershipsByUserIdInput,
   TouchChurchMembershipOpenedInput,
 } from '../../domain/contracts/infrastructure/church-membership.repository';
-import { isChurchAdmin } from '../repositories/access-conditions';
+import {
+  isChurchAdmin,
+  isChurchOwner,
+} from '../repositories/access-conditions';
 import { getClient } from '../repositories/helpers';
 import type { DrizzleChurchMembershipRepositoryInput } from './drizzle-church-membership-repository.types';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
 
 /** The User's own Church Membership row: are they an admin of that Church? */
 const ownAdminAccess = isChurchAdmin({
+  userId: member.userId,
+  churchId: member.organizationId,
+});
+
+/** The same row: are they its Owner? */
+const ownOwnership = isChurchOwner({
   userId: member.userId,
   churchId: member.organizationId,
 });
@@ -61,6 +70,7 @@ export class DrizzleChurchMembershipRepository
       .select({
         organizationId: member.organizationId,
         isAdmin: ownAdminAccess,
+        isOwner: ownOwnership,
         lastOpenedAt: member.lastOpenedAt,
         churchName: organization.name,
         timezone: church.timezone,
@@ -90,6 +100,7 @@ export class DrizzleChurchMembershipRepository
     return rows.map((row) => ({
       churchId: row.organizationId as ChurchId,
       accessLevel: row.isAdmin ? 'admin' : 'member',
+      isOwner: row.isOwner,
       churchName: row.churchName,
       timezone: row.timezone,
       logoKey: row.logoKey,

@@ -218,6 +218,28 @@ describe('the reset-password route', () => {
     expect(resetPassword).not.toHaveBeenCalled();
   });
 
+  it('says the minimum before any mistake and can show what was typed', async () => {
+    renderRecovery('/reset-password?token=abc');
+
+    const password = await screen.findByLabelText(
+      m.password_recovery_new_password_label(),
+    );
+    expect(password).toHaveAccessibleDescription(
+      m.password_recovery_password_hint(),
+    );
+    expect(password).toHaveAttribute('aria-invalid', 'false');
+
+    const eye = screen.getByRole('button', { name: m.auth_password_show() });
+    await userEvent.click(eye);
+    expect(password).toHaveAttribute('type', 'text');
+
+    await submitNewPassword('short');
+    expect(password).toHaveAttribute('aria-invalid', 'true');
+    expect(password).toHaveAccessibleDescription(
+      m.password_recovery_password_too_short(),
+    );
+  });
+
   it('shows the expired-link recovery when the server refuses the token', async () => {
     resetPassword.mockResolvedValue({
       data: null,
@@ -263,6 +285,11 @@ describe('the reset-password route', () => {
     expect(
       screen.getByRole('link', {
         name: m.password_recovery_request_new_link(),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('heading', {
+        name: m.password_recovery_link_expired_title(),
       }),
     ).toBeVisible();
     expect(

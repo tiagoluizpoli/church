@@ -125,6 +125,8 @@ paths:
                           enum:
                             - member
                             - admin
+                        isOwner:
+                          type: boolean
                         availableAreas:
                           type: array
                           items:
@@ -151,6 +153,7 @@ paths:
                         - name
                         - timezone
                         - accessLevel
+                        - isOwner
                         - availableAreas
                         - logoUrl
                         - accentColor

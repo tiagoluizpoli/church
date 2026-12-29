@@ -5,11 +5,7 @@ import type {
   PublicContactsSectionProps,
 } from './public-contacts-section.types';
 import { networkIcon } from '@/components/social-network-icons';
-
-const BRAZIL_CALLING_CODE = '55';
-const AREA_CODE_DIGITS = 2;
-/** `(11) 99999-0000`: the hyphen sits before the last four digits. */
-const LINE_TAIL_DIGITS = 4;
+import { formatPhone } from '@/shared/utils/phone';
 
 /** The link that opens the right app; a mobile phone is a WhatsApp chat when marked. */
 function contactTarget({ contact }: ContactTargetInput) {
@@ -17,17 +13,11 @@ function contactTarget({ contact }: ContactTargetInput) {
     return { href: `mailto:${contact.value}`, label: contact.value };
   }
   const digits = contact.value.replace(/\D/g, '');
-  const national = digits.startsWith(BRAZIL_CALLING_CODE)
-    ? digits.slice(BRAZIL_CALLING_CODE.length)
-    : digits;
-  const area = national.slice(0, AREA_CODE_DIGITS);
-  const rest = national.slice(AREA_CODE_DIGITS);
-  const split = rest.length - LINE_TAIL_DIGITS;
   return {
     href: contact.isWhatsApp
       ? `https://wa.me/${digits}`
       : `tel:${contact.value}`,
-    label: `(${area}) ${rest.slice(0, split)}-${rest.slice(split)}`,
+    label: formatPhone(contact.value),
   };
 }
 

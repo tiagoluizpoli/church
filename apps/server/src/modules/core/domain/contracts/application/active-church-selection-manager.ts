@@ -23,6 +23,8 @@ export interface ChurchSelectionOption {
   name: string;
   timezone: string;
   accessLevel: ChurchAccessLevel;
+  /** Whether the caller is this Church's Owner. */
+  isOwner: boolean;
   availableAreas: ApplicationArea[];
   /** Public URL of the Church logo, or null when it has none (the app shows the platform logo then). */
   logoUrl: string | null;

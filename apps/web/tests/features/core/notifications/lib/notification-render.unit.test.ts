@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
+import { Calendar } from 'lucide-react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   resolveNotificationDestination as destinationIn,
@@ -444,9 +445,8 @@ describe('Event changed Notification (N10 add)', () => {
     expect(title).toBe('Novo evento em Outubro: Vigília');
     expect(summary).toContain('Ana adicionou em');
     expect(summary).toContain('19:00–21:00');
-    expect(details).toEqual([
-      { change: 'added', text: 'Seu ministério: Louvor' },
-    ]);
+    // No "Adicionado" label: the Event is new, not the Ministry.
+    expect(details).toEqual([{ text: 'Seu ministério: Louvor' }]);
   });
 
   it('renders the English anchor title', () => {
@@ -1026,17 +1026,20 @@ describe('leader level changed in a Ministry', () => {
       },
     }) as GetNotifications200ItemsItem;
 
-  it('tells a new leader in pt-BR, opening Início', () => {
+  it('tells a new leader in pt-BR, opening the Ministry', () => {
     overwriteGetLocale(() => 'pt-BR');
     const item = levelChanged('leader');
 
     expect(renderNotification(item)).toEqual({
       title: 'Agora você é líder de Louvor',
       summary: 'Você agora cuida das escalas e das pessoas deste ministério.',
-      details: [],
+      details: [{ text: 'Abrir o ministério' }],
     });
     expect(resolveNotificationDestination(item)).toEqual({
-      target: { to: '/app' },
+      target: {
+        to: '/app/ministries/$ministryId',
+        params: { ministryId: ID },
+      },
       isFallback: false,
     });
   });
@@ -1062,7 +1065,7 @@ describe('leader level changed in a Ministry', () => {
     expect(renderNotification(levelChanged('leader'))).toEqual({
       title: 'You are now a leader of Louvor',
       summary: 'You now look after the schedules and people of this Ministry.',
-      details: [],
+      details: [{ text: 'Open the ministry' }],
     });
     expect(renderNotification(levelChanged('volunteer'))).toEqual({
       title: 'You are now a volunteer in Louvor',
@@ -1091,16 +1094,22 @@ describe('a new leader told while the Church had Scheduling off', () => {
       'pt-BR',
       'Agora você é líder de Louvor',
       'Você agora cuida das pessoas deste ministério.',
+      'Abrir o ministério',
     ],
     [
       'en',
       'You are now a leader of Louvor',
       'You now look after the people of this Ministry.',
+      'Open the ministry',
     ],
-  ] as const)('says nothing of schedules in %s', (locale, title, summary) => {
+  ] as const)('says nothing of schedules in %s', (locale, title, summary, open) => {
     overwriteGetLocale(() => locale);
 
-    expect(renderNotification(item)).toEqual({ title, summary, details: [] });
+    expect(renderNotification(item)).toEqual({
+      title,
+      summary,
+      details: [{ text: open }],
+    });
   });
 });
 
@@ -1325,5 +1334,11 @@ describe('Billing Notifications that open a page', () => {
     const item = { ...base, kind, data: {} } as GetNotifications200ItemsItem;
 
     expect(resolveNotificationDestination(item).target).toEqual({ to });
+  });
+});
+
+describe('the Eventos category', () => {
+  it('is a plain calendar: not every event message is a cancellation', () => {
+    expect(catalog.categories.events.Icon).toBe(Calendar);
   });
 });

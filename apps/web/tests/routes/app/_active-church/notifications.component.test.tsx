@@ -415,6 +415,19 @@ describe('Notifications page', () => {
     expect(getNotifications).toHaveBeenCalledWith();
   });
 
+  it('keeps the eyes in one line: a read row holds the menu place at the button size', async () => {
+    getNotifications.mockResolvedValue(page([{ ...invitation, readAt: NOW }]));
+    renderPage();
+
+    const title = 'Você foi convidado para servir em Recepção';
+    const eye = within(await desktopRow(title)).getByRole('button', {
+      name: m.row_actions_view_label({ name: title }),
+    });
+
+    // jsdom lays nothing out: the icon button is `size-8`, so the empty place is too.
+    expect(eye.nextElementSibling).toHaveClass('size-8', 'max-md:size-11');
+  });
+
   it('marks a row read and goes to its target with the eye', async () => {
     getNotifications.mockResolvedValue(page([updated, invitation]));
     const { router } = renderPage();

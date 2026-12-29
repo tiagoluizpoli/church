@@ -8,6 +8,7 @@ import { Button } from '@/components/ui/button';
 import {
   Popover,
   PopoverContent,
+  PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -171,9 +172,9 @@ export function NotificationBell() {
         <UnreadBadge count={unread.unreadCount} />
       </PopoverTrigger>
       <PopoverContent align="end" className="w-96 gap-0 p-2">
-        <p className="px-2 pt-1 pb-2 font-semibold">
+        <PopoverTitle className="px-2 pt-1 pb-2 font-semibold text-xs">
           {m.notification_bell_label()}
-        </p>
+        </PopoverTitle>
         {list}
       </PopoverContent>
     </Popover>

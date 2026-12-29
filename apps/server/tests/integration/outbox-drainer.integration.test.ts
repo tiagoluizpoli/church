@@ -1067,12 +1067,7 @@ describe('Volunteer Transfer digests through the Notifier (ticket #623, integrat
         },
       });
       expect(email.request.text).toContain(`- ${shiftLine}`);
-      expect(email.request.text).toContain(
-        m.email_transfer_digest_timezone(
-          { timeZone: 'America/Sao_Paulo' },
-          ptBR,
-        ),
-      );
+      expect(email.request.text).not.toContain('America/Sao_Paulo');
       expect(email.request.text).toContain(
         `${m.email_transfer_digest_action({}, ptBR)}: https://app.test/app/schedules?church=${fixture.churchB.id}`,
       );

@@ -415,6 +415,34 @@ describe('prepareEmail — leader level changed', () => {
   });
 });
 
+describe('prepareEmail — where a level change leads', () => {
+  it.each([
+    ['pt-BR', 'leader', 'Abrir o ministério'],
+    ['en', 'leader', 'Open the ministry'],
+    ['pt-BR', 'volunteer', 'Ir para o início'],
+    ['en', 'volunteer', 'Go to Home'],
+  ] as const)('labels the button in %s for a %s', (locale, level, label) => {
+    const { request } = prepareEmail({
+      payload: {
+        kind: 'ministry.leader-level-changed',
+        to: 'member@example.com',
+        churchName: 'Igreja',
+        churchLogoUrl: null,
+        churchAccent: null,
+        recipientFirstName: 'Maria',
+        ministryName: 'Louvor',
+        ministryAccessLevel: level,
+        actionUrl: 'https://app.church.test/app',
+      },
+      from,
+      locale,
+      appName,
+    });
+
+    expect(request.text).toContain(`${label}: https://app.church.test/app`);
+  });
+});
+
 describe('prepareEmail — Volunteer Transfer digests (N11–12)', () => {
   const ptBR = { locale: 'pt-BR' } as const;
   const churchName = 'Grace & <Truth>';
@@ -483,10 +511,6 @@ describe('prepareEmail — Volunteer Transfer digests (N11–12)', () => {
         m.email_greeting_notification({ firstName: 'Léo' }, ptBR),
         subject,
         m.email_transfer_digest_body({}, ptBR),
-        m.email_transfer_digest_timezone(
-          { timeZone: 'America/Sao_Paulo' },
-          ptBR,
-        ),
         `- ${shiftLine}`,
         `${m.email_transfer_digest_action({}, ptBR)}: ${actionUrl}`,
         `--\n${m.email_footer_membership({ churchName }, ptBR)}`,
@@ -498,6 +522,9 @@ describe('prepareEmail — Volunteer Transfer digests (N11–12)', () => {
     );
     expect(request.html).toContain(`<a href="${actionUrl}"`);
     expect(request.html).not.toContain('<b>Hospitality</b>');
+    for (const body of [request.text, request.html]) {
+      expect(body).not.toContain('America/Sao_Paulo');
+    }
     expect(request.html).not.toContain('&amp;amp;');
   });
 

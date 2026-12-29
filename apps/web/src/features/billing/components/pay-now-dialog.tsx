@@ -100,12 +100,12 @@ export function PayNowDialog({
       <div>
         <PaymentConfirmed isPaid={isPaid} month={bill.month} />
         {isPaid ? null : data ? (
-          <div className="grid gap-6 pt-2 sm:grid-cols-2 md:pt-0">
+          <div className="grid gap-6 sm:grid-cols-2">
             <PixSection pix={data.pix} />
             <div className="space-y-6">
               {data.boleto ? (
                 <section className="space-y-3">
-                  <h3 className="font-semibold text-base">
+                  <h3 className="font-semibold text-sm">
                     {m.billing_pay_boleto_title()}
                   </h3>
                   <div className="space-y-1">
@@ -150,7 +150,7 @@ export function PayNowDialog({
               ) : null}
               {data.cardPageUrl ? (
                 <section className="space-y-3">
-                  <h3 className="font-semibold text-base">
+                  <h3 className="font-semibold text-sm">
                     {m.billing_pay_card_title()}
                   </h3>
                   <a

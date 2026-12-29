@@ -223,6 +223,7 @@ function SchedulingUse({
               {m.ministries_cancel()}
             </AlertDialogCancel>
             <AlertDialogAction
+              variant="destructive"
               disabled={save.isPending}
               onClick={() =>
                 save.mutate(

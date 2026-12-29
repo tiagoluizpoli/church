@@ -129,7 +129,8 @@ export function ImageCropStage({
   };
 
   return (
-    <div className="grid content-start gap-3">
+    // In a phone drawer a drag here moves the picture, not the drawer.
+    <div data-base-ui-swipe-ignore="" className="grid content-start gap-3">
       <div
         ref={stageRef}
         role="application"

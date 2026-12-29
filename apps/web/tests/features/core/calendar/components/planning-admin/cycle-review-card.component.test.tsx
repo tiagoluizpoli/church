@@ -1372,7 +1372,7 @@ describe('CycleReviewCard hidden cancelled scopes', () => {
       'Wednesday Service',
       'Ocultar evento cancelado',
     );
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(m.event_hide_description());
     expect(setPlanningEventHidden).not.toHaveBeenCalled();
     await user.click(
@@ -1383,7 +1383,7 @@ describe('CycleReviewCard hidden cancelled scopes', () => {
       hidden: true,
     });
     await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
     );
   });
 
@@ -1393,7 +1393,7 @@ describe('CycleReviewCard hidden cancelled scopes', () => {
 
     await chooseIn(rowOf('Worship'), 'Worship', 'Mostrar horário cancelado');
     await user.click(
-      within(await screen.findByRole('dialog')).getByRole('button', {
+      within(await screen.findByRole('alertdialog')).getByRole('button', {
         name: 'Mostrar horário cancelado',
       }),
     );

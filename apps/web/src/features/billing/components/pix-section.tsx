@@ -10,7 +10,7 @@ import { Button } from '@/components/ui/button';
 export function PixSection({ pix }: PixSectionProps) {
   return (
     <section className="flex flex-col gap-3">
-      <h3 className="font-semibold text-base">{m.billing_pay_pix_title()}</h3>
+      <h3 className="font-semibold text-sm">{m.billing_pay_pix_title()}</h3>
       <img
         src={`data:image/png;base64,${pix.qrImagePngBase64}`}
         alt={m.billing_pay_pix_qr()}

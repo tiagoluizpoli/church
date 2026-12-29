@@ -61,10 +61,12 @@ export function SwapWithdrawButton({ assignmentId }: SwapWithdrawButtonProps) {
           </p>
         ) : null}
         <AlertDialogFooter>
-          <AlertDialogCancel disabled={mutation.isPending}>
+          <AlertDialogCancel size="touch" disabled={mutation.isPending}>
             {m.swap_withdraw_keep()}
           </AlertDialogCancel>
           <AlertDialogAction
+            variant="destructive"
+            size="touch"
             disabled={mutation.isPending}
             onClick={(event) => {
               // Stay open until the request settles.

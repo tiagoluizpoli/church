@@ -10,7 +10,6 @@ import type {
   RoleActionsProps,
   SaveInput,
 } from './ministry-roles.types';
-import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { RowActions, RowActionsMenu } from '@/components/row-actions';
 import {
   AlertDialog,
@@ -24,7 +23,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
-import { DialogFooter } from '@/components/ui/dialog';
 import { DropdownMenuItem } from '@/components/ui/dropdown-menu';
 import { Spinner } from '@/components/ui/spinner';
 import {
@@ -36,7 +34,7 @@ import {
   type RemovableArchiveUse,
   useArchiveDialogClass,
 } from '@/features/core/ministries/components/archive-blockers';
-import { MinistryNameForm } from '@/features/core/ministries/components/ministry-name-form';
+import { MinistryNameDialog } from '@/features/core/ministries/components/ministry-name-dialog';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import {
   invalidateRoleReads,
@@ -165,50 +163,25 @@ export function MinistryRoles({ ministryId }: MinistryRolesProps) {
           }
         />
       )}
-      <ResponsiveFormSurface
-        open={nameDialog !== null}
-        onOpenChange={(open) => {
-          if (!open) setNameDialog(null);
-        }}
-        title={
-          nameDialog?.mode === 'rename'
-            ? m.ministry_roles_rename_title()
-            : m.ministry_roles_add_title()
-        }
-        description={
-          nameDialog?.mode === 'add'
-            ? m.ministry_roles_add_description()
-            : undefined
-        }
-      >
-        {nameDialog ? (
-          <MinistryNameForm
-            initialName={
-              nameDialog.mode === 'rename' ? nameDialog.role.name : ''
-            }
-            autoFocus
-            onSave={save}
-            renderActions={({ pending }) => (
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  disabled={pending}
-                  onClick={() => setNameDialog(null)}
-                >
-                  {m.ministries_cancel()}
-                </Button>
-                <Button type="submit" disabled={pending}>
-                  {pending ? <Spinner /> : null}
-                  {nameDialog.mode === 'rename'
-                    ? m.ministry_roles_rename_submit()
-                    : m.ministry_roles_add_submit()}
-                </Button>
-              </DialogFooter>
-            )}
-          />
-        ) : null}
-      </ResponsiveFormSurface>
+      <MinistryNameDialog
+        open={nameDialog?.mode === 'add'}
+        onClose={() => setNameDialog(null)}
+        title={m.ministry_roles_add_title()}
+        description={m.ministry_roles_add_description()}
+        submitLabel={m.ministry_roles_add_submit()}
+        initialName=""
+        onSave={save}
+      />
+      {nameDialog?.mode === 'rename' ? (
+        <MinistryNameDialog
+          open
+          onClose={() => setNameDialog(null)}
+          title={m.ministry_roles_rename_title()}
+          submitLabel={m.ministry_roles_rename_submit()}
+          initialName={nameDialog.role.name}
+          onSave={save}
+        />
+      ) : null}
       {archiving ? (
         <ArchiveRoleDialog
           ministryId={ministryId}

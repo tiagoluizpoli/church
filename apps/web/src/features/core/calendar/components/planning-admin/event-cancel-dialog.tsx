@@ -9,19 +9,10 @@ import type {
 } from './event-cancel-dialog.types';
 import { EventCancelMinistries } from './event-cancel-ministries';
 import { refreshPlanning } from './refresh-planning';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
@@ -179,141 +170,28 @@ export function EventCancelDialog({
             : null}
         </Button>
       ) : null}
-      <Dialog open={open} onOpenChange={changeOpen}>
-        <DialogContent data-testid="event-cancel-dialog">
-          <DialogHeader>
-            <DialogTitle>{m.event_cancel_title({ title })}</DialogTitle>
-            {range ? (
-              <DialogDescription>
-                {m.event_cancel_scope({ range })}
-              </DialogDescription>
-            ) : null}
-          </DialogHeader>
-          {error ? (
-            <p role="alert" className="text-destructive text-sm">
-              {requestErrorMessage(error)}
-            </p>
-          ) : null}
-          <DialogBody>
-            {done ? (
-              <p
-                className="font-medium text-sm"
-                data-testid="event-cancel-done"
-              >
-                {doneMessage({ done, schedulingOff })}
-              </p>
-            ) : impact ? (
-              <div
-                className="space-y-3 text-sm"
-                data-testid="event-cancel-impact"
-              >
-                {impact.peopleAssignedNotTold ? (
-                  <Alert role="status">
-                    <AlertDescription>
-                      {m.event_cancel_nobody_told()}
-                    </AlertDescription>
-                  </Alert>
-                ) : null}
-                {tellsNothing ? null : (
-                  <ul className="space-y-1">
-                    <li>
-                      {impact.volunteerCount === 0
-                        ? m.event_cancel_volunteers_none()
-                        : pluralMessage({
-                            count: impact.volunteerCount,
-                            one: () => m.event_cancel_volunteers_one(),
-                            other: () =>
-                              m.event_cancel_volunteers_other({
-                                count: impact.volunteerCount,
-                              }),
-                          })}
-                      {impact.volunteerCount > 0 ? (
-                        <>
-                          {' '}
-                          <EventCancelMinistries
-                            // The server names every participant; only these are told.
-                            names={impact.ministries
-                              .filter((row) => row.volunteerCount > 0)
-                              .map((row) => row.ministryName)}
-                            volunteerCount={impact.volunteerCount}
-                          />
-                        </>
-                      ) : null}
-                    </li>
-                    {impact.openSwapRequestCount > 0 ? (
-                      <li>
-                        {pluralMessage({
-                          count: impact.openSwapRequestCount,
-                          one: () => m.event_cancel_swap_requests_one(),
-                          other: () =>
-                            m.event_cancel_swap_requests_other({
-                              count: impact.openSwapRequestCount,
-                            }),
-                        })}
-                      </li>
-                    ) : null}
-                  </ul>
-                )}
-                <p className="font-medium text-destructive">
-                  {m.event_cancel_warning()}
-                </p>
-                <div>
-                  <Label className="flex items-center gap-2 max-md:min-h-11">
-                    <Checkbox
-                      checked={hide}
-                      disabled={cancel.isPending}
-                      onCheckedChange={(checked) => setHide(checked === true)}
-                    />
-                    {eventTimeBlockId
-                      ? m.event_hide_block_action()
-                      : m.event_hide_action()}
-                  </Label>
-                  {schedulingOff ? null : (
-                    <p className="ps-6 text-muted-foreground text-xs">
-                      {m.event_hide_hint()}
-                    </p>
-                  )}
-                </div>
-                <div className="space-y-1">
-                  <Label htmlFor="event-cancel-confirmation">
-                    {m.event_cancel_confirm_label({ word })}
-                  </Label>
-                  <Input
-                    id="event-cancel-confirmation"
-                    autoComplete="off"
-                    value={typed}
-                    onChange={(changed) => setTyped(changed.target.value)}
-                  />
-                </div>
-              </div>
-            ) : preview.isError ? (
-              <RetryAlert
-                message={requestErrorMessage(preview.error)}
-                testId="event-cancel-preview-error"
-                onRetry={() => preview.mutate()}
-              />
-            ) : preview.isPending ? (
-              <Pending
-                label={
-                  schedulingOff
-                    ? m.event_editor_loading()
-                    : m.event_cancel_loading()
-                }
-                className="space-y-2"
-              >
-                <Skeleton className="h-4 w-full" />
-                <Skeleton className="h-4 w-2/3" />
-              </Pending>
-            ) : null}
-          </DialogBody>
-          <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
+      <ResponsiveFormSurface
+        open={open}
+        onOpenChange={changeOpen}
+        title={m.event_cancel_title({ title })}
+        description={range ? m.event_cancel_scope({ range }) : undefined}
+        data-testid="event-cancel-dialog"
+        medium
+        closeDisabled={cancel.isPending}
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={cancel.isPending}
+              onClick={() => changeOpen(false)}
+            >
               {done
                 ? m.event_cancel_done_close()
                 : eventTimeBlockId
                   ? m.event_cancel_block_keep()
                   : m.event_cancel_keep()}
-            </DialogClose>
+            </Button>
             {impact && !done ? (
               <Button
                 type="button"
@@ -329,9 +207,124 @@ export function EventCancelDialog({
                     : m.event_cancel_confirm()}
               </Button>
             ) : null}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div className="space-y-4">
+          {done ? (
+            <p className="font-medium text-sm" data-testid="event-cancel-done">
+              {doneMessage({ done, schedulingOff })}
+            </p>
+          ) : impact ? (
+            <div
+              className="space-y-3 text-sm"
+              data-testid="event-cancel-impact"
+            >
+              {impact.peopleAssignedNotTold ? (
+                <Alert role="status">
+                  <AlertDescription>
+                    {m.event_cancel_nobody_told()}
+                  </AlertDescription>
+                </Alert>
+              ) : null}
+              {tellsNothing ? null : (
+                <ul className="space-y-1">
+                  <li>
+                    {impact.volunteerCount === 0
+                      ? m.event_cancel_volunteers_none()
+                      : pluralMessage({
+                          count: impact.volunteerCount,
+                          one: () => m.event_cancel_volunteers_one(),
+                          other: () =>
+                            m.event_cancel_volunteers_other({
+                              count: impact.volunteerCount,
+                            }),
+                        })}
+                    {impact.volunteerCount > 0 ? (
+                      <>
+                        {' '}
+                        <EventCancelMinistries
+                          // The server names every participant; only these are told.
+                          names={impact.ministries
+                            .filter((row) => row.volunteerCount > 0)
+                            .map((row) => row.ministryName)}
+                          volunteerCount={impact.volunteerCount}
+                        />
+                      </>
+                    ) : null}
+                  </li>
+                  {impact.openSwapRequestCount > 0 ? (
+                    <li>
+                      {pluralMessage({
+                        count: impact.openSwapRequestCount,
+                        one: () => m.event_cancel_swap_requests_one(),
+                        other: () =>
+                          m.event_cancel_swap_requests_other({
+                            count: impact.openSwapRequestCount,
+                          }),
+                      })}
+                    </li>
+                  ) : null}
+                </ul>
+              )}
+              <p className="font-medium text-destructive">
+                {m.event_cancel_warning()}
+              </p>
+              <div>
+                <Label className="flex items-center gap-2 max-md:min-h-11">
+                  <Checkbox
+                    checked={hide}
+                    disabled={cancel.isPending}
+                    onCheckedChange={(checked) => setHide(checked === true)}
+                  />
+                  {eventTimeBlockId
+                    ? m.event_hide_block_action()
+                    : m.event_hide_action()}
+                </Label>
+                {schedulingOff ? null : (
+                  <p className="ps-6 text-muted-foreground text-xs">
+                    {m.event_hide_hint()}
+                  </p>
+                )}
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="event-cancel-confirmation">
+                  {m.event_cancel_confirm_label({ word })}
+                </Label>
+                <Input
+                  id="event-cancel-confirmation"
+                  autoComplete="off"
+                  value={typed}
+                  onChange={(changed) => setTyped(changed.target.value)}
+                />
+              </div>
+              {error ? (
+                <p role="alert" className="text-destructive">
+                  {requestErrorMessage(error)}
+                </p>
+              ) : null}
+            </div>
+          ) : preview.isError ? (
+            <RetryAlert
+              message={requestErrorMessage(preview.error)}
+              testId="event-cancel-preview-error"
+              onRetry={() => preview.mutate()}
+            />
+          ) : preview.isPending ? (
+            <Pending
+              label={
+                schedulingOff
+                  ? m.event_editor_loading()
+                  : m.event_cancel_loading()
+              }
+              className="space-y-2"
+            >
+              <Skeleton className="h-4 w-full" />
+              <Skeleton className="h-4 w-2/3" />
+            </Pending>
+          ) : null}
+        </div>
+      </ResponsiveFormSurface>
     </>
   );
 }

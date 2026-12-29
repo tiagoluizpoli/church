@@ -48,11 +48,11 @@ export function ModuleDetailsWindow({
       onOpenChange={(open) => {
         if (!open) onClose();
       }}
-      title={<span className="font-semibold text-base">{texts.name()}</span>}
+      title={texts.name()}
       description={texts.description()}
       data-testid="module-details-window"
     >
-      <div className="space-y-5 text-pretty text-sm max-md:pt-4">
+      <div className="space-y-5 text-pretty text-sm">
         <div className="space-y-1">
           <p className="tabular-nums">
             <span className="font-semibold">

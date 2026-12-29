@@ -131,49 +131,46 @@ export function AddToMinistryDialog({
           </>
         }
       >
-        {/* The phone drawer's header has no bottom gap: keep the first field off the description. */}
-        <div className="max-md:pt-3">
-          <MinistryPlaceFields
-            ministryId={ministryId}
-            ministry={{
-              options: ministries,
-              label: m.people_add_to_ministry_ministry_label(),
-              placeholder: m.people_add_to_ministry_ministry_placeholder(),
-              onChange: (value) => {
-                setMinistryId(value);
-                // Roles belong to one Ministry; never carry them over.
-                setRoleIds([]);
-                setFailure(undefined);
-              },
-            }}
-            level={
-              addsLeaders
-                ? {
-                    mode: 'choose',
-                    value: level,
-                    onChange: (next) => {
-                      setLevel(next);
-                      setFailure(undefined);
-                    },
-                  }
-                : { mode: 'announce', value: 'volunteer' }
-            }
-            roles={{
-              value: roleIds,
-              onChange: (next) => {
-                setRoleIds(next);
-                setFailure(undefined);
-              },
-              hintId,
-            }}
-          >
-            {failure ? (
-              <Alert variant="destructive">
-                <AlertDescription>{failure}</AlertDescription>
-              </Alert>
-            ) : null}
-          </MinistryPlaceFields>
-        </div>
+        <MinistryPlaceFields
+          ministryId={ministryId}
+          ministry={{
+            options: ministries,
+            label: m.people_add_to_ministry_ministry_label(),
+            placeholder: m.people_add_to_ministry_ministry_placeholder(),
+            onChange: (value) => {
+              setMinistryId(value);
+              // Roles belong to one Ministry; never carry them over.
+              setRoleIds([]);
+              setFailure(undefined);
+            },
+          }}
+          level={
+            addsLeaders
+              ? {
+                  mode: 'choose',
+                  value: level,
+                  onChange: (next) => {
+                    setLevel(next);
+                    setFailure(undefined);
+                  },
+                }
+              : { mode: 'announce', value: 'volunteer' }
+          }
+          roles={{
+            value: roleIds,
+            onChange: (next) => {
+              setRoleIds(next);
+              setFailure(undefined);
+            },
+            hintId,
+          }}
+        >
+          {failure ? (
+            <Alert variant="destructive">
+              <AlertDescription>{failure}</AlertDescription>
+            </Alert>
+          ) : null}
+        </MinistryPlaceFields>
       </ResponsiveFormSurface>
     </>
   );

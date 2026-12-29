@@ -745,7 +745,7 @@ function PreparationBlockForm({
                 <AlertDialogTitle>
                   {save.isPending
                     ? m.usual_setup_saving()
-                    : m.prepare_block_leave_title()}
+                    : m.leave_guard_title()}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {save.isPending
@@ -755,14 +755,14 @@ function PreparationBlockForm({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel onClick={() => blocker.reset?.()}>
-                  {m.prepare_block_stay()}
+                  {m.leave_guard_stay()}
                 </AlertDialogCancel>
                 <AlertDialogAction
                   variant="destructive"
                   disabled={save.isPending}
                   onClick={() => blocker.proceed?.()}
                 >
-                  {m.prepare_block_leave()}
+                  {m.leave_guard_confirm()}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

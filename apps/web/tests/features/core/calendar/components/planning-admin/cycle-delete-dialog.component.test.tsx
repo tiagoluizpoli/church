@@ -61,7 +61,9 @@ describe('CycleDeleteDialog', () => {
     renderDialog({ eventCount: count });
 
     expect(
-      await screen.findByRole('alertdialog', { name: 'Excluir Outubro?' }),
+      await screen.findByRole('alertdialog', {
+        name: 'Excluir o ciclo Outubro?',
+      }),
     ).toBeInTheDocument();
     expect(screen.getByText(line)).toBeInTheDocument();
     expect(deleteCycle).not.toHaveBeenCalled();
@@ -70,9 +72,7 @@ describe('CycleDeleteDialog', () => {
   it('cancel sends no mutation', async () => {
     const user = renderDialog();
 
-    await user.click(
-      await screen.findByRole('button', { name: 'Manter rascunho' }),
-    );
+    await user.click(await screen.findByRole('button', { name: 'Cancelar' }));
 
     expect(onClose).toHaveBeenCalled();
     expect(deleteCycle).not.toHaveBeenCalled();

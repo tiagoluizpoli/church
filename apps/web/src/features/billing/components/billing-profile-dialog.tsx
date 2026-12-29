@@ -146,7 +146,7 @@ export function BillingProfileDialog({
                   })}
             </p>
           ) : null}
-          <Button variant="ghost" onClick={onClose} disabled={save.isPending}>
+          <Button variant="outline" onClick={onClose} disabled={save.isPending}>
             {m.church_settings_address_cancel()}
           </Button>
           <Button
@@ -161,7 +161,7 @@ export function BillingProfileDialog({
       }
     >
       {/* Who pays, then the address. */}
-      <div className="grid items-start gap-4 pt-2 md:grid-cols-2 md:gap-6 md:pt-0">
+      <div className="grid items-start gap-4 md:grid-cols-2 md:gap-6">
         <div className="grid gap-4 sm:grid-cols-2">
           <div className="sm:col-span-2">
             <IconInputField

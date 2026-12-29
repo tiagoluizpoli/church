@@ -4,17 +4,18 @@ import { Eye, EyeOff } from 'lucide-react';
 import { useState } from 'react';
 import { CANCELLATION_NOTICE_READS } from './event-cancel-dialog';
 import { refreshPlanning } from './refresh-planning';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
@@ -109,40 +110,39 @@ export function CancelledVisibilityAction({
           {size === 'touch' ? action : null}
         </Button>
       ) : null}
-      <Dialog open={open} onOpenChange={changeOpen}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>
+      <AlertDialog open={open} onOpenChange={changeOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
               {isHidden
                 ? m.event_show_title({ title })
                 : m.event_hide_title({ title })}
-            </DialogTitle>
-            <DialogDescription>
+            </AlertDialogTitle>
+            <AlertDialogDescription>
               {isHidden
                 ? m.event_show_description()
                 : m.event_hide_description()}
-            </DialogDescription>
-          </DialogHeader>
+            </AlertDialogDescription>
+          </AlertDialogHeader>
           {change.error ? (
             <p role="alert" className="text-destructive text-sm">
               {requestErrorMessage(change.error)}
             </p>
           ) : null}
-          <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
-              {m.event_cancel_done_close()}
-            </DialogClose>
-            <Button
-              type="button"
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={change.isPending}>
+              {m.event_editor_cancel()}
+            </AlertDialogCancel>
+            <AlertDialogAction
               disabled={change.isPending}
               onClick={() => change.mutate(!isHidden)}
             >
               {change.isPending ? <Spinner /> : null}
               {action}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   );
 }

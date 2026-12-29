@@ -1,17 +1,9 @@
 import { m } from '@church/i18n/messages';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useId, useState } from 'react';
 import { toast } from 'sonner';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Spinner } from '@/components/ui/spinner';
 import type { ChangeMinistryAccessDialogProps } from '@/features/core/people/components/membership-dialog.types';
 import { UpcomingAssignmentsAlert } from '@/features/core/people/components/upcoming-assignments-alert';
@@ -40,6 +32,7 @@ export function ChangeMinistryAccessDialog({
   });
   const schedulingOff = useModuleOff({ module: 'scheduling' });
   const closeDialog = () => onOpenChange(false);
+  const formId = useId();
   const [selected, setSelected] = useState<string[]>([]);
   const [pending, setPending] = useState(false);
   const [failure, setFailure] = useState<MembershipFailure | null>(null);
@@ -148,102 +141,99 @@ export function ChangeMinistryAccessDialog({
   };
 
   return (
-    <Dialog open={open} onOpenChange={(next) => !pending && onOpenChange(next)}>
-      {/* As wide as Editar funções: the Roles a demotion asks for wrap landscape. */}
-      <DialogContent showCloseButton={false} className="sm:max-w-2xl">
-        <form onSubmit={save} className="flex min-h-0 flex-col gap-4">
-          <DialogHeader>
-            <DialogTitle>
-              {promoting
-                ? isSelf
-                  ? m.people_make_leader_own_title(names)
-                  : m.people_make_leader_title(names)
-                : dropping
-                  ? m.person_access_drop_title({ role: leadership })
-                  : taking
-                    ? m.person_access_take_title({
-                        role: leadership,
-                        name: personName,
-                      })
-                    : selfDemotion
-                      ? m.people_make_volunteer_own_title(names)
-                      : m.people_make_volunteer_title(names)}
-            </DialogTitle>
-            <DialogDescription>
-              {promoting
-                ? levelDescriptions.leader(names)
-                : dropping
-                  ? dropping.canTakeBack
-                    ? m.person_access_drop_leader_reversible_description(names)
-                    : m.person_access_drop_leader_description(names)
-                  : taking
-                    ? takenDescription(names)
-                    : selfDemotion
-                      ? m.people_make_volunteer_own_description(names)
-                      : levelDescriptions.volunteer(names)}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody className="space-y-4 empty:hidden">
-            {!promoting && card.isLastLeader ? (
-              <Alert role="status">
-                <AlertDescription>
-                  {m.people_last_leader_warning(names)}
-                </AlertDescription>
-              </Alert>
-            ) : null}
-            {needsRoles ? (
-              <>
-                <p className="text-sm">
-                  {m.people_make_volunteer_roles_prompt(names)}
-                </p>
-                <MinistryPlaceFields
-                  ministryId={card.ministryId}
-                  level={{ mode: 'held', value: 'volunteer' }}
-                  roles={{
-                    value: selected,
-                    heldArchived,
-                    error: required
-                      ? m.error_ministry_role_required()
-                      : undefined,
-                    onChange: (next) => {
-                      setRequired(false);
-                      setSelected(next);
-                    },
-                  }}
-                />
-              </>
-            ) : null}
-            {failure?.kind === 'message' ? (
-              <Alert variant="destructive" role="alert">
-                <AlertDescription>{failure.message}</AlertDescription>
-              </Alert>
-            ) : null}
-            {failure?.kind === 'blocked' ? (
-              <UpcomingAssignmentsAlert assignments={failure.assignments} />
-            ) : null}
-          </DialogBody>
-          <DialogFooter>
-            <Button
-              type="button"
-              variant="outline"
-              className="max-md:min-h-11"
-              disabled={pending}
-              onClick={closeDialog}
-            >
-              {m.people_access_cancel()}
-            </Button>
-            <Button
-              type="submit"
-              variant={dropping || taking ? 'destructive' : 'default'}
-              className="max-md:min-h-11"
-              disabled={pending}
-            >
-              {pending ? <Spinner /> : null}
-              {pending ? m.people_access_saving() : label}
-            </Button>
-          </DialogFooter>
-        </form>
-      </DialogContent>
-    </Dialog>
+    <ResponsiveFormSurface
+      open={open}
+      onOpenChange={onOpenChange}
+      title={
+        promoting
+          ? isSelf
+            ? m.people_make_leader_own_title(names)
+            : m.people_make_leader_title(names)
+          : dropping
+            ? m.person_access_drop_title({ role: leadership })
+            : taking
+              ? m.person_access_take_title({
+                  role: leadership,
+                  name: personName,
+                })
+              : selfDemotion
+                ? m.people_make_volunteer_own_title(names)
+                : m.people_make_volunteer_title(names)
+      }
+      description={
+        promoting
+          ? levelDescriptions.leader(names)
+          : dropping
+            ? dropping.canTakeBack
+              ? m.person_access_drop_leader_reversible_description(names)
+              : m.person_access_drop_leader_description(names)
+            : taking
+              ? takenDescription(names)
+              : selfDemotion
+                ? m.people_make_volunteer_own_description(names)
+                : levelDescriptions.volunteer(names)
+      }
+      medium
+      closeDisabled={pending}
+      footer={
+        <>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={pending}
+            onClick={closeDialog}
+          >
+            {m.people_access_cancel()}
+          </Button>
+          <Button
+            type="submit"
+            form={formId}
+            variant={dropping || taking ? 'destructive' : 'default'}
+            disabled={pending}
+          >
+            {pending ? <Spinner /> : null}
+            {pending ? m.people_access_saving() : label}
+          </Button>
+        </>
+      }
+    >
+      <form id={formId} onSubmit={save} className="space-y-4 empty:hidden">
+        {!promoting && card.isLastLeader ? (
+          <Alert role="status">
+            <AlertDescription>
+              {m.people_last_leader_warning(names)}
+            </AlertDescription>
+          </Alert>
+        ) : null}
+        {needsRoles ? (
+          <>
+            <p className="text-sm">
+              {m.people_make_volunteer_roles_prompt(names)}
+            </p>
+            <MinistryPlaceFields
+              ministryId={card.ministryId}
+              level={{ mode: 'held', value: 'volunteer' }}
+              roles={{
+                value: selected,
+                heldArchived,
+                error: required ? m.error_ministry_role_required() : undefined,
+                onChange: (next) => {
+                  setRequired(false);
+                  setSelected(next);
+                },
+              }}
+            />
+          </>
+        ) : null}
+        {failure?.kind === 'message' ? (
+          <Alert variant="destructive" role="alert">
+            <AlertDescription>{failure.message}</AlertDescription>
+          </Alert>
+        ) : null}
+        {failure?.kind === 'blocked' ? (
+          <UpcomingAssignmentsAlert assignments={failure.assignments} />
+        ) : null}
+      </form>
+    </ResponsiveFormSurface>
   );
 }

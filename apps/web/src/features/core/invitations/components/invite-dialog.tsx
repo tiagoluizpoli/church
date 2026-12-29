@@ -413,11 +413,10 @@ export function InviteDialog({
           </>
         }
       >
-        {/* The phone drawer's header has no bottom gap: keep the first field off the description. */}
         <form
           ref={formRef}
           id={formId}
-          className="space-y-5 max-md:pt-3"
+          className="space-y-5"
           noValidate
           onSubmit={submit}
         >

@@ -5,17 +5,9 @@ import type {
   PhotoCropDialogProps,
   PhotoCropEditorProps,
 } from './photo-crop-dialog.types';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogBody,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { TOUCH_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { ImageCropStage } from '@/shared/components/image-crop-stage';
 import type {
@@ -56,40 +48,10 @@ function drawSquare({ source, rect, side }: DrawSquareInput) {
 
 /**
  * Frames a picked photo before upload: the logo's crop editor with a fixed
- * square, and the result as it will show. The plain
- * `Dialog` on every width: a bottom-sheet drawer would read a vertical drag
- * as swipe-to-close.
+ * square, and the result as it will show.
  */
-export function PhotoCropDialog({
-  file,
-  name,
-  onConfirm,
-  onCancel,
-}: PhotoCropDialogProps) {
-  const isTouch = useMediaQuery(TOUCH_MEDIA_QUERY);
-  return (
-    <Dialog open={file !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{m.account_photo_crop_title()}</DialogTitle>
-          {/* On touch the stage's own line says it all, once. */}
-          {isTouch ? null : (
-            <DialogDescription>
-              {m.account_photo_crop_description()}
-            </DialogDescription>
-          )}
-        </DialogHeader>
-        {file ? (
-          <PhotoCropEditor
-            file={file}
-            name={name}
-            onConfirm={onConfirm}
-            onCancel={onCancel}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  );
+export function PhotoCropDialog({ file, ...props }: PhotoCropDialogProps) {
+  return file ? <PhotoCropEditor file={file} {...props} /> : null;
 }
 
 function PhotoCropEditor({
@@ -140,8 +102,25 @@ function PhotoCropEditor({
   const initials = formatVolunteerInitials({ volunteerName: name });
 
   return (
-    <>
-      <DialogBody className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[minmax(0,1fr)_18rem]">
+    <ResponsiveFormSurface
+      open
+      wide
+      onOpenChange={(open) => (open ? undefined : onCancel())}
+      title={m.account_photo_crop_title()}
+      // On touch the stage's own line says it all, once.
+      description={isTouch ? undefined : m.account_photo_crop_description()}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            {m.account_photo_crop_cancel()}
+          </Button>
+          <Button type="button" disabled={!rect} onClick={confirmCrop}>
+            {m.account_photo_crop_confirm()}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-6 md:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">
         <ImageCropStage
           editor={editor}
           labels={labels}
@@ -179,15 +158,7 @@ function PhotoCropEditor({
             </figcaption>
           </figure>
         </section>
-      </DialogBody>
-      <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          {m.account_photo_crop_cancel()}
-        </Button>
-        <Button type="button" disabled={!rect} onClick={confirmCrop}>
-          {m.account_photo_crop_confirm()}
-        </Button>
-      </DialogFooter>
-    </>
+      </div>
+    </ResponsiveFormSurface>
   );
 }

@@ -2917,7 +2917,7 @@ describe('Assign board route: swap request tags and balloon', () => {
           }),
         );
 
-        const warning = await screen.findByRole('dialog', {
+        const warning = await screen.findByRole('alertdialog', {
           name: new RegExp(m.builder_unavailable_confirm_title()),
         });
         await user.click(
@@ -3668,14 +3668,14 @@ describe('Assign board route: taking a person off a shift (#2065)', () => {
       within(picker).getByRole('button', { name: m.builder_ui_unassign() }),
     );
 
-    const question = await screen.findByRole('dialog', {
+    const question = await screen.findByRole('alertdialog', {
       name: m.builder_ui_remove_title({ name: 'Ana Souza' }),
     });
     expect(question).toHaveTextContent(
       m.builder_ui_remove_told_on_send({ name: 'Ana Souza' }),
     );
     expect(
-      within(question).getByRole('button', { name: m.builder_ui_keep() }),
+      within(question).getByRole('button', { name: m.builder_ui_cancel() }),
     ).toBeVisible();
   });
 });

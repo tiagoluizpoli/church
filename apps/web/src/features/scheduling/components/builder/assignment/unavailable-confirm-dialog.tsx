@@ -1,14 +1,15 @@
 import { m } from '@church/i18n/messages';
 import { AssigneeRoleBadge } from './assignee-role-badge';
-import { Button } from '@/components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Spinner } from '@/components/ui/spinner';
 import type { AssigneeMembership } from '@/utils/format-assignee-role-label';
 
@@ -32,34 +33,29 @@ export function UnavailableConfirmDialog({
   onConfirm,
 }: UnavailableConfirmDialogProps) {
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle className="flex items-center gap-1">
+    <AlertDialog open={open} onOpenChange={onOpenChange}>
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle className="flex items-center gap-1">
             {m.builder_unavailable_confirm_title()}
             <AssigneeRoleBadge
               membership={volunteerMembership}
               fullNameOnExpand={volunteerName}
             />
-          </DialogTitle>
-          <DialogDescription>
+          </AlertDialogTitle>
+          <AlertDialogDescription>
             {m.builder_unavailable_confirm_description({
               name: volunteerName,
               shift: eventTimeBlockLabel,
             })}
-          </DialogDescription>
-        </DialogHeader>
+          </AlertDialogDescription>
+        </AlertDialogHeader>
 
-        <DialogFooter>
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => onOpenChange(false)}
-          >
+        <AlertDialogFooter>
+          <AlertDialogCancel>
             {m.builder_unavailable_confirm_cancel()}
-          </Button>
-          <Button
-            type="button"
+          </AlertDialogCancel>
+          <AlertDialogAction
             disabled={isPending}
             onClick={() => {
               onOpenChange(false);
@@ -70,9 +66,9 @@ export function UnavailableConfirmDialog({
             {isPending
               ? m.builder_unavailable_confirm_saving()
               : m.builder_unavailable_confirm_action()}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
   );
 }

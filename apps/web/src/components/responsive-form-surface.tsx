@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -27,7 +28,7 @@ import { cn } from '@/lib/utils';
 export interface ResponsiveFormSurfaceProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  title: ReactNode;
+  title: string;
   description?: string;
   /** Save/Cancel-style buttons. Rendered by the surface itself, outside the
    * mobile scroll region, so the primary action stays in thumb reach. */
@@ -131,13 +132,7 @@ export function ResponsiveFormSurface({
               <DialogTitle
                 ref={titleRef}
                 tabIndex={reviewSummary ? -1 : undefined}
-                className={
-                  reviewSummary
-                    ? 'font-semibold text-base outline-none'
-                    : wideForm
-                      ? 'font-semibold text-base'
-                      : undefined
-                }
+                className={reviewSummary ? 'outline-none' : undefined}
               >
                 {title}
               </DialogTitle>
@@ -179,9 +174,9 @@ export function ResponsiveFormSurface({
             >
               {children}
             </ScrollArea>
-          ) : (
-            children
-          )}
+          ) : children ? (
+            <DialogBody>{children}</DialogBody>
+          ) : null}
           {footer ? (
             <DialogFooter
               className={
@@ -226,11 +221,7 @@ export function ResponsiveFormSurface({
           }
         >
           {/* Clear of the ×; both sides, so a centred title stays centred. */}
-          <DrawerTitle
-            className={
-              reviewSummary ? 'pr-12 font-semibold text-base' : 'px-12'
-            }
-          >
+          <DrawerTitle className={reviewSummary ? 'pr-12' : 'px-12'}>
             {title}
           </DrawerTitle>
           {description ? (
@@ -253,7 +244,7 @@ export function ResponsiveFormSurface({
               {children}
             </section>
           ) : (
-            <div className="overflow-auto px-4 pb-4">{children}</div>
+            <div className="overflow-auto px-4 pt-3 pb-4">{children}</div>
           )}
           {footer ? (
             <DrawerFooter

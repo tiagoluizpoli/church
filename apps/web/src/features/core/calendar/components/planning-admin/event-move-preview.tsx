@@ -11,17 +11,8 @@ import type {
 } from './event-move-preview.types';
 import { refreshPlanning } from './refresh-planning';
 import { InstantField } from '@/components/instant-field';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogBody,
-  DialogClose,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Spinner } from '@/components/ui/spinner';
 import { useCalendarChangeReads } from '@/shared/components/calendar-change-reads';
@@ -126,129 +117,26 @@ export function EventMovePreview({
           {size === 'touch' ? m.event_move_preview_action() : null}
         </Button>
       ) : null}
-      <Dialog open={open} onOpenChange={changeOpen}>
-        <DialogContent
-          className="sm:max-w-2xl"
-          data-testid={
-            eventTimeBlockId ? 'block-move-preview' : 'event-move-preview'
-          }
-        >
-          <DialogHeader>
-            <DialogTitle>{m.event_move_preview_title({ title })}</DialogTitle>
-            <DialogDescription>
-              {m.event_move_preview_description()}
-            </DialogDescription>
-          </DialogHeader>
-          <DialogBody className="dialog-list-fade grid gap-4 md:max-h-96">
-            <div className="space-y-1">
-              <Label
-                id="event-move-start-label"
-                htmlFor="event-move-start-date"
-              >
-                {m.event_move_preview_start_label()}
-              </Label>
-              <InstantField
-                idPrefix="event-move-start"
-                value={target}
-                timeZone={churchTimezone}
-                aria-labelledby="event-move-start-label"
-                onChange={setTarget}
-              />
-            </div>
-            {error ? (
-              <p role="alert" className="text-destructive text-sm">
-                {requestErrorMessage(error)}
-              </p>
-            ) : null}
-            {moved ? (
-              <div className="space-y-2 text-sm" data-testid="move-result">
-                <p className="font-medium">
-                  {m.event_move_done({ range: movedRange ?? '' })}
-                </p>
-                {moved.withdrawn.length === 0 ? (
-                  schedulingOff ? null : (
-                    <p>{m.event_move_withdrawn_none()}</p>
-                  )
-                ) : (
-                  <div>
-                    <h4 className="font-medium text-destructive">
-                      {pluralMessage({
-                        count: moved.withdrawn.length,
-                        one: () => m.event_move_withdrawn_title_one(),
-                        other: () =>
-                          m.event_move_withdrawn_title_other({
-                            count: moved.withdrawn.length,
-                          }),
-                      })}
-                    </h4>
-                    <ClashList clashes={moved.withdrawn} range={range} />
-                  </div>
-                )}
-              </div>
-            ) : result ? (
-              <div
-                className="space-y-3 text-sm"
-                data-testid="move-preview-result"
-              >
-                <p className="text-muted-foreground">
-                  {m.event_move_preview_current({ range: previousRange ?? '' })}
-                </p>
-                <p className="font-medium">
-                  {m.event_move_preview_proposed({
-                    range: proposedRange ?? '',
-                  })}
-                </p>
-                <div>
-                  <h4 className="font-medium">
-                    {m.event_move_preview_blocks_title()}
-                  </h4>
-                  <ul className="text-muted-foreground text-xs">
-                    {result.eventTimeBlocks.map(({ id, label, proposed }) => {
-                      const blockRange = range(proposed);
-                      return (
-                        <li key={id}>
-                          {m.event_move_preview_block({
-                            label: label ?? '',
-                            range: blockRange,
-                          })}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                </div>
-                {result.clashes.length === 0 ? (
-                  schedulingOff ? null : (
-                    <p data-testid="move-preview-no-clashes">
-                      {m.event_move_preview_no_clashes()}
-                    </p>
-                  )
-                ) : (
-                  <div data-testid="move-preview-clashes">
-                    <h4 className="font-medium text-destructive">
-                      {pluralMessage({
-                        count: result.clashes.length,
-                        one: () => m.event_move_preview_clashes_title_one(),
-                        other: () =>
-                          m.event_move_preview_clashes_title_other({
-                            count: result.clashes.length,
-                          }),
-                      })}
-                    </h4>
-                    <ClashList clashes={result.clashes} range={range} />
-                  </div>
-                )}
-                {canConfirm && !schedulingOff ? (
-                  <p className="text-muted-foreground text-xs">
-                    {m.event_move_confirm_hint()}
-                  </p>
-                ) : null}
-              </div>
-            ) : null}
-          </DialogBody>
-          <DialogFooter>
-            <DialogClose render={<Button type="button" variant="outline" />}>
-              {m.event_move_preview_close()}
-            </DialogClose>
+      <ResponsiveFormSurface
+        open={open}
+        onOpenChange={changeOpen}
+        title={m.event_move_preview_title({ title })}
+        description={m.event_move_preview_description()}
+        medium
+        closeDisabled={move.isPending}
+        data-testid={
+          eventTimeBlockId ? 'block-move-preview' : 'event-move-preview'
+        }
+        footer={
+          <>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={move.isPending}
+              onClick={() => changeOpen(false)}
+            >
+              {moved ? m.shell_close() : m.cycles_form_cancel()}
+            </Button>
             {moved ? null : (
               <Button
                 type="button"
@@ -277,9 +165,113 @@ export function EventMovePreview({
                   : m.event_move_confirm()}
               </Button>
             ) : null}
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
+          </>
+        }
+      >
+        <div className="dialog-list-fade grid gap-4 md:-mx-4 md:-my-2 md:max-h-96 md:overflow-y-auto md:px-4 md:py-2">
+          <div className="space-y-1">
+            <Label id="event-move-start-label" htmlFor="event-move-start-date">
+              {m.event_move_preview_start_label()}
+            </Label>
+            <InstantField
+              idPrefix="event-move-start"
+              value={target}
+              timeZone={churchTimezone}
+              aria-labelledby="event-move-start-label"
+              onChange={setTarget}
+            />
+          </div>
+          {error ? (
+            <p role="alert" className="text-destructive text-sm">
+              {requestErrorMessage(error)}
+            </p>
+          ) : null}
+          {moved ? (
+            <div className="space-y-2 text-sm" data-testid="move-result">
+              <p className="font-medium">
+                {m.event_move_done({ range: movedRange ?? '' })}
+              </p>
+              {moved.withdrawn.length === 0 ? (
+                schedulingOff ? null : (
+                  <p>{m.event_move_withdrawn_none()}</p>
+                )
+              ) : (
+                <div>
+                  <h4 className="font-semibold text-destructive text-sm">
+                    {pluralMessage({
+                      count: moved.withdrawn.length,
+                      one: () => m.event_move_withdrawn_title_one(),
+                      other: () =>
+                        m.event_move_withdrawn_title_other({
+                          count: moved.withdrawn.length,
+                        }),
+                    })}
+                  </h4>
+                  <ClashList clashes={moved.withdrawn} range={range} />
+                </div>
+              )}
+            </div>
+          ) : result ? (
+            <div
+              className="space-y-3 text-sm"
+              data-testid="move-preview-result"
+            >
+              <p className="text-muted-foreground">
+                {m.event_move_preview_current({ range: previousRange ?? '' })}
+              </p>
+              <p className="font-medium">
+                {m.event_move_preview_proposed({
+                  range: proposedRange ?? '',
+                })}
+              </p>
+              <div>
+                <h4 className="font-semibold text-sm">
+                  {m.event_move_preview_blocks_title()}
+                </h4>
+                <ul className="text-muted-foreground text-xs">
+                  {result.eventTimeBlocks.map(({ id, label, proposed }) => {
+                    const blockRange = range(proposed);
+                    return (
+                      <li key={id}>
+                        {m.event_move_preview_block({
+                          label: label ?? '',
+                          range: blockRange,
+                        })}
+                      </li>
+                    );
+                  })}
+                </ul>
+              </div>
+              {result.clashes.length === 0 ? (
+                schedulingOff ? null : (
+                  <p data-testid="move-preview-no-clashes">
+                    {m.event_move_preview_no_clashes()}
+                  </p>
+                )
+              ) : (
+                <div data-testid="move-preview-clashes">
+                  <h4 className="font-semibold text-destructive text-sm">
+                    {pluralMessage({
+                      count: result.clashes.length,
+                      one: () => m.event_move_preview_clashes_title_one(),
+                      other: () =>
+                        m.event_move_preview_clashes_title_other({
+                          count: result.clashes.length,
+                        }),
+                    })}
+                  </h4>
+                  <ClashList clashes={result.clashes} range={range} />
+                </div>
+              )}
+              {canConfirm && !schedulingOff ? (
+                <p className="text-muted-foreground text-xs">
+                  {m.event_move_confirm_hint()}
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+        </div>
+      </ResponsiveFormSurface>
     </>
   );
 }

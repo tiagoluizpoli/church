@@ -3,15 +3,8 @@ import { m } from '@church/i18n/messages';
 import { Info } from 'lucide-react';
 import * as React from 'react';
 import { ChurchLogoTile } from '@/components/church-logo-tile';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
 import { RadioGroup } from '@/components/ui/radio-group';
 import { Switch } from '@/components/ui/switch';
 import { EmailHeaderPreview } from '@/features/core/church-settings/components/email-header-preview';
@@ -54,38 +47,10 @@ const SHAPES: LogoShape[] = ['square', 'landscape'];
  * Frames a picked logo before upload: the admin picks a square or 4:3 frame,
  * drags (pointer, arrow keys) and zooms (wheel, pinch, +/−, buttons or
  * slider) with the cut-away part dimmed around the frame, or shows the whole
- * logo padded with a chosen fill; the browser draws the result to a PNG. The
- * plain `Dialog` on every width: a bottom-sheet drawer would read a vertical
- * drag as swipe-to-close.
+ * logo padded with a chosen fill; the browser draws the result to a PNG.
  */
-export function LogoCropDialog({
-  file,
-  churchName,
-  accentColor,
-  onConfirm,
-  onCancel,
-}: LogoCropDialogProps) {
-  return (
-    <Dialog open={file !== null} onOpenChange={(open) => !open && onCancel()}>
-      <DialogContent className="sm:max-w-3xl">
-        <DialogHeader>
-          <DialogTitle>{m.church_settings_logo_crop_title()}</DialogTitle>
-          <DialogDescription>
-            {m.church_settings_logo_crop_description()}
-          </DialogDescription>
-        </DialogHeader>
-        {file ? (
-          <CropEditor
-            file={file}
-            churchName={churchName}
-            accentColor={accentColor}
-            onConfirm={onConfirm}
-            onCancel={onCancel}
-          />
-        ) : null}
-      </DialogContent>
-    </Dialog>
-  );
+export function LogoCropDialog({ file, ...props }: LogoCropDialogProps) {
+  return file ? <CropEditor file={file} {...props} /> : null;
 }
 
 /** Draws a layout to a fresh canvas: the fill, then the image. */
@@ -226,8 +191,24 @@ function CropEditor({
   };
 
   return (
-    <>
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-4 sm:grid-cols-[minmax(0,1fr)_18rem]">
+    <ResponsiveFormSurface
+      open
+      wide
+      onOpenChange={(open) => (open ? undefined : onCancel())}
+      title={m.church_settings_logo_crop_title()}
+      description={m.church_settings_logo_crop_description()}
+      footer={
+        <>
+          <Button type="button" variant="outline" onClick={onCancel}>
+            {m.church_settings_logo_crop_cancel()}
+          </Button>
+          <Button type="button" disabled={!rect} onClick={confirmCrop}>
+            {m.church_settings_logo_crop_confirm()}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-6 md:grid-cols-[minmax(0,32rem)_minmax(0,1fr)]">
         <ImageCropStage
           editor={editor}
           labels={cropLabels}
@@ -303,15 +284,7 @@ function CropEditor({
           />
         </div>
       </div>
-      <DialogFooter>
-        <Button type="button" variant="ghost" onClick={onCancel}>
-          {m.church_settings_logo_crop_cancel()}
-        </Button>
-        <Button type="button" disabled={!rect} onClick={confirmCrop}>
-          {m.church_settings_logo_crop_confirm()}
-        </Button>
-      </DialogFooter>
-    </>
+    </ResponsiveFormSurface>
   );
 }
 

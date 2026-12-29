@@ -392,10 +392,10 @@ describe('preparing beside the retained Schedule list', () => {
       screen.getByTestId(`prepare-event-time-block-row-${MORNING_ID}`),
     );
     expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-      m.prepare_block_leave_title(),
+      m.leave_guard_title(),
     );
     await user.click(
-      screen.getByRole('button', { name: m.prepare_block_stay() }),
+      screen.getByRole('button', { name: m.leave_guard_stay() }),
     );
     expect(stage).toHaveValue(29);
     expect(router.state.location.pathname).toBe(EDITOR_PATH);
@@ -403,7 +403,7 @@ describe('preparing beside the retained Schedule list', () => {
       screen.getByTestId(`prepare-event-time-block-row-${MORNING_ID}`),
     );
     await user.click(
-      screen.getByRole('button', { name: m.prepare_block_leave() }),
+      screen.getByRole('button', { name: m.leave_guard_confirm() }),
     );
     expect(
       await screen.findByRole('heading', { name: 'Sunday · Morning' }),
@@ -463,10 +463,10 @@ describe('preparing beside the retained Schedule list', () => {
     const dialog = await screen.findByRole('alertdialog');
     expect(dialog).toHaveTextContent(m.prepare_block_pending_navigation());
     expect(
-      within(dialog).getByRole('button', { name: m.prepare_block_leave() }),
+      within(dialog).getByRole('button', { name: m.leave_guard_confirm() }),
     ).toBeDisabled();
     await user.click(
-      within(dialog).getByRole('button', { name: m.prepare_block_stay() }),
+      within(dialog).getByRole('button', { name: m.leave_guard_stay() }),
     );
     expect(router.state.location.pathname).toBe(EDITOR_PATH);
     expect(stage).toHaveValue(29);

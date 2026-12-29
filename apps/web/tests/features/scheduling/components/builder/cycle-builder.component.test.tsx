@@ -921,8 +921,8 @@ describe('Unavailable assignment confirmation', () => {
     const user = userEvent.setup();
     const { mutateAsync } = renderBuilder({ data: unavailableData() });
     await assignGraceHopper();
-    expect(screen.getByRole('dialog')).toHaveTextContent('Grace Hopper');
-    expect(screen.getByRole('dialog')).toHaveTextContent('Kids shift');
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Grace Hopper');
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Kids shift');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(mutateAsync).not.toHaveBeenCalled();
     await user.click(

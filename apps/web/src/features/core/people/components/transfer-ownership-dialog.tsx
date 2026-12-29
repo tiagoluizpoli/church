@@ -108,8 +108,7 @@ export function TransferOwnershipDialog({
         </>
       }
     >
-      {/* The phone drawer's header has no bottom gap. */}
-      <div className="grid gap-3 max-md:pt-3 md:grid-cols-2">
+      <div className="grid gap-3 md:grid-cols-2">
         <TransferChanges
           who={name}
           changes={[

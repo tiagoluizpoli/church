@@ -71,7 +71,7 @@ export function EventDeleteButton({
         ) : null}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>
-            {m.event_editor_delete_dismiss()}
+            {m.event_editor_cancel()}
           </AlertDialogCancel>
           <AlertDialogAction
             variant="destructive"

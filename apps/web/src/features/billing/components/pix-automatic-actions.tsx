@@ -67,9 +67,7 @@ function PixAutomaticStartDialog({
       data-testid="pix-automatic-dialog"
     >
       {data ? (
-        <div className="pt-2 md:pt-0">
-          <PixSection pix={data.pix} />
-        </div>
+        <PixSection pix={data.pix} />
       ) : isSettledRefusal ? (
         <p
           className="text-pretty text-muted-foreground text-sm"
@@ -162,6 +160,7 @@ export function PixAutomaticCancelButton() {
             {m.billing_pix_automatic_cancel_keep()}
           </AlertDialogCancel>
           <AlertDialogAction
+            variant="destructive"
             disabled={cancel.isPending}
             onClick={(event) => {
               // Stay open until the request settles.

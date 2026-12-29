@@ -21,6 +21,7 @@ import * as React from 'react';
 import { toast } from 'sonner';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { IconInputField } from '@/components/icon-input-field';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -33,12 +34,6 @@ import {
 } from '@/components/ui/alert-dialog';
 import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
-import {
-  Drawer,
-  DrawerContent,
-  DrawerHeader,
-  DrawerTitle,
-} from '@/components/ui/drawer';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -681,24 +676,13 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
             />
           </aside>
         </div>
-        <Drawer
+        <ResponsiveFormSurface
           open={previewOpen}
           onOpenChange={setPreviewOpen}
-          showSwipeHandle
+          title={m.church_settings_preview_title()}
         >
-          <DrawerContent>
-            <DrawerHeader className="text-left">
-              <DrawerTitle>{m.church_settings_preview_title()}</DrawerTitle>
-            </DrawerHeader>
-            <div className="overflow-y-auto p-4 pt-0">
-              <ChurchPreview
-                form={form}
-                logoUrl={saved.logoUrl}
-                onChange={patch}
-              />
-            </div>
-          </DrawerContent>
-        </Drawer>
+          <ChurchPreview form={form} logoUrl={saved.logoUrl} onChange={patch} />
+        </ResponsiveFormSurface>
         <AlertDialog open={confirmingSlug} onOpenChange={setConfirmingSlug}>
           <AlertDialogContent>
             <AlertDialogHeader>

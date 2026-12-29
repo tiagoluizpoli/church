@@ -11,6 +11,7 @@ import type { NameRefusal } from '@/features/core/ministries/ministry-name.types
 
 /** One labelled name field; a failed save never discards the typed name. */
 export function MinistryNameForm({
+  id,
   initialName,
   onSave,
   renderActions,
@@ -42,7 +43,7 @@ export function MinistryNameForm({
   };
 
   return (
-    <form className="space-y-4" noValidate onSubmit={submit}>
+    <form id={id} className="space-y-4" noValidate onSubmit={submit}>
       <div className="space-y-1">
         <Label htmlFor={inputId}>{m.ministries_name_label()}</Label>
         <Input
@@ -68,7 +69,7 @@ export function MinistryNameForm({
           {refusal.formError}
         </p>
       ) : null}
-      {renderActions({ pending, isChanged: name.trim() !== initialName })}
+      {renderActions?.({ pending, isChanged: name.trim() !== initialName })}
     </form>
   );
 }

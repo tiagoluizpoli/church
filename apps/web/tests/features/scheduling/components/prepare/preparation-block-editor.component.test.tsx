@@ -539,18 +539,16 @@ it('warns before leaving an unsaved form, keeps edits when staying, and cancels 
     screen.getByRole('button', { name: m.usual_setup_cancel() }),
   );
   expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-    m.prepare_block_leave_title(),
+    m.leave_guard_title(),
   );
-  await user.click(
-    screen.getByRole('button', { name: m.prepare_block_stay() }),
-  );
+  await user.click(screen.getByRole('button', { name: m.leave_guard_stay() }));
   expect(stage).toHaveValue(29);
   expect(router.state.location.pathname).toBe(EDITOR_PATH);
   await user.click(
     screen.getByRole('button', { name: m.usual_setup_cancel() }),
   );
   await user.click(
-    screen.getByRole('button', { name: m.prepare_block_leave() }),
+    screen.getByRole('button', { name: m.leave_guard_confirm() }),
   );
   await waitFor(() =>
     expect(router.state.location.pathname).toBe(
@@ -574,15 +572,13 @@ it('guards the X close like Cancel: warns when dirty, leaves clean', async () =>
   );
   await user.click(close);
   expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-    m.prepare_block_leave_title(),
+    m.leave_guard_title(),
   );
-  await user.click(
-    screen.getByRole('button', { name: m.prepare_block_stay() }),
-  );
+  await user.click(screen.getByRole('button', { name: m.leave_guard_stay() }));
   expect(router.state.location.pathname).toBe(EDITOR_PATH);
   await user.click(close);
   await user.click(
-    screen.getByRole('button', { name: m.prepare_block_leave() }),
+    screen.getByRole('button', { name: m.leave_guard_confirm() }),
   );
   await waitFor(() =>
     expect(router.state.location.pathname).toBe(
@@ -837,7 +833,7 @@ it('keeps the draft visible and disables controls while a save is pending', asyn
   });
   await screen.findByRole('alertdialog');
   expect(
-    screen.getByRole('button', { name: m.prepare_block_leave() }),
+    screen.getByRole('button', { name: m.leave_guard_confirm() }),
   ).toBeDisabled();
   expect(router.state.location.pathname).toBe(EDITOR_PATH);
   await act(async () => {

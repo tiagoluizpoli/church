@@ -196,13 +196,11 @@ describe('Invitation page', () => {
   });
 
   it.each([
-    'revoked',
-    'accepted',
-    'declined',
-  ] as const)('says nothing about expiry on a %s invitation (#2063)', async (status) => {
-    getInvitation.mockResolvedValue(
-      invitation({ status, displayStatus: status }),
-    );
+    ['revoked', 'canceled'],
+    ['accepted', 'accepted'],
+    ['declined', 'rejected'],
+  ] as const)('says nothing about expiry on a %s invitation (#2063)', async (displayStatus, status) => {
+    getInvitation.mockResolvedValue(invitation({ status, displayStatus }));
     open();
 
     await screen.findByRole('heading', { level: 1, name: 'ana@example.com' });

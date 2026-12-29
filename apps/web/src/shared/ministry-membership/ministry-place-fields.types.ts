@@ -17,6 +17,8 @@ export interface HeldArchivedRole {
 
 /** The Ministry field, for a context that does not fix it already. */
 export interface MinistryPlaceMinistryChoice {
+  /** There is only one to choose, so it is read, not picked. */
+  fixed?: boolean;
   /** The server's list, already ordered. */
   options: MinistryPlaceOption[];
   onChange: (ministryId: string) => void;

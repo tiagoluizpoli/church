@@ -241,7 +241,8 @@ describe('/app/ministries', () => {
         name: m.ministries_review_label({ name: 'kids' }),
       }),
     ).toHaveAttribute('href', '/app/ministries/m-kids/settings/scheduling');
-    expect(empty).toHaveTextContent(m.ministries_no_sectors());
+    // A phone shows the functions of a Ministry without Sectors too (#2063).
+    expect(empty).toHaveTextContent(`${m.ministries_no_sectors()} · 0 funções`);
     expect(
       within(empty as HTMLElement).queryByRole('button', {
         name: m.ministry_members_actions_label({ name: 'Empty' }),
@@ -253,6 +254,21 @@ describe('/app/ministries', () => {
         name: m.ministry_members_actions_label({ name: 'Worship' }),
       }),
     ).toBeNull();
+  });
+
+  it('shows no chip for a count of 0 (#2063)', async () => {
+    signInAs(callerCapabilitiesFixture({ isChurchAdmin: true }));
+    listMinistryDirectory.mockResolvedValue({
+      ...page({ ministries: [ministry('m-kids', 'kids')] }),
+      counts: { total: 1, review: 0, noSectors: 0 },
+    });
+
+    renderList();
+    await rowNames();
+
+    expect(screen.getByTestId('ministries-total-chip')).toHaveTextContent('1');
+    expect(screen.queryByTestId('ministries-review-chip')).toBeNull();
+    expect(screen.queryByTestId('ministries-no-sectors-chip')).toBeNull();
   });
 
   it('leaves "needs review" out while Scheduling is off, also from a saved link to that filter', async () => {

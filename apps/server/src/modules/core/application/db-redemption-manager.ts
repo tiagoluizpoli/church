@@ -1049,6 +1049,7 @@ export class DbRedemptionManager implements IRedemptionManager {
       email: context.email,
       churchAccessLevel: context.churchAccessLevel,
       expiresAt: context.expiresAt,
+      inviterName: context.inviterName,
       reviewToken: reviewTokenFor({ bundle }),
     };
   }

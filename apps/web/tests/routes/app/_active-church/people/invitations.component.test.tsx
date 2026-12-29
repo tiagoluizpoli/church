@@ -265,6 +265,18 @@ describe('Invitations page', () => {
     expect(listInvitations).toHaveBeenLastCalledWith({});
   });
 
+  it('shows no chip for a count of 0 (#2063)', async () => {
+    listInvitations.mockResolvedValue(
+      page([], { counts: { ...NO_COUNTS, expired: 3 } }),
+    );
+    renderInvitations();
+
+    expect(
+      await screen.findByTestId('invitations-expired-chip'),
+    ).toHaveTextContent('3');
+    expect(screen.queryByTestId('invitations-pending-chip')).toBeNull();
+  });
+
   it('lists offers with their Ministry and access for an admin without a Volunteer profile', async () => {
     listInvitations.mockResolvedValue({
       counts: NO_COUNTS,

@@ -377,16 +377,22 @@ export function InvitationListPage({
         aside={
           counts ? (
             <div className="flex w-full flex-wrap items-center gap-2 xl:w-auto xl:justify-end">
-              <HeaderStatChip
-                testId="invitations-pending-chip"
-                label={m.invitations_stat_pending()}
-                value={counts.pending}
-              />
-              <HeaderStatChip
-                testId="invitations-expired-chip"
-                label={m.invitations_stat_expired()}
-                value={counts.expired}
-              />
+              {[
+                {
+                  testId: 'invitations-pending-chip',
+                  label: m.invitations_stat_pending(),
+                  value: counts.pending,
+                },
+                {
+                  testId: 'invitations-expired-chip',
+                  label: m.invitations_stat_expired(),
+                  value: counts.expired,
+                },
+              ]
+                .filter((chip) => chip.value > 0)
+                .map((chip) => (
+                  <HeaderStatChip key={chip.testId} {...chip} />
+                ))}
             </div>
           ) : undefined
         }

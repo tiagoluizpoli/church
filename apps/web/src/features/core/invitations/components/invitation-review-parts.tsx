@@ -83,9 +83,9 @@ export function UnavailableNotice() {
         rank="state"
       />
       <Alert>
-        <p className="font-medium">
+        <h1 className="font-medium">
           {m.ministry_invitation_unavailable_title()}
-        </p>
+        </h1>
         <p className="text-muted-foreground">
           {m.ministry_invitation_unavailable_signed_in_description()}
         </p>

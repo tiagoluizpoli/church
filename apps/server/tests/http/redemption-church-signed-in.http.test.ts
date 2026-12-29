@@ -302,6 +302,7 @@ describe('Signed-in Church-only acceptance HTTP boundary', () => {
       email: brunoEmail(),
       churchAccessLevel,
       expiresAt: expect.any(String),
+      inviterName: expect.any(String),
       reviewToken: expect.any(String),
     });
 
@@ -616,7 +617,8 @@ describe('Signed-in Church-only acceptance HTTP boundary', () => {
     const status = await readStatus({ invitationId, cookie });
 
     expect(status.statusCode).toBe(200);
-    expect(status.json()).toEqual(before);
+    // The offer stands; only its sender's name is gone with the account.
+    expect(status.json()).toEqual({ ...before, inviterName: null });
     const accepted = await accept({
       invitationId,
       cookie,

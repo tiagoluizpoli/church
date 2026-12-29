@@ -384,7 +384,11 @@ export function InviteDialog({
           setOpen(next);
         }}
         title={m.invitations_invite_title()}
-        description={m.invitations_invite_description()}
+        description={
+          offersLeader
+            ? m.invitations_invite_description()
+            : m.invitations_invite_description_volunteers()
+        }
         wide
         footer={
           <>
@@ -486,6 +490,7 @@ export function InviteDialog({
               ministry={{
                 options: ministries,
                 label: m.invitations_invite_ministry_label(),
+                fixed: onlyMinistry !== undefined,
                 placeholder: m.invitations_invite_ministry_placeholder(),
                 error: errors.ministry,
                 onChange: (value) => {

@@ -42,6 +42,15 @@ function levelHint({ level, schedulingOff }: LevelHintInput): string {
 
 function MinistryField({ ministryId, ministry }: MinistryFieldProps) {
   const id = useId();
+  const only = ministry.fixed ? ministry.options[0] : undefined;
+  if (only) {
+    return (
+      <div className="space-y-2">
+        <p className="place-field-head font-medium text-sm">{ministry.label}</p>
+        <p className="text-sm">{only.name}</p>
+      </div>
+    );
+  }
   return (
     <div className="space-y-2">
       <Label

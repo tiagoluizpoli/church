@@ -68,6 +68,7 @@ const REDEEMABLE = {
   email: 'bruno@example.test',
   churchAccessLevel: 'member' as const,
   expiresAt: '2099-01-01T00:00:00.000Z',
+  inviterName: 'Pastor Paulo',
   reviewToken: 'token-1',
 };
 
@@ -128,6 +129,19 @@ describe('the signed-in Church Invitation review route', () => {
     getNotifications.mockReturnValue(new Promise(() => undefined));
   });
 
+  it('has no inviter line when there is no name to give (#2063)', async () => {
+    getChurchInvitationReviewStatus.mockResolvedValue({
+      ...REDEEMABLE,
+      inviterName: null,
+    });
+    await setup();
+
+    await screen.findByRole('button', { name: m.ministry_invitation_accept() });
+    expect(
+      screen.queryByText(m.ministry_invitation_inviter_label()),
+    ).toBeNull();
+  });
+
   it('shows a shared skeleton while loading', async () => {
     getChurchInvitationReviewStatus.mockReturnValue(new Promise(() => {}));
     renderRoute({ initialPath: PATH });
@@ -150,6 +164,13 @@ describe('the signed-in Church Invitation review route', () => {
       }),
     ).toBeVisible();
     expect(screen.getByText(m.join_church_access_admin())).toBeVisible();
+    // Who invited, in the centred column the Ministry invitation has (#2063).
+    expect(
+      screen.getByText('Pastor Paulo').closest('.max-w-xl'),
+    ).not.toBeNull();
+    expect(
+      screen.getByText(m.ministry_invitation_inviter_label()),
+    ).toBeVisible();
     expect(
       screen.getByText(m.church_invitation_review_expires_label()),
     ).toBeVisible();
@@ -388,6 +409,12 @@ describe('the signed-in Church Invitation review route', () => {
     expect(within(page).queryByRole('link', { name: 'Entrar' })).toBeNull();
     expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
     expect(within(page).queryByText(/Entre com o login/)).toBeNull();
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: m.ministry_invitation_unavailable_title(),
+      }),
+    ).toBeVisible();
   });
 
   it.each(

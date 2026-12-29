@@ -267,6 +267,30 @@ describe('EventCancelDialog', () => {
     }
   });
 
+  it('stays open while the cancellation is being saved, so its result is always shown', async () => {
+    previewPlanningEventCancellation.mockResolvedValue(impact());
+    let finish: (value: unknown) => void = () => undefined;
+    cancelPlanningEvent.mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    const user = await open();
+    await screen.findByTestId('event-cancel-impact');
+    await user.type(
+      screen.getByLabelText(m.event_cancel_confirm_label({ word: 'cancelar' })),
+      'cancelar',
+    );
+    await user.click(confirmButton());
+
+    expect(
+      screen.getByRole('button', { name: m.event_cancel_keep() }),
+    ).toBeDisabled();
+    await user.keyboard('{Escape}');
+    finish(impact());
+    expect(await screen.findByTestId('event-cancel-done')).toBeVisible();
+  });
+
   it('shows a localized refusal and keeps the dialog open for another try', async () => {
     previewPlanningEventCancellation.mockResolvedValue(impact());
     cancelPlanningEvent.mockRejectedValue(

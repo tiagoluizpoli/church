@@ -145,6 +145,7 @@ export function ApplyTemplatesDialog({
       title={m.cycle_apply_title()}
       description={m.cycle_apply_description({ cycleName: selectedCycleName })}
       wide
+      closeDisabled={applyMutation.isPending}
       footer={
         leftovers.length > 0 ? (
           <Button
@@ -159,6 +160,7 @@ export function ApplyTemplatesDialog({
             <Button
               type="button"
               variant="outline"
+              disabled={applyMutation.isPending}
               onClick={() => onOpenChange(false)}
             >
               {m.cycles_form_cancel()}

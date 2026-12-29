@@ -176,11 +176,14 @@ export function EventCancelDialog({
         title={m.event_cancel_title({ title })}
         description={range ? m.event_cancel_scope({ range }) : undefined}
         data-testid="event-cancel-dialog"
+        medium
+        closeDisabled={cancel.isPending}
         footer={
           <>
             <Button
               type="button"
               variant="outline"
+              disabled={cancel.isPending}
               onClick={() => changeOpen(false)}
             >
               {done
@@ -208,11 +211,6 @@ export function EventCancelDialog({
         }
       >
         <div className="space-y-4">
-          {error ? (
-            <p role="alert" className="text-destructive text-sm">
-              {requestErrorMessage(error)}
-            </p>
-          ) : null}
           {done ? (
             <p className="font-medium text-sm" data-testid="event-cancel-done">
               {doneMessage({ done, schedulingOff })}
@@ -300,6 +298,11 @@ export function EventCancelDialog({
                   onChange={(changed) => setTyped(changed.target.value)}
                 />
               </div>
+              {error ? (
+                <p role="alert" className="text-destructive">
+                  {requestErrorMessage(error)}
+                </p>
+              ) : null}
             </div>
           ) : preview.isError ? (
             <RetryAlert

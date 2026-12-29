@@ -296,14 +296,16 @@ export function EventEditPreview({
         closeLabel={m.event_edit_preview_dismiss({ title })}
         data-testid="event-edit-preview"
         wide
+        closeDisabled={apply.isPending}
         footer={
           <>
             <Button
               type="button"
               variant="outline"
+              disabled={apply.isPending}
               onClick={() => changeOpen(false)}
             >
-              {m.event_edit_preview_close()}
+              {edited ? m.shell_close() : m.cycles_form_cancel()}
             </Button>
             {edited ? null : (
               <Button

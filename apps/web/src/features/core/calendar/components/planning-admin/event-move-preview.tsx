@@ -123,6 +123,7 @@ export function EventMovePreview({
         title={m.event_move_preview_title({ title })}
         description={m.event_move_preview_description()}
         medium
+        closeDisabled={move.isPending}
         data-testid={
           eventTimeBlockId ? 'block-move-preview' : 'event-move-preview'
         }
@@ -131,9 +132,10 @@ export function EventMovePreview({
             <Button
               type="button"
               variant="outline"
+              disabled={move.isPending}
               onClick={() => changeOpen(false)}
             >
-              {m.event_move_preview_close()}
+              {moved ? m.shell_close() : m.cycles_form_cancel()}
             </Button>
             {moved ? null : (
               <Button

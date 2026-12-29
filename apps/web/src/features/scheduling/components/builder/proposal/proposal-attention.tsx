@@ -1,10 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import {
-  type ProposalDay,
-  proposalAdditionKey,
-} from '../../../utils/builder/assignment-proposal.utils';
+import { proposalAdditionKey } from '../../../utils/builder/assignment-proposal.utils';
 import { dateLabel } from '../../../utils/builder/cycle-builder-date.utils';
+import type {
+  PickRowInput,
+  ProposalAttentionProps,
+} from './proposal-attention.types';
 import {
   AttentionTag,
   LoadOrdinal,
@@ -12,45 +13,12 @@ import {
   PersonToggle,
   ReasonPopover,
 } from './proposal-parts';
-import type { SetIncludedInput } from './proposal-side-views';
 import { Checkbox } from '@/components/ui/checkbox';
-import type { GetAssignmentProposal200AdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { formatTimeOf } from '@/shared/utils/church-time';
 
-type Addition = GetAssignmentProposal200AdditionsItem;
-
-export interface AttentionPerson {
-  volunteerId: string;
-  name: string;
-  total: number;
-  /** Every pick of theirs in the proposal. */
-  additions: Addition[];
-  /** The picks from the heavy-load line on, in time order. */
-  flagged: Addition[];
-}
-
-interface ProposalAttentionProps {
-  days: ProposalDay[];
-  people: AttentionPerson[];
-  onlyOption: Addition[];
-  excluded: ReadonlySet<string>;
-  /** Places of the whole proposal, so a row keeps its ordinal while out. */
-  ordinals: ReadonlyMap<string, number>;
-  heavyLoad: number;
-  severeLoad: number;
-  locked: boolean;
-  timeZone: string;
-  onToggle: (addition: Addition) => void;
-  onSetIncluded: (input: SetIncludedInput) => void;
-}
-
-interface PickRowInput {
-  addition: Addition;
-  /** The single-option list: name shown, single-option tag. */
-  singleOption: boolean;
-}
+export type { AttentionPerson } from './proposal-attention.types';
 
 const ROW =
   'flex min-h-10 items-center gap-3 border-border/50 border-b px-3 max-md:flex-wrap max-md:gap-y-1 max-md:px-0 max-md:py-2';

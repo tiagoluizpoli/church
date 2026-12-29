@@ -6,8 +6,6 @@
   "apps/web/src/components/ui/form-control-size.tsx": 2,
   "apps/web/src/components/ui/table.tsx": 5,
   "apps/web/src/components/ui/time-field.tsx": 2,
-  "apps/web/src/features/scheduling/components/builder/proposal/proposal-attention.tsx": 4,
-  "apps/web/src/features/scheduling/components/builder/proposal/proposal-rail.tsx": 2,
   "apps/web/src/features/scheduling/components/headcount-grid/headcount-grid.tsx": 14,
   "apps/web/src/features/scheduling/components/prepare/cycle-list-filters-bar.tsx": 3,
   "apps/web/src/features/scheduling/components/prepare/preparation-block-refusal.tsx": 2,

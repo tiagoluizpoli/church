@@ -155,6 +155,19 @@ describe('Cycles routes step-sequence gating (T038, T056)', () => {
   });
 
   it.each([
+    [false, /Um rascunho só chega aos ministérios quando é aberto/],
+    [true, /normalmente um mês\. O ciclo se encerra sozinho/],
+  ])('says a draft reaches the Ministries only while Scheduling is on (off: %s)', async (schedulingOff, words) => {
+    church.schedulingOff = schedulingOff;
+    onTestFinished(() => {
+      church.schedulingOff = false;
+    });
+    renderCycles();
+
+    expect(await screen.findByText(words)).toBeVisible();
+  });
+
+  it.each([
     ['open', m.cycle_review_description_open()],
     ['past', m.cycle_review_description_past()],
   ])('writes the intro for a Cycle that is %s', async (state, description) => {

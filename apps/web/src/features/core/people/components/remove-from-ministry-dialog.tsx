@@ -20,6 +20,7 @@ import { Spinner } from '@/components/ui/spinner';
 import { Textarea } from '@/components/ui/textarea';
 import type { SelfAwareMembershipDialogProps } from '@/features/core/people/components/membership-dialog.types';
 import { UpcomingAssignmentsAlert } from '@/features/core/people/components/upcoming-assignments-alert';
+import { useModuleOff } from '@/shared/hooks/use-module-off';
 import {
   readMembershipRefusal,
   useMembershipChange,
@@ -50,6 +51,14 @@ export function RemoveFromMinistryDialog({
   // Cancel stays the safe first stop; focusing the optional field would open a phone keyboard.
   const cancelRef = useRef<HTMLButtonElement>(null);
   const names = { name: personName, ministry: card.ministryName };
+  const schedulingOff = useModuleOff({ module: 'scheduling' });
+  const ownDescription = schedulingOff
+    ? m.people_remove_own_from_ministry_description_scheduling_off
+    : m.people_remove_own_from_ministry_description;
+  const otherDescription = schedulingOff
+    ? m.people_remove_from_ministry_description_scheduling_off
+    : m.people_remove_from_ministry_description;
+  const describeRemoval = isSelf ? ownDescription : otherDescription;
 
   const [shownOpen, setShownOpen] = useState(false);
 
@@ -113,9 +122,7 @@ export function RemoveFromMinistryDialog({
               : m.people_remove_from_ministry_title(names)}
           </AlertDialogTitle>
           <AlertDialogDescription>
-            {isSelf
-              ? m.people_remove_own_from_ministry_description(names)
-              : m.people_remove_from_ministry_description(names)}
+            {describeRemoval(names)}
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogBody className="space-y-4">

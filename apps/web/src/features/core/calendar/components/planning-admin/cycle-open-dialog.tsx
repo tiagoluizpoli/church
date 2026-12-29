@@ -169,7 +169,11 @@ export function CycleOpenDialog({
         // Open Cycles now appear in every leader's Schedules.
         ...cycleOpened.map((filters) => queryClient.invalidateQueries(filters)),
       ]);
-      toast.success(m.cycle_open_success());
+      toast.success(
+        schedulingOff
+          ? m.cycle_open_success_scheduling_off()
+          : m.cycle_open_success(),
+      );
       onClose();
     },
   });
@@ -192,7 +196,9 @@ export function CycleOpenDialog({
       >
         <AlertDialogHeader>
           <AlertDialogTitle>
-            {m.cycle_open_title({ cycleName })}
+            {schedulingOff
+              ? m.cycle_open_title_scheduling_off({ cycleName })
+              : m.cycle_open_title({ cycleName })}
           </AlertDialogTitle>
           <AlertDialogDescription>
             {schedulingOff

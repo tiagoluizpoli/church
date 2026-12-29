@@ -3,9 +3,12 @@ import type { Instant } from '@lunalabs/time';
 import { screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
+import { toast } from 'sonner';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { CycleDeleteDialog } from '@/features/core/calendar/components/planning-admin/cycle-delete-dialog';
 import { CycleOpenAction } from '@/features/core/calendar/components/planning-admin/cycle-open-dialog';
 import { EventCancelDialog } from '@/features/core/calendar/components/planning-admin/event-cancel-dialog';
+import { EventDeleteButton } from '@/features/core/calendar/components/planning-admin/event-delete-button';
 import { EventEditPreview } from '@/features/core/calendar/components/planning-admin/event-edit-preview';
 import { EventMovePreview } from '@/features/core/calendar/components/planning-admin/event-move-preview';
 import { TemplateBlockRemovalDialog } from '@/features/core/calendar/components/planning-admin/template-block-removal-dialog';
@@ -130,6 +133,24 @@ describe('opening a Cycle while Scheduling is off', () => {
     expect(api.openCycle).toHaveBeenCalledWith('c-1');
   });
 
+  it.each([
+    [true, 'Abrir Outubro?', 'Ciclo aberto'],
+    [
+      false,
+      'Abrir Outubro para os ministérios?',
+      'Ciclo aberto para os ministérios',
+    ],
+  ])('asks and confirms (off: %s) as %s', async (off, title, done) => {
+    church.schedulingOff = off;
+    const user = await open();
+
+    const dialog = await screen.findByRole('alertdialog', { name: title });
+    await within(dialog).findByText(m.cycle_open_events_other({ count: 3 }));
+    await user.click(screen.getByTestId('confirm-cycle-open-button'));
+
+    await vi.waitFor(() => expect(toast.success).toHaveBeenCalledWith(done));
+  });
+
   it('counts only the Events while it loads', async () => {
     api.getCycleOpenSummary.mockReturnValue(new Promise(() => {}));
     await open();
@@ -139,6 +160,55 @@ describe('opening a Cycle while Scheduling is off', () => {
         name: m.cycle_open_summary_loading_scheduling_off(),
       }),
     ).toBeInTheDocument();
+  });
+});
+
+describe('deleting from a Draft Cycle', () => {
+  it.each([
+    [
+      true,
+      'Isso exclui permanentemente "Domingo" e seus horários. O ciclo ainda não foi aberto, então ninguém é notificado.',
+    ],
+    [
+      false,
+      'Isso exclui permanentemente "Domingo", seus horários e a escala em rascunho. O ciclo ainda não foi aberto, então ninguém é notificado.',
+    ],
+  ])('an Event (off: %s)', async (off, text) => {
+    church.schedulingOff = off;
+    const user = userEvent.setup();
+    renderWithProviders(
+      <EventDeleteButton cycleId="c-1" eventId="event-1" title="Domingo" />,
+    );
+    await user.click(screen.getByTestId('event-delete-open'));
+
+    expect(await screen.findByText(text)).toBeVisible();
+  });
+
+  it.each([
+    [
+      true,
+      'Isso exclui definitivamente o ciclo em rascunho e tudo o que foi planejado nele. Os modelos de evento e os ministérios não são afetados, e ninguém é notificado.',
+      '2 eventos serão excluídos, com seus horários.',
+    ],
+    [
+      false,
+      'Isso exclui definitivamente o ciclo em rascunho e tudo o que foi planejado nele. Os modelos de evento, os ministérios e os horários em que eles servem não são afetados, e ninguém é notificado.',
+      '2 eventos serão excluídos, com seus horários e a participação dos ministérios.',
+    ],
+  ])('the Cycle (off: %s)', async (off, text, count) => {
+    church.schedulingOff = off;
+    renderWithProviders(
+      <CycleDeleteDialog
+        cycleId="c-1"
+        cycleName="Outubro"
+        eventCount={2}
+        onClose={vi.fn()}
+        onDeleted={vi.fn()}
+      />,
+    );
+
+    expect(await screen.findByText(text)).toBeVisible();
+    expect(screen.getByText(count)).toBeVisible();
   });
 });
 

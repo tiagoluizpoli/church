@@ -107,7 +107,9 @@ function describePlanningIntro({
 
   return {
     title: m.cycles_title(),
-    description: m.cycles_description(),
+    description: schedulingOff
+      ? m.cycles_description_scheduling_off()
+      : m.cycles_description(),
   };
 }
 

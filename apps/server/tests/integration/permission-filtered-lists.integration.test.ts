@@ -282,8 +282,14 @@ describe('what each caller is shown', () => {
       ),
     );
     for (const ministryId of [servedId, archivedId, foreignId]) {
-      const { counts, options } = leader.schedules;
-      expect(await of(ministryId)).toEqual({ schedules: [], counts, options });
+      // The first Swap request, like the counts, covers all the leader leads.
+      const { counts, options, firstSwapRequest } = leader.schedules;
+      expect(await of(ministryId)).toEqual({
+        schedules: [],
+        counts,
+        options,
+        firstSwapRequest,
+      });
     }
   });
 

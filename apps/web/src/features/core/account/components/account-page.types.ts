@@ -65,3 +65,8 @@ export interface AccountPhotoSectionProps {
 export interface AccountPasswordSectionProps {
   email: string;
 }
+
+/** What the auth client hands back when the reset request fails. */
+export interface PasswordLinkError {
+  status?: number;
+}

@@ -1,7 +1,10 @@
 import { m } from '@church/i18n/messages';
 import { useMutation } from '@tanstack/react-query';
 import { KeyRound } from 'lucide-react';
-import type { AccountPasswordSectionProps } from './account-page.types';
+import type {
+  AccountPasswordSectionProps,
+  PasswordLinkError,
+} from './account-page.types';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { useMediaQuery } from '@/hooks/use-media-query';
@@ -29,7 +32,7 @@ export function AccountPasswordSection({ email }: AccountPasswordSectionProps) {
   });
   const { isPending, isSuccess, error } = request;
   const tooMany =
-    (error as { status?: number } | null)?.status === TOO_MANY_REQUESTS;
+    (error as PasswordLinkError | null)?.status === TOO_MANY_REQUESTS;
 
   return (
     <section

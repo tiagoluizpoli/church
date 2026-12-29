@@ -17,8 +17,11 @@ for (const theme of ['light', 'dark'] as const) {
     }, theme);
     await signInPersonaPage({ page, persona: journey.personas.admin });
     await page.goto(
-      `/app/ministries/${journey.ministries.worship.id}/settings`,
+      // Not `/settings`: that one moves on here, and the page goes back to the top.
+      `/app/ministries/${journey.ministries.worship.id}/settings/scheduling`,
     );
+    // The numbers arrive above the bar and push it down.
+    await expect(page.getByTestId('ministry-roles-chip')).toBeVisible();
 
     const list = page.getByRole('navigation').getByRole('list').first();
     const active = list.locator('[data-status="active"]');

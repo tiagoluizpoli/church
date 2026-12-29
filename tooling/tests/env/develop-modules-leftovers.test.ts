@@ -19,16 +19,19 @@ const ALLOWED: Record<string, string> = {
   '.github/workflows/deploy-development.yml': AFTER_THE_LANDING,
   'apps/server/seeds/deployment/reset-environment.ts': AFTER_THE_LANDING,
   'docs/adr/0004-test-strategy-and-ci-gate-policy.md': HISTORY,
+  'docs/agents/tooling.md': AFTER_THE_LANDING,
   'docs/modules-behaviour-changes.md': HISTORY,
   'docs/operations/backups.md': AFTER_THE_LANDING,
   'docs/operations/deployments.md': AFTER_THE_LANDING,
   'docs/operations/environment-reset.md': AFTER_THE_LANDING,
+  'lefthook.yml': AFTER_THE_LANDING,
   'tooling/deployment/backup.ts': AFTER_THE_LANDING,
   'tooling/deployment/deploy.ts': AFTER_THE_LANDING,
   'tooling/tests/deployment/deploy-development-workflow.test.ts':
     AFTER_THE_LANDING,
   'tooling/tests/env/ci-setup-phases.test.ts': AFTER_THE_LANDING,
   'tooling/tests/env/develop-modules-leftovers.test.ts': 'this check',
+  'tooling/tests/validation/commit-time-tooling.test.ts': AFTER_THE_LANDING,
 };
 
 describe('develop-modules leftovers', () => {

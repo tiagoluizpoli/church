@@ -38,3 +38,13 @@ export interface NextStepTexts {
   nextSectorsAndRoles: () => string;
   nextCycle: () => string;
 }
+
+export interface WaitingTimeInput {
+  time: string;
+}
+
+/** A Module's own words while a running Event holds its turn-off. */
+export interface WaitingTexts {
+  waiting: (input: WaitingTimeInput) => string;
+  automaticWaiting: (input: WaitingTimeInput) => string;
+}

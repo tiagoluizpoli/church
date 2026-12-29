@@ -1,6 +1,7 @@
 import type {
   NextStepTexts,
   RetentionTexts,
+  WaitingTexts,
 } from '@/features/core/church-settings/components/module-texts.types';
 import type {
   GetChurchModules200,
@@ -24,6 +25,13 @@ export interface TurnOffMeaningInput
   extends Pick<TurnOnMeaningInput, 'item' | 'timeZone'> {
   /** This month is paid for: said only to who may see the Church's bills. */
   isMonthPaid: boolean;
+}
+
+export interface WaitingTextInput extends Pick<TurnOnMeaningInput, 'timeZone'> {
+  item: Pick<ChurchModule, 'locked' | 'turningOff'>;
+  texts: WaitingTexts;
+  /** The last day before it applies; null when only an Event holds it. */
+  lastDayOn: string | null;
 }
 
 export interface InTrialInput extends Pick<TurnOnMeaningInput, 'timeZone'> {

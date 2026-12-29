@@ -24,11 +24,15 @@ import type {
   PaymentNowInput,
   TurnOffMeaningInput,
   TurnOnMeaningInput,
+  WaitingTextInput,
 } from '@/features/core/church-settings/components/module-state-meaning.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatListPrice } from '@/shared/billing/format-list-price';
 import { formatCount } from '@/shared/billing/member-range-text';
-import { formatCalendarDateOnly } from '@/shared/utils/church-time';
+import {
+  formatCalendarDateOnly,
+  formatInstantOf,
+} from '@/shared/utils/church-time';
 
 /** A list price a month: whole reais, tax included. */
 export function pricePerMonth({
@@ -181,6 +185,27 @@ export function nextSizePrice({
     upTo: formatCount(memberRange.upTo),
     price: pricePerMonth({ priceReais: next.priceReais }),
   });
+}
+
+/** What a turn-off that waits is waiting for, in full; null while none does. */
+export function waitingText({
+  item: { locked, turningOff },
+  texts,
+  lastDayOn,
+  timeZone,
+}: WaitingTextInput): string | null {
+  if (!turningOff) return null;
+  if (lastDayOn) {
+    return (
+      locked
+        ? m.church_modules_month_end_waiting_locked
+        : m.church_modules_month_end_waiting
+    )({ date: lastDayOn });
+  }
+  const time = formatInstantOf({ value: turningOff.latestAt, timeZone });
+  return turningOff.kind === 'automatic'
+    ? texts.automaticWaiting({ time })
+    : texts.waiting({ time });
 }
 
 /**

@@ -25,6 +25,7 @@ import {
   nextStepText,
   offDataLine,
   paymentNow,
+  waitingText,
 } from '@/features/core/church-settings/components/module-state-meaning';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { cn } from '@/lib/utils';
@@ -100,6 +101,10 @@ export function ModuleCell({
         : m.church_modules_pay_stops_after_event(),
     timeZone: churchTimezone,
   });
+  // Its day goes with the payment; with no price there is none to go with.
+  const waiting = payment
+    ? null
+    : waitingText({ item, texts, lastDayOn, timeZone: churchTimezone });
   // Under a Courtesy nothing is said of the Trial.
   const isOnTrial =
     !item.free && isInTrial({ trial: item.trial, timeZone: churchTimezone });
@@ -233,6 +238,7 @@ export function ModuleCell({
               {refusal}
             </p>
           ) : null}
+          {waiting ? <p>{waiting}</p> : null}
           {isTooLate ? (
             <p className="font-medium">{texts.cancelTooLate()}</p>
           ) : null}

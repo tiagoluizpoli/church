@@ -7,11 +7,11 @@ import type { ModuleDetailsWindowProps } from '@/features/core/church-settings/c
 import {
   nextSizePrice,
   offDataText,
+  waitingText,
 } from '@/features/core/church-settings/components/module-state-meaning';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useTimezone } from '@/shared/hooks/use-timezone';
-import { formatInstantOf } from '@/shared/utils/church-time';
 
 /** What the eye of a Module's cell opens: its state in full and what it gives. */
 export function ModuleDetailsWindow({
@@ -29,6 +29,12 @@ export function ModuleDetailsWindow({
   const { access } = useCallerCapabilities();
   const { churchTimezone } = useTimezone();
   const nextSize = turningOff ? null : nextSizePrice({ ...item, memberRange });
+  const waiting = waitingText({
+    item,
+    texts,
+    lastDayOn,
+    timeZone: churchTimezone,
+  });
   const offText = isOn
     ? null
     : offDataText({ texts, dataRetention, cannotTurnOn });
@@ -59,22 +65,7 @@ export function ModuleDetailsWindow({
             <p className="text-muted-foreground tabular-nums">{nextSize}</p>
           ) : null}
         </div>
-        {turningOff ? (
-          <p>
-            {lastDayOn
-              ? (locked
-                  ? m.church_modules_month_end_waiting_locked
-                  : m.church_modules_month_end_waiting)({ date: lastDayOn })
-              : (turningOff.kind === 'automatic'
-                  ? texts.automaticWaiting
-                  : texts.waiting)({
-                  time: formatInstantOf({
-                    value: turningOff.latestAt,
-                    timeZone: churchTimezone,
-                  }),
-                })}
-          </p>
-        ) : null}
+        {waiting ? <p>{waiting}</p> : null}
         {isOn && locked && !lastDayOn ? (
           <p>
             {seesBills

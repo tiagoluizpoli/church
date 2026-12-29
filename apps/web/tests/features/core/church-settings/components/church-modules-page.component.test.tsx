@@ -363,6 +363,37 @@ describe('what is paid today', () => {
   });
 });
 
+describe('turning off with no price', () => {
+  it.each<[string, Partial<Item>, string]>([
+    [
+      'its last day',
+      { turningOff: TURNING_OFF },
+      'Continua funcionando até 31/12 e depois desliga.',
+    ],
+    [
+      'its last day, while locked',
+      { turningOff: TURNING_OFF, locked: true },
+      'Continua só para leitura até 31/12 e depois desliga.',
+    ],
+    [
+      'the latest time, when an Event holds it',
+      {
+        turningOff: {
+          ...TURNING_OFF,
+          appliesNotBefore: TURNING_OFF.requestedAt,
+        },
+      },
+      'o mais tardar em 02/01/2027 00:00, no horário da igreja',
+    ],
+  ])('says %s on the cell', async (_, given, said) => {
+    modules = [item('scheduling', [null, null, null], given)];
+    open();
+
+    expect(await cell()).toHaveTextContent('Este módulo ainda não tem preço.');
+    expect(await cell()).toHaveTextContent(said);
+  });
+});
+
 describe('the details window', () => {
   it('Esc closes it, with the focus back on the eye', async () => {
     open();

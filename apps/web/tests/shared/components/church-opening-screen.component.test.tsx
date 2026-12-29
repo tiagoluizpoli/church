@@ -9,6 +9,7 @@ const CHURCH = {
   name: 'Igreja Semente',
   timezone: 'UTC',
   accessLevel: 'member' as const,
+  isOwner: false,
   availableAreas: ['dashboard' as const],
   logoUrl: null,
   accentColor: '#2f855a',

@@ -3015,7 +3015,7 @@
   "next_bill_no_locked_one": "No bill on {issued}, unless the overdue bill is paid before then.",
   "next_bill_no_locked_many": "No bill on {issued}, unless the overdue bills are paid before then.",
   "next_bill_no_turning_off": "No bill: no paid module will be on by the 1st",
-  "next_bill_turns_off_on": "{module} turns off on {date}.",
+  "next_bill_turns_off_after": "{module} turns off after {date}.",
   "next_bill_turns_off_after_event": "{module} turns off when the Event happening now ends.",
   "next_bill_loading": "Working out the next bill…",
   "next_bill_load_failed": "The next bill couldn't be worked out.",

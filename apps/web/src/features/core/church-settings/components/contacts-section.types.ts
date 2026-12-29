@@ -18,3 +18,18 @@ export interface ContactsSectionProps {
   errors: Record<string, string>;
   onChange: (contacts: ContactForm[]) => void;
 }
+
+export interface ContactDialogProps {
+  /** Absent while a contact is being added. */
+  contact: ContactForm | undefined;
+  groups: string[];
+  /** Refusals of this row by field name, e.g. `value`. */
+  errors: Record<string, string>;
+  onCancel: () => void;
+  onConfirm: (contact: ContactForm) => void;
+}
+
+export interface RowErrorsInput {
+  errors: Record<string, string>;
+  index: number;
+}

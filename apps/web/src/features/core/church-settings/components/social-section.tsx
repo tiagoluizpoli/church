@@ -5,7 +5,15 @@ import {
   type SocialNetwork,
 } from '@church/domain-rules/social-networks';
 import { m } from '@church/i18n/messages';
-import { ArrowDown, ArrowUp, Link2, Plus, Trash2, Type } from 'lucide-react';
+import {
+  ArrowDown,
+  ArrowUp,
+  Link2,
+  Pencil,
+  Plus,
+  Trash2,
+  Type,
+} from 'lucide-react';
 import * as React from 'react';
 import type {
   AddMenuProps,
@@ -14,11 +22,12 @@ import type {
   MoveInput,
   NetworkLabelProps,
   RowErrorsInput,
+  SocialLinkDialogProps,
   SocialSectionProps,
   SwitchNetworkInput,
-  UpdateInput,
 } from './social-section.types';
 import { IconInputField } from '@/components/icon-input-field';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { networkIcon } from '@/components/social-network-icons';
 import { Button } from '@/components/ui/button';
 import {
@@ -39,6 +48,8 @@ import {
 import type { SocialLinkDraft } from '@/features/core/church-settings/church-settings-form.types';
 import { GroupField } from '@/features/core/church-settings/components/group-field';
 import { useControlSizes } from '@/shared/hooks/use-control-sizes';
+
+const NEW_LINK_KEY = 'draft';
 
 /** The network a typed URL belongs to, or `null` while it is empty, unfinished or refused; the row's selector shows this and nothing else. */
 export function detectedNetwork({
@@ -80,19 +91,20 @@ export function SocialSection({
 }: SocialSectionProps) {
   const sizes = useControlSizes();
   const counter = React.useRef(0);
+  const [editing, setEditing] = React.useState<SocialLinkDraft>();
 
-  const add = (url: string) => {
-    counter.current += 1;
-    onChange([
-      ...links,
-      { key: `new-${counter.current}`, url, description: '', group: '' },
-    ]);
+  const add = (url: string) =>
+    setEditing({ key: NEW_LINK_KEY, url, description: '', group: '' });
+
+  const confirm = (draft: SocialLinkDraft) => {
+    if (draft.key === NEW_LINK_KEY) {
+      counter.current += 1;
+      onChange([...links, { ...draft, key: `new-${counter.current}` }]);
+    } else {
+      onChange(links.map((link) => (link.key === draft.key ? draft : link)));
+    }
+    setEditing(undefined);
   };
-
-  const update = ({ key, changes }: UpdateInput) =>
-    onChange(
-      links.map((link) => (link.key === key ? { ...link, ...changes } : link)),
-    );
 
   const move = ({ index, by }: MoveInput) => {
     const next = [...links];
@@ -121,134 +133,84 @@ export function SocialSection({
         </div>
       ) : (
         <>
-          {/* One line per link once the list is wide enough; narrower, the link takes its own full-width line. */}
-          <ul className="@container divide-y rounded-lg border">
+          <ul className="divide-y rounded-lg border">
             {links.map((link, index) => {
               const network = detectedNetwork({ url: link.url });
               const name = network
                 ? SOCIAL_NETWORKS[network].label
                 : m.church_settings_social_untitled({ position: index + 1 });
-              const own = rowErrors({ errors, index });
+              const Icon = network ? networkIcon({ network }) : Link2;
+              const refusals = Object.entries(rowErrors({ errors, index })).map(
+                ([field, message]) => (
+                  <p
+                    key={field}
+                    className="text-destructive text-sm"
+                    role="alert"
+                  >
+                    {message}
+                  </p>
+                ),
+              );
               return (
                 <li
                   key={link.key}
-                  className="grid @5xl:grid-cols-[minmax(0,0.8fr)_11rem_minmax(0,1.5fr)_minmax(0,1fr)_auto] @md:grid-cols-[minmax(0,1fr)_10rem] grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] items-end gap-x-3 gap-y-2 p-3"
+                  className="flex flex-wrap items-center gap-x-3 gap-y-2 p-3"
+                  data-testid="church-social-row"
                 >
-                  <GroupField
-                    value={link.group}
-                    suggestions={groups}
-                    rowLabel={String(index + 1)}
-                    error={own.group}
-                    onChange={(group) =>
-                      update({ key: link.key, changes: { group } })
-                    }
-                  />
-                  <div className="flex flex-col gap-1.5">
-                    <Label className="font-medium text-sm">
-                      {m.church_settings_social_network()}
-                    </Label>
-                    <Select
-                      value={network ?? ''}
-                      onValueChange={(next) => {
-                        if (!isSocialNetwork(next)) return;
-                        const url = switchNetwork({ url: link.url, to: next });
-                        if (url !== link.url)
-                          update({ key: link.key, changes: { url } });
-                      }}
+                  <div className="min-w-0 flex-1 basis-56">
+                    <p className="flex items-center gap-2 font-medium text-sm">
+                      <Icon aria-hidden className="size-4 shrink-0" />
+                      <span className="truncate">
+                        {[name, link.description, link.group]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </p>
+                    <p
+                      className="truncate text-muted-foreground text-sm"
+                      title={link.url}
                     >
-                      <SelectTrigger
-                        aria-label={`${m.church_settings_social_network()} ${index + 1}`}
-                        className="w-full"
-                      >
-                        <SelectValue
-                          placeholder={m.church_settings_social_network_unknown()}
-                        >
-                          {network ? (
-                            <NetworkLabel network={network} />
-                          ) : undefined}
-                        </SelectValue>
-                      </SelectTrigger>
-                      <SelectContent>
-                        {SOCIAL_NETWORK_KEYS.map((key) => (
-                          <SelectItem key={key} value={key}>
-                            <NetworkLabel network={key} />
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
+                      {link.url}
+                    </p>
+                    {refusals}
                   </div>
-                  <div className="@5xl:col-span-1 col-span-2">
-                    <IconInputField
-                      icon={Link2}
-                      label={m.church_settings_social_url()}
-                      aria-label={`${m.church_settings_social_url()} ${index + 1}`}
-                      inputMode="url"
-                      autoCapitalize="none"
-                      autoCorrect="off"
-                      spellCheck={false}
-                      value={link.url}
-                      title={link.url || undefined}
-                      className="truncate"
-                      error={own.url}
-                      onChange={(event) =>
-                        update({
-                          key: link.key,
-                          changes: { url: event.target.value },
-                        })
+                  <div className="flex items-center gap-1">
+                    <Button
+                      variant="ghost"
+                      size={sizes.icon}
+                      aria-label={m.church_settings_social_move_up({ name })}
+                      disabled={index === 0}
+                      onClick={() => move({ index, by: -1 })}
+                    >
+                      <ArrowUp aria-hidden />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size={sizes.icon}
+                      aria-label={m.church_settings_social_move_down({ name })}
+                      disabled={index === links.length - 1}
+                      onClick={() => move({ index, by: 1 })}
+                    >
+                      <ArrowDown aria-hidden />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size={sizes.icon}
+                      aria-label={m.church_settings_social_edit({ name })}
+                      onClick={() => setEditing(link)}
+                    >
+                      <Pencil aria-hidden />
+                    </Button>
+                    <Button
+                      variant="ghost"
+                      size={sizes.icon}
+                      aria-label={m.church_settings_social_delete({ name })}
+                      onClick={() =>
+                        onChange(links.filter((row) => row.key !== link.key))
                       }
-                    />
-                  </div>
-                  <div className="col-span-2 flex @5xl:contents flex-wrap items-end gap-x-3 gap-y-2">
-                    <div className="min-w-48 flex-1">
-                      <IconInputField
-                        icon={Type}
-                        label={m.church_settings_social_description()}
-                        aria-label={`${m.church_settings_social_description()} ${index + 1}`}
-                        placeholder={m.church_settings_social_description_placeholder()}
-                        hint={m.church_settings_social_description_hint()}
-                        hideHint
-                        value={link.description}
-                        error={own.description}
-                        onChange={(event) =>
-                          update({
-                            key: link.key,
-                            changes: { description: event.target.value },
-                          })
-                        }
-                      />
-                    </div>
-                    <div className="flex items-center">
-                      <Button
-                        variant="ghost"
-                        size={sizes.icon}
-                        aria-label={m.church_settings_social_move_up({ name })}
-                        disabled={index === 0}
-                        onClick={() => move({ index, by: -1 })}
-                      >
-                        <ArrowUp aria-hidden />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size={sizes.icon}
-                        aria-label={m.church_settings_social_move_down({
-                          name,
-                        })}
-                        disabled={index === links.length - 1}
-                        onClick={() => move({ index, by: 1 })}
-                      >
-                        <ArrowDown aria-hidden />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size={sizes.icon}
-                        aria-label={m.church_settings_social_delete({ name })}
-                        onClick={() =>
-                          onChange(links.filter((row) => row.key !== link.key))
-                        }
-                      >
-                        <Trash2 aria-hidden />
-                      </Button>
-                    </div>
+                    >
+                      <Trash2 aria-hidden />
+                    </Button>
                   </div>
                 </li>
               );
@@ -257,7 +219,125 @@ export function SocialSection({
           <AddMenu onAdd={add} />
         </>
       )}
+      {editing ? (
+        <SocialLinkDialog
+          link={editing}
+          adding={editing.key === NEW_LINK_KEY}
+          groups={groups}
+          errors={rowErrors({
+            errors,
+            index: links.findIndex((link) => link.key === editing.key),
+          })}
+          onCancel={() => setEditing(undefined)}
+          onConfirm={confirm}
+        />
+      ) : null}
     </div>
+  );
+}
+
+/** The window that adds or changes one link; nothing is staged until confirmed. */
+function SocialLinkDialog({
+  link,
+  adding,
+  groups,
+  errors,
+  onCancel,
+  onConfirm,
+}: SocialLinkDialogProps) {
+  const [draft, setDraft] = React.useState(link);
+  const set = (changes: Partial<SocialLinkDraft>) =>
+    setDraft((current) => ({ ...current, ...changes }));
+  const network = detectedNetwork({ url: draft.url });
+  const networkLabelId = React.useId();
+
+  return (
+    <ResponsiveFormSurface
+      open
+      medium
+      onOpenChange={(open) => {
+        if (!open) onCancel();
+      }}
+      title={
+        adding
+          ? m.church_settings_social_dialog_add()
+          : m.church_settings_social_dialog_edit()
+      }
+      footer={
+        <>
+          <Button variant="ghost" onClick={onCancel}>
+            {m.church_settings_address_cancel()}
+          </Button>
+          <Button
+            disabled={draft.url.trim() === ''}
+            onClick={() => onConfirm(draft)}
+          >
+            {adding
+              ? m.church_settings_address_confirm_add()
+              : m.church_settings_address_confirm_edit()}
+          </Button>
+        </>
+      }
+    >
+      <div className="grid gap-4 pt-2 sm:grid-cols-2 md:pt-0">
+        <div className="flex flex-col gap-1.5">
+          <Label id={networkLabelId} className="font-medium text-sm">
+            {m.church_settings_social_network()}
+          </Label>
+          <Select
+            value={network ?? ''}
+            onValueChange={(next) => {
+              if (!isSocialNetwork(next)) return;
+              set({ url: switchNetwork({ url: draft.url, to: next }) });
+            }}
+          >
+            <SelectTrigger aria-labelledby={networkLabelId} className="w-full">
+              <SelectValue
+                placeholder={m.church_settings_social_network_unknown()}
+              >
+                {network ? <NetworkLabel network={network} /> : undefined}
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {SOCIAL_NETWORK_KEYS.map((key) => (
+                <SelectItem key={key} value={key}>
+                  <NetworkLabel network={key} />
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+        <IconInputField
+          icon={Link2}
+          label={m.church_settings_social_url()}
+          inputMode="url"
+          autoCapitalize="none"
+          autoCorrect="off"
+          spellCheck={false}
+          value={draft.url}
+          error={errors.url}
+          onChange={(event) => set({ url: event.target.value })}
+        />
+        <IconInputField
+          icon={Type}
+          label={m.church_settings_social_description()}
+          placeholder={m.church_settings_social_description_placeholder()}
+          hint={m.church_settings_social_description_hint()}
+          hideHint
+          value={draft.description}
+          error={errors.description}
+          onChange={(event) => set({ description: event.target.value })}
+        />
+        <div className="flex flex-col gap-1.5">
+          <GroupField
+            value={draft.group}
+            suggestions={groups}
+            error={errors.group}
+            onChange={(group) => set({ group })}
+          />
+        </div>
+      </div>
+    </ResponsiveFormSurface>
   );
 }
 

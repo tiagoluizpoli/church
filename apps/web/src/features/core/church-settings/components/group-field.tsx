@@ -8,8 +8,6 @@ interface GroupFieldProps {
   /** The existing groups, suggested while typing; a new name creates one. */
   suggestions: string[];
   error?: string;
-  /** Names the row for assistive tech, e.g. its position. */
-  rowLabel: string;
   onChange: (group: string) => void;
 }
 
@@ -18,7 +16,6 @@ export function GroupField({
   value,
   suggestions,
   error,
-  rowLabel,
   onChange,
 }: GroupFieldProps) {
   const listId = React.useId();
@@ -27,7 +24,6 @@ export function GroupField({
       <IconInputField
         icon={Users}
         label={m.church_settings_group_label()}
-        aria-label={`${m.church_settings_group_label()} ${rowLabel}`}
         placeholder={m.church_settings_group_placeholder()}
         hint={m.church_settings_group_hint()}
         hideHint

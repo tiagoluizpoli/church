@@ -24,16 +24,9 @@ import {
   dateLabel,
   deriveEventDates,
   enumerateDates,
-  eventMatchesDateSpan,
   eventOccursOnDay,
-  isDateWithinRange,
   timeLabel,
-  weekdayForDayKey,
 } from '../../../utils/builder/cycle-builder-date.utils';
-import type {
-  DateMode,
-  DateSpanMode,
-} from '../../../utils/builder/cycle-builder-date.utils.types';
 import {
   draggedAssignment,
   draggedVolunteerId,
@@ -55,6 +48,11 @@ import {
   focusKey,
   requirementHasRoom,
 } from '../../../utils/builder/cycle-builder-shift-lookup.utils';
+import {
+  type DateRowMemory,
+  readDateRowMemory,
+  writeDateRowMemory,
+} from '../../../utils/builder/date-row-memory';
 import { isActiveAssignment } from '../../../utils/scheduling-rules';
 import {
   allowsAdding,
@@ -94,6 +92,12 @@ const SHIFT_CLOCK_REFRESH_INTERVAL_MS = 30_000;
 // Module-level: fresh options each render give dnd-kit new sensors, which
 // re-renders every draggable and droppable on the board.
 const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
+const SILENT_ANNOUNCEMENTS = {
+  onDragStart: () => undefined,
+  onDragOver: () => undefined,
+  onDragEnd: () => undefined,
+  onDragCancel: () => undefined,
+};
 
 interface Props {
   data: CycleBuilderData;
@@ -107,6 +111,7 @@ interface Props {
   onSelectAssignment: (input: CycleBuilderCellSelectInput) => void;
   onRemoveAssignment: (id: string) => void;
   onMoveAssignment?: (input: MoveAssignmentInput) => void;
+  onMoveRefused?: (message: string) => void;
   /** Writes the server rejected, still shown in the cell they were made in. */
   failedWrites?: FailedAssignmentWrite[];
   onRetryFailedWrite?: (failedWriteId: string) => void;
@@ -131,13 +136,14 @@ export function CycleBuilderMatrix(props: Props) {
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
   const boardDragScroll = useBoardDragScroll();
   const dateStripDragScroll = useDateStripDragScroll();
-  const [dateMode, setDateMode] = useState<DateMode>('event_dates');
-  const [dateSpanMode, setDateSpanMode] = useState<DateSpanMode>('starts');
-  const [rangeStart, setRangeStart] = useState('');
-  const [rangeEnd, setRangeEnd] = useState('');
+  const [dateRow, setDateRow] = useState(readDateRowMemory);
+  const { hidden: dateRowHidden, mode: dateMode } = dateRow;
+  const changeDateRow = (change: Partial<DateRowMemory>) => {
+    const next = { ...dateRow, ...change };
+    setDateRow(next);
+    writeDateRowMemory(next);
+  };
   const [eventQuery, setEventQuery] = useState('');
-  const [weekday, setWeekday] = useState<number | null>(null);
-  const [dateFiltersOpen, setDateFiltersOpen] = useState(false);
   const [focused, setFocused] = useState<FocusedShift | null>(null);
   // The volunteer under an in-flight drag. It drives a DragOverlay portal so the
   // dragged card floats above the whole board instead of translating in place
@@ -170,10 +176,6 @@ export function CycleBuilderMatrix(props: Props) {
         : [],
     [cycleEndDate, cycleStartDate],
   );
-  useEffect(() => {
-    setRangeStart(cycleStartDate);
-    setRangeEnd(cycleEndDate);
-  }, [cycleEndDate, cycleStartDate]);
   const eventsForDate = useMemo(() => {
     const query = eventQuery.trim().toLocaleLowerCase();
     // Keyed over the cycle's own days *and* every day an event actually serves:
@@ -187,65 +189,28 @@ export function CycleBuilderMatrix(props: Props) {
         props.data.events.filter(
           (event) =>
             eventOccursOnDay({ event, day: date, timeZone: churchTimezone }) &&
-            (!query || event.title.toLocaleLowerCase().includes(query)) &&
-            (dateMode !== 'event_dates' ||
-              eventMatchesDateSpan({
-                event,
-                mode: dateSpanMode,
-                rangeStart,
-                rangeEnd,
-                timeZone: churchTimezone,
-              })),
+            (!query || event.title.toLocaleLowerCase().includes(query)),
         ),
       ]),
     );
   }, [
     allCycleDates,
     churchTimezone,
-    dateMode,
-    dateSpanMode,
     eventDates,
     eventQuery,
     props.data.events,
-    rangeEnd,
-    rangeStart,
   ]);
-  const weekdayFilters = useMemo(() => {
-    const counts = new Map<number, number>();
-    for (const date of eventDates) {
-      const day = weekdayForDayKey({ day: date });
-      counts.set(day, (counts.get(day) ?? 0) + 1);
-    }
-    return [...counts].filter(([, count]) => count > 1).map(([day]) => day);
-  }, [eventDates]);
-  const dates = useMemo(() => {
-    const matchesWeekday = (date: string) =>
-      weekday === null || weekdayForDayKey({ day: date }) === weekday;
-    if (dateMode === 'all_cycle_dates') {
-      return allCycleDates.filter(
+  const selectableDates =
+    dateMode === 'all_cycle_dates' ? allCycleDates : eventDates;
+  const dates = useMemo(
+    () =>
+      selectableDates.filter(
         (date) =>
-          isDateWithinRange({ date, rangeStart, rangeEnd }) &&
-          matchesWeekday(date),
-      );
-    }
-    // Event-span filtering (dateSpanMode) already happened inside
-    // `eventsForDate` — a date column earns its place here purely by still
-    // having events left after that filter, not by its own raw position
-    // relative to rangeStart/rangeEnd (a multi-day event can legitimately
-    // "end within range" while its earlier days sit outside it).
-    return eventDates.filter(
-      (date) =>
-        matchesWeekday(date) && (eventsForDate.get(date)?.length ?? 0) > 0,
-    );
-  }, [
-    allCycleDates,
-    dateMode,
-    eventDates,
-    eventsForDate,
-    rangeEnd,
-    rangeStart,
-    weekday,
-  ]);
+          dateMode === 'all_cycle_dates' ||
+          (eventsForDate.get(date)?.length ?? 0) > 0,
+      ),
+    [dateMode, eventsForDate, selectableDates],
+  );
   // A selected day the filters hide stays selected (the strip notes it) but
   // earns no column; with nothing selected every filtered date shows.
   // The URL is untrusted: a stale or foreign day is dropped, and a selection
@@ -258,28 +223,8 @@ export function CycleBuilderMatrix(props: Props) {
   const columns = selectedDates.length
     ? dates.filter((date) => selectedDates.includes(date))
     : dates;
-  const filtersAreDefault =
-    dateMode === 'event_dates' &&
-    dateSpanMode === 'starts' &&
-    rangeStart === cycleStartDate &&
-    rangeEnd === cycleEndDate &&
-    eventQuery === '' &&
-    weekday === null;
-  // A filter folded out of sight still has to announce itself, or the board
-  // silently hides dates with nothing on screen saying why (B-4).
-  const activeDateFilterCount =
-    (dateSpanMode === 'starts' ? 0 : 1) +
-    (rangeStart === cycleStartDate ? 0 : 1) +
-    (rangeEnd === cycleEndDate ? 0 : 1) +
-    (weekday === null ? 0 : 1);
-  const clearFilters = () => {
-    setDateMode('event_dates');
-    setDateSpanMode('starts');
-    setRangeStart(cycleStartDate);
-    setRangeEnd(cycleEndDate);
-    setEventQuery('');
-    setWeekday(null);
-  };
+  const filtersAreDefault = eventQuery === '';
+  const clearFilters = () => setEventQuery('');
   // A failed write belongs to the cell the leader made it in, so it is indexed
   // by shift×role once rather than rescanned per cell per render.
   const failedWritesByCell = useMemo(() => {
@@ -534,38 +479,35 @@ export function CycleBuilderMatrix(props: Props) {
     <FormControlSizeProvider size={isMobile ? 'touch' : 'default'}>
       <div className="surface-panel space-y-4 p-4">
         <CycleBuilderDateFilters
-          open={dateFiltersOpen}
-          onOpenChange={setDateFiltersOpen}
+          open={!dateRowHidden}
+          onOpenChange={(open) => changeDateRow({ hidden: !open })}
           eventQuery={eventQuery}
           onEventQueryChange={setEventQuery}
-          dateMode={dateMode}
-          onDateModeChange={setDateMode}
-          dateSpanMode={dateSpanMode}
-          onDateSpanModeChange={setDateSpanMode}
-          rangeStart={rangeStart}
-          onRangeStartChange={setRangeStart}
-          rangeEnd={rangeEnd}
-          onRangeEndChange={setRangeEnd}
-          cycleStartDate={cycleStartDate}
-          cycleEndDate={cycleEndDate}
-          weekdayFilters={weekdayFilters}
-          weekday={weekday}
-          onWeekdayChange={setWeekday}
-          activeDateFilterCount={activeDateFilterCount}
-          filtersAreDefault={filtersAreDefault}
-          onClearFilters={clearFilters}
-          visibleDateCount={columns.length}
-          totalDateCount={dates.length}
-        />
-        <CycleBuilderDateStrip
           selectedDates={selectedDates}
           onSelectedDatesChange={props.onSelectedDatesChange}
-          dates={dates}
-          eventsForDate={eventsForDate}
-          dragScroll={dateStripDragScroll}
-        />
+          selectableDates={selectableDates}
+          shownCount={dates.length}
+          eventDates={eventDates}
+          showEmptyDays={dateMode === 'all_cycle_dates'}
+          onShowEmptyDaysChange={(show) =>
+            changeDateRow({ mode: show ? 'all_cycle_dates' : 'event_dates' })
+          }
+          cycleStartDate={cycleStartDate}
+          cycleEndDate={cycleEndDate}
+        >
+          <CycleBuilderDateStrip
+            selectedDates={selectedDates}
+            onSelectedDatesChange={props.onSelectedDatesChange}
+            dates={dates}
+            eventsForDate={eventsForDate}
+            dragScroll={dateStripDragScroll}
+          />
+        </CycleBuilderDateFilters>
         <DndContext
           sensors={sensors}
+          // Moved and refused are spoken in our words by the builder's own
+          // live region; dnd-kit's English defaults would talk over it.
+          accessibility={{ announcements: SILENT_ANNOUNCEMENTS }}
           onDragStart={(event) =>
             setDragIdentity({
               volunteerId: draggedVolunteerId({ active: event.active }),
@@ -579,18 +521,31 @@ export function CycleBuilderMatrix(props: Props) {
             const target = dropTargetData({ over: event.over ?? null });
             if (moving) {
               if (
-                target?.shiftId === moving.shiftId &&
+                target?.shiftId &&
                 target.shiftRequirementId &&
                 target.shiftRequirementId !== moving.shiftRequirementId
               ) {
-                const context = findShiftContextById({
+                const shift = findShiftContextById({
                   data: props.data,
-                  shiftId: moving.shiftId,
-                });
-                const requirement = context?.shift.requirements.find(
+                  shiftId: target.shiftId,
+                })?.shift;
+                const requirement = shift?.requirements.find(
                   (item) => item.id === target.shiftRequirementId,
                 );
-                if (requirement?.roleId === moving.roleId)
+                if (
+                  !shift ||
+                  target.shiftId !== moving.shiftId ||
+                  requirement?.roleId !== moving.roleId
+                )
+                  props.onMoveRefused?.(m.builder_ui_move_refused_elsewhere());
+                else if (
+                  !requirementHasRoom({
+                    shift,
+                    shiftRequirementId: target.shiftRequirementId,
+                  })
+                )
+                  props.onMoveRefused?.(m.builder_ui_move_refused_full());
+                else
                   props.onMoveAssignment?.({
                     assignmentId: moving.assignmentId,
                     shiftRequirementId: target.shiftRequirementId,

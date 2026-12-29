@@ -40,6 +40,9 @@ import { Input } from '@/components/ui/input';
 import {
   Popover,
   PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
@@ -55,7 +58,7 @@ function availabilityRank(status: AvailabilityStatus): number {
 
 const STATUS_STYLE: Record<AvailabilityStatus, string> = {
   available:
-    'border border-green-600/30 bg-green-600/10 text-green-700 dark:text-green-400',
+    'border border-green-600/30 bg-green-600/10 text-green-800 dark:text-green-400',
   unanswered: 'border border-muted bg-muted text-muted-foreground',
   // biome-ignore lint/style/useNamingConvention: API state uses snake_case
   not_asked: 'border border-muted bg-muted text-muted-foreground',
@@ -185,6 +188,12 @@ export function AssignmentPicker({
         data-testid="assignment-picker"
         initialFocus={false}
       >
+        <PopoverHeader className="mb-3">
+          <PopoverTitle>
+            {title ?? m.builder_ui_search_volunteers()}
+          </PopoverTitle>
+          {slot ? <PopoverDescription>{slot}</PopoverDescription> : null}
+        </PopoverHeader>
         {body}
       </PopoverContent>
     </Popover>

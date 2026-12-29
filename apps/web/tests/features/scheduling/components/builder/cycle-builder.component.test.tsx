@@ -365,6 +365,11 @@ function setupDragGeometry() {
     });
 }
 
+const expectDragOverSide = () =>
+  expect(screen.getByTestId('cycle-requirement-side')).toHaveClass(
+    'border-primary',
+  );
+
 describe('moving assignments', () => {
   it('keeps volunteer presentation flat while its drag moves over one target', async () => {
     setupDragGeometry();
@@ -384,9 +389,7 @@ describe('moving assignments', () => {
       expect(screen.getAllByTestId('volunteer-card')).toHaveLength(2),
     );
     fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
-    await screen.findByText(
-      /was moved over droppable area cycle-requirement:side/,
-    );
+    await waitFor(expectDragOverSide);
     formatName.mockClear();
     fireEvent.pointerMove(document, { clientX: 121, clientY: 10 });
     fireEvent.pointerMove(document, { clientX: 122, clientY: 10 });
@@ -416,9 +419,7 @@ describe('moving assignments', () => {
     fireEvent.pointerMove(document, { clientX: 20, clientY: 10 });
     await waitFor(() => expect(source).toHaveAttribute('aria-pressed', 'true'));
     fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
-    await screen.findByText(
-      /was moved over droppable area cycle-requirement:side/,
-    );
+    await waitFor(expectDragOverSide);
     pickerRenders.mockClear();
     fireEvent.pointerMove(document, { clientX: 121, clientY: 10 });
     fireEvent.pointerMove(document, { clientX: 122, clientY: 10 });
@@ -478,9 +479,7 @@ describe('moving assignments', () => {
     fireEvent.pointerMove(document, { clientX: 20, clientY: 10 });
     await waitFor(() => expect(source).toHaveAttribute('aria-pressed', 'true'));
     fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
-    await screen.findByText(
-      /was moved over droppable area cycle-requirement:side/,
-    );
+    await waitFor(expectDragOverSide);
     fireEvent.pointerUp(document, { clientX: 120, clientY: 10 });
     await waitFor(() =>
       expect(move).toHaveBeenCalledWith({
@@ -541,12 +540,18 @@ describe('moving assignments', () => {
     fireEvent.pointerMove(document, { clientX: 20, clientY: 10 });
     await waitFor(() => expect(source).toHaveAttribute('aria-pressed', 'true'));
     fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
-    await screen.findByText(
-      /was moved over droppable area cycle-requirement:side/,
-    );
+    await waitFor(expectDragOverSide);
     fireEvent.pointerMove(document, { clientX: destinationX, clientY: 10 });
-    await screen.findByText(/is no longer over a droppable area/);
+    // A refused slot takes the drop, so it is never painted as a target.
+    await waitFor(() =>
+      expect(screen.getByTestId('cycle-requirement-side')).not.toHaveClass(
+        'border-primary',
+      ),
+    );
     fireEvent.pointerUp(document, { clientX: destinationX, clientY: 10 });
+    expect(
+      await screen.findAllByText(m.builder_ui_move_refused_elsewhere()),
+    ).not.toHaveLength(0);
     expect(move).not.toHaveBeenCalled();
     expect(
       within(

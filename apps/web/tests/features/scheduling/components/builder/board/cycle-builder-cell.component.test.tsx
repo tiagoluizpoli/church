@@ -645,7 +645,9 @@ describe('CycleBuilderCell', () => {
 
     await user.click(assignmentChip);
 
-    const unassign = screen.getByRole('button', { name: 'Unassign' });
+    const unassign = screen.getByRole('button', {
+      name: 'Take off the schedule',
+    });
     expect(unassign).toHaveClass('border-destructive/40');
     expect(unassign).not.toHaveClass('w-full');
   });

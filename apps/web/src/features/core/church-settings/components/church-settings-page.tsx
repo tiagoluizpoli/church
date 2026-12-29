@@ -471,41 +471,42 @@ function ChurchSettingsEditor({ saved }: ChurchSettingsEditorProps) {
                 label={m.church_settings_admin_only_chip()}
                 value={privateCount}
               />
-              <a
-                href={`${saved.publicOrigin}/${saved.slug}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className={buttonVariants({
-                  variant: 'outline',
-                  size: isMobile ? 'touch' : 'default',
-                })}
-              >
-                <ExternalLink aria-hidden />{' '}
-                {m.church_settings_view_public_page()}
-              </a>
-              <Button
-                variant="outline"
-                className="xl:hidden"
-                onClick={() => setPreviewOpen(true)}
-              >
-                <Eye aria-hidden /> {m.church_settings_show_preview()}
-              </Button>
-              <Button
-                variant="ghost"
-                onClick={() => setOpen(allSections({ open: !allOpen }))}
-              >
-                {allOpen ? (
-                  <ChevronsDownUp aria-hidden />
-                ) : (
-                  <ChevronsUpDown aria-hidden />
-                )}
-                {allOpen
-                  ? m.church_settings_collapse_all()
-                  : m.church_settings_expand_all()}
-              </Button>
             </div>
           }
         />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <a
+            href={`${saved.publicOrigin}/${saved.slug}`}
+            target="_blank"
+            rel="noopener noreferrer"
+            className={buttonVariants({
+              variant: 'outline',
+              size: isMobile ? 'touch' : 'default',
+            })}
+          >
+            <ExternalLink aria-hidden /> {m.church_settings_view_public_page()}
+          </a>
+          <Button
+            variant="outline"
+            className="xl:hidden"
+            onClick={() => setPreviewOpen(true)}
+          >
+            <Eye aria-hidden /> {m.church_settings_show_preview()}
+          </Button>
+          <Button
+            variant="ghost"
+            onClick={() => setOpen(allSections({ open: !allOpen }))}
+          >
+            {allOpen ? (
+              <ChevronsDownUp aria-hidden />
+            ) : (
+              <ChevronsUpDown aria-hidden />
+            )}
+            {allOpen
+              ? m.church_settings_collapse_all()
+              : m.church_settings_expand_all()}
+          </Button>
+        </div>
         {errorCount ? (
           <div
             role="alert"

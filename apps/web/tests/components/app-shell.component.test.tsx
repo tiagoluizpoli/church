@@ -117,6 +117,7 @@ function church(churchId: string, name: string, logoUrl: string | null = null) {
     accentColor: null,
     timezone: 'UTC',
     accessLevel: 'church_admin',
+    isOwner: false,
     availableAreas: ['dashboard'],
     lastOpenedAt: null,
   };

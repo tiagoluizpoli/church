@@ -1102,6 +1102,23 @@ async function fillNewAddress(user: ReturnType<typeof userEvent.setup>) {
   return dialog;
 }
 
+describe('Church Identity header', () => {
+  it('only informs: the page actions sit outside the title box', async () => {
+    renderSettings();
+    const title = await screen.findByRole('heading', { level: 1 });
+    const box = title.closest('section') as HTMLElement;
+
+    expect(within(box).queryByRole('button')).toBeNull();
+    expect(within(box).queryByRole('link')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: m.church_settings_view_public_page() }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: m.church_settings_collapse_all() }),
+    ).toBeVisible();
+  });
+});
+
 describe('Church Identity leave guard', () => {
   it('asks before leaving with unsaved edits, stays, then discards', async () => {
     const user = userEvent.setup();
@@ -2246,6 +2263,40 @@ const SOCIAL_PRELOADED = [
   },
 ] as const;
 
+/** The open window, once it has taken focus: typing earlier would lose keys. */
+async function openedWindow() {
+  const dialog = await screen.findByRole('dialog');
+  await waitFor(() =>
+    expect(dialog.contains(document.activeElement)).toBe(true),
+  );
+  return within(dialog);
+}
+
+/** The window a line's pencil or an add button opens. */
+async function openWindow(
+  user: ReturnType<typeof userEvent.setup>,
+  button: string,
+) {
+  await user.click(await screen.findByRole('button', { name: button }));
+  return openedWindow();
+}
+
+/** Stages what the open window holds into the form. */
+async function confirmWindow(
+  user: ReturnType<typeof userEvent.setup>,
+  button = m.church_settings_address_confirm_edit(),
+) {
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: button }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+
+const editLink = (name: string) => m.church_settings_social_edit({ name });
+const editContact = (position: number) =>
+  m.church_settings_contact_edit({ position });
+const LINK = () => ({ name: m.church_settings_social_url() });
+
 async function addNetwork(
   user: ReturnType<typeof userEvent.setup>,
   label: string,
@@ -2254,6 +2305,7 @@ async function addNetwork(
     await screen.findByRole('button', { name: m.church_settings_social_add() }),
   );
   await user.click(await screen.findByRole('menuitem', { name: label }));
+  await openedWindow();
 }
 
 describe('Church Settings social links', () => {
@@ -2266,14 +2318,17 @@ describe('Church Settings social links', () => {
 
     await addNetwork(user, 'Instagram');
 
-    expect(screen.getByRole('textbox', { name: 'Link 1' })).toHaveValue(
+    expect(screen.getByRole('textbox', LINK())).toHaveValue(
       'https://instagram.com/',
     );
-    expect(screen.getByRole('combobox', { name: 'Rede 1' })).toHaveTextContent(
-      'Instagram',
-    );
+    expect(
+      screen.getByRole('combobox', {
+        name: m.church_settings_social_network(),
+      }),
+    ).toHaveTextContent('Instagram');
+    await user.type(screen.getByRole('textbox', LINK()), 'semente');
+    await confirmWindow(user, m.church_settings_address_confirm_add());
     expect(saveBar()).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Link 1' }), 'semente');
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );
@@ -2298,8 +2353,10 @@ describe('Church Settings social links', () => {
     await screen.findByText(m.church_settings_social_empty());
 
     await addNetwork(user, m.church_settings_social_paste());
-    const url = screen.getByRole('textbox', { name: 'Link 1' });
-    const network = screen.getByRole('combobox', { name: 'Rede 1' });
+    const url = screen.getByRole('textbox', LINK());
+    const network = screen.getByRole('combobox', {
+      name: m.church_settings_social_network(),
+    });
     expect(url).toHaveValue('');
     expect(network).toHaveTextContent(
       m.church_settings_social_network_unknown(),
@@ -2327,30 +2384,37 @@ describe('Church Settings social links', () => {
       ],
     });
     renderSettings();
-    const url = await screen.findByRole('textbox', { name: 'Link 1' });
-    const pick = async (row: number, label: string) => {
+    await nameField();
+    const url = () => screen.getByRole('textbox', LINK());
+    const pick = async (label: string) => {
       await user.click(
-        screen.getByRole('combobox', { name: `Rede ${String(row)}` }),
+        screen.getByRole('combobox', {
+          name: m.church_settings_social_network(),
+        }),
       );
       await user.click(await screen.findByRole('option', { name: label }));
     };
+    await openWindow(user, editLink('Telegram'));
 
-    await pick(1, 'Telegram');
-    expect(url).toHaveValue('https://t.me/semente');
+    await pick('Telegram');
+    expect(url()).toHaveValue('https://t.me/semente');
 
-    await pick(1, 'Instagram');
-    expect(url).toHaveValue('https://instagram.com/semente');
-    await pick(1, 'YouTube');
-    expect(url).toHaveValue('https://youtube.com/@semente');
+    await pick('Instagram');
+    expect(url()).toHaveValue('https://instagram.com/semente');
+    await pick('YouTube');
+    expect(url()).toHaveValue('https://youtube.com/@semente');
 
-    await pick(2, 'Facebook');
-    expect(screen.getByRole('textbox', { name: 'Link 2' })).toHaveValue(
-      'https://example.com/x',
+    await user.clear(url());
+    await pick('Kwai');
+    expect(url()).toHaveValue('https://kwai.com/@');
+    await confirmWindow(user);
+
+    await openWindow(
+      user,
+      editLink(m.church_settings_social_untitled({ position: 2 })),
     );
-
-    await user.clear(url);
-    await pick(1, 'Kwai');
-    expect(url).toHaveValue('https://kwai.com/@');
+    await pick('Facebook');
+    expect(url()).toHaveValue('https://example.com/x');
   });
 
   it('allows several links on one network with descriptions, and counts them as public', async () => {
@@ -2359,13 +2423,17 @@ describe('Church Settings social links', () => {
     await screen.findByText(m.church_settings_social_empty());
 
     await addNetwork(user, 'YouTube');
+    await user.type(screen.getByRole('textbox', LINK()), 'igreja');
+    await confirmWindow(user, m.church_settings_address_confirm_add());
     await addNetwork(user, 'YouTube');
-    await user.type(screen.getByRole('textbox', { name: 'Link 1' }), 'igreja');
-    await user.type(screen.getByRole('textbox', { name: 'Link 2' }), 'pastor');
+    await user.type(screen.getByRole('textbox', LINK()), 'pastor');
     await user.type(
-      screen.getByRole('textbox', { name: 'Descrição 2' }),
+      screen.getByRole('textbox', {
+        name: m.church_settings_social_description(),
+      }),
       'Canal do pastor',
     );
+    await confirmWindow(user, m.church_settings_address_confirm_add());
 
     expect(
       screen.getByTestId('church-settings-public-count'),
@@ -2412,14 +2480,9 @@ describe('Church Settings social links', () => {
         name: m.church_settings_social_move_down({ name: 'Instagram' }),
       }),
     );
-    expect(
-      screen
-        .getAllByRole('textbox', { name: /^Link \d$/ })
-        .map((i) => (i as HTMLInputElement).value),
-    ).toEqual([
-      'https://youtube.com/@semente',
-      'https://instagram.com/semente',
-    ]);
+    const [first, second] = screen.getAllByTestId('church-social-row');
+    expect(first).toHaveTextContent('https://youtube.com/@semente');
+    expect(second).toHaveTextContent('https://instagram.com/semente');
 
     await user.click(
       screen.getByRole('button', {
@@ -2469,7 +2532,14 @@ describe('Church Settings social links', () => {
     );
     renderSettings();
     await nameField();
-    await user.type(screen.getByRole('textbox', { name: 'Descrição 1' }), ' x');
+    await openWindow(user, editLink('Instagram'));
+    await user.type(
+      screen.getByRole('textbox', {
+        name: m.church_settings_social_description(),
+      }),
+      ' x',
+    );
+    await confirmWindow(user);
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );
@@ -2485,6 +2555,18 @@ describe('Church Settings social links', () => {
     expect(
       screen.getByText(m.church_settings_section_errors_many({ count: 2 })),
     ).toBeInTheDocument();
+
+    // The window marks the refused field; applying a change clears the row.
+    await openWindow(user, editLink('Instagram'));
+    expect(screen.getByRole('textbox', LINK())).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await user.type(screen.getByRole('textbox', LINK()), '1');
+    await confirmWindow(user);
+    expect(
+      screen.queryByText('Rede não suportada, fale com o suporte.'),
+    ).toBeNull();
   });
 });
 
@@ -2597,23 +2679,33 @@ describe('Church Contacts section', () => {
     await user.click(
       screen.getByRole('button', { name: m.church_settings_contacts_add() }),
     );
+    const dialog = await openedWindow();
+    const add = dialog.getByRole('button', {
+      name: m.church_settings_address_confirm_add(),
+    });
+    // No line without a value.
+    expect(add).toBeDisabled();
     await user.type(
-      within(rows()[0]).getByRole('textbox', {
+      dialog.getByRole('textbox', {
         name: m.church_settings_contact_phone_label(),
       }),
       '11987654321',
     );
     await user.type(
-      within(rows()[0]).getByRole('textbox', {
+      dialog.getByRole('textbox', {
         name: m.church_settings_contact_description_label(),
       }),
       'Secretaria',
     );
     await user.click(
-      within(rows()[0]).getByRole('checkbox', {
+      dialog.getByRole('checkbox', {
         name: m.church_settings_contact_whatsapp(),
       }),
     );
+    await confirmWindow(user, m.church_settings_address_confirm_add());
+    expect(rows()[0]).toHaveTextContent('11987654321');
+    expect(rows()[0]).toHaveTextContent('Celular · WhatsApp · Secretaria');
+    expect(within(rows()[0] as HTMLElement).queryByRole('textbox')).toBeNull();
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );
@@ -2643,9 +2735,10 @@ describe('Church Contacts section', () => {
     renderSettings();
     await nameField();
 
+    const dialog = await openWindow(user, editContact(1));
     await user.click(
-      within(rows()[0]).getByRole('combobox', {
-        name: new RegExp(m.church_settings_contact_kind_label()),
+      dialog.getByRole('combobox', {
+        name: m.church_settings_contact_kind_label(),
       }),
     );
     await user.click(
@@ -2655,12 +2748,12 @@ describe('Church Contacts section', () => {
     );
 
     expect(
-      within(rows()[0]).queryByRole('checkbox', {
+      dialog.queryByRole('checkbox', {
         name: m.church_settings_contact_whatsapp(),
       }),
     ).not.toBeInTheDocument();
     expect(
-      within(rows()[0]).getByRole('textbox', {
+      dialog.getByRole('textbox', {
         name: m.church_settings_contact_email_label(),
       }),
     ).toBeInTheDocument();
@@ -2803,31 +2896,34 @@ describe('Church Contacts section', () => {
     );
     renderSettings();
     await nameField();
-    const second = () =>
-      within(rows()[1]).getByRole('textbox', {
+    const phone = () =>
+      screen.getByRole('textbox', {
         name: m.church_settings_contact_phone_label(),
       });
+    const retype = async (position: number) => {
+      await openWindow(user, editContact(position));
+      await user.type(phone(), '9');
+      await confirmWindow(user);
+    };
 
-    await user.type(second(), '9');
+    await retype(2);
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );
 
+    // The line says what is wrong without opening anything.
     expect(
-      await screen.findByText(
+      await within(rows()[1] as HTMLElement).findByText(
         'Informe um telefone brasileiro válido, com DDD.',
       ),
     ).toBeInTheDocument();
-    expect(second()).toHaveAttribute('aria-invalid', 'true');
-    expect(
-      within(rows()[0]).getByRole('textbox', {
-        name: m.church_settings_contact_phone_label(),
-      }),
-    ).not.toHaveAttribute('aria-invalid');
+    expect(rows()[0]).not.toHaveTextContent('Informe um telefone');
+    await openWindow(user, editContact(2));
+    expect(phone()).toHaveAttribute('aria-invalid', 'true');
+    await user.type(phone(), '0');
+    await confirmWindow(user);
 
-    await user.type(second(), '0');
-
-    expect(second()).not.toHaveAttribute('aria-invalid');
+    expect(rows()[1]).not.toHaveTextContent('Informe um telefone');
   });
 
   it('clears only the edited row of a list, keeping the other rows marked', async () => {
@@ -2847,20 +2943,26 @@ describe('Church Contacts section', () => {
     );
     renderSettings();
     await nameField();
-    const phone = (row: number) =>
-      within(rows()[row] as HTMLElement).getByRole('textbox', {
-        name: m.church_settings_contact_phone_label(),
-      });
-    await user.type(phone(1), '9');
+    const retype = async (position: number) => {
+      await openWindow(user, editContact(position));
+      await user.type(
+        screen.getByRole('textbox', {
+          name: m.church_settings_contact_phone_label(),
+        }),
+        '9',
+      );
+      await confirmWindow(user);
+    };
+    await retype(2);
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );
     await screen.findByText('Telefone 0 inválido.');
 
-    await user.type(phone(0), '1');
+    await retype(1);
 
-    expect(phone(0)).not.toHaveAttribute('aria-invalid');
-    expect(phone(1)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Telefone 0 inválido.')).toBeNull();
+    expect(screen.getByText('Telefone 1 inválido.')).toBeInTheDocument();
   });
 });
 
@@ -3105,13 +3207,15 @@ describe('Contact Groups', () => {
     renderSettings();
     await nameField();
 
-    const field = screen.getAllByRole('combobox', {
-      name: new RegExp(`^${m.church_settings_group_label()} 2$`),
-    });
+    await openWindow(user, editContact(2));
     expect(
       document.querySelectorAll(`option[value="Pastora Helena"]`).length,
     ).toBeGreaterThan(0);
-    await user.type(field[0] as HTMLElement, 'Jovens');
+    await user.type(
+      screen.getByRole('combobox', { name: m.church_settings_group_label() }),
+      'Jovens',
+    );
+    await confirmWindow(user);
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );

@@ -16,7 +16,8 @@ import type {
 import {
   courtesyMeaning,
   pricePerMonth,
-  trialMeaning,
+  turnOffMeaning,
+  turnOnMeaning,
 } from '@/features/core/church-settings/components/module-state-meaning';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { rangeText } from '@/shared/billing/member-range-text';
@@ -115,46 +116,33 @@ function PaymentSide({
   item,
   memberRange,
   seesBills,
-  bills,
   payment,
   billId,
 }: PaymentSideProps) {
   const { churchTimezone } = useTimezone();
   const { isOn, listPriceReais } = item;
-  const when =
-    (isOn ? null : courtesyMeaning(item)) ??
-    trialMeaning({
-      item,
-      timeZone: churchTimezone,
-      proRatedCentavos: payment?.proRatedCentavos,
-      isMonthPaid: bills?.isMonthPaid ?? false,
-    });
-  const price =
-    listPriceReais === null ? null : (
-      <Fact term={m.church_modules_window_price()}>
-        {m.church_modules_window_price_value({
-          price: pricePerMonth({ priceReais: listPriceReais }),
-          range: rangeText(memberRange),
-        })}
-      </Fact>
-    );
+  const starts = isOn
+    ? null
+    : (courtesyMeaning(item) ??
+      turnOnMeaning({
+        item,
+        timeZone: churchTimezone,
+        proRatedCentavos: payment?.proRatedCentavos,
+      }));
   return (
     <div className="space-y-3">
       <dl className="space-y-3">
-        {/* Turning off, when it stops is what matters; the price is only what stops. */}
-        {isOn ? null : price}
-        {when ? (
-          <Fact
-            term={
-              isOn
-                ? m.church_modules_window_stops()
-                : m.church_modules_window_starts()
-            }
-          >
-            {when}
+        {listPriceReais === null ? null : (
+          <Fact term={m.church_modules_window_price()}>
+            {m.church_modules_window_price_value({
+              price: pricePerMonth({ priceReais: listPriceReais }),
+              range: rangeText(memberRange),
+            })}
           </Fact>
+        )}
+        {starts ? (
+          <Fact term={m.church_modules_window_starts()}>{starts}</Fact>
         ) : null}
-        {isOn ? price : null}
         {seesBills ? null : (
           <Fact term={m.church_modules_window_bills()}>
             {m.church_modules_window_bills_value()}
@@ -187,6 +175,7 @@ export function ModuleChangeWindow({
   onClose,
 }: ModuleChangeWindowProps) {
   const id = useId();
+  const { churchTimezone } = useTimezone();
   const texts = MODULE_TEXTS[item.module];
   const problem = cannotChange({ change, item, turnOnBlocked, seesBills });
   // A paid Module turns on only with the Terms accepted, before or now.
@@ -201,6 +190,18 @@ export function ModuleChangeWindow({
     </p>
   ) : (
     <div className="grid gap-6 pt-2 text-sm md:grid-cols-2 md:pt-0">
+      {/* First of all, so nobody confirms on a small screen without having seen it. */}
+      {change.isOn ? null : (
+        <dl className="md:col-span-2">
+          <Fact term={m.church_modules_window_stops()}>
+            {turnOffMeaning({
+              item,
+              timeZone: churchTimezone,
+              isMonthPaid: bills?.isMonthPaid ?? false,
+            })}
+          </Fact>
+        </dl>
+      )}
       <section aria-labelledby={`${id}-church`} className="space-y-3">
         <h3 id={`${id}-church`} className="font-semibold text-sm">
           {m.church_modules_window_church()}
@@ -221,7 +222,6 @@ export function ModuleChangeWindow({
           item={item}
           memberRange={memberRange}
           seesBills={seesBills}
-          bills={bills}
           payment={payment}
           billId={`${id}-bill`}
         />

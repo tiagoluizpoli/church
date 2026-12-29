@@ -904,7 +904,7 @@ describe("the confirm window and the Module's Trial", () => {
 
     const asked = await ask();
     expect(asked).toHaveTextContent(
-      'Desliga agora. O período de teste continua contando até 19/01, mesmo com o módulo desligado.',
+      'Desliga agora ou, se houver um evento acontecendo, quando ele terminar. O período de teste continua contando até 19/01, mesmo com o módulo desligado.',
     );
     expect(asked).toHaveTextContent(
       'Os dados da escala ficam guardados por 12 meses e depois são apagados. Ao ligar antes disso, volta tudo.',
@@ -917,7 +917,7 @@ describe("the confirm window and the Module's Trial", () => {
 
     const asked = await ask();
     expect(asked).toHaveTextContent(
-      'Desliga agora. Hoje é o último dia do período de teste.',
+      'Desliga agora ou, se houver um evento acontecendo, quando ele terminar. Hoje é o último dia do período de teste.',
     );
     expect(asked).not.toHaveTextContent('continua contando');
   });
@@ -925,11 +925,11 @@ describe("the confirm window and the Module's Trial", () => {
   it.each([
     [
       '2027-06-30',
-      'Desliga agora. A cortesia da igreja vale até 30/06/2027, mesmo com o módulo desligado.',
+      'Desliga agora ou, se houver um evento acontecendo, quando ele terminar. A cortesia da igreja vale até 30/06/2027, mesmo com o módulo desligado.',
     ],
     [
       null,
-      'Desliga agora. A cortesia da igreja continua, mesmo com o módulo desligado.',
+      'Desliga agora ou, se houver um evento acontecendo, quando ele terminar. A cortesia da igreja continua, mesmo com o módulo desligado.',
     ],
   ])('off inside its Trial under a Courtesy to %s: speaks of the Courtesy', async (courtesyDay, said) => {
     stored = {
@@ -968,8 +968,42 @@ describe("the confirm window and the Module's Trial", () => {
     expect(asked).not.toHaveTextContent('Desligar não cancela');
     expect(asked).not.toHaveTextContent('Desliga agora');
     expect(asked).not.toHaveTextContent('teste');
-    // When it stops comes before what it costs.
-    expect(asked).toHaveTextContent(/Quando desliga.*Preço/);
+  });
+
+  it.each<[string, () => void, string]>([
+    [
+      'in its Trial',
+      () => {
+        stored = { ...stored, ...trialTo('2027-01-19') };
+      },
+      '%s O período de teste continua contando até 19/01, mesmo com o módulo desligado.',
+    ],
+    ['with no Trial', () => {}, '%s'],
+    [
+      'past its Trial',
+      () => {
+        stored = { ...stored, ...trialTo('2026-12-20') };
+      },
+      'Continua funcionando até 31/12 e desliga no fim do mês.',
+    ],
+    [
+      'past its Trial, locked',
+      () => {
+        stored = { ...stored, ...trialTo('2026-12-20'), locked: true };
+      },
+      'Continua só para leitura até 31/12 e desliga no fim do mês.',
+    ],
+  ])('off %s: the window opens on when, and what the church loses comes with it', async (_, given, said) => {
+    const when = said.replace(
+      '%s',
+      'Desliga agora ou, se houver um evento acontecendo, quando ele terminar.',
+    );
+    given();
+    open();
+
+    expect(await ask()).toHaveTextContent(
+      `Quando desliga${when}O que muda na igrejaQuando desligar, a Escala de voluntários some para todos da igreja`,
+    );
   });
 
   it.each([

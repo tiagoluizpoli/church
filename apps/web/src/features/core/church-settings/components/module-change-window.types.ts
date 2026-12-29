@@ -76,7 +76,7 @@ export type ChurchSideProps = Pick<
 export interface PaymentSideProps
   extends Pick<
     ModuleChangeWindowProps,
-    'item' | 'memberRange' | 'seesBills' | 'bills' | 'payment'
+    'item' | 'memberRange' | 'seesBills' | 'payment'
   > {
   /** Names Billing's part, which says why Confirm waits. */
   billId: string;

@@ -14,19 +14,23 @@ export interface ChurchModule
   module: SwitchableModule;
 }
 
-export interface TrialMeaningInput {
+export interface TurnOnMeaningInput {
   item: ChurchModule;
   timeZone: string;
   proRatedCentavos: number | undefined;
+}
+
+export interface TurnOffMeaningInput
+  extends Pick<TurnOnMeaningInput, 'item' | 'timeZone'> {
   /** This month is paid for: said only to who may see the Church's bills. */
   isMonthPaid: boolean;
 }
 
-export interface InTrialInput extends Pick<TrialMeaningInput, 'timeZone'> {
+export interface InTrialInput extends Pick<TurnOnMeaningInput, 'timeZone'> {
   trial: ChurchModule['trial'];
 }
 
-export interface PaymentNowInput extends Pick<TrialMeaningInput, 'timeZone'> {
+export interface PaymentNowInput extends Pick<TurnOnMeaningInput, 'timeZone'> {
   item: Pick<ChurchModule, 'isOn' | 'trial' | 'free' | 'listPriceReais'>;
   cannotTurnOn: boolean;
   /** When a turn-off that waits applies; null while none does. */

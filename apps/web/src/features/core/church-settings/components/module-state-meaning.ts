@@ -22,7 +22,8 @@ import type {
   OffDataTextInput,
   PaymentNow,
   PaymentNowInput,
-  TrialMeaningInput,
+  TurnOffMeaningInput,
+  TurnOnMeaningInput,
 } from '@/features/core/church-settings/components/module-state-meaning.types';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatListPrice } from '@/shared/billing/format-list-price';
@@ -183,37 +184,20 @@ export function nextSizePrice({
 }
 
 /**
- * What a flipped switch means for the Module's Trial, in the Church's days: a
- * first turn-on starts it, one inside it is free to its last day, one after it
- * costs money from today; a turn-off inside it applies at once and stops no
- * day of it, one after it waits for the month's end.
+ * When a turn-off applies, in the Church's days: at once inside the Trial,
+ * which goes on counting, and at the month's end after it.
  */
-export function trialMeaning({
-  item: { isOn, locked, trial, free, listPriceReais },
+export function turnOffMeaning({
+  item: { locked, trial, free },
   timeZone,
-  proRatedCentavos,
   isMonthPaid,
-}: TrialMeaningInput): string | null {
+}: TurnOffMeaningInput): string {
   const churchToday = today({ instant: now(), timeZone });
-  if (isOn) {
-    if (!trial) return null;
-    const lastDay = parseCalendarDay({ value: trial.lastDay });
-    const toLastDay = compareCalendarDays({
-      left: churchToday,
-      right: lastDay,
-    });
-    if (toLastDay <= 0) {
-      // Under a Courtesy it is free for that, whatever the Trial has left.
-      if (free) {
-        return free.lastDay
-          ? m.church_modules_trial_off_courtesy_until({
-              date: formatCalendarDateOnly({ value: free.lastDay }),
-            })
-          : m.church_modules_trial_off_courtesy();
-      }
-      if (toLastDay === 0) return m.church_modules_trial_off_last_day();
-      return m.church_modules_trial_off({ date: dayAndMonth(lastDay) });
-    }
+  const lastDay = trial && parseCalendarDay({ value: trial.lastDay });
+  const toLastDay = lastDay
+    ? compareCalendarDays({ left: churchToday, right: lastDay })
+    : null;
+  if (lastDay && toLastDay !== null && toLastDay > 0) {
     const nextMonth = addCalendarMonths({ day: churchToday, months: 1 });
     const monthEnd = addCalendarDays({ day: nextMonth, days: -1 });
     const date = dayAndMonth(monthEnd);
@@ -222,6 +206,33 @@ export function trialMeaning({
       ? m.church_modules_month_end_off({ date })
       : m.church_modules_month_end_off_unpaid({ date });
   }
+  // Nothing tells the page of a running Event, so the sentence allows for one.
+  const atOnce = m.church_modules_turn_off_at_once();
+  if (!lastDay) return atOnce;
+  // Under a Courtesy it is free for that, whatever the Trial has left.
+  const goesOn = free
+    ? free.lastDay
+      ? m.church_modules_trial_off_courtesy_until({
+          date: formatCalendarDateOnly({ value: free.lastDay }),
+        })
+      : m.church_modules_trial_off_courtesy()
+    : toLastDay === 0
+      ? m.church_modules_trial_off_last_day()
+      : m.church_modules_trial_off({ date: dayAndMonth(lastDay) });
+  return `${atOnce} ${goesOn}`;
+}
+
+/**
+ * When turning a Module on starts to cost, in the Church's days: a first
+ * turn-on starts its Trial, one inside it is free to its last day, one after
+ * it costs money from today. Null with no price in effect.
+ */
+export function turnOnMeaning({
+  item: { trial, listPriceReais },
+  timeZone,
+  proRatedCentavos,
+}: TurnOnMeaningInput): string | null {
+  const churchToday = today({ instant: now(), timeZone });
   if (listPriceReais === null) return null;
   const price = pricePerMonth({ priceReais: listPriceReais });
   if (!trial) {

@@ -31,14 +31,16 @@ function DropdownMenuContent({
   sideOffset = 4,
   className,
   style,
+  container,
   ...props
 }: MenuPrimitive.Popup.Props &
+  Pick<MenuPrimitive.Portal.Props, 'container'> &
   Pick<
     MenuPrimitive.Positioner.Props,
     'align' | 'alignOffset' | 'side' | 'sideOffset'
   >) {
   return (
-    <MenuPrimitive.Portal>
+    <MenuPrimitive.Portal container={container}>
       {/* `pointer-events: auto` (class + inline, belt-and-suspenders) undoes
        * vaul's `document.body.style.pointerEvents = 'none'` while a
        * `MobileDrawer` is open — that inline style on `body` cascades by

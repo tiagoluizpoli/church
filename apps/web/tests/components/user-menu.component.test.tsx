@@ -4,6 +4,7 @@ import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { MobileDrawer } from '@/components/mobile-drawer';
 import UserMenu from '@/components/user-menu';
 import { authClient } from '@/lib/auth-client';
 import {
@@ -314,5 +315,34 @@ describe('UserMenu as the foot of the phone menu', () => {
     expect(
       await screen.findByRole('menuitem', { name: m.account_page_title() }),
     ).toBeInTheDocument();
+  });
+
+  it('takes the focus in the phone menu, and closes alone on Escape', async () => {
+    answerSession({ name: 'Ana Souza', email: 'ana@example.com' });
+    mockedGetAccountPhoto.mockResolvedValue({ photoUrl: null } as never);
+    const onOpenChange = vi.fn();
+    render(
+      <QueryClientProvider client={new QueryClient()}>
+        <MobileDrawer
+          open
+          onOpenChange={onOpenChange}
+          title="Menu"
+          description="Menu"
+          footer={<UserMenu wide />}
+        >
+          Início
+        </MobileDrawer>
+      </QueryClientProvider>,
+    );
+    const user = userEvent.setup();
+    await user.click(await screen.findByText('Ana Souza'));
+    const menu = await screen.findByRole('menu');
+
+    expect(screen.getByTestId('mobile-drawer-content')).toContainElement(menu);
+    await waitFor(() => expect(menu).toContainElement(document.activeElement));
+    await user.keyboard('{Escape}');
+
+    await waitFor(() => expect(screen.queryByRole('menu')).toBeNull());
+    expect(onOpenChange).not.toHaveBeenCalled();
   });
 });

@@ -29,6 +29,11 @@ export function MobileDrawer({
         <Drawer.Overlay className="fixed inset-0 z-50 bg-black/40" />
         <Drawer.Content
           data-testid="mobile-drawer-content"
+          // Escape in a menu opened from the drawer closes that menu only.
+          onEscapeKeyDown={(event) => {
+            if ((event.target as Element).closest('[role="menu"]'))
+              event.preventDefault();
+          }}
           className="mobile-drawer-content radius-sheet-top fixed right-0 bottom-0 left-0 z-50 flex max-h-[80dvh] flex-col border-border border-t bg-card outline-hidden"
         >
           <Drawer.Title className="sr-only">{title}</Drawer.Title>

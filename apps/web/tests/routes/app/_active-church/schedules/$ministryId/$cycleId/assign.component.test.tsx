@@ -134,6 +134,11 @@ const swapRequest = {
 };
 
 beforeEach(() => {
+  // The row of dates opens hidden; these tests are about it shown.
+  window.localStorage.setItem(
+    'schedule-board:date-row:v1',
+    JSON.stringify({ hidden: false, mode: 'event_dates' }),
+  );
   vi.clearAllMocks();
   listMinistrySwapRequests.mockResolvedValue({ schedules: [] });
   getMinistrySwapRequest.mockRejectedValue(notFound());
@@ -207,6 +212,18 @@ describe('Assign board route', () => {
     expect(
       await within(header).findByText(`10/07 – 12/07/2026 · ${m[label]()}`),
     ).toBeVisible();
+  });
+
+  it('ignores a filter that no longer exists in an old address', async () => {
+    renderRoute({
+      initialPath:
+        '/app/schedules/ministry-1/cycle-1/assign?weekday=0&dateSpan=ends',
+      churchTimezone: 'UTC',
+    });
+
+    expect(
+      await screen.findByTestId('cycle-builder-dates-button'),
+    ).toBeInTheDocument();
   });
 
   it('shows the screen switch with Montar escala as the current screen and Horários one click away', async () => {
@@ -3618,5 +3635,47 @@ describe('Assign board route: rendering and reads', () => {
     ).toBeVisible();
     await screen.findByRole('button', { name: m.export_open() });
     expect(getSchedule).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Assign board route: taking a person off a shift (#2065)', () => {
+  it('names the person on the small window and in the question, and says when they are told', async () => {
+    const board = publishableBoard({
+      assignedVolunteerIds: ['ana'],
+      state: 'published',
+    });
+    (board as { volunteers: object[] }).volunteers = [
+      {
+        volunteerId: 'ana',
+        volunteerName: 'Ana Souza',
+        ministryAccessLevel: 'volunteer',
+      },
+    ];
+    getCycleBuilderData.mockResolvedValue(board);
+    const user = userEvent.setup();
+    renderRoute({
+      initialPath: '/app/schedules/ministry-1/cycle-1/assign',
+      churchTimezone: 'UTC',
+    });
+    await user.click(
+      within(
+        await screen.findByTestId('cycle-assignment-assignment-ana'),
+      ).getByRole('button', { name: 'Ana Souza' }),
+    );
+
+    const picker = await screen.findByRole('dialog', { name: 'Ana Souza' });
+    await user.click(
+      within(picker).getByRole('button', { name: m.builder_ui_unassign() }),
+    );
+
+    const question = await screen.findByRole('dialog', {
+      name: m.builder_ui_remove_title({ name: 'Ana Souza' }),
+    });
+    expect(question).toHaveTextContent(
+      m.builder_ui_remove_told_on_send({ name: 'Ana Souza' }),
+    );
+    expect(
+      within(question).getByRole('button', { name: m.builder_ui_keep() }),
+    ).toBeVisible();
   });
 });

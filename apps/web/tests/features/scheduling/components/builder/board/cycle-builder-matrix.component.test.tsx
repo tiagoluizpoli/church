@@ -22,6 +22,11 @@ import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { renderWithProviders } from '@/tests/setup/render';
 
 beforeEachLocale(() => {
+  // The row of dates opens hidden; these tests are about it shown.
+  window.localStorage.setItem(
+    'schedule-board:date-row:v1',
+    JSON.stringify({ hidden: false, mode: 'event_dates' }),
+  );
   overwriteGetLocale(() => 'en');
   setTestClock({
     instant: parseInstant({ value: '2026-08-01T00:00:00.000Z' }),
@@ -218,7 +223,7 @@ describe('CycleBuilderMatrix', () => {
     );
     expect(rank).toHaveBeenCalled();
     rank.mockClear();
-    fireEvent.click(screen.getByRole('button', { name: /date filters/i }));
+    fireEvent.click(screen.getByTestId('cycle-builder-dates-button'));
     expect(rank).not.toHaveBeenCalled();
     rank.mockRestore();
   });
@@ -368,7 +373,9 @@ describe('CycleBuilderMatrix', () => {
       }),
     );
     await user.click(within(babiesCell).getByText('Local Volunteer'));
-    await user.click(screen.getByRole('button', { name: 'Unassign' }));
+    await user.click(
+      screen.getByRole('button', { name: m.builder_ui_unassign() }),
+    );
     expect(onRemoveAssignment).toHaveBeenCalledWith(assigned.id);
     expect(within(kidsCell).getByText('0/2')).toBeVisible();
   });
@@ -654,10 +661,9 @@ describe('CycleBuilderMatrix', () => {
       'workspace-panel',
     );
     expect(screen.getByTestId('cycle-board-viewport')).not.toHaveClass('pb-3');
-    expect(boardSurface.querySelector('.min-w-\\[960px\\]')).not.toHaveClass(
-      'px-2',
-      'pb-2',
-    );
+    expect(
+      boardSurface.querySelector('.builder-board-grid')?.parentElement,
+    ).not.toHaveClass('px-2', 'pb-2');
   });
 
   it('lets leaders drag the date columns', () => {
@@ -801,352 +807,43 @@ describe('CycleBuilderMatrix', () => {
   });
 
   describe('filter row', () => {
-    /** Opens the "Date filters" disclosure that holds the range + weekday controls. */
-    const openDateFilters = async () => {
+    const toolbarBoard = () => (
+      <CycleBuilderMatrix
+        data={boardData}
+        selectedDates={[]}
+        onSelectedDatesChange={vi.fn()}
+        onSelectVolunteer={vi.fn()}
+        onSelectAssignment={vi.fn()}
+        onRemoveAssignment={vi.fn()}
+      />
+    );
+
+    it('gives the search and the dates button the same touch height', () => {
+      renderWithProviders(toolbarBoard());
+      expect(screen.getByLabelText('Search events')).toHaveClass('h-11');
+      expect(screen.getByTestId('cycle-builder-dates-button')).toHaveClass(
+        'h-11',
+      );
+    });
+
+    it('does not render the repeated-weekday cluster when no weekday repeats', () => {
+      renderWithProviders(toolbarBoard());
+      expect(
+        screen.queryByRole('group', { name: 'Repeats on' }),
+      ).not.toBeInTheDocument();
+    });
+
+    it('offers "Clear filters" when the search leaves nothing, and empties the search', async () => {
       const user = userEvent.setup();
-      await user.click(screen.getByTestId('cycle-builder-date-filters'));
-    };
-
-    it('groups the date-mode, range, search, and weekday-repeat controls under distinct labels', async () => {
-      const secondSunday: CycleBuilderData['events'][number] = {
-        ...boardData.events[0],
-        eventId: 'event-2',
-        participationId: 'participation-2',
-        title: 'Second Sunday Gathering',
-        start: '2026-08-09T09:00:00.000Z',
-        end: '2026-08-09T11:00:00.000Z',
-      };
-
-      renderWithProviders(
-        <CycleBuilderMatrix
-          data={{ ...boardData, events: [boardData.events[0], secondSunday] }}
-          selectedDates={[]}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
-
-      expect(screen.getByText('Show')).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Event dates' })).toBeVisible();
-      expect(
-        screen.getByRole('button', { name: 'All cycle dates' }),
-      ).toBeVisible();
-      expect(screen.getByLabelText('Search events')).toBeVisible();
-
-      // The date-shaped filters live behind one disclosure (B-4) — eight
-      // controls in a single wrapping row was over the working-memory limit.
-      await openDateFilters();
-
-      expect(screen.getByLabelText('From')).toBeVisible();
-      expect(screen.getByLabelText('To')).toBeVisible();
-      // base-ui's Select mirrors the matching item's label into the trigger
-      // only after the popup registers it (on first open in jsdom), so at
-      // rest the trigger shows the raw value — assert case-insensitively.
-      expect(
-        screen.getByTestId('cycle-builder-date-span-mode'),
-      ).toHaveTextContent(/starts/i);
-      // Both seeded events fall on a Sunday, so the repeated-weekday quick
-      // filter should surface exactly that day.
-      expect(screen.getByText('Repeats on')).toBeVisible();
-      expect(screen.getByRole('button', { name: 'Sundays' })).toBeVisible();
-    });
-
-    it('keeps the always-on row to search plus Show, and folds the date filters behind one disclosure (B-4)', async () => {
-      const secondSunday: CycleBuilderData['events'][number] = {
-        ...boardData.events[0],
-        eventId: 'event-2',
-        participationId: 'participation-2',
-        title: 'Second Sunday Gathering',
-        start: '2026-08-09T09:00:00.000Z',
-        end: '2026-08-09T11:00:00.000Z',
-      };
-
-      renderWithProviders(
-        <CycleBuilderMatrix
-          data={{ ...boardData, events: [boardData.events[0], secondSunday] }}
-          selectedDates={[]}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
-
-      // Collapsed: the row carries two filter clusters and the disclosure, so
-      // the leader reads three decisions, not eight.
-      expect(
-        screen.getAllByText(/^(Search events|Date range|Show|Repeats on)$/),
-      ).toHaveLength(2);
-      expect(screen.queryByLabelText('From')).not.toBeInTheDocument();
-      expect(screen.queryByText('Repeats on')).not.toBeInTheDocument();
-
-      await openDateFilters();
-
-      const labelTexts = screen
-        .getAllByText(/^(Search events|Date range|Show|Repeats on)$/)
-        .map((node) => node.textContent);
-
-      expect(labelTexts).toEqual([
-        'Search events',
-        'Show',
-        'Date range',
-        'Repeats on',
-      ]);
-    });
-
-    it('counts the date filters that are on, so a folded-away filter still announces itself (B-4)', async () => {
-      const user = userEvent.setup();
-      renderWithProviders(
-        <CycleBuilderMatrix
-          data={boardData}
-          selectedDates={[]}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
-
-      const trigger = screen.getByTestId('cycle-builder-date-filters');
-      expect(trigger).toHaveTextContent(/^Date filters$/);
-
-      await user.click(trigger);
-      await user.click(screen.getByTestId('cycle-builder-date-span-mode'));
-      await user.click(await screen.findByRole('option', { name: 'Ends' }));
-
-      expect(trigger).toHaveTextContent('1');
-    });
-
-    it('names the toggle clusters as groups rather than orphan labels (B-3)', async () => {
-      const secondSunday: CycleBuilderData['events'][number] = {
-        ...boardData.events[0],
-        eventId: 'event-2',
-        participationId: 'participation-2',
-        title: 'Second Sunday Gathering',
-        start: '2026-08-09T09:00:00.000Z',
-        end: '2026-08-09T11:00:00.000Z',
-      };
-
-      renderWithProviders(
-        <CycleBuilderMatrix
-          data={{ ...boardData, events: [boardData.events[0], secondSunday] }}
-          selectedDates={[]}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
-
-      await openDateFilters();
-
-      // "Show" and "Repeats on" were <label>s owning no control — announced
-      // with nothing attached to them. They name a group of toggles.
-      expect(screen.getByText('Show').tagName).toBe('LEGEND');
-      expect(screen.getByText('Repeats on').tagName).toBe('LEGEND');
-      expect(screen.getByRole('group', { name: 'Show' })).toBeInTheDocument();
-      expect(
-        screen.getByRole('button', { name: 'Event dates' }),
-      ).toHaveAttribute('aria-pressed', 'true');
-      expect(screen.getByRole('button', { name: 'Sundays' })).toHaveAttribute(
-        'aria-pressed',
-        'false',
-      );
-    });
-
-    it('does not render the repeated-weekday cluster when no weekday repeats', async () => {
-      renderWithProviders(
-        <CycleBuilderMatrix
-          data={boardData}
-          selectedDates={[]}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
-
-      await openDateFilters();
-
-      expect(screen.queryByText('Repeats on')).not.toBeInTheDocument();
-    });
-
-    it('sizes the search input the same as the filter buttons instead of a hardcoded mismatch', () => {
-      renderWithProviders(
-        <CycleBuilderMatrix
-          data={boardData}
-          selectedDates={[]}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
+      renderWithProviders(toolbarBoard());
+      const clear = { name: 'Clear filters' };
+      expect(screen.queryByRole('button', clear)).not.toBeInTheDocument();
 
       const search = screen.getByLabelText('Search events');
-      const modeButton = screen.getByRole('button', { name: 'Event dates' });
-      // jsdom's `matchMedia` stub (see tests/setup/component.ts) makes
-      // `useMediaQuery('(max-width: 767px)')` resolve true, so this panel
-      // renders under the touch form-control size here — both controls
-      // should resolve to that same height. Previously the search input
-      // hardcoded h-8 and the buttons hardcoded size="sm" (h-7), so neither
-      // followed the surrounding `FormControlSizeProvider` at all.
-      expect(search).toHaveClass('h-11');
-      expect(modeButton).toHaveClass('h-11');
-    });
-
-    it('pins the clear chip outside the draggable date rail: inert "All" until a day is selected', () => {
-      const { rerender } = renderWithProviders(
-        <CycleBuilderMatrix
-          data={boardData}
-          selectedDates={[]}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
-
-      // Inert but still a focusable button announcing the current state.
-      const clearChip = screen.getByTestId('cycle-date-strip-clear');
-      expect(clearChip.tagName).toBe('BUTTON');
-      expect(clearChip).toHaveAttribute('aria-disabled', 'true');
-      expect(clearChip).toHaveAccessibleName('Showing all dates');
-      expect(clearChip).toHaveTextContent('All');
-      // The pan handlers live on the "Cycle dates" group; the clear chip
-      // sits outside it so a pan gesture can never swallow it.
-      expect(
-        clearChip.closest('[role="group"][aria-label="Cycle dates"]'),
-      ).toBeNull();
-
-      rerender(
-        <CycleBuilderMatrix
-          data={boardData}
-          selectedDates={['2026-08-02']}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
-
-      // The same element, so focus never falls to the page when it clears.
-      expect(screen.getByTestId('cycle-date-strip-clear')).toBe(clearChip);
-      expect(clearChip).toHaveAttribute('aria-disabled', 'false');
-      expect(clearChip).toHaveAccessibleName('Clear 1 selected day');
-      expect(clearChip).toHaveTextContent('1 day');
-    });
-
-    it('no longer renders "All dates" inside the filter row itself', () => {
-      renderWithProviders(
-        <CycleBuilderMatrix
-          data={boardData}
-          selectedDates={['2026-08-02']}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
-
-      const clearFiltersButton = screen.getByRole('button', {
-        name: 'Clear filters',
-      });
-      const allDatesButton = screen.getByTestId('cycle-date-strip-clear');
-      expect(clearFiltersButton.closest('section')).not.toBe(
-        allDatesButton.closest('section'),
-      );
-    });
-
-    it('"Clear filters" is disabled at defaults, enables once dirtied, and resets the search input', async () => {
-      const user = userEvent.setup();
-      renderWithProviders(
-        <CycleBuilderMatrix
-          data={boardData}
-          selectedDates={[]}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
-
-      const clearButton = screen.getByRole('button', { name: 'Clear filters' });
-      expect(clearButton).toBeDisabled();
-
-      const search = screen.getByLabelText('Search events');
-      await user.type(search, 'gathering');
-      expect(clearButton).not.toBeDisabled();
-
-      await user.click(clearButton);
+      await user.type(search, 'no such event');
+      await user.click(screen.getByRole('button', clear));
       expect(search).toHaveValue('');
-      expect(clearButton).toBeDisabled();
-    });
-
-    it('filters events by span under "Ends" mode instead of the raw column date', async () => {
-      const user = userEvent.setup();
-      const earlyEvent: CycleBuilderData['events'][number] = {
-        ...boardData.events[0],
-        eventId: 'event-early',
-        participationId: 'participation-early',
-        title: 'Early Retreat',
-        start: '2026-08-01T09:00:00.000Z',
-        end: '2026-08-03T11:00:00.000Z',
-      };
-      const lateEvent: CycleBuilderData['events'][number] = {
-        ...boardData.events[0],
-        eventId: 'event-late',
-        participationId: 'participation-late',
-        title: 'Late Retreat',
-        start: '2026-08-10T09:00:00.000Z',
-        end: '2026-08-12T11:00:00.000Z',
-      };
-
-      renderWithProviders(
-        <CycleBuilderMatrix
-          data={{ ...boardData, events: [earlyEvent, lateEvent] }}
-          selectedDates={[]}
-          onSelectedDatesChange={vi.fn()}
-          onSelectVolunteer={vi.fn()}
-          onSelectAssignment={vi.fn()}
-          onRemoveAssignment={vi.fn()}
-        />,
-      );
-
-      // Each event spans multiple days, so it renders one heading per
-      // visible date column — assert presence by count rather than a
-      // single `getByRole`, which throws on more than one match.
-      expect(
-        screen.getAllByRole('heading', { name: 'Early Retreat' }).length,
-      ).toBeGreaterThan(0);
-      expect(
-        screen.getAllByRole('heading', { name: 'Late Retreat' }).length,
-      ).toBeGreaterThan(0);
-
-      await user.click(screen.getByTestId('cycle-builder-date-filters'));
-      await user.click(screen.getByTestId('cycle-builder-date-span-mode'));
-      await user.click(await screen.findByRole('option', { name: 'Ends' }));
-
-      const rangeStart = screen.getByLabelText('From');
-      // "To" already defaults to the derived cycle end (Aug 12th, the last
-      // event day) via the mount-time effect, and now that DatePickerField
-      // disables out-of-range days, that's also the latest value it could
-      // hold — leave it as-is and only move "From" up to Aug 11th.
-      overwriteGetLocale(() => 'pt-BR');
-      await pickCalendarDate({ user, trigger: rangeStart, date: '2026-08-11' });
-      overwriteGetLocale(() => 'en');
-
-      // "Early Retreat" ends Aug 3rd — outside [Aug 11, Aug 12] — so it drops
-      // out even though its raw column dates (Aug 1-3) never touch the
-      // range. "Late Retreat" ends Aug 12th, inside the range, so it stays.
-      expect(
-        screen.queryAllByRole('heading', { name: 'Early Retreat' }),
-      ).toHaveLength(0);
-      expect(
-        screen.getAllByRole('heading', { name: 'Late Retreat' }).length,
-      ).toBeGreaterThan(0);
+      expect(screen.queryByRole('button', clear)).not.toBeInTheDocument();
     });
   });
 
@@ -1237,7 +934,9 @@ describe('CycleBuilderMatrix', () => {
       await user.click(chip('23/08'));
       // Date order, not click order.
       expect(boardColumns()).toEqual(['Sun, 09/08', 'Sun, 23/08']);
-      expect(screen.getByText('2 of 4 dates visible')).toBeVisible();
+      expect(
+        screen.getByTestId('cycle-builder-dates-button'),
+      ).toHaveTextContent('2 dates');
 
       await user.click(sunday);
       expect(sunday).toHaveAttribute('aria-pressed', 'false');
@@ -1356,12 +1055,40 @@ describe('CycleBuilderMatrix', () => {
         '2 days',
       );
 
-      // Clearing the filters brings the hidden day back as a column.
-      await user.click(screen.getByRole('button', { name: 'Clear filters' }));
+      // Emptying the search brings the hidden day back as a column.
+      await user.clear(screen.getByLabelText('Search events'));
       expect(boardColumns()).toEqual(['Sun, 09/08', 'Sun, 16/08']);
       expect(
         screen.queryByTestId('cycle-date-strip-hidden'),
       ).not.toBeInTheDocument();
+    });
+
+    it('says the month on each date when the row crosses months', () => {
+      const data = sundaysData();
+      data.events[3] = {
+        ...data.events[3],
+        start: '2026-09-06T09:00:00.000Z',
+        end: '2026-09-06T11:00:00.000Z',
+      };
+      renderWithProviders(<CycleBuilderMatrix data={data} {...refreshProps} />);
+      const chips = rail().getAllByTestId('cycle-date-chip');
+      expect(chips[0]).toHaveTextContent('02/08');
+      expect(chips[3]).toHaveTextContent('06/09');
+    });
+
+    it('brings a chosen date into view when the row opens', async () => {
+      window.localStorage.clear();
+      const rect = vi
+        .spyOn(HTMLElement.prototype, 'getBoundingClientRect')
+        .mockImplementation(function (this: HTMLElement) {
+          return new DOMRect(this.dataset.date === '2026-08-23' ? 900 : 0, 0);
+        });
+      renderWithProviders(<Harness initial={['2026-08-23']} />);
+      await userEvent.click(screen.getByTestId('cycle-builder-dates-button'));
+      expect(
+        screen.getByTestId('cycle-date-strip-viewport').scrollLeft,
+      ).toBeGreaterThan(0);
+      rect.mockRestore();
     });
 
     it('pans the rail when a drag starts on a chip, without toggling it', () => {
@@ -1665,3 +1392,186 @@ for (const locale of ['en', 'pt-BR'] as const) {
     });
   });
 }
+
+describe('the row of dates (#2065)', () => {
+  const SUNDAYS = ['2026-08-02', '2026-08-09', '2026-08-16', '2026-08-23'];
+  const data: CycleBuilderData = {
+    ...boardData,
+    events: SUNDAYS.map((day, index) => ({
+      ...boardData.events[0],
+      eventId: `event-${day}`,
+      participationId: `participation-${day}`,
+      title: `Service ${index + 1}`,
+      start: `${day}T09:00:00.000Z`,
+      end: `${day}T11:00:00.000Z`,
+      eventTimeBlockCount: 0,
+      eventTimeBlocks: [],
+    })),
+  };
+
+  function Board({
+    initial = [],
+    onChange,
+  }: {
+    initial?: string[];
+    onChange?: (dates: string[]) => void;
+  }) {
+    const [selectedDates, setSelectedDates] = useState(initial);
+    return (
+      <CycleBuilderMatrix
+        data={data}
+        selectedDates={selectedDates}
+        onSelectedDatesChange={(next) => {
+          onChange?.(next);
+          setSelectedDates(next);
+        }}
+        onSelectVolunteer={vi.fn()}
+        onSelectAssignment={vi.fn()}
+        onRemoveAssignment={vi.fn()}
+      />
+    );
+  }
+
+  const toggle = () => screen.getByTestId('cycle-builder-dates-button');
+  const press = (name: string) =>
+    userEvent.click(screen.getByRole('button', { name }));
+  const pressed = () =>
+    screen
+      .queryAllByTestId('cycle-date-chip')
+      .filter((chip) => chip.getAttribute('aria-pressed') === 'true')
+      .map((chip) => chip.dataset.date);
+  const range = () => screen.getByTestId('cycle-builder-date-range');
+  // The calendar helper reads Portuguese, so these tests run in it throughout.
+  const pick = ({ end, date }: { end: 'from' | 'to'; date: string }) =>
+    pickCalendarDate({
+      user: userEvent.setup(),
+      trigger: screen.getByTestId(`cycle-builder-date-${end}`),
+      date,
+    });
+
+  it('starts closed and remembers open or closed on this device', async () => {
+    window.localStorage.clear();
+    const first = renderWithProviders(<Board />);
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+    expect(toggle()).toHaveTextContent('All dates · 4');
+    expect(screen.queryByTestId('cycle-date-chip')).not.toBeInTheDocument();
+
+    await userEvent.click(toggle());
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+    const row = document.getElementById(
+      toggle().getAttribute('aria-controls') ?? '',
+    );
+    expect(row).toContainElement(screen.getAllByTestId('cycle-date-chip')[0]);
+
+    first.unmount();
+    renderWithProviders(<Board />);
+    expect(toggle()).toHaveAttribute('aria-expanded', 'true');
+  });
+
+  it('says what shows while closed, and "All" clears it without opening', async () => {
+    window.localStorage.clear();
+    const onChange = vi.fn();
+    renderWithProviders(<Board initial={['2026-08-02']} onChange={onChange} />);
+    expect(toggle()).toHaveTextContent('Only sun, 02/08');
+
+    await press('Show all dates');
+    expect(onChange).toHaveBeenLastCalledWith([]);
+    expect(toggle()).toHaveTextContent('All dates · 4');
+    expect(toggle()).toHaveAttribute('aria-expanded', 'false');
+  });
+
+  it('lets a weekday and a range replace each other, visibly', async () => {
+    overwriteGetLocale(() => 'pt-BR');
+    renderWithProviders(<Board />);
+    await press('Domingos');
+    expect(pressed()).toEqual(SUNDAYS);
+    expect(screen.getByRole('button', { name: 'Domingos' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(toggle()).toHaveTextContent('Só domingos · 4');
+    expect(range()).not.toHaveAttribute('data-chosen');
+
+    await pick({ end: 'from', date: '2026-08-09' });
+    expect(pressed()).toEqual(SUNDAYS.slice(1));
+    expect(range()).toHaveAttribute('data-chosen');
+    expect(screen.getByRole('button', { name: 'Domingos' })).toHaveAttribute(
+      'aria-pressed',
+      'false',
+    );
+    expect(toggle()).toHaveTextContent('09/08 a 23/08 · 3');
+
+    await press('Domingos');
+    expect(pressed()).toEqual(SUNDAYS);
+    expect(range()).not.toHaveAttribute('data-chosen');
+    await press('Domingos');
+    expect(pressed()).toEqual([]);
+  });
+
+  it('keeps the other end when De or Até moves', async () => {
+    overwriteGetLocale(() => 'pt-BR');
+    renderWithProviders(<Board />);
+    await pick({ end: 'to', date: '2026-08-16' });
+    await pick({ end: 'from', date: '2026-08-09' });
+    expect(pressed()).toEqual(['2026-08-09', '2026-08-16']);
+  });
+
+  it('counts the date boxes the row lists', async () => {
+    renderWithProviders(<Board />);
+    await userEvent.type(screen.getByLabelText('Search events'), 'Service 2');
+    expect(screen.getAllByTestId('cycle-date-chip')).toHaveLength(1);
+    expect(toggle()).toHaveTextContent('All dates · 1');
+  });
+
+  it('adds the days without events, and remembers it', async () => {
+    renderWithProviders(<Board />);
+    const show = screen.getByRole('button', {
+      name: 'Show days without events',
+    });
+    expect(show).toHaveAttribute('aria-pressed', 'false');
+    await userEvent.click(show);
+    expect(show).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getAllByTestId('cycle-date-chip').length).toBeGreaterThan(
+      SUNDAYS.length,
+    );
+    expect(window.localStorage.getItem('schedule-board:date-row:v1')).toContain(
+      'all_cycle_dates',
+    );
+  });
+
+  it('announces the count once after a change', async () => {
+    renderWithProviders(<Board />);
+    await userEvent.click(screen.getAllByTestId('cycle-date-chip')[0]);
+    expect(
+      screen.getAllByText('1 day selected', { selector: '[aria-live]' }),
+    ).toHaveLength(1);
+  });
+
+  it('keeps the chosen days on the board when the row closes', async () => {
+    renderWithProviders(<Board initial={['2026-08-09']} />);
+    await userEvent.click(toggle());
+    expect(screen.queryByTestId('cycle-date-chip')).not.toBeInTheDocument();
+    expect(
+      within(screen.getByTestId('cycle-board-scroll')).getAllByRole('heading', {
+        name: /^Service/,
+      }),
+    ).toHaveLength(1);
+  });
+
+  it('sizes the board columns so that a phone can show one whole day', () => {
+    renderWithProviders(<Board />);
+    const grid = screen
+      .getByTestId('cycle-board-drag-surface')
+      .querySelector('.builder-board-grid');
+    expect(grid).not.toBeNull();
+    expect(grid?.parentElement).not.toHaveClass('min-w-[960px]');
+  });
+
+  it('lets one chosen day fit the board instead of forcing three columns', () => {
+    renderWithProviders(<Board initial={['2026-08-02']} />);
+    const grid = screen
+      .getByTestId('cycle-board-drag-surface')
+      .querySelector('.builder-board-grid');
+    expect(grid?.parentElement).not.toHaveClass('md:min-w-[960px]');
+  });
+});

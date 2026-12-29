@@ -60,6 +60,7 @@ export interface RoleDropTargetProps {
   shiftId: string;
   shiftRequirementId: string;
   disabled: boolean;
+  highlight: boolean;
   className: string;
   children: ReactNode;
   'data-selected-fit': string;

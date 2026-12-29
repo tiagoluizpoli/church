@@ -141,10 +141,12 @@ export function CycleBuilderCell({
   const draggedFit = draggedId
     ? volunteerFitForShiftRole({ shift, roleId, volunteerId: draggedId })
     : null;
+  // A dragged chip may land on any slot, so a refused drop can say why.
   const dropDisabled =
-    !isEditable ||
-    (movingAssignment ? !validMoveTarget : !hasRoom) ||
-    Boolean(draggedFit && !isAssignableFit({ fit: draggedFit }));
+    !movingAssignment &&
+    (!isEditable ||
+      !hasRoom ||
+      Boolean(draggedFit && !isAssignableFit({ fit: draggedFit })));
   // Reverse highlight: selecting someone in the rail paints the board with
   // where they actually fit. Before this every under-filled cell offered an
   // identical "Assign X", which said nothing — the board looked the same for a
@@ -231,6 +233,7 @@ export function CycleBuilderCell({
       shiftId={shift.shiftId}
       shiftRequirementId={shiftRequirementId}
       disabled={dropDisabled}
+      highlight={!movingAssignment || validMoveTarget}
       className={cn(
         'min-w-0 rounded-md border border-border/70 bg-background/40 p-2 transition-colors',
         // Ring/outline rather than border, so the selection tier and the focus
@@ -416,6 +419,7 @@ function RoleDropTarget({
   shiftId,
   shiftRequirementId,
   disabled,
+  highlight,
   className,
   children,
   ...attributes
@@ -428,7 +432,10 @@ function RoleDropTarget({
   return (
     <div
       ref={target.setNodeRef}
-      className={cn(className, target.isOver && 'border-primary bg-primary/5')}
+      className={cn(
+        className,
+        highlight && target.isOver && 'border-primary bg-primary/5',
+      )}
       {...attributes}
     >
       {children}

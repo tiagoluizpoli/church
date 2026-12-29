@@ -184,3 +184,37 @@
     );
   }
 }
+
+/* The title keeps one line while the row has room: the numbers beside it wrap first. */
+@media (width >= 1280px) {
+  .builder-intro .workspace-section-header {
+    flex-shrink: 0;
+  }
+  .builder-intro .workspace-section-header + div {
+    min-width: 0;
+  }
+}
+
+.builder-board-grid {
+  grid-template-columns: var(--board-columns);
+}
+
+/* A phone shows one whole day at a time, snapping from one to the next. */
+@media (width < 768px) {
+  .builder-board-viewport {
+    scroll-snap-type: x mandatory;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .builder-board-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+  }
+  .builder-board-grid > section {
+    scroll-snap-align: start;
+  }
+  .builder-board-content {
+    padding-inline: 0;
+  }
+}

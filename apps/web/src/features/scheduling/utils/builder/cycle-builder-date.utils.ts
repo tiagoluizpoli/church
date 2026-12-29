@@ -20,10 +20,8 @@ import type {
   DeriveEventDatesInput,
   EnumerateDatesInput,
   EventDayKeysInput,
-  EventMatchesDateSpanInput,
   EventOccursOnDayInput,
   EventTimeBlocksOnDayInput,
-  IsDateWithinRangeInput,
   LastServedMillisInput,
   TimeLabelInput,
   WeekdayForDayKeyInput,
@@ -151,43 +149,6 @@ export function enumerateDates({
     start: parseCalendarDay({ value: startDate }),
     end: parseCalendarDay({ value: endDate }),
   });
-}
-
-/** Mirrors `isDateWithinRange` in prepare's `cycle-list.utils.ts` — either
- * bound may be empty to leave that side open-ended. CalendarDay strings sort
- * lexicographically in calendar order, so plain comparison is exact. */
-export function isDateWithinRange({
-  date,
-  rangeStart,
-  rangeEnd,
-}: IsDateWithinRangeInput): boolean {
-  if (rangeStart && date < rangeStart) return false;
-  if (rangeEnd && date > rangeEnd) return false;
-  return true;
-}
-
-/** Same `starts`/`ends`/`within` mode as the prepare cycle-list filter,
- * applied to an event's own span rather than a raw calendar date — a date
- * column has no separate start/end, so the mode only has an effect where
- * it's applied (event span), not on the enumerated all-cycle-dates list. */
-export function eventMatchesDateSpan({
-  event,
-  mode,
-  rangeStart,
-  rangeEnd,
-  timeZone,
-}: EventMatchesDateSpanInput): boolean {
-  if (!rangeStart && !rangeEnd) return true;
-  const start = churchDayOf({ value: event.start, timeZone });
-  const end = churchDayOf({ value: event.end, timeZone });
-  if (mode === 'starts')
-    return isDateWithinRange({ date: start, rangeStart, rangeEnd });
-  if (mode === 'ends')
-    return isDateWithinRange({ date: end, rangeStart, rangeEnd });
-  return (
-    isDateWithinRange({ date: start, rangeStart, rangeEnd }) &&
-    isDateWithinRange({ date: end, rangeStart, rangeEnd })
-  );
 }
 
 /** Weekday index (0 Sunday … 6 Saturday) of a calendar day. Pure day

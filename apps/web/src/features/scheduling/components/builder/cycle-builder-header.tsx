@@ -66,6 +66,7 @@ export function CycleBuilderHeader({
   return (
     <div data-testid="cycle-builder-header">
       <WorkspaceIntroPanel
+        className="builder-intro"
         title={
           cycleName && ministryName
             ? m.prepare_schedule_title({

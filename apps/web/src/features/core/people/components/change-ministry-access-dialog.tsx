@@ -31,6 +31,7 @@ export function ChangeMinistryAccessDialog({
   card,
   isSelf,
   drop,
+  take,
   open,
   onOpenChange,
 }: ChangeMinistryAccessDialogProps) {
@@ -63,11 +64,26 @@ export function ChangeMinistryAccessDialog({
     (serverNeedsRole || card.roles.every((role) => role.archived));
   const selfDemotion = !promoting && isSelf;
   const dropping = promoting ? undefined : drop;
+  const taking = !promoting && take;
   const label = promoting
     ? m.people_make_leader()
     : dropping
       ? m.person_access_drop()
-      : m.people_make_volunteer();
+      : taking
+        ? m.person_access_take_confirm()
+        : m.people_make_volunteer();
+  const leadership = m.person_access_role_in({
+    role: m.ministry_access_level_leader(),
+    ministry: card.ministryName,
+  });
+  // With a Role still to choose, the text can't promise the same Roles.
+  const takenDescription = needsRoles
+    ? schedulingOff
+      ? m.person_access_take_leader_roles_description_scheduling_off
+      : m.person_access_take_leader_roles_description
+    : schedulingOff
+      ? m.person_access_take_leader_description_scheduling_off
+      : m.person_access_take_leader_description;
 
   // Each opening starts from the Roles held now.
   if (open !== shownOpen) {
@@ -143,15 +159,15 @@ export function ChangeMinistryAccessDialog({
                   ? m.people_make_leader_own_title(names)
                   : m.people_make_leader_title(names)
                 : dropping
-                  ? m.person_access_drop_title({
-                      role: m.person_access_role_in({
-                        role: m.ministry_access_level_leader(),
-                        ministry: card.ministryName,
-                      }),
-                    })
-                  : selfDemotion
-                    ? m.people_make_volunteer_own_title(names)
-                    : m.people_make_volunteer_title(names)}
+                  ? m.person_access_drop_title({ role: leadership })
+                  : taking
+                    ? m.person_access_take_title({
+                        role: leadership,
+                        name: personName,
+                      })
+                    : selfDemotion
+                      ? m.people_make_volunteer_own_title(names)
+                      : m.people_make_volunteer_title(names)}
             </DialogTitle>
             <DialogDescription>
               {promoting
@@ -160,9 +176,11 @@ export function ChangeMinistryAccessDialog({
                   ? dropping.canTakeBack
                     ? m.person_access_drop_leader_reversible_description(names)
                     : m.person_access_drop_leader_description(names)
-                  : selfDemotion
-                    ? m.people_make_volunteer_own_description(names)
-                    : levelDescriptions.volunteer(names)}
+                  : taking
+                    ? takenDescription(names)
+                    : selfDemotion
+                      ? m.people_make_volunteer_own_description(names)
+                      : levelDescriptions.volunteer(names)}
             </DialogDescription>
           </DialogHeader>
           <DialogBody className="space-y-4 empty:hidden">
@@ -216,7 +234,7 @@ export function ChangeMinistryAccessDialog({
             </Button>
             <Button
               type="submit"
-              variant={dropping ? 'destructive' : 'default'}
+              variant={dropping || taking ? 'destructive' : 'default'}
               className="max-md:min-h-11"
               disabled={pending}
             >

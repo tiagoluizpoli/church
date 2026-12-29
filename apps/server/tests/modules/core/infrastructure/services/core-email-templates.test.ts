@@ -571,9 +571,9 @@ describe('prepareEmail — Ownership Transfer, to the Owner who asked (#1544)', 
         'Olá, Olga!',
         'Você pediu para passar a igreja para Pedro Lima',
         'Pedro Lima passa a ser Responsável em 21/12/2026 09:00, no horário da igreja. Você continua como Administrador.',
-        'Para cancelar antes disso, abra a aba Acesso e configurações de Pedro Lima e toque em Cancelar.',
+        'Para cancelar antes disso, abra a aba Acesso de Pedro Lima e toque em Cancelar.',
         'Não foi você? Troque sua senha agora, em "Esqueceu a senha?" na tela de entrada, e depois cancele a passagem.',
-        `Abrir Acesso e configurações: ${actionUrl}`,
+        `Abrir Acesso: ${actionUrl}`,
         '--\nVocê recebeu este e-mail porque é membro de Igreja da Paz.',
         m.email_layout_credit({ appName }, ptBR),
       ].join('\n\n'),
@@ -588,7 +588,7 @@ describe('prepareEmail — Ownership Transfer, to the Owner who asked (#1544)', 
       'Pedro Lima becomes Owner on 21/12/2026 09:00, church time. You stay on as an Admin.',
     );
     expect(request.text).toContain(
-      "To cancel before then, open Pedro Lima's Access and settings tab and tap Cancel.",
+      "To cancel before then, open Pedro Lima's Access tab and tap Cancel.",
     );
   });
 

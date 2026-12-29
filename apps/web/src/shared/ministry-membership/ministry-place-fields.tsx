@@ -46,8 +46,13 @@ function MinistryField({ ministryId, ministry }: MinistryFieldProps) {
   if (only) {
     return (
       <div className="space-y-2">
-        <p className="place-field-head font-medium text-sm">{ministry.label}</p>
-        <p className="text-sm">{only.name}</p>
+        <p className="place-field-head flex items-center font-medium text-sm">
+          {ministry.label}
+        </p>
+        {/* As tall as the select it stands for, so it lines up with the Roles. */}
+        <p className="flex min-h-11 items-center text-sm md:min-h-9">
+          {only.name}
+        </p>
       </div>
     );
   }

@@ -134,6 +134,9 @@ export class DbAvailabilityOpener implements IAvailabilityOpener {
     ministryId,
     tx,
   }: LockMinistrySchedulesForOpenerInput): Promise<void> {
+    // An Event change locks the rows of every Ministry; a caller here takes
+    // them Ministry by Ministry, so both queue on the calendar lock.
+    await this.cycleRepository.acquireChurchLock({ churchId, tx });
     await this.ministryRepository.lockActive({
       churchId,
       ministryId,

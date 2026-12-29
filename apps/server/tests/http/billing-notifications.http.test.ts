@@ -36,6 +36,7 @@ import { DrizzleModuleTrialRepository } from '@/modules/billing/infrastructure/r
 import { DrizzlePriceTableRepository } from '@/modules/billing/infrastructure/repositories/drizzle-price-table.repository';
 import { DrizzleTermsRepository } from '@/modules/billing/infrastructure/repositories/drizzle-terms.repository';
 import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
 import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
 import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
@@ -197,6 +198,7 @@ function buildTrialJob() {
   const termsRepository = new DrizzleTermsRepository({ db });
   const priceTableRepository = new DrizzlePriceTableRepository({ db });
   return new NotifyTrialEndingJob({
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     moduleTrialRepository,
     courtesyRepository,
     billingAudienceRepository,

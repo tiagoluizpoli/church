@@ -408,14 +408,15 @@ export class DrizzleChurchRepository implements ChurchRepository {
   }: SaveChurchSettingsInput): Promise<void> {
     const client = getClient({ db: this.db, tx });
     const { slug, contacts, contactGroups, ...fields } = changes;
-    await client
-      .update(organization)
-      .set({ name: fields.name })
-      .where(eq(organization.id, id));
+    // The Church row first, as its deletion locks it: either waits, none deadlocks.
     await client
       .update(church)
       .set({ website: fields.website, accentColor: fields.accentColor })
       .where(eq(church.id, id));
+    await client
+      .update(organization)
+      .set({ name: fields.name })
+      .where(eq(organization.id, id));
     if (slug !== undefined) await this.changeSlug({ client, id, slug });
     const groupIds = await this.replaceGroups({
       client,

@@ -38,8 +38,8 @@ export function HomeWidget({
         className,
       )}
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <h3 className="flex items-center gap-2.5 font-semibold text-base">
+      <div className="flex items-center justify-between gap-2">
+        <h3 className="flex min-w-0 items-center gap-2.5 font-semibold text-base">
           {icon ? (
             <span className="dash-chip" data-tone={tone}>
               {icon}
@@ -47,7 +47,12 @@ export function HomeWidget({
           ) : null}
           {title}
         </h3>
-        {action}
+        {/* One place and height on every card: a 44px target that adds none to the header. */}
+        {action ? (
+          <div className="-my-3 flex min-h-11 shrink-0 items-center">
+            {action}
+          </div>
+        ) : null}
       </div>
       {loading ? (
         <Pending label={title}>

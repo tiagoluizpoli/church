@@ -381,6 +381,16 @@ export const scheduleListResponseSchema = z.object({
   options: z.object({
     ministries: z.array(z.object({ id: z.string(), name: z.string() })),
   }),
+  /** The Schedule holding the soonest open Swap request in the caller's scope. */
+  firstSwapRequest: z
+    .object({
+      ministryId: z.string(),
+      ministryName: z.string(),
+      cycleId: z.string(),
+      count: z.number().int(),
+      shiftStart: instantSchema,
+    })
+    .optional(),
 });
 
 const staffingResponseShape = {
@@ -675,6 +685,7 @@ export const participationMapper = {
       nextCursor: page.nextCursor,
       counts: page.counts,
       options: page.options,
+      firstSwapRequest: page.firstSwapRequest,
     };
   },
 };

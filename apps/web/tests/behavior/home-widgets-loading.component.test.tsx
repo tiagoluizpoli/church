@@ -4,7 +4,6 @@ import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { ChurchSection } from '@/features/core/home/components/church-section';
 import { AdminSummary } from '@/features/core/home/components/summary-widgets';
-import { NotificationSummary } from '@/features/core/notifications/components/notification-summary';
 import { CycleBand } from '@/features/scheduling/components/home/cycle-band';
 import { LeadershipSection } from '@/features/scheduling/components/home/leadership-section';
 import { renderWithProviders } from '@/tests/setup/render';
@@ -16,14 +15,12 @@ const api = vi.hoisted(() => ({
   listMinistryDirectory: vi.fn(),
   listPeople: vi.fn(),
   listInvitations: vi.fn(),
-  getNotifications: vi.fn(),
 }));
 vi.mock('@/utils/api-instances', () => ({
   setupApi: api,
   adminApi: api,
   peopleApi: api,
   invitationsApi: api,
-  notificationsApi: api,
 }));
 vi.mock('@tanstack/react-router', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@tanstack/react-router')>()),
@@ -89,18 +86,10 @@ const surfaces: Surface[] = [
       api.listInvitations.mockReturnValue(v);
       api.listMinistryDirectory.mockReturnValue(v);
     },
-    ui: <AdminSummary {...props} />,
+    ui: <AdminSummary {...props} priority={null} />,
     label: () => m.home_people_group(),
     loaded: () => m.home_people_group(),
     data: { counts: {} },
-  },
-  {
-    name: 'NotificationSummary',
-    given: (v) => api.getNotifications.mockReturnValue(v),
-    ui: <NotificationSummary {...props} />,
-    label: () => m.home_notifications(),
-    loaded: () => new RegExp(m.home_notifications()),
-    data: { items: [], unreadCount: 0 },
   },
 ];
 

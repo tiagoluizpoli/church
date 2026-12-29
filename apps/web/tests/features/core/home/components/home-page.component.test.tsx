@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
+import { formatLongCalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { QueryClient } from '@tanstack/react-query';
-import { screen, waitFor, within } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, type Mock, vi } from 'vitest';
 import { PriorityLine } from '@/features/core/home/components/priority-line';
@@ -100,7 +101,9 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
     to,
     params = {},
     search,
+    'aria-label': label,
   }: {
+    'aria-label'?: string;
     children: React.ReactNode;
     to: string;
     params?: Record<string, string>;
@@ -109,6 +112,7 @@ vi.mock('@tanstack/react-router', async (importOriginal) => ({
     const path = to.replace(/\$(\w+)/g, (_, key: string) => params[key] ?? '');
     return (
       <a
+        aria-label={label}
         href={
           search
             ? `${path}?${new URLSearchParams(Object.entries(search).map(([key, value]) => [key, String(value)]))}`
@@ -142,6 +146,17 @@ function givenCapabilities(
   callerCapabilitiesApiMock.getCallerCapabilities.mockResolvedValue(
     callerCapabilitiesFixture(input),
   );
+}
+
+/** Nothing unread: the bell says so, Home adds no line. */
+async function expectNoNotificationLine() {
+  await waitFor(() =>
+    expect(notificationsApi.getNotifications).toHaveBeenCalled(),
+  );
+  await act(() => new Promise((resolve) => setTimeout(resolve, 20)));
+  expect(
+    screen.queryByRole('link', { name: /Notificações ·/ }),
+  ).not.toBeInTheDocument();
 }
 
 /** Makes a read fail, keeping its usual answer to put back afterwards. */
@@ -203,9 +218,7 @@ describe('HomePage', () => {
     expect(churchSection()).not.toBeInTheDocument();
     expect(leadershipSection()).not.toBeInTheDocument();
     expect(servingSection()).not.toBeInTheDocument();
-    expect(
-      await screen.findByRole('link', { name: /Notificações · 0 não lidas/ }),
-    ).toBeVisible();
+    await expectNoNotificationLine();
   });
 
   it.each([
@@ -283,8 +296,7 @@ describe('HomePage', () => {
       await screen.findByRole('link', {
         name: m.home_updates_see_notifications(),
       });
-    else
-      await screen.findByRole('link', { name: /Notificações · 0 não lidas/ });
+    else await expectNoNotificationLine();
     expect(Boolean(churchSection())).toBe(church);
     expect(Boolean(leadershipSection())).toBe(leadership);
     expect(Boolean(servingSection())).toBe(serving);
@@ -306,9 +318,7 @@ describe('HomePage', () => {
     expect(
       await screen.findByText(m.home_welcome({ churchName: 'St. Peter' })),
     ).toBeVisible();
-    expect(
-      await screen.findByRole('link', { name: /Notificações · 0 não lidas/ }),
-    ).toBeVisible();
+    await expectNoNotificationLine();
     expect(churchSection()).not.toBeInTheDocument();
     expect(leadershipSection()).not.toBeInTheDocument();
     expect(servingSection()).not.toBeInTheDocument();
@@ -328,9 +338,7 @@ describe('HomePage', () => {
     expect(
       await screen.findByRole('heading', { name: m.home_people_group() }),
     ).toBeVisible();
-    expect(
-      await screen.findByRole('link', { name: /Notificações · 0 não lidas/ }),
-    ).toBeVisible();
+    await expectNoNotificationLine();
     expect(leadershipSection()).not.toBeInTheDocument();
     expect(servingSection()).not.toBeInTheDocument();
     expect(volunteerApi.listAvailabilityChecks).not.toHaveBeenCalled();
@@ -363,19 +371,13 @@ describe('HomePage', () => {
     expect(
       screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent),
     ).toEqual([
-      m.home_role_serving_title(),
       m.home_role_scheduling_title(),
       m.home_role_church_title(),
+      m.home_role_serving_title(),
     ]);
     expect(
       screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent),
     ).toEqual([
-      // Serving: the wide column, then the narrow one.
-      m.home_next_assignment(),
-      m.home_upcoming_assignments(),
-      m.home_serving_title(),
-      m.home_pending_checks(),
-      // Nothing unread: "O que mudou" is one line, with no heading.
       m.home_attention_schedules(),
       m.home_cycle_band(),
       m.home_trend_coverage(),
@@ -384,10 +386,97 @@ describe('HomePage', () => {
       m.home_priority(),
       m.home_people_group(),
       m.home_attention_group(),
+      // Serving, with nothing waiting: the wide column, then the narrow one.
+      m.home_next_assignment(),
+      m.home_upcoming_assignments(),
+      m.home_serving_title(),
+      m.home_pending_checks(),
+      // Nothing unread: "O que mudou" is one line, with no heading.
     ]);
     expect(
       screen.getByText(m.home_role_scheduling_hint_admin()),
     ).toBeInTheDocument();
+  });
+
+  it('keeps Servindo first for a leader who has something unread', async () => {
+    givenCapabilities({ ledMinistries: 1, hasVolunteerMembership: true });
+    vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
+      items: [],
+      unreadCount: 1,
+    });
+    renderHomePage();
+    await screen.findByRole('heading', { name: m.home_attention_schedules() });
+
+    await waitFor(() =>
+      expect(screen.getAllByRole('heading', { level: 2 })[0]).toHaveTextContent(
+        m.home_role_serving_title(),
+      ),
+    );
+    vi.mocked(notificationsApi.getNotifications).mockResolvedValue({
+      items: [],
+      unreadCount: 0,
+    });
+  });
+
+  it("keeps today's order for someone who only serves", async () => {
+    givenCapabilities({ hasVolunteerMembership: true });
+    renderHomePage();
+
+    expect(
+      await screen.findByRole('heading', { name: m.home_next_assignment() }),
+    ).toBeVisible();
+  });
+
+  it('says in "Agora" the Swap requests that wait and the date of the first', async () => {
+    givenCapabilities({ ledMinistries: 1 });
+    const usual = vi.mocked(adminApi.listSchedules).getMockImplementation();
+    vi.mocked(adminApi.listSchedules).mockResolvedValue({
+      schedules: [],
+      counts: {},
+      firstSwapRequest: {
+        ministryId: 'm-kids',
+        ministryName: 'Kids',
+        cycleId: 'c-jan',
+        count: 3,
+        shiftStart: '2099-01-03T13:00:00.000Z',
+      },
+    } as never);
+    renderHomePage();
+
+    expect(
+      await screen.findByText(
+        m.home_priority_swaps_other({
+          ministryName: 'Kids',
+          count: 3,
+          when: formatLongCalendarDay({
+            day: parseCalendarDay({ value: '2099-01-03' }),
+            locale: 'pt-BR',
+          }),
+        }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('link', { name: m.home_priority_open_schedule() }),
+    ).toHaveAttribute('href', '/app/schedules/m-kids/c-jan');
+    vi.mocked(adminApi.listSchedules).mockImplementation(usual as never);
+  });
+
+  it('does not say in "Precisa de atenção" what "Agora" already says', async () => {
+    givenCapabilities({ isChurchAdmin: true });
+    renderHomePage();
+    await screen.findByText(m.home_priority_people_other({ count: 3 }));
+    const attention = (
+      await screen.findByRole('heading', { name: m.home_attention_group() })
+    ).closest('section') as HTMLElement;
+
+    await within(attention).findByRole('link', { name: /Convites pendentes/ });
+    expect(
+      within(attention).queryByRole('link', { name: /Pessoas sem ministério/ }),
+    ).not.toBeInTheDocument();
+    expect(within(attention).queryByText(/todos têm ministério/i)).toBeNull();
+    expect(
+      screen.getByRole('link', { name: m.home_see_all_people() }),
+    ).toHaveTextContent(m.home_see_all());
   });
 
   it('tells a leader the Liderança section holds only the Ministries they lead', async () => {
@@ -476,6 +565,17 @@ describe('HomePage', () => {
 
   it('links whole-scope counts to the matching list filters', async () => {
     givenCapabilities({ isChurchAdmin: true });
+    // "Agora" is about a gap, so people without a Ministry stay in the list.
+    vi.mocked(adminApi.getScheduleInsights).mockResolvedValueOnce({
+      cycles: [],
+      focus: {
+        cycleId: 'c-dec',
+        name: 'Dezembro',
+        ministries: [
+          { ministryId: 'm-kids', name: 'Kids', needed: 2, filled: 1 },
+        ],
+      },
+    } as Awaited<ReturnType<typeof adminApi.getScheduleInsights>>);
     renderHomePage();
     expect(
       await screen.findByRole('link', { name: /A preparar 2/ }),
@@ -531,12 +631,13 @@ describe('HomePage', () => {
     ).closest('section') as HTMLElement;
     expect(
       await within(attention).findByRole('link', {
-        name: /Pessoas sem ministério 2/,
+        name: /Convites pendentes 4/,
       }),
     ).toBeVisible();
+    // "Agora" says the two without a Ministry, so the list does not.
     expect(
-      within(attention).getByRole('link', { name: /Convites pendentes 4/ }),
-    ).toBeVisible();
+      within(attention).queryByRole('link', { name: /Pessoas sem ministério/ }),
+    ).not.toBeInTheDocument();
     expect(
       within(attention).queryByRole('link', { name: /Convites vencidos/ }),
     ).not.toBeInTheDocument();

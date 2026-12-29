@@ -1,8 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Pending } from '@/components/ui/pending';
-import { Skeleton } from '@/components/ui/skeleton';
 import { notificationQueryKey } from '@/features/core/notifications/lib/notification-cache';
 import { notificationUnreadLabel } from '@/features/core/notifications/lib/notification-unread-label';
 import { HomeError } from '@/shared/components/home-error';
@@ -15,12 +13,7 @@ export function NotificationSummary({ churchId, userId }: HomeSectionProps) {
     queryFn: () => notificationsApi.getNotifications(),
     meta: { showsOwnError: true },
   });
-  if (query.isPending)
-    return (
-      <Pending label={m.home_notifications()}>
-        <Skeleton className="h-6 w-48" />
-      </Pending>
-    );
+  if (query.isPending) return null;
   if (query.isError)
     return (
       <HomeError
@@ -28,6 +21,8 @@ export function NotificationSummary({ churchId, userId }: HomeSectionProps) {
         onRetry={() => query.refetch()}
       />
     );
+  // With nothing unread the bell, right above, already says so.
+  if (query.data.unreadCount === 0) return null;
   return (
     <Link
       to="/app/notifications"

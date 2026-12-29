@@ -11,6 +11,7 @@ import {
   UsersRound,
 } from 'lucide-react';
 import type {
+  HomeSchedulesInput,
   LeadershipSectionProps,
   SchedulingFocusProps,
 } from './leadership-section.types';
@@ -36,7 +37,8 @@ export function useHomeSchedules({
   churchId,
   userId,
   scope,
-}: LeadershipSectionProps) {
+  enabled = true,
+}: HomeSchedulesInput) {
   return useQuery({
     queryKey: homeSectionQueryKey({
       section: 'leadership',
@@ -49,6 +51,7 @@ export function useHomeSchedules({
         attention: 'true',
         limit: LEADERSHIP_PAGE_SIZE,
       }),
+    enabled,
   });
 }
 export function LeadershipSection(props: LeadershipSectionProps) {
@@ -70,6 +73,7 @@ export function LeadershipSection(props: LeadershipSectionProps) {
           <Link
             to="/app/schedules"
             search={{ attention: true }}
+            aria-label={m.home_see_all_schedules()}
             className="inline-flex min-h-11 items-center underline"
           >
             {m.home_see_all()}

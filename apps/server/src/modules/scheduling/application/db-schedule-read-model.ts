@@ -1,6 +1,7 @@
 import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   compareCalendarDays,
+  fromDate,
   fromDateColumn,
   now,
   today,
@@ -11,6 +12,7 @@ import type {
 } from '../domain/contracts/application/schedule-change-reader';
 import type {
   DbScheduleReadModelDependencies,
+  FindFirstSwapRequestInput,
   GetParticipationCompletionInput,
   GetScheduleInput,
   GetScheduleInsightsInput,
@@ -27,6 +29,7 @@ import type {
   ScheduleListPeriod,
   ScheduleStageCounts,
   ScheduleSummaryView,
+  ScheduleSwapRequestView,
   ScheduleView,
   ToScheduleViewInput,
 } from '../domain/contracts/application/schedule-read-model';
@@ -186,6 +189,32 @@ export class DbScheduleReadModel implements IScheduleReadModel {
       options: {
         ministries: ministries.map(({ id, name }) => ({ id, name })),
       },
+      firstSwapRequest: await this.findFirstSwapRequest({
+        churchId,
+        ministries,
+      }),
+    };
+  }
+
+  private async findFirstSwapRequest({
+    churchId,
+    ministries,
+  }: FindFirstSwapRequestInput): Promise<ScheduleSwapRequestView | undefined> {
+    if (ministries.length === 0) return undefined;
+    // Soonest first.
+    const [first] =
+      await this.participationRepository.countScheduleOpenSwapRequests({
+        churchId,
+        ministryIds: ministries.map(({ id }) => id),
+      });
+    const ministry = ministries.find(({ id }) => id === first?.ministryId);
+    if (!first || !ministry) return undefined;
+    return {
+      ministryId: first.ministryId,
+      ministryName: ministry.name,
+      cycleId: first.cycleId,
+      count: first.count,
+      shiftStart: fromDate({ date: first.firstShiftStart }),
     };
   }
 

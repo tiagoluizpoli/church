@@ -39,6 +39,7 @@ import {
 } from 'drizzle-orm';
 import type {
   AssignmentCountInput,
+  CountScheduleSwapsInput,
   CountSchedulesByStageInput,
   CreateParticipationInput,
   CreateParticipationsInput,
@@ -82,6 +83,7 @@ import type {
   ScheduleStageCountRow,
   ScheduleStagesInput,
   ScheduleSummaryRow,
+  ScheduleSwapCountRow,
   ScopeParticipatingMinistry,
   SeededMinistry,
   SeedPlanningParticipationsInput,
@@ -1406,13 +1408,17 @@ export class DrizzleMinistryParticipationRepository
     ministryIds,
     cycleIds,
     tx,
-  }: ListSchedulesFactsInput): Promise<ScheduleCountRow[]> {
+  }: CountScheduleSwapsInput): Promise<ScheduleSwapCountRow[]> {
     return this.openSwapRequestCounts({
       churchId,
       within: inArray(ministryParticipation.ministryId, ministryIds),
       cycleIds,
       tx,
-    }).orderBy(asc(ministryParticipation.ministryId), asc(event.cycleId));
+    }).orderBy(
+      asc(min(shift.startTime)),
+      asc(ministryParticipation.ministryId),
+      asc(event.cycleId),
+    );
   }
 
   private openSwapRequestCounts({
@@ -1427,6 +1433,10 @@ export class DrizzleMinistryParticipationRepository
         ministryId: ministryParticipation.ministryId,
         cycleId: event.cycleId,
         count: sql<number>`count(*)::int`.as('open_swap_request_count'),
+        // The group's own rows are never empty, so `min` always answers.
+        firstShiftStart: sql<Date>`${min(shift.startTime)}`
+          .mapWith(shift.startTime)
+          .as('first_shift_start'),
       })
       .from(swapRequest)
       .innerJoin(assignment, eq(assignment.id, swapRequest.assignmentId))

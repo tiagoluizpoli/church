@@ -123,7 +123,8 @@ export function CycleBuilderDateFilters({
                 type="button"
                 variant="outline"
                 aria-pressed={dateChoice === value}
-                className={TOGGLE_CLASS}
+                // The three fit one line at 390 px.
+                className={`${TOGGLE_CLASS} max-md:gap-1 max-md:px-2`}
                 onClick={() => onDateChoiceChange(value)}
               >
                 {dateChoice === value ? (

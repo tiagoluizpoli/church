@@ -89,10 +89,18 @@ export interface MemberRangeView {
   upTo: number | null;
 }
 
-export interface ModuleListPrice {
-  module: string;
+/** A Module's price at one Member Range. */
+export interface ModuleRangePrice extends MemberRangeView {
   /** Per month, in whole reais, tax included; null with no price in effect. */
   priceReais: number | null;
+}
+
+export interface ModuleListPrice {
+  module: string;
+  /** At the Church's own Member Range: always its entry of `rangePrices`. */
+  priceReais: ModuleRangePrice['priceReais'];
+  /** At every Member Range, smallest first. */
+  rangePrices: ModuleRangePrice[];
 }
 
 export interface ListPrices {

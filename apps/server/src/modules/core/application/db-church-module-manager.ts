@@ -535,6 +535,7 @@ export class DbChurchModuleManager implements IChurchModuleManager {
           locked: Boolean(state?.lockedSince),
           lockWaiting: Boolean(state?.lockWaiting),
           listPriceReais: prices[index]?.priceReais ?? null,
+          rangePrices: prices[index]?.rangePrices ?? [],
           trial: trials[index]?.trial ?? null,
           chargeableFrom: trials[index]?.chargeableFrom ?? null,
           dataRetention: retentionViewOf({

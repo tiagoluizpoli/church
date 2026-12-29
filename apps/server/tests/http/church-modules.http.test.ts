@@ -48,6 +48,7 @@ import {
   SEEDED_TRIAL,
   stateOf,
 } from '@/tests/test-support/church-modules';
+import { LAUNCH_PRICES, rangePricesOf } from '@/tests/test-support/price-table';
 import {
   startUserHeaderApp,
   type UserHeaderApp,
@@ -84,6 +85,7 @@ afterEach(async () => {
 /** At the launch price for Olga, Ada, Abe and Pat's Member Range. */
 const PRICED = {
   listPriceReais: 50,
+  rangePrices: rangePricesOf(LAUNCH_PRICES),
   ...SEEDED_TRIAL,
   ...NO_DATA_RETENTION,
   free: null,

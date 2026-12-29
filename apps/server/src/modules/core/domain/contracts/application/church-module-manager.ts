@@ -48,6 +48,7 @@ export interface ChurchModuleView
   /** A Lock waits for a running time block. */
   lockWaiting: boolean;
   listPriceReais: ModuleListPrice['priceReais'];
+  rangePrices: ModuleListPrice['rangePrices'];
   /**
    * How long its data is kept while off, and when it goes (spec #1555); null
    * for a Module with no retention share.

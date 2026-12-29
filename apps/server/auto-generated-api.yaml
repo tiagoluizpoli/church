@@ -12413,6 +12413,30 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
+                        rangePrices:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              from:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              upTo:
+                                nullable: true
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              priceReais:
+                                nullable: true
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - from
+                              - upTo
+                              - priceReais
+                            additionalProperties: false
                         trial:
                           nullable: true
                           type: object
@@ -12482,6 +12506,7 @@ paths:
                         - locked
                         - lockWaiting
                         - listPriceReais
+                        - rangePrices
                         - trial
                         - chargeableFrom
                         - dataRetention
@@ -12742,6 +12767,30 @@ paths:
                           type: integer
                           minimum: -9007199254740991
                           maximum: 9007199254740991
+                        rangePrices:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              from:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              upTo:
+                                nullable: true
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              priceReais:
+                                nullable: true
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - from
+                              - upTo
+                              - priceReais
+                            additionalProperties: false
                         trial:
                           nullable: true
                           type: object
@@ -12811,6 +12860,7 @@ paths:
                         - locked
                         - lockWaiting
                         - listPriceReais
+                        - rangePrices
                         - trial
                         - chargeableFrom
                         - dataRetention

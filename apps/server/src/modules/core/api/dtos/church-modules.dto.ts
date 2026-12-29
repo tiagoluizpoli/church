@@ -8,15 +8,18 @@ const TERMS_VERSION_MAX_LENGTH = 32;
 
 const moduleNameSchema = z.string().min(1).max(MODULE_NAME_MAX_LENGTH);
 
+/** A Member Range by the members it holds. */
+const memberRangeSchema = z.object({
+  from: z.number().int(),
+  /** Null for the last Range, which has no upper boundary. */
+  upTo: z.number().int().nullable(),
+});
+
 export const churchModulesResponseSchema = z.object({
   /** This month's highest member count, or a live count before its first. */
   memberCount: z.number().int(),
   /** The Member Range the count falls in. */
-  memberRange: z.object({
-    from: z.number().int(),
-    /** Null for the last Range, which has no upper boundary. */
-    upTo: z.number().int().nullable(),
-  }),
+  memberRange: memberRangeSchema,
   /** The Modules a Church turns on or off. One that is always on isn't here. */
   modules: z.array(
     z.object({
@@ -50,6 +53,13 @@ export const churchModulesResponseSchema = z.object({
        * included; null with no price in effect, and then it can't be turned on.
        */
       listPriceReais: z.number().int().nullable(),
+      /**
+       * Its price per month at every Member Range, smallest first; null where
+       * none is in effect. A price announced for later isn't here.
+       */
+      rangePrices: z.array(
+        memberRangeSchema.extend({ priceReais: z.number().int().nullable() }),
+      ),
       /**
        * Its Trial, from its first turn-on; null before it. The last day is in
        * the Church's time zone. It never starts again.

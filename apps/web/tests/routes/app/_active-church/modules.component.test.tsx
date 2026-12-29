@@ -72,7 +72,10 @@ const OPEN_CYCLES = [
 const NAME = 'Escala de voluntários';
 const CHURCH_OPTIONS_KEY = ['active-church', 'options'];
 
-type Stored = Omit<GetChurchModules200['modules'][number], 'module'>;
+type Stored = Omit<
+  GetChurchModules200['modules'][number],
+  'module' | 'rangePrices'
+>;
 
 /** The server: one Church's stored state, and what each change does to it. */
 let stored: Stored;
@@ -175,9 +178,24 @@ const billed = (
   },
 });
 
+/** The launch prices, with the Church's own Range at `listPriceReais`. */
+const rangePrices = () =>
+  [
+    { from: 0, upTo: 150, priceReais: 50 },
+    { from: 151, upTo: 500, priceReais: 99 },
+    { from: 501, upTo: 1000, priceReais: 139 },
+    { from: 1001, upTo: 2000, priceReais: 188 },
+    { from: 2001, upTo: 5000, priceReais: 267 },
+    { from: 5001, upTo: null, priceReais: 376 },
+  ].map((each) =>
+    each.from === range.memberRange.from
+      ? { ...each, priceReais: stored.listPriceReais }
+      : each,
+  );
+
 const answer = (): GetChurchModules200 => ({
   ...range,
-  modules: [{ module: 'scheduling', ...stored }],
+  modules: [{ module: 'scheduling', ...stored, rangePrices: rangePrices() }],
   openCycles,
   terms,
   turnOnBlocked,

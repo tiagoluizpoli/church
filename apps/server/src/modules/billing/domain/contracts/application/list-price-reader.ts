@@ -16,7 +16,7 @@ export interface ListPriceReaderDependencies {
     MemberCountRepository,
     'findHighest' | 'countLive'
   >;
-  priceTableRepository: Pick<PriceTableRepository, 'findPriceInEffect'>;
+  priceTableRepository: Pick<PriceTableRepository, 'listPrices'>;
 }
 
 export type FindMemberRangeCountInput = Omit<FindListPricesInput, 'modules'>;

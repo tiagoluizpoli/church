@@ -33,6 +33,7 @@ export type NotificationNavigationTarget =
   | { to: '/app' }
   | { to: '/app/billing' }
   | { to: '/app/modules' }
+  | { to: '/app/ministries/$ministryId'; params: { ministryId: string } }
   | { to: '/app/my-schedule' }
   | { to: '/app/my-schedule/$assignmentId'; params: { assignmentId: string } }
   | {

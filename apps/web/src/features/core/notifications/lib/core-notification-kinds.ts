@@ -35,6 +35,11 @@ export const coreChurchNotificationCategory: NotificationCategoryDisplay = {
 
 const plain = (text: string): NotificationDetailLine => ({ text });
 
+const ministryPage = (ministryId: string): NotificationNavigationTarget => ({
+  to: '/app/ministries/$ministryId',
+  params: { ministryId },
+});
+
 /** Core's notice kinds: their words, the invitation's verb and where each opens. */
 export const coreNotificationKinds: NotificationKinds<CoreNotificationKind> = {
   // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
@@ -94,10 +99,24 @@ export const coreNotificationKinds: NotificationKinds<CoreNotificationKind> = {
         summary: leader
           ? leaderBody()
           : m.notification_ministry_leader_level_volunteer_body(),
-        details: [],
+        details: leader
+          ? [plain(m.notification_ministry_leader_level_open_ministry())]
+          : [],
       };
     },
-    destination: () => ({ to: '/app' }),
+    destination: ({ data }) =>
+      data.ministryAccessLevel === 'leader'
+        ? ministryPage(data.ministryId)
+        : { to: '/app' },
+    links: ({ data }) =>
+      data.ministryAccessLevel === 'leader'
+        ? [
+            {
+              label: m.notification_ministry_leader_level_open_ministry(),
+              target: ministryPage(data.ministryId),
+            },
+          ]
+        : [],
   },
   // biome-ignore lint/style/useNamingConvention: the API's notice kind names are snake_case
   ownership_transfer_started: {

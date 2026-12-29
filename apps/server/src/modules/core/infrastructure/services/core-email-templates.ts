@@ -226,7 +226,9 @@ function ministryLeaderLevelChangedContent({
         : m.notification_ministry_leader_level_volunteer_body({}, options),
     ],
     action: {
-      label: m.notification_ministry_leader_level_changed_action({}, options),
+      label: leader
+        ? m.notification_ministry_leader_level_open_ministry({}, options)
+        : m.notification_ministry_leader_level_changed_action({}, options),
       url: payload.actionUrl,
     },
     footer: m.email_footer_membership(
@@ -429,18 +431,10 @@ function transferDigestContent({
     : withdrawnAssignments
       ? m.email_transfer_digest_no_assignments({}, options)
       : m.email_transfer_digest_moved({}, options);
-  const withdrawals: [string] | [string, string] =
-    list.length > 0
-      ? [
-          accountDeleted
-            ? m.email_account_deleted_digest_body({}, options)
-            : m.email_transfer_digest_body({}, options),
-          m.email_transfer_digest_timezone(
-            { timeZone: churchTimezone },
-            options,
-          ),
-        ]
-      : [noShifts];
+  const shiftsBody = accountDeleted
+    ? m.email_account_deleted_digest_body({}, options)
+    : m.email_transfer_digest_body({}, options);
+  const withdrawal = list.length > 0 ? shiftsBody : noShifts;
   return {
     subject,
     greeting: m.email_greeting_notification(
@@ -451,10 +445,10 @@ function transferDigestContent({
     facts:
       payload.kind === 'transfer.leaderless-ministry'
         ? [
-            ...withdrawals,
+            withdrawal,
             m.email_transfer_leaderless_body({ ministryName }, options),
           ]
-        : withdrawals,
+        : [withdrawal],
     list,
     // Nothing said of shifts, so no way to them either: that page is off.
     ...(withdrawnAssignments && {

@@ -195,6 +195,15 @@ describe('NotificationBell', () => {
     );
   });
 
+  it('gives the open window the name written on it', async () => {
+    renderBell();
+    await userEvent.click(await screen.findByRole('button', { name: /Notif/ }));
+
+    expect(
+      await screen.findByRole('dialog', { name: m.notification_bell_label() }),
+    ).toBeInTheDocument();
+  });
+
   it('goes straight to the target, marks the row read and closes, with no detail modal', async () => {
     getNotifications.mockResolvedValue(page([invitation]));
     renderBell();

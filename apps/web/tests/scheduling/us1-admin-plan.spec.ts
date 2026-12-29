@@ -354,8 +354,8 @@ test('church admin can plan, review, and open a cycle while volunteers stay hidd
     m.cycle_state_open({}, { locale: 'pt-BR' }),
   );
 
-  // Step-sequence gating: open-review is read-only — no editable
-  // template/apply controls, while the template library stays reachable.
+  // Step-sequence gating: an open Cycle has no template/apply controls, while
+  // its Events keep the way to be corrected and new ones can be added.
   await expect(
     page.getByTestId('open-apply-templates-dialog-button'),
   ).toHaveCount(0);
@@ -372,7 +372,7 @@ test('church admin can plan, review, and open a cycle while volunteers stay hidd
         { locale: 'pt-BR' },
       ),
     }),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
 
   // J5: the distinct Ministry leader receives N2 through the actual Open
   // transaction and outbox, then its localized bell detail opens the one

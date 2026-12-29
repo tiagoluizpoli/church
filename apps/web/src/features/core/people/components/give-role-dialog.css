@@ -1,22 +1,14 @@
 /* Dar perfil (DESIGN.md, Sheets & Overlays), loaded with the person's route and out of the entry
-   stylesheet's budget: the role on the left, where it applies on the right. */
+   stylesheet's budget: where Líder applies, set under its option. */
 
-.give-role-columns {
-  display: grid;
-  gap: 1.5rem;
+.give-role-place {
+  padding-left: 1.75rem;
 }
 @media (min-width: 48rem) {
-  .give-role-columns {
-    grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
-    gap: 2rem;
-  }
-  .give-role-place {
-    border-left: 1px solid var(--border);
-    padding-left: 2rem;
-  }
-  /* Somebody in many Ministries scrolls the list, not the dialog. */
+  /* Two across keeps the window wider than tall; many Ministries scroll the list, not the dialog. */
   .give-role-places {
-    max-height: 18rem;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    max-height: 10rem;
     overflow-y: auto;
     /* Room for the cards' focus rings inside the scroll box. */
     width: calc(100% + 0.5rem);

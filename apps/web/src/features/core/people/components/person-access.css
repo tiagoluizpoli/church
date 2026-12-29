@@ -46,7 +46,8 @@
 /* 44px to the thumb on a phone; a chip with nothing to press keeps its size. */
 @media (max-width: 47.99rem) {
   .access-chip-split {
-    height: 2.75rem;
+    /* The border takes 1px above and below the button. */
+    height: calc(2.75rem + 2px);
     font-size: 0.875rem;
   }
   .access-chip-remove {

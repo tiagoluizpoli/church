@@ -56,7 +56,7 @@ export function PersonFacts({ person }: MemberDetailProps) {
             label={m.person_fact_access()}
             value={
               access.roles.length === 0
-                ? m.people_church_access_member()
+                ? m.access_role_member()
                 : access.roles
                     .map(({ role }) => accessRoleName(role))
                     .join(', ')

@@ -22,4 +22,6 @@ export interface ChangeMinistryAccessDialogProps
     /** An Owner or Admin can make themselves leader again; a leader can't. */
     canTakeBack: boolean;
   };
+  /** The caller is taking somebody else's leadership away, asked as for any other role. */
+  take?: boolean;
 }

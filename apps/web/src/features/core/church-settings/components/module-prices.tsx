@@ -28,6 +28,7 @@ const priceText = (priceReais: number | null) =>
 /** Every Module's price at every church size, the Church's own marked; on a narrow screen, one size at a time. */
 export function ModulePrices({
   modules,
+  on,
   memberRange,
   memberCount,
 }: ModulePricesProps) {
@@ -43,31 +44,40 @@ export function ModulePrices({
       rangePrices.find(({ from }) => from === size)?.priceReais ?? null;
 
   // What goes on being charged: on, and not on its way out.
-  const kept = modules.filter(({ isOn, turningOff }) => isOn && !turningOff);
-  const hasTotal = kept.length > 1;
-  const totalLabel = m.church_modules_prices_total({ count: kept.length });
-  const totalAt = (size: number) => {
-    const prices = kept.map(priceAt(size));
-    // A sum with a price missing would be a wrong number.
-    return prices.reduce<number | null>(
-      (sum, price) => (sum === null || price === null ? null : sum + price),
-      0,
-    );
-  };
+  const kept = on.filter(({ turningOff }) => !turningOff);
+  /** Null with any price missing: the sum would be a wrong number. */
+  const totalAt = (size: number) =>
+    on.some((item) => priceAt(size)(item) === null)
+      ? null
+      : kept.reduce((sum, item) => sum + (priceAt(size)(item) ?? 0), 0);
+  // A locked Module is not billed, and one free with no end has no day to pay from.
+  const isUnbilled = on.some(
+    ({ locked, lockWaiting, free }) =>
+      locked || lockWaiting || (free !== null && free.lastDay === null),
+  );
+  const hasTotal =
+    kept.length > 1 &&
+    !isUnbilled &&
+    sizes.some(({ from }) => totalAt(from) !== null);
   const hasFree = kept.some(
     ({ free, trial }) =>
       free !== null || isInTrial({ trial, timeZone: churchTimezone }),
   );
-  const hasLeaving = modules.some(({ turningOff }) => turningOff);
-  const sumNote = !hasTotal
-    ? null
-    : hasFree && hasLeaving
-      ? m.church_modules_prices_sum_both()
-      : hasFree
-        ? m.church_modules_prices_sum_free()
-        : hasLeaving
-          ? m.church_modules_prices_sum_leaving()
-          : null;
+  const totalLabel = (
+    hasFree
+      ? m.church_modules_prices_total_after_free
+      : m.church_modules_prices_total
+  )({ count: kept.length });
+  const totalText = (size: number) => {
+    const total = totalAt(size);
+    return total === null
+      ? m.church_modules_prices_no_total()
+      : priceText(total);
+  };
+  const sumNote =
+    hasTotal && kept.length < on.length
+      ? m.church_modules_prices_sum_leaving()
+      : null;
   const sizeText = (size: (typeof sizes)[number]) =>
     isOwn(size.from)
       ? m.church_modules_prices_own_size({ range: rangeValue(size) })
@@ -125,7 +135,7 @@ export function ModulePrices({
           {hasTotal ? (
             <div className="flex justify-between gap-4 py-2.5 font-semibold">
               <dt>{totalLabel}</dt>
-              <dd>{priceText(totalAt(shownFrom))}</dd>
+              <dd>{totalText(shownFrom)}</dd>
             </div>
           ) : null}
         </dl>
@@ -195,7 +205,7 @@ export function ModulePrices({
                     isOwn(from) && 'bg-primary/11',
                   )}
                 >
-                  {priceText(totalAt(from))}
+                  {totalText(from)}
                 </td>
               ))}
             </tr>

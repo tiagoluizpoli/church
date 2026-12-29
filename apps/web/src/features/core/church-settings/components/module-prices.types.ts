@@ -5,4 +5,6 @@ export interface ModulePricesProps
   extends Pick<GetChurchModules200, 'memberRange' | 'memberCount'> {
   /** The ones with a price at some church size. */
   modules: ChurchModule[];
+  /** Every one that is on, those with no price at any size included. */
+  on: ChurchModule[];
 }

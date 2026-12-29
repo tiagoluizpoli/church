@@ -141,6 +141,7 @@ export function ChurchModulesPage({
       {data && priced && priced.length > 0 ? (
         <ModulePrices
           modules={priced}
+          on={modules?.filter(({ isOn }) => isOn) ?? []}
           memberRange={data.memberRange}
           memberCount={data.memberCount}
         />

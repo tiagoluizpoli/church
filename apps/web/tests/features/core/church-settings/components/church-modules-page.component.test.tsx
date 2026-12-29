@@ -202,11 +202,11 @@ describe('the price table', () => {
     expect((await priceRows()).slice(1)).toEqual([
       [SCHEDULING, 'R$ 50', 'R$ 99', 'Sem preço'],
       ['Módulo dois', 'R$ 40', 'R$ 79', 'R$ 110'],
-      ['Os 2 ligados', 'R$ 90', 'R$ 178', 'Sem preço'],
+      ['Os 2 ligados', 'R$ 90', 'R$ 178', 'Sem total'],
     ]);
   });
 
-  it('adds up what stays on, and says what the total leaves out', async () => {
+  it('adds up what stays on, from when nothing is free, and says what the total leaves out', async () => {
     modules = [
       item('scheduling', [50, 99, 139], { trial: IN_TRIAL }),
       item('second', [40, 79, 110]),
@@ -215,14 +215,70 @@ describe('the price table', () => {
     open();
 
     expect((await priceRows()).at(-1)).toEqual([
-      'Os 2 ligados',
+      'Os 2 ligados, depois do período grátis',
       'R$ 90',
       'R$ 178',
       'R$ 249',
     ]);
     expect(
-      screen.getByText(m.church_modules_prices_sum_both(), { exact: false }),
+      screen.getByText('A soma não inclui o que está desligando.', {
+        exact: false,
+      }),
     ).toBeVisible();
+  });
+
+  it.each<[string, Partial<Item>[], string]>([
+    ['nothing is free', [{}, {}], 'Os 2 ligados'],
+    [
+      'a Courtesy ends one day',
+      [
+        { free: { lastDay: '2027-06-30' } },
+        { free: { lastDay: '2027-06-30' } },
+      ],
+      'Os 2 ligados, depois do período grátis',
+    ],
+    [
+      'only what is leaving is free',
+      [{}, {}, { trial: IN_TRIAL, turningOff: TURNING_OFF }],
+      'Os 2 ligados',
+    ],
+  ])('names the total for what it is when %s', async (_, given, label) => {
+    modules = given.map((each, at) =>
+      item(['scheduling', 'second', 'third'][at] ?? '', [50, 99, 139], each),
+    );
+    open();
+
+    expect((await priceRows()).at(-1)).toEqual([
+      label,
+      'R$ 100',
+      'R$ 198',
+      'R$ 278',
+    ]);
+  });
+
+  it.each<[string, Item]>([
+    ['is locked', item('third', [30, 59, 85], { locked: true })],
+    ['has a Lock waiting', item('third', [30, 59, 85], { lockWaiting: true })],
+    [
+      'is free with no end',
+      item('third', [30, 59, 85], { free: { lastDay: null } }),
+    ],
+    ['has no price at any size', item('third', [null, null, null])],
+    [
+      'is locked and leaving',
+      item('third', [30, 59, 85], { locked: true, turningOff: TURNING_OFF }),
+    ],
+  ])('has no total while a Module that is on %s', async (_, third) => {
+    modules = [
+      item('scheduling', [50, 99, 139]),
+      item('second', [40, 79, 110]),
+      third,
+    ];
+    open();
+
+    await priceRows();
+    expect(screen.queryByText(/^Os \d ligados/)).toBeNull();
+    expect(screen.queryByText(/A soma/)).toBeNull();
   });
 
   it('has no total, and no word about one, with a single Module on', async () => {

@@ -506,17 +506,17 @@ describe('who opens Módulos', () => {
     [
       { memberCount: 1, memberRange: { from: 0, upTo: 150 } },
       'Preços da sua igreja, na faixa até 150 membros.',
-      '1 membro neste mês',
+      'Máximo do mês: 1 membro',
     ],
     [
       { memberCount: 1200, memberRange: { from: 1001, upTo: 2000 } },
       'Preços da sua igreja, na faixa de 1.001 a 2.000 membros.',
-      '1.200 membros neste mês',
+      'Máximo do mês: 1.200 membros',
     ],
     [
       { memberCount: 5001, memberRange: { from: 5001, upTo: null } },
       'Preços da sua igreja, na faixa acima de 5.000 membros.',
-      '5.001 membros neste mês',
+      'Máximo do mês: 5.001 membros',
     ],
   ])('names the Range of %o', async (given, reason, count) => {
     range = given;

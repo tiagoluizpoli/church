@@ -12,8 +12,12 @@ import {
 } from '@/shared/billing/member-range-text';
 
 /** Where the Church stands among the Member Ranges: to read, never to press. The eye opens every price. */
-export function ModuleRange({ reasonId, ...prices }: ModuleRangeProps) {
-  const { modules, memberRange, memberCount } = prices;
+export function ModuleRange({
+  reasonId,
+  memberCount,
+  ...prices
+}: ModuleRangeProps) {
+  const { modules, memberRange } = prices;
   const titleId = useId();
   const [isOpen, setIsOpen] = useState(false);
   return (

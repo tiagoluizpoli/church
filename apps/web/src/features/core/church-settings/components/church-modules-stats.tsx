@@ -7,9 +7,15 @@ import { rangeValue } from '@/shared/billing/member-range-text';
 /** The header's chips: how many are on, what they cost a month and the Range that prices them. */
 export function ModulesStats({ modules, memberRange }: ModulesStatsProps) {
   const on = modules.filter(({ isOn }) => isOn);
+  // As in the prices window: what is turning off is left out, and nothing is added up under a Lock, which bills nothing.
+  const kept = on.filter(({ turningOff }) => !turningOff);
   // What is free with no end costs nothing; with any other price missing, the sum would be a wrong number.
-  const paid = on.filter(({ free }) => free === null || free.lastDay !== null);
+  const paid = kept.filter(
+    ({ free }) => free === null || free.lastDay !== null,
+  );
   const hasPrices =
+    !on.some(({ locked, lockWaiting }) => locked || lockWaiting) &&
+    (kept.length > 0 || on.length === 0) &&
     paid.every(({ listPriceReais }) => listPriceReais !== null) &&
     modules.some(({ listPriceReais }) => listPriceReais !== null);
   return (

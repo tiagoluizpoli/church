@@ -368,6 +368,67 @@ describe('the header chips', () => {
     expect(await chip('on')).toHaveTextContent('2 de 2');
     expect(screen.queryByTestId('church-modules-stat-price')).toBeNull();
   });
+
+  it('leave out of the price what is turning off', async () => {
+    modules = [
+      item('scheduling', [50, 99, 139], { turningOff: TURNING_OFF }),
+      item('second', [40, 79, 110]),
+    ];
+    open();
+
+    expect(await chip('price')).toHaveTextContent(/R\$\s79$/);
+  });
+
+  it.each<[string, Partial<Item>]>([
+    ['is locked', { locked: true }],
+    ['waits for its Lock', { lockWaiting: true }],
+    ['is all turning off', { turningOff: TURNING_OFF }],
+  ])('give no price while what is on %s', async (_, given) => {
+    modules = [item('scheduling', [50, 99, 139], given)];
+    open();
+
+    expect(await chip('on')).toHaveTextContent('1 de 1');
+    expect(screen.queryByTestId('church-modules-stat-price')).toBeNull();
+  });
+});
+
+describe('what the page links to', () => {
+  it('opens the screen of each thing every Church has', async () => {
+    open();
+    const included = await screen.findByRole('region', {
+      name: 'Já incluído, sem custo',
+    });
+
+    expect(
+      within(included)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/app/people',
+      '/app/ministries',
+      '/app/cycles',
+      '/app/church-identity',
+      '/app/notifications',
+    ]);
+  });
+
+  it('names what a Module gives in its cell, with no link while it is off', async () => {
+    modules = [item('scheduling', [50, 99, 139], { isOn: false })];
+    open();
+    const off = await cell();
+
+    expect(within(off).getByText('Disponibilidade')).toBeVisible();
+    expect(within(off).queryAllByRole('link')).toEqual([]);
+  });
+
+  it('links what a Module gives to its screens while it is on', async () => {
+    modules = [item('scheduling', [50, 99, 139])];
+    open();
+
+    expect(
+      within(await cell()).getByRole('link', { name: 'Disponibilidade' }),
+    ).toBeVisible();
+  });
 });
 
 describe('the Range card', () => {
@@ -375,7 +436,7 @@ describe('the Range card', () => {
     open();
     const card = await screen.findByRole('region', { name: 'Faixa de preço' });
 
-    expect(card).toHaveTextContent('212 membros neste mês');
+    expect(card).toHaveTextContent('Máximo do mês: 212 membros');
     expect(
       within(card)
         .getAllByRole('listitem')

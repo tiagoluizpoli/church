@@ -63,7 +63,7 @@ export function ChurchModulesPage({
         }
       />
       {billingAlert}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <section
           aria-labelledby={listTitleId}
           className="surface-panel @container flex flex-col overflow-hidden"

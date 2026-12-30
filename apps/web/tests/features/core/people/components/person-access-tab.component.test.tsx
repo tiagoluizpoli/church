@@ -93,8 +93,8 @@ type ChurchAccess = NonNullable<GetPerson200['churchAccess']>;
 
 const NAME = 'Ana Souza';
 const worship = { name: NAME, ministry: 'Worship' };
-const ADMIN = { role: 'admin', canTakeAway: true };
-const OWNER = { role: 'owner', canTakeAway: false };
+const ADMIN = { role: 'admin', since: null, canTakeAway: true };
+const OWNER = { role: 'owner', since: null, canTakeAway: false };
 
 function card(
   overrides: Partial<GetPerson200MinistriesItem> = {},
@@ -105,6 +105,7 @@ function card(
     ministryName: 'Worship',
     ministryAccessLevel: 'volunteer',
     isLastLeader: false,
+    leaderSince: null,
     roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
     canEditRoles: false,
     canChangeMinistryAccess: true,
@@ -205,6 +206,12 @@ const dropName = (role: string = m.access_role_admin()) =>
 
 type User = ReturnType<typeof userEvent.setup>;
 
+interface AskToTakeLeadInput {
+  user: User;
+  /** A yes/no box, or the form while a Role must be chosen. */
+  asked: 'alertdialog' | 'dialog';
+}
+
 /** Presses the chip's button on the Church's line, and reads the confirmation. */
 async function askToTake(user: User, name = takeName()) {
   await user.click(within(await line()).getByRole('button', { name }));
@@ -230,7 +237,7 @@ describe('the Acesso tab', () => {
       detail(
         {
           accessLevel: 'admin',
-          roles: [ADMIN, { role: 'finance', canTakeAway: false }],
+          roles: [ADMIN, { role: 'finance', since: null, canTakeAway: false }],
           givableRoles: [],
         },
         [
@@ -363,26 +370,33 @@ describe('what each role held allows', () => {
 
   it('is one line per role, in Dar perfil’s words, a leader’s once', async () => {
     getPerson.mockResolvedValue(
-      detail({ roles: [ADMIN, { role: 'finance', canTakeAway: false }] }, [
-        card({ ministryAccessLevel: 'leader' }),
-        card({
-          membershipId: 'mm-kids',
-          ministryId: 'm-kids',
-          ministryName: 'Kids',
-          ministryAccessLevel: 'leader',
-        }),
-      ]),
+      detail(
+        {
+          roles: [ADMIN, { role: 'finance', since: null, canTakeAway: false }],
+        },
+        [
+          card({ ministryAccessLevel: 'leader' }),
+          card({
+            membershipId: 'mm-kids',
+            ministryId: 'm-kids',
+            ministryName: 'Kids',
+            ministryAccessLevel: 'leader',
+          }),
+        ],
+      ),
     );
     open();
 
     expect(await said()).toEqual([
-      `Administrador: ${m.access_role_admin_allows()}`,
+      // Somebody with Financeiro sees the bills, so Administrador doesn't deny it.
+      `Administrador: ${m.access_role_admin_allows_with_finance()}`,
       `Financeiro: ${m.access_role_finance_allows()}`,
       `Líder do ministério: ${m.access_role_leader_allows()}`,
+      `Voluntário: ${m.access_role_volunteer_allows()}`,
     ]);
   });
 
-  it('says it of the Owner, and nothing of a Membro and Voluntário', async () => {
+  it('says it of the Owner and an Administrador, and of a Membro', async () => {
     getPerson.mockResolvedValue(detail({ isOwner: true, roles: [OWNER] }));
     const { unmount } = open();
     expect(await said()).toEqual([
@@ -390,9 +404,76 @@ describe('what each role held allows', () => {
     ]);
     unmount();
 
+    getPerson.mockResolvedValue(adminDetail());
+    const { unmount: closeAdmin } = open();
+    expect(await said()).toEqual([
+      `Administrador: ${m.access_role_admin_allows()}`,
+    ]);
+    closeAdmin();
+
     getPerson.mockResolvedValue(detail());
     open();
-    expect(await said()).toEqual([]);
+    expect(await said()).toEqual([`Membro: ${m.access_role_member_allows()}`]);
+  });
+
+  it('promises a Voluntário no schedule while Scheduling is off', async () => {
+    getCallerCapabilities.mockResolvedValue(
+      callerCapabilitiesFixture({ isChurchAdmin: true, schedulingOff: true }),
+    );
+    getPerson.mockResolvedValue(detail({}, [card()]));
+    open();
+    await waitFor(async () =>
+      expect(await said()).toEqual([
+        `Membro: ${m.access_role_member_allows()}`,
+        `Voluntário: ${m.access_role_volunteer_allows_scheduling_off()}`,
+      ]),
+    );
+  });
+});
+
+describe('since when each role is held', () => {
+  const SINCE = '2026-03-02T12:30:00.000Z';
+  const LATER = '2026-11-20T12:30:00.000Z';
+  const sinceOf = async (place?: string) =>
+    within(await line(place))
+      .getAllByRole('gridcell')
+      .at(-1);
+
+  it('shows the day a role was given, and a dash for one nobody gave or knows', async () => {
+    getPerson.mockResolvedValue(
+      detail({ roles: [{ ...ADMIN, since: SINCE }] }, [
+        card({ ministryAccessLevel: 'leader', leaderSince: LATER }),
+        card({
+          membershipId: 'mm-kids',
+          ministryId: 'm-kids',
+          ministryName: 'Kids',
+        }),
+      ]),
+    );
+    open();
+
+    expect(await sinceOf()).toHaveTextContent(/^02\/03\/2026$/);
+    expect(await sinceOf('Worship')).toHaveTextContent(/^20\/11\/2026$/);
+    expect(await sinceOf('Kids')).toHaveTextContent(/^—$/);
+  });
+
+  it('names the roles beside their days when the Church has two', async () => {
+    getPerson.mockResolvedValue(
+      detail({
+        roles: [
+          { ...ADMIN, since: SINCE },
+          { role: 'finance', since: LATER, canTakeAway: false },
+        ],
+      }),
+    );
+    open();
+
+    expect(await sinceOf()).toHaveTextContent(
+      'Administrador 02/03/2026Financeiro 20/11/2026',
+    );
+    const phone = screen.getByTestId('person-access-mobile-list');
+    expect(phone).toHaveTextContent('Administrador desde 02/03/2026');
+    expect(phone).toHaveTextContent('Financeiro desde 20/11/2026');
   });
 });
 
@@ -617,6 +698,29 @@ describe('Dar perfil', () => {
     open();
 
     expect(reasons(await openGive(user))).toEqual(expected);
+  });
+
+  it('says there is nothing to give, with only a way out', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(
+      detail({ isOwner: true, roles: [OWNER], givableRoles: [] }, [
+        card({ ministryAccessLevel: 'leader' }),
+      ]),
+    );
+    open();
+
+    const dialog = await openGive(user);
+    expect(dialog).toHaveAccessibleDescription(m.person_access_give_nothing());
+    expect(
+      within(dialog).queryByRole('button', { name: m.person_access_give() }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).queryByRole('button', { name: m.people_access_cancel() }),
+    ).not.toBeInTheDocument();
+    expect(
+      within(dialog).getAllByRole('button', { name: m.shell_close() }).length,
+    ).toBeGreaterThan(0);
+    expect(within(dialog).getAllByRole('radio')).toHaveLength(3);
   });
 
   it('points somebody in no Ministry to Adicionar a um ministério', async () => {
@@ -948,13 +1052,13 @@ describe('taking a role away', () => {
   });
 
   /** Presses the × beside Líder do ministério on somebody else's Worship line. */
-  async function askToTakeLead(user: User) {
+  async function askToTakeLead({ user, asked }: AskToTakeLeadInput) {
     await user.click(
       within(await line('Worship')).getByRole('button', {
         name: takeName('Líder do ministério em Worship'),
       }),
     );
-    return screen.findByRole('dialog');
+    return screen.findByRole(asked);
   }
 
   it.each([
@@ -983,7 +1087,10 @@ describe('taking a role away', () => {
     );
     open();
 
-    const dialog = await askToTakeLead(userEvent.setup());
+    const dialog = await askToTakeLead({
+      user: userEvent.setup(),
+      asked: 'alertdialog',
+    });
 
     expect(dialog).toHaveAccessibleName(
       'Tirar o perfil Líder do ministério em Worship de Ana Souza?',
@@ -999,6 +1106,57 @@ describe('taking a role away', () => {
     ).toHaveClass('text-destructive');
   });
 
+  it('takes Líder from the small box, and says there that it failed', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(
+      detail({}, [card({ ministryAccessLevel: 'leader' })]),
+    );
+    changeMinistryAccess.mockRejectedValueOnce(new Error('network'));
+    changeMinistryAccess.mockResolvedValueOnce({ changed: true });
+    open();
+
+    const box = await askToTakeLead({ user, asked: 'alertdialog' });
+    await press(user, box, m.person_access_take_confirm());
+    expect(await within(box).findByRole('alert')).toHaveTextContent(
+      m.people_ministry_access_failed(),
+    );
+
+    await press(user, box, m.person_access_take_confirm());
+    await waitFor(() =>
+      expect(changeMinistryAccess).toHaveBeenLastCalledWith(
+        'mem-1',
+        'mm-worship',
+        { accessLevel: 'volunteer' },
+      ),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+    );
+  });
+
+  it('turns into the form when the server asks for a Role the stale page had', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(
+      detail({}, [card({ ministryAccessLevel: 'leader' })]),
+    );
+    changeMinistryAccess.mockRejectedValue(
+      refusal(422, 'MINISTRY_ROLE_REQUIRED'),
+    );
+    open();
+
+    const box = await askToTakeLead({ user, asked: 'alertdialog' });
+    await press(user, box, m.person_access_take_confirm());
+
+    const form = await screen.findByRole('dialog');
+    expect(
+      await within(form).findByRole('checkbox', { name: 'Singer' }),
+    ).toBeVisible();
+    expect(
+      within(form).getByText(m.error_ministry_role_required()),
+    ).toBeVisible();
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+  });
+
   it('takes Líder through the change-level dialog, Roles step included, without promising the same Roles', async () => {
     const user = userEvent.setup();
     getPerson.mockResolvedValue(
@@ -1007,7 +1165,7 @@ describe('taking a role away', () => {
     changeMinistryAccess.mockResolvedValue({ changed: true });
     open();
 
-    const dialog = await askToTakeLead(user);
+    const dialog = await askToTakeLead({ user, asked: 'dialog' });
     expect(dialog).toHaveAccessibleDescription(
       'Ana Souza deixa de montar as escalas e de cuidar das pessoas de Worship. Continua no ministério como voluntário.',
     );
@@ -1150,7 +1308,7 @@ describe('Largar', () => {
         name: dropName('Líder do ministério em Worship'),
       }),
     );
-    const dialog = await screen.findByRole('dialog', {
+    const dialog = await screen.findByRole('alertdialog', {
       name: 'Largar o perfil Líder do ministério em Worship?',
     });
     expect(
@@ -1183,7 +1341,7 @@ describe('Largar', () => {
         name: dropName('Líder do ministério em Worship'),
       }),
     );
-    const dialog = await screen.findByRole('dialog');
+    const dialog = await screen.findByRole('alertdialog');
     expect(
       within(dialog).getByText(
         m.person_access_drop_leader_reversible_description({
@@ -1199,7 +1357,7 @@ describe('Largar', () => {
       locale: 'pt-BR',
       isOwner: true,
       who: 'the Owner',
-      says: 'Nada muda enquanto você for Responsável, porque o Responsável já vê as cobranças da igreja.',
+      says: 'Nada muda enquanto você for Responsável, porque o Responsável já vê as faturas da igreja.',
     },
     {
       locale: 'en',
@@ -1211,7 +1369,7 @@ describe('Largar', () => {
       locale: 'pt-BR',
       isOwner: false,
       who: 'anyone else',
-      says: 'Você deixa de ver as cobranças da igreja. Seus outros perfis continuam. Só outra pessoa pode devolver este perfil.',
+      says: 'Você deixa de ver as faturas da igreja. Seus outros perfis continuam. Só outra pessoa pode devolver este perfil.',
     },
     {
       locale: 'en',
@@ -1232,7 +1390,7 @@ describe('Largar', () => {
         isSelf: true,
         roles: [
           isOwner ? OWNER : ADMIN,
-          { role: 'finance', canTakeAway: true },
+          { role: 'finance', since: null, canTakeAway: true },
         ],
       }),
     );
@@ -1354,12 +1512,12 @@ describe('Tornar Responsável', () => {
         .getAllByRole('listitem')
         .map((item) => item.textContent);
     expect(linesFor(NAME)).toEqual([
-      'Passa a ser Responsável: cuida da igreja inteira, vê as cobranças e pode passar a igreja a outra pessoa.',
+      'Passa a ser Responsável: cuida da igreja inteira, vê as faturas e pode passar a igreja a outra pessoa.',
       'Os outros perfis continuam.',
     ]);
     expect(linesFor('Você')).toEqual([
       'Deixa de ser Responsável e passa a ser Administrador. Os outros perfis continuam.',
-      'Deixa de ver as cobranças, a não ser que já tenha o perfil Financeiro. Depois, só o novo Responsável pode dar esse perfil.',
+      'Deixa de ver as faturas, a não ser que já tenha o perfil Financeiro. Depois, só o novo Responsável pode dar esse perfil.',
       'Só volta a ser Responsável se passarem a igreja de volta para você.',
     ]);
     expect(within(dialog).queryByRole('textbox')).not.toBeInTheDocument();

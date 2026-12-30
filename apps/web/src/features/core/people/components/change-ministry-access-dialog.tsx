@@ -3,6 +3,17 @@ import { type FormEvent, useId, useState } from 'react';
 import { toast } from 'sonner';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogBody,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import type { ChangeMinistryAccessDialogProps } from '@/features/core/people/components/membership-dialog.types';
@@ -16,7 +27,11 @@ import {
 import type { MembershipFailure } from '@/shared/ministry-membership/use-membership-change.types';
 import { peopleApi } from '@/utils/api-instances';
 
-/** Make leader / Make volunteer on one Ministry card; a demotion with no active Role asks for Roles in the same dialog. */
+/**
+ * Make leader / Make volunteer on one Ministry card; a demotion with no active Role asks for Roles in the same dialog.
+ * Taking or dropping the leadership as an Access Role is a yes/no question, like the other roles (TakeRoleDialog),
+ * and becomes the form only when there is more to answer.
+ */
 export function ChangeMinistryAccessDialog({
   memberId,
   personName,
@@ -89,8 +104,7 @@ export function ChangeMinistryAccessDialog({
     }
   }
 
-  const save = async (event: FormEvent) => {
-    event.preventDefault();
+  const save = async () => {
     if (pending) return;
     if (needsRoles && selected.every((id) => archivedIds.has(id))) {
       setRequired(true);
@@ -140,39 +154,94 @@ export function ChangeMinistryAccessDialog({
     }
   };
 
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    return save();
+  };
+
+  const title = promoting
+    ? isSelf
+      ? m.people_make_leader_own_title(names)
+      : m.people_make_leader_title(names)
+    : dropping
+      ? m.person_access_drop_title({ role: leadership })
+      : taking
+        ? m.person_access_take_title({
+            role: leadership,
+            name: personName,
+          })
+        : selfDemotion
+          ? m.people_make_volunteer_own_title(names)
+          : m.people_make_volunteer_title(names);
+  const description = promoting
+    ? levelDescriptions.leader(names)
+    : dropping
+      ? dropping.canTakeBack
+        ? m.person_access_drop_leader_reversible_description(names)
+        : m.person_access_drop_leader_description(names)
+      : taking
+        ? takenDescription(names)
+        : selfDemotion
+          ? m.people_make_volunteer_own_description(names)
+          : levelDescriptions.volunteer(names);
+  const lastLeader =
+    !promoting && card.isLastLeader ? (
+      <Alert role="status">
+        <AlertDescription>
+          {m.people_last_leader_warning(names)}
+        </AlertDescription>
+      </Alert>
+    ) : null;
+  const failed =
+    failure?.kind === 'message' ? (
+      <Alert variant="destructive" role="alert">
+        <AlertDescription>{failure.message}</AlertDescription>
+      </Alert>
+    ) : null;
+
+  if ((dropping || taking) && !needsRoles && failure?.kind !== 'blocked') {
+    return (
+      <AlertDialog
+        open={open}
+        onOpenChange={(next) => {
+          if (!pending) onOpenChange(next);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{title}</AlertDialogTitle>
+            <AlertDialogDescription>{description}</AlertDialogDescription>
+          </AlertDialogHeader>
+          {card.isLastLeader || failure ? (
+            <AlertDialogBody className="space-y-4">
+              {lastLeader}
+              {failed}
+            </AlertDialogBody>
+          ) : null}
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={pending}>
+              {m.people_access_cancel()}
+            </AlertDialogCancel>
+            <AlertDialogAction
+              variant="destructive"
+              disabled={pending}
+              onClick={save}
+            >
+              {pending ? <Spinner /> : null}
+              {pending ? m.people_access_saving() : label}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    );
+  }
+
   return (
     <ResponsiveFormSurface
       open={open}
       onOpenChange={onOpenChange}
-      title={
-        promoting
-          ? isSelf
-            ? m.people_make_leader_own_title(names)
-            : m.people_make_leader_title(names)
-          : dropping
-            ? m.person_access_drop_title({ role: leadership })
-            : taking
-              ? m.person_access_take_title({
-                  role: leadership,
-                  name: personName,
-                })
-              : selfDemotion
-                ? m.people_make_volunteer_own_title(names)
-                : m.people_make_volunteer_title(names)
-      }
-      description={
-        promoting
-          ? levelDescriptions.leader(names)
-          : dropping
-            ? dropping.canTakeBack
-              ? m.person_access_drop_leader_reversible_description(names)
-              : m.person_access_drop_leader_description(names)
-            : taking
-              ? takenDescription(names)
-              : selfDemotion
-                ? m.people_make_volunteer_own_description(names)
-                : levelDescriptions.volunteer(names)
-      }
+      title={title}
+      description={description}
       medium
       closeDisabled={pending}
       footer={
@@ -197,14 +266,8 @@ export function ChangeMinistryAccessDialog({
         </>
       }
     >
-      <form id={formId} onSubmit={save} className="space-y-4 empty:hidden">
-        {!promoting && card.isLastLeader ? (
-          <Alert role="status">
-            <AlertDescription>
-              {m.people_last_leader_warning(names)}
-            </AlertDescription>
-          </Alert>
-        ) : null}
+      <form id={formId} onSubmit={submit} className="space-y-4 empty:hidden">
+        {lastLeader}
         {needsRoles ? (
           <>
             <p className="text-sm">
@@ -225,11 +288,7 @@ export function ChangeMinistryAccessDialog({
             />
           </>
         ) : null}
-        {failure?.kind === 'message' ? (
-          <Alert variant="destructive" role="alert">
-            <AlertDescription>{failure.message}</AlertDescription>
-          </Alert>
-        ) : null}
+        {failed}
         {failure?.kind === 'blocked' ? (
           <UpcomingAssignmentsAlert assignments={failure.assignments} />
         ) : null}

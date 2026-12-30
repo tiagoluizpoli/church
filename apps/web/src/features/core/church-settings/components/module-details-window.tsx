@@ -1,16 +1,16 @@
 import { m } from '@church/i18n/messages';
-import { Link } from '@tanstack/react-router';
-import { TriangleAlert } from 'lucide-react';
+import { Receipt, TriangleAlert } from 'lucide-react';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import type { ModuleDetailsWindowProps } from '@/features/core/church-settings/components/module-details-window.types';
+import { ResultName } from '@/features/core/church-settings/components/module-results';
 import {
   nextSizePrice,
   offDataText,
   waitingText,
 } from '@/features/core/church-settings/components/module-state-meaning';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
-import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { ToneChip } from '@/shared/components/tone-chip';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 /** What the eye of a Module's cell opens: its state in full and what it gives. */
@@ -26,7 +26,6 @@ export function ModuleDetailsWindow({
 }: ModuleDetailsWindowProps) {
   const { module, isOn, locked, turningOff, dataRetention } = item;
   const texts = MODULE_TEXTS[module];
-  const { access } = useCallerCapabilities();
   const { churchTimezone } = useTimezone();
   const nextSize = turningOff ? null : nextSizePrice({ ...item, memberRange });
   const waiting = waitingText({
@@ -53,17 +52,20 @@ export function ModuleDetailsWindow({
       data-testid="module-details-window"
     >
       <div className="space-y-5 text-pretty text-sm">
-        <div className="space-y-1">
-          <p className="tabular-nums">
-            <span className="font-semibold">
-              {payment?.today ?? m.church_modules_no_price()}
-            </span>
-            {/* A turn-off's day is in the sentence below. */}
-            {payment?.later && !turningOff ? `, ${payment.later}` : null}
-          </p>
-          {nextSize ? (
-            <p className="text-muted-foreground tabular-nums">{nextSize}</p>
-          ) : null}
+        <div className="surface-subtle flex items-center gap-3 p-4">
+          <ToneChip icon={Receipt} tone="time" />
+          <div className="space-y-1">
+            <p className="tabular-nums">
+              <span className="font-semibold">
+                {payment?.today ?? m.church_modules_no_price()}
+              </span>
+              {/* A turn-off's day is in the sentence below. */}
+              {payment?.later && !turningOff ? `, ${payment.later}` : null}
+            </p>
+            {nextSize ? (
+              <p className="text-muted-foreground tabular-nums">{nextSize}</p>
+            ) : null}
+          </div>
         </div>
         {waiting ? <p>{waiting}</p> : null}
         {isOn && locked && !lastDayOn ? (
@@ -86,23 +88,20 @@ export function ModuleDetailsWindow({
         ) : offText ? (
           <p>{offText}</p>
         ) : null}
-        <ul className="grid gap-x-8 gap-y-3 md:grid-cols-3">
-          {texts.results.map(({ screen, to, permission, text }) => (
-            <li key={to} className="space-y-1">
-              <p className="font-medium">
-                {/* An off Module has no screens to open, and only who has one in the menu gets the way in. */}
-                {isOn && access.heldAnywhere({ permission }) !== null ? (
-                  <Link
-                    to={to}
-                    className="text-primary underline underline-offset-4 max-md:inline-flex max-md:min-h-11 max-md:items-center"
-                  >
-                    {screen()}
-                  </Link>
-                ) : (
-                  screen()
-                )}
-              </p>
-              <p className="text-muted-foreground">{text()}</p>
+        <ul className="grid gap-x-6 gap-y-4 md:grid-cols-3">
+          {texts.results.map((result) => (
+            <li key={result.to} className="flex gap-3">
+              <ToneChip icon={result.icon} tone={result.tone} />
+              <div className="space-y-0.5">
+                <p>
+                  <ResultName
+                    isOn={isOn}
+                    result={result}
+                    className="max-md:inline-flex max-md:min-h-11 max-md:items-center"
+                  />
+                </p>
+                <p className="text-muted-foreground">{result.text()}</p>
+              </div>
             </li>
           ))}
         </ul>

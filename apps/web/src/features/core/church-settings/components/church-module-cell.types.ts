@@ -9,6 +9,8 @@ export type OpenCycle = GetChurchModules200['openCycles'][number];
 export interface ModuleCellProps
   extends Pick<GetChurchModules200, 'memberRange'> {
   item: ChurchModule;
+  /** How many Modules share the grid. */
+  count: number;
   /** Names the line that says why the prices are these. */
   reasonId: string;
   /** While a Bill is overdue no off Module can be turned on. */

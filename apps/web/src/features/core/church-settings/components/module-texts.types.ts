@@ -1,4 +1,6 @@
 import type { LinkProps } from '@tanstack/react-router';
+import type { LucideIcon } from 'lucide-react';
+import type { ChipTone } from '@/shared/components/kind-chip.types';
 import type {
   HeldPermission,
   OwnPermission,
@@ -12,6 +14,8 @@ export interface ModuleResult {
   /** What the menu asks before it lists the screen. */
   permission: HeldPermission | OwnPermission;
   text: () => string;
+  icon: LucideIcon;
+  tone: ChipTone;
 }
 
 export interface RetentionPeriodInput {

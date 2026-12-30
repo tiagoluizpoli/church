@@ -1,10 +1,14 @@
 import { m } from '@church/i18n/messages';
+import { CalendarCheck, ClipboardList, Clock } from 'lucide-react';
 import type { ModuleResult } from '@/features/core/church-settings/components/module-texts.types';
+import type { ChipTone } from '@/shared/components/kind-chip.types';
 import type { SwitchableModule } from '@/shared/utils/module-state.types';
 
 /** Each Module's own words and screens; one the app doesn't know yet isn't listed. */
 export const MODULE_TEXTS = {
   scheduling: {
+    icon: CalendarCheck,
+    tone: 'serve' as ChipTone,
     name: m.church_modules_scheduling_name,
     description: m.church_modules_scheduling_description,
     on: m.church_modules_scheduling_on,
@@ -34,18 +38,24 @@ export const MODULE_TEXTS = {
         to: '/app/availability',
         permission: 'scheduling:own-availability.view',
         text: m.church_modules_scheduling_result_availability,
+        icon: Clock,
+        tone: 'time',
       },
       {
         screen: m.nav_schedules,
         to: '/app/schedules',
         permission: 'scheduling:schedules.view',
         text: m.church_modules_scheduling_result_schedules,
+        icon: ClipboardList,
+        tone: 'serve',
       },
       {
         screen: m.nav_my_schedule,
         to: '/app/my-schedule',
         permission: 'scheduling:own-schedule.view',
         text: m.church_modules_scheduling_result_my_schedule,
+        icon: CalendarCheck,
+        tone: 'agenda',
       },
     ] satisfies ModuleResult[],
   },

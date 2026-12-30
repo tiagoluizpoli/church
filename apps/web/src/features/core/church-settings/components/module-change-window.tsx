@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { CalendarClock, Church, Receipt } from 'lucide-react';
 import { useId, useRef } from 'react';
 import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Button } from '@/components/ui/button';
@@ -22,6 +23,7 @@ import {
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { rangeText } from '@/shared/billing/member-range-text';
 import { Fact } from '@/shared/components/fact';
+import { ToneChip } from '@/shared/components/tone-chip';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
 
@@ -189,23 +191,32 @@ export function ModuleChangeWindow({
       {problem}
     </p>
   ) : (
-    <div className="grid gap-6 text-sm md:grid-cols-2">
+    <div className="grid gap-4 text-sm md:grid-cols-2">
       {/* First of all, so nobody confirms on a small screen without having seen it. */}
       {change.isOn ? null : (
-        <dl className="md:col-span-2">
-          <Fact term={m.church_modules_window_stops()}>
-            {turnOffMeaning({
-              item,
-              timeZone: churchTimezone,
-              isMonthPaid: bills?.isMonthPaid ?? false,
-            })}
-          </Fact>
-        </dl>
+        <div className="surface-subtle flex items-center gap-3 p-4 md:col-span-2">
+          <ToneChip icon={CalendarClock} tone="notice" />
+          <dl>
+            <Fact term={m.church_modules_window_stops()}>
+              {turnOffMeaning({
+                item,
+                timeZone: churchTimezone,
+                isMonthPaid: bills?.isMonthPaid ?? false,
+              })}
+            </Fact>
+          </dl>
+        </div>
       )}
-      <section aria-labelledby={`${id}-church`} className="space-y-3">
-        <h3 id={`${id}-church`} className="font-semibold text-sm">
-          {m.church_modules_window_church()}
-        </h3>
+      <section
+        aria-labelledby={`${id}-church`}
+        className="surface-subtle space-y-3 p-4"
+      >
+        <div className="flex items-center gap-3">
+          <ToneChip icon={Church} tone="serve" />
+          <h3 id={`${id}-church`} className="font-semibold text-sm">
+            {m.church_modules_window_church()}
+          </h3>
+        </div>
         <ChurchSide
           item={item}
           openCycles={openCycles}
@@ -214,10 +225,16 @@ export function ModuleChangeWindow({
           bills={bills}
         />
       </section>
-      <section aria-labelledby={`${id}-payment`} className="space-y-3">
-        <h3 id={`${id}-payment`} className="font-semibold text-sm">
-          {m.church_modules_window_payment()}
-        </h3>
+      <section
+        aria-labelledby={`${id}-payment`}
+        className="surface-subtle space-y-3 p-4"
+      >
+        <div className="flex items-center gap-3">
+          <ToneChip icon={Receipt} tone="time" />
+          <h3 id={`${id}-payment`} className="font-semibold text-sm">
+            {m.church_modules_window_payment()}
+          </h3>
+        </div>
         <PaymentSide
           item={item}
           memberRange={memberRange}

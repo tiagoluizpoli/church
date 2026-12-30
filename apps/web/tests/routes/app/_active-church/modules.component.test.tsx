@@ -419,6 +419,14 @@ const openDetails = async (name = NAME) => {
   await waitForDialogFocus();
   return screen.findByRole('dialog', { name });
 };
+/** The window with every price, which the Range's eye opens. */
+const openPrices = async () => {
+  await userEvent.click(
+    await screen.findByRole('button', { name: m.church_modules_range_view() }),
+  );
+  await waitForDialogFocus();
+  return screen.findByRole('dialog', { name: m.church_modules_prices_title() });
+};
 /** Asks to cancel a turn-off that waits, on the Module's cell. */
 const cancelTurnOff = async () =>
   userEvent.click(
@@ -429,7 +437,6 @@ const cancelTurnOff = async () =>
   );
 /** The one switch behind an open window, which hides it and its name. */
 const switchBehind = () => screen.getByRole('switch', { hidden: true });
-const PRICES = 'Preços por mês, pelo tamanho da igreja';
 const OWNER = { isChurchAdmin: true, seesBills: true };
 
 describe('who opens Módulos', () => {
@@ -464,13 +471,13 @@ describe('who opens Módulos', () => {
     ).toHaveFocus();
     const paid = screen.getByRole('region', { name: 'Módulos pagos' });
     expect(within(paid).getByText('R$ 99/mês')).toBeVisible();
-    expect(paid).toHaveTextContent(
-      'Preços da sua igreja, na faixa de 151 a 500 membros.',
-    );
+    expect(
+      screen.getByRole('region', { name: 'Faixa de preço' }),
+    ).toHaveTextContent('Preços da sua igreja, na faixa de 151 a 500 membros.');
     expect(
       screen.getByRole('region', { name: 'Já incluído, sem custo' }),
-    ).toHaveTextContent('Eventos, ciclos e modelos de evento');
-    // Neither a next Bill nor a chip: both are Faturamento's.
+    ).toHaveTextContent('Eventos e ciclos');
+    // The next Bill and its chip are Faturamento's.
     expect(screen.queryByRole('region', { name: 'Próxima fatura' })).toBeNull();
     expect(screen.queryByTestId(/-chip$/)).toBeNull();
   });
@@ -486,37 +493,37 @@ describe('who opens Módulos', () => {
       "Your church's prices, in the range of 151 to 500 members.",
       "Counts the month's highest number of members: 212 so far. It only goes down on the 1st.",
     ],
-  ] as const)('says what sets the prices beside them, and once, under the table, what counts, in %s (#2007)', async (locale, reason, note) => {
+  ] as const)('says what sets the prices, the count once, and over the table what counts, in %s (#2007)', async (locale, reason, note) => {
     overwriteGetLocale(() => locale);
     open();
 
     expect(await screen.findByText(reason)).toBeVisible();
-    expect(screen.getByText(note)).toBeVisible();
     expect(document.body.textContent?.split('212')).toHaveLength(2);
+    expect(await openPrices()).toHaveTextContent(note);
   });
 
   it.each([
     [
       { memberCount: 1, memberRange: { from: 0, upTo: 150 } },
       'Preços da sua igreja, na faixa até 150 membros.',
-      '1 até agora',
+      '1 membro neste mês',
     ],
     [
       { memberCount: 1200, memberRange: { from: 1001, upTo: 2000 } },
       'Preços da sua igreja, na faixa de 1.001 a 2.000 membros.',
-      '1.200 até agora',
+      '1.200 membros neste mês',
     ],
     [
       { memberCount: 5001, memberRange: { from: 5001, upTo: null } },
       'Preços da sua igreja, na faixa acima de 5.000 membros.',
-      '5.001 até agora',
+      '5.001 membros neste mês',
     ],
   ])('names the Range of %o', async (given, reason, count) => {
     range = given;
     open();
 
     expect(await screen.findByText(reason)).toBeVisible();
-    expect(screen.getByText(count, { exact: false })).toBeVisible();
+    expect(screen.getByText(count)).toBeVisible();
   });
 
   it('leads who sees the bills to Faturamento', async () => {
@@ -788,7 +795,9 @@ describe('a Module with no price in effect', () => {
     expect(screen.getByText('Este módulo ainda não tem preço.')).toBeVisible();
     expect(screen.queryByText('R$', { exact: false })).toBeNull();
     // No table of nothing.
-    expect(screen.queryByRole('region', { name: PRICES })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: m.church_modules_range_view() }),
+    ).toBeNull();
     expect(screen.queryByRole('dialog')).toBeNull();
     expect(saved).toEqual([]);
   });
@@ -2004,7 +2013,7 @@ describe('the missing billing details alert', () => {
     open();
 
     const alert = await screen.findByRole('status', { name: ALERT });
-    expect(alert).toHaveTextContent(m.billing_profile_alert_description());
+    expect(alert).toHaveTextContent(m.billing_profile_alert_short());
     // Módulos has no Dados de cobrança of its own: the alert links to Faturamento.
     expect(
       within(alert).getByRole('link', { name: 'Adicionar dados de cobrança' }),

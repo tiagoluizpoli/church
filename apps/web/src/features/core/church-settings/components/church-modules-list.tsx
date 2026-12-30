@@ -54,12 +54,13 @@ export function ModulesList({
 
   return (
     <>
-      {/* Each cell draws its top and start rule; the first column's start rule falls outside the panel. */}
-      <ul className="-ms-px grid min-[88rem]:grid-cols-2">
+      {/* Each cell draws its top and start rule; the first column's start rule falls outside the panel. A short last row stretches. */}
+      <ul className="-ms-px flex flex-1 flex-wrap">
         {modules.map((item) => (
           <ModuleCell
             key={item.module}
             item={item}
+            count={modules.length}
             memberRange={memberRange}
             reasonId={reasonId}
             turnOnBlocked={turnOnBlocked}

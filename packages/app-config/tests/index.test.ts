@@ -60,6 +60,14 @@ describe('appConfigSchema', () => {
     ).toBe(false);
   });
 
+  it('takes no support email, and refuses one that is not an address', () => {
+    const parse = (supportEmail: string | null) =>
+      appConfigSchema.safeParse({ ...appConfig, supportEmail }).success;
+    expect(parse(null)).toBe(true);
+    expect(parse('ajuda@platform.test')).toBe(true);
+    expect(parse('nope')).toBe(false);
+  });
+
   it('refuses a zero or negative TTL', () => {
     const zero = { ...appConfig, churchInvitation: { ttlMs: 0 } };
     const negative = { ...appConfig, churchInvitation: { ttlMs: -1 } };

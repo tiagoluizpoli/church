@@ -6,6 +6,7 @@
  */
 import type {
   GetBillPayment200,
+  GetBillReceipt200,
   GetBillStatus200,
   GetBilling200,
   GetBillingProfile200,
@@ -70,6 +71,18 @@ const getBillPayment = (
  ) => {
       return apiClient<GetBillPayment200>(
       {url: `/api/v1/billing/bills/${billId}/payment`, method: 'GET'
+    },
+      );
+    }
+  /**
+ * The link of the provider's receipt of the Bill's payment, asked of the provider for this answer. It is never stored, logged or cached (`Cache-Control: no-store`): open it at once and ask again next time. A Bill that isn't paid, whose provider has no receipt of it or can't be asked (billing is off), is refused as `BILL_RECEIPT_NOT_AVAILABLE`. A Bill of another Church is not found. Only who may see the Church's bills: the Owner and Finance.
+ * @summary Open a paid Bill's payment receipt (comprovante)
+ */
+const getBillReceipt = (
+    billId: string,
+ ) => {
+      return apiClient<GetBillReceipt200>(
+      {url: `/api/v1/billing/bills/${billId}/receipt`, method: 'GET'
     },
       );
     }
@@ -147,11 +160,12 @@ const cancelPixAutomatic = (
     },
       );
     }
-  return {getBilling,listBills,getBillStatus,getBillPayment,getServiceInvoiceDownload,getBillingProfile,saveBillingProfile,getBillingStanding,startPixAutomatic,cancelPixAutomatic}};
+  return {getBilling,listBills,getBillStatus,getBillPayment,getBillReceipt,getServiceInvoiceDownload,getBillingProfile,saveBillingProfile,getBillingStanding,startPixAutomatic,cancelPixAutomatic}};
 export type GetBillingResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBilling']>>>
 export type ListBillsResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['listBills']>>>
 export type GetBillStatusResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillStatus']>>>
 export type GetBillPaymentResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillPayment']>>>
+export type GetBillReceiptResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillReceipt']>>>
 export type GetServiceInvoiceDownloadResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getServiceInvoiceDownload']>>>
 export type GetBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['getBillingProfile']>>>
 export type SaveBillingProfileResult = NonNullable<Awaited<ReturnType<ReturnType<typeof getBilling>['saveBillingProfile']>>>

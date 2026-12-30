@@ -17,7 +17,7 @@ import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 export function FinanceDropPanel() {
   const titleId = useId();
   const [open, setOpen] = useState(false);
-  const { access, memberId } = useCallerCapabilities();
+  const { access, memberId } = useCallerCapabilities({ onlyWatches: true });
   const { data: session } = authClient.useSession();
   const holdsFinance =
     access.heldAnywhere({ permission: 'billing:bills.change' }) !== null;

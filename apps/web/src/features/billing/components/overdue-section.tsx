@@ -3,6 +3,7 @@ import { getLocale } from '@church/i18n/runtime';
 import { formatMonthName, parseCalendarDay } from '@lunalabs/time';
 import { CircleAlert } from 'lucide-react';
 import { useId } from 'react';
+import { useBillingProfile } from '../billing-queries';
 import {
   firstToLockOf,
   useBillingStanding,
@@ -15,6 +16,7 @@ import {
 import { billDay, billMonth } from './bill-text';
 import { GraceRuler } from './grace-ruler';
 import { OverduePayButton } from './overdue-pay-button';
+import { SendBillButton } from './send-bill-button';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { cn } from '@/lib/utils';
 import { formatCentavos } from '@/shared/billing/format-centavos';
@@ -27,6 +29,7 @@ export function OverdueSection() {
   const titleId = useId();
   const { data } = useBillingStanding();
   const { locked, lockWaiting } = useModuleLock();
+  const hasPayer = useBillingProfile().data?.saved ?? false;
   const bills = data?.overdueBills ?? [];
   const bill = firstToLockOf(bills);
   if (!data || !bill) return null;
@@ -60,10 +63,10 @@ export function OverdueSection() {
       <Alert
         role="status"
         aria-labelledby={titleId}
-        className={ATTENTION_ALERT_CLASS}
+        className={cn('px-4 py-3 md:px-5', ATTENTION_ALERT_CLASS)}
       >
-        <CircleAlert aria-hidden />
-        <AlertTitle id={titleId} className="text-sm">
+        <CircleAlert aria-hidden className="mt-1" />
+        <AlertTitle id={titleId} className="font-semibold text-base">
           {title}
         </AlertTitle>
         <AlertDescription
@@ -88,14 +91,32 @@ export function OverdueSection() {
                       due: billDay(overdue.dueOn),
                     })}
                   </span>
-                  <OverduePayButton
-                    bill={overdue}
-                    label={
-                      several
-                        ? m.billing_overdue_pay_month({ month })
-                        : undefined
-                    }
-                  />
+                  <div className="flex flex-wrap items-start gap-2 max-sm:w-full">
+                    <OverduePayButton
+                      bill={overdue}
+                      label={
+                        several
+                          ? m.billing_overdue_pay_month({ month })
+                          : undefined
+                      }
+                    />
+                    {/* With nobody to charge there is no payment page yet. */}
+                    {hasPayer ? (
+                      <SendBillButton
+                        bill={{
+                          id: overdue.billId,
+                          month: overdue.month,
+                          dueOn: overdue.dueOn,
+                          totalCentavos: overdue.amountCentavos,
+                        }}
+                        label={
+                          several
+                            ? m.billing_overdue_send_month({ month })
+                            : undefined
+                        }
+                      />
+                    ) : null}
+                  </div>
                 </li>
               );
             })}

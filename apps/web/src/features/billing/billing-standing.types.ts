@@ -19,3 +19,8 @@ export interface RefreshWhenPaidInput {
 export interface OverdueAlertBillInput {
   billId: string;
 }
+
+export interface UseBillingStandingInput {
+  /** The page has just read it: mounting doesn't read it again. */
+  onlyWatches?: boolean;
+}

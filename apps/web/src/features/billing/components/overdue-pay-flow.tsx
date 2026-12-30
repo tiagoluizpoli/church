@@ -37,6 +37,7 @@ function focusAfterClose(trigger: HTMLElement) {
 export function OverduePayFlow({
   bill,
   trigger,
+  onShown,
   onClose,
 }: OverduePayFlowProps) {
   const queryClient = useQueryClient();
@@ -69,6 +70,11 @@ export function OverduePayFlow({
     toast.error(requestErrorMessage(error));
     close();
   }, [error, close]);
+
+  const isShown = profile !== undefined;
+  useEffect(() => {
+    if (isShown) onShown();
+  }, [isShown, onShown]);
 
   if (!profile) return null;
   if (!profile.saved && mayChange) {

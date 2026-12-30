@@ -18,7 +18,6 @@ import type {
 import { noBillText } from '@/features/billing/components/no-bill-text';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { formatListPrice } from '@/shared/billing/format-list-price';
-import { formatCount, rangeText } from '@/shared/billing/member-range-text';
 import { RetryAlert } from '@/shared/components/retry-alert';
 
 const dayAndMonth = (value: string) =>
@@ -118,7 +117,7 @@ export function NextBillPanel({ nameOf }: NextBillPanelProps) {
               {bill.lines.map((line, index) => (
                 <li
                   key={`${line.module}-${line.kind}`}
-                  className="flex items-baseline justify-between gap-3 py-2 first:pt-0"
+                  className="flex items-baseline justify-between gap-3 py-2 first:pt-0 last:pb-0"
                 >
                   <div className="min-w-0">
                     <p className="font-medium text-sm">{nameOf(line.module)}</p>
@@ -157,19 +156,16 @@ export function NextBillPanel({ nameOf }: NextBillPanelProps) {
           ))}
           {turnOffs}
           <div className="flex items-baseline justify-between gap-3 border-t pt-3">
-            <span className="font-semibold text-base">
-              {m.next_bill_total()}
-            </span>
-            <span className="text-end font-semibold text-lg tabular-nums">
+            <span className="font-semibold text-sm">{m.next_bill_total()}</span>
+            <span className="text-end font-semibold text-sm tabular-nums">
               {totalText(bill.totalCentavos)}
             </span>
           </div>
-          <p className="text-pretty text-muted-foreground text-sm">
-            {m.next_bill_range({
-              range: rangeText(bill.memberRange),
-              count: formatCount(bill.memberCount),
-            })}
-          </p>
+          {bill.totalCentavos > 0 ? (
+            <p className="text-pretty text-muted-foreground text-sm">
+              {m.next_bill_may_change()}
+            </p>
+          ) : null}
         </>
       ) : query.isError ? (
         <RetryAlert

@@ -1,4 +1,5 @@
 import { m } from '@church/i18n/messages';
+import { MapPin, Receipt } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { useSaveBillingProfile } from '../billing-queries';
@@ -28,6 +29,7 @@ import {
 } from '@/components/ui/select';
 import { cn } from '@/lib/utils';
 import type { CepAddress } from '@/shared/church-settings/cep-client.types';
+import { ToneChip } from '@/shared/components/tone-chip';
 import {
   requestErrorCode,
   requestErrorMessage,
@@ -61,6 +63,7 @@ export function BillingProfileDialog({
   const body = bodyOf({ draft });
   const missing = missingFields({ draft });
   const missingId = useId();
+  const id = useId();
   const set = (fields: Partial<BillingProfileDraft>) => {
     setDraft((current) => ({ ...current, ...fields }));
     if ('document' in fields || 'documentType' in fields) {
@@ -152,6 +155,9 @@ export function BillingProfileDialog({
           <Button
             // Never a new CEP beside the old street.
             disabled={!body || save.isPending || isFilling}
+            // Still reached, so who can't see the text beside it hears what is missing.
+            focusableWhenDisabled
+            className="aria-disabled:cursor-not-allowed aria-disabled:opacity-50"
             aria-describedby={missing.length > 0 ? missingId : undefined}
             onClick={submit}
           >
@@ -161,10 +167,20 @@ export function BillingProfileDialog({
       }
     >
       {/* Who pays, then the address. */}
-      <div className="grid items-start gap-4 md:grid-cols-2 md:gap-6">
-        <div className="grid gap-4 sm:grid-cols-2">
+      <div className="grid gap-4 md:grid-cols-2">
+        <section
+          aria-labelledby={`${id}-payer`}
+          className="surface-subtle grid content-start gap-4 p-4 sm:grid-cols-2"
+        >
+          <div className="flex items-center gap-3 sm:col-span-2">
+            <ToneChip icon={Receipt} tone="time" />
+            <h3 id={`${id}-payer`} className="font-semibold text-sm">
+              {m.billing_profile_section_payer()}
+            </h3>
+          </div>
           <div className="sm:col-span-2">
             <IconInputField
+              aria-required
               label={m.billing_profile_legal_name()}
               value={draft.legalName}
               autoComplete="organization"
@@ -185,6 +201,7 @@ export function BillingProfileDialog({
               }
             >
               <SelectTrigger
+                aria-required
                 aria-label={m.billing_profile_document_type()}
                 className="w-full"
               >
@@ -204,6 +221,7 @@ export function BillingProfileDialog({
             </Select>
           </div>
           <IconInputField
+            aria-required
             label={typeLabel?.() ?? m.billing_profile_document()}
             value={draft.document}
             error={
@@ -214,6 +232,7 @@ export function BillingProfileDialog({
           />
           <div className="sm:col-span-2">
             <IconInputField
+              aria-required
               label={m.billing_profile_email()}
               hint={m.billing_profile_email_hint()}
               type="email"
@@ -222,12 +241,22 @@ export function BillingProfileDialog({
               onChange={(event) => set({ email: event.target.value })}
             />
           </div>
-        </div>
-        <div className="grid gap-4 sm:grid-cols-2">
+        </section>
+        <section
+          aria-labelledby={`${id}-address`}
+          className="surface-subtle grid content-start gap-4 p-4 sm:grid-cols-2"
+        >
+          <div className="flex items-center gap-3 sm:col-span-2">
+            <ToneChip icon={MapPin} tone="agenda" />
+            <h3 id={`${id}-address`} className="font-semibold text-sm">
+              {m.billing_profile_section_address()}
+            </h3>
+          </div>
           <div className="space-y-1.5 sm:col-span-2">
             <div className="grid gap-4 sm:grid-cols-2">
               <IconInputField
                 ref={cepInput}
+                aria-required
                 label={m.church_settings_address_cep()}
                 value={draft.cep}
                 inputMode="numeric"
@@ -254,6 +283,7 @@ export function BillingProfileDialog({
           <div className="sm:col-span-2">
             <IconInputField
               ref={streetInput}
+              aria-required
               label={m.church_settings_address_street()}
               value={draft.street}
               autoComplete="address-line1"
@@ -262,6 +292,7 @@ export function BillingProfileDialog({
           </div>
           <IconInputField
             ref={numberInput}
+            aria-required
             label={m.church_settings_address_number()}
             value={draft.number}
             onChange={(event) => type({ number: event.target.value })}
@@ -272,12 +303,16 @@ export function BillingProfileDialog({
             value={draft.complement}
             onChange={(event) => type({ complement: event.target.value })}
           />
+          <div className="sm:col-span-2">
+            <IconInputField
+              aria-required
+              label={m.church_settings_address_bairro()}
+              value={draft.bairro}
+              onChange={(event) => type({ bairro: event.target.value })}
+            />
+          </div>
           <IconInputField
-            label={m.church_settings_address_bairro()}
-            value={draft.bairro}
-            onChange={(event) => type({ bairro: event.target.value })}
-          />
-          <IconInputField
+            aria-required
             label={m.church_settings_address_city()}
             value={draft.city}
             autoComplete="address-level2"
@@ -294,6 +329,7 @@ export function BillingProfileDialog({
               }
             >
               <SelectTrigger
+                aria-required
                 aria-label={m.church_settings_address_uf()}
                 className="w-full"
               >
@@ -312,7 +348,7 @@ export function BillingProfileDialog({
               </SelectContent>
             </Select>
           </div>
-        </div>
+        </section>
       </div>
     </ResponsiveFormSurface>
   );

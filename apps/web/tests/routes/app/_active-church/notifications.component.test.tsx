@@ -1205,7 +1205,7 @@ describe('Notifications page', () => {
           .filter((row) => within(row).queryByText(title));
       };
       const [lockToBilling, lockToManager] = await rowsTitled(
-        'Os módulos pagos ficaram só para leitura',
+        'Os módulos pagos ficaram só para consulta',
       );
       expect(lockToBilling).toHaveTextContent(
         'Eles voltam ao normal assim que as faturas atrasadas forem pagas.',
@@ -1227,7 +1227,7 @@ describe('Notifications page', () => {
         'Para ligá-lo de novo, primeiro pague as faturas atrasadas. As próximas faturas não cobram mais R$ 50 por mês.',
       );
       expect(offToManager).toHaveTextContent(
-        'O módulo estava só para leitura e foi desligado em',
+        'O módulo estava só para consulta e foi desligado em',
       );
       expect(offToManager).not.toHaveTextContent(/fatura|R\$/);
     });
@@ -1403,14 +1403,14 @@ describe('Notifications page', () => {
       expect(
         await desktopRow('A fatura de Janeiro 2027 está atrasada'),
       ).toHaveTextContent(
-        'R$ 99,00, com vencimento em 10/01/2027. Se ela não for paga, os módulos pagos vão ficar só para leitura. Se você já pagou, desconsidere este aviso.',
+        'R$ 99,00, com vencimento em 10/01/2027. Se ela não for paga, os módulos pagos vão ficar só para consulta. Se você já pagou, desconsidere este aviso.',
       );
       expect(
         await desktopRow(
           'Último aviso: a fatura de Janeiro 2027 ainda não foi paga',
         ),
       ).toHaveTextContent(
-        'R$ 99,00, com vencimento em 10/01/2027. Se ela não for paga antes de 25/01/2027, os módulos pagos ficam só para leitura a partir desse dia. O Pix conta na hora; o boleto pode levar alguns dias úteis.',
+        'R$ 99,00, com vencimento em 10/01/2027. Se ela não for paga antes de 25/01/2027, os módulos pagos ficam só para consulta a partir desse dia. O Pix conta na hora; o boleto pode levar alguns dias úteis.',
       );
       expect(
         await desktopRow('A fatura de Fevereiro 2027 voltou a ficar em aberto'),
@@ -1445,7 +1445,7 @@ describe('Notifications page', () => {
           'Pague R$ 99,00 até 04/01/2027 para os módulos pagos continuarem liberados.',
         details: [
           'R$ 99,00, com vencimento em 10/12/2026.',
-          'Se ela não for paga antes de 05/01/2027, os módulos pagos ficam só para leitura a partir desse dia.',
+          'Se ela não for paga antes de 05/01/2027, os módulos pagos ficam só para consulta a partir desse dia.',
           'O Pix conta na hora; o boleto pode levar alguns dias úteis.',
         ],
       },
@@ -1453,10 +1453,10 @@ describe('Notifications page', () => {
         name: 'its Lock day come, not locked yet',
         data: { toPay: { by: null, locked: false, hasOthers: false } },
         summary:
-          'Pague R$ 99,00 agora para os módulos pagos não ficarem só para leitura.',
+          'Pague R$ 99,00 agora para os módulos pagos não ficarem só para consulta.',
         details: [
           'R$ 99,00, com vencimento em 10/12/2026.',
-          'Se ela não for paga, os módulos pagos vão ficar só para leitura.',
+          'Se ela não for paga, os módulos pagos vão ficar só para consulta.',
           'Se você já pagou, desconsidere este aviso.',
         ],
       },
@@ -1493,7 +1493,7 @@ describe('Notifications page', () => {
           'Para pagar, adicione os dados de cobrança em Faturamento. Pague R$ 99,00 até 04/01/2027 para os módulos pagos continuarem liberados.',
         details: [
           'R$ 99,00, com vencimento em 10/12/2026.',
-          'Se ela não for paga, os módulos pagos vão ficar só para leitura.',
+          'Se ela não for paga, os módulos pagos vão ficar só para consulta.',
           'Se você já pagou, desconsidere este aviso.',
         ],
       },

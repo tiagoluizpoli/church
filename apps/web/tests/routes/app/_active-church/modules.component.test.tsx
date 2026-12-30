@@ -126,6 +126,7 @@ const billFor = ({ changes }: PreviewNextBillBody): PreviewNextBill200 => {
     notes: [],
     runningTrials: [],
     turningOff: [],
+    listPrices: [],
     totalCentavos: lines.reduce((sum, line) => sum + line.amountCentavos, 0),
   };
 };
@@ -160,8 +161,10 @@ const billed = (
     totalCentavos: 9900,
     standing,
     paidOn: standing === 'paid' ? '2026-12-08' : null,
+    paidWith: null,
     forgivenReason: null,
     canPay: standing === 'open',
+    canOpenReceipt: false,
     serviceInvoice: null,
     lines: [
       {
@@ -1000,7 +1003,7 @@ describe("the confirm window and the Module's Trial", () => {
       () => {
         stored = { ...stored, ...trialTo('2026-12-20'), locked: true };
       },
-      'Continua só para leitura até 31/12 e desliga no fim do mês.',
+      'Continua só para consulta até 31/12 e desliga no fim do mês.',
     ],
   ])('off %s: the window opens on when, and what the church loses comes with it', async (_, given, said) => {
     const when = said.replace(
@@ -1107,7 +1110,7 @@ describe("the confirm window and the Module's Trial", () => {
 
     const asked = await ask();
     expect(asked).toHaveTextContent(
-      'Continua só para leitura até 31/12 e desliga no fim do mês.',
+      'Continua só para consulta até 31/12 e desliga no fim do mês.',
     );
     expect(asked).not.toHaveTextContent('mês pago');
   });
@@ -1129,7 +1132,7 @@ describe("the confirm window and the Module's Trial", () => {
       await screen.findByRole('listitem', { name: NAME }),
     ).toHaveTextContent('desliga depois de 31/12');
     expect(await openDetails()).toHaveTextContent(
-      'Continua só para leitura até 31/12 e depois desliga.',
+      'Continua só para consulta até 31/12 e depois desliga.',
     );
   });
 
@@ -1371,7 +1374,7 @@ describe('what the confirm window says of the payment', () => {
     const region = await payment();
     await waitFor(() =>
       expect(region).toHaveTextContent(
-        `Próxima faturaNenhuma fatura: nenhum módulo pago ligado${without}`,
+        `Próxima faturaNenhuma fatura: nenhum módulo pago ligado.${without}`,
       ),
     );
     expect(region).not.toHaveTextContent('Nada a pagar');
@@ -2169,25 +2172,25 @@ describe('while a Bill is overdue', () => {
   it.each([
     ['an Admin without bills', undefined],
     ['the Owner', OWNER],
-  ])('a locked Module says "Só leitura", on the switch too: %s (#2057)', async (_, who) => {
+  ])('a locked Module says "Só para consulta", on the switch too: %s (#2057)', async (_, who) => {
     if (who) caller = who;
     stored = { ...stored, isOn: true, locked: true };
     open();
 
     expect(await theSwitch()).toHaveAccessibleDescription(
-      expect.stringContaining('Só leitura'),
+      expect.stringContaining('Só para consulta'),
     );
     expect(screen.getByRole('listitem', { name: NAME })).not.toHaveTextContent(
       /fatura|atrasad|R\$ (?!99\/mês)/,
     );
   });
 
-  it('a late Bill that locks nothing yet shows no "Só leitura" (#2057)', async () => {
+  it('a late Bill that locks nothing yet shows no "Só para consulta" (#2057)', async () => {
     stored = { ...stored, isOn: true };
     open();
 
     await theSwitch();
-    expect(screen.queryByText('Só leitura')).toBeNull();
+    expect(screen.queryByText('Só para consulta')).toBeNull();
   });
 
   it('the off row sends an Admin to the Owner, with no word about a Bill (#2057)', async () => {
@@ -2292,7 +2295,7 @@ describe('a turn-off Billing asked for', () => {
 
     const row = await screen.findByRole('listitem', { name: NAME });
     // Locked now, which no line says; its turn-off is beside the price.
-    expect(await within(row).findByText('Só leitura')).toBeVisible();
+    expect(await within(row).findByText('Só para consulta')).toBeVisible();
     expect(within(row).queryByText('Desligando')).toBeNull();
     expect(row).toHaveTextContent('desliga depois do evento');
     const details = await openDetails();
@@ -2342,7 +2345,7 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     expect(document.body.textContent?.split('30/06/2027')).toHaveLength(2);
     const asked = await ask();
     expect(
-      await within(asked).findByText('Sem fatura durante a cortesia'),
+      await within(asked).findByText('Sem fatura durante a cortesia.'),
     ).toBeVisible();
     expect(asked).toHaveTextContent(
       'Quando começa a pagarCortesia: sem custo até 30/06/2027. Depois, R$ 99/mês.',
@@ -2443,7 +2446,7 @@ describe('under a Courtesy (spec #1554, section 8)', () => {
     await waitForDialogFocus();
     expect(await theWindow()).toBeVisible();
     expect(
-      await screen.findByText('No bill during the courtesy'),
+      await screen.findByText('No bill during the courtesy.'),
     ).toBeVisible();
   });
 

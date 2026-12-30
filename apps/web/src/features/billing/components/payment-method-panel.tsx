@@ -24,7 +24,7 @@ function PixAutomaticOption({
   canPay,
   nothingToPay,
 }: PixAutomaticOptionProps) {
-  const { access } = useCallerCapabilities();
+  const { access } = useCallerCapabilities({ onlyWatches: true });
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
   const mayChange = access.can({
     permission: 'billing:bills.change',
@@ -78,12 +78,13 @@ function PixAutomaticOption({
 }
 
 /**
- * Forma de pagamento: Pix or boleto each month. With the deployment's Pix
- * Automático setting on (the server then sends its state), its option too;
- * with it off, nothing else.
+ * Forma de pagamento, only with the deployment's Pix Automático setting on (the
+ * server then sends its state): with it off there is nothing to choose, and
+ * Pagar agora names the ways to pay.
  */
 export function PaymentMethodPanel({ billing }: PaymentMethodPanelProps) {
   const { paymentMethod, pixAutomatic, currentBill } = billing;
+  if (pixAutomatic === null) return null;
 
   return (
     <section
@@ -97,13 +98,11 @@ export function PaymentMethodPanel({ billing }: PaymentMethodPanelProps) {
           ? m.billing_method_pix_automatic()
           : m.billing_method_monthly()}
       </p>
-      {pixAutomatic === null ? null : (
-        <PixAutomaticOption
-          state={pixAutomatic}
-          canPay={currentBill?.canPay ?? false}
-          nothingToPay={currentBill?.standing === 'nothing-to-pay'}
-        />
-      )}
+      <PixAutomaticOption
+        state={pixAutomatic}
+        canPay={currentBill?.canPay ?? false}
+        nothingToPay={currentBill?.standing === 'nothing-to-pay'}
+      />
     </section>
   );
 }

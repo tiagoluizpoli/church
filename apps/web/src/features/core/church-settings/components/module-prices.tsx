@@ -10,6 +10,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type {
+  ModuleChipInput,
   ModuleNameProps,
   ModulePricesProps,
 } from '@/features/core/church-settings/components/module-prices.types';
@@ -19,7 +20,6 @@ import {
   isUnderLock,
   staysOn,
 } from '@/features/core/church-settings/components/module-state-meaning';
-import type { ChurchModule } from '@/features/core/church-settings/components/module-state-meaning.types';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { RangeBar } from '@/features/core/church-settings/components/range-bar';
 import { cn } from '@/lib/utils';
@@ -33,7 +33,7 @@ const priceText = (priceReais: number | null) =>
     ? m.church_modules_prices_none()
     : formatListPrice({ priceReais });
 
-const chipOf = ({ module }: ChurchModule) => {
+const chipOf = ({ module }: ModuleChipInput) => {
   const { icon, tone } = MODULE_TEXTS[module];
   return { icon, tone };
 };

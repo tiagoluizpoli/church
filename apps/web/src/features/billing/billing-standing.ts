@@ -11,6 +11,7 @@ import type {
   OverdueAlertBillInput,
   OverdueBill,
   RefreshWhenPaidInput,
+  UseBillingStandingInput,
 } from './billing-standing.types';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import {
@@ -46,7 +47,7 @@ export function useSeesBills(): boolean {
 
 /** Whether the overdue alert already offers to pay this Bill. */
 export function useIsInOverdueAlert({ billId }: OverdueAlertBillInput) {
-  const { data } = useBillingStanding();
+  const { data } = useBillingStanding({ onlyWatches: true });
   return data?.overdueBills.some((bill) => bill.billId === billId) ?? false;
 }
 
@@ -54,13 +55,16 @@ export function useIsInOverdueAlert({ billId }: OverdueAlertBillInput) {
  * The overdue Bills, oldest due day first. Asked only by who may see bills;
  * read again on a timer only while something is overdue, and not in a hidden tab.
  */
-export function useBillingStanding() {
+export function useBillingStanding({
+  onlyWatches = false,
+}: UseBillingStandingInput = {}) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
   const seesBills = useSeesBills();
   return useQuery({
     queryKey: [...STANDING_KEY, churchId],
     queryFn: () => billingApi.getBillingStanding(),
     enabled: seesBills,
+    refetchOnMount: !onlyWatches,
     refetchInterval: ({ state }) =>
       state.data?.overdueBills.length ? PAYMENT_WAIT_POLL_MS : false,
     meta: { showsOwnError: true },

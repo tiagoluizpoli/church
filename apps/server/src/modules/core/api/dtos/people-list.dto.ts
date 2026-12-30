@@ -112,6 +112,8 @@ export const personDetailResponseSchema = z.object({
       ministryAccessLevel: z.enum(MINISTRY_ACCESS_LEVEL_OPTIONS),
       /** A leader with no other active leader here; demoting or removing leaves the Ministry leaderless. */
       isLastLeader: z.boolean(),
+      /** When they were made leader here; null for a volunteer, or when nobody knows. */
+      leaderSince: instantSchema.nullable(),
       roles: z.array(personDetailRoleSchema),
       /** Gatekeeper-derived hint for the Edit Roles action; the mutation authorizes on its own. */
       canEditRoles: z.boolean(),
@@ -138,7 +140,14 @@ export const personDetailResponseSchema = z.object({
       /** The caller gives Access Roles in this Church, even if none to this person. */
       canGiveRoles: z.boolean(),
       /** The Church-wide Access Roles held. The hints below grant nothing; each operation authorizes on its own. */
-      roles: z.array(z.object({ role: z.string(), canTakeAway: z.boolean() })),
+      roles: z.array(
+        z.object({
+          role: z.string(),
+          /** When it was given; null when nobody knows. */
+          since: instantSchema.nullable(),
+          canTakeAway: z.boolean(),
+        }),
+      ),
       /** The Church-wide Access Roles the caller may give this person now. */
       givableRoles: z.array(z.string()),
       ownershipTransfer: personOwnershipTransferSchema,

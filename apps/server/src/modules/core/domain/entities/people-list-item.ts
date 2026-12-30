@@ -1,3 +1,4 @@
+import type { Instant } from '@lunalabs/time';
 import type { MinistryId } from '../branded-ids/ministry-id';
 import type { UserId } from '../branded-ids/user-id';
 import type { MinistryAccessLevel } from './ministry-membership';
@@ -84,12 +85,20 @@ export interface PersonDetailMinistry {
   ministryAccessLevel: MinistryAccessLevel;
   /** A leader with no other active leader in the Ministry; demoting or removing leaves it leaderless. */
   isLastLeader: boolean;
+  /** When they were made leader; null for a volunteer, or when nobody knows. */
+  leaderSince: Instant | null;
   roles: PersonDetailRole[];
 }
 
-/** A Church-wide Access Role the person holds, of any Module. */
-export interface PersonChurchRole {
+/** A Church-wide Access Role held, of any Module, as stored. */
+export interface HeldChurchRole {
   role: string;
+  /** When it was given; null when nobody knows. */
+  since: Instant | null;
+}
+
+/** The same with what the caller may do with it. */
+export interface PersonChurchRole extends HeldChurchRole {
   /** The caller may take it away, or drop it on their own page. */
   canTakeAway: boolean;
 }
@@ -102,7 +111,7 @@ export interface PersonChurchAccessRecord {
   /** The person is the caller: taking a role away is dropping it. */
   isSelf: boolean;
   /** Every Church-wide Access Role held. */
-  churchRoles: readonly string[];
+  churchRoles: readonly HeldChurchRole[];
 }
 
 /** The same with what the caller may give and take away. */

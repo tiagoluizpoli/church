@@ -193,6 +193,7 @@ describe('a person future Events still count on', () => {
       ministryName: 'Louvor',
       ministryAccessLevel: 'leader' as const,
       isLastLeader: false,
+      leaderSince: null,
       roles: [{ id: 'r-1', name: 'Baixo', archived: false }],
       canEditRoles: true,
       canChangeMinistryAccess: true,

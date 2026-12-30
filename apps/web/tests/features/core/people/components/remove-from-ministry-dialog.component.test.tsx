@@ -75,6 +75,7 @@ function card(
     ministryName: 'Worship',
     ministryAccessLevel: 'volunteer',
     isLastLeader: false,
+    leaderSince: null,
     roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
     canEditRoles: false,
     canChangeMinistryAccess: false,

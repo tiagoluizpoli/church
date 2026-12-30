@@ -31,7 +31,9 @@ const CONDITIONS = new Set([
   'isChurchAdmin',
   'isChurchOwner',
   'churchRolesHeld',
+  'churchGrantsHeld',
   'leadsMinistry',
+  'leaderSince',
   INFORMATION_CONDITION,
 ]);
 

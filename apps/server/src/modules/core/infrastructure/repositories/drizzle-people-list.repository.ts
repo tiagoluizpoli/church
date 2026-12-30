@@ -7,6 +7,7 @@ import {
   user,
   volunteer,
 } from '@church/db';
+import { fromDate, parseInstant } from '@lunalabs/time';
 import {
   and,
   asc,
@@ -45,10 +46,11 @@ import {
 } from '../../domain/people-list-cursor';
 import type { PeopleListAccess } from '../../domain/permissions/core-access';
 import {
-  churchRolesHeld,
+  churchGrantsHeld,
   holdsChurchRole,
   isChurchAdmin,
   isChurchOwner,
+  leaderSince,
   leadsMinistry,
 } from './access-conditions';
 import type {
@@ -215,7 +217,10 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         email: user.email,
         isAdmin: rowIsAdmin,
         isOwner: isChurchOwner({ userId: churchMember.userId, churchId }),
-        churchRoles: churchRolesHeld({ userId: churchMember.userId, churchId }),
+        churchGrants: churchGrantsHeld({
+          userId: churchMember.userId,
+          churchId,
+        }),
       })
       .from(churchMember)
       .innerJoin(user, eq(user.id, churchMember.userId))
@@ -236,6 +241,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         ministryId: ministry.id,
         ministryName: ministry.name,
         leads: rowLeads,
+        ledSince: rowLeaderSince,
         isLastLeader: sql<boolean>`${and(
           rowLeads,
           notExists(
@@ -295,9 +301,10 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
             )
             .orderBy(asc(role.name), asc(role.id));
     const ministries: PersonDetailMinistry[] = cards.map(
-      ({ leads, ...card }) => ({
+      ({ leads, ledSince, ...card }) => ({
         ...card,
         ministryAccessLevel: leads ? 'leader' : 'volunteer',
+        leaderSince: leads && ledSince ? fromDate({ date: ledSince }) : null,
         roles: roleRows
           .filter((r) => r.membershipId === card.membershipId)
           .map((r) => ({ id: r.id, name: r.name, archived: !!r.archivedAt })),
@@ -305,6 +312,7 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
     );
 
     // The person's active Ministries anywhere in the Church, not just the visible cards.
+    // list-order: a set of ids for the exclusion below; order unused
     const held = client
       .select({ id: ministryMembership.ministryId })
       .from(ministryMembership)
@@ -355,7 +363,10 @@ export class DrizzlePeopleListRepository implements PeopleListRepository {
         accessLevel: row.isAdmin ? 'admin' : 'member',
         isOwner: row.isOwner,
         isSelf: row.userId === callerId,
-        churchRoles: row.churchRoles,
+        churchRoles: row.churchGrants.map(({ role: held, since }) => ({
+          role: held,
+          since: since ? parseInstant({ value: since }) : null,
+        })),
       },
     };
   }
@@ -497,6 +508,13 @@ const rowIsAdmin = isChurchAdmin({
 
 /** The Volunteer of the row leads the Ministry of its membership. */
 const rowLeads = leadsMinistry({
+  userId: volunteer.userId,
+  churchId: ministryMembership.churchId,
+  ministryId: ministryMembership.ministryId,
+});
+
+/** When the Volunteer of the row was made leader there. */
+const rowLeaderSince = leaderSince({
   userId: volunteer.userId,
   churchId: ministryMembership.churchId,
   ministryId: ministryMembership.ministryId,

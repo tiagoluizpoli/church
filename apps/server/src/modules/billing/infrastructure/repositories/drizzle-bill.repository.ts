@@ -28,6 +28,7 @@ import type {
   PayerColumnsOfInput,
   ReadChurchBillsInput,
 } from './drizzle-bill.repository.types';
+import { PAYING_CHARGE_FIRST, WAS_PAID } from './paid-charge-conditions';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
 import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
@@ -267,6 +268,13 @@ export class DrizzleBillRepository implements BillRepository {
       .select({ createdAt: sql`min(${charge.createdAt})` })
       .from(charge)
       .where(eq(charge.billId, bill.id));
+    // list-order: PAYING_CHARGE_FIRST ends in the id
+    const paidThrough = client
+      .select({ provider: charge.provider })
+      .from(charge)
+      .where(and(eq(charge.billId, bill.id), WAS_PAID))
+      .orderBy(...PAYING_CHARGE_FIRST)
+      .limit(1);
     const query = client
       .select({
         id: bill.id,
@@ -276,12 +284,14 @@ export class DrizzleBillRepository implements BillRepository {
         totalCentavos: bill.totalCentavos,
         status: bill.status,
         paidOn: bill.paidOn,
+        paidWith: bill.paidWith,
         forgivenReason: bill.forgivenReason,
         payerLegalName: bill.payerLegalName,
         payableChargeId: charge.id,
         payerAttachedAt: bill.payerAttachedAt,
         firstChargeAt: sql`(${firstCharge})`.mapWith(charge.createdAt),
         backToUnpaidAt: bill.backToUnpaidAt,
+        paidThrough: sql`(${paidThrough})`.mapWith(charge.provider),
       })
       .from(bill)
       // At most one payable charge per Bill (partial unique index): no row repeats.
@@ -320,9 +330,11 @@ export class DrizzleBillRepository implements BillRepository {
       totalCentavos: row.totalCentavos,
       status: row.status,
       paidOn: row.paidOn && fromDateColumn({ date: row.paidOn }),
+      paidWith: row.paidWith,
       forgivenReason: row.forgivenReason,
       hasPayer: row.payerLegalName !== null,
       hasPayableCharge: row.payableChargeId !== null,
+      paidThrough: row.paidThrough,
       payerAttachedAt:
         row.payerAttachedAt && fromDate({ date: row.payerAttachedAt }),
       firstChargeAt: row.firstChargeAt && fromDate({ date: row.firstChargeAt }),

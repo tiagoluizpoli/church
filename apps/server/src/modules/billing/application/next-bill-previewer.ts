@@ -101,11 +101,12 @@ export class NextBillPreviewer implements INextBillPreviewer {
     const { periods, trials } = await this.courtesyRepository.findFacts({
       churchId,
     });
-    const { memberCount } = await this.moduleSwitchBilling.findListPrices({
+    const listed = await this.moduleSwitchBilling.findListPrices({
       churchId,
-      modules: [],
+      modules,
       at,
     });
+    const { memberCount } = listed;
     const churchToday = today({ instant: at, timeZone });
     const thisMonth = firstOfMonth({ day: churchToday });
     const issuedOn = addCalendarMonths({ day: thisMonth, months: 1 });
@@ -163,6 +164,11 @@ export class NextBillPreviewer implements INextBillPreviewer {
       // A locked Module shows no line and the note: the same calculation as the 1st's.
       return { module, isOn, offAppliesNotBefore, chargeableFrom, lockedFrom };
     });
+    const listPrices = listed.modules.map(({ module, rangePrices }) => ({
+      module,
+      isOn: states.some((state) => state.module === module && state.isOn),
+      rangePrices,
+    }));
     // Under a Courtesy it is the Courtesy that makes them free, not the Trial.
     const runningTrials = courtesyInForceAt({ periods, at, timeZone })
       ? []
@@ -197,6 +203,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
         bill,
         runningTrials,
         turningOff,
+        listPrices,
         noBillReason: 'courtesy',
       };
     }
@@ -236,6 +243,7 @@ export class NextBillPreviewer implements INextBillPreviewer {
         bill,
         runningTrials,
         turningOff,
+        listPrices,
         noBillReason,
         ...(noBillReason === 'locked' && {
           overdueBills: await this.billingStanding.countOverdueBills({

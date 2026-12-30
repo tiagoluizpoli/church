@@ -125,6 +125,7 @@ export async function billStateOf(billId: string) {
       churchId: bill.churchId,
       status: bill.status,
       paidOn: bill.paidOn,
+      paidWith: bill.paidWith,
       paidLearntAt: bill.paidLearntAt,
       backToUnpaidAt: bill.backToUnpaidAt,
     })
@@ -134,6 +135,7 @@ export async function billStateOf(billId: string) {
   return {
     status: row.status,
     paidOn: dayOf(row.paidOn),
+    paidWith: row.paidWith,
     paidLearntAt: row.paidLearntAt?.toISOString() ?? null,
     backToUnpaid: row.backToUnpaidAt !== null,
   };

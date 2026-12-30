@@ -257,6 +257,7 @@ describe('billing.reconcile-payments', () => {
     expect(await billStateOf(billId)).toEqual({
       status: 'paid',
       paidOn: '2027-01-11',
+      paidWith: 'pix',
       paidLearntAt: '2027-01-13T06:00:00.000Z',
       backToUnpaid: false,
     });

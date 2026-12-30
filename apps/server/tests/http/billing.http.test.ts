@@ -56,6 +56,7 @@ interface BillRow {
   status?: 'unpaid' | 'paid' | 'nothing-to-pay' | 'forgiven';
   /** The day its payment counts. */
   paidOn?: string;
+  paidWith?: 'pix' | 'boleto' | 'card';
   totalCentavos?: number;
   hasPayer?: boolean;
   charged?: boolean;
@@ -70,6 +71,7 @@ async function issueBill({
   month,
   status = 'unpaid',
   paidOn,
+  paidWith,
   totalCentavos = 9900,
   hasPayer = true,
   charged = false,
@@ -94,6 +96,7 @@ async function issueBill({
     ...(hasPayer && PAYER),
     status,
     paidOn: paidOn ? new Date(`${paidOn}T00:00:00.000Z`) : null,
+    paidWith: paidWith ?? null,
     forgivenReason: forgivenReason ?? null,
   });
   if (totalCentavos > 0) {
@@ -145,6 +148,7 @@ const shown = (
     totalCentavos?: number;
     forgivenReason?: string | null;
     paidOn?: string;
+    paidWith?: string;
   } = {},
 ) => {
   const totalCentavos = extra.totalCentavos ?? 9900;
@@ -156,8 +160,10 @@ const shown = (
     totalCentavos,
     standing,
     paidOn: extra.paidOn ?? null,
+    paidWith: extra.paidWith ?? null,
     forgivenReason: extra.forgivenReason ?? null,
     canPay,
+    canOpenReceipt: false,
     serviceInvoice: null,
     lines:
       totalCentavos > 0
@@ -578,28 +584,33 @@ describe('listBills', () => {
       showsServiceInvoices: false,
     });
     expect(second.json()).toEqual({
-      bills: [shown(august, '2026-08-01', 'no-payer', false)],
+      bills: [shown(august, '2026-08-01', 'overdue', false)],
       showsServiceInvoices: false,
     });
   });
 
-  it('says the day a paid Bill’s payment counts, and none for a Bill back to unpaid or with no day kept', async () => {
+  it('says the day a paid Bill’s payment counts and what it was paid with, and neither for a Bill back to unpaid or with no day kept', async () => {
     const october = await issueBill({
       month: '2026-10-01',
       status: 'paid',
       paidOn: '2026-10-08',
+      paidWith: 'boleto',
     });
     const september = await issueBill({ month: '2026-09-01', status: 'paid' });
     const august = await issueBill({
       month: '2026-08-01',
       charged: true,
       paidOn: '2026-08-07',
+      paidWith: 'pix',
     });
 
     const res = await get('fin', '/billing/bills');
 
     expect(res.json().bills).toEqual([
-      shown(october, '2026-10-01', 'paid', false, { paidOn: '2026-10-08' }),
+      shown(october, '2026-10-01', 'paid', false, {
+        paidOn: '2026-10-08',
+        paidWith: 'boleto',
+      }),
       shown(september, '2026-09-01', 'paid', false),
       shown(august, '2026-08-01', 'overdue', true),
     ]);

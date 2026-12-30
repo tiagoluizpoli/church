@@ -367,6 +367,15 @@ export function describePaymentProviderContract({
           }),
         ).toBeGreaterThanOrEqual(0);
         expect(boleto).not.toBeNull();
+        expect(boleto?.pdfUrl).toEqual(expect.any(String));
+      });
+
+      it('gives a receipt once the charge is paid, never before', async () => {
+        const { chargeId, receiptUrl } = await charge();
+        expect(receiptUrl).toBeNull();
+        await subject.pay({ chargeId });
+        const paid = await provider.getCharge({ chargeId });
+        expect(paid?.receiptUrl).toEqual(expect.any(String));
       });
 
       it('refuses them for a paid charge', async () => {

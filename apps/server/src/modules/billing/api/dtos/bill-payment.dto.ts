@@ -5,6 +5,12 @@ export const billPaymentParamsSchema = z.object({
   billId: z.uuid(),
 });
 
+export const billReceiptResponseSchema = z.object({
+  billId: z.uuid(),
+  /** The provider's receipt, asked for now: open it at once, never keep it. */
+  receiptUrl: z.string(),
+});
+
 export const billPaymentResponseSchema = z.object({
   billId: z.uuid(),
   /** What the payer pays, in centavos: the Bill's total. */

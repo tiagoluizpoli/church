@@ -230,15 +230,17 @@ export class BillingReader implements IBillingReader {
     const bills = summaries.map((summary) => {
       const { id, month, issuedAt, dueOn, totalCentavos } = summary;
       const { forgivenReason, lines } = summary;
-      const { status, paidOn, hasPayer, hasPayableCharge } = summary;
+      const { status, paidOn, paidWith, hasPayer, hasPayableCharge } = summary;
+      const { paidThrough } = summary;
       return {
         id,
         month,
         issuedAt,
         dueOn,
         totalCentavos,
-        // A Bill back to unpaid keeps no day here.
+        // A Bill back to unpaid keeps neither here.
         paidOn: status === 'paid' ? paidOn : null,
+        paidWith: status === 'paid' ? paidWith : null,
         forgivenReason,
         lines,
         standing: billStandingOf({
@@ -248,6 +250,8 @@ export class BillingReader implements IBillingReader {
         }),
         canPay:
           !isOff && canPayBill({ status, totalCentavos, hasPayableCharge }),
+        canOpenReceipt:
+          !isOff && status === 'paid' && paidThrough === this.provider,
         serviceInvoice: byBillId.get(id) ?? null,
       };
     });

@@ -88,6 +88,24 @@ export const nextBillResponseSchema = z.object({
       day: calendarDaySchema.nullable(),
     }),
   ),
+  /**
+   * Every paid Module's price per month today, on or off, at each Member
+   * Range, smallest first; null where none is in effect. `isOn` counts the
+   * asked changes as made.
+   */
+  listPrices: z.array(
+    z.object({
+      module: z.string(),
+      isOn: z.boolean(),
+      rangePrices: z.array(
+        z.object({
+          from: z.number().int(),
+          upTo: z.number().int().nullable(),
+          priceReais: z.number().int().nullable(),
+        }),
+      ),
+    }),
+  ),
   totalCentavos: z.number().int(),
   /**
    * Why that month gets no Bill, with no line and nothing to pay: `courtesy`,

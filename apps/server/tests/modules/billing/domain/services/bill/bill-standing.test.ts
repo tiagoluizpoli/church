@@ -16,9 +16,9 @@ describe('a Bill’s standing', () => {
     expect(unpaid(true)).toBe('overdue');
   });
 
-  it('reads Sem dados de cobrança while unpaid with no payer, overdue too', () => {
+  it('reads Sem dados de cobrança while unpaid with no payer, until it is overdue', () => {
     expect(unpaid(false, false)).toBe('no-payer');
-    expect(unpaid(true, false)).toBe('no-payer');
+    expect(unpaid(true, false)).toBe('overdue');
   });
 
   it.each([

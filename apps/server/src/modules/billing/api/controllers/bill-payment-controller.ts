@@ -1,6 +1,7 @@
 import {
   billPaymentParamsSchema,
   billPaymentResponseSchema,
+  billReceiptResponseSchema,
 } from '../dtos/bill-payment.dto';
 import type { BillPaymentControllerDependencies } from './bill-payment-controller.types';
 import type { IBillPaymentReader } from '@/modules/billing/domain/contracts/application/bill-payment-reader';
@@ -19,7 +20,7 @@ import {
 } from '@/shared/api/dtos/error-response.dto';
 import { RefusalError } from '@/shared/api/utils/refusal-error';
 
-/** Pagar agora: how to pay one of the Active Church's Bills. */
+/** Pagar agora: how to pay one of the Active Church's Bills, and its receipt once paid. */
 export class BillPaymentController implements FastifyController {
   readonly prefix = '/billing/bills';
 
@@ -91,6 +92,53 @@ export class BillPaymentController implements FastifyController {
         }
         const { totalCentavos, instructions } = outcome;
         return reply.send({ billId, totalCentavos, ...instructions });
+      },
+    );
+    app.get(
+      '/:billId/receipt',
+      {
+        schema: {
+          tags: ['billing'],
+          operationId: 'getBillReceipt',
+          summary: "Open a paid Bill's payment receipt (comprovante)",
+          description:
+            "The link of the provider's receipt of the Bill's payment, asked of the provider for this answer. It is never stored, logged or cached (`Cache-Control: no-store`): open it at once and ask again next time. A Bill that isn't paid, whose provider has no receipt of it or can't be asked (billing is off), is refused as `BILL_RECEIPT_NOT_AVAILABLE`. A Bill of another Church is not found. Only who may see the Church's bills: the Owner and Finance.",
+          params: billPaymentParamsSchema,
+          response: {
+            200: billReceiptResponseSchema,
+            ...authErrorResponses,
+            404: errorResponseSchema,
+            409: errorResponseSchema,
+          },
+        },
+      },
+      async (request, reply) => {
+        const { churchId } = requestCaller({ request });
+        const question = {
+          permission: 'billing:bills.view',
+          record: { churchId },
+        } as const;
+        await assertPermission({
+          authorityGuard: this.authorityGuard,
+          request,
+          question,
+        });
+        const reader = this.billPaymentReader;
+        if (!reader) {
+          throw new RefusalError({ code: 'BILL_RECEIPT_NOT_AVAILABLE' });
+        }
+        const { billId } = request.params;
+        const outcome = await reader.openReceipt({ churchId, billId });
+        if (outcome.kind === 'not-found') {
+          throw new RefusalError({ code: 'NOT_FOUND' });
+        }
+        if (outcome.kind === 'not-available') {
+          throw new RefusalError({ code: 'BILL_RECEIPT_NOT_AVAILABLE' });
+        }
+        const { receiptUrl } = outcome;
+        return reply
+          .header('Cache-Control', 'private, no-store')
+          .send({ billId, receiptUrl });
       },
     );
   }

@@ -19,7 +19,7 @@ export const billingStandingResponseSchema = z.object({
       reminderOn: calendarDaySchema.nullable(),
       /** Último aviso. */
       lastNoticeOn: calendarDaySchema,
-      /** Só leitura: the Church's paid Modules lock from its 00:00. */
+      /** Só para consulta: the Church's paid Modules lock from its 00:00. */
       lockOn: calendarDaySchema,
     }),
   ),

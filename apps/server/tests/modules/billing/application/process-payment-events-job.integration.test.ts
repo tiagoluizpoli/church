@@ -27,6 +27,7 @@ describe('billing.process-payment-events', () => {
     expect(await billStateOf(billId)).toEqual({
       status: 'paid',
       paidOn: '2027-04-05',
+      paidWith: 'pix',
       paidLearntAt: '2027-04-07T12:00:00.000Z',
       backToUnpaid: false,
     });

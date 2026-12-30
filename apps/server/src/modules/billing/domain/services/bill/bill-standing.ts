@@ -6,8 +6,9 @@ import type {
 
 /**
  * The one place a Bill's standing is decided (#1790): an unpaid Bill reads
- * Vencida when the one overdue rule says so (#1552, O1), never before; one
- * with no payer reads Sem dados de cobrança first.
+ * Vencida when the one overdue rule says so (#1552, O1), never before, with a
+ * payer or not (#2058); one still in time with no payer reads Sem dados de
+ * cobrança.
  */
 export function billStandingOf({
   status,
@@ -16,8 +17,8 @@ export function billStandingOf({
 }: BillStandingInput): BillStanding {
   if (status === 'paid') return 'paid';
   if (status !== 'unpaid') return 'nothing-to-pay';
-  if (!hasPayer) return 'no-payer';
-  return isOverdue ? 'overdue' : 'open';
+  if (isOverdue) return 'overdue';
+  return hasPayer ? 'open' : 'no-payer';
 }
 
 /**

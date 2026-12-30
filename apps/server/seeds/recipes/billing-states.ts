@@ -261,6 +261,7 @@ async function insertSeedBill({
     ...(status === 'forgiven' && { forgivenReason: 'waived' as const }),
     ...(status === 'paid' && {
       paidOn: toDateColumn({ day: paidOn }),
+      paidWith: 'pix' as const,
       paidLearntAt: toDate({ instant: midnightOf(paidOn) }),
     }),
   });

@@ -203,6 +203,8 @@ async function learn({
       amountCents: 9900,
       dueDay: day('2027-03-10'),
       state,
+      paidWith: null,
+      receiptUrl: null,
     },
     readAt: saoPaulo(on),
   });

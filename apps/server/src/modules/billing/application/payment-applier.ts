@@ -136,7 +136,14 @@ export class PaymentApplier implements IPaymentApplier {
       for (const change of payment.changes) {
         if (change.kind === 'paid') {
           const { paidOn } = change;
-          await repository.markBillPaid({ billId, paidOn, learntAt, tx });
+          const { paidWith } = charge;
+          await repository.markBillPaid({
+            billId,
+            paidOn,
+            paidWith,
+            learntAt,
+            tx,
+          });
         } else {
           await repository.reopenBill({ billId, at: learntAt, tx });
         }

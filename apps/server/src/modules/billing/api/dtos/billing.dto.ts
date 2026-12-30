@@ -33,10 +33,14 @@ export const billSchema = z.object({
    * that isn't paid, and for a paid one with no such day kept.
    */
   paidOn: calendarDaySchema.nullable(),
+  /** What it was paid with; null while it isn't paid, or when unknown. */
+  paidWith: z.enum(['pix', 'boleto', 'card']).nullable(),
   /** Why a forgiven Bill has nothing to pay; null for any other. */
   forgivenReason: z.enum(['below_minimum', 'waived']).nullable(),
   /** Pagar agora: unpaid, with a payable charge; never R$ 0 or forgiven. */
   canPay: z.boolean(),
+  /** Paid, and `getBillReceipt` can ask the provider for its receipt. */
+  canOpenReceipt: z.boolean(),
   /**
    * Its Service Invoice (nota fiscal): `issuing`, `ready`, `late` (refused, or
    * not authorised after 24 h) or `cancelled`. Null: it has none and none is

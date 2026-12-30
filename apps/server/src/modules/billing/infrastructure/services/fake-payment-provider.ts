@@ -74,8 +74,10 @@ import type {
   RequestRetryInput,
 } from '../../domain/contracts/infrastructure/payment-provider';
 import { PaymentProviderError } from '../../domain/errors/payment-provider-error';
+import { fakeDocumentUrl } from './fake-document';
 import type {
   DbFakePaymentProviderInput,
+  FakeAmountInput,
   FakeAuthorizationRow,
   FakeAuthorizationRowInput,
   FakeAuthorizationTransitionInput,
@@ -228,15 +230,33 @@ function unknownAuthorization({ value }: FakeIdInput): PaymentProviderError {
   });
 }
 
+function amountText({ cents }: FakeAmountInput): string {
+  return `R$ ${(cents / 100).toFixed(2)}`;
+}
+
 function chargeOf({ row }: FakeChargeRowInput): ProviderCharge {
   const { id, customerId, reference, amountCents, dueDay } = row;
+  const state = stateOf({ row });
+  const isPaid = state.status !== 'payable' && state.status !== 'cancelled';
   return {
     chargeId: id,
     customer: customerId,
     reference,
     amountCents,
     dueDay: fromDateColumn({ date: dueDay }),
-    state: stateOf({ row }),
+    state,
+    // shortcut: the fake's payer always pays by Pix, keep a column when a test needs another
+    paidWith: isPaid ? 'pix' : null,
+    receiptUrl: isPaid
+      ? fakeDocumentUrl({
+          lines: [
+            'COMPROVANTE DE TESTE',
+            `Pago em: ${paidOnOf({ row })}`,
+            `Valor: ${amountText({ cents: amountCents })}`,
+            `Fatura: ${reference}`,
+          ],
+        })
+      : null,
   };
 }
 
@@ -412,7 +432,13 @@ export class DbFakePaymentProvider implements FakePaymentProvider {
         ? null
         : {
             line: `FAKE-BOLETO-${row.id}`,
-            pdfUrl: null,
+            pdfUrl: fakeDocumentUrl({
+              lines: [
+                'BOLETO DE TESTE - NAO PAGAR',
+                `Valor: ${amountText({ cents: row.amountCents })}`,
+                `Codigo: FAKE-BOLETO-${row.id}`,
+              ],
+            }),
             validUntil: fromDateColumn({ date: row.boletoValidUntil }),
           },
       cardPageUrl: `${FAKE_CARD_PAGE_BASE_URL}${row.id}`,

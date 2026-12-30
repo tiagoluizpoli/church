@@ -116,6 +116,9 @@ export interface CancelledChargeState {
   status: 'cancelled';
 }
 
+/** What a payer paid with. */
+export type PaidWith = 'pix' | 'boleto' | 'card';
+
 export interface ProviderCharge {
   chargeId: ProviderChargeId;
   customer: ProviderCustomerReference;
@@ -123,6 +126,10 @@ export interface ProviderCharge {
   amountCents: number;
   dueDay: CalendarDay;
   state: ProviderChargeState;
+  /** Null until it is paid, or when the provider doesn't say. */
+  paidWith: PaidWith | null;
+  /** The provider's receipt (comprovante); null until it is paid, or with none. */
+  receiptUrl: string | null;
 }
 
 /** A cancel answers cancelled, or "already paid" with the day it was. */
@@ -149,7 +156,7 @@ export interface PixInstructions {
 export interface BoletoInstructions {
   /** The boleto's digitable line. */
   line: string;
-  /** The boleto PDF; null where the provider has none (the fake). */
+  /** The boleto PDF; null where the provider has none. */
   pdfUrl: string | null;
   /** The last day the boleto can be paid. */
   validUntil: CalendarDay;

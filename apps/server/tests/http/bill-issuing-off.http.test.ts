@@ -28,6 +28,7 @@ import {
   setHighestCount,
 } from '@/tests/test-support/bills';
 import { moduleCalls, stateOf } from '@/tests/test-support/church-modules';
+import { LAUNCH_PRICES, rangePricesOf } from '@/tests/test-support/price-table';
 import {
   startUserHeaderApp,
   type UserHeaderApp,
@@ -125,6 +126,13 @@ describe('BILLING_PROVIDER=off', () => {
       notes: [],
       runningTrials: [],
       turningOff: [],
+      listPrices: [
+        {
+          module: 'scheduling',
+          isOn: true,
+          rangePrices: rangePricesOf(LAUNCH_PRICES),
+        },
+      ],
       totalCentavos: 9900,
     });
   });

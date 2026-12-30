@@ -52,6 +52,7 @@ import type {
   FindChangedChargesInput,
   FindChurchCustomersInput,
   FindLiveChargeInput,
+  PaidWith,
   ParsedWebhook,
   ParseWebhookInput,
   PaymentInstructions,
@@ -111,6 +112,19 @@ const CHARGEBACK = [
   'CHARGEBACK_DISPUTE',
   'AWAITING_CHARGEBACK_REVERSAL',
 ];
+
+/**
+ * How each Asaas `billingType` reads once a charge is paid. Ours are created
+ * `UNDEFINED`, for the payer to choose. Asaas documents the field as the way
+ * of paying, not that it follows the payer's choice: whatever isn't here, a
+ * paid charge still `UNDEFINED` included, reads as unknown.
+ */
+const PAID_WITH: Partial<Record<string, PaidWith>> = {
+  PIX: 'pix',
+  BOLETO: 'boleto',
+  CREDIT_CARD: 'card',
+  DEBIT_CARD: 'card',
+};
 
 /** The Asaas statuses `findChangedCharges` walks for each of ours, one list call each. */
 const LISTED_STATUSES: Record<ProviderChargeStatus, string[]> = {
@@ -870,14 +884,25 @@ function isLive({ state }: AsaasLiveInput): boolean {
 }
 
 function chargeOf({ payment }: AsaasPaymentInput): ProviderCharge {
+  const state = stateOf({ payment });
+  const isPaid = state.status !== 'payable' && state.status !== 'cancelled';
   return {
     chargeId: payment.id,
     customer: payment.customer,
     reference: payment.externalReference ?? '',
     amountCents: Math.round(payment.value * 100),
     dueDay: asaasDayOf({ value: payment.dueDate }),
-    state: stateOf({ payment }),
+    state,
+    paidWith: isPaid ? paidWithOf({ payment }) : null,
+    // A charge removed or refunded has one too: only a payment's is a receipt.
+    receiptUrl: isPaid ? (payment.transactionReceiptUrl ?? null) : null,
   };
+}
+
+function paidWithOf({ payment }: AsaasPaymentInput): PaidWith | null {
+  // Received outside Asaas, by hand: its type says nothing of how.
+  if (payment.status === 'RECEIVED_IN_CASH') return null;
+  return PAID_WITH[payment.billingType ?? ''] ?? null;
 }
 
 function stateOf({ payment }: AsaasPaymentInput): ProviderChargeState {

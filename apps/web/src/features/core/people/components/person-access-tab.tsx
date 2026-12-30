@@ -27,6 +27,7 @@ import type {
   PersonAccessPanelProps,
   RoleOptionsInput,
 } from '@/features/core/people/components/person-access-tab.types';
+import { RemoveFromMinistryDialog } from '@/features/core/people/components/remove-from-ministry-dialog';
 import { TakeRoleDialog } from '@/features/core/people/components/take-role-dialog';
 import { TransferOwnershipDialog } from '@/features/core/people/components/transfer-ownership-dialog';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
@@ -139,6 +140,7 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
     const { ministryName: ministry } = card;
     const leads = card.ministryAccessLevel === 'leader';
     const leader = m.ministry_access_level_leader();
+    const volunteer = m.ministry_access_level_volunteer();
     const canRemove = card.canChangeMinistryAccess || card.canDropLeadership;
     return (
       <>
@@ -158,9 +160,26 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
             }
           />
         ) : null}
-        <Badge variant="outline" className="access-chip text-muted-foreground">
-          {m.ministry_access_level_volunteer()}
-        </Badge>
+        {/* A leader loses Líder first: this one ends their place in the Ministry. */}
+        {!leads && card.canEndMembership ? (
+          <AccessRoleChip
+            label={volunteer}
+            removal={{
+              name: removalName(
+                m.person_access_role_in({ role: volunteer, ministry }),
+              ),
+              isOwn: isSelf,
+              onRemove: () => show({ kind: 'leave', card }),
+            }}
+          />
+        ) : (
+          <Badge
+            variant="outline"
+            className="access-chip text-muted-foreground"
+          >
+            {volunteer}
+          </Badge>
+        )}
         {/* Where they lead already there is no other role to give. */}
         {!leads && card.canChangeMinistryAccess ? (
           <Button
@@ -404,6 +423,16 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
           key={dialog.opening}
           {...dialogProps}
           waitHours={dialog.waitHours}
+        />
+      ) : null}
+      {dialog?.kind === 'leave' ? (
+        <RemoveFromMinistryDialog
+          memberId={person.id}
+          personName={name}
+          card={dialog.card}
+          isSelf={isSelf}
+          open={open}
+          onOpenChange={setOpen}
         />
       ) : null}
       {dialog?.kind === 'level' ? (

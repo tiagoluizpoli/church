@@ -286,6 +286,47 @@ describe('the Acesso tab', () => {
     ).toBe(Node.DOCUMENT_POSITION_FOLLOWING);
   });
 
+  it('takes a Voluntário out of the Ministry from the chip, but never a leader', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(
+      detail({}, [
+        card({ canEndMembership: true }),
+        card({
+          membershipId: 'mm-kids',
+          ministryId: 'm-kids',
+          ministryName: 'Kids',
+          ministryAccessLevel: 'leader',
+          canEndMembership: true,
+        }),
+      ]),
+    );
+    open();
+
+    const inKids = m.person_access_role_in({
+      role: 'Voluntário',
+      ministry: 'Kids',
+    });
+    expect(
+      within(await line('Kids')).queryByRole('button', {
+        name: takeName(inKids),
+      }),
+    ).not.toBeInTheDocument();
+    const inWorship = m.person_access_role_in({
+      role: 'Voluntário',
+      ministry: 'Worship',
+    });
+    await user.click(
+      within(await line('Worship')).getByRole('button', {
+        name: takeName(inWorship),
+      }),
+    );
+    expect(
+      await screen.findByRole('dialog', {
+        name: m.people_remove_from_ministry_title(worship),
+      }),
+    ).toBeVisible();
+  });
+
   it('gives a leader their own roles to drop, without + and Dar perfil', async () => {
     getPerson.mockResolvedValue(ownAsLeader());
     open();
@@ -777,7 +818,7 @@ describe('Dar perfil', () => {
     await user.click(role(places, 'Worship'));
     await user.click(goOn);
 
-    const level = await screen.findByRole('dialog', {
+    const level = await screen.findByRole('alertdialog', {
       name: m.people_make_leader_title({ name: NAME, ministry: 'Worship' }),
     });
     expect(changeMinistryAccess).not.toHaveBeenCalled();
@@ -788,6 +829,23 @@ describe('Dar perfil', () => {
       }),
     );
     expect(grantAccessRole).not.toHaveBeenCalled();
+  });
+
+  it('asks no "Onde" of somebody in one Ministry only', async () => {
+    const user = userEvent.setup();
+    getPerson.mockResolvedValue(detail({}, [card()]));
+    open();
+
+    const dialog = await openGive(user);
+    await user.click(role(dialog, 'Líder do ministério'));
+    expect(within(dialog).queryByText('Onde')).not.toBeInTheDocument();
+    await press(user, dialog, m.person_access_give_continue());
+
+    expect(
+      await screen.findByRole('alertdialog', {
+        name: m.people_make_leader_title(worship),
+      }),
+    ).toBeVisible();
   });
 
   it('goes from a Ministry’s Tornar líder straight to the confirmation', async () => {
@@ -810,7 +868,7 @@ describe('Dar perfil', () => {
     await user.click(button);
 
     expect(
-      await screen.findByRole('dialog', {
+      await screen.findByRole('alertdialog', {
         name: 'Tornar Ana Souza líder de Kids?',
       }),
     ).toBeVisible();

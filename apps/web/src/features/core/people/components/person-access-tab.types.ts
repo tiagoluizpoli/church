@@ -63,7 +63,8 @@ export type AccessDialog =
     }
   | { kind: 'take'; role: ChurchRole }
   | { kind: 'transfer'; waitHours: number; opening: string }
-  | { kind: 'level'; card: GetPerson200MinistriesItem };
+  | { kind: 'level'; card: GetPerson200MinistriesItem }
+  | { kind: 'leave'; card: GetPerson200MinistriesItem };
 
 /** Faturamento opens it too, for a holder who can't open their own page: it needs only these. */
 export interface TakeRoleDialogProps {
@@ -140,8 +141,6 @@ export interface RoleOption {
 
 export interface RoleOptionCardProps {
   option: RoleOption;
-  /** The person's page, for the pointer to "Adicionar a um ministério". */
-  addToMinistryOf?: string;
 }
 
 export interface PlaceChoiceProps {

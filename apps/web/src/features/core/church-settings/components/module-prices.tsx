@@ -9,7 +9,12 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { ModulePricesProps } from '@/features/core/church-settings/components/module-prices.types';
-import { isInTrial } from '@/features/core/church-settings/components/module-state-meaning';
+import {
+  isFreeForGood,
+  isFreeToday,
+  isUnderLock,
+  staysOn,
+} from '@/features/core/church-settings/components/module-state-meaning';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { cn } from '@/lib/utils';
 import { formatListPrice } from '@/shared/billing/format-list-price';
@@ -35,24 +40,21 @@ export function ModulePrices({ modules, on, memberRange }: ModulePricesProps) {
       rangePrices.find(({ from }) => from === size)?.priceReais ?? null;
 
   // What goes on being charged: on, and not on its way out.
-  const kept = on.filter(({ turningOff }) => !turningOff);
+  const kept = on.filter(staysOn);
   /** Null with any price missing: the sum would be a wrong number. */
   const totalAt = (size: number) =>
     on.some((item) => priceAt(size)(item) === null)
       ? null
       : kept.reduce((sum, item) => sum + (priceAt(size)(item) ?? 0), 0);
-  // A locked Module is not billed, and one free with no end has no day to pay from.
   const isUnbilled = on.some(
-    ({ locked, lockWaiting, free }) =>
-      locked || lockWaiting || (free !== null && free.lastDay === null),
+    (item) => isUnderLock(item) || isFreeForGood(item),
   );
   const hasTotal =
     kept.length > 1 &&
     !isUnbilled &&
     sizes.some(({ from }) => totalAt(from) !== null);
-  const hasFree = kept.some(
-    ({ free, trial }) =>
-      free !== null || isInTrial({ trial, timeZone: churchTimezone }),
+  const hasFree = kept.some((item) =>
+    isFreeToday({ item, timeZone: churchTimezone }),
   );
   const totalLabel = (
     hasFree

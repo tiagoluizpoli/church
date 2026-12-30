@@ -2967,6 +2967,7 @@
   "church_modules_stat_on": "Modules on",
   "church_modules_stat_on_value": "{on} of {count}",
   "church_modules_stat_price": "Price per month",
+  "church_modules_stat_price_after_free": "After the free period",
   "church_modules_range_title": "Price range",
   "church_modules_range_members_one": "Month's highest: 1 member",
   "church_modules_range_members": "Month's highest: {count} members",

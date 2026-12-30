@@ -34,6 +34,10 @@ export interface WaitingTextInput extends Pick<TurnOnMeaningInput, 'timeZone'> {
   lastDayOn: string | null;
 }
 
+export interface FreeTodayInput extends Pick<InTrialInput, 'timeZone'> {
+  item: ChurchModule;
+}
+
 export interface InTrialInput extends Pick<TurnOnMeaningInput, 'timeZone'> {
   trial: ChurchModule['trial'];
 }

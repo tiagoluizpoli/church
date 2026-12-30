@@ -344,8 +344,17 @@ describe('the header chips', () => {
     open();
 
     expect(await chip('on')).toHaveTextContent('Módulos ligados2 de 3');
-    expect(await chip('price')).toHaveTextContent(/Preço por mêsR\$\s178$/);
+    expect(await chip('price')).toHaveTextContent(
+      /Depois do período grátisR\$\s178\/mês$/,
+    );
     expect(await chip('range')).toHaveTextContent('151 a 500 membros');
+  });
+
+  it('call it the price per month once nothing is free', async () => {
+    modules = [item('scheduling', [50, 99, 139])];
+    open();
+
+    expect(await chip('price')).toHaveTextContent(/Preço por mêsR\$\s99$/);
   });
 
   it('charge nothing for what is free with no end', async () => {

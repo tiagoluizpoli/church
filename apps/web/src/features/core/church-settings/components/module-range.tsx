@@ -18,6 +18,8 @@ export function ModuleRange({
   ...prices
 }: ModuleRangeProps) {
   const { modules, memberRange } = prices;
+  const count = formatCount(memberCount);
+  const range = rangeText(memberRange);
   const titleId = useId();
   const [isOpen, setIsOpen] = useState(false);
   return (
@@ -33,12 +35,10 @@ export function ModuleRange({
           <p className="text-muted-foreground text-sm tabular-nums">
             {memberCount === 1
               ? m.church_modules_range_members_one()
-              : m.church_modules_range_members({
-                  count: formatCount(memberCount),
-                })}
+              : m.church_modules_range_members({ count })}
           </p>
           <p id={reasonId} className="sr-only">
-            {m.church_modules_prices_reason({ range: rangeText(memberRange) })}
+            {m.church_modules_prices_reason({ range })}
           </p>
         </div>
         <RowViewAction
@@ -75,9 +75,7 @@ export function ModuleRange({
         wide
         onOpenChange={setIsOpen}
         title={m.church_modules_prices_title()}
-        description={m.church_modules_prices_count({
-          count: formatCount(memberCount),
-        })}
+        description={m.church_modules_prices_count({ count })}
         data-testid="module-prices-window"
       >
         <ModulePrices {...prices} />

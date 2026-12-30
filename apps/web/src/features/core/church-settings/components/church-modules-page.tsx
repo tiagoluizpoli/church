@@ -34,12 +34,15 @@ export function ChurchModulesPage({
   onAsked,
   payment,
   billingAlert,
+  isAlertKnown,
   setupProgress,
   onModulesChanged,
 }: ChurchModulesPageProps) {
   const modulesQuery = useChurchModules();
   const { data } = modulesQuery;
   useAccessFollowsModules(data?.modules);
+  // Everything lands at once: one part after another would push the page down.
+  const isLoading = !isAlertKnown || (!data && !modulesQuery.isError);
   const listTitleId = useId();
   const reasonId = useId();
   const modules = data?.modules.flatMap(({ module, ...state }) =>
@@ -57,90 +60,97 @@ export function ChurchModulesPage({
         description={m.church_modules_description()}
         autoFocusTitle
         aside={
-          data && modules ? (
+          !isLoading && data && modules ? (
             <ModulesStats modules={modules} memberRange={data.memberRange} />
           ) : undefined
         }
       />
-      {billingAlert}
-      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
-        <section
-          aria-labelledby={listTitleId}
-          className="surface-panel @container flex flex-col overflow-hidden"
+      {/* Mounted from the start, so it asks with the rest. */}
+      <div className={isLoading ? 'hidden' : 'contents'}>{billingAlert}</div>
+      {isLoading ? (
+        <Pending
+          label={m.church_modules_loading()}
+          className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]"
         >
-          <div className="space-y-4 p-4 md:px-5">
-            <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
-              <div className="space-y-1">
-                <h2 id={listTitleId} className="workspace-section-title">
-                  {m.church_modules_list_title()}
-                </h2>
-                {seesBills ? null : (
-                  <p className="text-pretty text-muted-foreground text-sm">
-                    {m.church_modules_bills_with()}
-                  </p>
-                )}
+          <Skeleton className="h-96 w-full" />
+          <Skeleton className="h-96 w-full" />
+        </Pending>
+      ) : (
+        <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
+          <section
+            aria-labelledby={listTitleId}
+            className="surface-panel @container flex flex-col overflow-hidden"
+          >
+            <div className="space-y-4 p-4 md:px-5">
+              <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-1">
+                <div className="space-y-1">
+                  <h2 id={listTitleId} className="workspace-section-title">
+                    {m.church_modules_list_title()}
+                  </h2>
+                  {seesBills ? null : (
+                    <p className="text-pretty text-muted-foreground text-sm">
+                      {m.church_modules_bills_with()}
+                    </p>
+                  )}
+                </div>
+                {seesBills ? (
+                  <Link
+                    to="/app/billing"
+                    className="font-medium text-primary text-sm underline underline-offset-4 max-md:py-3"
+                  >
+                    {m.church_modules_see_bills()}
+                  </Link>
+                ) : null}
               </div>
-              {seesBills ? (
-                <Link
-                  to="/app/billing"
-                  className="font-medium text-primary text-sm underline underline-offset-4 max-md:py-3"
-                >
-                  {m.church_modules_see_bills()}
-                </Link>
+              {data?.terms && !data.terms.isAccepted ? (
+                <TermsAlert
+                  terms={data.terms}
+                  hasModuleOn={data.modules.some(({ isOn }) => isOn)}
+                />
               ) : null}
+              {data?.terms?.announced ? (
+                <AnnouncedTermsLine announced={data.terms.announced} />
+              ) : null}
+              {data ? null : (
+                <RetryAlert
+                  testId="church-modules-error"
+                  message={m.church_modules_load_failed()}
+                  onRetry={() => modulesQuery.refetch()}
+                />
+              )}
             </div>
-            {data?.terms && !data.terms.isAccepted ? (
-              <TermsAlert
+            {data && modules ? (
+              <ModulesList
+                modules={modules}
+                memberRange={data.memberRange}
+                reasonId={reasonId}
+                openCycles={data.openCycles}
                 terms={data.terms}
-                hasModuleOn={data.modules.some(({ isOn }) => isOn)}
+                turnOnBlocked={data.turnOnBlocked}
+                seesBills={seesBills}
+                bills={bills}
+                asked={asked}
+                onAsked={onAsked}
+                payment={payment}
+                setupProgress={setupProgress}
+                onModulesChanged={onModulesChanged}
               />
             ) : null}
-            {data?.terms?.announced ? (
-              <AnnouncedTermsLine announced={data.terms.announced} />
-            ) : null}
-            {data ? null : modulesQuery.isError ? (
-              <RetryAlert
-                testId="church-modules-error"
-                message={m.church_modules_load_failed()}
-                onRetry={() => modulesQuery.refetch()}
+          </section>
+          <div className="flex flex-col gap-4">
+            <ModulesIncluded />
+            {data && priced && priced.length > 0 ? (
+              <ModuleRange
+                modules={priced}
+                on={modules?.filter(({ isOn }) => isOn) ?? []}
+                memberRange={data.memberRange}
+                memberCount={data.memberCount}
+                reasonId={reasonId}
               />
-            ) : (
-              <Pending label={m.church_modules_loading()}>
-                <Skeleton className="h-28 w-full" />
-              </Pending>
-            )}
+            ) : null}
           </div>
-          {data && modules ? (
-            <ModulesList
-              modules={modules}
-              memberRange={data.memberRange}
-              reasonId={reasonId}
-              openCycles={data.openCycles}
-              terms={data.terms}
-              turnOnBlocked={data.turnOnBlocked}
-              seesBills={seesBills}
-              bills={bills}
-              asked={asked}
-              onAsked={onAsked}
-              payment={payment}
-              setupProgress={setupProgress}
-              onModulesChanged={onModulesChanged}
-            />
-          ) : null}
-        </section>
-        <div className="flex flex-col gap-4">
-          <ModulesIncluded />
-          {data && priced && priced.length > 0 ? (
-            <ModuleRange
-              modules={priced}
-              on={modules?.filter(({ isOn }) => isOn) ?? []}
-              memberRange={data.memberRange}
-              memberCount={data.memberCount}
-              reasonId={reasonId}
-            />
-          ) : null}
         </div>
-      </div>
+      )}
     </WorkspacePage>
   );
 }

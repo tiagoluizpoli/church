@@ -6,6 +6,12 @@ import type {
   OwnPermission,
 } from '@/shared/hooks/caller-access.types';
 
+/** What marks a Module on screen. */
+export interface ModuleLook {
+  icon: LucideIcon;
+  tone: ChipTone;
+}
+
 /** One thing a Module gives the Church, and the screen where it happens. */
 export interface ModuleResult {
   /** The screen's name, as the menu has it. */

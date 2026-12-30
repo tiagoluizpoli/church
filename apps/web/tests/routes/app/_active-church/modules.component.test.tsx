@@ -2058,6 +2058,44 @@ describe('the missing billing details alert', () => {
     expect(await screen.findByRole('status', { name: ALERT })).toBeVisible();
   });
 
+  it('holds the page until it is known, so nothing jumps when it comes', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    mswServer.use(
+      http.get(`${API}/billing/profile`, async () => {
+        await asked;
+        return HttpResponse.json(UNSAVED);
+      }),
+    );
+    open();
+    await waitFor(() => expect(reads).toBe(1));
+    expect(
+      await screen.findByRole('status', { name: m.church_modules_loading() }),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('switch')).toBeNull();
+
+    answer();
+
+    expect(await theSwitch()).toBeVisible();
+    expect(screen.getByRole('status', { name: ALERT })).toBeVisible();
+  });
+
+  it('does not hold the page when the profile cannot be read', async () => {
+    caller = { isChurchAdmin: true, seesBills: true };
+    mswServer.use(
+      http.get(`${API}/billing/profile`, () =>
+        HttpResponse.json({}, { status: 500 }),
+      ),
+    );
+    open();
+
+    expect(await theSwitch()).toBeVisible();
+    expect(screen.queryByRole('status', { name: ALERT })).toBeNull();
+  });
+
   it('is not there once the profile is saved', async () => {
     caller = { isChurchAdmin: true, seesBills: true };
     open();

@@ -51,9 +51,10 @@ function nextBillQuery({ churchId, changes }: NextBillQueryInput) {
 }
 
 /** The Active Church's Billing Profile, or its prefill marked not saved. */
-export function useBillingProfile() {
+export function useBillingProfile({ enabled = true }: UseBillingInput = {}) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
   return useQuery({
+    enabled,
     queryKey: [...BILLING_PROFILE_KEY, churchId],
     queryFn: () => billingApi.getBillingProfile(),
     meta: { showsOwnError: true },

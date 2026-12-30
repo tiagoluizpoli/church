@@ -7,6 +7,7 @@ import {
   BILLS_KEY,
   NEXT_BILL_KEY,
   useBilling,
+  useBillingProfile,
   useChangedBill,
 } from '@/features/billing/billing-queries';
 import { ChangedBillFacts } from '@/features/billing/components/changed-bill-facts';
@@ -42,7 +43,7 @@ function ChurchModulesRoute() {
 /** Módulos with Billing's parts: its alerts, and the asked change's amounts in the confirm window. */
 function ModulesWithBilling() {
   const queryClient = useQueryClient();
-  const { access } = useCallerCapabilities();
+  const { access, modulesOn = [] } = useCallerCapabilities();
   const scope = useCallerCapabilitiesScope();
   const churchId = scope?.churchId ?? '';
   const userId = scope?.userId ?? '';
@@ -62,6 +63,10 @@ function ModulesWithBilling() {
     enabled: seesBills && isPriced === true && asked?.isOpen === true,
   });
   const { data: billing } = useBilling({ enabled: seesBills });
+  // Whether its alert comes; one failed try is enough to stop waiting.
+  const profile = useBillingProfile({ enabled: seesBills });
+  const isAlertKnown =
+    !seesBills || !profile.isPending || profile.failureCount > 0;
   // Início's own read: which steps are left is decided there, for who sees them there.
   const setup = useSetupProgress({
     churchId,
@@ -70,7 +75,7 @@ function ModulesWithBilling() {
       userId !== '' &&
       access.heldAnywhere({ permission: 'core:church-settings.view' }) !==
         null &&
-      (modules.data?.modules.some(({ isOn }) => isOn) ?? false),
+      modulesOn.length > 0,
   });
 
   return (
@@ -101,6 +106,7 @@ function ModulesWithBilling() {
           : null
       }
       setupProgress={setup.data}
+      isAlertKnown={isAlertKnown}
       billingAlert={
         <>
           <ModulesOverdueAlert turnOnBlocked={modules.data?.turnOnBlocked} />

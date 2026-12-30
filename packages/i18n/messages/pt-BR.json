@@ -2967,6 +2967,7 @@
   "church_modules_stat_on": "Módulos ligados",
   "church_modules_stat_on_value": "{on} de {count}",
   "church_modules_stat_price": "Preço por mês",
+  "church_modules_stat_price_after_free": "Depois do período grátis",
   "church_modules_range_title": "Faixa de preço",
   "church_modules_range_members_one": "Máximo do mês: 1 membro",
   "church_modules_range_members": "Máximo do mês: {count} membros",

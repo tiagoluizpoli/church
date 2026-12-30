@@ -10,13 +10,17 @@ import { cn } from '@/lib/utils';
 import { ToneChip } from '@/shared/components/tone-chip';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
+/** Past this many Modules a cell has room only for the names. */
+const MOST_WITH_ENTRIES = 3;
+
 /** A screen's name; an off Module has none to open, and only who has it in the menu gets the way in. */
 export function ResultName({
   isOn,
   result: { to, permission, screen },
   className,
 }: ResultNameProps) {
-  const { access } = useCallerCapabilities();
+  // The route already asks; a name for each screen must not ask again.
+  const { access } = useCallerCapabilities({ onlyWatches: true });
   return isOn && access.heldAnywhere({ permission }) !== null ? (
     <Link
       to={to}
@@ -42,7 +46,7 @@ export function ModuleResults({
 }: ModuleResultsProps) {
   const results: ModuleResult[] = MODULE_TEXTS[module].results;
   if (results.length === 0) return null;
-  if (count > 3) {
+  if (count > MOST_WITH_ENTRIES) {
     return (
       <ul className="@min-[54rem]:flex hidden flex-wrap gap-x-4 gap-y-1">
         {results.map((result) => (

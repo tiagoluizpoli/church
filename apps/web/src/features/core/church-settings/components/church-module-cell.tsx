@@ -38,6 +38,9 @@ import {
   requestErrorMessage,
 } from '@/shared/utils/request-error-message';
 
+/** This many Modules make two even rows, not three and one. */
+const TWO_BY_TWO = 4;
+
 /** The server says why, in words for who asked (#1918). */
 const TURN_OFF_NOT_CANCELLABLE = 'MODULE_TURN_OFF_AUTOMATIC';
 
@@ -160,7 +163,9 @@ export function ModuleCell({
       className={cn(
         'grow border-s border-t p-4 text-sm md:px-5',
         // Three to a row at most, by the room there is; four go two by two.
-        count === 4 ? 'basis-[max(17rem,40%)]' : 'basis-[max(17rem,30%)]',
+        count === TWO_BY_TWO
+          ? 'basis-[max(17rem,40%)]'
+          : 'basis-[max(17rem,30%)]',
       )}
     >
       <div className="flex h-full flex-col gap-3">

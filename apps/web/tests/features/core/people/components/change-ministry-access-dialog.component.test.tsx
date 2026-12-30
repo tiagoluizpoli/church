@@ -153,7 +153,10 @@ async function openDialog(kind: 'leader' | 'volunteer') {
     action:
       kind === 'leader' ? m.people_make_leader() : m.people_make_volunteer(),
   });
-  const dialog = await screen.findByRole('dialog');
+  // Making a leader is a yes/no box; making a volunteer can ask for Roles.
+  const dialog = await screen.findByRole(
+    kind === 'leader' ? 'alertdialog' : 'dialog',
+  );
   return { user, dialog, queryClient, router };
 }
 
@@ -249,9 +252,7 @@ describe('Make leader / Make volunteer', () => {
       accessLevel: 'leader',
     });
     resolve({ changed: true });
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(toastSuccess).toHaveBeenCalledWith(
       m.people_made_leader_toast(names),
     );
@@ -406,9 +407,7 @@ describe('Make leader / Make volunteer', () => {
     expect(dialog).toBeVisible();
 
     await submit();
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(changeMinistryAccess).toHaveBeenCalledTimes(2);
   });
 
@@ -439,9 +438,7 @@ describe('Make leader / Make volunteer', () => {
       within(dialog).getByRole('button', { name: m.people_make_leader() }),
     );
 
-    await waitFor(() =>
-      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
-    );
+    await waitFor(() => expect(dialog).not.toBeInTheDocument());
     expect(toastError).toHaveBeenCalledWith(m.people_detail_not_found());
     await waitFor(() =>
       expect(getPerson.mock.calls.length).toBeGreaterThan(readsBefore),

@@ -1435,7 +1435,7 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
         name: m.people_make_leader(),
       }),
     );
-    const dialog = await screen.findByRole('dialog', {
+    const dialog = await screen.findByRole('alertdialog', {
       name: m.people_make_leader_title({
         name: 'Ana Souza',
         ministry: 'Worship',
@@ -1468,7 +1468,7 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
         name: m.ministry_members_remove(),
       }),
     );
-    const dialog = await screen.findByRole('alertdialog', {
+    const dialog = await screen.findByRole('dialog', {
       name: m.people_remove_from_ministry_title({
         name: 'Ana Souza',
         ministry: 'Worship',

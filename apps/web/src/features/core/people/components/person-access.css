@@ -1,6 +1,24 @@
 /* The Acesso tab's role chips, loaded with the person's route and out of the entry stylesheet's
    budget. Unlayered, so it wins over the shared Badge's utilities. */
 
+/* Fixed columns: "Perfis" stays in one place from person to person. */
+.access-table table {
+  table-layout: fixed;
+}
+.access-table th:nth-child(1) {
+  width: 20%;
+}
+.access-table th:nth-child(3) {
+  width: 32%;
+}
+.access-dates {
+  display: flex;
+  flex-wrap: wrap;
+  column-gap: 1rem;
+  /* The table's cells never wrap; on a narrow one the end of the date was cut off. */
+  white-space: normal;
+  font-variant-numeric: tabular-nums;
+}
 .access-chips {
   display: flex;
   flex-wrap: wrap;

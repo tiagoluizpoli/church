@@ -15,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
 import {
   CHURCH_ROLES,
+  churchRoleAllows,
   isChurchRole,
   leaderAllows,
 } from '@/features/core/people/components/access-roles';
@@ -83,7 +84,7 @@ function roleOptions({
       id,
       name: CHURCH_ROLES[id].name(),
       module: CHURCH_ROLES[id].module(),
-      allows: CHURCH_ROLES[id].allows(),
+      allows: churchRoleAllows({ role: id, roles: panel.access.roles }) ?? '',
       reason: churchRoleReason({ ...panel, role: id }),
     }));
   return [
@@ -98,62 +99,55 @@ function roleOptions({
   ];
 }
 
-function RoleOptionCard({ option, addToMinistryOf }: RoleOptionCardProps) {
+function RoleOptionCard({ option }: RoleOptionCardProps) {
   const id = useId();
   const { reason } = option;
   return (
-    <div className="space-y-1">
-      <Label
-        data-unavailable={reason ? '' : undefined}
-        className={`${OPTION_CARD} items-start`}
-      >
-        <RadioGroupItem
-          value={option.id}
-          disabled={Boolean(reason)}
-          className="mt-0.5"
-          aria-labelledby={`${id}-name`}
-          aria-describedby={`${id}-allows${reason ? ` ${id}-reason` : ''}`}
-        />
-        <span className="min-w-0 flex-1 space-y-0.5">
-          <span className="flex items-baseline justify-between gap-2">
-            <span id={`${id}-name`} data-muted className="font-medium">
-              {option.name}
-            </span>
-            {/* "Igreja" sits on every Core role, so it tells nothing apart. */}
-            {option.module !== m.access_role_module_core() ? (
-              <span data-muted className="text-muted-foreground text-xs">
-                {option.module}
-              </span>
-            ) : null}
-          </span>
+    <Label
+      data-unavailable={reason ? '' : undefined}
+      className={`${OPTION_CARD} items-start`}
+    >
+      <RadioGroupItem
+        value={option.id}
+        disabled={Boolean(reason)}
+        className="mt-0.5"
+        aria-labelledby={`${id}-name`}
+        aria-describedby={`${id}-allows${reason ? ` ${id}-reason` : ''}`}
+      />
+      <span className="min-w-0 flex-1 space-y-0.5">
+        <span className="flex items-baseline justify-between gap-2">
           <span
-            id={`${id}-allows`}
-            data-muted
-            className="block text-muted-foreground text-xs leading-snug"
+            id={`${id}-name`}
+            className={
+              reason ? 'font-medium text-muted-foreground' : 'font-medium'
+            }
           >
-            {option.allows}
+            {option.name}
           </span>
-          {reason ? (
-            <span
-              id={`${id}-reason`}
-              className="flex items-center gap-1 font-medium text-xs"
-            >
-              <Ban aria-hidden="true" className="size-3.5 shrink-0" />
-              {reason}
+          {/* "Igreja" sits on every Core role, so it tells nothing apart. */}
+          {option.module !== m.access_role_module_core() ? (
+            <span className="text-muted-foreground text-xs leading-none">
+              {option.module}
             </span>
           ) : null}
         </span>
-      </Label>
-      {addToMinistryOf ? (
-        <Link
-          to="/app/people/$memberId"
-          params={{ memberId: addToMinistryOf }}
-          className="inline-flex min-h-11 items-center text-sm underline underline-offset-2 md:min-h-0"
+        <span
+          id={`${id}-allows`}
+          className="block text-muted-foreground text-xs leading-snug"
         >
-          {m.people_add_to_ministry_open()}
-        </Link>
-      ) : null}
-    </div>
+          {option.allows}
+        </span>
+        {reason ? (
+          <span
+            id={`${id}-reason`}
+            className="flex items-center gap-1 font-medium text-xs"
+          >
+            <Ban aria-hidden="true" className="size-3.5 shrink-0" />
+            {reason}
+          </span>
+        ) : null}
+      </span>
+    </Label>
   );
 }
 
@@ -183,7 +177,14 @@ function PlaceChoice({ ministries, value, onChange }: PlaceChoiceProps) {
               aria-describedby={leads ? `${nameId}-reason` : undefined}
             />
             <span className="min-w-0 space-y-0.5">
-              <span id={nameId} data-muted className="block font-medium">
+              <span
+                id={nameId}
+                className={
+                  leads
+                    ? 'block font-medium text-muted-foreground'
+                    : 'block font-medium'
+                }
+              >
                 {card.ministryName}
               </span>
               {leads ? (
@@ -201,7 +202,7 @@ function PlaceChoice({ ministries, value, onChange }: PlaceChoiceProps) {
 
 /**
  * Dar perfil. A Church-wide role is given here; Líder do ministério, the last option, asks where
- * under itself and goes on in the change-level dialog, with its own steps.
+ * below the options and goes on in the change-level dialog, with its own steps.
  */
 export function GiveRoleDialog({
   person,
@@ -221,6 +222,7 @@ export function GiveRoleDialog({
 
   const schedulingOff = useModuleOff({ module: 'scheduling' });
   const options = roleOptions({ person, access, schedulingOff });
+  const nothingToGive = options.every(({ reason }) => reason);
   // A refresh behind the open dialog can close off what was picked.
   const option = options.find(({ id, reason }) => id === picked && !reason);
   const volunteersIn = ministries.filter(
@@ -272,13 +274,13 @@ export function GiveRoleDialog({
           : m.person_access_give_title({ name })
       }
       description={
-        isSelf
-          ? m.person_access_give_description_self()
-          : m.person_access_give_description()
+        nothingToGive
+          ? m.person_access_give_nothing()
+          : isSelf
+            ? m.person_access_give_description_self()
+            : m.person_access_give_description()
       }
-      medium
-      // Only where Líder can be chosen does anything appear below.
-      grows={options.some(({ id, reason }) => id === 'leader' && !reason)}
+      wide
       closeDisabled={give.isPending}
       footer={
         <>
@@ -288,29 +290,32 @@ export function GiveRoleDialog({
             onClick={close}
             disabled={give.isPending}
           >
-            {m.people_access_cancel()}
+            {nothingToGive ? m.shell_close() : m.people_access_cancel()}
           </Button>
-          <Button
-            type="button"
-            disabled={!ready || give.isPending}
-            onClick={submit}
-          >
-            {give.isPending ? <Spinner /> : null}
-            {give.isPending
-              ? m.people_access_saving()
-              : option?.id === 'leader'
-                ? m.person_access_give_continue()
-                : m.person_access_give()}
-          </Button>
+          {nothingToGive ? null : (
+            <Button
+              type="button"
+              disabled={!ready || give.isPending}
+              onClick={submit}
+            >
+              {give.isPending ? <Spinner /> : null}
+              {give.isPending
+                ? m.people_access_saving()
+                : option?.id === 'leader'
+                  ? m.person_access_give_continue()
+                  : m.person_access_give()}
+            </Button>
+          )}
         </>
       }
     >
-      <div className="space-y-2">
+      <div className="place-levels space-y-2">
         <p id={legendId} className="font-medium text-sm">
           {m.person_access_give_role_legend()}
         </p>
         <RadioGroup
           aria-labelledby={legendId}
+          className="place-level-options"
           value={option?.id ?? ''}
           onValueChange={(next) => {
             setPicked(String(next));
@@ -318,19 +323,21 @@ export function GiveRoleDialog({
           }}
         >
           {options.map((entry) => (
-            <RoleOptionCard
-              key={entry.id}
-              option={entry}
-              addToMinistryOf={
-                entry.id === 'leader' && ministries.length === 0
-                  ? memberId
-                  : undefined
-              }
-            />
+            <RoleOptionCard key={entry.id} option={entry} />
           ))}
         </RadioGroup>
-        {option?.id === 'leader' ? (
-          <div className="give-role-place space-y-2">
+        {ministries.length === 0 ? (
+          <Link
+            to="/app/people/$memberId"
+            params={{ memberId }}
+            className="inline-flex min-h-11 items-center text-sm underline underline-offset-2 md:min-h-0"
+          >
+            {m.people_add_to_ministry_open()}
+          </Link>
+        ) : null}
+        {/* With one Ministry there is nothing to choose; the next window names it. */}
+        {option?.id === 'leader' && ministries.length > 1 ? (
+          <div className="space-y-2 pt-2">
             <p className="font-medium text-sm">
               {m.person_access_give_place_legend()}
             </p>

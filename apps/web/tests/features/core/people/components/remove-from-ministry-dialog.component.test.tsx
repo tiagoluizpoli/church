@@ -75,6 +75,7 @@ function card(
     ministryName: 'Worship',
     ministryAccessLevel: 'volunteer',
     isLastLeader: false,
+    leaderSince: null,
     roles: [{ id: 'r-singer', name: 'Singer', archived: false }],
     canEditRoles: false,
     canChangeMinistryAccess: false,
@@ -129,14 +130,12 @@ async function openDialog(title = m.people_remove_from_ministry_title(names)) {
     ministry: 'Worship',
     action: m.ministry_members_remove(),
   });
-  const dialog = await screen.findByRole('alertdialog', {
+  const dialog = await screen.findByRole('dialog', {
     name: title,
   });
-  // The dialog settles its initial focus on Cancel before anyone types.
+  // The window settles its initial focus before anyone types.
   await waitFor(() =>
-    expect(
-      within(dialog).getByRole('button', { name: m.people_access_cancel() }),
-    ).toHaveFocus(),
+    expect(dialog.contains(document.activeElement)).toBe(true),
   );
   return { user, dialog, router };
 }
@@ -214,7 +213,7 @@ describe('Remove from Ministry', () => {
       within(dialog).getByRole('button', { name: m.people_access_cancel() }),
     );
     await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(endMinistryMembership).not.toHaveBeenCalled();
   });
@@ -240,7 +239,7 @@ describe('Remove from Ministry', () => {
     expect(
       await screen.findByText(m.people_detail_no_ministries()),
     ).toBeVisible();
-    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(endMinistryMembership).toHaveBeenCalledWith('mem-1', 'mm-1', {});
     expect(toastSuccess).toHaveBeenCalledWith(
       m.people_removed_from_ministry_toast(names),
@@ -266,15 +265,22 @@ describe('Remove from Ministry', () => {
     );
   });
 
-  it('opens on Cancel, not the optional message, so a phone keeps its keyboard closed', async () => {
+  it('opens away from the optional message on a phone, so its keyboard stays closed', async () => {
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: !query.includes('min-width'),
+          media: query,
+          addEventListener: () => undefined,
+          removeEventListener: () => undefined,
+        }) as unknown as MediaQueryList,
+    );
     const { dialog } = await openDialog();
 
     expect(
-      within(dialog).getByRole('button', { name: m.people_access_cancel() }),
-    ).toHaveFocus();
-    expect(
       within(dialog).getByRole('textbox', { name: 'Mensagem (opcional)' }),
     ).not.toHaveFocus();
+    matchMedia.mockRestore();
   });
 
   it('sends no message when only spaces were typed', async () => {
@@ -358,7 +364,7 @@ describe('Remove from Ministry', () => {
       '/app/schedules/m-worship/c-11/assign',
     );
     expect(link).toHaveAttribute('target', '_blank');
-    expect(screen.getByRole('alertdialog')).toBeVisible();
+    expect(screen.getByRole('dialog')).toBeVisible();
   });
 
   it('keeps the confirmation after an unexpected failure so it can be retried', async () => {
@@ -373,7 +379,7 @@ describe('Remove from Ministry', () => {
     );
     await user.click(confirmButton(dialog));
     await waitFor(() =>
-      expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument(),
+      expect(screen.queryByRole('dialog')).not.toBeInTheDocument(),
     );
     expect(endMinistryMembership).toHaveBeenCalledTimes(2);
   });

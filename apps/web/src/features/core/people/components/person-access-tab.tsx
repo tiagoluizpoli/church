@@ -13,6 +13,7 @@ import {
   churchRoleAllows,
   isChurchRole,
   leaderAllows,
+  volunteerAllows,
 } from '@/features/core/people/components/access-roles';
 import { ChangeMinistryAccessDialog } from '@/features/core/people/components/change-ministry-access-dialog';
 import { GiveRoleDialog } from '@/features/core/people/components/give-role-dialog';
@@ -21,14 +22,18 @@ import { PendingOwnershipTransfer } from '@/features/core/people/components/pend
 import type {
   AccessDialog,
   AccessPlace,
+  DatedRole,
   HeldRoleLine,
   PersonAccessPanelProps,
   RoleOptionsInput,
 } from '@/features/core/people/components/person-access-tab.types';
+import { RemoveFromMinistryDialog } from '@/features/core/people/components/remove-from-ministry-dialog';
 import { TakeRoleDialog } from '@/features/core/people/components/take-role-dialog';
 import { TransferOwnershipDialog } from '@/features/core/people/components/transfer-ownership-dialog';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useModuleOff } from '@/shared/hooks/use-module-off';
+import { useTimezone } from '@/shared/hooks/use-timezone';
+import { formatDayOf } from '@/shared/utils/church-time';
 import { randomId } from '@/shared/utils/id';
 
 const CHURCH_LINE = 'church';
@@ -43,25 +48,31 @@ export function PersonAccessTab({ person }: MemberDetailProps) {
   return access ? <PersonAccessPanel person={person} access={access} /> : null;
 }
 
-/** One line per role held, in Dar perfil's words; Membro and Voluntário come with belonging and say nothing. */
+/** One line per role the table shows, in Dar perfil's words. */
 function heldRoleLines({
   person,
   access,
   schedulingOff,
 }: RoleOptionsInput): HeldRoleLine[] {
-  const lines = access.roles.flatMap(({ role }) => {
-    const allows = churchRoleAllows(role);
+  const { roles } = access;
+  const { ministries } = person;
+  const lines = roles.flatMap(({ role }) => {
+    const allows = churchRoleAllows({ role, roles });
     return allows ? [{ name: accessRoleName(role), allows }] : [];
   });
-  return person.ministries.some((card) => card.ministryAccessLevel === 'leader')
-    ? [
-        ...lines,
-        {
-          name: m.ministry_access_level_leader(),
-          allows: leaderAllows({ schedulingOff }),
-        },
-      ]
-    : lines;
+  if (roles.length === 0) {
+    const allows = m.access_role_member_allows();
+    lines.push({ name: m.access_role_member(), allows });
+  }
+  if (ministries.some((card) => card.ministryAccessLevel === 'leader')) {
+    const allows = leaderAllows({ schedulingOff });
+    lines.push({ name: m.ministry_access_level_leader(), allows });
+  }
+  if (ministries.length > 0) {
+    const allows = volunteerAllows({ schedulingOff });
+    lines.push({ name: m.ministry_access_level_volunteer(), allows });
+  }
+  return lines;
 }
 
 function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
@@ -76,6 +87,7 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
   const transferReasonId = useId();
   const { memberId: ownMemberId } = useCallerCapabilities();
   const schedulingOff = useModuleOff({ module: 'scheduling' });
+  const { churchTimezone: timeZone } = useTimezone();
 
   const show = (next: AccessDialog) => {
     acted.current = true;
@@ -128,6 +140,7 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
     const { ministryName: ministry } = card;
     const leads = card.ministryAccessLevel === 'leader';
     const leader = m.ministry_access_level_leader();
+    const volunteer = m.ministry_access_level_volunteer();
     const canRemove = card.canChangeMinistryAccess || card.canDropLeadership;
     return (
       <>
@@ -147,9 +160,26 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
             }
           />
         ) : null}
-        <Badge variant="outline" className="access-chip text-muted-foreground">
-          {m.ministry_access_level_volunteer()}
-        </Badge>
+        {/* A leader loses Líder first: this one ends their place in the Ministry. */}
+        {!leads && card.canEndMembership ? (
+          <AccessRoleChip
+            label={volunteer}
+            removal={{
+              name: removalName(
+                m.person_access_role_in({ role: volunteer, ministry }),
+              ),
+              isOwn: isSelf,
+              onRemove: () => show({ kind: 'leave', card }),
+            }}
+          />
+        ) : (
+          <Badge
+            variant="outline"
+            className="access-chip text-muted-foreground"
+          >
+            {volunteer}
+          </Badge>
+        )}
         {/* Where they lead already there is no other role to give. */}
         {!leads && card.canChangeMinistryAccess ? (
           <Button
@@ -173,6 +203,51 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
       {card ? ministryChips(card) : churchChips()}
     </div>
   );
+  /** The roles given on a known day. Membro and Voluntário were never given, so they have none. */
+  const datedRoles = ({ card }: AccessPlace): DatedRole[] => {
+    const given = card
+      ? [{ name: m.ministry_access_level_leader(), since: card.leaderSince }]
+      : roles.map(({ role, since }) => ({ name: accessRoleName(role), since }));
+    return given.flatMap(({ name: role, since }) =>
+      since
+        ? [{ name: role, date: formatDayOf({ value: since, timeZone }) }]
+        : [],
+    );
+  };
+  /** A lone role needs no name beside its date; two in the Church do. */
+  const namesDates = roles.length > 1;
+  const sinceCell = (place: AccessPlace) => {
+    const dated = datedRoles(place);
+    if (dated.length === 0) {
+      return <span className="text-muted-foreground">—</span>;
+    }
+    return (
+      <span className="access-dates">
+        {dated.map(({ name: role, date }) => (
+          <span key={role}>
+            {!place.card && namesDates ? (
+              <span className="text-muted-foreground">{role} </span>
+            ) : null}
+            {date}
+          </span>
+        ))}
+      </span>
+    );
+  };
+  const sinceLine = (place: AccessPlace) => {
+    const dated = datedRoles(place);
+    return dated.length > 0 ? (
+      <p className="access-dates text-muted-foreground text-sm">
+        {dated.map(({ name: role, date }) => (
+          <span key={role}>
+            {!place.card && namesDates
+              ? m.person_access_role_since({ role, date })
+              : m.person_access_since({ date })}
+          </span>
+        ))}
+      </p>
+    ) : null;
+  };
   const places: AccessPlace[] = [
     { id: CHURCH_LINE, name: m.person_access_church() },
     ...ministries.map((card) => ({
@@ -245,21 +320,28 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
                 isRowHeader: true,
               },
               { id: 'roles', name: m.person_access_column_roles() },
+              { id: 'since', name: m.person_access_column_since() },
             ]}
+            className="access-table"
             items={places}
             rowId={({ item }) => item.id}
             mobileListTestId="person-access-mobile-list"
             renderCell={({ item, column }) =>
               column.id === 'place' ? (
-                <span className="truncate font-medium">{item.name}</span>
-              ) : (
+                <span className="block truncate font-medium" title={item.name}>
+                  {item.name}
+                </span>
+              ) : column.id === 'roles' ? (
                 chips(item)
+              ) : (
+                sinceCell(item)
               )
             }
             renderMobileCard={({ item }) => (
               <div className="surface-subtle workspace-panel space-y-2">
                 <p className="font-semibold text-base">{item.name}</p>
                 {chips(item)}
+                {sinceLine(item)}
               </div>
             )}
           />
@@ -341,6 +423,16 @@ function PersonAccessPanel({ person, access }: PersonAccessPanelProps) {
           key={dialog.opening}
           {...dialogProps}
           waitHours={dialog.waitHours}
+        />
+      ) : null}
+      {dialog?.kind === 'leave' ? (
+        <RemoveFromMinistryDialog
+          memberId={person.id}
+          personName={name}
+          card={dialog.card}
+          isSelf={isSelf}
+          open={open}
+          onOpenChange={setOpen}
         />
       ) : null}
       {dialog?.kind === 'level' ? (

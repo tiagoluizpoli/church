@@ -21,6 +21,7 @@ import { alias, QueryBuilder } from 'drizzle-orm/pg-core';
 import type {
   ChurchGrantConditionInput,
   ChurchRoleConditionInput,
+  HeldChurchGrant,
   LeadershipConditionInput,
   MinistryLeaderConditionInput,
 } from './access-conditions.types';
@@ -61,6 +62,22 @@ export function churchRolesHeld(
     .where(countsForChurch(input))
     .orderBy(asc(churchGrant.role), asc(churchGrant.id));
   return sql<string[]>`array${held}`;
+}
+
+/** The same roles with when each was given, to show on the person's page. */
+export function churchGrantsHeld(
+  input: ChurchGrantConditionInput,
+): SQL<HeldChurchGrant[]> {
+  const { role, createdAt } = churchGrant;
+  const since = sql`to_char(${createdAt} at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"')`;
+  // list-order: one aggregated row; the grants inside it are ordered by role
+  const held = queryBuilder
+    .select({
+      grants: sql`coalesce(json_agg(json_build_object('role', ${role}, 'since', ${since}) order by ${role}), '[]'::json)`,
+    })
+    .from(churchGrant)
+    .where(countsForChurch(input));
+  return sql<HeldChurchGrant[]>`${held}`;
 }
 
 /** This person holds one of these Church-wide Access Roles here, with the membership behind it. */
@@ -111,7 +128,31 @@ export function leadsMinistry(
 }
 
 /**
- * The same, archived Ministries included. Only to tell people something: who
+ * When this person was made leader of this Ministry. The grant alone, so ask it
+ * only beside `leadsMinistry`; null also when nobody knows since when.
+ */
+export function leaderSince({
+  userId,
+  churchId,
+  ministryId,
+}: MinistryLeaderConditionInput): SQL<Date | null> {
+  // list-order: one grant per person, Ministry and role (unique constraint)
+  const given = queryBuilder
+    .select({ since: ledGrant.createdAt })
+    .from(ledGrant)
+    .where(
+      and(
+        eq(ledGrant.userId, userId),
+        eq(ledGrant.churchId, churchId),
+        eq(ledGrant.ministryId, ministryId),
+        eq(ledGrant.role, MINISTRY_LEADER_ROLE),
+      ),
+    );
+  return sql<Date | null>`${given}`.mapWith(ledGrant.createdAt);
+}
+
+/**
+ * `leadsMinistry` with archived Ministries included. Only to tell people something: who
  * gets the "leaders, or else admins" alert and Volunteer Transfer's digest, who
  * is named as leader in a Schedule, and the level in the "you were added"
  * notice. Never for what somebody may do.

@@ -63,7 +63,8 @@ export type AccessDialog =
     }
   | { kind: 'take'; role: ChurchRole }
   | { kind: 'transfer'; waitHours: number; opening: string }
-  | { kind: 'level'; card: GetPerson200MinistriesItem };
+  | { kind: 'level'; card: GetPerson200MinistriesItem }
+  | { kind: 'leave'; card: GetPerson200MinistriesItem };
 
 /** Faturamento opens it too, for a holder who can't open their own page: it needs only these. */
 export interface TakeRoleDialogProps {
@@ -112,6 +113,17 @@ export interface RoleOptionsInput
   extends PersonAccessPanelProps,
     LeaderAllowsInput {}
 
+export interface ChurchRoleAllowsInput
+  extends Pick<GetPerson200ChurchAccess, 'roles'> {
+  role: string;
+}
+
+/** A role that has a known date, with that date as shown. */
+export interface DatedRole {
+  name: string;
+  date: string;
+}
+
 /** A role the person holds, with what it allows. */
 export interface HeldRoleLine {
   name: string;
@@ -129,8 +141,6 @@ export interface RoleOption {
 
 export interface RoleOptionCardProps {
   option: RoleOption;
-  /** The person's page, for the pointer to "Adicionar a um ministério". */
-  addToMinistryOf?: string;
 }
 
 export interface PlaceChoiceProps {

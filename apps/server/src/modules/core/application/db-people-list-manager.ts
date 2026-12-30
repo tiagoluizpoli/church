@@ -145,17 +145,17 @@ export class DbPeopleListManager implements IPeopleListManager {
         isSelf: false,
       }),
       roles: [OWNER_ROLE, ...this.grantableRoles]
-        .filter((role) => churchRoles.includes(role))
-        .map((role) => {
+        .flatMap((role) => churchRoles.filter((held) => held.role === role))
+        .map(({ role, since }) => {
           const asked = { ...about, role };
           const canTakeAway =
             allows({ ...asked, permission: CHANGE }) ||
             allows({ ...asked, permission: DROP_OWN });
-          return { role, canTakeAway };
+          return { role, since, canTakeAway };
         }),
       givableRoles: this.grantableRoles.filter(
         (role) =>
-          !churchRoles.includes(role) &&
+          !churchRoles.some((held) => held.role === role) &&
           !isFixed(role) &&
           allows({ ...about, permission: CHANGE, role }),
       ),

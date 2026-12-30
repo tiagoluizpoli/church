@@ -425,7 +425,7 @@ describe('the People list', () => {
       isOwner: false,
       isSelf: false,
       canGiveRoles: true,
-      roles: [{ role: 'admin', canTakeAway: true }],
+      roles: [{ role: 'admin', since: expect.any(String), canTakeAway: true }],
       givableRoles: [],
       ownershipTransfer: { pending: null, start: null },
     });

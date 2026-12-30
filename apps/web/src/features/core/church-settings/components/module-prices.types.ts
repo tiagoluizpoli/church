@@ -8,3 +8,7 @@ export interface ModulePricesProps
   /** Every one that is on, those with no price at any size included. */
   on: ChurchModule[];
 }
+
+export interface ModuleNameProps {
+  item: ChurchModule;
+}

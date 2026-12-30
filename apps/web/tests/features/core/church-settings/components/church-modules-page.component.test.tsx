@@ -194,7 +194,7 @@ describe('the price table', () => {
     expect(await priceRows()).toEqual([
       ['Membros', 'até 150', 'Sua igreja 151 a 500', 'acima de 500'],
       [SCHEDULING, 'R$ 50', 'R$ 99', 'R$ 139'],
-      ['Módulo dois', 'R$ 40', 'R$ 79', 'R$ 110'],
+      ['Módulo dois Desligado', 'R$ 40', 'R$ 79', 'R$ 110'],
     ]);
     expect(
       screen.getByRole('columnheader', { name: 'Sua igreja 151 a 500' }),
@@ -211,7 +211,7 @@ describe('the price table', () => {
     expect((await priceRows()).slice(1)).toEqual([
       [SCHEDULING, 'R$ 50', 'R$ 99', 'Sem preço'],
       ['Módulo dois', 'R$ 40', 'R$ 79', 'R$ 110'],
-      ['Os 2 ligados', 'R$ 90', 'R$ 178', 'Sem total'],
+      ['Total por mês 2 módulos ligados', 'R$ 90', 'R$ 178', 'Sem total'],
     ]);
   });
 
@@ -224,32 +224,32 @@ describe('the price table', () => {
     open();
 
     expect((await priceRows()).at(-1)).toEqual([
-      'Os 2 ligados, depois do período grátis',
+      'Total por mês 2 módulos ligados, depois do período grátis',
       'R$ 90',
       'R$ 178',
       'R$ 249',
     ]);
     expect(
-      screen.getByText('A soma não inclui o que está desligando.', {
+      screen.getByText('O total não inclui o que está desligando.', {
         exact: false,
       }),
     ).toBeVisible();
   });
 
   it.each<[string, Partial<Item>[], string]>([
-    ['nothing is free', [{}, {}], 'Os 2 ligados'],
+    ['nothing is free', [{}, {}], 'Total por mês 2 módulos ligados'],
     [
       'a Courtesy ends one day',
       [
         { free: { lastDay: '2027-06-30' } },
         { free: { lastDay: '2027-06-30' } },
       ],
-      'Os 2 ligados, depois do período grátis',
+      'Total por mês 2 módulos ligados, depois do período grátis',
     ],
     [
       'only what is leaving is free',
       [{}, {}, { trial: IN_TRIAL, turningOff: TURNING_OFF }],
-      'Os 2 ligados',
+      'Total por mês 2 módulos ligados',
     ],
   ])('names the total for what it is when %s', async (_, given, label) => {
     modules = given.map((each, at) =>
@@ -286,8 +286,10 @@ describe('the price table', () => {
     open();
 
     await priceRows();
-    expect(screen.queryByText(/^Os \d ligados/)).toBeNull();
-    expect(screen.queryByText(/A soma/)).toBeNull();
+    expect(
+      within(screen.getByRole('dialog')).queryByText(/^Total por mês/),
+    ).toBeNull();
+    expect(screen.queryByText(/O total não inclui/)).toBeNull();
   });
 
   it('has no total, and no word about one, with a single Module on', async () => {
@@ -297,8 +299,11 @@ describe('the price table', () => {
     ];
     open();
 
-    expect(await priceRows()).toHaveLength(3);
-    expect(screen.queryByText(/A soma/)).toBeNull();
+    const rows = await priceRows();
+    expect(rows).toHaveLength(3);
+    // The off one says so.
+    expect(rows.at(-1)?.[0]).toBe('Módulo dois Desligado');
+    expect(screen.queryByText(/O total não inclui/)).toBeNull();
   });
 
   it('on a phone shows one size, the Church’s own first, and any other on asking', async () => {
@@ -354,7 +359,7 @@ describe('the header chips', () => {
     modules = [item('scheduling', [50, 99, 139])];
     open();
 
-    expect(await chip('price')).toHaveTextContent(/Preço por mêsR\$\s99$/);
+    expect(await chip('price')).toHaveTextContent(/Total por mêsR\$\s99$/);
   });
 
   it('charge nothing for what is free with no end', async () => {
@@ -445,7 +450,7 @@ describe('the Range card', () => {
     open();
     const card = await screen.findByRole('region', { name: 'Faixa de preço' });
 
-    expect(card).toHaveTextContent('Máximo do mês: 212 membros');
+    expect(card).toHaveTextContent('Chegou a 212 membros neste mês');
     expect(
       within(card)
         .getAllByRole('listitem')

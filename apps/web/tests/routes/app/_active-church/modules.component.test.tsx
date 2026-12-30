@@ -486,12 +486,12 @@ describe('who opens Módulos', () => {
     [
       'pt-BR',
       'Preços da sua igreja, na faixa de 151 a 500 membros.',
-      'Conta o maior número de membros do mês: 212 até agora. Ele só baixa no dia 1º.',
+      'Vale o maior número de membros do mês: 212 até agora. Esse número só baixa no dia 1º.',
     ],
     [
       'en',
       "Your church's prices, in the range of 151 to 500 members.",
-      "Counts the month's highest number of members: 212 so far. It only goes down on the 1st.",
+      "What counts is the month's highest number of members: 212 so far. That number only goes down on the 1st.",
     ],
   ] as const)('says what sets the prices, the count once, and over the table what counts, in %s (#2007)', async (locale, reason, note) => {
     overwriteGetLocale(() => locale);
@@ -506,17 +506,17 @@ describe('who opens Módulos', () => {
     [
       { memberCount: 1, memberRange: { from: 0, upTo: 150 } },
       'Preços da sua igreja, na faixa até 150 membros.',
-      'Máximo do mês: 1 membro',
+      'Chegou a 1 membro neste mês',
     ],
     [
       { memberCount: 1200, memberRange: { from: 1001, upTo: 2000 } },
       'Preços da sua igreja, na faixa de 1.001 a 2.000 membros.',
-      'Máximo do mês: 1.200 membros',
+      'Chegou a 1.200 membros neste mês',
     ],
     [
       { memberCount: 5001, memberRange: { from: 5001, upTo: null } },
       'Preços da sua igreja, na faixa acima de 5.000 membros.',
-      'Máximo do mês: 5.001 membros',
+      'Chegou a 5.001 membros neste mês',
     ],
   ])('names the Range of %o', async (given, reason, count) => {
     range = given;
@@ -887,7 +887,7 @@ describe("the confirm window and the Module's Trial", () => {
 
     const asked = await ask();
     expect(asked).toHaveTextContent(
-      'Passa a ser cobrado a R$ 99/mês, mais um valor proporcional aos dias que faltam deste mês.',
+      'Passa a ser cobrado a R$ 99/mês. Deste mês, a igreja paga só os dias que faltam.',
     );
     expect(asked).not.toHaveTextContent('grátis');
     // An Admin sees list prices only, never the Church's own money.
@@ -902,7 +902,7 @@ describe("the confirm window and the Module's Trial", () => {
     const asked = await ask();
     await waitFor(() =>
       expect(asked).toHaveTextContent(
-        'Passa a ser cobrado a R$ 99/mês, mais um valor proporcional aos dias que faltam deste mês: R$ 41,50.',
+        'Passa a ser cobrado a R$ 99/mês. Deste mês, a igreja paga só os dias que faltam: R$ 41,50.',
       ),
     );
   });
@@ -2509,7 +2509,7 @@ describe.each([
       'Os dados da Escala de voluntários serão apagados em 02/03/2028. Para mantê-los, o módulo precisa ser ligado antes dessa data.',
     deleted: 'Os dados da Escala de voluntários foram apagados em 02/03/2028.',
     startsEmpty:
-      'Os dados deste módulo foram apagados em 02/03/2028. Ele começa vazio: todos os ministérios voltam a atuar na escala, com tempo de preparo e de encerramento 0.',
+      'Os dados deste módulo foram apagados em 02/03/2028. Ele começa vazio: todos os ministérios voltam a usar a escala, com os tempos de preparo e de encerramento zerados.',
     comesBack: 'Volta tudo o que estava guardado.',
     first:
       'Todos os ministérios começam usando a escala. Para tirar um, abra Configurações › Escala de voluntários na página dele.',
@@ -2534,7 +2534,7 @@ describe.each([
       'Volunteer Scheduling data will be deleted on 02/03/2028. To keep it, the module has to be turned on before then.',
     deleted: 'Volunteer Scheduling data was deleted on 02/03/2028.',
     startsEmpty:
-      "This module's data was deleted on 02/03/2028. It starts empty: every Ministry serves in scheduling again, with Prep and Wrap-up times of 0.",
+      "This module's data was deleted on 02/03/2028. It starts empty: every Ministry uses scheduling again, with Prep and Wrap-up times back to 0.",
     comesBack: 'Everything that was kept comes back.',
     first:
       'Every Ministry starts out using scheduling. To take one out, open Settings › Volunteer Scheduling on its page.',

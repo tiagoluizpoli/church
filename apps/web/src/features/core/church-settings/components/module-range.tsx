@@ -4,6 +4,7 @@ import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { RowViewAction } from '@/components/row-actions';
 import { ModulePrices } from '@/features/core/church-settings/components/module-prices';
 import type { ModuleRangeProps } from '@/features/core/church-settings/components/module-range.types';
+import { RangeBar } from '@/features/core/church-settings/components/range-bar';
 import { cn } from '@/lib/utils';
 import {
   formatCount,
@@ -46,7 +47,7 @@ export function ModuleRange({
           render={<button type="button" onClick={() => setIsOpen(true)} />}
         />
       </div>
-      <ol className="grid grid-cols-3 gap-x-2 gap-y-3 text-xs tabular-nums">
+      <ol className="grid grid-cols-[repeat(3,minmax(max-content,1fr))] gap-x-2 gap-y-3 whitespace-nowrap text-xs tabular-nums">
         {(modules[0]?.rangePrices ?? []).map((size) => {
           const isOwn = size.from === memberRange.from;
           return (
@@ -58,13 +59,7 @@ export function ModuleRange({
                 isOwn ? 'font-semibold' : 'text-muted-foreground',
               )}
             >
-              <span
-                aria-hidden
-                className={cn(
-                  'block h-1.5 rounded-full',
-                  isOwn ? 'bg-primary' : 'bg-primary/12',
-                )}
-              />
+              <RangeBar isOwn={isOwn} />
               <span className="block">{rangeBounds(size)}</span>
             </li>
           );

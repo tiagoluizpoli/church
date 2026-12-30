@@ -1,5 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { useId, useState } from 'react';
+import { Badge } from '@/components/ui/badge';
 import { Label } from '@/components/ui/label';
 import {
   Select,
@@ -8,23 +9,50 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/components/ui/select';
-import type { ModulePricesProps } from '@/features/core/church-settings/components/module-prices.types';
+import type {
+  ModuleNameProps,
+  ModulePricesProps,
+} from '@/features/core/church-settings/components/module-prices.types';
 import {
   isFreeForGood,
   isFreeToday,
   isUnderLock,
   staysOn,
 } from '@/features/core/church-settings/components/module-state-meaning';
+import type { ChurchModule } from '@/features/core/church-settings/components/module-state-meaning.types';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
+import { RangeBar } from '@/features/core/church-settings/components/range-bar';
 import { cn } from '@/lib/utils';
 import { formatListPrice } from '@/shared/billing/format-list-price';
 import { rangeBounds, rangeValue } from '@/shared/billing/member-range-text';
+import { ToneChip } from '@/shared/components/tone-chip';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 const priceText = (priceReais: number | null) =>
   priceReais === null
     ? m.church_modules_prices_none()
     : formatListPrice({ priceReais });
+
+const chipOf = ({ module }: ChurchModule) => {
+  const { icon, tone } = MODULE_TEXTS[module];
+  return { icon, tone };
+};
+
+/** An off one says so: its price is there to compare, and is in no total. */
+function ModuleName({ item }: ModuleNameProps) {
+  const texts = MODULE_TEXTS[item.module];
+  return (
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+      {texts.name()}
+      {item.isOn ? null : (
+        <>
+          {' '}
+          <Badge variant="outline">{texts.off()}</Badge>
+        </>
+      )}
+    </span>
+  );
+}
 
 /** Inside its window: every Module's price at every church size, the Church's own marked; on a narrow screen, one size at a time. */
 export function ModulePrices({ modules, on, memberRange }: ModulePricesProps) {
@@ -56,7 +84,7 @@ export function ModulePrices({ modules, on, memberRange }: ModulePricesProps) {
   const hasFree = kept.some((item) =>
     isFreeToday({ item, timeZone: churchTimezone }),
   );
-  const totalLabel = (
+  const totalCount = (
     hasFree
       ? m.church_modules_prices_total_after_free
       : m.church_modules_prices_total
@@ -107,33 +135,48 @@ export function ModulePrices({ modules, on, memberRange }: ModulePricesProps) {
             </SelectContent>
           </Select>
         </div>
-        <dl className="divide-y divide-border tabular-nums">
+        <dl className="surface-subtle divide-y divide-border px-4 tabular-nums">
           {modules.map((item) => (
             <div
               key={item.module}
-              className="flex justify-between gap-4 py-2.5"
+              className="flex items-center justify-between gap-4 py-3"
             >
-              <dt>{MODULE_TEXTS[item.module].name()}</dt>
-              <dd className="font-medium">
+              <dt className="flex items-center gap-3 font-medium">
+                <ToneChip {...chipOf(item)} />
+                <ModuleName item={item} />
+              </dt>
+              <dd
+                className={
+                  item.isOn ? 'font-semibold' : 'text-muted-foreground'
+                }
+              >
                 {priceText(priceAt(shownFrom)(item))}
               </dd>
             </div>
           ))}
           {hasTotal ? (
-            <div className="flex justify-between gap-4 py-2.5 font-semibold">
-              <dt>{totalLabel}</dt>
-              <dd>{totalText(shownFrom)}</dd>
+            <div className="flex items-center justify-between gap-4 py-3 font-semibold">
+              <dt>
+                {m.church_modules_prices_total_label()}{' '}
+                <span className="block font-normal text-muted-foreground text-xs">
+                  {totalCount}
+                </span>
+              </dt>
+              <dd className="text-base">{totalText(shownFrom)}</dd>
             </div>
           ) : null}
         </dl>
       </div>
       <table
         aria-label={m.church_modules_prices_title()}
-        className="w-full text-sm tabular-nums max-lg:hidden"
+        className="w-full table-fixed text-sm tabular-nums max-lg:hidden"
       >
         <thead>
           <tr className="align-bottom text-muted-foreground">
-            <th scope="row" className="pb-2 text-start font-normal">
+            <th
+              scope="row"
+              className="w-52 pb-3 text-start font-normal xl:w-60"
+            >
               {m.church_modules_prices_members()}
             </th>
             {sizes.map((size) => (
@@ -141,35 +184,44 @@ export function ModulePrices({ modules, on, memberRange }: ModulePricesProps) {
                 key={size.from}
                 scope="col"
                 className={cn(
-                  'px-3 pt-2 pb-2 text-end font-normal',
+                  'space-y-1.5 whitespace-nowrap px-2 pt-3 pb-3 text-end font-normal xl:px-3',
                   isOwn(size.from) &&
-                    'rounded-t-md bg-primary/11 text-foreground',
+                    'rounded-t-lg bg-primary/11 font-semibold text-foreground',
                 )}
               >
                 {isOwn(size.from) ? (
                   <>
-                    <span className="block font-semibold">
+                    <span className="block">
                       {m.church_modules_prices_own()}
                     </span>{' '}
                   </>
                 ) : null}
-                {rangeBounds(size)}
+                <RangeBar isOwn={isOwn(size.from)} />
+                <span className="block">{rangeBounds(size)}</span>
               </th>
             ))}
           </tr>
         </thead>
         <tbody>
-          {modules.map((item) => (
+          {modules.map((item, at) => (
             <tr key={item.module} className="border-t">
-              <th scope="row" className="py-2 pe-3 text-start font-medium">
-                {MODULE_TEXTS[item.module].name()}
+              <th scope="row" className="py-3 pe-3 text-start font-medium">
+                <span className="flex items-center gap-3">
+                  <ToneChip {...chipOf(item)} />
+                  <ModuleName item={item} />
+                </span>
               </th>
               {sizes.map(({ from }) => (
                 <td
                   key={from}
                   className={cn(
-                    'px-3 py-2 text-end',
-                    isOwn(from) && 'bg-primary/11 font-semibold',
+                    'px-2 py-3 text-end xl:px-3',
+                    isOwn(from) && 'bg-primary/11 font-semibold text-base',
+                    !item.isOn && 'font-normal text-muted-foreground',
+                    isOwn(from) &&
+                      !hasTotal &&
+                      at === modules.length - 1 &&
+                      'rounded-b-lg',
                   )}
                 >
                   {priceText(priceAt(from)(item))}
@@ -180,16 +232,19 @@ export function ModulePrices({ modules, on, memberRange }: ModulePricesProps) {
         </tbody>
         {hasTotal ? (
           <tfoot>
-            <tr className="border-foreground/30 border-t font-semibold">
-              <th scope="row" className="py-2 pe-3 text-start">
-                {totalLabel}
+            <tr className="border-foreground/30 border-t-2 font-semibold">
+              <th scope="row" className="py-3 pe-3 text-start">
+                {m.church_modules_prices_total_label()}{' '}
+                <span className="block font-normal text-muted-foreground text-xs">
+                  {totalCount}
+                </span>
               </th>
               {sizes.map(({ from }) => (
                 <td
                   key={from}
                   className={cn(
-                    'px-3 py-2 text-end',
-                    isOwn(from) && 'bg-primary/11',
+                    'px-2 py-3 text-end xl:px-3',
+                    isOwn(from) && 'rounded-b-lg bg-primary/11 text-lg',
                   )}
                 >
                   {totalText(from)}

@@ -861,7 +861,7 @@ describe('GET /people/{memberId}', () => {
       isOwner: true,
       isSelf: true,
       canGiveRoles: true,
-      roles: [{ role: 'owner', canTakeAway: false }],
+      roles: [{ role: 'owner', since: expect.any(String), canTakeAway: false }],
       givableRoles: [],
       ownershipTransfer: { pending: null, start: null },
     });

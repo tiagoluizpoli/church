@@ -68,6 +68,7 @@ const card = (ministryAccessLevel: 'leader' | 'volunteer') => ({
   ministryName: 'Louvor',
   ministryAccessLevel,
   isLastLeader: false,
+  leaderSince: null,
   roles: [{ id: 'r-1', name: 'Baixo', archived: false }],
   canEditRoles: true,
   canChangeMinistryAccess: true,

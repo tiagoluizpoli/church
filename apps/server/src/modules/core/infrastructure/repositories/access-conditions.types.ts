@@ -21,6 +21,12 @@ export interface ChurchGrantConditionInput {
   churchId: ChurchRef;
 }
 
+/** A Church-wide grant as JSON carries it: `since` is an instant, null when nobody knows it. */
+export interface HeldChurchGrant {
+  role: string;
+  since: string | null;
+}
+
 export interface ChurchRoleConditionInput extends ChurchGrantConditionInput {
   roles: string[];
 }

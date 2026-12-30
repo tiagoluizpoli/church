@@ -112,6 +112,17 @@ export interface RoleOptionsInput
   extends PersonAccessPanelProps,
     LeaderAllowsInput {}
 
+export interface ChurchRoleAllowsInput
+  extends Pick<GetPerson200ChurchAccess, 'roles'> {
+  role: string;
+}
+
+/** A role that has a known date, with that date as shown. */
+export interface DatedRole {
+  name: string;
+  date: string;
+}
+
 /** A role the person holds, with what it allows. */
 export interface HeldRoleLine {
   name: string;

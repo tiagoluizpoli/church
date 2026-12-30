@@ -8,7 +8,7 @@ import {
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
 import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import pg from 'pg';
 import {
   afterAll,
@@ -611,7 +611,7 @@ describe('POST and DELETE /people/:memberId/access-roles, Administrador', () => 
       isSelf: true,
       canGiveRoles: true,
       // Dropped, never given to yourself.
-      roles: [{ role: 'admin', canTakeAway: true }],
+      roles: [{ role: 'admin', since: expect.any(String), canTakeAway: true }],
       givableRoles: [],
       ownershipTransfer: { pending: null, start: null },
     });
@@ -782,7 +782,9 @@ describe('POST and DELETE /people/:memberId/access-roles, Administrador', () => 
           isOwner: true,
           isSelf: as === 'olga',
           canGiveRoles: true,
-          roles: [{ role: 'owner', canTakeAway: false }],
+          roles: [
+            { role: 'owner', since: expect.any(String), canTakeAway: false },
+          ],
           // An Admin gives no Financeiro, and the Owner nothing to themselves.
           givableRoles: [],
           ownershipTransfer: { pending: null, start: null },
@@ -1225,7 +1227,9 @@ describe('giving, taking away and dropping an Access Role', () => {
         'olga',
         'ada',
         {
-          roles: [{ role: 'admin', canTakeAway: true }],
+          roles: [
+            { role: 'admin', since: expect.any(String), canTakeAway: true },
+          ],
           givableRoles: ['finance'],
         },
       ],
@@ -1234,7 +1238,9 @@ describe('giving, taking away and dropping an Access Role', () => {
         'olga',
         'fin',
         {
-          roles: [{ role: 'finance', canTakeAway: true }],
+          roles: [
+            { role: 'finance', since: expect.any(String), canTakeAway: true },
+          ],
           givableRoles: ['admin'],
         },
       ],
@@ -1248,14 +1254,21 @@ describe('giving, taking away and dropping an Access Role', () => {
         'an Admin on another Admin',
         'ada',
         'ben',
-        { roles: [{ role: 'admin', canTakeAway: true }], givableRoles: [] },
+        {
+          roles: [
+            { role: 'admin', since: expect.any(String), canTakeAway: true },
+          ],
+          givableRoles: [],
+        },
       ],
       [
         'an Admin on a Finance holder',
         'ada',
         'fin',
         {
-          roles: [{ role: 'finance', canTakeAway: false }],
+          roles: [
+            { role: 'finance', since: expect.any(String), canTakeAway: false },
+          ],
           givableRoles: ['admin'],
         },
       ],
@@ -1283,8 +1296,8 @@ describe('giving, taking away and dropping an Access Role', () => {
       expect(await accessSeen({ as: 'olga', target: 'olga' })).toEqual({
         canGiveRoles: true,
         roles: [
-          { role: 'owner', canTakeAway: false },
-          { role: 'finance', canTakeAway: true },
+          { role: 'owner', since: expect.any(String), canTakeAway: false },
+          { role: 'finance', since: expect.any(String), canTakeAway: true },
         ],
         givableRoles: [],
       });
@@ -1301,6 +1314,40 @@ describe('giving, taking away and dropping an Access Role', () => {
       const { roles } = await accessSeen({ as: 'olga', target });
 
       expect(roles.map(({ role }: { role: string }) => role)).toEqual(inOrder);
+    });
+
+    it('says since when each role is held, and nothing when nobody knows', async () => {
+      const givenAt = new Date('2026-03-02T12:30:00.000Z');
+      await db
+        .insert(accessGrant)
+        .values({ churchId: CHURCH_A, userId: 'ada', role: 'finance' });
+      await db
+        .update(accessGrant)
+        .set({ createdAt: givenAt })
+        .where(inArray(accessGrant.role, ['admin', 'ministry-leader']));
+      await db
+        .update(accessGrant)
+        .set({ createdAt: null })
+        .where(eq(accessGrant.role, 'finance'));
+
+      const { roles } = await accessSeen({ as: 'olga', target: 'ada' });
+      expect(roles).toEqual([
+        { role: 'admin', since: givenAt.toISOString(), canTakeAway: true },
+        { role: 'finance', since: null, canTakeAway: true },
+      ]);
+
+      const leaderSince = async () => {
+        const { ministries } = await detail({ as: 'olga', target: 'wes' });
+        return ministries.map(
+          (card: { leaderSince: string | null }) => card.leaderSince,
+        );
+      };
+      expect(await leaderSince()).toEqual([givenAt.toISOString()]);
+      await db
+        .update(accessGrant)
+        .set({ createdAt: null })
+        .where(eq(accessGrant.role, 'ministry-leader'));
+      expect(await leaderSince()).toEqual([null]);
     });
 
     it('shows a leader on their own page only the Ministry they lead, not one they just serve in', async () => {
@@ -1330,7 +1377,10 @@ describe('giving, taking away and dropping an Access Role', () => {
       ]);
 
       const seenByOwner = await detail({ as: 'olga', target: 'wes' });
-      expect(seenByOwner.ministries).toHaveLength(2);
+      expect(seenByOwner.ministries).toMatchObject([
+        { ministryAccessLevel: 'volunteer', leaderSince: null },
+        { ministryId: worshipId, leaderSince: expect.any(String) },
+      ]);
     });
 
     it('tells a leader of their own roles on their own page only, and gives them nothing to give', async () => {
@@ -1362,7 +1412,9 @@ describe('giving, taking away and dropping an Access Role', () => {
         .values({ churchId: CHURCH_A, userId: 'wes', role: 'finance' });
       expect(await accessSeen({ as: 'wes', target: 'wes' })).toEqual({
         canGiveRoles: false,
-        roles: [{ role: 'finance', canTakeAway: true }],
+        roles: [
+          { role: 'finance', since: expect.any(String), canTakeAway: true },
+        ],
         givableRoles: [],
       });
     });

@@ -218,7 +218,9 @@ class Planted {
     'isChurchAdmin',
     'isChurchOwner',
     'churchRolesHeld',
+    'churchGrantsHeld',
     'leadsMinistry',
+    'leaderSince',
   ])('refuses %s inside a locking select', (condition) => {
     const source = `import { ${condition} } from './access-conditions';
 export const planted = () => db.select({ held: ${condition}({ userId, churchId }) }).from(volunteer).for('update');`;

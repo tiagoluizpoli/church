@@ -41,9 +41,11 @@ export const accessGrant = pgTable(
     }),
     /** The role's name in the permission catalog, where its Module declares it. */
     role: varchar('role', { length: 64 }).notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true, mode: 'date' })
-      .defaultNow()
-      .notNull(),
+    /** Null: copied from the columns that held access before, so nobody knows since when. */
+    createdAt: timestamp('created_at', {
+      withTimezone: true,
+      mode: 'date',
+    }).defaultNow(),
   },
   (table) => [
     unique('access_grant_holder_unique')

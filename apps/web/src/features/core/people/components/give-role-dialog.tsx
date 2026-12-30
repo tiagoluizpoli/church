@@ -15,6 +15,7 @@ import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Spinner } from '@/components/ui/spinner';
 import {
   CHURCH_ROLES,
+  churchRoleAllows,
   isChurchRole,
   leaderAllows,
 } from '@/features/core/people/components/access-roles';
@@ -83,7 +84,7 @@ function roleOptions({
       id,
       name: CHURCH_ROLES[id].name(),
       module: CHURCH_ROLES[id].module(),
-      allows: CHURCH_ROLES[id].allows(),
+      allows: churchRoleAllows({ role: id, roles: panel.access.roles }) ?? '',
       reason: churchRoleReason({ ...panel, role: id }),
     }));
   return [
@@ -116,19 +117,23 @@ function RoleOptionCard({ option, addToMinistryOf }: RoleOptionCardProps) {
         />
         <span className="min-w-0 flex-1 space-y-0.5">
           <span className="flex items-baseline justify-between gap-2">
-            <span id={`${id}-name`} data-muted className="font-medium">
+            <span
+              id={`${id}-name`}
+              className={
+                reason ? 'font-medium text-muted-foreground' : 'font-medium'
+              }
+            >
               {option.name}
             </span>
             {/* "Igreja" sits on every Core role, so it tells nothing apart. */}
             {option.module !== m.access_role_module_core() ? (
-              <span data-muted className="text-muted-foreground text-xs">
+              <span className="text-muted-foreground text-xs">
                 {option.module}
               </span>
             ) : null}
           </span>
           <span
             id={`${id}-allows`}
-            data-muted
             className="block text-muted-foreground text-xs leading-snug"
           >
             {option.allows}
@@ -183,7 +188,14 @@ function PlaceChoice({ ministries, value, onChange }: PlaceChoiceProps) {
               aria-describedby={leads ? `${nameId}-reason` : undefined}
             />
             <span className="min-w-0 space-y-0.5">
-              <span id={nameId} data-muted className="block font-medium">
+              <span
+                id={nameId}
+                className={
+                  leads
+                    ? 'block font-medium text-muted-foreground'
+                    : 'block font-medium'
+                }
+              >
                 {card.ministryName}
               </span>
               {leads ? (
@@ -221,6 +233,7 @@ export function GiveRoleDialog({
 
   const schedulingOff = useModuleOff({ module: 'scheduling' });
   const options = roleOptions({ person, access, schedulingOff });
+  const nothingToGive = options.every(({ reason }) => reason);
   // A refresh behind the open dialog can close off what was picked.
   const option = options.find(({ id, reason }) => id === picked && !reason);
   const volunteersIn = ministries.filter(
@@ -272,9 +285,11 @@ export function GiveRoleDialog({
           : m.person_access_give_title({ name })
       }
       description={
-        isSelf
-          ? m.person_access_give_description_self()
-          : m.person_access_give_description()
+        nothingToGive
+          ? m.person_access_give_nothing()
+          : isSelf
+            ? m.person_access_give_description_self()
+            : m.person_access_give_description()
       }
       medium
       // Only where Líder can be chosen does anything appear below.
@@ -288,20 +303,22 @@ export function GiveRoleDialog({
             onClick={close}
             disabled={give.isPending}
           >
-            {m.people_access_cancel()}
+            {nothingToGive ? m.shell_close() : m.people_access_cancel()}
           </Button>
-          <Button
-            type="button"
-            disabled={!ready || give.isPending}
-            onClick={submit}
-          >
-            {give.isPending ? <Spinner /> : null}
-            {give.isPending
-              ? m.people_access_saving()
-              : option?.id === 'leader'
-                ? m.person_access_give_continue()
-                : m.person_access_give()}
-          </Button>
+          {nothingToGive ? null : (
+            <Button
+              type="button"
+              disabled={!ready || give.isPending}
+              onClick={submit}
+            >
+              {give.isPending ? <Spinner /> : null}
+              {give.isPending
+                ? m.people_access_saving()
+                : option?.id === 'leader'
+                  ? m.person_access_give_continue()
+                  : m.person_access_give()}
+            </Button>
+          )}
         </>
       }
     >

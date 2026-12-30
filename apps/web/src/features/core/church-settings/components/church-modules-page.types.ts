@@ -14,4 +14,6 @@ export interface ChurchModulesPageProps
   > {
   /** Billing's alerts under the header. */
   billingAlert: ReactNode;
+  /** False until Billing's alerts are known: the page waits, so nothing jumps when one comes. */
+  isAlertKnown: boolean;
 }

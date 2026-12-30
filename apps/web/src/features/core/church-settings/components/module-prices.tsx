@@ -9,15 +9,16 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import type { ModulePricesProps } from '@/features/core/church-settings/components/module-prices.types';
-import { isInTrial } from '@/features/core/church-settings/components/module-state-meaning';
+import {
+  isFreeForGood,
+  isFreeToday,
+  isUnderLock,
+  staysOn,
+} from '@/features/core/church-settings/components/module-state-meaning';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { cn } from '@/lib/utils';
 import { formatListPrice } from '@/shared/billing/format-list-price';
-import {
-  formatCount,
-  rangeBounds,
-  rangeValue,
-} from '@/shared/billing/member-range-text';
+import { rangeBounds, rangeValue } from '@/shared/billing/member-range-text';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
 const priceText = (priceReais: number | null) =>
@@ -25,13 +26,8 @@ const priceText = (priceReais: number | null) =>
     ? m.church_modules_prices_none()
     : formatListPrice({ priceReais });
 
-/** Every Module's price at every church size, the Church's own marked; on a narrow screen, one size at a time. */
-export function ModulePrices({
-  modules,
-  on,
-  memberRange,
-  memberCount,
-}: ModulePricesProps) {
+/** Inside its window: every Module's price at every church size, the Church's own marked; on a narrow screen, one size at a time. */
+export function ModulePrices({ modules, on, memberRange }: ModulePricesProps) {
   const id = useId();
   const { churchTimezone } = useTimezone();
   const [chosen, setChosen] = useState<string | null>(null);
@@ -44,24 +40,21 @@ export function ModulePrices({
       rangePrices.find(({ from }) => from === size)?.priceReais ?? null;
 
   // What goes on being charged: on, and not on its way out.
-  const kept = on.filter(({ turningOff }) => !turningOff);
+  const kept = on.filter(staysOn);
   /** Null with any price missing: the sum would be a wrong number. */
   const totalAt = (size: number) =>
     on.some((item) => priceAt(size)(item) === null)
       ? null
       : kept.reduce((sum, item) => sum + (priceAt(size)(item) ?? 0), 0);
-  // A locked Module is not billed, and one free with no end has no day to pay from.
   const isUnbilled = on.some(
-    ({ locked, lockWaiting, free }) =>
-      locked || lockWaiting || (free !== null && free.lastDay === null),
+    (item) => isUnderLock(item) || isFreeForGood(item),
   );
   const hasTotal =
     kept.length > 1 &&
     !isUnbilled &&
     sizes.some(({ from }) => totalAt(from) !== null);
-  const hasFree = kept.some(
-    ({ free, trial }) =>
-      free !== null || isInTrial({ trial, timeZone: churchTimezone }),
+  const hasFree = kept.some((item) =>
+    isFreeToday({ item, timeZone: churchTimezone }),
   );
   const totalLabel = (
     hasFree
@@ -85,13 +78,7 @@ export function ModulePrices({
   const shownSize = sizes.find(({ from }) => from === shownFrom);
 
   return (
-    <section
-      aria-labelledby={`${id}-title`}
-      className="surface-panel workspace-panel-lg space-y-4"
-    >
-      <h2 id={`${id}-title`} className="workspace-section-title">
-        {m.church_modules_prices_title()}
-      </h2>
+    <div className="space-y-4">
       <div className="space-y-4 text-sm lg:hidden">
         <div className="space-y-1.5">
           <Label htmlFor={`${id}-size`}>{m.church_modules_prices_size()}</Label>
@@ -141,7 +128,7 @@ export function ModulePrices({
         </dl>
       </div>
       <table
-        aria-labelledby={`${id}-title`}
+        aria-label={m.church_modules_prices_title()}
         className="w-full text-sm tabular-nums max-lg:hidden"
       >
         <thead>
@@ -212,10 +199,9 @@ export function ModulePrices({
           </tfoot>
         ) : null}
       </table>
-      <p className="text-pretty text-muted-foreground text-sm">
-        {m.church_modules_prices_count({ count: formatCount(memberCount) })}
-        {sumNote ? ` ${sumNote}` : null}
-      </p>
-    </section>
+      {sumNote ? (
+        <p className="text-pretty text-muted-foreground text-sm">{sumNote}</p>
+      ) : null}
+    </div>
   );
 }

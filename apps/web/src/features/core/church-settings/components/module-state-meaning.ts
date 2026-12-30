@@ -14,6 +14,7 @@ import {
 } from '@lunalabs/time';
 import type {
   ChurchModule,
+  FreeTodayInput,
   InTrialInput,
   NextSizePriceInput,
   NextStepInput,
@@ -127,6 +128,22 @@ export function nextStepText({
     ? texts.nextCycle()
     : texts.nextSectorsAndRoles();
 }
+
+/** On, and not on its way out: what goes on being charged. */
+export const staysOn = ({ isOn, turningOff }: ChurchModule) =>
+  isOn && !turningOff;
+
+/** A locked Module is not billed. */
+export const isUnderLock = ({ locked, lockWaiting }: ChurchModule) =>
+  locked || lockWaiting;
+
+/** Free with no end: there is no day to pay from. */
+export const isFreeForGood = ({ free }: ChurchModule) =>
+  free !== null && free.lastDay === null;
+
+/** Free today, by a Courtesy or its Trial. */
+export const isFreeToday = ({ item, timeZone }: FreeTodayInput) =>
+  item.free !== null || isInTrial({ trial: item.trial, timeZone });
 
 /** Inside the Module's Trial, its last day included, in the Church's days. */
 export function isInTrial({ trial, timeZone }: InTrialInput): boolean {

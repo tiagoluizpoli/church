@@ -19,6 +19,7 @@ import { Switch } from '@/components/ui/switch';
 import { useCancelModuleTurnOff } from '@/features/core/church-settings/church-modules-queries';
 import type { ModuleCellProps } from '@/features/core/church-settings/components/church-module-cell.types';
 import { ModuleDetailsWindow } from '@/features/core/church-settings/components/module-details-window';
+import { ModuleResults } from '@/features/core/church-settings/components/module-results';
 import {
   dayAndMonth,
   isInTrial,
@@ -29,6 +30,7 @@ import {
 } from '@/features/core/church-settings/components/module-state-meaning';
 import { MODULE_TEXTS } from '@/features/core/church-settings/components/module-texts';
 import { cn } from '@/lib/utils';
+import { ToneChip } from '@/shared/components/tone-chip';
 import { useMayTurnModulesOn } from '@/shared/hooks/use-may-turn-modules-on';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import {
@@ -36,16 +38,20 @@ import {
   requestErrorMessage,
 } from '@/shared/utils/request-error-message';
 
+/** This many Modules make two even rows, not three and one. */
+const TWO_BY_TWO = 4;
+
 /** The server says why, in words for who asked (#1918). */
 const TURN_OFF_NOT_CANCELLABLE = 'MODULE_TURN_OFF_AUTOMATIC';
 
 /**
- * One paid Module in the grid: what it is on the left, what it costs on the
- * right, and under both only what the person has to know or do. The switch only
- * asks; the eye opens the rest.
+ * One paid Module in the grid: what it is, what the person has to know or do,
+ * what it gives while there is room, and what it costs at the foot. The switch
+ * only asks; the eye opens the rest.
  */
 export function ModuleCell({
   item,
+  count,
   memberRange,
   reasonId,
   turnOnBlocked,
@@ -154,85 +160,75 @@ export function ModuleCell({
   return (
     <li
       aria-labelledby={`${id}-name`}
-      className="border-s border-t px-5 py-3 xl:px-6 min-[88rem]:odd:last:col-span-2"
+      className={cn(
+        'grow border-s border-t p-4 text-sm md:px-5',
+        // Three to a row at most, by the room there is; four go two by two.
+        count === TWO_BY_TWO
+          ? 'basis-[max(17rem,40%)]'
+          : 'basis-[max(17rem,30%)]',
+      )}
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 text-sm md:grid-cols-[auto_minmax(0,1fr)_auto_auto]">
-        <Switch
-          ref={switchRef}
-          id={`${id}-switch`}
-          aria-describedby={`${id}-description ${id}-state ${id}-payment ${reasonId} ${id}-refusal`}
-          checked={isOn}
-          // Not disabled, so it keeps the focus; a turn-off that waits is only cancelled by its button.
-          readOnly={turningOff !== null || cannotTurnOn}
-          onCheckedChange={() => {
-            setIsTooLate(false);
-            onFlip();
-          }}
-          className="data-readonly:cursor-not-allowed data-readonly:opacity-50 md:row-span-2 md:me-1"
-        />
-        <div className="flex min-h-6 flex-wrap items-center gap-x-2">
-          <h3 id={`${id}-name`}>
-            <Label
-              htmlFor={`${id}-switch`}
-              className="font-semibold text-sm leading-6 md:text-base"
-            >
-              {texts.name()}
-            </Label>
-          </h3>
-          <span id={`${id}-state`} aria-live="polite" className="inline-flex">
-            {/* Read-only first: it is so now, and the turn-off's day is beside the price. */}
-            {isLocked || turningOff ? (
-              <Badge
-                variant="outline"
-                className="border-amber-600/40 bg-amber-500/8 text-amber-800 dark:text-amber-300"
+      <div className="flex h-full flex-col gap-3">
+        <div className="flex items-start gap-3">
+          <ToneChip icon={texts.icon} tone={texts.tone} className="size-9!" />
+          <div className="flex min-h-9 min-w-0 flex-1 flex-wrap items-center gap-x-2 gap-y-1">
+            <h3 id={`${id}-name`}>
+              <Label
+                htmlFor={`${id}-switch`}
+                className="font-semibold text-sm leading-6"
               >
-                {isLocked
-                  ? m.church_modules_read_only()
-                  : m.church_modules_turning_off()}
-              </Badge>
-            ) : isOn ? (
-              <Badge className="bg-primary/12 text-foreground">
-                {isOnTrial ? m.church_modules_in_trial() : texts.on()}
-              </Badge>
-            ) : (
-              <Badge variant="outline">{texts.off()}</Badge>
-            )}
-          </span>
-        </div>
-        <div className="-my-2 -me-2 md:col-start-4 md:row-span-2 md:row-start-1 md:me-0">
-          <RowViewAction
-            label={m.row_actions_view_label({ name: texts.name() })}
-            render={
-              <button type="button" onClick={() => setIsDetailed(true)} />
-            }
-          />
+                {texts.name()}
+              </Label>
+            </h3>
+            <span id={`${id}-state`} aria-live="polite" className="inline-flex">
+              {/* Read-only first: it is so now, and the turn-off's day is beside the price. */}
+              {isLocked || turningOff ? (
+                <Badge
+                  variant="outline"
+                  className="border-amber-600/40 bg-amber-500/8 text-amber-800 dark:text-amber-300"
+                >
+                  {isLocked
+                    ? m.church_modules_read_only()
+                    : m.church_modules_turning_off()}
+                </Badge>
+              ) : isOn ? (
+                <Badge className="bg-primary/12 text-foreground">
+                  {isOnTrial ? m.church_modules_in_trial() : texts.on()}
+                </Badge>
+              ) : (
+                <Badge variant="outline">{texts.off()}</Badge>
+              )}
+            </span>
+          </div>
+          <div className="flex min-h-9 items-center gap-1.5">
+            <RowViewAction
+              label={m.row_actions_view_label({ name: texts.name() })}
+              render={
+                <button type="button" onClick={() => setIsDetailed(true)} />
+              }
+            />
+            <Switch
+              ref={switchRef}
+              id={`${id}-switch`}
+              aria-describedby={`${id}-description ${id}-state ${id}-payment ${reasonId} ${id}-refusal`}
+              checked={isOn}
+              // Not disabled, so it keeps the focus; a turn-off that waits is only cancelled by its button.
+              readOnly={turningOff !== null || cannotTurnOn}
+              onCheckedChange={() => {
+                setIsTooLate(false);
+                onFlip();
+              }}
+              className="data-readonly:cursor-not-allowed data-readonly:opacity-50"
+            />
+          </div>
         </div>
         <p
           id={`${id}-description`}
-          className="col-span-3 mt-1 text-pretty text-muted-foreground md:col-span-1 md:col-start-2 md:mt-0 md:self-start"
+          className="text-pretty text-muted-foreground"
         >
           {texts.description()}
         </p>
-        {payment ? (
-          <p
-            id={`${id}-payment`}
-            className="col-span-3 tabular-nums md:col-span-1 md:col-start-3 md:row-span-2 md:row-start-1 md:text-end"
-          >
-            <span className="font-semibold md:block md:text-base md:leading-6">
-              {payment.today}
-            </span>
-            {payment.later ? (
-              <>
-                <span className="md:hidden">,</span>{' '}
-                <span className="md:block">{payment.later}</span>
-              </>
-            ) : null}
-          </p>
-        ) : null}
-        <div
-          aria-live="polite"
-          className="col-span-3 mt-1 space-y-1 text-pretty empty:hidden md:col-start-2"
-        >
+        <div aria-live="polite" className="space-y-1 text-pretty empty:hidden">
           {refusal ? (
             <p id={`${id}-refusal`} className="font-medium">
               {refusal}
@@ -270,8 +266,23 @@ export function ModuleCell({
             </p>
           ) : null}
         </div>
+        <ModuleResults item={item} count={count} />
+        {payment ? (
+          <p
+            id={`${id}-payment`}
+            className="mt-auto flex flex-wrap items-baseline justify-between gap-x-4 border-t pt-3 tabular-nums"
+          >
+            <span className="font-semibold">
+              {payment.today}
+              {payment.later ? <span className="sr-only">,</span> : null}
+            </span>{' '}
+            {payment.later ? (
+              <span className="text-muted-foreground">{payment.later}</span>
+            ) : null}
+          </p>
+        ) : null}
         {isAsked && !isHeldByBill && mayChange ? (
-          <div className="col-span-3 mt-2 space-y-1 md:col-start-2">
+          <div className="space-y-1">
             <Button
               type="button"
               variant="outline"

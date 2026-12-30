@@ -1,8 +1,16 @@
 import type { LinkProps } from '@tanstack/react-router';
+import type { LucideIcon } from 'lucide-react';
+import type { ChipTone } from '@/shared/components/kind-chip.types';
 import type {
   HeldPermission,
   OwnPermission,
 } from '@/shared/hooks/caller-access.types';
+
+/** What marks a Module on screen. */
+export interface ModuleLook {
+  icon: LucideIcon;
+  tone: ChipTone;
+}
 
 /** One thing a Module gives the Church, and the screen where it happens. */
 export interface ModuleResult {
@@ -12,6 +20,8 @@ export interface ModuleResult {
   /** What the menu asks before it lists the screen. */
   permission: HeldPermission | OwnPermission;
   text: () => string;
+  icon: LucideIcon;
+  tone: ChipTone;
 }
 
 export interface RetentionPeriodInput {

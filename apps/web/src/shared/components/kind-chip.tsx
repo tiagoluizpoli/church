@@ -1,4 +1,3 @@
-import './kind-chip.css';
 import { Bell } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import type {
@@ -6,6 +5,7 @@ import type {
   KindChipProps,
 } from '@/shared/components/kind-chip.types';
 import { useNotificationCatalog } from '@/shared/components/notification-catalog';
+import { ToneChip } from '@/shared/components/tone-chip';
 
 const UNKNOWN: ChipLook = { Icon: Bell, tone: 'notice' };
 
@@ -13,17 +13,15 @@ const UNKNOWN: ChipLook = { Icon: Bell, tone: 'notice' };
 export function KindChip({ category, icon, unread, className }: KindChipProps) {
   const { categories } = useNotificationCatalog();
   const look = (category && categories[category]) || UNKNOWN;
-  const Icon = icon ?? look.Icon;
   return (
-    <span
-      aria-hidden
-      className={cn('dash-chip relative shrink-0', className)}
-      data-tone={look.tone}
+    <ToneChip
+      icon={icon ?? look.Icon}
+      tone={look.tone}
+      className={cn('relative', className)}
     >
-      <Icon className="size-[55%]" />
       {unread ? (
         <span className="absolute -top-1 -right-1 size-3 rounded-full bg-primary ring-2 ring-card" />
       ) : null}
-    </span>
+    </ToneChip>
   );
 }

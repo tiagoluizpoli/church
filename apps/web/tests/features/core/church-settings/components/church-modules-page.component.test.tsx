@@ -167,9 +167,18 @@ const openDetails = async (name = SCHEDULING) => {
   await waitForDialogFocus();
   return screen.findByRole('dialog', { name });
 };
-/** The price table as read out: one line of cells for each row. */
+const openPrices = async () => {
+  await userEvent.click(
+    await screen.findByRole('button', { name: 'Ver os preços de cada faixa' }),
+  );
+  await waitForDialogFocus();
+  return screen.findByRole('dialog', {
+    name: 'Preços por mês, pelo tamanho da igreja',
+  });
+};
+/** The price table in its window as read out: one line of cells for each row. */
 const priceRows = async () =>
-  within(await screen.findByRole('table'))
+  within(within(await openPrices()).getByRole('table'))
     .getAllByRole('row')
     .map((row) =>
       [...row.children].map(({ textContent }) =>
@@ -294,6 +303,7 @@ describe('the price table', () => {
 
   it('on a phone shows one size, the Church’s own first, and any other on asking', async () => {
     open();
+    await openPrices();
 
     const size = await screen.findByRole('combobox', {
       name: 'Tamanho da igreja',
@@ -314,10 +324,143 @@ describe('the price table', () => {
     modules.push(item('second', [null, null, null], { isOn: false }));
     open();
 
-    expect(await priceRows()).toHaveLength(2);
     expect(await cell('Módulo dois')).toHaveTextContent(
       'Este módulo ainda não tem preço.',
     );
+    expect(await priceRows()).toHaveLength(2);
+  });
+});
+
+describe('the header chips', () => {
+  const chip = (name: string) =>
+    screen.findByTestId(`church-modules-stat-${name}`);
+
+  it('say how many are on, what they cost a month and the Range', async () => {
+    modules = [
+      item('scheduling', [50, 99, 139], { trial: IN_TRIAL }),
+      item('second', [40, 79, 110]),
+      item('third', [30, 59, 85], { isOn: false }),
+    ];
+    open();
+
+    expect(await chip('on')).toHaveTextContent('Módulos ligados2 de 3');
+    expect(await chip('price')).toHaveTextContent(
+      /Depois do período grátisR\$\s178\/mês$/,
+    );
+    expect(await chip('range')).toHaveTextContent('151 a 500 membros');
+  });
+
+  it('call it the price per month once nothing is free', async () => {
+    modules = [item('scheduling', [50, 99, 139])];
+    open();
+
+    expect(await chip('price')).toHaveTextContent(/Preço por mêsR\$\s99$/);
+  });
+
+  it('charge nothing for what is free with no end', async () => {
+    modules = [
+      item('scheduling', [50, 99, 139], { free: { lastDay: null } }),
+      item('second', [40, 79, 110]),
+    ];
+    open();
+
+    expect(await chip('price')).toHaveTextContent(/R\$\s79$/);
+  });
+
+  it('give no price while one that is on has none', async () => {
+    modules = [
+      item('scheduling', [50, 99, 139]),
+      item('second', [null, null, null]),
+    ];
+    open();
+
+    expect(await chip('on')).toHaveTextContent('2 de 2');
+    expect(screen.queryByTestId('church-modules-stat-price')).toBeNull();
+  });
+
+  it('leave out of the price what is turning off', async () => {
+    modules = [
+      item('scheduling', [50, 99, 139], { turningOff: TURNING_OFF }),
+      item('second', [40, 79, 110]),
+    ];
+    open();
+
+    expect(await chip('price')).toHaveTextContent(/R\$\s79$/);
+  });
+
+  it.each<[string, Partial<Item>]>([
+    ['is locked', { locked: true }],
+    ['waits for its Lock', { lockWaiting: true }],
+    ['is all turning off', { turningOff: TURNING_OFF }],
+  ])('give no price while what is on %s', async (_, given) => {
+    modules = [item('scheduling', [50, 99, 139], given)];
+    open();
+
+    expect(await chip('on')).toHaveTextContent('1 de 1');
+    expect(screen.queryByTestId('church-modules-stat-price')).toBeNull();
+  });
+});
+
+describe('what the page links to', () => {
+  it('opens the screen of each thing every Church has', async () => {
+    open();
+    const included = await screen.findByRole('region', {
+      name: 'Já incluído, sem custo',
+    });
+
+    expect(
+      within(included)
+        .getAllByRole('link')
+        .map((link) => link.getAttribute('href')),
+    ).toEqual([
+      '/app/people',
+      '/app/ministries',
+      '/app/cycles',
+      '/app/church-identity',
+      '/app/notifications',
+    ]);
+  });
+
+  it('names what a Module gives in its cell, with no link while it is off', async () => {
+    modules = [item('scheduling', [50, 99, 139], { isOn: false })];
+    open();
+    const off = await cell();
+
+    expect(within(off).getByText('Disponibilidade')).toBeVisible();
+    expect(within(off).queryAllByRole('link')).toEqual([]);
+  });
+
+  it('links what a Module gives to its screens while it is on', async () => {
+    modules = [item('scheduling', [50, 99, 139])];
+    open();
+
+    expect(
+      within(await cell()).getByRole('link', { name: 'Disponibilidade' }),
+    ).toBeVisible();
+  });
+});
+
+describe('the Range card', () => {
+  it('marks where the Church stands, with nothing to press but the eye', async () => {
+    open();
+    const card = await screen.findByRole('region', { name: 'Faixa de preço' });
+
+    expect(card).toHaveTextContent('Máximo do mês: 212 membros');
+    expect(
+      within(card)
+        .getAllByRole('listitem')
+        .filter((size) => size.getAttribute('aria-current') === 'true')
+        .map(({ textContent }) => textContent),
+    ).toEqual(['151 a 500']);
+    expect(within(card).getAllByRole('button')).toHaveLength(1);
+  });
+
+  it('is not there while no Module has a price', async () => {
+    modules = [item('scheduling', [null, null, null])];
+    open();
+
+    await cell();
+    expect(screen.queryByRole('region', { name: 'Faixa de preço' })).toBeNull();
   });
 });
 

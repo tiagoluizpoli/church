@@ -29,8 +29,8 @@ import { peopleApi } from '@/utils/api-instances';
 
 /**
  * Make leader / Make volunteer on one Ministry card; a demotion with no active Role asks for Roles in the same dialog.
- * Taking or dropping the leadership as an Access Role is a yes/no question, like the other roles (TakeRoleDialog),
- * and becomes the form only when there is more to answer.
+ * Making a leader, and taking or dropping the leadership as an Access Role, are yes/no questions, like the other
+ * roles (TakeRoleDialog), and become the form only when there is more to answer.
  */
 export function ChangeMinistryAccessDialog({
   memberId,
@@ -199,7 +199,11 @@ export function ChangeMinistryAccessDialog({
       </Alert>
     ) : null;
 
-  if ((dropping || taking) && !needsRoles && failure?.kind !== 'blocked') {
+  if (
+    (promoting || dropping || taking) &&
+    !needsRoles &&
+    failure?.kind !== 'blocked'
+  ) {
     return (
       <AlertDialog
         open={open}
@@ -212,7 +216,7 @@ export function ChangeMinistryAccessDialog({
             <AlertDialogTitle>{title}</AlertDialogTitle>
             <AlertDialogDescription>{description}</AlertDialogDescription>
           </AlertDialogHeader>
-          {card.isLastLeader || failure ? (
+          {lastLeader || failed ? (
             <AlertDialogBody className="space-y-4">
               {lastLeader}
               {failed}
@@ -223,7 +227,7 @@ export function ChangeMinistryAccessDialog({
               {m.people_access_cancel()}
             </AlertDialogCancel>
             <AlertDialogAction
-              variant="destructive"
+              variant={promoting ? 'default' : 'destructive'}
               disabled={pending}
               onClick={save}
             >

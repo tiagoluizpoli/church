@@ -3231,7 +3231,7 @@
   "person_access_since": "Since {date}",
   "person_access_role_since": "{role} since {date}",
   "person_access_church": "Church",
-  "person_access_note": "Member and Volunteer are automatic: nobody has to give them or take them away.",
+  "person_access_note": "Member comes from belonging to the Church, and Volunteer from belonging to a Ministry. Losing Volunteer means leaving the Ministry.",
   "person_access_give": "Give a role",
   "person_access_make_leader_in": "Make leader in {ministry}",
   "person_access_take": "Take {role} from {name}",

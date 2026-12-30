@@ -3231,7 +3231,7 @@
   "person_access_since": "Desde {date}",
   "person_access_role_since": "{role} desde {date}",
   "person_access_church": "Igreja",
-  "person_access_note": "Membro e Voluntário são automáticos: ninguém precisa dar nem tirar.",
+  "person_access_note": "Membro vem de fazer parte da igreja, e Voluntário, de um ministério. Quem perde Voluntário sai do ministério.",
   "person_access_give": "Dar perfil",
   "person_access_make_leader_in": "Tornar líder em {ministry}",
   "person_access_take": "Tirar {role} de {name}",

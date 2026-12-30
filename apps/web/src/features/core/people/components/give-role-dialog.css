@@ -1,13 +1,10 @@
 /* Dar perfil (DESIGN.md, Sheets & Overlays), loaded with the person's route and out of the entry
-   stylesheet's budget: where Líder applies, set under its option. */
+   stylesheet's budget. */
 
-.give-role-place {
-  padding-left: 1.75rem;
-}
 @media (min-width: 48rem) {
-  /* Two across keeps the window wider than tall; many Ministries scroll the list, not the dialog. */
+  /* Three across, like the options above; many Ministries scroll the list, not the dialog. */
   .give-role-places {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     max-height: 10rem;
     overflow-y: auto;
     /* Room for the cards' focus rings inside the scroll box. */

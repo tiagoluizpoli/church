@@ -95,8 +95,8 @@ export function PayNowDialog({
     <ResponsiveFormSurface
       open
       medium
-      // Another way to pay is shorter or taller: the tabs stay under the finger.
-      grows
+      // Another way to pay is shorter or taller: on a phone the tabs stay under the finger.
+      holdsPhoneHeight
       onOpenChange={(open) => (open ? undefined : close())}
       title={m.billing_pay_title({ month: billMonth(bill.month) })}
       // Once paid, no due day is left to meet.

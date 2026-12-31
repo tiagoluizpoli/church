@@ -1,21 +1,26 @@
 import { m } from '@church/i18n/messages';
 import { useForm } from '@tanstack/react-form';
 import { Link, useNavigate } from '@tanstack/react-router';
-import { CircleAlert, Eye, EyeOff, Loader2 } from 'lucide-react';
+import { CircleAlert, Loader2 } from 'lucide-react';
 import { useState } from 'react';
 import z from 'zod';
+import { PasswordInput } from '@/components/password-input';
+import type {
+  FieldErrorsProps,
+  SignInFormProps,
+} from '@/components/sign-in-form.types';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth-client';
 import { authErrorMessage } from '@/lib/auth-error-message';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 
-export interface SignInFormProps {
-  onSwitchToSignUp?: () => void;
-  redirectTo?: string;
-  /** Set by the password-reset flow when it returns here. */
-  notice?: 'password-changed';
-}
+const NOTICES = {
+  'password-changed': () => m.password_recovery_password_changed(),
+  'account-deleted': () => m.account_deleted_notice(),
+  'session-expired': () => m.auth_session_expired_notice(),
+};
 
 export default function SignInForm({
   onSwitchToSignUp,
@@ -26,7 +31,6 @@ export default function SignInForm({
     from: '/',
   });
   const [authError, setAuthError] = useState<string>();
-  const [showPassword, setShowPassword] = useState(false);
 
   const form = useForm({
     defaultValues: {
@@ -56,13 +60,14 @@ export default function SignInForm({
     validators: {
       onSubmit: z.object({
         email: z.email(m.password_recovery_invalid_email()),
-        password: z.string().min(8, m.password_recovery_password_too_short()),
+        password: z.string().min(1, m.auth_password_required()),
       }),
     },
   });
 
   return (
     <div className="w-full">
+      <DocumentTitle name={m.auth_sign_in_title()} />
       <h1 className="text-balance font-bold text-2xl tracking-tight md:text-[1.75rem]">
         {m.auth_sign_in_title()}
       </h1>
@@ -70,14 +75,14 @@ export default function SignInForm({
         {m.auth_sign_in_invitation_only()}
       </p>
 
-      {notice === 'password-changed' && (
+      {notice ? (
         <p
           role="status"
           className="surface-subtle mb-6 px-3 py-2.5 text-foreground text-sm"
         >
-          {m.password_recovery_password_changed()}
+          {NOTICES[notice]()}
         </p>
-      )}
+      ) : null}
 
       <form
         onSubmit={(e) => {
@@ -122,34 +127,16 @@ export default function SignInForm({
             {(field) => (
               <div className="space-y-2">
                 <Label htmlFor={field.name}>{m.auth_password_label()}</Label>
-                <div className="relative">
-                  <Input
-                    id={field.name}
-                    name={field.name}
-                    type={showPassword ? 'text' : 'password'}
-                    autoComplete="current-password"
-                    className="pr-12 md:text-sm"
-                    aria-invalid={field.state.meta.errors.length > 0}
-                    aria-describedby={`${field.name}-error`}
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(e) => field.handleChange(e.target.value)}
-                  />
-                  <button
-                    type="button"
-                    aria-label={m.auth_password_show()}
-                    aria-pressed={showPassword}
-                    aria-controls={field.name}
-                    onClick={() => setShowPassword((shown) => !shown)}
-                    className="radius-control absolute inset-y-0 right-0 flex w-11 items-center justify-center text-muted-foreground outline-none transition-colors hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
-                  >
-                    {showPassword ? (
-                      <EyeOff aria-hidden="true" className="size-4" />
-                    ) : (
-                      <Eye aria-hidden="true" className="size-4" />
-                    )}
-                  </button>
-                </div>
+                <PasswordInput
+                  id={field.name}
+                  name={field.name}
+                  autoComplete="current-password"
+                  aria-invalid={field.state.meta.errors.length > 0}
+                  aria-describedby={`${field.name}-error`}
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(e) => field.handleChange(e.target.value)}
+                />
                 <FieldErrors
                   id={`${field.name}-error`}
                   errors={field.state.meta.errors}
@@ -159,10 +146,10 @@ export default function SignInForm({
           </form.Field>
         </div>
 
-        <div className="-mt-1 text-right">
+        <div className="-mt-1 text-right max-md:flex max-md:justify-end">
           <Link
             to="/forgot-password"
-            className="text-muted-foreground text-sm underline decoration-muted-foreground/40 underline-offset-4 transition-colors hover:text-foreground hover:decoration-current"
+            className="text-muted-foreground text-sm underline decoration-muted-foreground/40 underline-offset-4 transition-colors hover:text-foreground hover:decoration-current max-md:inline-flex max-md:min-h-11 max-md:items-center"
           >
             {m.password_recovery_forgot_link()}
           </Link>
@@ -217,11 +204,6 @@ export default function SignInForm({
       )}
     </div>
   );
-}
-
-interface FieldErrorsProps {
-  id: string;
-  errors: ({ message?: string } | undefined)[];
 }
 
 function FieldErrors({ id, errors }: FieldErrorsProps) {

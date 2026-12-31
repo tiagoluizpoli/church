@@ -3,15 +3,23 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
 import { act, renderHook, waitFor } from '@testing-library/react';
+import { createElement, type ReactNode } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type {
   CycleBuilderAssignment,
   CycleBuilderData,
 } from '@/features/scheduling/hooks/use-cycle-builder';
-import {
-  type CycleBuilderMutations,
-  useCycleBuilderActions,
-} from '@/features/scheduling/hooks/use-cycle-builder-actions';
+import { useCycleBuilderActions } from '@/features/scheduling/hooks/use-cycle-builder-actions';
+import type { CycleBuilderMutations } from '@/features/scheduling/hooks/use-cycle-builder-actions.types';
+import { TimezoneProvider } from '@/shared/components/timezone-provider';
+
+interface ChurchTimezoneProps {
+  children: ReactNode;
+}
+
+function ChurchTimezone({ children }: ChurchTimezoneProps) {
+  return createElement(TimezoneProvider, { churchTimezone: 'UTC', children });
+}
 
 function assignment(
   overrides: Partial<CycleBuilderAssignment> &
@@ -109,9 +117,15 @@ function dataWithAssignments(
 
 function mutations(): CycleBuilderMutations {
   return {
-    createAssignment: { isPending: false, mutateAsync: vi.fn() },
+    createAssignment: {
+      isPending: false,
+      mutateAsync: vi.fn().mockResolvedValue({ warnings: [] }),
+    },
     deleteAssignment: { isPending: false, mutateAsync: vi.fn() },
-    reassignAssignment: { isPending: false, mutateAsync: vi.fn() },
+    reassignAssignment: {
+      isPending: false,
+      mutateAsync: vi.fn().mockResolvedValue({ warnings: [] }),
+    },
   };
 }
 
@@ -121,8 +135,13 @@ describe('useCycleBuilderActions', () => {
   it('announces assignment and removal outcomes in Portuguese', async () => {
     overwriteGetLocale(() => 'pt-BR');
     const writes = mutations();
-    const { result } = renderHook(() =>
-      useCycleBuilderActions({ data: dataWithAssignments([]), ...writes }),
+    const { result } = renderHook(
+      () =>
+        useCycleBuilderActions({
+          data: dataWithAssignments([]),
+          ...writes,
+        }),
+      { wrapper: ChurchTimezone },
     );
     act(() =>
       result.current.handleSelectAssignment({
@@ -156,13 +175,18 @@ describe('useCycleBuilderActions', () => {
     const writes = mutations();
     vi.mocked(writes.createAssignment.mutateAsync).mockRejectedValue({
       isAxiosError: true,
-      response: { data: { message: 'Escala recusada' } },
+      response: { status: 409, data: { message: 'Escala recusada' } },
     });
     vi.mocked(writes.deleteAssignment.mutateAsync).mockRejectedValue(
       new Error('Network Error'),
     );
-    const { result } = renderHook(() =>
-      useCycleBuilderActions({ data: dataWithAssignments([]), ...writes }),
+    const { result } = renderHook(
+      () =>
+        useCycleBuilderActions({
+          data: dataWithAssignments([]),
+          ...writes,
+        }),
+      { wrapper: ChurchTimezone },
     );
     act(() =>
       result.current.handleSelectAssignment({
@@ -201,9 +225,14 @@ describe('useCycleBuilderActions', () => {
     create
       .mockRejectedValueOnce(new Error('First Sector failed'))
       .mockRejectedValueOnce(new Error('Second Sector failed'))
-      .mockResolvedValue(undefined);
-    const { result } = renderHook(() =>
-      useCycleBuilderActions({ data: dataWithAssignments([]), ...writes }),
+      .mockResolvedValue({ warnings: [] });
+    const { result } = renderHook(
+      () =>
+        useCycleBuilderActions({
+          data: dataWithAssignments([]),
+          ...writes,
+        }),
+      { wrapper: ChurchTimezone },
     );
     act(() =>
       result.current.handleSelectAssignment({
@@ -247,13 +276,15 @@ describe('useCycleBuilderActions', () => {
 
   it('reassigns an existing assignment once the override is confirmed', async () => {
     const writes = mutations();
-    const { result } = renderHook(() =>
-      useCycleBuilderActions({
-        data: dataWithAssignments([
-          assignment({ id: 'assignment-1', volunteerId: 'old' }),
-        ]),
-        ...writes,
-      }),
+    const { result } = renderHook(
+      () =>
+        useCycleBuilderActions({
+          data: dataWithAssignments([
+            assignment({ id: 'assignment-1', volunteerId: 'old' }),
+          ]),
+          ...writes,
+        }),
+      { wrapper: ChurchTimezone },
     );
 
     act(() =>
@@ -279,18 +310,57 @@ describe('useCycleBuilderActions', () => {
     );
   });
 
+  it('warns about the Wrap-up time when one person replaces another', async () => {
+    const writes = mutations();
+    vi.mocked(writes.reassignAssignment.mutateAsync).mockResolvedValue({
+      warnings: [
+        {
+          type: 'WRAP_UP',
+          details: 'in Louvor',
+          ministryName: 'Louvor',
+          until: '2026-08-02T14:30:00.000Z',
+        },
+      ],
+    });
+    const { result } = renderHook(
+      () =>
+        useCycleBuilderActions({
+          data: dataWithAssignments([]),
+          ...writes,
+        }),
+      { wrapper: ChurchTimezone },
+    );
+
+    act(() =>
+      result.current.handleSelectAssignment({
+        shiftId: 'shift-1',
+        shiftRequirementId: 'requirement-role-1',
+        roleId: 'role-1',
+        volunteerId: 'volunteer-b',
+        volunteerName: 'Volunteer B',
+        assignmentId: 'assignment-1',
+      }),
+    );
+
+    await waitFor(() =>
+      expect(result.current.announcement).toContain("Louvor's wrap-up time"),
+    );
+  });
+
   it('does not treat an optimistic assignment as a server collision source', async () => {
     const writes = mutations();
-    const { result } = renderHook(() =>
-      useCycleBuilderActions({
-        data: dataWithAssignments([
-          assignment({
-            id: 'optimistic:assignment-1',
-            volunteerId: 'volunteer-b',
-          }),
-        ]),
-        ...writes,
-      }),
+    const { result } = renderHook(
+      () =>
+        useCycleBuilderActions({
+          data: dataWithAssignments([
+            assignment({
+              id: 'optimistic:assignment-1',
+              volunteerId: 'volunteer-b',
+            }),
+          ]),
+          ...writes,
+        }),
+      { wrapper: ChurchTimezone },
     );
 
     act(() =>

@@ -1,10 +1,11 @@
-import { NotFoundError } from '@church/core';
 import { eventTimeBlock } from '@church/db';
-import { fromDate } from '@church/time';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AvailabilityCheckId, ChurchId } from '@/domain/branded-ids';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { AvailabilityCheckId } from '@/modules/scheduling/domain/branded-ids/availability-check-id';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
 import { buildShift } from '@/seeds/builders/scheduling';
 import { buildAvailabilityCheck } from '@/seeds/builders/unavailable-shift';
 import {
@@ -34,19 +35,6 @@ describe('DrizzleAvailabilityCheckRepository (extra coverage)', () => {
         ),
       }),
     ).rejects.toThrow(NotFoundError);
-  });
-
-  it('listMinistryLeaderVolunteerIds returns [] without querying when ministryIds is empty', async () => {
-    const seed = await seedSchedulingPhase3Base();
-    const repo = new DrizzleAvailabilityCheckRepository({
-      db: schedulingTestDb,
-    });
-
-    const result = await repo.listMinistryLeaderVolunteerIds({
-      churchId: ChurchId.from(seed.churchAId),
-      ministryIds: [],
-    });
-    expect(result).toEqual([]);
   });
 
   it('filters and orders check shifts, stores confirmation, and isolates churches', async () => {

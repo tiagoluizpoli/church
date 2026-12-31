@@ -19,7 +19,7 @@ Scope: Decide how to reshape the monorepo — clean architecture enforcement for
   - `infrastructure/` — Drizzle repo impls + mappers (✅)
   - `services/` — plain functions calling `repositories` global singleton (⚠️ not classes, not DI)
   - `routers/` — tRPC routes (some call repos directly, bypassing service layer ⚠️)
-- `packages/core`: `Entity` base class, `BrandedId`, `DomainError`, `NotFoundError`
+- `packages/building-blocks`: `Entity` base class, `BrandedId`, `DomainError`, `NotFoundError`
 - Linting: Biome, kebab-case filenames enforced
 - No DI container, no use case classes, no value object layer, no application layer name
 
@@ -27,7 +27,7 @@ Scope: Decide how to reshape the monorepo — clean architecture enforcement for
 1. Use case style (classes vs functions) is the most load-bearing decision — everything else derives from it
 2. DI strategy follows from use case style
 3. Layer naming/folder structure follows from DI
-4. Packages boundary (what goes in `packages/core` vs server) follows from understanding what stabilizes first
+4. Packages boundary (what goes in `packages/building-blocks` vs server) follows from understanding what stabilizes first
 5. Linting/enforcement is last — only lock in rules after structure is agreed
 
 ---
@@ -336,7 +336,7 @@ Decision / takeaway:
 
 Queue impact:
 
-- `DomainError` in `packages/core` needs `abstract code` field — part of migration work
+- `DomainError` in `packages/building-blocks` needs `abstract code` field — part of migration work
 
 ---
 
@@ -363,13 +363,13 @@ Queue impact:
 ### Q7 — Packages boundary
 
 Exact question:
-> "`packages/core` stays minimal or grows to include VOs and branded IDs?"
+> "`packages/building-blocks` stays minimal or grows to include VOs and branded IDs?"
 
 User answer: "As recommended."
 
 Decision / takeaway:
 
-- `packages/core` stays minimal: `Entity` base class, `DomainError`, `BrandedId` utility type only
+- `packages/building-blocks` stays minimal: `Entity` base class, `DomainError`, `BrandedId` utility type only
 - Domain-specific VOs (`DateRange`, etc.) and branded IDs (`EventId`, `ChurchId`, etc.) live in `apps/server/src/domain/`
 - Promotion rule: only extract to a package when a second real consumer exists — not before
 
@@ -389,7 +389,7 @@ User answer: "As recommended."
 Decision / takeaway:
 
 - `eslint-plugin-boundaries` (or equivalent) enforces the import graph at lint time
-- Allowed boundary rules: `api/` → `application/` only; `application/` → `domain/` + `infrastructure/` interfaces only; `domain/` → `packages/core` only; `infrastructure/` → `domain/` + `packages/db` + `packages/core` only; `main/` → anything (wiring layer)
+- Allowed boundary rules: `api/` → `application/` only; `application/` → `domain/` + `infrastructure/` interfaces only; `domain/` → `packages/building-blocks` only; `infrastructure/` → `domain/` + `packages/db` + `packages/building-blocks` only; `main/` → anything (wiring layer)
 - CI fails on boundary violations — same AI-guardrail philosophy as VOs and branded types
 
 Queue impact:
@@ -426,7 +426,7 @@ User answer: "Full VO/branded approach for everything. Reason: most code written
 
 Decision / takeaway:
 
-- All domain IDs: branded type + `namespace` with `from()` / `parse()` factory — lives in `packages/core` or domain layer
+- All domain IDs: branded type + `namespace` with `from()` / `parse()` factory — lives in `packages/building-blocks` or domain layer
 - All meaningful domain concepts: full VO class, private constructor, static `create()` that owns the invariant
 - `DateRange` is the first concrete VO target (used in Event, TimeSlot, SlotRequirement)
 - Invariants must never appear in constructors *and* router validation simultaneously — one source of truth: the VO/branded factory

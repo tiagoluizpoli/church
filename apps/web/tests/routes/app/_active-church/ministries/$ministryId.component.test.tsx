@@ -3,17 +3,19 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import type { ReactNode } from 'react';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { invitationListQueryKey } from '@/features/invitations/invitation-queries';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { invitationListQueryKey } from '@/features/core/invitations/invitation-queries';
 import type { GetCallerCapabilities200 } from '@/infrastructure/api/churchAPI.schemas';
 import { DEFAULT_CHURCH_ID } from '@/tests/setup/active-church';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
+import { BROKEN_IMAGE_URL, stubImageLoading } from '@/tests/setup/fake-image';
 import { renderRoute } from '@/tests/setup/render-route';
 
 const getCallerCapabilities = vi.fn();
 const listMinistries = vi.fn();
 const getMinistry = vi.fn();
+const getMinistryScheduling = vi.fn();
 const listSectors = vi.fn();
 const listMinistryRoles = vi.fn();
 const renameMinistry = vi.fn();
@@ -34,6 +36,8 @@ vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
     listMinistries: (...args: unknown[]) => listMinistries(...args),
     getMinistry: (...args: unknown[]) => getMinistry(...args),
+    getMinistryScheduling: (...args: unknown[]) =>
+      getMinistryScheduling(...args),
     listSectors: () => listSectors(),
     listMinistryRoles: () => listMinistryRoles(),
     renameMinistry: (...args: unknown[]) => renameMinistry(...args),
@@ -103,9 +107,17 @@ function ministry(name: string) {
     id: MINISTRY_ID,
     churchId: 'church-1',
     name,
-    defaultDirection: 'all_out',
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-01T00:00:00Z',
+  };
+}
+
+function scheduling(state: 'serving' | 'stopping' | 'stopped') {
+  return {
+    state,
+    stopWouldWait: state === 'stopping',
+    prepMinutes: 0,
+    wrapUpMinutes: 0,
   };
 }
 
@@ -123,6 +135,8 @@ function signInAs(capabilities: GetCallerCapabilities200) {
 const asAdmin = () =>
   signInAs(callerCapabilitiesFixture({ isChurchAdmin: true }));
 const asLeader = () =>
+  signInAs(callerCapabilitiesFixture({ ledMinistryIds: [MINISTRY_ID] }));
+const asOtherLeader = () =>
   signInAs(callerCapabilitiesFixture({ ledMinistries: 1 }));
 
 beforeEach(() => {
@@ -130,6 +144,7 @@ beforeEach(() => {
   listSectors.mockResolvedValue({ sectors: [] });
   listMinistryRoles.mockResolvedValue({ roles: [] });
   getMinistry.mockResolvedValue(ministry('Worship'));
+  getMinistryScheduling.mockResolvedValue(scheduling('serving'));
   listMinistries.mockResolvedValue({ ministries: [ministry('Worship')] });
   listMinistryMembers.mockResolvedValue(membersPage());
   getMinistrySummary.mockResolvedValue(summary());
@@ -208,6 +223,7 @@ interface CandidateRow {
   email: string;
   isSelf: boolean;
   volunteersInAnotherChurch: boolean;
+  photoUrl: string | null;
 }
 
 function candidate(
@@ -217,6 +233,7 @@ function candidate(
     email: `${overrides.id}@church.test`,
     isSelf: false,
     volunteersInAnotherChurch: false,
+    photoUrl: null,
     ...overrides,
   };
 }
@@ -292,7 +309,7 @@ describe('/app/ministries/$ministryId workspace', () => {
 
   it('keeps the Settings form during a refetch of the Ministry', async () => {
     asAdmin();
-    const { queryClient } = renderWorkspace('/settings');
+    const { queryClient } = renderWorkspace('/settings/general');
     const name = await screen.findByRole('textbox', {
       name: m.ministries_name_label(),
     });
@@ -325,7 +342,7 @@ describe('/app/ministries/$ministryId workspace', () => {
     ).toBeVisible();
   });
 
-  it('shows the five routed tabs in order to a ChurchAdmin, Membros right after Estrutura', async () => {
+  it('shows the three routed tabs in order to a ChurchAdmin, Membros right after Estrutura', async () => {
     asAdmin();
 
     renderWorkspace('/operational');
@@ -333,8 +350,6 @@ describe('/app/ministries/$ministryId workspace', () => {
     expect(await tabNames()).toEqual([
       m.ministry_tab_structure(),
       m.ministry_tab_members(),
-      m.ministry_tab_usual_setup(),
-      m.ministry_tab_event_groups(),
       m.ministry_tab_settings(),
     ]);
     expect(
@@ -425,10 +440,10 @@ describe('/app/ministries/$ministryId workspace', () => {
     localStorage.clear();
   });
 
-  it('hides Settings from a leader and refuses its direct URL', async () => {
-    asLeader();
+  it('hides Settings from the leader of another Ministry and refuses its direct URL', async () => {
+    asOtherLeader();
 
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     expect(await screen.findByText(m.shell_no_access())).toBeVisible();
     expect(await tabNames()).not.toContain(m.ministry_tab_settings());
@@ -480,6 +495,76 @@ describe('Ministry setup guide and tab bar', () => {
     expect(screen.queryByText(m.ministry_setup_guide_title())).toBeNull();
   });
 
+  it("shows Scheduling's guide step from the route, last", async () => {
+    asLeader();
+    renderWorkspace('/operational');
+
+    const guide = (await screen.findByText(m.ministry_setup_guide_title()))
+      .parentElement as HTMLElement;
+    expect(
+      within(guide)
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual([
+      m.ministry_setup_guide_step_sectors(),
+      m.ministry_setup_guide_step_roles(),
+      m.ministry_setup_guide_step_usual_setup(),
+    ]);
+    expect(await tabNames()).toEqual([
+      m.ministry_tab_structure(),
+      m.ministry_tab_members(),
+      m.ministry_tab_settings(),
+    ]);
+  });
+
+  it.each([
+    ['a ChurchAdmin', asAdmin, [m.ministry_tab_settings()]],
+    ['its leader', asLeader, []],
+  ] as const)("hides Scheduling's guide step of a stopped Ministry from %s, and Settings with nothing to set", async (_who, signIn, ownTabs) => {
+    signIn();
+    getMinistryScheduling.mockResolvedValue(scheduling('stopped'));
+    renderWorkspace('/operational');
+
+    await waitFor(async () =>
+      expect(await tabNames()).toEqual([
+        m.ministry_tab_structure(),
+        m.ministry_tab_members(),
+        ...ownTabs,
+      ]),
+    );
+    const guide = (await screen.findByText(m.ministry_setup_guide_title()))
+      .parentElement as HTMLElement;
+    expect(
+      within(guide)
+        .getAllByRole('listitem')
+        .map((step) => step.textContent),
+    ).toEqual([
+      m.ministry_setup_guide_step_sectors(),
+      m.ministry_setup_guide_step_roles(),
+    ]);
+  });
+
+  it.each([
+    ['Stopping', () => Promise.resolve(scheduling('stopping'))],
+    ['loading', () => new Promise(() => undefined)],
+    ['unreadable', () => Promise.reject(refusal(403, {}))],
+  ] as const)("keeps Settings and Scheduling's guide step while its part is %s", async (_state, read) => {
+    asLeader();
+    getMinistryScheduling.mockImplementation(read);
+    renderWorkspace('/operational');
+
+    await waitFor(() => expect(getMinistryScheduling).toHaveBeenCalled());
+    await act(async () => undefined);
+    expect(await tabNames()).toEqual([
+      m.ministry_tab_structure(),
+      m.ministry_tab_members(),
+      m.ministry_tab_settings(),
+    ]);
+    expect(
+      await screen.findByText(m.ministry_setup_guide_step_usual_setup()),
+    ).toBeVisible();
+  });
+
   it('hides the guide once the Ministry has a Sector and a Role', async () => {
     asAdmin();
     listSectors.mockResolvedValue({ sectors: [{ id: 's1', name: 'Stage' }] });
@@ -510,14 +595,41 @@ describe('Ministry setup guide and tab bar', () => {
     ).toBeNull();
   });
 
-  it('falls back to the dismissal flag alone when a read fails', async () => {
+  it('shows a retryable load error instead of the guide when a read fails', async () => {
     asAdmin();
     listSectors.mockRejectedValue(new Error('offline'));
+    listMinistryRoles.mockResolvedValue({
+      roles: [{ id: BASS, name: 'Baixo' }],
+    });
     renderWorkspace('/operational');
 
     expect(
-      await screen.findByText(m.ministry_setup_guide_title()),
+      await screen.findByText(m.ministry_setup_check_failed()),
     ).toBeVisible();
+    expect(screen.queryByText(m.ministry_setup_guide_title())).toBeNull();
+
+    listSectors.mockResolvedValue({ sectors: [{ id: 's1', name: 'Som' }] });
+    const alert = screen
+      .getByText(m.ministry_setup_check_failed())
+      .closest('[role="alert"]') as HTMLElement;
+    await userEvent.click(
+      within(alert).getByRole('button', { name: m.common_retry() }),
+    );
+    await waitFor(() =>
+      expect(screen.queryByText(m.ministry_setup_check_failed())).toBeNull(),
+    );
+    expect(screen.queryByText(m.ministry_setup_guide_title())).toBeNull();
+  });
+
+  it('says the one Ministry could not be loaded, in the singular', async () => {
+    asAdmin();
+    getMinistry.mockRejectedValue(new Error('offline'));
+    renderWorkspace('/operational');
+
+    expect(await screen.findByText(m.ministry_load_failed())).toBeVisible();
+    expect(m.ministry_load_failed()).toBe(
+      'Não foi possível carregar o ministério.',
+    );
   });
 
   it('scrolls only the tab bar to the active tab on mount, never the page', async () => {
@@ -534,7 +646,7 @@ describe('Ministry setup guide and tab bar', () => {
           ? rect(380, 460)
           : rect(0, 300);
       });
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     await screen.findByRole('heading', { name: 'Worship' });
     const bar = screen
@@ -567,11 +679,17 @@ describe('Ministry setup guide and tab bar', () => {
 });
 
 describe('Ministry Settings', () => {
+  // The Módulos card has its own Salvar; this one is the name form's.
+  const nameSaveButton = (input: HTMLElement) =>
+    within(input.closest('form') as HTMLElement).getByRole('button', {
+      name: m.ministry_settings_save(),
+    });
+
   it('renames the Ministry and refreshes its name and the Ministry lists', async () => {
     asAdmin();
     renameMinistry.mockResolvedValue(ministry('Praise'));
     const user = userEvent.setup();
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     const input = await screen.findByLabelText(m.ministries_name_label());
     expect(input).toHaveValue('Worship');
@@ -579,9 +697,7 @@ describe('Ministry Settings', () => {
     getMinistry.mockResolvedValue(ministry('Praise'));
     await user.clear(input);
     await user.type(input, ' Praise ');
-    await user.click(
-      screen.getByRole('button', { name: m.ministry_settings_save() }),
-    );
+    await user.click(nameSaveButton(input));
 
     expect(renameMinistry).toHaveBeenCalledWith(MINISTRY_ID, {
       name: 'Praise',
@@ -594,6 +710,22 @@ describe('Ministry Settings', () => {
     );
   });
 
+  it('rests Salvar while the name is the saved one, and sends nothing', async () => {
+    asAdmin();
+    const user = userEvent.setup();
+    renderWorkspace('/settings/general');
+
+    const input = await screen.findByLabelText(m.ministries_name_label());
+    const save = nameSaveButton(input);
+    expect(save).toBeEnabled();
+    expect(save).toHaveAttribute('aria-disabled', 'true');
+    await user.click(save);
+    expect(renameMinistry).not.toHaveBeenCalled();
+
+    await user.type(input, ' team');
+    expect(save).not.toHaveAttribute('aria-disabled');
+  });
+
   it('shows a name conflict inline and keeps the typed name', async () => {
     asAdmin();
     renameMinistry.mockRejectedValue(
@@ -603,14 +735,12 @@ describe('Ministry Settings', () => {
       }),
     );
     const user = userEvent.setup();
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     const input = await screen.findByLabelText(m.ministries_name_label());
     await user.clear(input);
     await user.type(input, 'Kids');
-    await user.click(
-      screen.getByRole('button', { name: m.ministry_settings_save() }),
-    );
+    await user.click(nameSaveButton(input));
 
     expect(
       await screen.findByText(m.error_ministry_name_in_use()),
@@ -625,7 +755,7 @@ describe('Ministry archive', () => {
 
   async function confirmArchive() {
     const user = userEvent.setup();
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
     await user.click(
       await screen.findByRole('button', { name: m.ministry_archive_open() }),
     );
@@ -643,7 +773,7 @@ describe('Ministry archive', () => {
   it('confirms, archives and returns to the refreshed Ministries list and capabilities', async () => {
     asAdmin();
     archiveMinistry.mockResolvedValue(undefined);
-    const { router } = renderWorkspace('/settings');
+    const { router } = renderWorkspace('/settings/general');
     await screen.findByLabelText(m.ministries_name_label());
     const capabilityReads = getCallerCapabilities.mock.calls.length;
     listMinistries.mockResolvedValue({ ministries: [] });
@@ -672,7 +802,7 @@ describe('Ministry archive', () => {
   it('refetches the current Church Invitations after an archive revoked its pending offers', async () => {
     asAdmin();
     archiveMinistry.mockResolvedValue(undefined);
-    const { queryClient } = renderWorkspace('/settings');
+    const { queryClient } = renderWorkspace('/settings/general');
     const current = invitationListQueryKey({ churchId: DEFAULT_CHURCH_ID });
     const other = invitationListQueryKey({ churchId: 'another-church' });
     queryClient.setQueryData(current, { pages: [], pageParams: [] });
@@ -697,7 +827,7 @@ describe('Ministry archive', () => {
   it('archives nothing when the confirmation is cancelled', async () => {
     asAdmin();
     const user = userEvent.setup();
-    renderWorkspace('/settings');
+    renderWorkspace('/settings/general');
 
     await user.click(
       await screen.findByRole('button', { name: m.ministry_archive_open() }),
@@ -725,6 +855,15 @@ describe('Ministry archive', () => {
             ministryName: 'Worship',
             cycleId: CYCLE_ID,
             cycleName: 'June',
+            held: false,
+          },
+          {
+            kind: 'cycle',
+            ministryId: MINISTRY_ID,
+            ministryName: 'Worship',
+            cycleId: 'cycle-held',
+            cycleName: 'July',
+            held: true,
           },
         ],
       }),
@@ -733,13 +872,19 @@ describe('Ministry archive', () => {
     await confirmArchive();
 
     expect(await screen.findByText(m.error_ministry_in_use())).toBeVisible();
-    const link = screen.getByRole('link', { name: 'June' });
+    // Each Cycle offers only what can be done in it.
+    expect(screen.getByText(m.ministry_in_use_free())).toBeVisible();
+    expect(screen.getByText(m.ministry_in_use_held())).toBeVisible();
+    const link = screen.getByRole('link', { name: /^June/ });
     expect(link).toHaveAttribute(
       'href',
       `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
     );
     expect(link).toHaveAttribute('target', '_blank');
     expect(link).toHaveAttribute('rel', 'noreferrer');
+    expect(link).toHaveAccessibleName(
+      expect.stringContaining(m.sectors_opens_new_tab()),
+    );
     expect(screen.getByLabelText(m.ministries_name_label())).toBeVisible();
   });
 
@@ -940,6 +1085,19 @@ describe('/app/ministries/$ministryId/members', () => {
     expect(router.state.location.search).toEqual({ level: 'leader' });
   });
 
+  it('never shows "Todas" while a Role filter is applied but the Roles failed to load', async () => {
+    asAdmin();
+    listMinistryRoles.mockRejectedValue(new Error('offline'));
+    renderWorkspace(`/members?roleId=${BASS}`);
+
+    await waitFor(() =>
+      expect(lastQuery()).toEqual([MINISTRY_ID, { roleId: BASS }]),
+    );
+    const role = await screen.findByLabelText(m.ministry_members_filter_role());
+    expect(role).not.toHaveTextContent(m.ministry_members_filter_all_roles());
+    expect(role).toHaveTextContent(m.ministry_members_filter_role_unknown());
+  });
+
   it('says the Ministry has no one yet, with no clear-filters button', async () => {
     asAdmin();
     listMinistryMembers.mockResolvedValue(
@@ -1101,7 +1259,6 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
       id: 'm-ana',
       name: 'Ana Souza',
       email: 'm-ana@church.test',
-      canChangeChurchAccess: false,
       addableMinistries: [],
       volunteersInAnotherChurch: false,
       ministries: [
@@ -1110,9 +1267,11 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
           ministryId: MINISTRY_ID,
           ministryName: 'Worship',
           ministryAccessLevel: 'volunteer',
+          isLastLeader: false,
           roles: [{ id: BASS, name: 'Baixo', archived: false }],
           canEditRoles: true,
           canChangeMinistryAccess: true,
+          canDropLeadership: false,
           canEndMembership: true,
           ...hints,
         },
@@ -1131,13 +1290,15 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
     const user = userEvent.setup();
     renderWorkspace('/members');
     const row = await anaRow();
+    // Counted before the menu opens: what it reads may refresh the list at once.
+    const listReadsBeforeOpen = listMinistryMembers.mock.calls.length;
     await user.click(
       within(row).getByRole('button', {
         name: m.ministry_members_actions_label({ name: 'Ana Souza' }),
       }),
     );
     const menu = await screen.findByRole('menu');
-    return { user, row, menu };
+    return { user, row, menu, listReadsBeforeOpen };
   }
 
   beforeEach(() => {
@@ -1210,6 +1371,22 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
     expect(within(menu).queryAllByRole('menuitem')).toHaveLength(0);
   });
 
+  it('says the person already left and refreshes the stale list', async () => {
+    asLeader();
+    getPerson.mockResolvedValue({ ...anaDetail(), ministries: [] });
+    const { menu, listReadsBeforeOpen: reads } = await openMenu();
+
+    expect(
+      await within(menu).findByText(m.ministry_members_actions_left()),
+    ).toBeVisible();
+    expect(
+      within(menu).queryByText(m.ministry_members_actions_none()),
+    ).toBeNull();
+    await waitFor(() =>
+      expect(listMinistryMembers.mock.calls.length).toBeGreaterThan(reads),
+    );
+  });
+
   it('edits Roles without leaving the Ministry, then refreshes its list', async () => {
     asAdmin();
     setMinistryRoles.mockResolvedValue({ changed: true });
@@ -1258,7 +1435,7 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
         name: m.people_make_leader(),
       }),
     );
-    const dialog = await screen.findByRole('dialog', {
+    const dialog = await screen.findByRole('alertdialog', {
       name: m.people_make_leader_title({
         name: 'Ana Souza',
         ministry: 'Worship',
@@ -1291,7 +1468,7 @@ describe('/app/ministries/$ministryId/members: row actions', () => {
         name: m.ministry_members_remove(),
       }),
     );
-    const dialog = await screen.findByRole('alertdialog', {
+    const dialog = await screen.findByRole('dialog', {
       name: m.people_remove_from_ministry_title({
         name: 'Ana Souza',
         ministry: 'Worship',
@@ -1359,6 +1536,93 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
 
   beforeEach(() => {
     listMinistryRoles.mockResolvedValue({ roles: ROLES });
+  });
+
+  it('shows each candidate’s photo in the list, and initials without one or when it fails', async () => {
+    stubImageLoading({ broken: [BROKEN_IMAGE_URL] });
+    onTestFinished(() => {
+      vi.unstubAllGlobals();
+    });
+    asAdmin();
+    listMinistryAddCandidates.mockResolvedValue(
+      candidatesPage({
+        items: [
+          candidate({
+            id: 'm-carla',
+            name: 'Carla Dias',
+            photoUrl: 'https://storage.test/carla.webp',
+          }),
+          candidate({ id: 'm-eva', name: 'Eva Faria' }),
+          candidate({
+            id: 'm-gil',
+            name: 'Gil Horta',
+            photoUrl: BROKEN_IMAGE_URL,
+          }),
+        ],
+      }),
+    );
+    const { dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    const rowOf = (name: RegExp) =>
+      within(list).getByRole('radio', { name }).closest('label') as HTMLElement;
+
+    await waitFor(() =>
+      expect(rowOf(/Carla Dias/).querySelector('img')).toHaveAttribute(
+        'src',
+        'https://storage.test/carla.webp',
+      ),
+    );
+    expect(rowOf(/Carla Dias/).querySelector('img')).toHaveAttribute('alt', '');
+    expect(
+      rowOf(/Carla Dias/).querySelector('[data-slot="avatar"]'),
+    ).toHaveClass('rounded-md');
+    expect(within(rowOf(/Carla Dias/)).queryByText('CD')).toBeNull();
+    for (const [name, initials] of [
+      [/Eva Faria/, 'EF'],
+      [/Gil Horta/, 'GH'],
+    ] as const) {
+      expect(within(rowOf(name)).getByText(initials)).toBeInTheDocument();
+      expect(rowOf(name).querySelector('img')).toBeNull();
+    }
+  });
+
+  it('keeps the picked person’s photo on the phone card', async () => {
+    stubImageLoading({ broken: [BROKEN_IMAGE_URL] });
+    const desktop = window.matchMedia;
+    window.matchMedia = ((query: string) => ({
+      ...desktop(query),
+      matches: false,
+    })) as typeof window.matchMedia;
+    onTestFinished(() => {
+      window.matchMedia = desktop;
+      vi.unstubAllGlobals();
+    });
+    asAdmin();
+    listMinistryAddCandidates.mockResolvedValue(
+      candidatesPage({
+        items: [
+          candidate({
+            id: 'm-carla',
+            name: 'Carla Dias',
+            photoUrl: 'https://storage.test/carla.webp',
+          }),
+        ],
+      }),
+    );
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+
+    // The list gave way to the card, so this image is the card's own.
+    expect(list).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(dialog.querySelector('img')).toHaveAttribute(
+        'src',
+        'https://storage.test/carla.webp',
+      ),
+    );
+    expect(dialog.querySelector('img')).toHaveAttribute('alt', '');
   });
 
   it('adds a picked Church Member at volunteer level with a Role, then refreshes the list and counts', async () => {
@@ -1486,7 +1750,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     // The toast lives until the server's window end, never a client setting.
     expect(options.duration).toBeGreaterThan(6000);
     expect(options.duration).toBeLessThanOrEqual(7000);
-    render(<>{options.description}</>);
+    render(options.description);
     expect(
       screen.getByText(
         m.undo_toast_notice_person_other({ names: 'Carla Dias', count: 7 }),
@@ -1634,7 +1898,7 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
     expect(options.action.label).toBe(m.undo_toast_action());
     expect(options.duration).toBeGreaterThan(6000);
     expect(options.duration).toBeLessThanOrEqual(7000);
-    const notice = render(<>{options.description}</>);
+    const notice = render(options.description);
     // Only that line: no "recebe um aviso em N segundos" for a self-add.
     expect(notice.container.textContent).toBe(m.undo_toast_no_notice());
     notice.unmount();
@@ -1773,6 +2037,27 @@ describe('/app/ministries/$ministryId/members: Adicionar pessoa', () => {
         m.ministry_add_member_everyone_here({ ministry: 'Worship' }),
       ),
     ).toBeVisible();
+  });
+
+  it('says the person could not be added when the server fails, not its generic message', async () => {
+    asAdmin();
+    addMinistryMember.mockRejectedValue(
+      refusal(500, { error: 'INTERNAL', message: 'Algo deu errado.' }),
+    );
+    const { user, dialog } = await openDialog();
+    const list = await candidateList(dialog);
+    await user.click(within(list).getByRole('radio', { name: /Carla Dias/ }));
+    await user.click(within(dialog).getByRole('checkbox', { name: 'Baixo' }));
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.ministry_add_member_submit_named({ name: 'Carla' }),
+      }),
+    );
+
+    expect(
+      await within(dialog).findByText(m.ministry_add_member_failed()),
+    ).toBeVisible();
+    expect(within(dialog).queryByText('Algo deu errado.')).toBeNull();
   });
 
   it("shows the server's refusal in the dialog and keeps it open", async () => {

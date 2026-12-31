@@ -5,7 +5,7 @@ import {
   formatWeekdayShort,
   parseCalendarDay,
   parseTimeOfDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
@@ -42,6 +42,7 @@ import { useSchedule } from '@/features/scheduling/hooks/use-schedule';
 import { servedSummary } from '@/features/scheduling/utils/served-summary';
 import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { formatCalendarDateOnly } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
@@ -312,7 +313,7 @@ function PrepareWorkspaceRoute() {
                   />
                   <HeaderStatChip
                     testId="prepare-stat-blocks"
-                    label={m.builder_header_time_blocks()}
+                    label={m.prepare_stat_blocks()}
                     value={m.prepare_stat_served_of({
                       served: served.servedBlocks,
                       total: served.blocks,
@@ -345,10 +346,12 @@ function PrepareWorkspaceRoute() {
       />
       {notFound ? (
         <Alert variant="destructive">
+          <DocumentTitle name={m.shell_not_found_title()} rank="state" />
           <AlertDescription>{m.error_not_found()}</AlertDescription>
         </Alert>
       ) : forbidden ? (
         <Alert variant="destructive" data-testid="prepare-forbidden-state">
+          <DocumentTitle name={m.shell_no_access_title()} rank="state" />
           <AlertDescription>{m.shell_no_access()}</AlertDescription>
         </Alert>
       ) : failed && !ready ? (

@@ -1,12 +1,12 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { useLayoutEffect } from 'react';
 import { z } from 'zod';
-import { CycleReviewCard } from '@/features/scheduling/components/planning-admin/cycle-review-card';
-import { cycleIsReadOnly } from '@/features/scheduling/components/planning-admin/planning-admin.utils';
+import { CycleReviewCard } from '@/features/core/calendar/components/planning-admin/cycle-review-card';
+import { cycleIsReadOnly } from '@/features/core/calendar/components/planning-admin/planning-admin.utils';
 import {
   useCycleReviewCard,
   useCycleSelection,
-} from '@/features/scheduling/components/planning-admin/planning-admin-context';
+} from '@/features/core/calendar/components/planning-admin/planning-admin-context';
 
 const cycleReviewSearchSchema = z.object({ eventId: z.string().optional() });
 

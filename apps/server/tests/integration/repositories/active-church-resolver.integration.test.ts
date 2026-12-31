@@ -4,14 +4,15 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { ChurchId, UserId } from '@/domain/branded-ids';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 
 const DATABASE_URL = getIntegrationDatabaseUrl();
 const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 2 });
@@ -28,6 +29,9 @@ const removedSingleRemainUserId = UserId.from(
 const removedNoneRemainUserId = UserId.from(
   'active-resolver-removed-none-remain',
 );
+const singleMemberId = 'active-resolver-single-member';
+const dualMemberInBId = 'active-resolver-dual-member-b';
+const removedSingleRemainMemberId = 'active-resolver-removed-single-member';
 
 // Roots at `organization`/`user`: see the note on `truncateAll` in
 // `tests/integration/repositories/setup.ts`.
@@ -86,6 +90,7 @@ async function seed(): Promise<void> {
     db: testDb,
     churchId: churchAId,
     userId: singleMemberUserId,
+    id: singleMemberId,
     accessLevel: 'member',
   });
   await buildChurchMembership({
@@ -98,6 +103,7 @@ async function seed(): Promise<void> {
     db: testDb,
     churchId: churchBId,
     userId: dualMemberUserId,
+    id: dualMemberInBId,
     accessLevel: 'admin',
   });
   // strandedUserId deliberately gets no Church Membership row.
@@ -106,6 +112,7 @@ async function seed(): Promise<void> {
     db: testDb,
     churchId: churchBId,
     userId: removedSingleRemainUserId,
+    id: removedSingleRemainMemberId,
     accessLevel: 'member',
   });
   // removedSingleRemainUserId deliberately gets no Membership row in churchA —
@@ -144,12 +151,18 @@ describe('DbActiveChurchResolver (integration, real repeatable-read transaction)
       status: 'resolved',
       churchId: churchAId,
       volunteerId: null,
-      hasVolunteerMembership: false,
       actor: {
         userId: singleMemberUserId,
         volunteerId: null,
         activeChurchId: churchAId,
-        churchMembership: { churchId: churchAId, accessLevel: 'member' },
+        churchMembership: {
+          churchId: churchAId,
+          memberId: singleMemberId,
+          accessRoles: [],
+          modulesOn: ['scheduling'],
+          modulesLocked: [],
+          modulesLockWaiting: [],
+        },
         ministryMemberships: [],
       },
       autoSelected: true,
@@ -201,12 +214,18 @@ describe('DbActiveChurchResolver (integration, real repeatable-read transaction)
       status: 'resolved',
       churchId: churchBId,
       volunteerId: null,
-      hasVolunteerMembership: false,
       actor: {
         userId: dualMemberUserId,
         volunteerId: null,
         activeChurchId: churchBId,
-        churchMembership: { churchId: churchBId, accessLevel: 'admin' },
+        churchMembership: {
+          churchId: churchBId,
+          memberId: dualMemberInBId,
+          accessRoles: ['owner'],
+          modulesOn: ['scheduling'],
+          modulesLocked: [],
+          modulesLockWaiting: [],
+        },
         ministryMemberships: [],
       },
       autoSelected: false,
@@ -236,12 +255,18 @@ describe('DbActiveChurchResolver (integration, real repeatable-read transaction)
       status: 'resolved',
       churchId: churchBId,
       volunteerId: null,
-      hasVolunteerMembership: false,
       actor: {
         userId: removedSingleRemainUserId,
         volunteerId: null,
         activeChurchId: churchBId,
-        churchMembership: { churchId: churchBId, accessLevel: 'member' },
+        churchMembership: {
+          churchId: churchBId,
+          memberId: removedSingleRemainMemberId,
+          accessRoles: [],
+          modulesOn: ['scheduling'],
+          modulesLocked: [],
+          modulesLockWaiting: [],
+        },
         ministryMemberships: [],
       },
       autoSelected: true,

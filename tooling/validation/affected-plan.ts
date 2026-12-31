@@ -1,7 +1,10 @@
 import { isDeepStrictEqual } from 'node:util';
 import { type E2eImportGraph, selectSpecsReaching } from './e2e-import-graph';
 import { CRITICAL_SMOKE_SPEC_PATHS, JOURNEY_MAP } from './journey-map';
-import { isProductionSourcePath } from './production-path';
+import {
+  isJourneyMappablePath,
+  isProductionSourcePath,
+} from './production-path';
 import {
   assessSeedImpact,
   SEED_CONTRACT_TARGETS,
@@ -179,32 +182,59 @@ export const WORKSPACES: Workspace[] = [
   { name: '@church/server', path: 'apps/server/' },
   { name: '@church/web', path: 'apps/web/' },
   { name: '@church/auth', path: 'packages/auth/' },
-  { name: '@church/core', path: 'packages/core/' },
+  { name: '@lunalabs/building-blocks', path: 'libs/building-blocks/' },
+  { name: '@lunalabs/email', path: 'libs/email/' },
   { name: '@church/db', path: 'packages/db/' },
   { name: '@church/env', path: 'packages/env/' },
   { name: '@church/config', path: 'packages/config/' },
-  { name: '@church/time', path: 'packages/time/' },
+  { name: '@church/app-config', path: 'packages/app-config/' },
+  { name: '@church/domain-rules', path: 'packages/domain-rules/' },
+  { name: '@lunalabs/time', path: 'libs/time/' },
+  { name: '@lunalabs/file-storage', path: 'libs/file-storage/' },
+  { name: '@lunalabs/document-rendering', path: 'libs/document-rendering/' },
+  { name: '@lunalabs/notifications', path: 'libs/notifications/' },
+  { name: '@lunalabs/timed-work', path: 'libs/timed-work/' },
+  { name: '@lunalabs/permissions', path: 'libs/permissions/' },
 ];
 
-const DEPENDENTS: Record<string, string[]> = {
+export const DEPENDENTS: Record<string, string[]> = {
+  '@church/app-config': ['@church/server', '@church/web'],
   '@church/auth': ['@church/server'],
   '@church/config': [
+    '@church/app-config',
+    '@church/domain-rules',
     '@church/auth',
-    '@church/core',
+    '@lunalabs/building-blocks',
     '@church/db',
     '@church/env',
-    '@church/time',
+    '@lunalabs/time',
     '@church/server',
     '@church/web',
   ],
-  '@church/core': ['@church/server'],
-  '@church/time': [
+  '@lunalabs/building-blocks': [
+    '@church/server',
+    '@lunalabs/document-rendering',
+    '@lunalabs/email',
+    '@lunalabs/notifications',
+    '@lunalabs/permissions',
+  ],
+  '@lunalabs/document-rendering': ['@church/server'],
+  '@lunalabs/email': ['@church/server', '@lunalabs/notifications'],
+  '@lunalabs/file-storage': ['@church/server', '@lunalabs/document-rendering'],
+  '@lunalabs/notifications': ['@church/server'],
+  '@lunalabs/timed-work': ['@church/server', '@lunalabs/notifications'],
+  '@lunalabs/permissions': ['@church/server', '@church/web'],
+  '@lunalabs/time': [
     '@church/auth',
     '@church/db',
+    '@church/domain-rules',
     '@church/server',
     '@church/web',
+    '@lunalabs/notifications',
+    '@lunalabs/timed-work',
   ],
   '@church/db': ['@church/auth', '@church/server'],
+  '@church/domain-rules': ['@church/db', '@church/server', '@church/web'],
   '@church/env': [
     '@church/auth',
     '@church/db',
@@ -242,16 +272,6 @@ const ROOT_INFRASTRUCTURE_PATHS = new Set([
   'package.json',
   'turbo.json',
   'tsconfig.json',
-]);
-
-const SERVER_INTEGRATION_TEST_PATHS = new Set([
-  'apps/server/tests/application/event-builder.assign.integration.test.ts',
-  'apps/server/tests/application/planning-phase3.managers.test.ts',
-  'apps/server/tests/application/scheduling-phase4.managers.test.ts',
-  'apps/server/tests/application/scheduling-phase5.volunteer-availability.test.ts',
-  'apps/server/tests/application/scheduling-phase6.assign.test.ts',
-  'apps/server/tests/application/scheduling-phase7.live-changes.test.ts',
-  'apps/server/tests/transfer/volunteer-transfer.repository.test.ts',
 ]);
 
 /** True when `head` is `base` plus new `scripts` entries and nothing else. */
@@ -456,7 +476,7 @@ export function classifyChanges({
       workspaceSelectionReasons,
     });
 
-    if (!isSharedE2eInfrastructure && isProductionSourcePath({ changedPath })) {
+    if (!isSharedE2eInfrastructure && isJourneyMappablePath({ changedPath })) {
       const journeyMappings = JOURNEY_MAP.filter(({ sourcePathPrefix }) =>
         changedPath.startsWith(sourcePathPrefix),
       );
@@ -471,7 +491,7 @@ export function classifyChanges({
             });
           }
         }
-      } else if (!isDeleted) {
+      } else if (!isDeleted && isProductionSourcePath({ changedPath })) {
         hasUnmappedProductionChange = true;
         missingJourneyMappings.add(changedPath);
       }
@@ -664,15 +684,31 @@ function pushTestLayerSelectionReasons({
 function getTestLayersForWorkspace({
   workspaceName,
 }: GetTestLayersForWorkspaceInput): TestLayer[] {
-  if (workspaceName === '@church/core' || workspaceName === '@church/web') {
+  if (
+    workspaceName === '@lunalabs/building-blocks' ||
+    workspaceName === '@lunalabs/email' ||
+    workspaceName === '@lunalabs/notifications' ||
+    workspaceName === '@lunalabs/timed-work' ||
+    workspaceName === '@lunalabs/permissions' ||
+    workspaceName === '@church/app-config' ||
+    workspaceName === '@church/domain-rules' ||
+    workspaceName === '@church/web'
+  ) {
     return ['test:unit'];
   }
 
-  if (workspaceName === '@church/auth' || workspaceName === '@church/db') {
+  if (
+    workspaceName === '@church/auth' ||
+    workspaceName === '@church/db' ||
+    workspaceName === '@lunalabs/document-rendering'
+  ) {
     return ['test:integration'];
   }
 
-  if (workspaceName === '@church/server') {
+  if (
+    workspaceName === '@church/server' ||
+    workspaceName === '@lunalabs/file-storage'
+  ) {
     return ['test:unit', 'test:integration'];
   }
 
@@ -722,8 +758,7 @@ function getTestLayer({
   }
 
   if (workspaceName === '@church/server') {
-    return SERVER_INTEGRATION_TEST_PATHS.has(changedPath) ||
-      changedPath.includes('/tests/behavior/') ||
+    return changedPath.includes('/tests/behavior/') ||
       changedPath.includes('/tests/http/') ||
       changedPath.includes('/tests/integration/') ||
       changedPath.includes('/tests/tenancy/') ||
@@ -737,8 +772,25 @@ function getTestLayer({
       : 'test:unit';
   }
 
-  if (workspaceName === '@church/core') return 'test:unit';
-  if (workspaceName === '@church/auth' || workspaceName === '@church/db') {
+  if (
+    workspaceName === '@lunalabs/building-blocks' ||
+    workspaceName === '@lunalabs/email' ||
+    workspaceName === '@lunalabs/notifications' ||
+    workspaceName === '@lunalabs/timed-work' ||
+    workspaceName === '@lunalabs/permissions'
+  ) {
+    return 'test:unit';
+  }
+  if (workspaceName === '@lunalabs/file-storage') {
+    return changedPath.includes('.integration.test.')
+      ? 'test:integration'
+      : 'test:unit';
+  }
+  if (
+    workspaceName === '@church/auth' ||
+    workspaceName === '@church/db' ||
+    workspaceName === '@lunalabs/document-rendering'
+  ) {
     return 'test:integration';
   }
 

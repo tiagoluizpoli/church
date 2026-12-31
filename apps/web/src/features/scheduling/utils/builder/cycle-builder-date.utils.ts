@@ -7,24 +7,27 @@ import {
   formatWeekdayShort,
   type Instant,
   isCalendarDay,
-  type Locale,
   millisecondsBetween,
   parseCalendarDay,
   parseInstant,
   today,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
+import type { CycleBuilderEventTimeBlockSummary } from '../../hooks/use-cycle-builder';
 import type {
-  CycleBuilderEventSummary,
-  CycleBuilderEventTimeBlockSummary,
-} from '../../hooks/use-cycle-builder';
+  ChurchDayOfInput,
+  DateLabelInput,
+  DeriveEventDatesInput,
+  EnumerateDatesInput,
+  EventDayKeysInput,
+  EventOccursOnDayInput,
+  EventTimeBlocksOnDayInput,
+  LastServedMillisInput,
+  TimeLabelInput,
+  WeekdayForDayKeyInput,
+  WeekdayLongNameInput,
+} from './cycle-builder-date.utils.types';
 import { churchTimeOfDay } from '@/shared/utils/church-time';
-
-export interface ChurchDayOfInput {
-  /** A CalendarDay (`yyyy-MM-dd`) or an Instant ISO string. */
-  value: string;
-  timeZone: string;
-}
 
 /**
  * CalendarDay a raw API value falls on in the Church Timezone — the one
@@ -45,24 +48,10 @@ export function churchDayOf({
   return today({ instant: parseInstant({ value }), timeZone });
 }
 
-export type DateMode = 'event_dates' | 'all_cycle_dates';
-export type DateSpanMode = 'starts' | 'ends' | 'within';
-
-export interface DateLabelInput {
-  /** A CalendarDay, or a raw value `churchDayOf` can resolve to one. */
-  day: string;
-  locale: Locale;
-}
-
 /** Compact `Seg., 04/01` / `Mon, 04/01` column/label text. */
 export function dateLabel({ day, locale }: DateLabelInput): string {
   const calendarDay = parseCalendarDay({ value: day });
   return `${formatWeekdayShort({ day: calendarDay, locale })}, ${formatDayAndMonth({ day: calendarDay })}`;
-}
-
-export interface TimeLabelInput {
-  instant: string;
-  timeZone: string;
 }
 
 /** `14:30`, read on the Church Timezone's wall clock. */
@@ -70,11 +59,6 @@ export function timeLabel({ instant, timeZone }: TimeLabelInput): string {
   return formatTimeOfDay({
     time: churchTimeOfDay({ value: instant, timeZone }),
   });
-}
-
-interface EventDayKeysInput {
-  event: CycleBuilderEventSummary;
-  timeZone: string;
 }
 
 /**
@@ -100,11 +84,6 @@ export function eventDayKeys({
   });
 }
 
-interface DeriveEventDatesInput {
-  events: CycleBuilderEventSummary[];
-  timeZone: string;
-}
-
 export function deriveEventDates({
   events,
   timeZone,
@@ -112,13 +91,8 @@ export function deriveEventDates({
   const result = new Set<CalendarDay>();
   for (const event of events)
     for (const day of eventDayKeys({ event, timeZone })) result.add(day);
+  // list-order: the distinct days the Events cover, derived here
   return [...result].sort();
-}
-
-interface EventTimeBlocksOnDayInput {
-  event: CycleBuilderEventSummary;
-  day: string;
-  timeZone: string;
 }
 
 /**
@@ -137,12 +111,6 @@ export function eventTimeBlocksOnDay({
     (eventTimeBlock) =>
       churchDayOf({ value: eventTimeBlock.startTime, timeZone }) === day,
   );
-}
-
-interface EventOccursOnDayInput {
-  event: CycleBuilderEventSummary;
-  day: string;
-  timeZone: string;
 }
 
 /**
@@ -168,11 +136,6 @@ export function eventOccursOnDay({
   return eventTimeBlocksOnDay({ event, day, timeZone }).length > 0;
 }
 
-interface EnumerateDatesInput {
-  startDate: string;
-  endDate: string;
-}
-
 /**
  * Every calendar day from `startDate` to `endDate` inclusive. Both bounds are
  * cycle bounds, so the walk is pure day arithmetic anchored at UTC — no
@@ -188,72 +151,11 @@ export function enumerateDates({
   });
 }
 
-interface IsDateWithinRangeInput {
-  date: string;
-  rangeStart: string;
-  rangeEnd: string;
-}
-
-/** Mirrors `isDateWithinRange` in prepare's `cycle-list.utils.ts` — either
- * bound may be empty to leave that side open-ended. CalendarDay strings sort
- * lexicographically in calendar order, so plain comparison is exact. */
-export function isDateWithinRange({
-  date,
-  rangeStart,
-  rangeEnd,
-}: IsDateWithinRangeInput): boolean {
-  if (rangeStart && date < rangeStart) return false;
-  if (rangeEnd && date > rangeEnd) return false;
-  return true;
-}
-
-interface EventMatchesDateSpanInput {
-  event: CycleBuilderEventSummary;
-  mode: DateSpanMode;
-  rangeStart: string;
-  rangeEnd: string;
-  timeZone: string;
-}
-
-/** Same `starts`/`ends`/`within` mode as the prepare cycle-list filter,
- * applied to an event's own span rather than a raw calendar date — a date
- * column has no separate start/end, so the mode only has an effect where
- * it's applied (event span), not on the enumerated all-cycle-dates list. */
-export function eventMatchesDateSpan({
-  event,
-  mode,
-  rangeStart,
-  rangeEnd,
-  timeZone,
-}: EventMatchesDateSpanInput): boolean {
-  if (!rangeStart && !rangeEnd) return true;
-  const start = churchDayOf({ value: event.start, timeZone });
-  const end = churchDayOf({ value: event.end, timeZone });
-  if (mode === 'starts')
-    return isDateWithinRange({ date: start, rangeStart, rangeEnd });
-  if (mode === 'ends')
-    return isDateWithinRange({ date: end, rangeStart, rangeEnd });
-  return (
-    isDateWithinRange({ date: start, rangeStart, rangeEnd }) &&
-    isDateWithinRange({ date: end, rangeStart, rangeEnd })
-  );
-}
-
-interface WeekdayForDayKeyInput {
-  day: string;
-}
-
 /** Weekday index (0 Sunday … 6 Saturday) of a calendar day. Pure day
  * arithmetic on the seam's UTC-anchored CalendarDay — the day cannot slide
  * across a midnight boundary under any offset or DST transition. */
 export function weekdayForDayKey({ day }: WeekdayForDayKeyInput): number {
   return weekdayIndex({ day: parseCalendarDay({ value: day }) });
-}
-
-interface WeekdayLongNameInput {
-  /** 0 (Sunday) … 6 (Saturday), as returned by `weekdayForDayKey`. */
-  weekday: number;
-  locale: Locale;
 }
 
 /** Long weekday name for a weekday index in the given locale. */
@@ -270,10 +172,6 @@ export function weekdayLongName({
 const EPOCH_INSTANT: Instant = parseInstant({
   value: '1970-01-01T00:00:00.000Z',
 });
-
-export interface LastServedMillisInput {
-  lastServedAt: string | undefined;
-}
 
 /**
  * Epoch-ms recency key for "last served" sorts, treating a volunteer who has

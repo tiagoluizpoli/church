@@ -114,7 +114,7 @@ church/
 
 ## Data Cutover: Date & Time Seam (#171)
 
-The `@church/time` seam (ADR-0003) changed how `Event.start`/`Event.end` and
+The `@lunalabs/time` seam (ADR-0003) changed how `Event.start`/`Event.end` and
 related bounds are constructed. No live production data exists yet, so the
 cutover for this change is a **reset and reseed**, not a data-repair
 migration — schema changes (the TimeBlock crosses-midnight constraint drop,

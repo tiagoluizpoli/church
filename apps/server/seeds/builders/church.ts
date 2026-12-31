@@ -11,19 +11,16 @@ import {
   churchSlugHistory,
   churchSocialLink,
   createChurch,
+  grantChurchAdmin,
   invitation,
   member,
   user,
 } from '@church/db';
 import { detectSocialNetwork } from '@church/domain-rules/social-networks';
+import type { ObjectStorage } from '@lunalabs/file-storage';
+import type { CalendarDay } from '@lunalabs/time';
 import { and, eq, inArray } from 'drizzle-orm';
 import sharp from 'sharp';
-import { z } from 'zod';
-import { storeChurchLogo } from '../../src/application/church-logo-pipeline';
-import { CHURCH_ACCESS_LEVEL_OPTIONS } from '../../src/domain/authority/types';
-import { ChurchId } from '../../src/domain/branded-ids';
-import type { ChurchContact } from '../../src/domain/church-contact';
-import type { ObjectStorage } from '../../src/domain/contracts/infrastructure/object-storage';
 import { ensurePlatformOperator } from '../../src/scripts/ensure-platform-operator';
 import { provisionChurch } from '../../src/scripts/provision-church';
 import { SEED_PLATFORM_OPERATOR_ID } from '../blueprints/credentials';
@@ -32,9 +29,11 @@ import type {
   ChurchSocialLinkBlueprint,
 } from '../blueprints/directory/types';
 import type { SeedWriter } from '../recipe';
+import { buildSchedulingOn } from './billing';
 import { deriveSeedId } from './derived-id';
-
-const ChurchAccessLevelSchema = z.enum(CHURCH_ACCESS_LEVEL_OPTIONS);
+import { storeChurchLogo } from '@/modules/core/application/church-logo-pipeline';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { ChurchContact } from '@/modules/core/domain/church-contact';
 
 export interface BuildProvisionedChurchInput {
   db: SeedWriter;
@@ -45,6 +44,8 @@ export interface BuildProvisionedChurchInput {
   timezone: string;
   adminEmail: string;
   adminInvitationId: string;
+  /** The day Volunteer Scheduling was turned on: the seed's base date; omitted, today. */
+  trialStartDay?: CalendarDay;
 }
 
 export interface ProvisionedChurch {
@@ -58,7 +59,9 @@ export interface ProvisionedChurch {
 /**
  * Church Provisioning is a domain origin every seeded Church must pass
  * through, so this runs the real operation — organization, Church extension
- * row and first Church Invitation — as the local stand-in Platform Operator.
+ * row, first Church Invitation and its Operator Action — as the local
+ * stand-in Platform Operator, then turns Volunteer Scheduling on: a
+ * provisioned Church has no paid Module.
  */
 export async function buildProvisionedChurch({
   db,
@@ -68,6 +71,7 @@ export async function buildProvisionedChurch({
   timezone,
   adminEmail,
   adminInvitationId,
+  trialStartDay,
 }: BuildProvisionedChurchInput): Promise<ProvisionedChurch> {
   const operator = await ensurePlatformOperator({
     db,
@@ -81,9 +85,21 @@ export async function buildProvisionedChurch({
     timezone,
     adminEmail,
     operatorUserId: operator.id,
+    reason: 'Seed: development recipe',
     invitationId: adminInvitationId,
+    // Derived from the Church's own derived id, so a reseed repeats it.
+    operatorActionId: deriveSeedId({
+      kind: 'operator-action',
+      parentIds: [id],
+    }),
     // The seed redeems the invitation itself, so its path is already spent.
     reportRedemptionPath: false,
+  });
+  await buildSchedulingOn({
+    db,
+    churchId: provisioned.church.id,
+    timezone,
+    startDay: trialStartDay,
   });
 
   return {
@@ -91,6 +107,19 @@ export async function buildProvisionedChurch({
     adminInvitationId: provisioned.invitationId,
     redemptionPath: provisioned.redemptionPath,
   };
+}
+
+export interface ChurchGrantSeedIdInput {
+  churchId: string;
+  userId: string;
+}
+
+/** The derived id of a person's Church-wide grant, so a reload repeats it. */
+function churchGrantSeedId({
+  churchId,
+  userId,
+}: ChurchGrantSeedIdInput): string {
+  return deriveSeedId({ kind: 'church-grant', parentIds: [churchId, userId] });
 }
 
 export interface RedeemChurchInvitationInput {
@@ -133,7 +162,9 @@ export async function redeemChurchInvitation({
     );
   }
 
-  const accessLevel = ChurchAccessLevelSchema.parse(pending.role);
+  const { organizationId: churchId, offeredAccessRole } = pending;
+  const accessLevel = offeredAccessRole ?? 'member';
+  const grantId = churchGrantSeedId({ churchId, userId });
 
   await db
     .update(invitation)
@@ -142,10 +173,11 @@ export async function redeemChurchInvitation({
 
   await addChurchMember({
     db,
-    churchId: pending.organizationId,
+    churchId,
     userId,
     accessLevel,
     id: churchMembershipId,
+    grantId,
   });
 }
 
@@ -348,12 +380,15 @@ export interface BuildChurchInput {
   name: string;
   slug: string;
   timezone: string;
+  /** The day Volunteer Scheduling was turned on; omitted, today. */
+  trialStartDay?: CalendarDay;
 }
 
 /**
  * Direct-state builder, exceptional-fixture purpose: both halves of a Church
  * (organization and Church extension row) without the Platform Operator or the
- * first Church Invitation that Church Provisioning adds. For fixtures whose
+ * first Church Invitation that Church Provisioning adds, with Volunteer
+ * Scheduling on as `buildProvisionedChurch` has it. For fixtures whose
  * behavior does not depend on how the Church came to be; use
  * `buildProvisionedChurch` when it does.
  */
@@ -363,8 +398,16 @@ export async function buildChurch({
   name,
   slug,
   timezone,
+  trialStartDay,
 }: BuildChurchInput): Promise<ChurchRecord> {
-  return await createChurch({ db, id, name, slug, timezone });
+  const built = await createChurch({ db, id, name, slug, timezone });
+  await buildSchedulingOn({
+    db,
+    churchId: id,
+    timezone,
+    startDay: trialStartDay,
+  });
+  return built;
 }
 
 export interface BuildChurchMembershipInput {
@@ -383,7 +426,15 @@ export async function buildChurchMembership({
   accessLevel,
   id,
 }: BuildChurchMembershipInput): Promise<void> {
-  await addChurchMember({ db, churchId, userId, accessLevel, id });
+  const grantId = churchGrantSeedId({ churchId, userId });
+  await addChurchMember({
+    db,
+    churchId,
+    userId,
+    accessLevel,
+    id,
+    grantId,
+  });
 }
 
 /** One new Church Membership of a set. */
@@ -400,8 +451,8 @@ export interface BuildNewChurchMembershipsInput {
 }
 
 /**
- * Church Memberships for Users who hold none in `churchId` yet, in two
- * statements; refuses, unlike `buildChurchMembership`, when one already does.
+ * Church Memberships for Users who hold none in `churchId` yet, inserted at
+ * once; refuses, unlike `buildChurchMembership`, when one already does.
  */
 export async function buildNewChurchMemberships({
   db,
@@ -432,9 +483,13 @@ export async function buildNewChurchMemberships({
       id,
       organizationId,
       userId,
-      role: ChurchAccessLevelSchema.parse(accessLevel),
     })),
   );
+  if (accessLevel !== 'admin') return;
+  for (const userId of userIds) {
+    const id = churchGrantSeedId({ churchId, userId });
+    await grantChurchAdmin({ db, churchId: organizationId, userId, id });
+  }
 }
 
 export interface BuildChurchSocialLinksInput {

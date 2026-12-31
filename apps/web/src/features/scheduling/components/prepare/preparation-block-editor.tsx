@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatDayAndMonth, formatWeekdayShort } from '@church/time';
+import { formatDayAndMonth, formatWeekdayShort } from '@lunalabs/time';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useSearch } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
@@ -44,8 +44,6 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useSectorList } from '@/features/ministries/ministry-queries';
-import { useMinistryRoles } from '@/features/ministries/role-queries';
 import { availabilityStatusQueryKey } from '@/features/scheduling/components/availability-status-query';
 import {
   HeadcountGrid,
@@ -76,7 +74,10 @@ import type {
 } from '@/infrastructure/api/churchAPI.schemas';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { useTimezone } from '@/shared/hooks/use-timezone';
+import { useSectorList } from '@/shared/queries/ministry-queries';
+import { useMinistryRoles } from '@/shared/queries/role-queries';
 import { dayOf, formatTimeOf } from '@/shared/utils/church-time';
 import { pluralMessage } from '@/shared/utils/plural';
 import { adminApi } from '@/utils/api-instances';
@@ -136,6 +137,7 @@ export function PreparationBlockEditor({
   ) {
     return (
       <Alert variant="destructive">
+        <DocumentTitle name={m.shell_not_found_title()} rank="state" />
         <AlertDescription>{m.error_not_found()}</AlertDescription>
       </Alert>
     );
@@ -143,6 +145,7 @@ export function PreparationBlockEditor({
   if (statuses.includes(403))
     return (
       <Alert variant="destructive">
+        <DocumentTitle name={m.shell_no_access_title()} rank="state" />
         <AlertDescription>{m.shell_no_access()}</AlertDescription>
       </Alert>
     );
@@ -501,7 +504,12 @@ function PreparationBlockForm({
         (entries.length > 0 || initialOptIn) &&
         invalidKeys.length === 0));
   const blocker = useBlocker({
-    shouldBlockFn: () => (dirty || save.isPending) && !saved.current,
+    // A link to an anchor of this same page (a refusal's answers) leaves nothing.
+    shouldBlockFn: ({ current, next }) =>
+      (dirty || save.isPending) &&
+      !saved.current &&
+      (current.pathname !== next.pathname ||
+        JSON.stringify(current.search) !== JSON.stringify(next.search)),
     enableBeforeUnload: () => (dirty || save.isPending) && !saved.current,
     withResolver: true,
   });
@@ -737,7 +745,7 @@ function PreparationBlockForm({
                 <AlertDialogTitle>
                   {save.isPending
                     ? m.usual_setup_saving()
-                    : m.prepare_block_leave_title()}
+                    : m.leave_guard_title()}
                 </AlertDialogTitle>
                 <AlertDialogDescription>
                   {save.isPending
@@ -747,14 +755,14 @@ function PreparationBlockForm({
               </AlertDialogHeader>
               <AlertDialogFooter>
                 <AlertDialogCancel onClick={() => blocker.reset?.()}>
-                  {m.prepare_block_stay()}
+                  {m.leave_guard_stay()}
                 </AlertDialogCancel>
                 <AlertDialogAction
                   variant="destructive"
                   disabled={save.isPending}
                   onClick={() => blocker.proceed?.()}
                 >
-                  {m.prepare_block_leave()}
+                  {m.leave_guard_confirm()}
                 </AlertDialogAction>
               </AlertDialogFooter>
             </AlertDialogContent>

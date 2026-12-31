@@ -1,14 +1,12 @@
-import type { Instant } from '@church/time';
-import type {
-  ChurchId,
-  EventTimeBlockId,
-  MinistryParticipationId,
-  RoleId,
-  SectorId,
-} from '@/domain/branded-ids';
-import { Assignment } from '@/domain/entities/assignment';
-import { Shift } from '@/domain/entities/shift';
-import { ShiftRequirement } from '@/domain/entities/shift-requirement';
+import type { Instant } from '@lunalabs/time';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import type { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import { Assignment } from '@/modules/scheduling/domain/entities/assignment';
+import { Shift } from '@/modules/scheduling/domain/entities/shift';
+import { ShiftRequirement } from '@/modules/scheduling/domain/entities/shift-requirement';
 
 /** Scheduling entities for pure tests; the ids they do not care about are fixed. */
 

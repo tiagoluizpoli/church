@@ -1,13 +1,14 @@
-import { NotFoundError } from '@church/core';
 import * as schema from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, UserId } from '@/domain/branded-ids';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,

@@ -9,7 +9,7 @@ import {
   now,
   today,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { Link } from '@tanstack/react-router';
 import { ChevronRightIcon } from 'lucide-react';
 import { memo, useEffect, useMemo, useState } from 'react';
@@ -27,7 +27,6 @@ import { Card, CardContent } from '@/components/ui/card';
 import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import {
   GROUP_INDENT,
-  type GroupedGroupRow,
   GroupRowLabel,
   groupedRowProps,
   groupLeaves,
@@ -36,6 +35,7 @@ import {
   MobileGroupHeading,
   useGroupCollapse,
 } from '@/components/ui/data-table-groups';
+import type { GroupedGroupRow } from '@/components/ui/data-table-groups.types';
 import { useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';

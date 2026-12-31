@@ -8,7 +8,7 @@ interface RoleOption {
 }
 
 interface PoolAssignmentInput {
-  volunteerId: string;
+  volunteerId: string | null;
   roleId: string;
   status: string;
 }

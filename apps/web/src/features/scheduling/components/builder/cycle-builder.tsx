@@ -1,5 +1,6 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
+import { getLocale } from '@church/i18n/runtime';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { isAxiosError } from 'axios';
 import {
@@ -19,6 +20,7 @@ import {
 } from 'react';
 import { toast } from 'sonner';
 import './cycle-builder.css';
+import { useBoardAccess } from '../../hooks/use-board-access';
 import { CYCLE_BUILDER_QUERY_KEY } from '../../hooks/use-cycle-builder';
 import type { CycleBuilderData } from '../../hooks/use-cycle-builder.types';
 import {
@@ -26,6 +28,11 @@ import {
   useCycleBuilderActions,
 } from '../../hooks/use-cycle-builder-actions';
 import { proposalAdditionKey } from '../../utils/builder/assignment-proposal.utils';
+import {
+  churchDayOf,
+  dateLabel,
+  timeLabel,
+} from '../../utils/builder/cycle-builder-date.utils';
 import {
   summarizeCycleCounts,
   summarizeCycleStaffing,
@@ -63,21 +70,24 @@ import type {
   CoverPick,
 } from './swap-request/swap-request-flow.types';
 import { SwapRequestOutcomeSheet } from './swap-request/swap-request-outcome';
-import { Button } from '@/components/ui/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from '@/components/ui/dialog';
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@/components/ui/alert-dialog';
+import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
 import { WorkspacePage } from '@/components/workspace-page';
 import type { CycleBuilderHeaderProps } from '@/features/scheduling/components/builder/cycle-builder-header.types';
 import { useBlockAvailability } from '@/features/scheduling/hooks/use-block-availability';
 import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import type { ApplyAssignmentProposalBodyExcludedAdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
+import { useTimezone } from '@/shared/hooks/use-timezone';
 import { randomId } from '@/shared/utils/id';
 import { requestErrorMessage } from '@/shared/utils/request-error-message';
 import { adminApi } from '@/utils/api-instances';
@@ -89,6 +99,8 @@ interface CycleBuilderProps {
   cycleId: string;
   ministryId: string;
   cycleName?: string;
+  /** Named in the title beside the Cycle, as on Horários. */
+  ministryName?: string;
   cycleStartDate?: string;
   cycleEndDate?: string;
   createAssignment: CycleBuilderMutations['createAssignment'];
@@ -127,6 +139,7 @@ export function CycleBuilder({
   cycleId,
   ministryId,
   cycleName,
+  ministryName,
   cycleStartDate,
   cycleEndDate,
   createAssignment,
@@ -153,6 +166,7 @@ export function CycleBuilder({
   const [selectedVolunteerId, setSelectedVolunteerId] = useState<
     string | undefined
   >();
+  const { churchTimezone } = useTimezone();
   const [auditOpen, setAuditOpen] = useState(false);
   const [pendingRemovalId, setPendingRemovalId] = useState<string | null>(null);
   const staffing = summarizeCycleStaffing({ data });
@@ -175,9 +189,11 @@ export function CycleBuilder({
     ),
     past: pastCycle,
   });
-  // A past Cycle is a record: nothing that writes shows, Sugerir included.
+  const boardAccess = useBoardAccess({ ministryId });
+  // A past Cycle is a record, a locked Module read-only: nothing that writes shows.
+  const readOnly = pastCycle || !boardAccess.changesSchedule;
   const proposalHidden =
-    pastCycle || (publishableEvents.length === 0 && published);
+    readOnly || (publishableEvents.length === 0 && published);
   const proposalDisabledReason =
     publishableEvents.length === 0
       ? m.builder_proposal_disabled_no_availability()
@@ -235,7 +251,8 @@ export function CycleBuilder({
         shiftRequirementId,
         volunteerId,
       });
-      const selection = excluded.map(proposalAdditionKey).sort().join(',');
+      // `excluded` keeps the proposal's order, so one set makes one key.
+      const selection = excluded.map(proposalAdditionKey).join(',');
       const applicationKey =
         applicationKeys.current.get(selection) ?? randomId();
       applicationKeys.current.set(selection, applicationKey);
@@ -299,8 +316,21 @@ export function CycleBuilder({
   const removedAssignment = pendingRemovalId
     ? data.assignments.find((assignment) => assignment.id === pendingRemovalId)
     : undefined;
+  // No Volunteer: the Person deleted their account (spec #1545).
   const removedVolunteerName =
-    removedAssignment?.volunteerName ?? m.builder_ui_the_volunteer();
+    removedAssignment?.volunteerId === null
+      ? m.person_deleted_account()
+      : (removedAssignment?.volunteerName ?? m.builder_ui_the_volunteer());
+
+  const removedPlace = removedAssignment
+    ? data.events
+        .flatMap((event) =>
+          event.eventTimeBlocks.flatMap(({ shifts }) =>
+            shifts.map((shift) => ({ event, shift })),
+          ),
+        )
+        .find(({ shift }) => shift.shiftId === removedAssignment.shiftId)
+    : undefined;
 
   // Requests an action found no longer open, until the list is read again.
   const [staleSwapRequestIds, setStaleSwapRequestIds] = useState<
@@ -408,10 +438,12 @@ export function CycleBuilder({
   );
   const outcomeOnBoard =
     outcomeAnchor !== undefined && anchoredIds.has(outcomeAnchor);
+  const canResolve = !pastCycle && boardAccess.resolvesSwaps;
   const swapRequestContext = useMemo(
     () => ({
       ...cover,
       ministryId,
+      canResolve,
       openRequestByAssignment,
       selectedSwapRequestId,
       coveringAssignmentId,
@@ -429,6 +461,7 @@ export function CycleBuilder({
     [
       cover,
       ministryId,
+      canResolve,
       openRequestByAssignment,
       selectedSwapRequestId,
       coveringAssignmentId,
@@ -478,10 +511,14 @@ export function CycleBuilder({
 
   // The action row's Schedule actions, in row order; one primary at its end.
   const hasPublish =
-    !pastCycle && publishableEvents.length > 0 && Boolean(publishAction);
+    !readOnly && publishableEvents.length > 0 && Boolean(publishAction);
   const unsentCount = data.affectedVolunteerCount ?? 0;
-  // Enviar atualizações never shows on a past Cycle.
-  const sendableCount = pastCycle ? 0 : unsentCount;
+  // Enviar atualizações never shows on a read-only board.
+  const sendableCount = readOnly ? 0 : unsentCount;
+  const sendUpdatesLabel =
+    unsentCount === 1
+      ? m.builder_send_updates_one()
+      : m.builder_send_updates({ count: unsentCount });
   const sendUpdatesButton =
     sendableCount > 0 ? (
       <Button
@@ -491,7 +528,7 @@ export function CycleBuilder({
         onClick={onSendUpdates}
       >
         {isSendingUpdates ? <Spinner /> : <SendIcon />}
-        {m.builder_send_updates({ count: unsentCount })}
+        {sendUpdatesLabel}
       </Button>
     ) : null;
   const scheduleActions: WorkBarAction[] = [];
@@ -526,7 +563,7 @@ export function CycleBuilder({
   if (sendableCount > 0 && hasPublish)
     scheduleActions.push({
       id: 'send-updates',
-      label: m.builder_send_updates({ count: unsentCount }),
+      label: sendUpdatesLabel,
       icon: <SendIcon />,
       onSelect: () => onSendUpdates?.(),
       disabled: !onSendUpdates || isSendingUpdates || actions.isSaving,
@@ -535,6 +572,7 @@ export function CycleBuilder({
 
   // Published, or past: the answers are a record.
   const answersReadOnly = pastCycle || publishableEvents.length === 0;
+  const changesAnswers = !pastCycle && boardAccess.changesAvailability;
   return (
     <SwapRequestBoardProvider value={swapRequestContext}>
       <RecentlyAddedProvider value={recentlyAdded}>
@@ -548,6 +586,7 @@ export function CycleBuilder({
           </p>
           <CycleBuilderHeader
             cycleName={cycleName}
+            ministryName={ministryName}
             cycleStartDate={cycleStartDate}
             cycleEndDate={cycleEndDate}
             counts={counts}
@@ -571,10 +610,10 @@ export function CycleBuilder({
                 cycleId={cycleId}
                 ministryId={ministryId}
                 asked={asked}
-                readOnly={answersReadOnly}
+                readOnly={answersReadOnly || !changesAnswers}
                 compact={compact}
                 // After publishing Remind reaches who can still fill an open spot.
-                remindable={!pastCycle}
+                remindable={changesAnswers}
               />
             }
             meters={
@@ -596,6 +635,7 @@ export function CycleBuilder({
 
           <CycleBuilderMatrix
             data={data}
+            readOnly={readOnly}
             blockAvailability={blockAvailability}
             cycleStartDate={cycleStartDate}
             cycleEndDate={cycleEndDate}
@@ -609,6 +649,7 @@ export function CycleBuilder({
             }
             onSelectAssignment={onSelectAssignment}
             onMoveAssignment={actions.handleMove}
+            onMoveRefused={actions.handleMoveRefused}
             onRemoveAssignment={setPendingRemovalId}
             failedWrites={actions.boardFailedWrites}
             onRetryFailedWrite={actions.retryFailedWrite}
@@ -625,27 +666,44 @@ export function CycleBuilder({
             />
           ) : null}
 
-          <Dialog
+          <AlertDialog
             open={pendingRemovalId !== null}
             onOpenChange={(open) => !open && setPendingRemovalId(null)}
           >
-            <DialogContent>
-              <DialogHeader>
-                <DialogTitle>{m.builder_ui_remove_title()}</DialogTitle>
-                <DialogDescription>
+            <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>
+                  {m.builder_ui_remove_title({ name: removedVolunteerName })}
+                </AlertDialogTitle>
+                <AlertDialogDescription>
+                  {removedPlace ? (
+                    <span className="block font-medium text-foreground">
+                      {`${removedPlace.event.title} · ${dateLabel({
+                        day: churchDayOf({
+                          value: removedPlace.shift.startTime,
+                          timeZone: churchTimezone,
+                        }),
+                        locale: getLocale(),
+                      })} · ${timeLabel({ instant: removedPlace.shift.startTime, timeZone: churchTimezone })} – ${timeLabel({ instant: removedPlace.shift.endTime, timeZone: churchTimezone })}`}
+                    </span>
+                  ) : null}
                   {m.builder_ui_remove_description()}
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
-                <Button
-                  type="button"
-                  variant="outline"
-                  onClick={() => setPendingRemovalId(null)}
-                >
-                  {m.builder_ui_keep()}
-                </Button>
-                <Button
-                  type="button"
+                  {removedPlace?.event.state === 'published' ? (
+                    <span className="block">
+                      {openRequestByAssignment.has(pendingRemovalId ?? '')
+                        ? m.builder_ui_remove_told_now({
+                            name: removedVolunteerName,
+                          })
+                        : m.builder_ui_remove_told_on_send({
+                            name: removedVolunteerName,
+                          })}
+                    </span>
+                  ) : null}
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <AlertDialogFooter>
+                <AlertDialogCancel>{m.builder_ui_cancel()}</AlertDialogCancel>
+                <AlertDialogAction
                   variant="destructive"
                   disabled={deleteAssignment.isPending}
                   onClick={() => {
@@ -662,10 +720,10 @@ export function CycleBuilder({
                   {deleteAssignment.isPending
                     ? m.builder_ui_removing()
                     : m.builder_ui_remove()}
-                </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+                </AlertDialogAction>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
 
           {proposal.data ? (
             <AssignmentProposalPreview

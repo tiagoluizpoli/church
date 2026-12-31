@@ -5,7 +5,7 @@ import {
   now,
   parseInstant,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 
 export interface FormatLastServedInput {
   /** ISO instant of the volunteer's most recent serving assignment. */

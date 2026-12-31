@@ -4,11 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { Link, useNavigate } from '@tanstack/react-router';
 import { useState } from 'react';
 import z from 'zod';
+import { PasswordInput } from '@/components/password-input';
 import { Button, buttonVariants } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth-client';
 import { authErrorMessage } from '@/lib/auth-error-message';
+import { cn } from '@/lib/utils';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { clearNotificationCache } from '@/shared/utils/notification-storage';
 
 const MIN_PASSWORD_LENGTH = 8;
@@ -19,8 +21,18 @@ const PASSWORD_REFUSALS = new Set(['PASSWORD_TOO_SHORT', 'PASSWORD_TOO_LONG']);
 export function ExpiredResetLink() {
   return (
     <div className="w-full space-y-6">
+      <DocumentTitle
+        name={m.password_recovery_link_expired_title()}
+        rank="state"
+      />
+      <h1 className="text-balance font-bold text-2xl tracking-tight md:text-[1.75rem]">
+        {m.password_recovery_link_expired_title()}
+      </h1>
       <p role="alert">{m.password_recovery_link_expired()}</p>
-      <Link to="/forgot-password" className={buttonVariants()}>
+      <Link
+        to="/forgot-password"
+        className={cn(buttonVariants(), 'max-md:h-11')}
+      >
         {m.password_recovery_request_new_link()}
       </Link>
     </div>
@@ -78,6 +90,7 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
 
   return (
     <div className="w-full">
+      <DocumentTitle name={m.password_recovery_reset_title()} />
       <h1 className="mb-8 text-balance font-bold text-2xl tracking-tight md:text-[1.75rem]">
         {m.password_recovery_reset_title()}
       </h1>
@@ -95,20 +108,29 @@ export default function ResetPasswordForm({ token }: ResetPasswordFormProps) {
               <Label htmlFor={field.name}>
                 {m.password_recovery_new_password_label()}
               </Label>
-              <Input
+              <PasswordInput
                 id={field.name}
                 name={field.name}
-                type="password"
                 autoComplete="new-password"
+                aria-invalid={field.state.meta.errors.length > 0}
+                aria-describedby={`${field.name}-hint`}
                 value={field.state.value}
                 onBlur={field.handleBlur}
                 onChange={(e) => field.handleChange(e.target.value)}
               />
-              {field.state.meta.errors.map((error) => (
-                <p key={error?.message} className="text-destructive text-sm">
-                  {error?.message}
-                </p>
-              ))}
+              <div id={`${field.name}-hint`} className="text-sm">
+                {field.state.meta.errors.length > 0 ? (
+                  field.state.meta.errors.map((error) => (
+                    <p key={error?.message} className="text-destructive">
+                      {error?.message}
+                    </p>
+                  ))
+                ) : (
+                  <p className="text-muted-foreground">
+                    {m.password_recovery_password_hint()}
+                  </p>
+                )}
+              </div>
             </div>
           )}
         </form.Field>

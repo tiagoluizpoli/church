@@ -1,14 +1,12 @@
 // biome-ignore-all lint/suspicious/noExplicitAny: needed for test mocks
 
-import { NotFoundError } from '@church/core';
-import type {
-  AssignmentId,
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  RoleId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import type { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { AssignmentId } from '@/modules/scheduling/domain/branded-ids/assignment-id';
 import type {
   AssignmentRepository,
   AssignmentsByEventInput,
@@ -23,15 +21,23 @@ import type {
   ListAssignmentsByShiftInput,
   ListAssignmentsByVolunteerInRangeInput,
   ListAssignmentsByVolunteersInput,
+  ListCancellationScopeAssignmentsInput,
+  ListMoveClashCandidatesInput,
+  ListMoveScopeAssignmentsInput,
   MoveAssignmentRepositoryInput,
   PublishedAssignment,
   UpdateAssignmentStatusRepositoryInput,
-} from '@/domain/contracts/infrastructure/assignment.repository';
+} from '@/modules/scheduling/domain/contracts/infrastructure/assignment.repository';
 import {
   Assignment,
   isActiveAssignmentStatus,
-} from '@/domain/entities/assignment';
-import { runAssignmentRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/assignment.contract-spec';
+} from '@/modules/scheduling/domain/entities/assignment';
+import type { CancellationScopeAssignment } from '@/modules/scheduling/domain/services/scheduling/event-cancellation-staffing.types';
+import type {
+  MoveClashCandidate,
+  MoveScopeAssignment,
+} from '@/modules/scheduling/domain/services/scheduling/event-move-staffing.types';
+import { runAssignmentRepositoryContractTests } from '@/tests/modules/scheduling/domain/contracts/infrastructure/assignment.contract-spec';
 
 class MockAssignmentRepository implements AssignmentRepository {
   private assignments = new Map<string, Assignment>();
@@ -221,7 +227,11 @@ class MockAssignmentRepository implements AssignmentRepository {
   }: ListAssignmentsByVolunteersInput): Promise<Assignment[]> {
     const volunteerIdSet = new Set(volunteerIds);
     return Array.from(this.assignments.values()).filter(
-      (a) => a.churchId === churchId && volunteerIdSet.has(a.volunteerId),
+      // A place a deleted account holds is no Volunteer's.
+      (a) =>
+        a.churchId === churchId &&
+        a.volunteerId !== null &&
+        volunteerIdSet.has(a.volunteerId),
     );
   }
 
@@ -285,6 +295,24 @@ class MockAssignmentRepository implements AssignmentRepository {
     if (a && a.churchId === churchId) {
       this.assignments.delete(id);
     }
+  }
+
+  async listMoveScopeAssignments(
+    _input: ListMoveScopeAssignmentsInput,
+  ): Promise<MoveScopeAssignment[]> {
+    return [];
+  }
+
+  async listMoveClashCandidates(
+    _input: ListMoveClashCandidatesInput,
+  ): Promise<MoveClashCandidate[]> {
+    return [];
+  }
+
+  async listCancellationScopeAssignments(
+    _input: ListCancellationScopeAssignmentsInput,
+  ): Promise<CancellationScopeAssignment[]> {
+    return [];
   }
 }
 

@@ -3,9 +3,10 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
-import { event } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { assignment, event } from '@church/db';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
+import type { LightMyRequestResponse } from 'fastify';
 import {
   afterAll,
   afterEach,
@@ -16,15 +17,18 @@ import {
   it,
   vi,
 } from 'vitest';
-import { ChurchId, MinistryId } from '@/domain/branded-ids';
-import { DrizzleEventGroupRepository } from '@/infrastructure/repositories/drizzle-event-group.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { DrizzleEventGroupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-event-group.repository';
+import { DrizzleMinistrySchedulingSettingsRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-scheduling-settings.repository';
 import { buildEventTemplate } from '@/seeds/builders/planning';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
+import { pdfPayload } from '@/tests/test-support/export-render';
 import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
@@ -91,7 +95,11 @@ async function saveDomingos() {
     .set({ sourceTemplateId: template.id })
     .where(eq(event.title, 'Culto da Família'));
   await new DrizzleUnitOfWork({ db }).run((tx) =>
-    new DrizzleEventGroupRepository({ db }).replaceSetup({
+    new DrizzleEventGroupRepository({
+      db,
+      ministrySchedulingSettingsRepository:
+        new DrizzleMinistrySchedulingSettingsRepository({ db }),
+    }).replaceSetup({
       churchId: ChurchId.from(EXPORT_CHURCH_A),
       ministryId: MinistryId.from(fixture.kidsId),
       groups: [{ name: 'Domingos', templateIds: [template.id] }],
@@ -180,10 +188,10 @@ async function parts(split: Split): Promise<PartSummary[]> {
 }
 
 /** The PDF's text, page by page, whitespace collapsed. */
-function pdfPages(pdf: Buffer): string[] {
+function pdfPages(response: LightMyRequestResponse): string[] {
   const dir = mkdtempSync(join(tmpdir(), 'export-split-test-'));
   const path = join(dir, 'out.pdf');
-  writeFileSync(path, pdf);
+  writeFileSync(path, pdfPayload(response));
   return execFileSync('pdftotext', ['-layout', path, '-'], {
     encoding: 'utf8',
   })
@@ -376,6 +384,24 @@ describe('Separar in the export data', () => {
     });
   });
 
+  it('keeps a published service happening in a Sector whose spot nobody fills', async () => {
+    // Bruno Lima is Maternal's only Professor: without him, its spots are unfilled.
+    await db
+      .update(assignment)
+      .set({ status: 'cancelled' })
+      .where(eq(assignment.volunteerId, fixture.brunoId));
+
+    const response = await get('data', 'split=sector');
+
+    expect(response.statusCode).toBe(200);
+    const [, maternal] = response.json().parts as DataPartServices[];
+    expect(maternal?.services.map(serviceLine)).toEqual([
+      '2026-10-04 09:00–10:30 Culto da Família',
+      '2026-10-07 19:30–21:00 Culto de Quarta',
+      '2026-10-11 cancelled Culto da Família',
+    ]);
+  });
+
   it('splits by Role alphabetically, each part holding only its Role', async () => {
     const response = await get('data', 'split=role');
     const [auxiliar] = response.json().parts;
@@ -481,8 +507,7 @@ describe('Separar in the export data', () => {
   it('names a part of several cuts after each, in order, in the PDF', async () => {
     await saveDomingos();
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=group,sector&per=export'))
-        .rawPayload,
+      await get('file', 'format=pdf&split=group,sector&per=export'),
     );
 
     // Each part starts a fresh image, its header naming it.
@@ -524,9 +549,7 @@ describe('Separar in the files', () => {
     expect(response.headers['content-disposition']).toContain(
       `filename="Escala - Kids - Outubro 2026.pdf"`,
     );
-    const [bercario = '', maternal = '', ...rest] = pdfPages(
-      response.rawPayload,
-    );
+    const [bercario = '', maternal = '', ...rest] = pdfPages(response);
     expect(rest).toEqual([]);
     // "n / total" counts the whole PDF.
     expect(bercario).toMatch(
@@ -553,9 +576,7 @@ describe('Separar in the files', () => {
     );
 
     expect(response.statusCode).toBe(200);
-    const [bercario = '', maternal = '', ...rest] = pdfPages(
-      response.rawPayload,
-    );
+    const [bercario = '', maternal = '', ...rest] = pdfPages(response);
     expect(rest).toEqual([]);
     expect(bercario).toContain('Carla Dias');
     expect(bercario).not.toContain('Bruno Lima');
@@ -570,13 +591,11 @@ describe('Separar in the files', () => {
     );
 
     expect(response.statusCode).toBe(200);
-    const [bercario = '', maternal = '', ...rest] = pdfPages(
-      response.rawPayload,
-    );
+    const [bercario = '', maternal = '', ...rest] = pdfPages(response);
     expect(rest).toEqual([]);
     // Each Role a column, ahead of the dates; the part already names the Sector.
     expect(bercario).toContain(
-      'dom 4 out – dom 25 out Auxiliar Professor DOM 4 out',
+      'dom 4 out – dom 25 out Todos servem em Berçário Auxiliar Professor DOM 4 out',
     );
     expect(maternal).toMatch(/ Professor DOM 4 out /);
     expect(maternal).not.toContain('Auxiliar');
@@ -585,7 +604,7 @@ describe('Separar in the files', () => {
   it('names the part atop every image it runs onto', async () => {
     await saveDomingos();
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=week,sector&per=export')).rawPayload,
+      await get('file', 'format=pdf&split=week,sector&per=export'),
     );
 
     expect(pages.length).toBeGreaterThan(1);
@@ -606,8 +625,7 @@ describe('Separar in the files', () => {
     'phone',
   ])('names an Event in a week part of the %s layout only when the whole export uses its title once', async (layout) => {
     const pages = pdfPages(
-      (await get('file', `format=pdf&layout=${layout}&split=week&per=export`))
-        .rawPayload,
+      await get('file', `format=pdf&layout=${layout}&split=week&per=export`),
     );
 
     // Culto de Quarta is held once in its week but twice in the export.
@@ -621,7 +639,7 @@ describe('Separar in the files', () => {
   it('names an Event in a part only when its title is used once in the whole export', async () => {
     await saveDomingos();
     const [domingos = '', outros = ''] = pdfPages(
-      (await get('file', 'format=pdf&split=group&per=export')).rawPayload,
+      await get('file', 'format=pdf&split=group&per=export'),
     );
 
     // Each group's Events all come from one template but the Retiro.
@@ -648,20 +666,19 @@ describe('Separar in the files', () => {
     expect(bercario.headers['content-disposition']).toContain(
       `filename*=UTF-8''${encodeURIComponent('Escala - Kids - Outubro 2026 - Berçário.pdf')}`,
     );
-    const [first = ''] = pdfPages(bercario.rawPayload);
+    const [first = ''] = pdfPages(bercario);
     // The header names the file's Sector; each week runs on under its name.
     expect(first).toMatch(/^Kids .*? – 31\/10\/2026 Berçário 1\/1 /);
     expect(first).not.toContain('Berçário · Semana');
     expect(first).toContain('Semana 01–04 out');
     expect(first).toContain('Semana 19–25 out');
-    expect(pdfPages(maternal.rawPayload)[0]).toContain('Semana 01–04 out');
+    expect(pdfPages(maternal)[0]).toContain('Semana 01–04 out');
     expect((await pdf(3)).statusCode).toBe(404);
   });
 
   it('starts each Sector on a fresh image with Por imagem on the first level, its weeks run on inside', async () => {
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=sector,week&per=export,together'))
-        .rawPayload,
+      await get('file', 'format=pdf&split=sector,week&per=export,together'),
     );
 
     expect(pages).toHaveLength(2);
@@ -689,7 +706,7 @@ describe('Separar in the files', () => {
 
   it('names each week part in the PDF, in order', async () => {
     const pages = pdfPages(
-      (await get('file', 'format=pdf&split=week&per=export')).rawPayload,
+      await get('file', 'format=pdf&split=week&per=export'),
     );
 
     expect(
@@ -769,7 +786,7 @@ describe('Separar in the files', () => {
     expect(maternal.headers['content-disposition']).toContain(
       `filename="Escala - Kids - Outubro 2026 - Maternal.pdf"`,
     );
-    const [page = '', ...rest] = pdfPages(maternal.rawPayload);
+    const [page = '', ...rest] = pdfPages(maternal);
     expect(rest).toEqual([]);
     // Its one image, numbered on its own.
     expect(page).toMatch(

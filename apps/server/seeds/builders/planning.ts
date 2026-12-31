@@ -3,12 +3,13 @@ import {
   type ShiftSplitSpec,
   templateTimeBlock,
   type UsualSetupHeadcount,
+  usuallyServes,
   usualSetup,
 } from '@church/db';
-import type { TimeOfDay } from '@church/time';
-import type { Recurrence } from '../../src/domain/recurrence';
+import type { TimeOfDay } from '@lunalabs/time';
 import type { SeedWriter } from '../recipe';
 import { requireInsertedRow } from './require-inserted-row';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
 
 /**
  * Direct-state builders for the standing planning rules a ChurchAdmin and
@@ -18,7 +19,6 @@ import { requireInsertedRow } from './require-inserted-row';
 
 export type SeededEventTemplate = typeof eventTemplate.$inferSelect;
 export type SeededTemplateTimeBlock = typeof templateTimeBlock.$inferSelect;
-export type SeededUsualSetup = typeof usualSetup.$inferSelect;
 
 export interface SeedTemplateTimeBlock {
   id?: string;
@@ -92,13 +92,17 @@ export interface BuildUsualSetupInput {
   churchId: string;
   ministryId: string;
   sourceTemplateTimeBlockId: string;
+  /** The staffing row's id; a block not served writes none. */
   id: string;
   serves: boolean;
   shiftSplit: ShiftSplitSpec;
   headcounts: UsualSetupHeadcount[];
 }
 
-/** One Ministry's standing rule for one TemplateTimeBlock. */
+/**
+ * One Ministry's standing rule for one TemplateTimeBlock: Core's answer, and
+ * the staffing only where it serves.
+ */
 export async function buildUsualSetup({
   db,
   churchId,
@@ -108,8 +112,21 @@ export async function buildUsualSetup({
   serves,
   shiftSplit,
   headcounts,
-}: BuildUsualSetupInput): Promise<SeededUsualSetup> {
-  return requireInsertedRow({
+}: BuildUsualSetupInput): Promise<void> {
+  requireInsertedRow({
+    rows: await db
+      .insert(usuallyServes)
+      .values({
+        churchId,
+        ministryId,
+        templateTimeBlockId: sourceTemplateTimeBlockId,
+        serves,
+      })
+      .returning(),
+    description: `Usual serves answer ${id}`,
+  });
+  if (!serves) return;
+  requireInsertedRow({
     rows: await db
       .insert(usualSetup)
       .values({
@@ -117,7 +134,6 @@ export async function buildUsualSetup({
         churchId,
         ministryId,
         sourceTemplateTimeBlockId,
-        serves,
         shiftSplit,
         headcounts,
       })

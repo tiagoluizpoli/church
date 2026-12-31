@@ -1,4 +1,4 @@
-import type { now } from '@church/time';
+import type { now } from '@lunalabs/time';
 import type { ReactNode } from 'react';
 import type {
   CycleBuilderAssignment,
@@ -60,6 +60,7 @@ export interface RoleDropTargetProps {
   shiftId: string;
   shiftRequirementId: string;
   disabled: boolean;
+  highlight: boolean;
   className: string;
   children: ReactNode;
   'data-selected-fit': string;

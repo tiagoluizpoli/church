@@ -1,0 +1,52 @@
+import { m } from '@church/i18n/messages';
+import type {
+  EventCreateFormProps,
+  EventCreatePageProps,
+} from './event-create-page.types';
+import { EventEditorForm } from './event-editor-form';
+import {
+  BackToCycle,
+  CancelToCycle,
+  EventEditorPage,
+} from './event-editor-page';
+import { useCreateEvent } from './use-create-event';
+import { useTimezone } from '@/shared/hooks/use-timezone';
+
+/** Reads its own Cycle by route id, so a direct visit or refresh works. */
+export function EventCreatePage({ cycleId }: EventCreatePageProps) {
+  return (
+    <EventEditorPage cycleId={cycleId} testId="event-create">
+      {({ cycle }) =>
+        cycle.state !== 'past' ? (
+          <EventCreateForm cycleId={cycleId} cycle={cycle} />
+        ) : (
+          <div
+            className="flex flex-col items-start gap-3"
+            data-testid="event-create-not-draft"
+          >
+            <p className="text-muted-foreground text-sm">
+              {m.event_editor_not_draft()}
+            </p>
+            <BackToCycle cycleId={cycleId} />
+          </div>
+        )
+      }
+    </EventEditorPage>
+  );
+}
+
+function EventCreateForm({ cycleId, cycle }: EventCreateFormProps) {
+  const { churchTimezone } = useTimezone();
+  const editor = useCreateEvent({
+    cycleId,
+    cycle,
+    timeZone: churchTimezone,
+  });
+
+  return (
+    <EventEditorForm
+      {...editor}
+      actions={<CancelToCycle cycleId={cycleId} />}
+    />
+  );
+}

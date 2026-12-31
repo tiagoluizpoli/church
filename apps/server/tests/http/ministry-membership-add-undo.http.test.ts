@@ -1,5 +1,6 @@
 import { appConfig } from '@church/app-config';
 import {
+  assignment,
   availabilityAsk,
   availabilityCheck,
   identityAudit,
@@ -15,7 +16,7 @@ import {
   resetClock,
   setTestClock,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -27,23 +28,25 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { MinistryMembersController } from '@/api/controllers/ministry-members-controller';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbMinistryMembersListManager } from '@/application/db-ministry-members-list-manager';
-import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
-import { UndoWindows } from '@/application/undo-windows';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryMembersRepository } from '@/infrastructure/repositories/drizzle-ministry-members.repository';
-import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { notificationNamedFields } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryMembersController } from '@/modules/core/api/controllers/ministry-members-controller';
+import { ChurchNotifications } from '@/modules/core/application/church-notifications';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryMembersListManager } from '@/modules/core/application/db-ministry-members-list-manager';
+import { DbMinistryMembershipManager } from '@/modules/core/application/db-ministry-membership-manager';
+import { UndoWindows } from '@/modules/core/application/undo-windows';
+import { coreNotificationRequestDataSchemas } from '@/modules/core/domain/notification-kinds';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryMembersRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-members.repository';
+import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { schedulingNotificationRequestDataSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -68,14 +71,17 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -99,32 +105,44 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const authorityManager = new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: {} as never,
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
     ministryRepository,
   });
   const outboxRepository = new DrizzleOutboxRepository({ db });
   // Real managers, outbox, undo window, AuthorityService and PostgreSQL; only session and Active Church are seams.
+  const notifications = new ChurchNotifications({
+    schemas: schedulingNotificationRequestDataSchemas,
+    churchIdentity: nullChurchIdentity,
+    outboxRepository,
+    namedFields: notificationNamedFields,
+  });
+  const coreNotifications = new ChurchNotifications({
+    schemas: coreNotificationRequestDataSchemas,
+    churchIdentity: nullChurchIdentity,
+    outboxRepository,
+    namedFields: notificationNamedFields,
+  });
   const controller = new MinistryMembersController({
     sessionGateway: testSessionGateway(),
     ministryMembersListManager: new DbMinistryMembersListManager({
+      objectStorage: new InMemoryObjectStorage(),
       ministryMembersRepository: new DrizzleMinistryMembersRepository({ db }),
       config: appConfig,
     }),
     ministryMembershipManager: new DbMinistryMembershipManager({
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       authorityManager,
       churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
-      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository,
-      }),
+      membershipChanges: buildDrizzleMembershipChanges({ db, notifications }),
+      notifications: coreNotifications,
       undoWindows: new UndoWindows({ outboxRepository, config: appConfig }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
     }),
@@ -224,7 +242,6 @@ beforeEach(async () => {
       status: 'resolved',
       churchId: CHURCH,
       volunteerId: volunteers.get(userId) ?? null,
-      hasVolunteerMembership: volunteers.has(userId),
       autoSelected: false,
     }),
   );
@@ -369,6 +386,81 @@ const audits = () =>
     .from(identityAudit)
     .orderBy(asc(identityAudit.timestamp), asc(identityAudit.id));
 
+interface AssignInWorshipInput {
+  volunteerId: string;
+  status: 'draft' | 'pending' | 'cancelled';
+}
+
+/** An Assignment of the Volunteer in a Worship Shift on 2026-11-15, after NOW. */
+async function assignInWorship({ volunteerId, status }: AssignInWorshipInput) {
+  const at = (value: string) => parseInstant({ value });
+  const cycle = await buildCycle({
+    db,
+    churchId: CHURCH,
+    name: 'Novembro',
+    startDate: '2026-11-01' as never,
+    endDate: '2026-11-30' as never,
+    state: 'open',
+  });
+  const event = await buildEvent({
+    db,
+    churchId: CHURCH,
+    cycleId: cycle.id,
+    title: 'Culto',
+    start: at('2026-11-15T10:00:00.000Z'),
+    end: at('2026-11-15T12:00:00.000Z'),
+    status: 'scheduled',
+  });
+  const block = await buildEventTimeBlock({
+    db,
+    churchId: CHURCH,
+    eventId: event.id,
+    start: at('2026-11-15T10:00:00.000Z'),
+    end: at('2026-11-15T12:00:00.000Z'),
+  });
+  const participation = await buildMinistryParticipation({
+    db,
+    churchId: CHURCH,
+    ministryId: f.worship,
+    eventId: event.id,
+    state: 'published',
+    eventTimeBlockIds: [block.id],
+  });
+  const shift = await buildShift({
+    db,
+    churchId: CHURCH,
+    participationId: participation.id,
+    eventTimeBlockId: block.id,
+    start: at('2026-11-15T10:00:00.000Z'),
+    end: at('2026-11-15T12:00:00.000Z'),
+  });
+  const sector = await buildSector({
+    db,
+    churchId: CHURCH,
+    ministryId: f.worship,
+    name: 'Stage',
+  });
+  const requirement = await buildShiftRequirement({
+    db,
+    churchId: CHURCH,
+    participationId: participation.id,
+    shiftId: shift.id,
+    roleId: f.vocals,
+    sectorId: sector.id,
+    peopleNeeded: 1,
+  });
+  return buildAssignment({
+    db,
+    churchId: CHURCH,
+    participationId: participation.id,
+    shiftId: shift.id,
+    volunteerId,
+    roleId: f.vocals,
+    shiftRequirementId: requirement.id,
+    status,
+  });
+}
+
 describe('POST /ministries/:ministryId/members (undo window)', () => {
   it('holds the "added" Notification for the shared undo window and answers when Desfazer stops being offered', async () => {
     const res = await add({ as: 'ada', member: 'pat' });
@@ -490,6 +582,39 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
     expect(rows.map((row) => row.undoKey)).toEqual([kids.undoWindow.undoKey]);
   });
 
+  it('keeps the profile the add created while an Assignment points at it, and still removes the membership', async () => {
+    const { membershipId, undoWindow } = await added({
+      as: 'ada',
+      member: 'pat',
+    });
+    const [profile] = await profiles('pat');
+    const withdrawn = await assignInWorship({
+      volunteerId: profile?.id ?? '',
+      status: 'cancelled',
+    });
+
+    const res = await undo({
+      as: 'ada',
+      membershipId,
+      undoKey: undoWindow.undoKey,
+    });
+
+    expect(res.statusCode).toBe(204);
+    expect(await membershipById(membershipId)).toBeUndefined();
+    expect(await profiles('pat')).toEqual([{ id: profile?.id }]);
+    expect(
+      await db
+        .select({ volunteerId: assignment.volunteerId })
+        .from(assignment)
+        .where(eq(assignment.id, withdrawn.id)),
+    ).toEqual([{ volunteerId: profile?.id }]);
+    const undone = (await audits()).find(
+      ({ action }) => action === 'ministry_membership_add_undone',
+    );
+    expect(undone?.details).toMatchObject({ removedVolunteerProfile: false });
+    expect(await outbox()).toEqual([]);
+  });
+
   it('keeps both the add and the undo in the identity audit', async () => {
     const { membershipId, undoWindow } = await added({
       as: 'ada',
@@ -583,6 +708,31 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
     expect(await outbox()).toHaveLength(1);
   });
 
+  it('tells a Ministry leader there is nothing to undo once the leader added has left, and undoes nothing', async () => {
+    const { membershipId, undoWindow } = await added({
+      as: 'ada',
+      member: 'pat',
+      level: 'leader',
+      roleIds: [],
+    });
+    const asLeader = () =>
+      undo({ as: 'lea', membershipId, undoKey: undoWindow.undoKey });
+    const whileActive = await asLeader();
+    await db
+      .update(ministryMembership)
+      .set({ status: 'inactive', leftAt: new Date(NOW) })
+      .where(eq(ministryMembership.id, membershipId));
+
+    const onceEnded = await asLeader();
+
+    expect(whileActive.statusCode).toBe(403);
+    expect(whileActive.json().error).toBe('FORBIDDEN');
+    expect(onceEnded.statusCode).toBe(409);
+    expect(onceEnded.json().error).toBe('UNDO_WINDOW_CLOSED');
+    expect(await membershipById(membershipId)).toEqual({ id: membershipId });
+    expect(await outbox()).toHaveLength(1);
+  });
+
   it('answers 404 for an unknown membership or one of another Ministry', async () => {
     const { membershipId, undoWindow } = await added({
       as: 'ada',
@@ -628,72 +778,7 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo', () => {
       member: 'pat',
     });
     const [profile] = await profiles('pat');
-    const at = (value: string) => parseInstant({ value });
-    const cycle = await buildCycle({
-      db,
-      churchId: CHURCH,
-      name: 'Novembro',
-      startDate: '2026-11-01' as never,
-      endDate: '2026-11-30' as never,
-      state: 'sent',
-    });
-    const event = await buildEvent({
-      db,
-      churchId: CHURCH,
-      cycleId: cycle.id,
-      title: 'Culto',
-      start: at('2026-11-15T10:00:00.000Z'),
-      end: at('2026-11-15T12:00:00.000Z'),
-      status: 'scheduled',
-    });
-    const block = await buildEventTimeBlock({
-      db,
-      churchId: CHURCH,
-      eventId: event.id,
-      start: at('2026-11-15T10:00:00.000Z'),
-      end: at('2026-11-15T12:00:00.000Z'),
-    });
-    const participation = await buildMinistryParticipation({
-      db,
-      churchId: CHURCH,
-      ministryId: f.worship,
-      eventId: event.id,
-      state: 'published',
-      eventTimeBlockIds: [block.id],
-    });
-    const shift = await buildShift({
-      db,
-      churchId: CHURCH,
-      participationId: participation.id,
-      eventTimeBlockId: block.id,
-      start: at('2026-11-15T10:00:00.000Z'),
-      end: at('2026-11-15T12:00:00.000Z'),
-    });
-    const sector = await buildSector({
-      db,
-      churchId: CHURCH,
-      ministryId: f.worship,
-      name: 'Stage',
-    });
-    const requirement = await buildShiftRequirement({
-      db,
-      churchId: CHURCH,
-      participationId: participation.id,
-      shiftId: shift.id,
-      roleId: f.vocals,
-      sectorId: sector.id,
-      peopleNeeded: 1,
-    });
-    await buildAssignment({
-      db,
-      churchId: CHURCH,
-      participationId: participation.id,
-      shiftId: shift.id,
-      volunteerId: profile?.id ?? '',
-      roleId: f.vocals,
-      shiftRequirementId: requirement.id,
-      status: 'draft',
-    });
+    await assignInWorship({ volunteerId: profile?.id ?? '', status: 'draft' });
 
     const res = await undo({
       as: 'ada',
@@ -826,7 +911,7 @@ describe('POST /ministries/:ministryId/members/:membershipId/undo during an ask'
       name: 'Dezembro',
       startDate: '2026-12-01' as never,
       endDate: '2026-12-31' as never,
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,

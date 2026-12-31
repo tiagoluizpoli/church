@@ -1,11 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import {
-  ministry,
-  ministryParticipation,
-  participationEventTimeBlockInclusion,
-} from '@church/db';
-import { fromDate } from '@church/time';
+import { ministry, ministryParticipation } from '@church/db';
+import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -16,20 +12,19 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -40,6 +35,7 @@ import {
 import {
   buildEvent,
   buildEventTimeBlock,
+  buildParticipationInclusions,
   buildShift,
   buildShiftRequirement,
 } from '@/seeds/builders/scheduling';
@@ -47,6 +43,8 @@ import {
   buildMinistryMembership,
   buildVolunteerWithMembership,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -79,7 +77,10 @@ beforeAll(async () => {
   // Better Auth session is a seam.
   const actorRepository = new DrizzleAuthorityActorResolver({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const controller = new PrepareControllers({
     sessionGateway: testSessionGateway(),
     config: appConfig,
@@ -108,13 +109,13 @@ beforeAll(async () => {
     }),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository,
       }),
     }),
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {
@@ -171,7 +172,7 @@ function seedCycle({ churchId }: SeedCycleInput) {
     name: 'August',
     startDate: new Date('2026-08-01T00:00:00.000Z'),
     endDate: new Date('2026-08-31T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
 }
 
@@ -340,10 +341,11 @@ async function seedSchedule() {
     start: fromDate({ date: new Date('2026-08-02T18:00:00.000Z') }),
     end: fromDate({ date: new Date('2026-08-02T20:00:00.000Z') }),
   });
-  await db.insert(participationEventTimeBlockInclusion).values({
-    churchId,
+  await buildParticipationInclusions({
+    db: db,
+    churchId: churchId,
     participationId: sunday.participation.id,
-    eventTimeBlockId: flaggedBlock.id,
+    eventTimeBlockIds: [flaggedBlock.id],
   });
   const onFlaggedBlock = {
     churchId,

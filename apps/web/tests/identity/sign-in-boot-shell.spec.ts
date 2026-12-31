@@ -267,6 +267,7 @@ test.describe('sign-in boot shell', () => {
   }) => {
     for (const route of [
       '/login?notice=password-changed',
+      '/login?notice=account-deleted',
       '/reset-password',
       '/reset-password?token=x&error=INVALID_TOKEN',
     ]) {

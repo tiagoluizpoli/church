@@ -1,11 +1,15 @@
-import { registerChurchSinks } from '../../application/church-notifier';
-import { EmailNotificationSink } from '../../application/email-notification-sink';
-import { InboxNotificationSink } from '../../application/inbox-notification-sink';
-import { Notifier } from '../../application/notifier';
+import {
+  EmailNotificationSink,
+  InboxNotificationSink,
+  Notifier,
+} from '@lunalabs/notifications';
+import { notificationMinistryIds } from './notification-kinds';
+import { AnsweringNotificationRepository } from '@/modules/core/application/answering-notification-repository';
+import { registerChurchSinks } from '@/modules/core/application/church-notifier';
 import type {
   BuildChurchNotifierInput,
   ChurchNotifier,
-} from '../../domain/contracts/application/church-notifier';
+} from '@/modules/core/domain/contracts/application/church-notifier';
 
 /** The Church's Notifier over its email and inbox sinks. */
 export function buildChurchNotifier({
@@ -15,6 +19,7 @@ export function buildChurchNotifier({
   outboxRepository,
   emailSender,
   unitOfWork,
+  kinds,
 }: BuildChurchNotifierInput): ChurchNotifier {
   const { emailIdempotencyRetentionMs } = config.outbox;
   const emailSink = new EmailNotificationSink({
@@ -23,12 +28,22 @@ export function buildChurchNotifier({
     unitOfWork,
     emailIdempotencyRetentionMs,
   });
-  const inboxSink = new InboxNotificationSink({ notificationRepository });
+  const inboxSink = new InboxNotificationSink({
+    // A kind's answer to its stored row runs in the row's transaction.
+    notificationRepository: new AnsweringNotificationRepository({
+      notificationRepository,
+      unitOfWork,
+      kinds,
+    }),
+    // The tags are the Ministries the notice names.
+    tagsOf: notificationMinistryIds,
+  });
   const sinks = registerChurchSinks({
     config,
     churchRepository,
     emailSink,
     inboxSink,
+    kinds,
   });
   return new Notifier({ sinks });
 }

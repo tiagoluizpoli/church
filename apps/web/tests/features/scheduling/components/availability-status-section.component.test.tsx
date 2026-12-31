@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { parseInstant, setTestClock } from '@church/time';
+import { parseInstant, setTestClock } from '@lunalabs/time';
 import { QueryClient } from '@tanstack/react-query';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -10,6 +10,13 @@ import { AvailabilityStatusSection } from '@/features/scheduling/components/avai
 import type { GetCycleAvailabilityStatus200 } from '@/infrastructure/api/churchAPI.schemas';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { renderWithProviders } from '@/tests/setup/render';
+
+// The fixtures are dated: pin now() before them, whatever day the suite runs.
+beforeEach(() => {
+  setTestClock({
+    instant: parseInstant({ value: '2026-12-26T12:00:00.000Z' }),
+  });
+});
 
 const api = vi.hoisted(() => ({
   getCycleAvailabilityStatus: vi.fn(),
@@ -24,11 +31,11 @@ const ANSWERS: GetCycleAvailabilityStatus200 = {
   remindable: 1,
   answerBy: null,
   remindAvailableAt: null,
-  counts: { pending: 1, available: 1, unavailable: 1 },
+  counts: { pending: 1, available: 1, partial: 1, unavailable: 0 },
   nextCursor: null,
   statuses: [
     {
-      volunteerId: 'unavailable',
+      volunteerId: 'partial',
       volunteerName: 'Ana',
       state: 'confirmed',
       unavailableShiftCount: 2,
@@ -309,6 +316,25 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
     expect(await screen.findByText(m.answers_overdue())).toBeVisible();
   });
 
+  it('drops the overdue mark once everyone has answered, as the meter does', async () => {
+    overwriteGetLocale(() => locale);
+    setTestClock({ instant: parseInstant({ value: '2027-01-05T12:00:00Z' }) });
+    api.getCycleAvailabilityStatus.mockResolvedValue({
+      ...ANSWERS,
+      confirmed: 3,
+      answerBy: '2027-01-03',
+      counts: { pending: 0, available: 2, partial: 1, unavailable: 0 },
+    });
+    renderWithProviders(
+      <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
+      { churchTimezone: 'America/Sao_Paulo' },
+    );
+    expect(
+      await screen.findByText('03/01/2027', { selector: 'time' }),
+    ).toBeVisible();
+    expect(screen.queryByText(m.answers_overdue())).not.toBeInTheDocument();
+  });
+
   it('summarizes groups in priority order and only requests names after disclosure', async () => {
     overwriteGetLocale(() => locale);
     renderWithProviders(
@@ -350,18 +376,82 @@ describe.each(['pt-BR', 'en'] as const)('Answers in %s', (locale) => {
     expect(
       screen.getByRole('radio', { name: `${m.answers_all()} · 3` }),
     ).toHaveAttribute('aria-checked', 'true');
-    // Actionable groups lead: partial answers, available, then pending.
+    // Actionable groups lead: partial answers, available, unavailable, then pending.
     expect(
       within(screen.getByRole('radiogroup', { name: m.answers_view_roster() }))
         .getAllByRole('radio')
         .map((radio) => radio.textContent),
     ).toEqual([
       `${m.answers_all()} · 3`,
-      `${m.answers_unavailable()} · ${ANSWERS.counts.unavailable}`,
+      `${m.answers_partial()} · ${ANSWERS.counts.partial}`,
       `${m.answers_available()} · ${ANSWERS.counts.available}`,
+      `${m.answers_unavailable()} · ${ANSWERS.counts.unavailable}`,
       `${m.answers_pending()} · ${ANSWERS.counts.pending}`,
     ]);
     expect(screen.queryByText('Ana')).not.toBeInTheDocument();
+  });
+
+  it.each([
+    1, 2,
+  ])('words the %i Shifts a partial Volunteer is off', async (off) => {
+    overwriteGetLocale(() => locale);
+    api.getCycleAvailabilityStatus.mockResolvedValue({
+      ...ANSWERS,
+      statuses: [{ ...ANSWERS.statuses[0], unavailableShiftCount: off }],
+    });
+    renderWithProviders(
+      <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: m.answers_view_roster() }),
+    );
+    expect(
+      await screen.findByText(
+        off === 1
+          ? m.answers_partial_short_one({ count: off })
+          : m.answers_partial_short({ count: off }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('lists someone off every Shift as unavailable and someone off some as partial (#1614)', async () => {
+    overwriteGetLocale(() => locale);
+    api.getCycleAvailabilityStatus.mockResolvedValue({
+      ...ANSWERS,
+      asked: 4,
+      confirmed: 3,
+      counts: { pending: 1, available: 1, partial: 1, unavailable: 1 },
+      statuses: [
+        ...ANSWERS.statuses,
+        {
+          volunteerId: 'unavailable',
+          volunteerName: 'Duda',
+          state: 'confirmed',
+          unavailableShiftCount: 3,
+          shiftCount: 3,
+        },
+      ],
+    });
+    renderWithProviders(
+      <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: m.answers_view_roster() }),
+    );
+    const listed = async (name: string) =>
+      within(await screen.findByRole('list', { name }))
+        .getAllByRole('listitem')
+        .map((item) => item.textContent);
+    expect(await listed(m.answers_unavailable())).toEqual([
+      expect.stringContaining('Duda'),
+    ]);
+    expect(await listed(m.answers_partial())).toEqual([
+      expect.stringContaining('Ana'),
+    ]);
+    expect(await listed(m.answers_available())).toEqual(['Bia']);
+    expect(
+      screen.getByRole('radio', { name: `${m.answers_unavailable()} · 1` }),
+    ).toBeVisible();
   });
 });
 
@@ -443,6 +533,34 @@ it('sets, moves and clears the Deadline through the silent endpoint without any 
   expect(screen.queryByText(m.answers_overdue())).not.toBeInTheDocument();
 });
 
+it('offers no day before the Church today as the new Deadline (#1608)', async () => {
+  setTestClock({ instant: parseInstant({ value: '2027-01-05T03:00:00Z' }) });
+  const user = userEvent.setup();
+  renderWithProviders(
+    <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
+    { churchTimezone: 'America/Sao_Paulo' },
+  );
+  await screen.findByRole('progressbar', { name: m.answers_title() });
+  await user.click(
+    screen.getByRole('button', { name: m.answers_edit_deadline() }),
+  );
+  await user.click(screen.getByRole('button', { name: m.answers_deadline() }));
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Escolha o mês' }),
+    '0',
+  );
+  await user.selectOptions(
+    screen.getByRole('combobox', { name: 'Escolha o ano' }),
+    '2027',
+  );
+  expect(
+    screen.getByRole('button', { name: /, 4 de janeiro de 2027$/ }),
+  ).toBeDisabled();
+  expect(
+    screen.getByRole('button', { name: /, 5 de janeiro de 2027$/ }),
+  ).not.toBeDisabled();
+});
+
 it('keeps Answers visible but removes Deadline editing when read-only', async () => {
   api.getCycleAvailabilityStatus.mockResolvedValue({
     ...ANSWERS,
@@ -491,7 +609,7 @@ it('drops Remind from a read-only Schedule once everyone has confirmed', async (
     ...ANSWERS,
     confirmed: 3,
     remindable: 0,
-    counts: { pending: 0, available: 2, unavailable: 1 },
+    counts: { pending: 0, available: 2, partial: 1, unavailable: 0 },
   });
   renderWithProviders(
     <AvailabilityStatusSection
@@ -512,7 +630,7 @@ it('counts on a read-only Schedule only the people Remind would reach', async ()
     ...ANSWERS,
     confirmed: 1,
     remindable: 1,
-    counts: { pending: 2, available: 0, unavailable: 1 },
+    counts: { pending: 2, available: 0, partial: 1, unavailable: 0 },
   });
   renderWithProviders(
     <AvailabilityStatusSection
@@ -544,6 +662,24 @@ it('drops Remind from a read-only Schedule when nobody not confirmed has an open
     await screen.findByRole('progressbar', { name: m.answers_title() }),
   ).toBeVisible();
   expect(screen.queryByTestId('answers-remind')).not.toBeInTheDocument();
+});
+
+it('turns Remind off at zero, says why and sends nothing', async () => {
+  api.getCycleAvailabilityStatus.mockResolvedValue({
+    ...ANSWERS,
+    remindable: 0,
+  });
+  renderWithProviders(
+    <AvailabilityStatusSection cycleId="cycle" ministryId="ministry" />,
+  );
+  const remind = await screen.findByRole('button', {
+    name: m.answers_remind({ count: 0 }),
+  });
+  expect(remind).toHaveAttribute('aria-disabled', 'true');
+  expect(remind).toHaveAccessibleDescription(m.answers_remind_nobody());
+  expect(screen.getByText(m.answers_remind_nobody())).toBeVisible();
+  await userEvent.click(remind);
+  expect(api.remindSchedule).not.toHaveBeenCalled();
 });
 
 it('keeps the Answers on screen while a refetch is in flight', async () => {
@@ -641,7 +777,7 @@ it('preserves the saved Deadline and surfaces a refusal when an edit fails', asy
 it('uses server status, search and cursors, keeps names collapsed and hides empty groups', async () => {
   const first = {
     ...ANSWERS,
-    counts: { pending: 2, available: 1, unavailable: 0 },
+    counts: { pending: 2, available: 1, partial: 0, unavailable: 0 },
     statuses: [ANSWERS.statuses[2]],
     nextCursor: 'next-page',
   };

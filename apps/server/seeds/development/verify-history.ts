@@ -1,4 +1,5 @@
 import {
+  actuallyServes,
   assignment,
   assignmentAudit,
   availabilityCheck,
@@ -10,7 +11,6 @@ import {
   ministryMembershipRole,
   ministryParticipation,
   notification,
-  participationEventTimeBlockInclusion,
   role,
   scheduleLastTold,
   sector,
@@ -19,6 +19,7 @@ import {
   templateTimeBlock,
   unavailableShift,
   user,
+  usuallyServes,
   usualSetup,
   volunteer,
 } from '@church/db';
@@ -26,10 +27,9 @@ import {
   type CalendarDay,
   enumerateCalendarDays,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { sql } from 'drizzle-orm';
-import { NOTIFICATION_KIND_OPTIONS } from '../../src/domain/notification-kinds';
-import { recurrenceNamesDay } from '../../src/domain/recurrence';
+import { NOTIFICATION_KIND_OPTIONS } from '../../src/main/di/notification-kinds';
 import type { DevelopmentBlueprint } from '../blueprints/development';
 import type { ChurchDirectoryBlueprint } from '../blueprints/directory/types';
 import { losingGatheringBlocks } from '../blueprints/gathering-precedence';
@@ -37,6 +37,7 @@ import type { StaffingNeed } from '../blueprints/gatherings';
 import type { SeedWriter } from '../recipe';
 import type { DevelopmentRecipeResult } from '../recipes/development';
 import { historicalCycleWindow } from './history-window';
+import { recurrenceNamesDay } from '@/modules/core/domain/recurrence';
 
 export interface HistoryProblemsInput {
   db: SeedWriter;
@@ -227,16 +228,18 @@ async function standingRuleProblems({
       actual: await keysOf({
         db,
         query: sql`select m.name || '|' || to_char(b.start_time, 'HH24:MI') || '|' || t.recurrence::text
-            || '|' || p.serves || '|' || (p.shift_split ->> 'kind') || (p.shift_split ->> 'count')
+            || '|' || s.serves || '|' || coalesce(p.shift_split ->> 'kind', 'equal') || coalesce(p.shift_split ->> 'count', '1')
             || '|' || coalesce((select string_agg(r.name || '/' || sc.name || '/' || (h ->> 'peopleNeeded'), ',' order by r.name, sc.name)
               from jsonb_array_elements(p.headcounts) h
               join ${role} r on r.id = (h ->> 'roleId')::uuid
               join ${sector} sc on sc.id = (h ->> 'sectorId')::uuid), '') as key
-          from ${usualSetup} p
-          join ${ministry} m on m.id = p.ministry_id
-          join ${templateTimeBlock} b on b.id = p.source_template_time_block_id
+          from ${usuallyServes} s
+          left join ${usualSetup} p
+            on p.ministry_id = s.ministry_id and p.source_template_time_block_id = s.template_time_block_id
+          join ${ministry} m on m.id = s.ministry_id
+          join ${templateTimeBlock} b on b.id = s.template_time_block_id
           join ${eventTemplate} t on t.id = b.template_id
-          where p.church_id = ${churchId}`,
+          where s.church_id = ${churchId}`,
       }),
       expected: servingRules.flatMap((rule) =>
         templates.flatMap((template) =>
@@ -261,13 +264,13 @@ async function standingRuleProblems({
 
 interface CycleProblemsInput extends ChurchScopedInput {
   anchor: CalendarDay;
-  /** The sent history's Cycle: every other check here reads only its rows. */
+  /** The opened history's Cycle: every other check here reads only its rows. */
   historyCycleId: string;
   /** Kids' published Cycle for the month after the anchor's (the Swap request board). */
   swapBoardCycle: { startDate: CalendarDay; endDate: CalendarDay };
 }
 
-/** The one sent cycle, its Events, Participations, Shifts and requirements. */
+/** The one open cycle, its Events, Participations, Shifts and requirements. */
 async function cycleProblems({
   db,
   churchId,
@@ -280,15 +283,15 @@ async function cycleProblems({
   const timeZone = blueprint.primary.church.timezone;
   const problems = difference({
     label:
-      "Cycles (the previous complete month and Kids' next month, sent; none in the anchor month)",
+      "Cycles (the previous complete month and Kids' next month, open; none in the anchor month)",
     actual: await keysOf({
       db,
       query: sql`select church_id || '|' || start_date || '|' || end_date || '|' || state as key
         from ${cycle}`,
     }),
     expected: [
-      `${churchId}|${window.startDate}|${window.endDate}|sent`,
-      `${churchId}|${swapBoardCycle.startDate}|${swapBoardCycle.endDate}|sent`,
+      `${churchId}|${window.startDate}|${window.endDate}|open`,
+      `${churchId}|${swapBoardCycle.startDate}|${swapBoardCycle.endDate}|open`,
     ],
   });
 
@@ -317,8 +320,8 @@ async function cycleProblems({
         query: sql`select e.title || '|' || to_char(e.start at time zone ${timeZone}, 'YYYY-MM-DD')
             || '|' || m.name || '|' || p.state || '|'
             || (select string_agg(to_char(s.start_time at time zone ${timeZone}, 'HH24:MI'), ',' order by s.start_time)
-              from ${participationEventTimeBlockInclusion} i join event_time_block s on s.id = i.event_time_block_id
-              where i.participation_id = p.id) as key
+              from ${actuallyServes} i join event_time_block s on s.id = i.event_time_block_id
+              where i.ministry_id = p.ministry_id and s.event_id = p.event_id) as key
           from ${ministryParticipation} p
           join ${event} e on e.id = p.event_id
           join ${ministry} m on m.id = p.ministry_id
@@ -733,8 +736,8 @@ async function notificationProblems({
 }
 
 /**
- * The gatherings and sent historical cycle against the blueprint and the
- * anchor: standing rules, the one sent cycle and nothing from the anchor's
+ * The gatherings and opened historical cycle against the blueprint and the
+ * anchor: standing rules, the one open cycle and nothing from the anchor's
  * month on, published participation staffing, no unresolved overlap, and
  * the history trail.
  */

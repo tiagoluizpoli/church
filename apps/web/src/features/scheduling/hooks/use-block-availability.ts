@@ -1,4 +1,4 @@
-import { now, today } from '@church/time';
+import { now, today } from '@lunalabs/time';
 import { useQuery } from '@tanstack/react-query';
 import { useMemo } from 'react';
 import { availabilityStatusQuery } from '@/features/scheduling/components/availability-status-query';

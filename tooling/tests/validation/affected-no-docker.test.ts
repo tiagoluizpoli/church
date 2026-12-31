@@ -47,7 +47,7 @@ describe('the no-docker tier', () => {
 
   it('keeps lint, the guards, typecheck and whole-workspace unit tests', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/core/package.json'],
+      changedPaths: ['libs/building-blocks/package.json'],
     });
 
     expect(labelsOf(steps.checkLane)).toEqual([
@@ -65,6 +65,10 @@ describe('the no-docker tier', () => {
       'list-order',
       'english-identifiers',
       'migration-rollback',
+      'no-migration',
+      'boundaries',
+      'access-reads',
+      'module-writes',
       'typecheck',
     ]);
     expect(steps.unitLane).toEqual([
@@ -74,9 +78,17 @@ describe('the no-docker tier', () => {
           'test:unit',
           '--concurrency=2',
           '--filter',
-          '@church/core',
-          '--filter',
           '@church/server',
+          '--filter',
+          '@lunalabs/building-blocks',
+          '--filter',
+          '@lunalabs/document-rendering',
+          '--filter',
+          '@lunalabs/email',
+          '--filter',
+          '@lunalabs/notifications',
+          '--filter',
+          '@lunalabs/permissions',
           '--only',
           '--',
         ],
@@ -99,17 +111,8 @@ function unitStepsOf(steps: { unitLane: LaneStep[] }): LaneStep[] {
 
 function relatedStep(workspaceName: string, paths: string[]): LaneStep {
   return {
-    args: [
-      'turbo',
-      'test:unit:related',
-      '--concurrency=2',
-      '--filter',
-      workspaceName,
-      '--only',
-      '--',
-      ...paths,
-    ],
-    command: 'bunx',
+    args: ['tooling/validation/vitest-related.ts', workspaceName, ...paths],
+    command: 'bun',
     label: 'test:unit',
   };
 }
@@ -133,47 +136,58 @@ describe('no-docker unit tests picked by import graph', () => {
   it('runs the tests related to a plain source change, with exactly its changed files', () => {
     const steps = noDockerStepsFor({
       changedPaths: [
-        'apps/server/src/domain/services/resend-throttle.ts',
-        'apps/server/src/domain/services/shift-splitter.ts',
+        'apps/server/src/modules/core/domain/services/resend-throttle.ts',
+        'apps/server/src/modules/scheduling/domain/services/shift-splitter.ts',
       ],
     });
 
     expect(unitStepsOf(steps)).toEqual([
       relatedStep('@church/server', [
-        'src/domain/services/resend-throttle.ts',
-        'src/domain/services/shift-splitter.ts',
+        'src/modules/core/domain/services/resend-throttle.ts',
+        'src/modules/scheduling/domain/services/shift-splitter.ts',
       ]),
     ]);
   });
 
   it('runs the related tests of a shared package and of its dependents', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/core/src/entity.ts'],
+      changedPaths: ['libs/building-blocks/src/entity.ts'],
     });
 
     expect(unitStepsOf(steps)).toEqual([
-      relatedStep('@church/core', ['src/entity.ts']),
-      relatedStep('@church/server', ['../../packages/core/src/entity.ts']),
+      // No unit tests and no related-test support: the whole (empty) suite.
+      wholeSuiteStep(['@lunalabs/document-rendering']),
+      relatedStep('@church/server', [
+        '../../libs/building-blocks/src/entity.ts',
+      ]),
+      relatedStep('@lunalabs/building-blocks', ['src/entity.ts']),
+      relatedStep('@lunalabs/email', ['../building-blocks/src/entity.ts']),
+      relatedStep('@lunalabs/notifications', [
+        '../building-blocks/src/entity.ts',
+      ]),
+      relatedStep('@lunalabs/permissions', [
+        '../building-blocks/src/entity.ts',
+      ]),
     ]);
   });
 
   it('runs the related tests of a package that has unit tests, not its whole suite', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/time/src/clock.ts'],
+      changedPaths: ['libs/time/src/clock.ts'],
     });
 
     expect(unitStepsOf(steps)).toContainEqual(
-      relatedStep('@church/time', ['src/clock.ts']),
+      relatedStep('@lunalabs/time', ['src/clock.ts']),
     );
   });
 
   it('runs the whole suite of a dependent package without unit tests', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/time/src/clock.ts'],
+      changedPaths: ['libs/time/src/clock.ts'],
     });
 
     expect(unitStepsOf(steps)).toContainEqual(
-      wholeSuiteStep(['@church/auth', '@church/db']),
+      wholeSuiteStep(['@church/auth', '@church/db', '@church/domain-rules']),
     );
   });
 
@@ -197,7 +211,7 @@ describe('no-docker unit tests picked by import graph', () => {
   ])('runs the whole unit suite when a %s changes', (_trigger, changedPath) => {
     const steps = noDockerStepsFor({
       changedPaths: [
-        'apps/server/src/domain/services/resend-throttle.ts',
+        'apps/server/src/modules/core/domain/services/resend-throttle.ts',
         changedPath,
       ],
     });
@@ -213,26 +227,41 @@ describe('no-docker unit tests picked by import graph', () => {
 
     expect(unitStepsOf(steps)).toEqual([
       wholeSuiteStep([
+        '@church/app-config',
         '@church/auth',
         '@church/config',
-        '@church/core',
         '@church/db',
+        '@church/domain-rules',
         '@church/env',
         '@church/server',
-        '@church/time',
         '@church/web',
+        '@lunalabs/building-blocks',
+        '@lunalabs/document-rendering',
+        '@lunalabs/email',
+        '@lunalabs/file-storage',
+        '@lunalabs/notifications',
+        '@lunalabs/permissions',
+        '@lunalabs/time',
+        '@lunalabs/timed-work',
       ]),
     ]);
   });
 
   it('runs the whole unit suite of a workspace that lost a file', () => {
     const steps = noDockerStepsFor({
-      changedPaths: ['packages/core/src/gone.ts'],
-      deletedPaths: ['packages/core/src/gone.ts'],
+      changedPaths: ['libs/building-blocks/src/gone.ts'],
+      deletedPaths: ['libs/building-blocks/src/gone.ts'],
     });
 
     expect(unitStepsOf(steps)).toEqual([
-      wholeSuiteStep(['@church/core', '@church/server']),
+      wholeSuiteStep([
+        '@church/server',
+        '@lunalabs/building-blocks',
+        '@lunalabs/document-rendering',
+        '@lunalabs/email',
+        '@lunalabs/notifications',
+        '@lunalabs/permissions',
+      ]),
     ]);
   });
 });

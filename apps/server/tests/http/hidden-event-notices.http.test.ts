@@ -1,6 +1,10 @@
 import { type AppConfig, appConfig } from '@church/app-config';
 import { event, outboxMessage } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import {
+  InboxNotificationManager,
+  OutboxDrainer,
+} from '@lunalabs/notifications';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import {
   afterAll,
   afterEach,
@@ -11,45 +15,44 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { NotificationController } from '@/api/controllers/notification-controller';
-import { ChurchRecipients } from '@/application/church-recipients';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbNotificationManager } from '@/application/db-notification-manager';
-import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import {
-  ChurchId,
-  CycleId,
-  EventId,
-  EventTimeBlockId,
-  UserId,
-} from '@/domain/branded-ids';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import {
-  DrizzleCycleRepository,
-  DrizzleEventTemplateRepository,
-  DrizzleEventTimeBlockRepository,
-  DrizzlePlanningEventRepository,
-} from '@/infrastructure/repositories';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { OtelTracing } from '@/infrastructure/services/otel-tracing';
+import { emailTemplates } from '@/main/di/email-templates';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { NotificationController } from '@/modules/core/api/controllers/notification-controller';
+import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbNotificationManager } from '@/modules/core/application/db-notification-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
 import { buildChurchMembership } from '@/seeds/builders/church';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { OtelTracing } from '@/shared/infrastructure/services/otel-tracing';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import {
   at,
   CHURCH_OCTOBER_1_NOON,
-  seedSentSunday,
+  seedOpenSunday,
 } from '@/tests/test-support/cancellation-fixture';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { schedulingInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
@@ -67,6 +70,10 @@ const { churchRepository, unitOfWork, notificationRepository } = harness;
 
 const planningEventManager = new DbPlanningEventManager({
   cycleEventGenerator: new CycleEventGenerator(),
+  calendarChanges: buildDrizzleCalendarChanges({
+    db,
+    notifications: harness.schedulingNotifications,
+  }),
   cycleRepository: new DrizzleCycleRepository({ db }),
   eventRepository: new DrizzlePlanningEventRepository({ db }),
   precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -74,13 +81,6 @@ const planningEventManager = new DbPlanningEventManager({
   churchRepository,
   unitOfWork,
   eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-  assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-    .assignmentLifecycle,
-  recipients: new ChurchRecipients({
-    churchRepository,
-    volunteerRepository: harness.volunteerRepository,
-  }),
-  notifications: harness.notifications,
 });
 
 const activeChurchResolver = { resolve: vi.fn() };
@@ -96,20 +96,25 @@ beforeAll(async () => {
   const controller = new NotificationController({
     sessionGateway: testSessionGateway(),
     notificationManager: new DbNotificationManager({
-      notificationRepository,
-      defaultPageSize: appConfig.notifications.pageSize,
+      inbox: new InboxNotificationManager({
+        notificationRepository,
+        defaultPageSize: appConfig.notifications.pageSize,
+      }),
+      notificationKinds: schedulingInboxPage({ db }),
+      inboxKinds,
+      churchRepository,
+      ministryRepository: harness.ministryRepository,
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
         actorRepository: actorRepository as never,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),
     maxPageSize: appConfig.notifications.pageSize,
+    memberNotifications: memberNotificationSchemas({ inboxKinds }),
   });
   await app.register(
     async (instance) => {
@@ -140,7 +145,7 @@ const TITLE = 'Secret Vigil';
 
 /** The cancellation board, with Bia able to hold a bell (a Church Member). */
 async function seedSunday() {
-  const sunday = await seedSentSunday();
+  const sunday = await seedOpenSunday();
   // The fixture's title is also the weekday name the anonymised wording uses.
   await db.update(event).set({ title: TITLE });
   await buildChurchMembership({
@@ -165,6 +170,7 @@ interface CancelInput {
 /** Cancels Sunday (09:00–12:00) or its Service block (10:00–12:00). */
 async function cancel({ sunday, scope, hidden }: CancelInput) {
   await planningEventManager.confirmCancellation({
+    modulesOn: ['scheduling'],
     churchId: ChurchId.from(sunday.churchId),
     cycleId: CycleId.from(sunday.cycleId),
     eventId: EventId.from(sunday.eventId),
@@ -186,21 +192,17 @@ async function drain(locale: EmailLocale = 'en') {
     ...appConfig,
     defaultLocale: locale,
   };
-  const emailSender = new CaptureEmailSender({ appName: 'Church' });
-  const result = await new DbOutboxDrainer({
+  const emailSender = new CaptureEmailSender({
+    appName: 'Church',
+    templates: emailTemplates,
+  });
+  const result = await new OutboxDrainer({
     outboxRepository: harness.outboxRepository,
-    invitationRepository: harness.ministryInvitationRepository,
-    churchRepository,
-    ministryRepository: harness.ministryRepository,
-    roleRepository: harness.roleRepository,
-    membershipRepository: harness.membershipRepository,
-    volunteerTransferRepository: harness.volunteerTransferRepository,
-    emailSender,
+    kinds: harness.buildKinds({ emailSender, config }),
+    emailTransport: emailSender,
     notifier: harness.buildNotifier({ emailSender, config }),
-    schedulingFacts: harness.schedulingFacts,
     unitOfWork,
-    config,
-    webBaseUrl: 'https://app.test',
+    policy: config.outbox,
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   }).drainOnce({ limit: 10 });
@@ -229,10 +231,12 @@ async function bell({ sunday, userId }: BellInput) {
     userId: UserId.from(userId),
     activeChurchId: ChurchId.from(sunday.churchId),
     volunteerId: null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId: ChurchId.from(sunday.churchId),
-      accessLevel: 'member',
-    },
+      memberId: 'member_1',
+      accessRoles: [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: [],
   });
   const response = await app.inject({
@@ -374,7 +378,7 @@ describe('notices about a hidden cancelled Event', () => {
     const { churchId, eventId, cycleId, seed } = sunday;
     const times = { start: at('09:00'), end: at('12:00') };
     await unitOfWork.run((tx) =>
-      harness.notifications.enqueue({
+      harness.schedulingNotifications.enqueue({
         tx,
         kind: 'event_changed',
         to: [

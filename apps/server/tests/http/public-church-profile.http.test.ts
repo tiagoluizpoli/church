@@ -5,19 +5,18 @@ import {
   churchSlugHistory,
   organization,
 } from '@church/db';
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { PublicChurchProfileController } from '@/api/controllers/public-church-profile-controller';
-import { DbPublicChurchProfileManager } from '@/application/db-public-church-profile-manager';
-import { DbPublicEventManager } from '@/application/db-public-event-manager';
-import type { ChurchContact } from '@/domain/church-contact';
-import type { Recurrence } from '@/domain/recurrence';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleChurchProgrammeRepository } from '@/infrastructure/repositories/drizzle-church-programme.repository';
-import { DrizzlePublicEventRepository } from '@/infrastructure/repositories/drizzle-public-event.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { PublicChurchProfileController } from '@/modules/core/api/controllers/public-church-profile-controller';
+import { DbPublicChurchProfileManager } from '@/modules/core/application/db-public-church-profile-manager';
+import { DbPublicEventManager } from '@/modules/core/application/db-public-event-manager';
+import type { ChurchContact } from '@/modules/core/domain/church-contact';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchProgrammeRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-programme.repository';
+import { DrizzlePublicEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-public-event.repository';
 import {
   buildChurch,
   buildChurchContactGroups,
@@ -27,6 +26,7 @@ import {
   buildChurchSocialLinks,
 } from '@/seeds/builders/church';
 import { buildEventTemplate } from '@/seeds/builders/planning';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   testDb as db,
   truncateAll,
@@ -133,6 +133,7 @@ describe('GET /public/churches/:slug', () => {
       name: 'Igreja Batista Esperança',
       logoUrl: null,
       accentColor: null,
+      website: null,
       programme: [],
       addresses: [],
       mainAddressArea: null,
@@ -141,7 +142,7 @@ describe('GET /public/churches/:slug', () => {
     });
   });
 
-  it('serves the logo URL and accent, and nothing else of the Church', async () => {
+  it('serves the logo URL, accent and website, and nothing else of the Church', async () => {
     const logoKey = await buildChurchLogo({
       db,
       churchId: CHURCH_A,
@@ -161,6 +162,7 @@ describe('GET /public/churches/:slug', () => {
       name: 'Igreja Batista Esperança',
       logoUrl: storage.publicUrl({ key: logoKey }),
       accentColor: '#1D4ED8',
+      website: 'https://esperanca.test',
       programme: [],
       addresses: [],
       mainAddressArea: null,
@@ -308,6 +310,22 @@ describe('GET /public/churches/:slug', () => {
     });
   });
 
+  it('serves a CNPJ with letters', async () => {
+    const legalProfile = {
+      legalName: 'Igreja Batista Esperança LTDA',
+      cnpj: '12ABC34501DE35',
+    };
+    await buildChurchLegalProfile({
+      db,
+      churchId: CHURCH_A,
+      legalProfile: { ...legalProfile, isPublic: true },
+    });
+
+    const response = await readProfile('ib-esperanca');
+
+    expect(response.json().legalProfile).toEqual(legalProfile);
+  });
+
   it('answers an old slug with the current slug', async () => {
     await db
       .insert(churchSlugHistory)
@@ -321,6 +339,7 @@ describe('GET /public/churches/:slug', () => {
       name: 'Igreja Batista Esperança',
       logoUrl: null,
       accentColor: null,
+      website: null,
       programme: [],
       addresses: [],
       mainAddressArea: null,

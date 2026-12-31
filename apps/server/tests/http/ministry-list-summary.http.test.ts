@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
 import { role, sector } from '@church/db';
-import { parseTimeOfDay } from '@church/time';
+import { parseTimeOfDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -12,18 +12,18 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { MinistryController } from '@/api/controllers/ministry-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbMinistryManager } from '@/application/db-ministry-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleSectorRepository } from '@/infrastructure/repositories/drizzle-sector.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryController } from '@/modules/core/api/controllers/ministry-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
+import { SchedulingMinistryReview } from '@/modules/scheduling/infrastructure/repositories/ministry-needs-review.sql';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -33,12 +33,15 @@ import {
 } from '@/seeds/builders/ministry';
 import { buildEventTemplate, buildUsualSetup } from '@/seeds/builders/planning';
 import { buildVolunteerWithMembership } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -58,7 +61,10 @@ let app: FastifyTypedInstance;
 
 beforeAll(async () => {
   const db = schedulingTestDb;
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [new SchedulingMinistryReview({ db })],
+  });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -67,8 +73,6 @@ beforeAll(async () => {
     manager: new DbAuthorityManager({
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: {} as never,
-      eventRepository: {} as never,
-      eventTimeBlockRepository: {} as never,
       ministryRepository: ministryRepo,
     }),
   });
@@ -77,11 +81,12 @@ beforeAll(async () => {
     config: appConfig,
     ministryManager: new DbMinistryManager({
       ministryRepo,
-      volunteerRepo: new DrizzleVolunteerRepository({ db }),
       invitationRepo: {} as never,
+      churchAccessRepository: {} as never,
       unitOfWork: new DrizzleUnitOfWork({ db }),
       sectorRepo: new DrizzleSectorRepository({ db }),
       roleRepo: new DrizzleRoleRepository({ db }),
+      servedModules: buildDrizzleServedModules({ db }),
     }),
     ministryInvitationManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
@@ -232,16 +237,7 @@ async function seed() {
 describe('GET /api/v1/ministries list summary', () => {
   it('counts only active Sectors and Roles and flags only the Ministry whose setup needs review', async () => {
     const ids = await seed();
-    mockGetSession.mockResolvedValue({
-      user: { id: 'sum-admin' },
-      session: { activeOrganizationId: null },
-    } as never);
-    activeChurchResolver.resolve.mockResolvedValue({
-      status: 'resolved',
-      churchId: CHURCH_A,
-      volunteerId: null,
-      autoSelected: false,
-    });
+    signIn({ userId: 'sum-admin' });
 
     const res = await app.inject({ method: 'GET', url: '/api/v1/ministries' });
 
@@ -271,12 +267,18 @@ function signIn({ userId }: SignInInput) {
     user: { id: userId },
     session: { activeOrganizationId: null },
   } as never);
-  activeChurchResolver.resolve.mockResolvedValue({
+  // As in production, the request carries the caller the resolution read.
+  const actors = new DrizzleAuthorityActorResolver({ db: schedulingTestDb });
+  activeChurchResolver.resolve.mockImplementation(async () => ({
     status: 'resolved',
     churchId: CHURCH_A,
     volunteerId: null,
     autoSelected: false,
-  });
+    actor: await actors.resolveActor({
+      userId: UserId.from(userId),
+      activeChurchId: ChurchId.from(CHURCH_A),
+    }),
+  }));
 }
 
 interface DirectoryInput {
@@ -396,6 +398,23 @@ describe('GET /api/v1/ministries/directory', () => {
     ] as const) {
       const res = await directory({ query: `?search=${search}` });
       expect(names(res.json().ministries), search).toEqual([expected]);
+    }
+  });
+
+  it('ignores accents in a search', async () => {
+    await seed();
+    await buildMinistry({
+      db: schedulingTestDb,
+      churchId: CHURCH_A,
+      name: 'Sílvia Conceição',
+    });
+    signIn({ userId: 'sum-admin' });
+
+    for (const search of ['silvia', 'S%C3%ADlvia', 'conceicao']) {
+      const res = await directory({ query: `?search=${search}` });
+      expect(names(res.json().ministries), search).toEqual([
+        'Sílvia Conceição',
+      ]);
     }
   });
 

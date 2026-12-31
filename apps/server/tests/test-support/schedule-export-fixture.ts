@@ -4,7 +4,7 @@ import {
   parseTimeOfDay,
   type TimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
@@ -154,7 +154,7 @@ export async function seedScheduleExport() {
     db,
     churchId,
     name: 'Outubro 2026',
-    state: 'sent',
+    state: 'open',
     startDate: parseCalendarDay({ value: '2026-10-01' }),
     endDate: parseCalendarDay({ value: '2026-10-31' }),
   });
@@ -474,7 +474,7 @@ export async function seedScheduleExport() {
     db,
     churchId,
     name: 'Novembro 2026',
-    state: 'sent',
+    state: 'open',
     startDate: parseCalendarDay({ value: '2026-11-01' }),
     endDate: parseCalendarDay({ value: '2026-11-30' }),
   });
@@ -544,7 +544,7 @@ export async function seedScheduleExport() {
     db,
     churchId: EXPORT_CHURCH_B,
     name: 'Foreign October',
-    state: 'sent',
+    state: 'open',
     startDate: parseCalendarDay({ value: '2026-10-01' }),
     endDate: parseCalendarDay({ value: '2026-10-31' }),
   });
@@ -554,6 +554,7 @@ export async function seedScheduleExport() {
     bercarioId: bercario.id,
     professorId: professor.id,
     carlaId: people['Carla Dias'] as string,
+    brunoId: people['Bruno Lima'] as string,
     worshipId: worship.id,
     foreignMinistryId: foreign.id,
     octoberId: october.id,
@@ -738,7 +739,7 @@ export async function seedTallBands({
     db,
     churchId,
     name: 'Fevereiro 2027',
-    state: 'sent',
+    state: 'open',
     startDate: parseCalendarDay({ value: '2027-02-01' }),
     endDate: parseCalendarDay({ value: '2027-02-28' }),
   });

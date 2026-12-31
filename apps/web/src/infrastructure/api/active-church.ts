@@ -42,7 +42,7 @@ const listActiveChurchOptions = (
       );
     }
   /**
- * Set the session's Active Church to a Church the current User holds Church Membership in.
+ * Set the session's Active Church to a Church the current User holds Church Membership in. Any other Church, or an unknown one, is 404 and leaves the Active Church as it was.
  * @summary Select the Active Church
  */
 const selectActiveChurch = (

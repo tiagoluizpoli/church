@@ -15,12 +15,13 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
   const templateName = 'Vigília da madrugada';
 
   await page.goto('/');
-  // At this viewport the Scheduling navigation lives in the drawer.
+  // At this viewport the navigation lives in the drawer.
   await page.getByRole('button', { name: 'Abrir menu' }).click();
   const drawer = page.getByRole('dialog');
-  // The drawer opens only the group holding the current page (#1432); an admin
-  // who does not serve sees the manage pages straight under the Module.
-  await drawer.getByRole('button', { name: /^Escala de voluntários/ }).click();
+  // The drawer opens only the groups holding the current page (#1432), so the
+  // church calendar's pages take two taps: Igreja, then its Gerenciar (#1757).
+  await drawer.getByRole('button', { name: 'Igreja', exact: true }).click();
+  await drawer.getByRole('button', { name: 'Gerenciar', exact: true }).click();
   await drawer.getByRole('link', { name: 'Modelos de evento' }).click();
 
   await expect(page).toHaveURL(/\/event-templates$/);
@@ -101,7 +102,7 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
     .getByTestId('saved-template-row')
     .filter({ hasText: renamed });
   await expect(editedRow).toBeVisible();
-  await expect(editedRow).toContainText(/sexta-feira · 2 blocos/i);
+  await expect(editedRow).toContainText(/sexta-feira · 2 horários/i);
 
   // Delete lives in the list row's ⋯ menu: confirmation first, then gone from the list.
   const rowMenu = editedRow.getByRole('button', {
@@ -110,7 +111,7 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
   await rowMenu.click();
   await page.getByTestId('delete-template-button').click();
   const dialog = page.getByRole('alertdialog', {
-    name: 'Excluir este modelo?',
+    name: `Excluir o modelo “${renamed}”?`,
   });
   await expect(dialog).toBeVisible();
   await dialog.getByRole('button', { name: 'Cancelar' }).click();
@@ -125,4 +126,28 @@ test('church admin lists Event templates, creates an overnight one, edits it in 
   await expect(
     page.getByTestId('saved-template-row').filter({ hasText: renamed }),
   ).toHaveCount(0);
+});
+
+test.describe('template dialog on a short desktop screen', () => {
+  test.use({ viewport: { width: 1280, height: 720 } });
+
+  test('a long create form scrolls inside its body, never under its footer', async ({
+    page,
+  }, testInfo) => {
+    const journey = loadEventTemplatesJourney({ testInfo });
+    await signInPersonaPage({ page, persona: journey.personas.admin });
+    await page.goto('/app/event-templates/new');
+    const create = page.getByTestId('template-create-dialog');
+    await expect(create).toBeVisible();
+
+    // Three blocks outgrow the dialog's 85dvh cap at 720px.
+    await create.getByTestId('add-template-time-block-button').click();
+    await create.getByTestId('add-template-time-block-button').click();
+    await expect(create.getByTestId('template-time-block-row')).toHaveCount(3);
+
+    // The body scrolls, never the dialog around it (which would slide the body over the footer).
+    expect(
+      await create.evaluate((popup) => popup.scrollHeight - popup.clientHeight),
+    ).toBe(0);
+  });
 });

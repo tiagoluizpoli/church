@@ -1,6 +1,11 @@
 import { m } from '@church/i18n/messages';
 import { getLocale, overwriteGetLocale } from '@church/i18n/runtime';
-import { formatWeekdayShort, parseCalendarDay } from '@church/time';
+import {
+  formatWeekdayShort,
+  parseCalendarDay,
+  parseInstant,
+  setTestClock,
+} from '@lunalabs/time';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, expect, it, vi } from 'vitest';
@@ -18,6 +23,13 @@ import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import { pickCalendarDate } from '@/tests/setup/date-picker';
 import { startHangingRefetch } from '@/tests/setup/refetch';
 import { renderRoute } from '@/tests/setup/render-route';
+
+// The fixtures are dated: pin now() before them, whatever day the suite runs.
+beforeEach(() => {
+  setTestClock({
+    instant: parseInstant({ value: '2026-12-26T12:00:00.000Z' }),
+  });
+});
 
 const api = vi.hoisted(() => ({
   getAskPreview: vi.fn(),
@@ -62,7 +74,7 @@ beforeEach(() => {
   api.getCycleAvailabilityStatus.mockResolvedValue({
     asked: 151,
     confirmed: 1,
-    counts: { pending: 150, available: 1, unavailable: 0 },
+    counts: { pending: 150, available: 1, partial: 0, unavailable: 0 },
     answerBy: null,
     remindAvailableAt: null,
     statuses: [],
@@ -299,7 +311,7 @@ it('counts the served days, blocks of all and Shifts beside the stage and "preci
   api.getCycleAvailabilityStatus.mockResolvedValue({
     asked: 18,
     confirmed: 12,
-    counts: { pending: 6, available: 10, unavailable: 2 },
+    counts: { pending: 6, available: 10, partial: 2, unavailable: 0 },
     answerBy: '2027-01-02',
     remindAvailableAt: null,
     statuses: [],
@@ -348,7 +360,7 @@ it('counts the served days, blocks of all and Shifts beside the stage and "preci
   );
   // Served of every block not cancelled.
   expect(screen.getByTestId('prepare-stat-blocks')).toHaveTextContent(
-    `${m.builder_header_time_blocks()}${m.prepare_stat_served_of({ served: 2, total: 3 })}`,
+    `${m.prepare_stat_blocks()}${m.prepare_stat_served_of({ served: 2, total: 3 })}`,
   );
   expect(screen.getByTestId('prepare-stat-shifts')).toHaveTextContent(
     `${m.builder_header_shifts()}3`,
@@ -408,7 +420,7 @@ it("keeps the whole Schedule's counts in the header while a list filter is activ
     `${m.prepare_stat_days()}2`,
   );
   expect(screen.getByTestId('prepare-stat-blocks')).toHaveTextContent(
-    `${m.builder_header_time_blocks()}${m.prepare_stat_served_of({ served: 2, total: 2 })}`,
+    `${m.prepare_stat_blocks()}${m.prepare_stat_served_of({ served: 2, total: 2 })}`,
   );
   expect(screen.getByTestId('prepare-stat-shifts')).toHaveTextContent(
     `${m.builder_header_shifts()}3`,
@@ -888,16 +900,16 @@ it('previews counts and unheld Roles with People and Invitations links that open
   const dialog = await screen.findByRole('dialog');
   expect(dialog).toHaveTextContent(
     m.prepare_ask_counts({
-      volunteers: '34 Voluntários',
-      shifts: '12 Turnos',
-      events: '9 Eventos',
+      volunteers: '34 voluntários',
+      shifts: '12 turnos',
+      events: '9 eventos',
     }),
   );
   expect(dialog).toHaveTextContent(
-    m.prepare_ask_role_warning({ role: 'Guitarrista', shifts: '3 Turnos' }),
+    m.prepare_ask_role_warning({ role: 'Guitarrista', shifts: '3 turnos' }),
   );
   expect(dialog).toHaveTextContent(
-    m.prepare_ask_role_warning({ role: 'Tecladista', shifts: '1 Turno' }),
+    m.prepare_ask_role_warning({ role: 'Tecladista', shifts: '1 turno' }),
   );
   for (const [label, href] of [
     [m.nav_people(), '/app/people'],
@@ -935,9 +947,9 @@ it('keeps the dialog confirmation disabled and explains when no Volunteers are e
   const dialog = await screen.findByRole('dialog');
   expect(dialog).toHaveTextContent(
     m.prepare_ask_counts({
-      volunteers: '0 Voluntários',
-      shifts: '1 Turno',
-      events: '1 Evento',
+      volunteers: '0 voluntários',
+      shifts: '1 turno',
+      events: '1 evento',
     }),
   );
   expect(dialog).toHaveTextContent(m.prepare_ask_zero_eligible());
@@ -1085,6 +1097,54 @@ it('keeps the selected Deadline and localized refusal visible so a failed Ask ca
   ).not.toBeInTheDocument();
 });
 
+it('keeps the refusal on screen when another tab already asked, then shows the asked Schedule', async () => {
+  const user = userEvent.setup();
+  api.askScheduleAvailability.mockImplementation(async () => {
+    api.getSchedule.mockResolvedValue({
+      ...SCHEDULE,
+      stage: 'asking',
+      asking: { confirmed: 0, asked: 34 },
+    });
+    throw {
+      isAxiosError: true,
+      response: {
+        status: 409,
+        data: {
+          error: 'ILLEGAL_STATE_TRANSITION',
+          message: 'Esta escala já foi consultada.',
+        },
+      },
+    };
+  });
+  renderRoute({
+    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
+    churchTimezone: 'America/Sao_Paulo',
+  });
+  const ask = await screen.findByRole('button', { name: m.prepare_ask() });
+  await waitFor(() => expect(ask).toBeEnabled());
+  await user.click(ask);
+  const dialog = await screen.findByRole('dialog');
+  await user.click(
+    within(dialog).getByRole('button', { name: m.prepare_ask() }),
+  );
+  expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+    'Esta escala já foi consultada.',
+  );
+  // Give a refresh the chance to unmount the dialog before checking it stays.
+  await act(async () => {
+    await new Promise((resolve) => setTimeout(resolve, 50));
+  });
+  expect(screen.getByRole('dialog')).toBeInTheDocument();
+  await user.click(
+    within(dialog).getByRole('button', { name: m.prepare_ask_cancel() }),
+  );
+  expect(await screen.findByText(m.schedules_asking_stage())).toBeVisible();
+  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  expect(
+    screen.queryByRole('button', { name: m.prepare_ask() }),
+  ).not.toBeInTheDocument();
+});
+
 it('shows the authoritative flagged-block refusal inside the dialog when another tab changes a Shift', async () => {
   const user = userEvent.setup();
   api.askScheduleAvailability.mockRejectedValue({
@@ -1179,9 +1239,9 @@ it('keeps Ask disabled while the preview loads, then retries a failed preview', 
   await user.click(ask);
   expect(await screen.findByRole('dialog')).toHaveTextContent(
     m.prepare_ask_counts({
-      volunteers: '1 Voluntário',
-      shifts: '1 Turno',
-      events: '1 Evento',
+      volunteers: '1 voluntário',
+      shifts: '1 turno',
+      events: '1 evento',
     }),
   );
 });
@@ -1219,39 +1279,6 @@ it.each([
   expect(
     within(dialog).getByRole('button', { name: m.prepare_ask_cancel() }),
   ).toBeVisible();
-});
-
-it('refreshes the stage after another tab has already Asked so the dialog cannot reopen', async () => {
-  const user = userEvent.setup();
-  api.askScheduleAvailability.mockImplementation(async () => {
-    api.getSchedule.mockResolvedValue({ ...SCHEDULE, stage: 'asking' });
-    throw {
-      isAxiosError: true,
-      response: {
-        status: 409,
-        data: {
-          error: 'ILLEGAL_STATE_TRANSITION',
-          message: 'A disponibilidade já foi solicitada.',
-        },
-      },
-    };
-  });
-  renderRoute({
-    initialPath: `/app/schedules/${MINISTRY_ID}/${CYCLE_ID}`,
-    churchTimezone: 'America/Sao_Paulo',
-  });
-  const ask = await screen.findByRole('button', { name: m.prepare_ask() });
-  await waitFor(() => expect(ask).toBeEnabled());
-  await user.click(ask);
-  const dialog = await screen.findByRole('dialog');
-  await user.click(
-    within(dialog).getByRole('button', { name: m.prepare_ask() }),
-  );
-  expect(await screen.findByText(m.schedules_asking_stage())).toBeVisible();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  expect(
-    screen.queryByRole('button', { name: m.prepare_ask() }),
-  ).not.toBeInTheDocument();
 });
 
 it('restores validated URL filters on entry and clears them without losing unrelated search state', async () => {

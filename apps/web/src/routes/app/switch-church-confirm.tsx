@@ -9,11 +9,13 @@ import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import { RetryAlert } from '@/features/scheduling/components/planning-admin/retry-alert';
 import type { ListActiveChurchOptions200ChurchesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { ChurchOpeningScreen } from '@/shared/components/church-opening-screen';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { useChooseChurch } from '@/shared/hooks/use-choose-church';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { releaseBootOpening } from '@/shared/utils/church-opening';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { validateInternalReturnTarget } from '@/shared/utils/return-target';
 import { activeChurchApi } from '@/utils/api-instances';
 
@@ -83,6 +85,7 @@ function CrossChurchConfirmCard({
           </div>
         </div>
 
+        <DocumentTitle name={m.switch_church_title()} />
         <h1 className="mt-10 text-balance text-center font-semibold text-3xl tracking-[-0.02em] md:text-4xl">
           {m.switch_church_title()}
         </h1>
@@ -138,7 +141,11 @@ function SwitchChurchConfirmRoute() {
     queryKey: ['active-church', 'options'],
     queryFn: () => activeChurchApi.listActiveChurchOptions(),
   });
-  const switchMutation = useChooseChurch({ destination });
+  // The link named this Church: its record exists there, so open it (#1586).
+  const switchMutation = useChooseChurch({
+    destination,
+    destinationInChurch: true,
+  });
   // Arriving here from a switch: lift the cover its reload painted.
   useEffect(() => {
     releaseBootOpening();
@@ -161,7 +168,8 @@ function SwitchChurchConfirmRoute() {
     if (isAlreadyThere) {
       navigate({ to: destination });
     } else if (hasMembershipChanged) {
-      navigate({ to: HOME_PATH, search: { accessDenied: true } });
+      leaveHomeNotice({ accessDenied: true });
+      navigate({ to: HOME_PATH });
     }
   }, [isAlreadyThere, hasMembershipChanged, destination, navigate]);
 

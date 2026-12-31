@@ -118,7 +118,7 @@ const getPublishedVolunteerSchedule = (
       );
     }
   /**
- * Ask the leader to change one of the current Volunteer’s own published, not-started Assignments. The Assignment is not changed. Anyone else’s, or an unknown one, is 404.
+ * Ask the leader to change one of the current Volunteer’s own published, not-started Assignments. The Assignment is not changed. Anyone else’s is 403 to who may see that Ministry’s swap requests, and 404, as an unknown one, to everyone else.
  * @summary Raise a swap request on one of the caller’s Assignments
  */
 const raiseSwapRequest = (
@@ -133,7 +133,7 @@ const raiseSwapRequest = (
       );
     }
   /**
- * Close the caller’s open swap request as withdrawn. The Assignment is not changed and nobody is notified. 409 when the request is already closed.
+ * Close the caller’s open swap request as withdrawn. The Assignment is not changed and nobody is notified. 409 when the request is already closed. Anyone else’s Assignment is refused as when raising one.
  * @summary Withdraw the open swap request on one of the caller’s Assignments
  */
 const withdrawSwapRequest = (

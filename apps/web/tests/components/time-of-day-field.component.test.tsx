@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { parseTimeOfDay, type TimeOfDay } from '@church/time';
+import { parseTimeOfDay, type TimeOfDay } from '@lunalabs/time';
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';

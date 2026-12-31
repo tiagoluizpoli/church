@@ -12,7 +12,7 @@ import {
   resetClock,
   setTestClock,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import {
   afterAll,
   afterEach,
@@ -23,37 +23,25 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbCycleManager } from '@/application/db-cycle-manager';
-import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbCycleManager } from '@/modules/core/application/db-cycle-manager';
+import { DbEventTemplateManager } from '@/modules/core/application/db-event-template-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
 import {
   buildCycle,
   buildEvent,
@@ -62,16 +50,19 @@ import {
   buildShift,
   type SeededCycleLifecycle,
 } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
-import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -99,9 +90,6 @@ beforeAll(async () => {
   const cycleRepository = new DrizzleCycleRepository({ db });
   const eventRepository = new DrizzlePlanningEventRepository({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const participationRepository = new DrizzleMinistryParticipationRepository({
-    db,
-  });
   const templateRepository = new DrizzleEventTemplateRepository({ db });
   app = await createFastify({
     locale: testLocale,
@@ -116,22 +104,13 @@ beforeAll(async () => {
       eventRepository,
       churchRepository,
       unitOfWork,
-      participationRepository,
-      staffingSeeder: new UsualSetupStaffingSeeder({
-        profileSeeder: new ProfileSeeder(),
-        participationRepository,
-        shiftRepository: new DrizzleShiftRepository({ db }),
-        usualSetupRepository: new DrizzleUsualSetupRepository({ db }),
-        ministryRepository: new DrizzleMinistryRepository({ db }),
-      }),
-      volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
+      actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
+      servedModules: buildDrizzleServedModules({ db }),
     }),
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
       cycleRepository,
       eventRepository,
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -139,16 +118,6 @@ beforeAll(async () => {
       churchRepository,
       unitOfWork,
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-        .assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository,
-        volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
     }),
     eventTemplateManager: new DbEventTemplateManager({
       templateRepository,
@@ -156,14 +125,13 @@ beforeAll(async () => {
       unitOfWork,
     }),
     activeChurchResolver: activeChurchResolver as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     setupProgressManager: {} as never,
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository: actorRepository as never,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),
@@ -219,10 +187,12 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
     userId: UserId.from(seed.adminUserId),
     activeChurchId: churchId,
     volunteerId: isLeader ? VolunteerId.from(seed.adminVolunteerId) : null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId,
-      accessLevel: persona === 'admin' ? 'admin' : 'member',
-    },
+      memberId: 'member_1',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: isLeader
       ? [
           {
@@ -411,13 +381,13 @@ describe('DELETE /admin/cycles/:cycleId/events/:eventId', () => {
     expect(await counts()).toEqual(before);
   });
 
-  it('returns 409 for a Sent Cycle with a draft Event and for a Past Cycle', async () => {
+  it('returns 409 for an Open Cycle with a draft Event and for a Past Cycle', async () => {
     const seed = await signIn();
-    for (const state of ['sent', 'past-from-sent'] as const) {
+    for (const state of ['open', 'past-from-open'] as const) {
       const target = await seedCycle({
         churchId: seed.churchAId,
         state,
-        ...(state === 'past-from-sent'
+        ...(state === 'past-from-open'
           ? { startDate: '2026-08-01', endDate: '2026-08-14' }
           : {}),
       });

@@ -1,10 +1,10 @@
-import type { CalendarDay } from '@church/time';
-import { losingBlockIds } from '../../src/domain/services/planning/template-precedence-application';
+import type { CalendarDay } from '@lunalabs/time';
+import type { GatheringsBlueprint } from './gatherings';
+import { losingBlockIds } from '@/modules/core/domain/services/planning/template-precedence-application';
 import type {
   PrecedencePair,
   PrecedenceTemplate,
-} from '../../src/domain/services/planning/template-precedence-application.types';
-import type { GatheringsBlueprint } from './gatherings';
+} from '@/modules/core/domain/services/planning/template-precedence-application.types';
 
 export interface LosingGatheringBlocksInput {
   gatherings: GatheringsBlueprint;

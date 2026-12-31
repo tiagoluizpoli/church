@@ -42,12 +42,19 @@ export const SWAP_BALLOON_QUERY = '(min-width: 768px)';
  */
 function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
   const soon = useStartsIn(request);
-  const { looking, volunteerName: name } = request;
+  const { looking } = request;
+  // No name: a Person who deleted their account (spec #1545).
+  const deleted = m.person_deleted_account();
+  const name = request.volunteerName ?? deleted;
   const label = !looking
     ? m.swap_board_tag_label({ name, soon })
     : looking.isMine
       ? m.swap_board_tag_label_mine({ name, soon })
-      : m.swap_board_tag_label_other({ name, soon, looker: looking.name });
+      : m.swap_board_tag_label_other({
+          name,
+          soon,
+          looker: looking.name ?? deleted,
+        });
   return (
     <button
       type="button"
@@ -64,7 +71,9 @@ function SwapRequestTag({ request, className, ...props }: SwapRequestTagProps) {
       {looking ? (
         <span className="inline-flex items-center gap-0.5 text-muted-foreground">
           <Eye className="size-3" aria-hidden />
-          {looking.isMine ? m.swap_board_tag_you() : looking.name}
+          {looking.isMine
+            ? m.swap_board_tag_you()
+            : (looking.name ?? m.person_deleted_account())}
         </span>
       ) : null}
     </button>
@@ -112,7 +121,7 @@ const STRIP_COLLISION = {
   fallbackAxisSide: 'none',
 } as const;
 
-function BalloonContent({ request, board }: BalloonContentProps) {
+function BalloonContent({ request, board, chip }: BalloonContentProps) {
   const flow = useSwapRequestFlow(request);
   const bodyRef = useRef<HTMLDivElement>(null);
   useStepFocus({ step: flow.step, bodyRef, balloon: true });
@@ -123,12 +132,14 @@ function BalloonContent({ request, board }: BalloonContentProps) {
         // Above the chip: the chip's picker opens below it.
         side="top"
         align="start"
+        // The whole chip: on two lines the tag is its lower half, and the strip would cover the name.
+        anchor={chip}
         collisionAvoidance={STRIP_COLLISION}
         // Within the board, so it never reaches over the rail's list.
         collisionBoundary={board ?? undefined}
         initialFocus={false}
         aria-label={m.swap_board_cover_strip_label({
-          name: request.volunteerName,
+          name: request.volunteerName ?? m.person_deleted_account(),
         })}
         className="swap-request-strip w-auto p-2 text-sm"
         data-testid="swap-request-strip"
@@ -231,6 +242,7 @@ function SwapRequestTagFor({ assignmentId, request }: SwapRequestTagForProps) {
           key={request.id}
           request={request}
           board={tagRef.current?.closest('.builder-board-flat')}
+          chip={tagRef.current?.closest('.assignment-split-chip')}
         />
       ) : null}
     </Popover>

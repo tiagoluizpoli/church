@@ -18,13 +18,13 @@
 **Purpose**: Cross-cutting config, core abstractions, and domain type scaffolding — no server behaviour changes yet.
 
 - [x] T001 Amend `.specify/memory/constitution.md` — update three locations: (1) Principle II: replace "Use tRPC for API boundaries" with Fastify + orval + OpenAPI; (2) Tech Stack table API row: tRPC → Fastify+orval; (3) Core Rules: replace "import type { AppRouter }" with "import from orval-generated typed functions in `apps/web/src/infrastructure/api/`"; bump version to 1.3.0
-- [x] T002 Update `packages/core/src/domain-error.ts` — add `abstract readonly code: string` to `DomainError` base class
+- [x] T002 Update `packages/building-blocks/src/domain-error.ts` — add `abstract readonly code: string` to `DomainError` base class
 - [x] T003 [P] Update `biome.json` — add `useNamingConvention` rule: `camelCase` variables/functions, `PascalCase` classes/types/enums, `SCREAMING_SNAKE_CASE` module-level constants
 - [x] T004 [P] Update `lefthook.yml` — add `pre-push` job with two commands: (1) `turbo check-types test` (unit only, parallel); (2) `check-orval: bun run orval && git diff --exit-code apps/web/src/infrastructure/api/` with `fail_text: "orval output stale — run orval and commit the generated files"`
 - [x] T005 [P] Create `renovate.json` at repo root — weekly grouped PR for patch/minor, auto-merge patches that pass CI, separate PRs for major bumps
 - [x] T006 [P] Update `packages/env/src/server.ts` — add `UNLEASH_API_URL` (string, url) and `UNLEASH_API_TOKEN` (string) to the Zod server schema
 - [x] T007 [P] Update `docker-compose.yml` — add Unleash service: `unleashorg/unleash-server` image, Postgres DB for Unleash, health check, env wired to `UNLEASH_API_URL`/`UNLEASH_API_TOKEN`
-- [x] T008 [P] Create `apps/server/src/domain/branded-ids/` — 9 files using `BrandedId` from `@church/core`: `event-id.ts`, `church-id.ts`, `ministry-id.ts`, `volunteer-id.ts`, `assignment-id.ts`, `time-slot-id.ts`, `role-id.ts`, `team-id.ts`, `availability-id.ts`; each exports `type XxxId = BrandedId<'XxxId'>` + `namespace XxxId { export function from(raw: string): XxxId }`
+- [x] T008 [P] Create `apps/server/src/domain/branded-ids/` — 9 files using `BrandedId` from `@church/building-blocks`: `event-id.ts`, `church-id.ts`, `ministry-id.ts`, `volunteer-id.ts`, `assignment-id.ts`, `time-slot-id.ts`, `role-id.ts`, `team-id.ts`, `availability-id.ts`; each exports `type XxxId = BrandedId<'XxxId'>` + `namespace XxxId { export function from(raw: string): XxxId }`
 - [x] T009 Create `apps/server/src/domain/value-objects/date-range.ts` — `DateRange` VO: private constructor, `static create(start, end)` throws `InvalidDateRangeError` (code `INVALID_DATE_RANGE`) if `end <= start`, `contains(date)`, `overlaps(other)` methods (depends on T002)
 - [x] T010 [P] Add `readonly code = 'SPECIFIC_CODE' as const` to all 14 domain error subclasses (depends on T002):
   - `apps/server/src/domain/errors/invalid-date-range.ts` → `INVALID_DATE_RANGE`
@@ -40,7 +40,7 @@
   - `apps/server/src/domain/conflict/errors/hard-constraint-error.ts` → `HARD_CONSTRAINT_VIOLATION`
   - `apps/server/src/domain/conflict/errors/invalid-override-reason-error.ts` → `INVALID_OVERRIDE_REASON`
   - `apps/server/src/domain/conflict/errors/unauthorized-override-error.ts` → `UNAUTHORIZED_OVERRIDE`
-  - `packages/core/src/not-found-error.ts` → `NOT_FOUND`
+  - `packages/building-blocks/src/not-found-error.ts` → `NOT_FOUND`
 - [x] T011 [P] Create `apps/server/src/main/fastify/types.ts` — `FastifyTypedInstance` type alias: `FastifyInstance` parametrised with `ZodTypeProvider` (see grocery-store `main/fastify/types.ts`)
 - [x] T012 [P] Create `apps/server/src/api/contracts/fastify-controller.ts` — abstract `FastifyController` base class: `abstract readonly prefix: string`, `abstract registerRoutes(app: FastifyTypedInstance, opts: FastifyPluginOptions): void` (depends on T011)
 - [x] T013 [P] Create `apps/server/src/main/di/injection-tokens.ts` — `injection` const with `infra`, `managers`, `controllers` namespaces per data-model.md DI Injection Tokens section

@@ -130,8 +130,8 @@ As a domain service orchestrating multi-entity operations (e.g., creating an eve
 ## Assumptions
 
 - Domain Entities (Spec D1) are fully defined and available as the return types for all repository methods. Until D1 is implemented as concrete classes, type aliases in the co-located files under `entities/` serve as the shapes.
-- The `Entity<T>` base class from `@church/core` is the foundation for all domain objects returned by repositories.
-- The `DomainError` base class and its subclass `NotFoundError` are available in `@church/core` for error handling in `get*` methods.
+- The `Entity<T>` base class from `@church/building-blocks` is the foundation for all domain objects returned by repositories.
+- The `DomainError` base class and its subclass `NotFoundError` are available in `@church/building-blocks` for error handling in `get*` methods.
 - The database schema (Spec S1) has been defined, providing the persistence model that concrete implementations (Spec R2) will map to and from domain entities.
 - All date/time values in repository interfaces follow the Timezone Policy (Spec S4) — parameters and return values use UTC.
 - The transaction context design is infrastructure-agnostic at the interface level — the concrete mechanism (e.g., Drizzle `db.transaction()`) is defined in Spec R2, not here.

@@ -1,10 +1,10 @@
 import { m } from '@church/i18n/messages';
-import { compareInstants, type Instant, type Span } from '@church/time';
-
-export interface IsInvalidInstantRangeInput {
-  start: Instant;
-  end: Instant;
-}
+import { compareInstants } from '@lunalabs/time';
+import type {
+  DescribeSpanInput,
+  FormatSpanDurationInput,
+  IsInvalidInstantRangeInput,
+} from './span-description.types';
 
 /** True when `end` is not strictly after `start` — the shared "end must be
  * after start" guard behind every Instant start/end pair in the
@@ -14,10 +14,6 @@ export function isInvalidInstantRange({
   end,
 }: IsInvalidInstantRangeInput): boolean {
   return compareInstants({ left: start, right: end }) !== -1;
-}
-
-interface FormatSpanDurationInput {
-  durationMinutes: number;
 }
 
 function formatSpanDuration({ durationMinutes }: FormatSpanDurationInput) {
@@ -31,10 +27,6 @@ function formatSpanDuration({ durationMinutes }: FormatSpanDurationInput) {
   return minutes === 0
     ? m.span_duration_hours({ hours })
     : m.span_duration_hours_minutes({ hours, minutes });
-}
-
-export interface DescribeSpanInput {
-  span: Span;
 }
 
 /** `Runs 4h · ends next day` for a span whose end crosses midnight, or

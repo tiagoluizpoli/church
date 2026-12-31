@@ -1,5 +1,5 @@
 import { invitation, outboxMessage } from '@church/db';
-import { addMinutes, type Instant, toDate } from '@church/time';
+import { addMinutes, type Instant, toDate } from '@lunalabs/time';
 import type { SeedWriter } from '../recipe';
 import { deriveSeedId } from './derived-id';
 
@@ -43,7 +43,8 @@ export async function buildChurchInvitation({
     id,
     organizationId: churchId,
     email,
-    role: accessLevel,
+    betterAuthRole: 'member',
+    offeredAccessRole: accessLevel === 'admin' ? 'admin' : null,
     status: seededInvitationStatus({ closure }),
     inviterId,
     createdAt,

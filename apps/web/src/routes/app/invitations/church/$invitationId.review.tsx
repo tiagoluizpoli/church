@@ -1,37 +1,38 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatRelative, parseInstant } from '@church/time';
+import { formatRelative, parseInstant } from '@lunalabs/time';
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { createFileRoute, Navigate } from '@tanstack/react-router';
-import { isAxiosError } from 'axios';
 import { useState } from 'react';
 import { Button } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
-import {
-  WorkspaceIntroPanel,
-  WorkspacePage,
-} from '@/components/workspace-page';
-import { InvitationFrame } from '@/features/invitations/components/invitation-frame';
+import { WorkspaceIntroPanel } from '@/components/workspace-page';
 import {
   Alert,
   AlreadyAcceptedNotice,
   CHURCH_ACCESS_LABELS,
+  DeclinedNotice,
   InvitationFact,
-  THROTTLED_STATUS,
-  ThrottledNotice,
+  isPassingFailure,
+  RequestFailedAlert,
+  StatusFailedNotice,
   UnavailableNotice,
   WrongLoginNotice,
-} from '@/features/invitations/components/invitation-review-parts';
+} from '@/features/core/invitations/components/invitation-review-parts';
+import { InvitationFrame } from '@/routes/app/invitations/-invitation-frame';
 import type {
   AcceptFailure,
   ChurchInvitationReviewContentProps,
   ReturnTargetInput,
 } from '@/routes/app/invitations/church/-church-invitation-review.types';
 import { useContinueToChurch } from '@/shared/hooks/use-continue-to-church';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { randomId } from '@/shared/utils/id';
+import { invitationRefusalOf } from '@/shared/utils/invitation-refusal';
+import { shouldRetry } from '@/utils/api';
 import { redemptionApi } from '@/utils/api-instances';
 
 export const Route = createFileRoute(
@@ -59,10 +60,9 @@ function ChurchInvitationReviewRoute() {
     <InvitationFrame
       userId={session.data?.user.id ?? null}
       breadcrumbOverrides={breadcrumbOverrides}
+      centred
     >
-      <WorkspacePage>
-        <ChurchInvitationReviewContent invitationId={invitationId} />
-      </WorkspacePage>
+      <ChurchInvitationReviewContent invitationId={invitationId} />
     </InvitationFrame>
   );
 }
@@ -77,19 +77,29 @@ function ChurchInvitationReviewContent({
   const statusQuery = useQuery({
     queryKey: ['redemption', 'church-invitation', invitationId],
     queryFn: () => redemptionApi.getChurchInvitationReviewStatus(invitationId),
+    // The page shows its own error and Retry, so nobody waits on a skeleton.
+    retry: (failureCount, error) =>
+      shouldRetry({ failureCount, error, serverErrorRetries: 1 }),
+    meta: { showsOwnError: true },
   });
 
   const continueToChurch = useContinueToChurch();
 
   const acceptMutation = useMutation({
     mutationFn: (reviewToken: string) =>
-      redemptionApi.acceptChurchInvitation(invitationId, {
-        idempotencyKey,
-        reviewToken,
-      }),
+      redemptionApi
+        .acceptChurchInvitation(invitationId, {
+          idempotencyKey,
+          reviewToken,
+        })
+        .catch((error: unknown) => invitationRefusalOf({ error })),
     onSuccess: async (outcome) => {
       // Nothing was granted: show the refreshed offer for a fresh acceptance.
-      if (outcome.kind === 'offer-changed') {
+      // A refused login reads it again for the masked email to show.
+      if (
+        outcome.kind === 'offer-changed' ||
+        outcome.kind === 'identity-mismatch'
+      ) {
         await statusQuery.refetch();
         return;
       }
@@ -117,17 +127,11 @@ function ChurchInvitationReviewContent({
     });
   };
 
-  if (declineMutation.data?.kind === 'declined') {
-    return (
-      <div className="space-y-1.5" role="status">
-        <h1 className="text-balance font-semibold text-2xl tracking-tight">
-          {m.join_declined_title()}
-        </h1>
-        <p className="text-pretty text-muted-foreground text-sm">
-          {m.join_declined_description()}
-        </p>
-      </div>
-    );
+  if (
+    declineMutation.data?.kind === 'declined' &&
+    statusQuery.data?.kind === 'redeemable'
+  ) {
+    return <DeclinedNotice churchName={statusQuery.data.churchName} />;
   }
 
   if (statusQuery.isLoading) {
@@ -141,13 +145,12 @@ function ChurchInvitationReviewContent({
   }
 
   if (statusQuery.isError) {
-    const throttled =
-      isAxiosError(statusQuery.error) &&
-      statusQuery.error.response?.status === THROTTLED_STATUS;
-    return throttled ? (
-      <ThrottledNotice onRetry={() => statusQuery.refetch()} />
-    ) : (
-      <UnavailableNotice />
+    return (
+      <StatusFailedNotice
+        error={statusQuery.error}
+        isRetrying={statusQuery.isFetching}
+        onRetry={() => statusQuery.refetch()}
+      />
     );
   }
 
@@ -173,6 +176,8 @@ function ChurchInvitationReviewContent({
       <WrongLoginNotice
         maskedEmail={status.maskedEmail}
         onLogOut={handleLogOut}
+        // Refused on accept: the plain notice, without the arrival icon.
+        withIcon={acceptMutation.data?.kind !== 'identity-mismatch'}
       />
     );
   }
@@ -192,20 +197,9 @@ function ChurchInvitationReviewContent({
   const acceptFailure: AcceptFailure | null =
     acceptData &&
     (acceptData.kind === 'retryable-failure' ||
-      acceptData.kind === 'terminal-failure' ||
-      acceptData.kind === 'identity-mismatch')
+      acceptData.kind === 'terminal-failure')
       ? acceptData
       : null;
-
-  if (acceptFailure?.kind === 'identity-mismatch') {
-    return (
-      <WrongLoginNotice
-        maskedEmail={acceptFailure.maskedEmail}
-        onLogOut={handleLogOut}
-        withIcon={false}
-      />
-    );
-  }
 
   const canRetry = acceptFailure?.kind !== 'terminal-failure';
   // Stay busy through the hop home after a grant so a second click can't fire.
@@ -227,6 +221,11 @@ function ChurchInvitationReviewContent({
         churchName: status.churchName,
       })}
     >
+      <DocumentTitle
+        name={m.church_invitation_review_title({
+          churchName: status.churchName,
+        })}
+      />
       <div role="status" className="empty:hidden">
         {acceptData?.kind === 'offer-changed' ? (
           <Alert>
@@ -241,10 +240,13 @@ function ChurchInvitationReviewContent({
       </div>
 
       <dl className="space-y-2">
-        <InvitationFact
-          label={m.ministry_invitation_church_label()}
-          value={status.churchName}
-        />
+        {/* Nameless for a deleted account or the Platform Operator, as before signing in. */}
+        {status.inviterName ? (
+          <InvitationFact
+            label={m.ministry_invitation_inviter_label()}
+            value={status.inviterName}
+          />
+        ) : null}
         <InvitationFact
           label={m.ministry_invitation_church_access_label()}
           value={CHURCH_ACCESS_LABELS[status.churchAccessLevel]()}
@@ -270,8 +272,16 @@ function ChurchInvitationReviewContent({
         </Alert>
       ) : null}
 
+      {acceptMutation.isError ? (
+        <RequestFailedAlert error={acceptMutation.error} />
+      ) : null}
+
       {declineMutation.isError ? (
-        <Alert>{m.ministry_invitation_unavailable_title()}</Alert>
+        isPassingFailure(declineMutation.error) ? (
+          <RequestFailedAlert error={declineMutation.error} />
+        ) : (
+          <Alert>{m.ministry_invitation_unavailable_title()}</Alert>
+        )
       ) : null}
 
       <Button
@@ -290,7 +300,7 @@ function ChurchInvitationReviewContent({
           <p className="text-sm">
             {m.church_invitation_review_decline_notice()}
           </p>
-          <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+          <div className="flex flex-col gap-2 sm:flex-row sm:justify-end">
             <Button
               variant="outline"
               disabled={isDeclining}

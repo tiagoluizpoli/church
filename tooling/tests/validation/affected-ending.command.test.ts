@@ -97,7 +97,7 @@ afterEach(() => {
 describe('affected.ts run that ends before any stage', () => {
   it('exits 1 while seed impact is undecided', () => {
     commitFile({
-      path: 'apps/server/src/infrastructure/repositories/drizzle-x.ts',
+      path: 'apps/server/src/modules/core/infrastructure/repositories/drizzle-x.ts',
     });
 
     const { ending, exitCode, stderr } = run();

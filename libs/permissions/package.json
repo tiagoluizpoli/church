@@ -1,0 +1,26 @@
+{
+  "name": "@lunalabs/permissions",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
+    "test:unit:related": "vitest related --run",
+    "test": "bun run test:unit"
+  },
+  "dependencies": {
+    "@casl/ability": "^7.1.4",
+    "@lunalabs/building-blocks": "workspace:*"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "typescript": "^5",
+    "vitest": "catalog:"
+  }
+}

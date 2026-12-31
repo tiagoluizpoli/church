@@ -4,10 +4,27 @@ import { Radio as RadioPrimitive } from '@base-ui/react/radio';
 import { RadioGroup as RadioGroupPrimitive } from '@base-ui/react/radio-group';
 import { cn } from '@/lib/utils';
 
-function RadioGroup({ className, ...props }: RadioGroupPrimitive.Props) {
+function RadioGroup({
+  className,
+  onKeyDown,
+  ...props
+}: RadioGroupPrimitive.Props) {
   return (
     <RadioGroupPrimitive
       data-slot="radio-group"
+      // Base UI 1.3.0 drops Space on a radio inside a group; a disabled one ignores the click.
+      onKeyDown={(event) => {
+        onKeyDown?.(event);
+        const { target } = event;
+        if (
+          event.key === ' ' &&
+          target instanceof HTMLElement &&
+          target.matches('[role="radio"]')
+        ) {
+          event.preventDefault();
+          target.click();
+        }
+      }}
       className={cn('grid w-full gap-2', className)}
       {...props}
     />

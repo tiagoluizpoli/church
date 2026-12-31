@@ -1,4 +1,4 @@
-import type { Locale } from '@church/time';
+import type { Locale } from '@lunalabs/time';
 import type {
   GetScheduleExportData200,
   GetScheduleExportData200PartsItem,
@@ -82,8 +82,6 @@ export interface EventTitleInput {
 
 export interface CancelledRowInput {
   title: string;
-  /** "Não haverá culto" or "Cancelado", where the volunteer would be. */
-  volunteer: string;
 }
 
 export interface EventRowsInput {

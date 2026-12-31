@@ -1,6 +1,5 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { now } from '@church/time';
 import {
   DndContext,
   DragOverlay,
@@ -8,6 +7,7 @@ import {
   useSensor,
   useSensors,
 } from '@dnd-kit/core';
+import { now } from '@lunalabs/time';
 import { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
@@ -21,16 +21,11 @@ import {
 } from '../../../utils/builder/cycle-builder-assignment-index.utils';
 import {
   churchDayOf,
-  type DateMode,
-  type DateSpanMode,
   dateLabel,
   deriveEventDates,
   enumerateDates,
-  eventMatchesDateSpan,
   eventOccursOnDay,
-  isDateWithinRange,
   timeLabel,
-  weekdayForDayKey,
 } from '../../../utils/builder/cycle-builder-date.utils';
 import {
   draggedAssignment,
@@ -53,6 +48,11 @@ import {
   focusKey,
   requirementHasRoom,
 } from '../../../utils/builder/cycle-builder-shift-lookup.utils';
+import {
+  type DateRowMemory,
+  readDateRowMemory,
+  writeDateRowMemory,
+} from '../../../utils/builder/date-row-memory';
 import { isActiveAssignment } from '../../../utils/scheduling-rules';
 import {
   allowsAdding,
@@ -80,9 +80,11 @@ import type {
 import type { FailedAssignmentWrite } from './cycle-builder-cell-parts';
 import { CycleBuilderDateFilters } from './cycle-builder-date-filters';
 import { CycleBuilderDateStrip } from './cycle-builder-date-strip';
+import { PickShiftLine } from './pick-shift-line';
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import type { BlockAvailability } from '@/features/scheduling/hooks/use-block-availability.types';
-import { useMediaQuery } from '@/hooks/use-media-query';
+import { useMediaQuery, XL_MEDIA_QUERY } from '@/hooks/use-media-query';
+import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 import { toCycleDayKey } from '@/shared/utils/date';
 
@@ -90,6 +92,12 @@ const SHIFT_CLOCK_REFRESH_INTERVAL_MS = 30_000;
 // Module-level: fresh options each render give dnd-kit new sensors, which
 // re-renders every draggable and droppable on the board.
 const POINTER_SENSOR_OPTIONS = { activationConstraint: { distance: 4 } };
+const SILENT_ANNOUNCEMENTS = {
+  onDragStart: () => undefined,
+  onDragOver: () => undefined,
+  onDragEnd: () => undefined,
+  onDragCancel: () => undefined,
+};
 
 interface Props {
   data: CycleBuilderData;
@@ -103,12 +111,15 @@ interface Props {
   onSelectAssignment: (input: CycleBuilderCellSelectInput) => void;
   onRemoveAssignment: (id: string) => void;
   onMoveAssignment?: (input: MoveAssignmentInput) => void;
+  onMoveRefused?: (message: string) => void;
   /** Writes the server rejected, still shown in the cell they were made in. */
   failedWrites?: FailedAssignmentWrite[];
   onRetryFailedWrite?: (failedWriteId: string) => void;
   onDismissFailedWrite?: (failedWriteId: string) => void;
   /** Who answered available per block; absent before asking. */
   blockAvailability?: BlockAvailability;
+  /** A past Cycle or a locked Module: nothing on the board changes. */
+  readOnly?: boolean;
 }
 
 export function CycleBuilderMatrix(props: Props) {
@@ -125,13 +136,14 @@ export function CycleBuilderMatrix(props: Props) {
   const sensors = useSensors(useSensor(PointerSensor, POINTER_SENSOR_OPTIONS));
   const boardDragScroll = useBoardDragScroll();
   const dateStripDragScroll = useDateStripDragScroll();
-  const [dateMode, setDateMode] = useState<DateMode>('event_dates');
-  const [dateSpanMode, setDateSpanMode] = useState<DateSpanMode>('starts');
-  const [rangeStart, setRangeStart] = useState('');
-  const [rangeEnd, setRangeEnd] = useState('');
+  const [dateRow, setDateRow] = useState(readDateRowMemory);
+  const { hidden: dateRowHidden, mode: dateMode } = dateRow;
+  const changeDateRow = (change: Partial<DateRowMemory>) => {
+    const next = { ...dateRow, ...change };
+    setDateRow(next);
+    writeDateRowMemory(next);
+  };
   const [eventQuery, setEventQuery] = useState('');
-  const [weekday, setWeekday] = useState<number | null>(null);
-  const [dateFiltersOpen, setDateFiltersOpen] = useState(false);
   const [focused, setFocused] = useState<FocusedShift | null>(null);
   // The volunteer under an in-flight drag. It drives a DragOverlay portal so the
   // dragged card floats above the whole board instead of translating in place
@@ -164,116 +176,55 @@ export function CycleBuilderMatrix(props: Props) {
         : [],
     [cycleEndDate, cycleStartDate],
   );
-  useEffect(() => {
-    setRangeStart(cycleStartDate);
-    setRangeEnd(cycleEndDate);
-  }, [cycleEndDate, cycleStartDate]);
   const eventsForDate = useMemo(() => {
     const query = eventQuery.trim().toLocaleLowerCase();
     // Keyed over the cycle's own days *and* every day an event actually serves:
     // an event sitting outside the cycle bounds still has to resolve to a
-    // column rather than silently dropping out of `dates` below.
-    const keys = [...new Set([...allCycleDates, ...eventDates])].sort();
+    // column rather than silently dropping out of `dates` below. Read by day
+    // only (`get`, and a Set of the keys), so the keys need no order.
+    const keys = new Set([...allCycleDates, ...eventDates]);
     return new Map(
-      keys.map((date) => [
+      [...keys].map((date) => [
         date,
         props.data.events.filter(
           (event) =>
             eventOccursOnDay({ event, day: date, timeZone: churchTimezone }) &&
-            (!query || event.title.toLocaleLowerCase().includes(query)) &&
-            (dateMode !== 'event_dates' ||
-              eventMatchesDateSpan({
-                event,
-                mode: dateSpanMode,
-                rangeStart,
-                rangeEnd,
-                timeZone: churchTimezone,
-              })),
+            (!query || event.title.toLocaleLowerCase().includes(query)),
         ),
       ]),
     );
   }, [
     allCycleDates,
     churchTimezone,
-    dateMode,
-    dateSpanMode,
     eventDates,
     eventQuery,
     props.data.events,
-    rangeEnd,
-    rangeStart,
   ]);
-  const weekdayFilters = useMemo(() => {
-    const counts = new Map<number, number>();
-    for (const date of eventDates) {
-      const day = weekdayForDayKey({ day: date });
-      counts.set(day, (counts.get(day) ?? 0) + 1);
-    }
-    return [...counts].filter(([, count]) => count > 1).map(([day]) => day);
-  }, [eventDates]);
-  const dates = useMemo(() => {
-    const matchesWeekday = (date: string) =>
-      weekday === null || weekdayForDayKey({ day: date }) === weekday;
-    if (dateMode === 'all_cycle_dates') {
-      return allCycleDates.filter(
+  const selectableDates =
+    dateMode === 'all_cycle_dates' ? allCycleDates : eventDates;
+  const dates = useMemo(
+    () =>
+      selectableDates.filter(
         (date) =>
-          isDateWithinRange({ date, rangeStart, rangeEnd }) &&
-          matchesWeekday(date),
-      );
-    }
-    // Event-span filtering (dateSpanMode) already happened inside
-    // `eventsForDate` — a date column earns its place here purely by still
-    // having events left after that filter, not by its own raw position
-    // relative to rangeStart/rangeEnd (a multi-day event can legitimately
-    // "end within range" while its earlier days sit outside it).
-    return eventDates.filter(
-      (date) =>
-        matchesWeekday(date) && (eventsForDate.get(date)?.length ?? 0) > 0,
-    );
-  }, [
-    allCycleDates,
-    dateMode,
-    eventDates,
-    eventsForDate,
-    rangeEnd,
-    rangeStart,
-    weekday,
-  ]);
+          dateMode === 'all_cycle_dates' ||
+          (eventsForDate.get(date)?.length ?? 0) > 0,
+      ),
+    [dateMode, eventsForDate, selectableDates],
+  );
   // A selected day the filters hide stays selected (the strip notes it) but
   // earns no column; with nothing selected every filtered date shows.
   // The URL is untrusted: a stale or foreign day is dropped, and a selection
-  // that resolves to nothing falls back to every date.
+  // that resolves to nothing falls back to every date. The route hands the
+  // days over deduplicated and sorted (`assign.tsx`), and filtering keeps that.
   const selectedDates = useMemo(() => {
     const known = new Set<string>(eventsForDate.keys());
-    return [...new Set(props.selectedDates)]
-      .filter((date) => known.has(date))
-      .sort();
+    return [...new Set(props.selectedDates)].filter((date) => known.has(date));
   }, [eventsForDate, props.selectedDates]);
   const columns = selectedDates.length
     ? dates.filter((date) => selectedDates.includes(date))
     : dates;
-  const filtersAreDefault =
-    dateMode === 'event_dates' &&
-    dateSpanMode === 'starts' &&
-    rangeStart === cycleStartDate &&
-    rangeEnd === cycleEndDate &&
-    eventQuery === '' &&
-    weekday === null;
-  // A filter folded out of sight still has to announce itself, or the board
-  // silently hides dates with nothing on screen saying why (B-4).
-  const activeDateFilterCount =
-    (dateSpanMode === 'starts' ? 0 : 1) +
-    (rangeStart === cycleStartDate ? 0 : 1) +
-    (rangeEnd === cycleEndDate ? 0 : 1) +
-    (weekday === null ? 0 : 1);
-  const clearFilters = () => {
-    setDateMode('event_dates');
-    setDateSpanMode('starts');
-    setRangeStart(cycleStartDate);
-    setRangeEnd(cycleEndDate);
-    setEventQuery('');
-    setWeekday(null);
-  };
+  const filtersAreDefault = eventQuery === '';
+  const clearFilters = () => setEventQuery('');
   // A failed write belongs to the cell the leader made it in, so it is indexed
   // by shift×role once rather than rescanned per cell per render.
   const failedWritesByCell = useMemo(() => {
@@ -339,13 +290,22 @@ export function CycleBuilderMatrix(props: Props) {
       pool({ data: props.data, shift: focusedShift, timeZone: churchTimezone }),
     [props.data, focusedShift, churchTimezone],
   );
-  const canManageAnyRequirement = props.data.events.some((event) =>
-    event.eventTimeBlocks.some(
-      (eventTimeBlock) =>
-        isStaffedEventTimeBlock(eventTimeBlock) &&
-        eventTimeBlock.shifts.some((shift) => shift.requirements.length > 0),
-    ),
-  );
+  // The rail is only for assigning: it goes when no Shift can take a change.
+  const canAssignAnywhere =
+    !props.readOnly &&
+    props.data.events.some((event) =>
+      event.eventTimeBlocks.some(
+        (eventTimeBlock) =>
+          isStaffedEventTimeBlock(eventTimeBlock) &&
+          eventTimeBlock.shifts.some(
+            (shift) =>
+              shift.requirements.length > 0 &&
+              allowsChanges({
+                verdict: shiftVerdict({ shift, currentInstant }),
+              }),
+          ),
+      ),
+    );
   const activeAssignments = useMemo(
     () =>
       props.data.assignments.filter((assignment) =>
@@ -401,7 +361,8 @@ export function CycleBuilderMatrix(props: Props) {
               .filter((assignment) =>
                 isActiveAssignment({ status: assignment.status }),
               )
-              .map((assignment) => assignment.volunteerId),
+              // A deleted account's place (spec #1545) names nobody.
+              .flatMap(({ volunteerId }) => (volunteerId ? [volunteerId] : [])),
           )
         : null,
     [focusedShift],
@@ -455,70 +416,98 @@ export function CycleBuilderMatrix(props: Props) {
     });
     setFocused(null);
   };
-  const rail = (
-    <fieldset disabled={!canManageAnyRequirement} className="contents">
-      <VolunteerPoolSidebar
-        volunteers={volunteers}
-        assignments={activeAssignments}
-        roles={props.data.roles}
-        selectedVolunteerId={props.selectedVolunteerId}
-        onSelectVolunteer={
-          canManageAnyRequirement ? props.onSelectVolunteer : undefined
-        }
-        focusedVolunteerIds={focusedRanking?.ids}
-        focusLabel={railFocus?.label}
-        idealVolunteerId={focusedRanking?.idealVolunteerId}
-        assignableVolunteerFits={assignableFocusedVolunteerFits}
-        onAssignFocusedVolunteer={
-          railFocus && focusedRoleCanTakeAssignment
-            ? assignFocusedVolunteer
-            : undefined
-        }
-        onClearFocus={focused ? () => setFocused(null) : undefined}
-        coverHeading={
-          covering && coveringRequest ? (
-            <SwapRequestRailHeading request={coveringRequest} />
-          ) : undefined
-        }
-      />
-    </fieldset>
-  );
+  // Below `xl` the rail sits under the board: a pick there takes the leader up.
+  const railBeside = useMediaQuery(XL_MEDIA_QUERY);
+  const [picked, setPicked] = useState<{
+    volunteerId: string;
+    assignedCount: number;
+  } | null>(null);
+  const assignedTo = (volunteerId: string) =>
+    activeAssignments.filter(
+      (assignment) => assignment.volunteerId === volunteerId,
+    ).length;
+  // One more Assignment of theirs means the Shift was chosen.
+  if (picked && assignedTo(picked.volunteerId) !== picked.assignedCount) {
+    setPicked(null);
+  }
+  const selectVolunteer = (volunteerId: string | undefined) => {
+    setPicked(
+      volunteerId && volunteerId !== props.selectedVolunteerId
+        ? { volunteerId, assignedCount: assignedTo(volunteerId) }
+        : null,
+    );
+    props.onSelectVolunteer(volunteerId);
+  };
+  // Cancelar and Escape: back to the name they came from.
+  const cancelPick = (volunteerId: string) => {
+    selectVolunteer(volunteerId);
+    const button = document.querySelector<HTMLElement>(
+      `[data-testid="volunteer-select-shift"][data-volunteer-id="${volunteerId}"]`,
+    );
+    button?.focus({ preventScroll: true });
+    button?.scrollIntoView({ block: 'center' });
+  };
+  const pickingId =
+    !railBeside && picked?.volunteerId === props.selectedVolunteerId
+      ? picked?.volunteerId
+      : undefined;
+  const rail = canAssignAnywhere ? (
+    <VolunteerPoolSidebar
+      volunteers={volunteers}
+      assignments={activeAssignments}
+      roles={props.data.roles}
+      selectedVolunteerId={props.selectedVolunteerId}
+      onSelectVolunteer={selectVolunteer}
+      focusedVolunteerIds={focusedRanking?.ids}
+      focusLabel={railFocus?.label}
+      idealVolunteerId={focusedRanking?.idealVolunteerId}
+      assignableVolunteerFits={assignableFocusedVolunteerFits}
+      onAssignFocusedVolunteer={
+        railFocus && focusedRoleCanTakeAssignment
+          ? assignFocusedVolunteer
+          : undefined
+      }
+      onClearFocus={focused ? () => setFocused(null) : undefined}
+      coverHeading={
+        covering && coveringRequest ? (
+          <SwapRequestRailHeading request={coveringRequest} />
+        ) : undefined
+      }
+    />
+  ) : null;
   return (
     <FormControlSizeProvider size={isMobile ? 'touch' : 'default'}>
       <div className="surface-panel space-y-4 p-4">
         <CycleBuilderDateFilters
-          open={dateFiltersOpen}
-          onOpenChange={setDateFiltersOpen}
+          open={!dateRowHidden}
+          onOpenChange={(open) => changeDateRow({ hidden: !open })}
           eventQuery={eventQuery}
           onEventQueryChange={setEventQuery}
-          dateMode={dateMode}
-          onDateModeChange={setDateMode}
-          dateSpanMode={dateSpanMode}
-          onDateSpanModeChange={setDateSpanMode}
-          rangeStart={rangeStart}
-          onRangeStartChange={setRangeStart}
-          rangeEnd={rangeEnd}
-          onRangeEndChange={setRangeEnd}
-          cycleStartDate={cycleStartDate}
-          cycleEndDate={cycleEndDate}
-          weekdayFilters={weekdayFilters}
-          weekday={weekday}
-          onWeekdayChange={setWeekday}
-          activeDateFilterCount={activeDateFilterCount}
-          filtersAreDefault={filtersAreDefault}
-          onClearFilters={clearFilters}
-          visibleDateCount={columns.length}
-          totalDateCount={dates.length}
-        />
-        <CycleBuilderDateStrip
           selectedDates={selectedDates}
           onSelectedDatesChange={props.onSelectedDatesChange}
-          dates={dates}
-          eventsForDate={eventsForDate}
-          dragScroll={dateStripDragScroll}
-        />
+          selectableDates={selectableDates}
+          shownCount={dates.length}
+          eventDates={eventDates}
+          showEmptyDays={dateMode === 'all_cycle_dates'}
+          onShowEmptyDaysChange={(show) =>
+            changeDateRow({ mode: show ? 'all_cycle_dates' : 'event_dates' })
+          }
+          cycleStartDate={cycleStartDate}
+          cycleEndDate={cycleEndDate}
+        >
+          <CycleBuilderDateStrip
+            selectedDates={selectedDates}
+            onSelectedDatesChange={props.onSelectedDatesChange}
+            dates={dates}
+            eventsForDate={eventsForDate}
+            dragScroll={dateStripDragScroll}
+          />
+        </CycleBuilderDateFilters>
         <DndContext
           sensors={sensors}
+          // Moved and refused are spoken in our words by the builder's own
+          // live region; dnd-kit's English defaults would talk over it.
+          accessibility={{ announcements: SILENT_ANNOUNCEMENTS }}
           onDragStart={(event) =>
             setDragIdentity({
               volunteerId: draggedVolunteerId({ active: event.active }),
@@ -532,18 +521,31 @@ export function CycleBuilderMatrix(props: Props) {
             const target = dropTargetData({ over: event.over ?? null });
             if (moving) {
               if (
-                target?.shiftId === moving.shiftId &&
+                target?.shiftId &&
                 target.shiftRequirementId &&
                 target.shiftRequirementId !== moving.shiftRequirementId
               ) {
-                const context = findShiftContextById({
+                const shift = findShiftContextById({
                   data: props.data,
-                  shiftId: moving.shiftId,
-                });
-                const requirement = context?.shift.requirements.find(
+                  shiftId: target.shiftId,
+                })?.shift;
+                const requirement = shift?.requirements.find(
                   (item) => item.id === target.shiftRequirementId,
                 );
-                if (requirement?.roleId === moving.roleId)
+                if (
+                  !shift ||
+                  target.shiftId !== moving.shiftId ||
+                  requirement?.roleId !== moving.roleId
+                )
+                  props.onMoveRefused?.(m.builder_ui_move_refused_elsewhere());
+                else if (
+                  !requirementHasRoom({
+                    shift,
+                    shiftRequirementId: target.shiftRequirementId,
+                  })
+                )
+                  props.onMoveRefused?.(m.builder_ui_move_refused_full());
+                else
                   props.onMoveAssignment?.({
                     assignmentId: moving.assignmentId,
                     shiftRequirementId: target.shiftRequirementId,
@@ -614,10 +616,16 @@ export function CycleBuilderMatrix(props: Props) {
               columns each keep their own band instead of the roles line and
               the recency block fighting for the same width. */}
           <BoardDragIdentityContext.Provider value={dragIdentity}>
-            <div className="grid grid-cols-1 items-stretch gap-5 xl:grid-cols-[minmax(0,1fr)_23.75rem]">
+            <div
+              className={cn(
+                'grid grid-cols-1 items-stretch gap-5',
+                rail && 'xl:grid-cols-[minmax(0,1fr)_23.75rem]',
+              )}
+            >
               <BoardPickerIndexContext.Provider value={shiftAssignmentIndex}>
                 <CycleBuilderBoardGrid
                   currentInstant={currentInstant}
+                  readOnly={props.readOnly}
                   blockAvailability={props.blockAvailability}
                   data={props.data}
                   timeZone={churchTimezone}
@@ -641,7 +649,9 @@ export function CycleBuilderMatrix(props: Props) {
                 />
               </BoardPickerIndexContext.Provider>
               {/* On a phone, while covering, the sheet holds the rail: no list far below. */}
-              {covering && sheetRail ? createPortal(rail, sheetRail) : rail}
+              {covering && sheetRail && rail
+                ? createPortal(rail, sheetRail)
+                : rail}
             </div>
           </BoardDragIdentityContext.Provider>
           {/* The drag ghost lives in a portal above the whole layout, so it
@@ -653,6 +663,13 @@ export function CycleBuilderMatrix(props: Props) {
             ) : null}
           </DragOverlay>
         </DndContext>
+        {pickingId && selectedName ? (
+          <PickShiftLine
+            key={pickingId}
+            volunteerName={selectedName}
+            onCancel={() => cancelPick(pickingId)}
+          />
+        ) : null}
       </div>
     </FormControlSizeProvider>
   );

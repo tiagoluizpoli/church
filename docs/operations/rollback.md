@@ -61,6 +61,35 @@ on the database with the target's `packages/db/src/migrations/meta/_journal.json
 Migrations before this ticket carry no marker, so rolling back across one of
 them is refused. No environment had been deployed when that rule was added.
 
+**Account deletion (spec #1545) cannot be rolled back.** Its migration
+`0128_fair_mandrill` declares `-- rollback-incompatible:`, so the command
+refuses every target older than the release that brought it. Once a deletion
+has run, the database holds Assignments with no Volunteer and invitations and
+audits with no inviter or actor, which the previous application cannot read:
+its API requires a Volunteer ID and its schedule export counts the emptied
+places as open. Fix forward instead. Restoring a database backup from before
+that release is the only way back, and it brings back every account deleted
+since ([account-deletion.md](account-deletion.md#after-a-restore)).
+
+**Billing (spec #1551) cannot be rolled back either.** Its migration
+`0132_married_orphan` declares `-- rollback-incompatible:`, so the command
+refuses every target older than the release that brought it. The previous
+application cannot read Billing's `billing.transactional` outbox kind, and
+it deletes a Church whole without queuing the clean-up of its customer and
+Pix Automático authorization at the payment provider, so the payer's name
+and document stay there with no Church behind them. Fix forward instead.
+
+**Module data retention (spec #1555): delete its warnings before rolling back
+past `0135_module_retention`.** The version before it can't show an inbox that
+holds one of the two retention warnings, and its outbox worker fails on a
+pending one. First pause the retention job, clear the retention marks of every
+Module that is off, and delete the Notifications of the two kinds and their
+pending outbox rows; after deploying forward again, set the pause back. The
+steps and SQL are in
+[module data retention](module-data-retention.md#rolling-back-past-0135_module_retention).
+The migration has no marker for this: no warning can exist before a Module has
+been off for about 11 months.
+
 ## Running it
 
 GitHub → Actions → **Roll Back** → Run workflow, choosing the environment and

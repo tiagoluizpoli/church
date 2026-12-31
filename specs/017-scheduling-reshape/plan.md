@@ -33,7 +33,7 @@ Authoritative background (do not re-litigate): [CONTEXT.md](../../CONTEXT.md), [
 
 **Target Platform**: Linux server (local: Docker Compose; prod: VPS). Frontend React 19 + Vite (CSR), shadcn/ui.
 
-**Project Type**: Monorepo web service — `apps/server` (API, `@church/server`) + `apps/web` (React) + `packages/db`, `packages/env`, `packages/core`.
+**Project Type**: Monorepo web service — `apps/server` (API, `@church/server`) + `apps/web` (React) + `packages/db`, `packages/env`, `packages/building-blocks`.
 
 **Performance Goals**: Cycle event-generation for a full month (≈4–5 weekday templates × ~30 dates) completes inside one request/transaction well under the CI gate; no regression vs current baseline. SC targets: admin plan+lock < 10 min, leader → fired availability < 5 min, volunteer acknowledge < 30 s.
 
@@ -41,7 +41,7 @@ Authoritative background (do not re-litigate): [CONTEXT.md](../../CONTEXT.md), [
 - 100% type safety — no `any`/`unknown` casts in new code.
 - Church isolation — every query filters by `church_id`.
 - **Named Object Parameters** (Constitution VII): every manager/domain method takes one separately-declared, descriptively-named input `interface`.
-- Domain layer imports `@church/core` only; boundaries enforced by Biome at lint time.
+- Domain layer imports `@church/building-blocks` only; boundaries enforced by Biome at lint time.
 - Cycle date ranges per church must not overlap (DB + domain invariant); `Shift` must lie entirely within its parent `TimeSlot` (DB check + domain invariant).
 - Two independent overlap controls: availability-confirm (global flag) vs assignment (per-ministry `enforcementType` soft/hard + audited override).
 

@@ -1,4 +1,4 @@
-import type { now } from '@church/time';
+import type { now } from '@lunalabs/time';
 import type { useBoardDragScroll } from '../../../hooks/use-cycle-board-drag-scroll';
 import type {
   CycleBuilderData,
@@ -20,6 +20,7 @@ export interface BoardEmptyStateProps {
 }
 
 export interface CycleBuilderBoardGridProps {
+  readOnly?: boolean;
   currentInstant: ReturnType<typeof now>;
   data: CycleBuilderData;
   /** Church Timezone from the active-church status — never the browser's. */
@@ -56,6 +57,7 @@ export interface BoardCellHandlers {
 }
 
 export interface BoardCellProps {
+  readOnly?: boolean;
   currentInstant: ReturnType<typeof now>;
   shift: CycleBuilderShiftSummary;
   requirement: CycleBuilderRequirementSummary;

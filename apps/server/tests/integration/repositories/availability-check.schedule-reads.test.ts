@@ -1,10 +1,11 @@
 import { availabilityAsk, eventTimeBlock } from '@church/db';
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, CycleId, MinistryId } from '@/domain/branded-ids';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
 import {
   buildMinistry,
   buildRole,
@@ -16,6 +17,7 @@ import {
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
 import { buildVolunteerWithMembership } from '@/seeds/builders/volunteer';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,

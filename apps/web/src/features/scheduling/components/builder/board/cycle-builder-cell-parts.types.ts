@@ -71,6 +71,8 @@ export interface FailedAssignmentChipProps {
 }
 
 export interface RoleFocusButtonProps {
+  /** Nothing to rank people for: the role is only named. */
+  readOnly?: boolean;
   roleLabel: string;
   shiftRequirementId: string;
   isFocused: boolean;

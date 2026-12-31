@@ -69,12 +69,14 @@ function makeCycleBuilderData(): GetCycleBuilderData200 {
         volunteerName: 'Ana',
         qualifiedRoleIds: ['role-1'],
         ministryAccessLevel: 'volunteer',
+        photoUrl: 'https://storage.test/ana.webp',
       },
       {
         volunteerId: 'bruno',
         volunteerName: 'Bruno',
         qualifiedRoleIds: ['role-1'],
         ministryAccessLevel: 'leader',
+        photoUrl: null,
       },
     ],
     events: [
@@ -173,8 +175,8 @@ function renderCycleBuilder() {
 }
 
 function assignedVolunteerIds(
-  assignments: { volunteerId: string }[],
-): string[] {
+  assignments: { volunteerId: string | null }[],
+): (string | null)[] {
   return assignments.map((assignment) => assignment.volunteerId).sort();
 }
 
@@ -234,6 +236,7 @@ describe('useCycleBuilder read model', () => {
         conflict: null,
         qualifiedRoleIds: ['role-1'],
         ministryAccessLevel: 'volunteer',
+        photoUrl: 'https://storage.test/ana.webp',
       },
       {
         volunteerId: 'bruno',
@@ -243,6 +246,7 @@ describe('useCycleBuilder read model', () => {
         lastServedAt: '2026-06-28T09:00:00.000Z',
         qualifiedRoleIds: ['role-1'],
         ministryAccessLevel: 'leader',
+        photoUrl: null,
       },
     ]);
     expect(mapped?.eligibleVolunteerCount).toBe(2);

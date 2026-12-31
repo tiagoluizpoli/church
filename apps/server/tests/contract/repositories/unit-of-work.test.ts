@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
 import type {
   RunTransactionInput,
   UnitOfWork,
-} from '@/domain/contracts/infrastructure/unit-of-work';
+} from '@/shared/domain/contracts/infrastructure/unit-of-work';
 
 class MockUnitOfWork implements UnitOfWork {
   async run<T>(fn: (tx: TransactionContext) => Promise<T>): Promise<T> {

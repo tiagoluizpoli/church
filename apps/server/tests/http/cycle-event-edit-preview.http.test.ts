@@ -19,7 +19,7 @@ import {
   resetClock,
   setTestClock,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq, inArray } from 'drizzle-orm';
 import {
   afterAll,
@@ -31,37 +31,25 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { ChurchNotifications } from '@/application/church-notifications';
-import { ChurchRecipients } from '@/application/church-recipients';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbCycleManager } from '@/application/db-cycle-manager';
-import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import { DbPlanningEventManager } from '@/application/db-planning-event-manager';
-import { UsualSetupStaffingSeeder } from '@/application/usual-setup-staffing-seeder';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import { ProfileSeeder } from '@/domain/services/church-identity/profile-seeder';
-import { CycleEventGenerator } from '@/domain/services/planning/cycle-event-generator';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
-import { DrizzleShiftRepository } from '@/infrastructure/repositories/drizzle-shift.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbCycleManager } from '@/modules/core/application/db-cycle-manager';
+import { DbEventTemplateManager } from '@/modules/core/application/db-event-template-manager';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { DrizzleActuallyServesRepository } from '@/modules/core/infrastructure/repositories/drizzle-actually-serves.repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildRole } from '@/seeds/builders/ministry';
 import {
@@ -82,16 +70,20 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
-import { buildDrizzleAssignmentLifecycle } from '@/tests/test-support/assignment-lifecycle';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
-import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
+import { setChurchWrapUp } from '@/tests/test-support/church-wrap-up';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -119,9 +111,6 @@ beforeAll(async () => {
   const cycleRepository = new DrizzleCycleRepository({ db });
   const eventRepository = new DrizzlePlanningEventRepository({ db });
   const unitOfWork = new DrizzleUnitOfWork({ db });
-  const participationRepository = new DrizzleMinistryParticipationRepository({
-    db,
-  });
   const templateRepository = new DrizzleEventTemplateRepository({ db });
   app = await createFastify({
     locale: testLocale,
@@ -136,22 +125,13 @@ beforeAll(async () => {
       eventRepository,
       churchRepository,
       unitOfWork,
-      participationRepository,
-      staffingSeeder: new UsualSetupStaffingSeeder({
-        profileSeeder: new ProfileSeeder(),
-        participationRepository,
-        shiftRepository: new DrizzleShiftRepository({ db }),
-        usualSetupRepository: new DrizzleUsualSetupRepository({ db }),
-        ministryRepository: new DrizzleMinistryRepository({ db }),
-      }),
-      volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
+      actuallyServesRepository: new DrizzleActuallyServesRepository({ db }),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
+      servedModules: buildDrizzleServedModules({ db }),
     }),
     planningEventManager: new DbPlanningEventManager({
       cycleEventGenerator: new CycleEventGenerator(),
+      calendarChanges: buildDrizzleCalendarChanges({ db }),
       cycleRepository,
       eventRepository,
       precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db }),
@@ -159,16 +139,6 @@ beforeAll(async () => {
       churchRepository,
       unitOfWork,
       eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-      assignmentLifecycle: buildDrizzleAssignmentLifecycle({ db })
-        .assignmentLifecycle,
-      recipients: new ChurchRecipients({
-        churchRepository,
-        volunteerRepository: new DrizzleVolunteerRepository({ db }),
-      }),
-      notifications: new ChurchNotifications({
-        churchIdentity: nullChurchIdentity,
-        outboxRepository: new DrizzleOutboxRepository({ db }),
-      }),
     }),
     eventTemplateManager: new DbEventTemplateManager({
       templateRepository,
@@ -176,14 +146,13 @@ beforeAll(async () => {
       unitOfWork,
     }),
     activeChurchResolver: activeChurchResolver as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     setupProgressManager: {} as never,
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository: actorRepository as never,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),
@@ -229,20 +198,17 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
     user: { id: seed.adminUserId },
     session: { activeOrganizationId: null },
   } as never);
-  activeChurchResolver.resolve.mockResolvedValue({
-    status: 'resolved',
-    churchId: seed.churchAId,
-    volunteerId: null,
-    autoSelected: false,
-  });
-  actorRepository.resolveActor.mockResolvedValue({
+  // As in production, the request carries the caller the resolution read.
+  const actor = {
     userId: UserId.from(seed.adminUserId),
     activeChurchId: churchId,
     volunteerId: isLeader ? VolunteerId.from(seed.adminVolunteerId) : null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId,
-      accessLevel: persona === 'admin' ? 'admin' : 'member',
-    },
+      memberId: 'member_1',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: isLeader
       ? [
           {
@@ -253,7 +219,15 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
           },
         ]
       : [],
+  };
+  activeChurchResolver.resolve.mockResolvedValue({
+    status: 'resolved',
+    churchId: seed.churchAId,
+    volunteerId: null,
+    autoSelected: false,
+    actor,
   });
+  actorRepository.resolveActor.mockResolvedValue(actor);
   return seed;
 }
 
@@ -449,7 +423,7 @@ interface StaffedSundayInput {
  * also serves the Other Event 13–14 and Bia, on Media too, serves it 14–15.
  */
 async function seedStaffedSunday({ churchId, ministryId }: StaffedSundayInput) {
-  const cycle = await seedCycle({ churchId, state: 'sent' });
+  const cycle = await seedCycle({ churchId, state: 'open' });
   const sunday = await seedScheduledEvent({ churchId, cycleId: cycle.id });
   const other = await seedScheduledEvent({
     churchId,
@@ -522,7 +496,7 @@ async function seedStaffedSunday({ churchId, ministryId }: StaffedSundayInput) {
 describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
   it('proposes the new bounds with a row per kept, added and dropped block, and writes nothing', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -583,7 +557,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it('previews an edit of an Event that is running', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -614,7 +588,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it('refuses an Event that has ended with a localized EDIT_WINDOW_CLOSED', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -778,7 +752,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
     ],
   ] as const)('refuses %s with VALIDATION_ERROR', async (_name, change, reason, field) => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -800,7 +774,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it('refuses an empty label with VALIDATION_ERROR', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -825,8 +799,8 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it.each([
     ['a Draft Cycle', 'draft', 'scheduled'],
-    ['a Past Cycle', 'past-from-sent', 'scheduled'],
-    ['a Draft Event of a Sent Cycle', 'sent', 'draft'],
+    ['a Past Cycle', 'past-from-open', 'scheduled'],
+    ['a Draft Event of an Open Cycle', 'open', 'draft'],
   ] as const)('refuses %s with ILLEGAL_STATE_TRANSITION', async (_name, cycleState, eventStatus) => {
     const seed = await signIn();
     const cycle = await seedCycle({
@@ -853,7 +827,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it('answers 404 to a block of another Event and across Churches', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -869,7 +843,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
       db,
       churchId: seed.churchBId,
       name: 'Foreign',
-      state: 'sent',
+      state: 'open',
       startDate: parseCalendarDay({ value: CYCLE_START }),
       endDate: parseCalendarDay({ value: CYCLE_END }),
     });
@@ -907,7 +881,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit/preview', () => {
 
   it('answers 403 to a non-admin', async () => {
     const seed = await signIn({ persona: 'member' });
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -1039,7 +1013,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
       at('12:30'),
     ]);
     expect(await shiftBounds(firstHalf.id)).toEqual([at('10:00'), at('11:15')]);
-    // The added block is staffed like any new block: one Shift per Ministry.
+    // No Ministry serves the added block yet, so it has no Shift (#1894).
     const lunch = result.eventTimeBlocks.find(
       (block: { label: string }) => block.label === 'Lunch',
     );
@@ -1047,7 +1021,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
       .select()
       .from(shift)
       .where(eq(shift.eventTimeBlockId, lunch.id));
-    expect(lunchShifts.map(boundsOf)).toEqual([[at('12:00'), at('13:00')]]);
+    expect(lunchShifts).toEqual([]);
     expect(await db.select().from(assignment)).toEqual(assignmentsBefore);
     expect(await db.select().from(unavailableShift)).toEqual(unavailableBefore);
     const [swap] = await db.select().from(swapRequest);
@@ -1074,7 +1048,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
 
   it('extends an Event that is running', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -1112,7 +1086,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
   it('keeps the past of a running block: an ended Shift stays, a running one keeps its start, the rest follows', async () => {
     const seed = await signIn();
     const churchId = seed.churchAId;
-    const cycle = await seedCycle({ churchId, state: 'sent' });
+    const cycle = await seedCycle({ churchId, state: 'open' });
     const sunday = await seedScheduledEvent({ churchId, cycleId: cycle.id });
     const participation = await buildMinistryParticipation({
       db,
@@ -1163,7 +1137,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
 
   it('refuses an Event that has ended with EDIT_WINDOW_CLOSED and writes nothing', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -1182,9 +1156,60 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
     expect(await writeSnapshot()).toEqual(before);
   });
 
-  it('recalculates over a stale preview and withdraws only the actual clashes, auditing them and closing their open SwapRequests as covered', async () => {
+  it.each([
+    ['without Shifts', false],
+    ['with Shifts', true],
+  ])('refuses moving an Event %s into the past with a localized TIME_IN_PAST and writes nothing', async (_name, staffed) => {
     const seed = await signIn();
     const churchId = seed.churchAId;
+    const { cycle, sunday } = staffed
+      ? await seedStaffedSunday({ churchId, ministryId: seed.ministryAId })
+      : await seedCycle({ churchId, state: 'open' }).then(async (cycle) => ({
+          cycle,
+          sunday: await seedScheduledEvent({ churchId, cycleId: cycle.id }),
+        }));
+    setTestClock({ instant: inst(at('08:00')) });
+    const before = await writeSnapshot();
+
+    // 09–12 → 06–09: Welcome 06–07, Service 07–09, starting before 08:00.
+    const response = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/cycles/${cycle.id}/events/${sunday.event.id}/edit`,
+      payload: {
+        start: at('06:00'),
+        end: at('09:00'),
+        eventTimeBlocks: [
+          {
+            id: sunday.welcome.id,
+            label: 'Welcome',
+            startTime: at('06:00'),
+            endTime: at('07:00'),
+          },
+          {
+            id: sunday.service.id,
+            label: 'Service',
+            startTime: at('07:00'),
+            endTime: at('09:00'),
+          },
+        ],
+      } as never,
+      cookies: { [testLocale.localeCookieName]: 'pt-BR' },
+    });
+
+    expect(response.statusCode).toBe(409);
+    expect(response.json()).toMatchObject({
+      error: 'TIME_IN_PAST',
+      message: m.error_time_in_past({}, { locale: 'pt-BR' }),
+    });
+    expect(await writeSnapshot()).toEqual(before);
+  });
+
+  it.each([
+    0, 60,
+  ])('recalculates over a stale preview and withdraws only the actual clashes, auditing them and closing their open SwapRequests as covered (Wrap-up %i)', async (wrapUpMinutes) => {
+    const seed = await signIn();
+    const churchId = seed.churchAId;
+    await setChurchWrapUp({ churchId, minutes: wrapUpMinutes });
     const { cycle, sunday, media, ana } = await seedStaffedSunday({
       churchId,
       ministryId: seed.ministryAId,
@@ -1194,7 +1219,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
       .from(assignment)
       .where(eq(assignment.shiftId, media.shift.id))
       .then((rows) => rows.filter(({ volunteerId }) => volunteerId !== ana.id));
-    if (!bia) throw new Error('Bia is not on Media');
+    if (!bia?.volunteerId) throw new Error('Bia is not on Media');
     const body = currentBody(sunday);
     // Media 10–12 → 10–14: Ana (13–14 elsewhere) clashes; Bia (14–15) touches.
     const edit: EditBody = {
@@ -1312,6 +1337,19 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
         { status: 'covered', closedBy: seed.adminUserId },
       ],
     );
+    // The notice counts Ana and Bia as they were before the withdrawal.
+    const notices = await db.select().from(outboxMessage);
+    expect(notices.map(({ payload }) => payload)).toEqual([
+      expect.objectContaining({
+        kind: 'event_changed',
+        data: expect.objectContaining({
+          change: expect.objectContaining({
+            volunteerCount: 2,
+            impacts: [expect.objectContaining({ volunteerCount: 2 })],
+          }),
+        }),
+      }),
+    ]);
   });
 
   it('enqueues one N10 change row per affected leader with the old and new Event bounds', async () => {
@@ -1372,9 +1410,76 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
     ]);
   });
 
+  it('clears the UnavailableShifts of a dropped block and keeps those of the other blocks', async () => {
+    const seed = await signIn();
+    const churchId = seed.churchAId;
+    const { cycle, sunday, media, ana } = await seedStaffedSunday({
+      churchId,
+      ministryId: seed.ministryAId,
+    });
+    // An unstaffed Welcome Shift, so the edit may drop Welcome.
+    const welcomeShift = await buildShift({
+      db,
+      churchId,
+      participationId: media.assignment.participationId,
+      eventTimeBlockId: sunday.welcome.id,
+      start: inst(at('09:00')),
+      end: inst(at('10:00')),
+      label: 'Doors',
+    });
+    const membership = await buildMinistryMembership({
+      db,
+      churchId,
+      volunteerId: ana.id,
+      ministryId: seed.ministryAId,
+      ministryAccessLevel: 'volunteer',
+      roleIds: [],
+    });
+    const check = await buildConfirmedAvailabilityCheck({
+      db,
+      churchId,
+      cycleId: cycle.id,
+      ministryMembershipId: membership.id,
+      id: crypto.randomUUID(),
+      confirmedAt: inst(CHURCH_OCTOBER_1_NOON),
+    });
+    for (const shiftId of [welcomeShift.id, media.shift.id]) {
+      await buildUnavailableShift({
+        db,
+        churchId,
+        availabilityCheckId: check.id,
+        shiftId,
+      });
+    }
+    const body = currentBody(sunday);
+
+    const response = await apply({
+      cycleId: cycle.id,
+      eventId: sunday.event.id,
+      body: {
+        start: at('10:00'),
+        end: at('12:00'),
+        eventTimeBlocks: [
+          ...body.eventTimeBlocks.filter(({ label }) => label === 'Service'),
+          {
+            id: media.eventTimeBlock.id,
+            label: 'Media',
+            startTime: at('10:00'),
+            endTime: at('12:00'),
+          },
+        ],
+      },
+    });
+
+    expect(response.statusCode).toBe(200);
+    expect(
+      (await db.select().from(unavailableShift)).map(({ shiftId }) => shiftId),
+    ).toEqual([media.shift.id]);
+  });
+
   it('cancels a dropped unstaffed block, keeping it visible as cancelled', async () => {
     const seed = await signIn();
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,
@@ -1446,7 +1551,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
         time: parseTimeOfDay({ value: time }),
         timeZone,
       });
-    const cycle = await seedCycle({ churchId, state: 'sent' });
+    const cycle = await seedCycle({ churchId, state: 'open' });
     const vigil = await buildEvent({
       db,
       churchId,
@@ -1545,7 +1650,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
       db,
       churchId: seed.churchBId,
       name: 'Foreign',
-      state: 'sent',
+      state: 'open',
       startDate: parseCalendarDay({ value: CYCLE_START }),
       endDate: parseCalendarDay({ value: CYCLE_END }),
     });
@@ -1567,7 +1672,7 @@ describe('POST /admin/cycles/:cycleId/events/:eventId/edit', () => {
 
   it('answers 403 to a non-admin', async () => {
     const seed = await signIn({ persona: 'member' });
-    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'sent' });
+    const cycle = await seedCycle({ churchId: seed.churchAId, state: 'open' });
     const sunday = await seedScheduledEvent({
       churchId: seed.churchAId,
       cycleId: cycle.id,

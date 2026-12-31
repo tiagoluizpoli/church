@@ -1,4 +1,4 @@
-import { addCalendarDays, type CalendarDay } from '@church/time';
+import { addCalendarDays, type CalendarDay } from '@lunalabs/time';
 import { buildCycle } from '../../builders/scheduling';
 import type { SeedRecipeLoadInput } from '../../recipe';
 import {
@@ -131,7 +131,7 @@ export function createAssignQualificationRecipe({
       startDate: anchor,
       // The last of CYCLE_LENGTH_DAYS included days.
       endDate: addCalendarDays({ day: anchor, days: CYCLE_LENGTH_DAYS - 1 }),
-      state: 'sent',
+      state: 'open',
     });
     // Draft and `availability_requested`: the journey schedules the Event and
     // stages the first assignment itself, which moves it into assign.

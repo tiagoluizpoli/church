@@ -181,6 +181,25 @@ describe('the session guard (app)', () => {
       expect(router.state.location.search).toEqual({ church: 'church-2' });
     });
 
+    it('fails fast to the error panel when the Cycles cannot be listed, instead of a blank page', async () => {
+      serverIsDown();
+      getSession.mockResolvedValue({ data: { user: { id: 'u1' } } });
+      mswServer.use(
+        http.get('http://localhost:3000/api/v1/admin/cycles', () =>
+          HttpResponse.error(),
+        ),
+      );
+
+      renderRoute({ initialPath: '/app/cycles' });
+
+      expect(
+        await screen.findByText(m.shell_error_title(), {}, { timeout: 3000 }),
+      ).toBeInTheDocument();
+      expect(
+        screen.getByRole('button', { name: m.shell_error_try_again() }),
+      ).toBeInTheDocument();
+    });
+
     it('still shows the ordinary error fallback for a non-outage failure', async () => {
       getSession.mockResolvedValue({ data: { user: { id: 'u1' } } });
       activeChurchApiMock.getActiveChurchStatus.mockRejectedValue(

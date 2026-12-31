@@ -1,17 +1,15 @@
-import { NotFoundError } from '@church/core';
-import {
-  ministryParticipation,
-  participationEventTimeBlockInclusion,
-} from '@church/db';
+import { ministryParticipation } from '@church/db';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  MinistryId,
-  MinistryParticipationId,
-} from '@/domain/branded-ids';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { MinistryParticipationId } from '@/modules/scheduling/domain/branded-ids/ministry-participation-id';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSchedulingMinistryRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-ministry.repository';
+import { buildParticipationInclusions } from '@/seeds/builders/scheduling';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -73,7 +71,7 @@ describe('DrizzleMinistryParticipationRepository (extra coverage)', () => {
     const seed = await seedSchedulingPhase3Base();
     const { participation } = await seedCycleAndEvent({
       seed,
-      state: 'sent',
+      state: 'open',
     });
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
@@ -109,20 +107,23 @@ describe('DrizzleMinistryParticipationRepository (extra coverage)', () => {
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
     });
-    const scope = new DrizzleSchedulingScopeResolver({ db: schedulingTestDb });
+    const schedulingMinistryRepository =
+      new DrizzleSchedulingMinistryRepository({
+        db: schedulingTestDb,
+      });
     const foreignId = MinistryParticipationId.from(foreign.participation.id);
 
     await expect(
       repo.getById({ churchId, participationId: foreignId }),
     ).rejects.toThrow(NotFoundError);
     await expect(
-      scope.resolveParticipationMinistry({
+      schedulingMinistryRepository.resolveParticipationMinistry({
         churchId,
         participationId: foreignId,
       }),
     ).resolves.toBeNull();
     await expect(
-      scope.resolveParticipationMinistry({
+      schedulingMinistryRepository.resolveParticipationMinistry({
         churchId,
         participationId: MinistryParticipationId.from(own.participation.id),
       }),
@@ -134,7 +135,7 @@ interface SeedCycleAndEventInput {
   seed: Awaited<ReturnType<typeof seedSchedulingPhase3Base>>;
   ministryId?: string;
   churchId?: string;
-  state?: 'draft' | 'sent';
+  state?: 'draft' | 'open';
 }
 
 async function seedCycleAndEvent({
@@ -149,7 +150,7 @@ async function seedCycleAndEvent({
     name: `Cycle-${Math.random().toString(36).slice(2, 8)}`,
     startDate: new Date('2026-08-01T00:00:00.000Z'),
     endDate: new Date('2026-09-01T00:00:00.000Z'),
-    state: state ?? 'sent',
+    state: state ?? 'open',
   });
   const graph = await createSchedulingPhase3EventGraph({
     churchId: targetChurchId,
@@ -169,7 +170,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
     await resetSchedulingPhase3Db();
   });
 
-  it('returns isPartOf: false with 0 counts, not_started status, and availabilityRequestedForAll: false for a sent cycle the ministry has zero events in — never vacuously true', async () => {
+  it('returns isPartOf: false with 0 counts, not_started status, and availabilityRequestedForAll: false for an open cycle the ministry has zero events in — never vacuously true', async () => {
     const seed = await seedSchedulingPhase3Base();
     // Locked cycle with no events for ministryA at all.
     await createSchedulingPhase3Cycle({
@@ -177,7 +178,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Untouched Cycle',
       startDate: new Date('2026-10-01T00:00:00.000Z'),
       endDate: new Date('2026-11-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
@@ -248,7 +249,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Mixed Cycle',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-09-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const graphA = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -294,7 +295,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Multi-Block Cycle',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-09-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const graphA = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -315,10 +316,11 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
     // Event A's participation includes its one event time block; Event B's participation
     // is untouched (no inclusion row) — eventTimeBlockCount must sum only included
     // event time blocks across both events (1), not the events' combined event time block count (2).
-    await schedulingTestDb.insert(participationEventTimeBlockInclusion).values({
+    await buildParticipationInclusions({
+      db: schedulingTestDb,
       churchId: seed.churchAId,
       participationId: graphA.participation.id,
-      eventTimeBlockId: graphA.eventTimeBlock.id,
+      eventTimeBlockIds: [graphA.eventTimeBlock.id],
     });
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
@@ -333,10 +335,11 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
     expect(row).toMatchObject({ eventCount: 2, eventTimeBlockCount: 1 });
 
     // Now include Event B's event time block too — eventTimeBlockCount must sum to 2.
-    await schedulingTestDb.insert(participationEventTimeBlockInclusion).values({
+    await buildParticipationInclusions({
+      db: schedulingTestDb,
       churchId: seed.churchAId,
       participationId: graphB.participation.id,
-      eventTimeBlockId: graphB.eventTimeBlock.id,
+      eventTimeBlockIds: [graphB.eventTimeBlock.id],
     });
 
     const rowsAfter = await repo.listScheduleSummaries({
@@ -354,7 +357,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Finished Cycle',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-09-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const { participation } = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -392,7 +395,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Partially Requested Cycle',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-09-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const requestedGraph = await createSchedulingPhase3EventGraph({
       churchId: seed.churchAId,
@@ -436,7 +439,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
       name: 'Empty Cycle',
       startDate: new Date('2026-10-01T00:00:00.000Z'),
       endDate: new Date('2026-11-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const rowsAfter = await repo.listScheduleSummaries({
       churchId: ChurchId.from(seed.churchAId),
@@ -451,7 +454,7 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
 
   it('church isolation: a query for church B never sees church A cycles/participations (Spec R2 §4)', async () => {
     const seed = await seedSchedulingPhase3Base();
-    await seedCycleAndEvent({ seed, state: 'sent' });
+    await seedCycleAndEvent({ seed, state: 'open' });
     const repo = new DrizzleMinistryParticipationRepository({
       db: schedulingTestDb,
     });
@@ -462,5 +465,27 @@ describe('DrizzleMinistryParticipationRepository.listScheduleSummaries (Iteratio
     });
 
     expect(churchBRows).toEqual([]);
+  });
+
+  it('seedParticipations is a no-op when the church has no ministries', async () => {
+    await seedSchedulingPhase3Base();
+    const emptyChurch = await (await import('@church/db')).createChurch({
+      db: schedulingTestDb,
+      name: 'Ministry-less Church',
+      slug: 'ministry-less-church',
+      timezone: 'UTC',
+    });
+
+    const repo = new DrizzleMinistryParticipationRepository({
+      db: schedulingTestDb,
+    });
+
+    await expect(
+      repo.seedParticipations({
+        churchId: ChurchId.from(emptyChurch.id),
+        cycleId: CycleId.from('88888888-8888-4888-8888-888888888888'),
+        eventId: EventId.from('99999999-9999-4999-8999-999999999999'),
+      }),
+    ).resolves.toEqual([]);
   });
 });

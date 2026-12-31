@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { appConfig } from '@church/app-config';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import {
   afterAll,
   beforeAll,
@@ -10,17 +10,16 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import type { AssignmentStatus } from '@/domain/entities/assignment';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import type { AssignmentStatus } from '@/modules/scheduling/domain/entities/assignment';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry } from '@/seeds/builders/ministry';
@@ -36,13 +35,8 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   resetSchedulingPhase3Db,
@@ -52,6 +46,13 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -85,13 +86,16 @@ beforeAll(async () => {
     }),
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
-        ministryRepository: new DrizzleMinistryRepository({ db }),
+        ministryRepository: new DrizzleMinistryRepository({
+          db,
+          reviewAnswers: [],
+        }),
       }),
     }),
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {
@@ -296,7 +300,7 @@ const EMPTY_STAFFING = {
 };
 
 describe('GET /prepare/insights', () => {
-  it('totals the latest Sent and Past Cycles oldest first and ranks the focus Cycle Ministries least covered first', async () => {
+  it('totals the latest Open and Past Cycles oldest first and ranks the focus Cycle Ministries least covered first', async () => {
     const seed = await seedSchedulingPhase3Base();
     const churchId = seed.churchAId;
     const alpha = await buildMinistry({ db, churchId, name: 'Alpha' });
@@ -304,13 +308,13 @@ describe('GET /prepare/insights', () => {
       churchId,
       name: 'August',
       month: '2026-08',
-      state: 'past-from-sent',
+      state: 'past-from-open',
     });
     const september = await seedCycle({
       churchId,
       name: 'September',
       month: '2026-09',
-      state: 'sent',
+      state: 'open',
     });
     await seedCycle({
       churchId,
@@ -414,7 +418,7 @@ describe('GET /prepare/insights', () => {
       churchId,
       name: 'September',
       month: '2026-09',
-      state: 'sent',
+      state: 'open',
     });
     await seedStaffing({
       churchId,
@@ -454,7 +458,7 @@ describe('GET /prepare/insights', () => {
     ]);
   });
 
-  it('answers empty totals and no focus without a Sent or Past Cycle', async () => {
+  it('answers empty totals and no focus without an Open or Past Cycle', async () => {
     const seed = await seedSchedulingPhase3Base();
     signIn({ userId: seed.adminUserId, churchId: seed.churchAId });
 

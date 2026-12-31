@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import {
   afterAll,
   afterEach,
@@ -14,8 +14,9 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { resetSchedulingPhase3Db } from '@/tests/scheduling-reshape/setup';
+import { pdfPayload } from '@/tests/test-support/export-render';
 import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
@@ -117,7 +118,7 @@ function pdfFile(pdf: Buffer) {
 async function pdfPages(layout: Layout) {
   const response = await read(layout, 'pdf');
   expect(response.statusCode).toBe(200);
-  const path = pdfFile(response.rawPayload);
+  const path = pdfFile(pdfPayload(response));
   const text = execFileSync('pdftotext', ['-raw', path, '-'], {
     encoding: 'utf8',
   });
@@ -157,6 +158,9 @@ function compact(page: string) {
 }
 
 const HEADER = 'Kids Dezembro 2026 · 01/12/2026 – 31/12/2026 dom 6 dez';
+/** The header's line for a part where everyone serves in Salão. */
+const IN_SALAO = 'Todos servem em Salão';
+const AS_APOIO = 'Todos servem como Apoio em Salão';
 
 /** How many times each of the first `count` people is named in the pages. */
 function namings(pages: string[], count: number) {
@@ -189,9 +193,9 @@ describe('a Sector taller than a whole image', () => {
     // Apoio fills an image; Intercessão, too tall alone, is cut between
     // names, and Recepção joins its last piece.
     expect(pages.map(compact)).toEqual([
-      `${HEADER} 1 / 3 DOM 6 dez 08h00–08h59 Culto Apoio [031–060] continua na próxima imagem →`,
-      `${HEADER} 2 / 3 DOM 6 dez 08h00–08h59 continuação Culto Intercessão [061–130] continua na próxima imagem →`,
-      `${HEADER} 3 / 3 DOM 6 dez 08h00–08h59 continuação Culto Intercessão [131–150] Recepção [001–030]`,
+      `${HEADER} ${IN_SALAO} 1 / 3 DOM 6 dez 08h00–08h59 Culto Apoio [031–060] continua na próxima imagem →`,
+      `${HEADER} ${IN_SALAO} 2 / 3 DOM 6 dez 08h00–08h59 continuação Culto Intercessão [061–130] continua na próxima imagem →`,
+      `${HEADER} ${IN_SALAO} 3 / 3 DOM 6 dez 08h00–08h59 continuação Culto Intercessão [131–150] Recepção [001–030]`,
     ]);
   });
 
@@ -215,7 +219,7 @@ describe('a Sector taller than a whole image', () => {
     // Pieces flow into the next column like cards, each repeating the Sector.
     expect(pages.map(compact)).toEqual([
       [
-        `${HEADER} 1 / 1`,
+        `${HEADER} ${IN_SALAO} 1 / 1`,
         'DOM 6 dez 08h00–08h59 Culto Salão Apoio [031–060] continua na próxima coluna →',
         'DOM 6 dez 08h00–08h59 Culto continuação Salão Intercessão [061–105] continua na próxima coluna →',
         'DOM 6 dez 08h00–08h59 Culto continuação Salão Intercessão [106–150] continua na próxima coluna →',
@@ -243,10 +247,10 @@ describe('a Sector taller than a whole image', () => {
     }
     // Every image repeats the dates; a later piece of the row says so.
     expect(pages.map(compact)).toEqual([
-      `${HEADER} 1 / 4 DOM 6 dez 08h00–08h59 Culto Salão Apoio [031–060]`,
-      `${HEADER} 2 / 4 DOM 6 dez 08h00–08h59 Culto Salão Intercessão [061–108]`,
-      `${HEADER} 3 / 4 DOM 6 dez 08h00–08h59 Culto Salão Intercessão continuação [109–150]`,
-      `${HEADER} 4 / 4 DOM 6 dez 08h00–08h59 Culto Salão Recepção [001–030]`,
+      `${HEADER} ${IN_SALAO} 1 / 4 DOM 6 dez 08h00–08h59 Culto Salão Apoio [031–060]`,
+      `${HEADER} ${IN_SALAO} 2 / 4 DOM 6 dez 08h00–08h59 Culto Salão Intercessão [061–108]`,
+      `${HEADER} ${IN_SALAO} 3 / 4 DOM 6 dez 08h00–08h59 Culto Salão Intercessão continuação [109–150]`,
+      `${HEADER} ${IN_SALAO} 4 / 4 DOM 6 dez 08h00–08h59 Culto Salão Recepção [001–030]`,
     ]);
   });
 
@@ -284,9 +288,9 @@ describe('a Sector taller than a whole image', () => {
     // A Shift row an image, each naming the service again, under its Role
     // (the one Sector is the export's own, so no band names it again).
     expect(pages.map(compact)).toEqual([
-      `${HEADER} 1 / 3 Apoio DOM 6 dez 08h00–10h59 Culto 08h00–08h59 [001–025]`,
-      `${HEADER} 2 / 3 Apoio DOM 6 dez 08h00–10h59 Culto continuação 09h00–09h59 [001–025]`,
-      `${HEADER} 3 / 3 Apoio DOM 6 dez 08h00–10h59 Culto continuação 10h00–10h59 [001–025]`,
+      `${HEADER} ${AS_APOIO} 1 / 3 Apoio DOM 6 dez 08h00–10h59 Culto 08h00–08h59 [001–025]`,
+      `${HEADER} ${AS_APOIO} 2 / 3 Apoio DOM 6 dez 08h00–10h59 Culto continuação 09h00–09h59 [001–025]`,
+      `${HEADER} ${AS_APOIO} 3 / 3 Apoio DOM 6 dez 08h00–10h59 Culto continuação 10h00–10h59 [001–025]`,
     ]);
     expect(namings(pages, 25)).toEqual(Array(25).fill(3));
     for (const bottom of lowest) {

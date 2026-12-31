@@ -1,10 +1,11 @@
 import {
   invitation as churchInvitation,
+  churchModule,
   ministry,
   role,
   sector,
 } from '@church/db';
-import { parseCalendarDay } from '@church/time';
+import { parseCalendarDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -15,13 +16,14 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbSetupProgressManager } from '@/application/db-setup-progress-manager';
-import { ChurchId, UserId } from '@/domain/branded-ids';
-import { DrizzleSetupProgressRepository } from '@/infrastructure/repositories/drizzle-setup-progress.repository';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbSetupProgressManager } from '@/modules/core/application/db-setup-progress-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleSetupProgressRepository } from '@/modules/core/infrastructure/repositories/drizzle-setup-progress.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -35,11 +37,13 @@ import {
   buildCycle,
   type SeededCycleLifecycle,
 } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -67,7 +71,8 @@ const NOTHING_SET_UP = {
   hasMinistryWithSectorsAndRoles: false,
   hasInvitedLeader: false,
   hasEventTemplate: false,
-  hasEverSentCycle: false,
+  hasEverOpenedCycle: false,
+  hasPaidModuleOn: false,
 };
 
 let app: FastifyTypedInstance;
@@ -82,17 +87,16 @@ beforeAll(async () => {
     cycleManager: {} as never,
     eventTemplateManager: {} as never,
     planningEventManager: {} as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     setupProgressManager: new DbSetupProgressManager({
       setupProgressRepository: new DrizzleSetupProgressRepository({ db }),
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository: actorRepository as never,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),
@@ -142,6 +146,8 @@ beforeEach(async () => {
     userId: ADMIN,
     accessLevel: 'admin',
   });
+  // A new Church has no paid Module on (spec #1550); Church B keeps Scheduling on.
+  await db.delete(churchModule).where(eq(churchModule.churchId, CHURCH_A));
 });
 
 type Persona = 'admin' | 'member';
@@ -166,10 +172,12 @@ function signIn({ persona = 'admin' }: SignInInput = {}) {
     userId: UserId.from(ADMIN),
     activeChurchId: ChurchId.from(CHURCH_A),
     volunteerId: null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId: ChurchId.from(CHURCH_A),
-      accessLevel: persona,
-    },
+      memberId: 'member_1',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: [],
   });
 }
@@ -357,7 +365,8 @@ describe('GET /api/v1/admin/setup-progress', () => {
       id: crypto.randomUUID(),
       organizationId: CHURCH_A,
       email: 'second-admin@setup.test',
-      role: 'admin',
+      betterAuthRole: 'member',
+      offeredAccessRole: 'admin',
       inviterId: ADMIN,
       expiresAt: FUTURE,
     });
@@ -381,10 +390,10 @@ describe('GET /api/v1/admin/setup-progress', () => {
 
   it.each([
     ['a draft', 'draft', false],
-    ['a sent Cycle', 'sent', true],
-    ['a Past Cycle that was sent', 'past-from-sent', true],
-    ['a draft that expired unsent', 'past-from-draft', false],
-  ] as const)('reports %s as ever sent: %s', async (_name, state, sent) => {
+    ['an open Cycle', 'open', true],
+    ['a Past Cycle that was opened', 'past-from-open', true],
+    ['a draft that expired unopened', 'past-from-draft', false],
+  ] as const)('reports %s as ever opened: %s', async (_name, state, opened) => {
     signIn();
     await seedCycle({ state });
 
@@ -392,7 +401,27 @@ describe('GET /api/v1/admin/setup-progress', () => {
 
     expect(response.json()).toEqual({
       ...NOTHING_SET_UP,
-      hasEverSentCycle: sent,
+      hasEverOpenedCycle: opened,
+    });
+  });
+
+  it.each([
+    ['on', true],
+    ['turned off', false],
+  ] as const)('reports a paid Module %s: %s', async (_name, isOn) => {
+    signIn();
+    await db.insert(churchModule).values({
+      churchId: CHURCH_A,
+      module: 'scheduling',
+      isOn,
+      changedAt: new Date('2026-11-01T10:00:00.000Z'),
+    });
+
+    const response = await getSetupProgress();
+
+    expect(response.json()).toEqual({
+      ...NOTHING_SET_UP,
+      hasPaidModuleOn: isOn,
     });
   });
 
@@ -413,7 +442,7 @@ describe('GET /api/v1/admin/setup-progress', () => {
     });
     await seedMinistryInvitation({ churchId: CHURCH_B });
     await seedTemplate({ churchId: CHURCH_B });
-    await seedCycle({ churchId: CHURCH_B, state: 'sent' });
+    await seedCycle({ churchId: CHURCH_B, state: 'open' });
 
     const response = await getSetupProgress();
 

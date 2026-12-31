@@ -7,7 +7,7 @@ import {
   type Instant,
   parseCalendarDay,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import type { HistoryBlueprint } from '../blueprints/history';
 import { deriveSeedId } from '../builders/derived-id';
 import { buildNotification } from '../builders/notification';
@@ -28,6 +28,7 @@ import {
   staffByRotation,
   writeStaffedSchedule,
 } from './development-history';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 
 const KIDS = 'Kids';
 /** The default undo window (UI: Desfazer) the seeded closes waited out. */
@@ -116,7 +117,7 @@ export async function loadDevelopmentSwapBoard({
     name: cycleNameOf({ startDate }),
     startDate,
     endDate: cycle.endDate,
-    state: 'sent',
+    state: 'open',
   });
   const shifts: PlannedShift[] = [];
   for (const plannedEvent of planEvents({
@@ -280,10 +281,10 @@ export async function loadDevelopmentSwapBoard({
     },
   ];
 
-  const userIdOf = (email: string): string => {
+  const userIdOf = (email: string): UserId => {
     const id = userIdByEmail.get(email);
     if (!id) throw new Error(`Swap board names unknown person ${email}.`);
-    return id;
+    return UserId.from(id);
   };
   const volunteerIdOf = (email: string): string => {
     const id = volunteerIdByEmail.get(email);
@@ -363,6 +364,7 @@ export async function loadDevelopmentSwapBoard({
             note: request.note,
           },
         },
+        named: { requester: userIdOf(request.write.email) },
         createdAt: request.raisedAt,
         readAt: closed?.at,
       });
@@ -403,6 +405,7 @@ export async function loadDevelopmentSwapBoard({
                 message: closed.reply,
               },
             },
+      named: { leader: userIdOf(natalia.email) },
       createdAt: undoEndsAt,
     });
     if (!closed.replacement) continue;
@@ -425,6 +428,7 @@ export async function loadDevelopmentSwapBoard({
           message: closed.replacement.message,
         },
       },
+      named: { leader: userIdOf(natalia.email) },
       createdAt: undoEndsAt,
     });
   }

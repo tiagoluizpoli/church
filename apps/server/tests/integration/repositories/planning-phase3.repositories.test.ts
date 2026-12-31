@@ -1,8 +1,11 @@
+import { parseCalendarDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, CycleId } from '@/domain/branded-ids';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import {
   createSchedulingPhase3Cycle,
   resetSchedulingPhase3Db,
@@ -33,13 +36,13 @@ describe('Phase 3 planning repositories', () => {
       name: 'Other Church',
       startDate: new Date('2026-08-01T00:00:00.000Z'),
       endDate: new Date('2026-09-01T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
 
     await repository.updateState({
       churchId: ChurchId.from(seed.churchAId),
       cycleId: created.id,
-      state: 'sent',
+      state: 'open',
     });
 
     const found = await repository.getById({
@@ -48,11 +51,11 @@ describe('Phase 3 planning repositories', () => {
     });
     const listed = await repository.list({
       churchId: ChurchId.from(seed.churchAId),
-      states: ['sent'],
+      states: ['open'],
     });
 
     expect(found.name).toBe('August 2026');
-    expect(found.state).toBe('sent');
+    expect(found.state).toBe('open');
     expect(listed).toHaveLength(1);
     expect(listed[0]?.churchId).toBe(seed.churchAId);
   });
@@ -66,7 +69,7 @@ describe('Phase 3 planning repositories', () => {
       name: 'July 2026',
       startDate: new Date('2026-07-01T00:00:00.000Z'),
       endDate: new Date('2026-07-31T00:00:00.000Z'),
-      state: 'sent',
+      state: 'open',
     });
     const lastDayToday = await repository.create({
       churchId,
@@ -83,7 +86,7 @@ describe('Phase 3 planning repositories', () => {
 
     await repository.resolveElapsed({
       churchId,
-      today: new Date('2026-08-31T00:00:00.000Z'),
+      today: parseCalendarDay({ value: '2026-08-31' }),
     });
 
     expect(
@@ -102,7 +105,7 @@ describe('Phase 3 planning repositories', () => {
     ).toBe('draft');
     expect(await repository.countByState({ churchId })).toEqual({
       draft: 1,
-      sent: 0,
+      open: 0,
       past: 1,
     });
   });
@@ -262,7 +265,9 @@ describe('Phase 3 planning repositories', () => {
       status: 'draft',
     });
 
-    await repository.seedParticipations({
+    await new DrizzleMinistryParticipationRepository({
+      db: schedulingTestDb,
+    }).seedParticipations({
       churchId: ChurchId.from(seed.churchAId),
       cycleId: createdEvent.cycleId,
       eventId: createdEvent.id,

@@ -1,5 +1,6 @@
-import type { PreparationBreadcrumbOverride } from '@/features/scheduling/hooks/use-preparation-block-breadcrumbs';
+import type { BreadcrumbSegmentOverride } from '@/shared/components/breadcrumb-segment-override.types';
 
 export interface ActiveChurchContentsProps {
-  breadcrumbOverrides?: PreparationBreadcrumbOverride[];
+  churchId: string;
+  breadcrumbOverrides?: BreadcrumbSegmentOverride[];
 }

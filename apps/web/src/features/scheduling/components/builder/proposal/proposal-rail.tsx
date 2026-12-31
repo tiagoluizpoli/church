@@ -1,42 +1,18 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import type { ReactNode } from 'react';
 import { proposalAdditionKey } from '../../../utils/builder/assignment-proposal.utils';
 import { dateLabel } from '../../../utils/builder/cycle-builder-date.utils';
 import { LoadTag, PersonToggle } from './proposal-parts';
-import type {
-  OpenPlace,
-  ProposalVolunteerGroup,
-  SetIncludedInput,
-} from './proposal-side-views';
+import type { ProposalRailProps } from './proposal-rail.types';
 import { Button } from '@/components/ui/button';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { formatTimeOf } from '@/shared/utils/church-time';
 
+export type { RailPerson } from './proposal-rail.types';
+
 /** How many people and places the rail lists before pointing to the tab. */
 const RAIL_LIMIT = 6;
-
-export interface RailPerson {
-  group: ProposalVolunteerGroup;
-  total: number;
-}
-
-interface ProposalRailProps {
-  /** Heaviest first, from the whole proposal, so rows never reshuffle. */
-  people: RailPerson[];
-  /** The day strip, which moves here on wide screens. */
-  days?: ReactNode;
-  openPlaces: OpenPlace[];
-  excluded: ReadonlySet<string>;
-  severeLoad: number;
-  locked: boolean;
-  timeZone: string;
-  onSetIncluded: (input: SetIncludedInput) => void;
-  onJumpToDay: (day: string) => void;
-  onShowVolunteers: () => void;
-  onShowGaps: () => void;
-}
 
 /** Beside the shift list on wide screens: who carries the most (and a
  * one-click way to drop them) and what stays open, without leaving the
@@ -60,7 +36,7 @@ export function ProposalRail({
       {days}
       {people.length > 0 && (
         <section className="space-y-2">
-          <h3 className="font-semibold text-base">
+          <h3 className="font-semibold text-sm">
             {m.builder_proposal_rail_load_heading()}
           </h3>
           <ul className="divide-y">
@@ -109,7 +85,7 @@ export function ProposalRail({
         </section>
       )}
       <section className="space-y-2">
-        <h3 className="font-semibold text-base">
+        <h3 className="font-semibold text-sm">
           {m.builder_proposal_rail_open_heading()}{' '}
           <span className="font-normal text-muted-foreground tabular-nums">
             ({openCount})

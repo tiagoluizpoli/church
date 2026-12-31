@@ -7,38 +7,37 @@ import {
   outboxMessage,
   volunteer,
 } from '@church/db';
+import { OutboxDrainer } from '@lunalabs/notifications';
 import { and, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { testDb, truncateAll } from './repositories/setup';
-import { DbOutboxDrainer } from '@/application/db-outbox-drainer';
-import { DbRedemptionManager } from '@/application/db-redemption-manager';
-import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
-import {
-  ChurchId,
-  ChurchInvitationId,
-  MinistryId,
-  RoleId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import type { RedemptionIdentityGateway } from '@/domain/contracts/infrastructure/redemption-identity-gateway';
-import type { MinistryInvitation } from '@/domain/entities/ministry-invitation';
-import {
-  DrizzleInvitationVerificationCodeRepository,
-  DrizzleRedemptionRepository,
-  DrizzleSecurityLogRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-} from '@/infrastructure/repositories';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { OtelTracing } from '@/infrastructure/services/otel-tracing';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
+import { emailTemplates } from '@/main/di/email-templates';
+import { DbRedemptionManager } from '@/modules/core/application/db-redemption-manager';
+import { InvitationVerificationCodeManager } from '@/modules/core/application/invitation-verification-code-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { ChurchInvitationId } from '@/modules/core/domain/branded-ids/church-invitation-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { RedemptionIdentityGateway } from '@/modules/core/domain/contracts/infrastructure/redemption-identity-gateway';
+import type { MinistryInvitation } from '@/modules/core/domain/entities/ministry-invitation';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
+import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
+import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
+import { OtelTracing } from '@/shared/infrastructure/services/otel-tracing';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const verificationCodeRepository =
   new DrizzleInvitationVerificationCodeRepository({
@@ -57,12 +56,8 @@ const {
   manager: invitationManager,
   churchRepository,
   ministryInvitationRepository,
-  ministryRepository,
   outboxRepository,
-  roleRepository,
-  membershipRepository,
-  volunteerTransferRepository,
-  schedulingFacts,
+  buildKinds,
   buildNotifier,
 } = createMinistryInvitationTestHarness({ db: testDb });
 
@@ -99,7 +94,10 @@ function createHarness(): RedemptionHarness {
   const verificationCodeManager = new InvitationVerificationCodeManager({
     churchIdentity: nullChurchIdentity,
     repository: verificationCodeRepository,
-    emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    emailSender: new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    }),
     generateCode: () => '123456',
     verificationCodeSecret: 'test-secret',
     config: appConfig,
@@ -107,6 +105,7 @@ function createHarness(): RedemptionHarness {
   return {
     verificationCodeManager,
     redemptionManager: new DbRedemptionManager({
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
       churchRepository,
       identityGateway: unusedIdentityGateway,
       invitationRepository: ministryInvitationRepository,
@@ -116,7 +115,7 @@ function createHarness(): RedemptionHarness {
       unitOfWork,
       verificationCodeRepository,
       failureLog: { record: () => {} },
-      availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+      membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
     }),
   };
 }
@@ -127,21 +126,14 @@ interface CreateOutboxDrainerInput {
 
 function createOutboxDrainer({
   emailSender,
-}: CreateOutboxDrainerInput): DbOutboxDrainer {
-  return new DbOutboxDrainer({
+}: CreateOutboxDrainerInput): OutboxDrainer {
+  return new OutboxDrainer({
     outboxRepository,
-    invitationRepository: ministryInvitationRepository,
-    churchRepository,
-    ministryRepository,
-    roleRepository,
-    membershipRepository,
-    volunteerTransferRepository,
-    emailSender,
+    kinds: buildKinds({ emailSender }),
+    emailTransport: emailSender,
     notifier: buildNotifier({ emailSender }),
-    schedulingFacts,
     unitOfWork,
-    config: appConfig,
-    webBaseUrl: 'https://app.test',
+    policy: appConfig.outbox,
     errorReporter: { report: () => undefined },
     tracing: new OtelTracing(),
   });
@@ -347,8 +339,14 @@ describe('verification code persistence', () => {
 
   it('allows only one concurrent resend claim and dispatch', async () => {
     const invitation = await mintInvitation();
-    const emailSenderA = new CaptureEmailSender({ appName: 'Church' });
-    const emailSenderB = new CaptureEmailSender({ appName: 'Church' });
+    const emailSenderA = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
+    const emailSenderB = new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    });
     const now = new Date('2026-01-01T00:00:00.000Z');
     const managerA = new InvitationVerificationCodeManager({
       churchIdentity: nullChurchIdentity,
@@ -395,7 +393,10 @@ describe('checkpoint-three redemption persistence', () => {
   it('derives Ministry access and roles from the pending invitation in one transaction', async () => {
     const invitation = await mintInvitation();
     await createOutboxDrainer({
-      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
     }).drainOnce({ limit: 10 });
     const { redemptionManager } = createHarness();
 
@@ -410,7 +411,11 @@ describe('checkpoint-three redemption persistence', () => {
       },
     );
     const [membership] = await testDb
-      .select()
+      .select({
+        id: ministryMembership.id,
+        ministryId: ministryMembership.ministryId,
+        ministryAccessLevel: storedMinistryLevel,
+      })
       .from(ministryMembership)
       .where(eq(ministryMembership.volunteerId, volunteerId));
     const grantedRoles = await testDb

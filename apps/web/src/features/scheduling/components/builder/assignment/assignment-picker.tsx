@@ -22,12 +22,17 @@ import type {
   ClosedPickerTriggerProps,
   DeduplicateSuggestionGroupsInput,
   GivenPickerRows,
+  OpenPickerTriggerProps,
   PickerRows,
   RankedPickerRows,
   SuggestionGroups,
 } from './assignment-picker.types';
-import { BoardPickerIndexContext } from './assignment-picker-index';
+import {
+  BoardPickerIndexContext,
+  PickerSlotContext,
+} from './assignment-picker-index';
 import { SuggestionList } from './suggestion-list';
+import { ResponsiveFormSurface } from '@/components/responsive-form-surface';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { useFormControlSize } from '@/components/ui/form-control-size';
@@ -35,8 +40,12 @@ import { Input } from '@/components/ui/input';
 import {
   Popover,
   PopoverContent,
+  PopoverDescription,
+  PopoverHeader,
+  PopoverTitle,
   PopoverTrigger,
 } from '@/components/ui/popover';
+import { MD_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import { cn } from '@/lib/utils';
 
 export type { MoveTarget } from './assignment-picker.types';
@@ -49,7 +58,7 @@ function availabilityRank(status: AvailabilityStatus): number {
 
 const STATUS_STYLE: Record<AvailabilityStatus, string> = {
   available:
-    'border border-green-600/30 bg-green-600/10 text-green-700 dark:text-green-400',
+    'border border-green-600/30 bg-green-600/10 text-green-800 dark:text-green-400',
   unanswered: 'border border-muted bg-muted text-muted-foreground',
   // biome-ignore lint/style/useNamingConvention: API state uses snake_case
   not_asked: 'border border-muted bg-muted text-muted-foreground',
@@ -74,6 +83,7 @@ const statusLabels = (): Record<AvailabilityStatus, string> => ({
 export function AssignmentPicker({
   open,
   trigger,
+  title,
   volunteers,
   suggestions,
   rankFor,
@@ -92,13 +102,17 @@ export function AssignmentPicker({
   const refocusTrigger = useRef(false);
   const popupRef = useRef<HTMLDivElement>(null);
 
+  const isDesktop = useMediaQuery(MD_MEDIA_QUERY);
+
+  const slot = useContext(PickerSlotContext);
+  // Not on a phone: the keyboard would open over the drawer.
   useLayoutEffect(() => {
-    if (!open) return;
+    if (!open || !isDesktop) return;
     const frame = requestAnimationFrame(() =>
       searchInputRef.current?.focus({ preventScroll: true }),
     );
     return () => cancelAnimationFrame(frame);
-  }, [open]);
+  }, [open, isDesktop]);
 
   // The trigger that had focus, or would have got it back, was replaced on unmount.
   useLayoutEffect(() => {
@@ -115,6 +129,41 @@ export function AssignmentPicker({
       onClick: () => actions.onOpenChange(true),
     };
     return cloneElement(trigger, closedTrigger);
+  }
+
+  const body = (
+    <AssignmentPickerBody
+      {...actions}
+      rows={rankFor ? { rankFor } : { volunteers, suggestions }}
+      search={search}
+      onSearchChange={setSearch}
+      moving={moving}
+      onMovingChange={setMoving}
+      searchInputRef={searchInputRef}
+    />
+  );
+
+  if (!isDesktop) {
+    const openTrigger: OpenPickerTriggerProps = {
+      id: triggerId,
+      'aria-haspopup': 'dialog',
+      'aria-expanded': open,
+      onClick: () => actions.onOpenChange(true),
+    };
+    return (
+      <>
+        {cloneElement(trigger, openTrigger)}
+        <ResponsiveFormSurface
+          open={open}
+          onOpenChange={actions.onOpenChange}
+          title={title ?? m.builder_ui_search_volunteers()}
+          description={slot}
+          data-testid="assignment-picker"
+        >
+          {body}
+        </ResponsiveFormSurface>
+      </>
+    );
   }
 
   return (
@@ -139,15 +188,13 @@ export function AssignmentPicker({
         data-testid="assignment-picker"
         initialFocus={false}
       >
-        <AssignmentPickerBody
-          {...actions}
-          rows={rankFor ? { rankFor } : { volunteers, suggestions }}
-          search={search}
-          onSearchChange={setSearch}
-          moving={moving}
-          onMovingChange={setMoving}
-          searchInputRef={searchInputRef}
-        />
+        <PopoverHeader className="mb-3">
+          <PopoverTitle>
+            {title ?? m.builder_ui_search_volunteers()}
+          </PopoverTitle>
+          {slot ? <PopoverDescription>{slot}</PopoverDescription> : null}
+        </PopoverHeader>
+        {body}
       </PopoverContent>
     </Popover>
   );
@@ -220,6 +267,7 @@ function AssignmentPickerBody({
 
   const filtered = useMemo(() => {
     const q = search.trim().toLowerCase();
+    // list-order: ranked from the board's own index while the picker is open; there is no query
     return volunteers
       .filter(
         (volunteer) =>
@@ -259,6 +307,10 @@ function AssignmentPickerBody({
                   type="button"
                   variant="ghost"
                   size={isTouch ? 'touch' : 'sm'}
+                  // Still reachable by keyboard, so "Lotado" is read there too.
+                  disabled={target.full}
+                  focusableWhenDisabled
+                  className="data-disabled:cursor-not-allowed data-disabled:opacity-50"
                   onClick={() => {
                     onMove(target.id);
                     setMoving(false);
@@ -266,6 +318,11 @@ function AssignmentPickerBody({
                   }}
                 >
                   {target.sectorName}
+                  {target.full ? (
+                    <span className="font-normal">
+                      {m.builder_ui_move_full()}
+                    </span>
+                  ) : null}
                 </Button>
               ))
             : null}

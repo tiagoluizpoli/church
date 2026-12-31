@@ -1,20 +1,20 @@
-import { NotFoundError } from '@church/core';
-import type { ChurchId, MinistryId } from '@/domain/branded-ids';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { NotificationMinistryOption } from '@/modules/core/domain/contracts/application/notification-manager';
 import type {
   ArchiveMinistryRecordInput,
   CreateMinistryRecordInput,
   GetMinistryByIdInput,
-  GetMinistrySettingsInput,
   ListMinistriesByChurchInput,
   LockActiveMinistryInput,
   MinistryPageRecord,
   MinistryRepository,
   ParticipationCycle,
   RenameMinistryRecordInput,
-  UpdateMinistryDefaultDirectionInput,
-} from '@/domain/contracts/infrastructure/ministry.repository';
-import { Ministry, type MinistrySettings } from '@/domain/entities/ministry';
-import { runMinistryRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/ministry.contract-spec';
+} from '@/modules/core/domain/contracts/infrastructure/ministry.repository';
+import { Ministry } from '@/modules/core/domain/entities/ministry';
+import { runMinistryRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/ministry.contract-spec';
 
 class MockMinistryRepository implements MinistryRepository {
   private ministries = new Map<string, Ministry>();
@@ -46,6 +46,11 @@ class MockMinistryRepository implements MinistryRepository {
     this.ministries.set(min3.id, min3);
   }
 
+  // The inbox's Ministry options are no part of the contract under test.
+  async listNamedInNotifications(): Promise<NotificationMinistryOption[]> {
+    return [];
+  }
+
   async getById({ churchId, id }: GetMinistryByIdInput): Promise<Ministry> {
     const min = this.ministries.get(id);
     if (!min || min.churchId !== churchId) {
@@ -61,6 +66,10 @@ class MockMinistryRepository implements MinistryRepository {
       (m) => m.churchId === churchId,
     );
     return list.sort((a, b) => a.name.localeCompare(b.name));
+  }
+
+  async listVisible(): Promise<Ministry[]> {
+    throw new Error('listVisible is not part of this contract spec');
   }
 
   async listPage(): Promise<MinistryPageRecord> {
@@ -112,36 +121,6 @@ class MockMinistryRepository implements MinistryRepository {
     ministryId,
   }: ArchiveMinistryRecordInput): Promise<void> {
     (await this.getById({ churchId, id: ministryId })).softDelete();
-  }
-
-  async getSettings({
-    churchId,
-    ministryId,
-  }: GetMinistrySettingsInput): Promise<MinistrySettings> {
-    const min = await this.getById({ churchId, id: ministryId });
-    return {
-      defaultDirection: min.defaultDirection,
-    };
-  }
-
-  async updateDefaultDirection(
-    input: UpdateMinistryDefaultDirectionInput,
-  ): Promise<Ministry> {
-    const current = await this.getById({
-      churchId: input.churchId,
-      id: input.ministryId,
-    });
-    const updated = new Ministry({
-      props: {
-        churchId: current.churchId,
-        name: current.name,
-        description: current.description,
-        defaultDirection: input.defaultDirection,
-      },
-      id: current.id,
-    });
-    this.ministries.set(updated.id, updated);
-    return updated;
   }
 }
 

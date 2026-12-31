@@ -1,12 +1,16 @@
 import * as schema from '@church/db';
-import { fromDate } from '@church/time';
+import { fromDate } from '@lunalabs/time';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, CycleId, EventId } from '@/domain/branded-ids';
-import type { EventTimeBlock } from '@/domain/entities/event-time-block';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzlePlanningEventRepository } from '@/infrastructure/repositories/drizzle-planning-event.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import type { EventTimeBlock } from '@/modules/core/domain/entities/event-time-block';
+import { DrizzleEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-event.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import type { ShiftRequirement } from '@/modules/scheduling/domain/entities/shift-requirement';
+import { DrizzleShiftRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-shift.repository';
 import { buildRole, buildSector } from '@/seeds/builders/ministry';
 import {
   buildEventTimeBlock,
@@ -81,19 +85,40 @@ interface BlockView {
 
 interface ViewInput {
   blocks: EventTimeBlock[];
+  requirements: ShiftRequirement[];
 }
 
-function view({ blocks }: ViewInput): BlockView[] {
+function view({ blocks, requirements }: ViewInput): BlockView[] {
   return blocks.map((block) => ({
     label: block.label ?? undefined,
-    requirements: block.requirements.map((requirement) => ({
-      sector: requirement.sectorName,
-      needed: requirement.peopleNeeded,
-    })),
+    requirements: requirements
+      .filter(({ eventTimeBlockId }) => eventTimeBlockId === block.id)
+      .map((requirement) => ({
+        sector: requirement.sectorName,
+        needed: requirement.peopleNeeded,
+      })),
   }));
 }
 
-describe('EventTimeBlock requirements, read in one batch (#1487 P12)', () => {
+interface ReadRequirementsInput {
+  churchId: string;
+  blocks: EventTimeBlock[];
+}
+
+/** Scheduling's read of the blocks' requirements: one statement. */
+async function readRequirements({ churchId, blocks }: ReadRequirementsInput) {
+  statements = 0;
+  const requirements = await new DrizzleShiftRepository({
+    db: countedDb,
+  }).listRequirementsByEventTimeBlocks({
+    churchId: ChurchId.from(churchId),
+    eventTimeBlockIds: blocks.map(({ id }) => id),
+  });
+  expect(statements).toBe(1);
+  return requirements;
+}
+
+describe('EventTimeBlock requirements, read by Scheduling in one batch (#1487 P12)', () => {
   beforeEach(async () => {
     await resetSchedulingPhase3Db();
   });
@@ -200,11 +225,18 @@ describe('EventTimeBlock requirements, read in one batch (#1487 P12)', () => {
       churchId: ChurchId.from(churchId),
       cycleId: CycleId.from(cycle.id),
     });
-    expect(statements).toBe(3);
+    expect(statements).toBe(2);
+    const cycleRequirements = await readRequirements({
+      churchId,
+      blocks: cycleEvents.flatMap(({ eventTimeBlocks }) => eventTimeBlocks),
+    });
     expect(
       cycleEvents.map((item) => ({
         title: item.event.title,
-        blocks: view({ blocks: item.eventTimeBlocks }),
+        blocks: view({
+          blocks: item.eventTimeBlocks,
+          requirements: cycleRequirements,
+        }),
       })),
     ).toEqual([
       { title: 'Morning Service', blocks: morningBlocks },
@@ -218,8 +250,14 @@ describe('EventTimeBlock requirements, read in one batch (#1487 P12)', () => {
       churchId: ChurchId.from(churchId),
       eventId: EventId.from(morning.event.id),
     });
-    expect(statements).toBe(3);
-    expect(view({ blocks: withBlocks.eventTimeBlocks })).toEqual(morningBlocks);
+    expect(statements).toBe(2);
+    const { eventTimeBlocks: blocks } = withBlocks;
+    expect(
+      view({
+        blocks,
+        requirements: await readRequirements({ churchId, blocks }),
+      }),
+    ).toEqual(morningBlocks);
 
     statements = 0;
     const byEvent = await new DrizzleEventTimeBlockRepository({
@@ -228,7 +266,12 @@ describe('EventTimeBlock requirements, read in one batch (#1487 P12)', () => {
       churchId: ChurchId.from(churchId),
       eventId: EventId.from(morning.event.id),
     });
-    expect(statements).toBe(2);
-    expect(view({ blocks: byEvent })).toEqual(morningBlocks);
+    expect(statements).toBe(1);
+    expect(
+      view({
+        blocks: byEvent,
+        requirements: await readRequirements({ churchId, blocks: byEvent }),
+      }),
+    ).toEqual(morningBlocks);
   });
 });

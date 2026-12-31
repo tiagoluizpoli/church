@@ -172,7 +172,7 @@ beforeEach(() => {
   commitFile({
     content: 'export const x = 1;\n',
     message: 'feat: a\n\nSeed-Impact: none - test',
-    path: 'apps/server/src/infrastructure/repositories/drizzle-a.ts',
+    path: 'apps/server/src/modules/core/infrastructure/repositories/drizzle-a.ts',
   });
 });
 
@@ -223,7 +223,7 @@ describe('the base every guard picks with no explicit or configured base', () =>
     );
   });
 
-  it('is origin/develop outside CI, ahead of a local develop that differs', () => {
+  it('is origin/develop outside CI, ahead of a local one that differs', () => {
     placeCandidates({ ci: older, originDevelop: expected, develop: older });
 
     expect(picks({})).toEqual(allPick({ ref: 'origin/develop' }));

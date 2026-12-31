@@ -10,6 +10,9 @@ import { join } from 'node:path';
  * test's name and titled by the error's first line, so its `::error` lines
  * are held back and printed only for a file the report has no failure for
  * (one that did not load). The rest of its output is untouched.
+ *
+ * It also sets the time limit of every tooling test and hook (#1897): many
+ * start real processes, and on a busy machine they pass bun's 5 seconds.
  */
 
 interface FailedTest {
@@ -49,6 +52,9 @@ const XML_ENTITIES: Record<string, string> = {
   quot: '"',
 };
 
+// The vitest suites' limit. Only `--timeout` reaches every file: bun ignores
+// it in bunfig.toml, and a preload's setDefaultTimeout covers one file.
+const TEST_TIMEOUT_MS = 30_000;
 const NUMERIC_ENTITY_RADIX = 10;
 const HEX_ENTITY_RADIX = 16;
 
@@ -193,7 +199,7 @@ async function holdNativeAnnotations({
 }
 
 async function main(): Promise<number> {
-  const args = process.argv.slice(2);
+  const args = [`--timeout=${TEST_TIMEOUT_MS}`, ...process.argv.slice(2)];
   if (process.env.GITHUB_ACTIONS !== 'true') {
     return Bun.spawn([process.execPath, 'test', ...args], {
       stdio: ['inherit', 'inherit', 'inherit'],

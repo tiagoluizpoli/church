@@ -1,3 +1,5 @@
+import type { Instant } from '../../libs/time/src/brands';
+import { now } from '../../libs/time/src/now';
 import {
   DATABASE_PURPOSES,
   expectedDatabaseName,
@@ -13,8 +15,6 @@ import {
   machineScopedWorktree,
   type SharedServices,
 } from '../../packages/db/src/machine-scope';
-import type { Instant } from '../../packages/time/src/brands';
-import { now } from '../../packages/time/src/now';
 import {
   errorMessage,
   tryRecordFailureBundle,

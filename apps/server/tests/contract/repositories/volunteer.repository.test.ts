@@ -1,31 +1,26 @@
-import { NotFoundError } from '@church/core';
-import { parseInstant } from '@church/time';
-import type {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { parseInstant } from '@lunalabs/time';
+import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import type { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import type { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
 import type {
   FindVolunteerByUserIdGloballyInput,
   FindVolunteerByUserIdInput,
   GetVolunteerByIdInput,
-  HasLeadershipInMinistryInput,
   HasMembershipInMinistryInput,
   HasRoleQualificationInput,
-  ListLedMinistriesInput,
   ListMemberMinistryIdsInput,
   ListMinistryMembershipsInput,
   ListQualifiedVolunteersForRoleInput,
   ListQualifiedVolunteersForRolesInput,
   ListVolunteersByIdsInput,
-  ListVolunteersByMinistryInput,
   MinistryMembership,
   UpdateVolunteerStatusInput,
   VolunteerRepository,
-} from '@/domain/contracts/infrastructure/volunteer.repository';
-import { Volunteer } from '@/domain/entities/volunteer';
-import { runVolunteerRepositoryContractTests } from '@/tests/domain/contracts/contract-tests/volunteer.contract-spec';
+} from '@/modules/core/domain/contracts/infrastructure/volunteer.repository';
+import { Volunteer } from '@/modules/core/domain/entities/volunteer';
+import { runVolunteerRepositoryContractTests } from '@/tests/modules/core/domain/contracts/infrastructure/volunteer.contract-spec';
 
 class MockVolunteerRepository implements VolunteerRepository {
   private volunteers = new Map<string, Volunteer>();
@@ -89,22 +84,6 @@ class MockVolunteerRepository implements VolunteerRepository {
       }
     }
     return null;
-  }
-
-  async listByMinistry({
-    churchId,
-    ministryId,
-  }: ListVolunteersByMinistryInput): Promise<Volunteer[]> {
-    const list: Volunteer[] = [];
-    for (const v of this.volunteers.values()) {
-      if (
-        v.churchId === churchId &&
-        this.memberships.has(`${v.id}:${ministryId}`)
-      ) {
-        list.push(v);
-      }
-    }
-    return list;
   }
 
   async hasMembershipInMinistry({
@@ -175,19 +154,6 @@ class MockVolunteerRepository implements VolunteerRepository {
       if (v.userId === userId && !v.isRetired) return v;
     }
     return null;
-  }
-
-  async hasLeadershipInMinistry({
-    volunteerId,
-    ministryId,
-  }: HasLeadershipInMinistryInput): Promise<boolean> {
-    return this.memberships.has(`${volunteerId}:${ministryId}:leader`);
-  }
-
-  async listLedMinistries(
-    _input: ListLedMinistriesInput,
-  ): Promise<{ ministryId: MinistryId; ministryName: string }[]> {
-    return [];
   }
 
   async listByIds({

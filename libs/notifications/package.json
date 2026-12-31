@@ -1,0 +1,29 @@
+{
+  "name": "@lunalabs/notifications",
+  "version": "1.0.0",
+  "type": "module",
+  "exports": {
+    ".": {
+      "types": "./src/index.ts",
+      "default": "./src/index.ts"
+    }
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run",
+    "test:unit:related": "vitest related --run",
+    "test": "bun run test:unit"
+  },
+  "dependencies": {
+    "@lunalabs/building-blocks": "workspace:*",
+    "@lunalabs/email": "workspace:*",
+    "@lunalabs/time": "workspace:*",
+    "@lunalabs/timed-work": "workspace:*",
+    "zod": "catalog:"
+  },
+  "devDependencies": {
+    "@types/bun": "catalog:",
+    "typescript": "^5",
+    "vitest": "catalog:"
+  }
+}

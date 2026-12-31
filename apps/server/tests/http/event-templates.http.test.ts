@@ -7,10 +7,11 @@ import {
   shiftRequirement,
   templatePrecedence,
   templateTimeBlock,
+  usuallyServes,
   usualSetup,
 } from '@church/db';
-import { fromDate, parseTimeOfDay } from '@church/time';
-import { eq } from 'drizzle-orm';
+import { fromDate, parseTimeOfDay } from '@lunalabs/time';
+import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
   beforeAll,
@@ -20,23 +21,20 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbEventTemplateManager } from '@/application/db-event-template-manager';
-import {
-  ChurchId,
-  EventTemplateId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import { DuplicateTemplateBlockLabelError } from '@/domain/errors/duplicate-template-block-label';
-import type { Recurrence } from '@/domain/recurrence';
-import { DrizzleEventTemplateRepository } from '@/infrastructure/repositories/drizzle-event-template.repository';
-import { DrizzleTemplatePrecedenceRepository } from '@/infrastructure/repositories/drizzle-template-precedence.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbEventTemplateManager } from '@/modules/core/application/db-event-template-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { DuplicateTemplateBlockLabelError } from '@/modules/core/domain/errors/duplicate-template-block-label';
+import type { Recurrence } from '@/modules/core/domain/recurrence';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
 import {
   buildMinistry,
   buildRole,
@@ -48,6 +46,8 @@ import {
   buildShift,
   buildShiftRequirement,
 } from '@/seeds/builders/scheduling';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -57,6 +57,7 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { insertChurchAddress } from '@/tests/test-support/church-address';
 import { ChurchAdminControllers } from '@/tests/test-support/church-admin-controllers';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -95,14 +96,13 @@ beforeAll(async () => {
     }),
     planningEventManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
-    ministryManager: {} as never,
+    usualSetupManager: {} as never,
     setupProgressManager: {} as never,
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
+        permissionCatalog,
         actorRepository: actorRepository as never,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),
@@ -157,10 +157,12 @@ async function signIn({ persona = 'admin' }: SignInInput = {}) {
     volunteerId: ministryAccessLevel
       ? VolunteerId.from(seed.adminVolunteerId)
       : null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId,
-      accessLevel: persona === 'admin' ? 'admin' : 'member',
-    },
+      memberId: 'member_1',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: ministryAccessLevel
       ? [
           {
@@ -684,7 +686,7 @@ interface EditGraph {
 /**
  * Template with Welcome, Worship and an overnight Vigil; Ministry A uses
  * Welcome and Vigil, Ministry 2 Vigil (serves: false), Ministry 3 Worship.
- * A sibling and a foreign-Church template, and generated Draft/Sent Events
+ * A sibling and a foreign-Church template, and generated Draft/Open Events
  * staffed from Vigil.
  */
 async function seedEditGraph(): Promise<EditGraph> {
@@ -794,7 +796,7 @@ async function seedEditGraph(): Promise<EditGraph> {
   }
   for (const [state, month] of [
     ['draft', 11],
-    ['sent', 10],
+    ['open', 10],
   ] as const) {
     const cycle = await createSchedulingPhase3Cycle({
       churchId,
@@ -859,21 +861,25 @@ function getUsage(templateId: string) {
 }
 
 async function setupRows() {
-  return (await schedulingTestDb.select().from(usualSetup)).map(
-    ({
-      ministryId,
-      sourceTemplateTimeBlockId,
-      serves,
-      shiftSplit,
-      headcounts,
-    }) => ({
-      ministryId,
-      sourceTemplateTimeBlockId,
-      serves,
-      shiftSplit,
-      headcounts,
-    }),
-  );
+  return schedulingTestDb
+    .select({
+      ministryId: usuallyServes.ministryId,
+      sourceTemplateTimeBlockId: usuallyServes.templateTimeBlockId,
+      serves: usuallyServes.serves,
+      shiftSplit: usualSetup.shiftSplit,
+      headcounts: usualSetup.headcounts,
+    })
+    .from(usuallyServes)
+    .leftJoin(
+      usualSetup,
+      and(
+        eq(usualSetup.ministryId, usuallyServes.ministryId),
+        eq(
+          usualSetup.sourceTemplateTimeBlockId,
+          usuallyServes.templateTimeBlockId,
+        ),
+      ),
+    );
 }
 
 async function blockRows() {

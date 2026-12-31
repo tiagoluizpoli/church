@@ -1,0 +1,3 @@
+-- rollback-compatible: only adds two values to an enum. Older code never writes them; its one read of operator_action (when a Bill was waived) asks for kind bill_waived alone, and billing-status and every screen read no kind, so a row with a new value is never met.
+ALTER TYPE "public"."operator_action_kind" ADD VALUE 'invoice_requested';--> statement-breakpoint
+ALTER TYPE "public"."operator_action_kind" ADD VALUE 'invoice_cancel_requested';

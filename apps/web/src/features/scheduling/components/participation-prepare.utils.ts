@@ -1,14 +1,34 @@
-import type { TimeOfDay } from '@church/time';
 import { isAxiosError } from 'axios';
-import type { GetCycleParticipation200EventsItem } from '@/infrastructure/api/churchAPI.schemas';
+import type {
+  BlockTitleInput,
+  BuildEventTimeBlockDayMarkersInput,
+  BuildMinistryPrepareSummaryInput,
+  ClassifyPrepareFetchErrorInput,
+  CoverageTone,
+  CoverageToneInput,
+  IsoDateString,
+  MinistryPrepareSummaryRow,
+  PrepareFetchErrorKind,
+  TimeWindowFilter,
+  ToScheduleKeyInput,
+} from './participation-prepare.utils.types';
 import { dayOf } from '@/shared/utils/church-time';
 import { toCycleDayKey } from '@/shared/utils/date';
 
-export type PrepareFetchErrorKind = 'forbidden' | 'retryable';
-
-export interface ClassifyPrepareFetchErrorInput {
-  error: unknown;
-}
+export type {
+  BlockTitleInput,
+  BuildEventTimeBlockDayMarkersInput,
+  BuildMinistryPrepareSummaryInput,
+  ClassifyPrepareFetchErrorInput,
+  CoverageTone,
+  CoverageToneInput,
+  IsoDateString,
+  MinistryPrepareSummaryRow,
+  PrepareFetchErrorKind,
+  TimeWindowFilter,
+  TimeWindowMode,
+  ToScheduleKeyInput,
+} from './participation-prepare.utils.types';
 
 /** Classifies a prepare-route data-fetch failure into the two UI states
  * the routes render (test-master Class 4/5): a 403 is a permission-denied
@@ -33,11 +53,6 @@ export function toCalendarDateString(value: string): IsoDateString {
   return toCycleDayKey(value);
 }
 
-export interface ToScheduleKeyInput {
-  ministryId: string;
-  cycleId: string;
-}
-
 export function toScheduleKey({
   ministryId,
   cycleId,
@@ -45,37 +60,22 @@ export function toScheduleKey({
   return `${ministryId}:${cycleId}`;
 }
 
-export interface MinistryPrepareSummaryRow {
-  ministryId: string;
-  ministryName: string;
-  eventCount: number;
-  eventTimeBlockCount: number;
-}
-
-export interface BuildMinistryPrepareSummaryInput {
-  ministries: { id: string; name: string }[];
-  sentCycleIds: string[];
-  eventsByMinistryId: Record<string, { cycleId: string }[] | undefined>;
-  eventTimeBlockCountByMinistryAndCycle: Record<string, number>;
-}
-
 /** Aggregates per-ministry event/time block counts for the ministry-list landing
- * page. Pure function over already-fetched data — the fetch orchestration
- * (listMinistries + listCycles({state:'sent'}) + per-ministry
- * listEvents + per-(ministry, sent cycle) getCycleParticipation) lives in
- * the route, per research.md R10. "Cycle set" = union of every cycle
- * currently in `sent` state, not a single "most recent" cycle. */
+ * page. Pure function over already-fetched data: the caller fetches the
+ * Ministries, the open Cycles, each Ministry's Events and its participation
+ * per open Cycle (research.md R10). "Cycle set" = union of every cycle
+ * currently in `open` state, not a single "most recent" cycle. */
 export function buildMinistryPrepareSummary({
   ministries,
-  sentCycleIds,
+  openCycleIds,
   eventsByMinistryId,
   eventTimeBlockCountByMinistryAndCycle,
 }: BuildMinistryPrepareSummaryInput): MinistryPrepareSummaryRow[] {
-  const sentCycleIdSet = new Set(sentCycleIds);
+  const openCycleIdSet = new Set(openCycleIds);
 
   return ministries.map((ministry) => {
     const relevantEvents = (eventsByMinistryId[ministry.id] ?? []).filter(
-      (event) => sentCycleIdSet.has(event.cycleId),
+      (event) => openCycleIdSet.has(event.cycleId),
     );
     const relevantCycleIds = new Set(
       relevantEvents.map((event) => event.cycleId),
@@ -99,16 +99,9 @@ export function buildMinistryPrepareSummary({
   });
 }
 
-export type IsoDateString = string;
-
 /** Derives the set of calendar days with at least one visible prepare time block.
  * The strip dot is a "there is something to work on this day" marker, so it
  * should come from actual time block timestamps, not a parent event's full span. */
-export interface BuildEventTimeBlockDayMarkersInput {
-  events: GetCycleParticipation200EventsItem[];
-  timeZone: string;
-}
-
 export function buildEventTimeBlockDayMarkers({
   events,
   timeZone,
@@ -126,28 +119,8 @@ export function buildEventTimeBlockDayMarkers({
   return markers;
 }
 
-export type TimeWindowMode = 'starts' | 'ends' | 'within';
-
-/** A single [start, end] local-time-of-day window (`HH:mm` strings),
- * applied per `mode`: `'starts'` keeps time blocks whose start time falls in the
- * window, `'ends'` keeps time blocks whose end time falls in the window, and
- * `'within'` keeps time blocks whose entire span (start AND end) falls inside the
- * window. Either bound may be omitted to leave that side open-ended. */
-export interface TimeWindowFilter {
-  mode: TimeWindowMode;
-  start?: TimeOfDay;
-  end?: TimeOfDay;
-}
-
 export function isTimeWindowFilterEmpty(filter: TimeWindowFilter): boolean {
   return !filter.start && !filter.end;
-}
-
-export interface BlockTitleInput {
-  eventTitle: string;
-  label?: string | null;
-  /** The block's church-local start, `HH:mm`. */
-  startTime: string;
 }
 
 function titleWords(value: string): string[] {
@@ -175,18 +148,6 @@ export function blockTitle({
   ]);
   const redundant = titleWords(label).every((word) => known.has(word));
   return redundant ? eventTitle : `${eventTitle} · ${label}`;
-}
-
-export type CoverageTone = 'neutral' | 'low' | 'short';
-
-export interface CoverageToneInput {
-  available: number;
-  needed: number;
-  /** Asked volunteers who have not answered yet. */
-  pending: number;
-  /** Answers can no longer change coverage: the deadline passed or the
-   * Schedule is being assigned. */
-  answersClosed: boolean;
 }
 
 const HALF_STAFFED_RATIO = 0.5;

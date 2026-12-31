@@ -1,6 +1,6 @@
 import { m } from '@church/i18n/messages';
-import { now } from '@church/time';
 import { useDroppable } from '@dnd-kit/core';
+import { now } from '@lunalabs/time';
 import { PlusIcon, TriangleAlertIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { SuggestedVolunteer } from '../../../utils/builder/cycle-builder-candidate.types';
@@ -46,6 +46,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
+import { requirementHasRoom } from '@/features/scheduling/utils/builder/cycle-builder-shift-lookup.utils';
 import { cn } from '@/lib/utils';
 import { useTimezone } from '@/shared/hooks/use-timezone';
 
@@ -105,9 +106,13 @@ export function CycleBuilderCell({
   const canAssign = editable && allowsAdding({ verdict });
   const isTouch = useFormControlSize() === 'touch';
   const { churchTimezone } = useTimezone();
+  const shiftTimes = `${timeLabel({ instant: shift.startTime, timeZone: churchTimezone })} – ${timeLabel({ instant: shift.endTime, timeZone: churchTimezone })}`;
+  // A block with no name is labelled by its times already: said once.
   const shiftLabel =
     shift.label ??
-    `${eventTimeBlockLabel} · ${timeLabel({ instant: shift.startTime, timeZone: churchTimezone })} – ${timeLabel({ instant: shift.endTime, timeZone: churchTimezone })}`;
+    (eventTimeBlockLabel === shiftTimes
+      ? shiftTimes
+      : `${eventTimeBlockLabel} · ${shiftTimes}`);
   const [addPickerOpen, setAddPickerOpen] = useState(false);
   const showsNoRoleHolder =
     verdict !== 'cancelled' &&
@@ -130,15 +135,18 @@ export function CycleBuilderCell({
     movingAssignment &&
       movingAssignment.shiftId === shift.shiftId &&
       movingAssignment.roleId === roleId &&
-      movingAssignment.shiftRequirementId !== shiftRequirementId,
+      movingAssignment.shiftRequirementId !== shiftRequirementId &&
+      hasRoom,
   );
   const draggedFit = draggedId
     ? volunteerFitForShiftRole({ shift, roleId, volunteerId: draggedId })
     : null;
+  // A dragged chip may land on any slot, so a refused drop can say why.
   const dropDisabled =
-    !isEditable ||
-    (movingAssignment ? !validMoveTarget : !hasRoom) ||
-    Boolean(draggedFit && !isAssignableFit({ fit: draggedFit }));
+    !movingAssignment &&
+    (!isEditable ||
+      !hasRoom ||
+      Boolean(draggedFit && !isAssignableFit({ fit: draggedFit })));
   // Reverse highlight: selecting someone in the rail paints the board with
   // where they actually fit. Before this every under-filled cell offered an
   // identical "Assign X", which said nothing — the board looked the same for a
@@ -210,6 +218,7 @@ export function CycleBuilderCell({
           fitExplanation ? `${assignLabel} — ${fitExplanation}` : undefined
         }
         data-fit-tier={selectedFit.tier}
+        data-pick-assign
         onClick={() => commit({ volunteerId: selectedVolunteerId })}
       >
         {selectedFit.tier === 'ready' ? null : (
@@ -224,6 +233,7 @@ export function CycleBuilderCell({
       shiftId={shift.shiftId}
       shiftRequirementId={shiftRequirementId}
       disabled={dropDisabled}
+      highlight={!movingAssignment || validMoveTarget}
       className={cn(
         'min-w-0 rounded-md border border-border/70 bg-background/40 p-2 transition-colors',
         // Ring/outline rather than border, so the selection tier and the focus
@@ -249,6 +259,7 @@ export function CycleBuilderCell({
       <SwapRequestOutcomeAnchor shiftRequirementId={shiftRequirementId} />
       <div className="flex items-center justify-between gap-2">
         <RoleFocusButton
+          readOnly={!editable}
           roleLabel={displayRoleLabel ?? roleLabel}
           shiftRequirementId={shiftRequirementId}
           isFocused={isFocused ?? false}
@@ -271,7 +282,8 @@ export function CycleBuilderCell({
         </span>
       </div>
 
-      {verdict === 'started' ? (
+      {/* A read-only board says why once, above it. */}
+      {verdict === 'started' && editable ? (
         <p className="mt-2 text-muted-foreground text-xs">
           {m.builder_shift_started({
             shift: shiftLabel,
@@ -310,7 +322,8 @@ export function CycleBuilderCell({
         {assignments.map((assignment) => (
           <AssignmentButton
             // One active spot per person per Shift: a reassign's new id keeps the chip and its open picker.
-            key={assignment.volunteerId}
+            // A deleted account's place (spec #1545) has no person: its own id.
+            key={assignment.volunteerId ?? assignment.id}
             assignment={assignment}
             shift={shift}
             shiftLabel={shiftLabel}
@@ -324,11 +337,19 @@ export function CycleBuilderCell({
             isEditable={isEditable}
             onFocus={onFocus}
             onRemove={() => onRemove(assignment.id)}
-            moveTargets={shift.requirements.filter(
-              (requirement) =>
-                requirement.roleId === roleId &&
-                requirement.id !== shiftRequirementId,
-            )}
+            moveTargets={shift.requirements
+              .filter(
+                (requirement) =>
+                  requirement.roleId === roleId &&
+                  requirement.id !== shiftRequirementId,
+              )
+              .map((requirement) => ({
+                ...requirement,
+                full: !requirementHasRoom({
+                  shift,
+                  shiftRequirementId: requirement.id,
+                }),
+              }))}
             onMove={(targetId) =>
               onMove?.({
                 assignmentId: assignment.id,
@@ -364,6 +385,7 @@ export function CycleBuilderCell({
 
         {canAssign ? (
           <AssignmentPicker
+            title={roleLabel}
             open={addPickerOpen}
             onOpenChange={(open) => {
               setAddPickerOpen(open);
@@ -397,6 +419,7 @@ function RoleDropTarget({
   shiftId,
   shiftRequirementId,
   disabled,
+  highlight,
   className,
   children,
   ...attributes
@@ -409,7 +432,10 @@ function RoleDropTarget({
   return (
     <div
       ref={target.setNodeRef}
-      className={cn(className, target.isOver && 'border-primary bg-primary/5')}
+      className={cn(
+        className,
+        highlight && target.isOver && 'border-primary bg-primary/5',
+      )}
       {...attributes}
     >
       {children}

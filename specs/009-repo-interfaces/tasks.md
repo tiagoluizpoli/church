@@ -14,7 +14,7 @@
 
 ## Path Conventions
 
-- **Monorepo core**: `packages/core/src/`
+- **Monorepo core**: `packages/building-blocks/src/`
 - **Server domain**: `apps/server/src/domain/`
 - **Server infrastructure**: `apps/server/src/infrastructure/`
 - **Server tests**: `apps/server/tests/`
@@ -25,8 +25,8 @@
 
 **Purpose**: Foundation types, error classes, and branded IDs required by all repository interfaces
 
-- [x] T001 Create `NotFoundError` class extending `DomainError` in `packages/core/src/not-found-error.ts`
-- [x] T002 Create generic `BrandedId<T>` utility in `packages/core/src/branded-id.ts`
+- [x] T001 Create `NotFoundError` class extending `DomainError` in `packages/building-blocks/src/not-found-error.ts`
+- [x] T002 Create generic `BrandedId<T>` utility in `packages/building-blocks/src/branded-id.ts`
 - [x] T003 Integrate concrete branded identifier definitions and props in existing entities under `apps/server/src/domain/entities/` (`church.ts`, `ministry.ts`, `volunteer.ts`, `role.ts`, `event.ts`, `time-slot.ts`, `assignment.ts`, `availability.ts`, `assignment-audit.ts`), including non-ID identifiers such as `ChurchSlug` where the contract requires branded domain identifiers
 - [x] T004 Create `TransactionContext` opaque branded type in `apps/server/src/domain/repositories/transaction-context.ts`
 - [x] T005 Create `UnitOfWork` interface in `apps/server/src/domain/repositories/unit-of-work.ts`

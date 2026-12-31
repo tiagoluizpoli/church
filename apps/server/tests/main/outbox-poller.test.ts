@@ -1,141 +1,53 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { OutboxPoller } from '@/main/outbox-poller';
+import { createFastify } from '@/main/fastify/setup';
+import { createOutboxPoller } from '@/main/outbox-poller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { testErrorReporter } from '@/tests/test-support/error-report-capture';
+import { testLocale } from '@/tests/test-support/fastify-locale';
+
+const INTERVAL_MS = 1000;
+/** pino's error level, which the production Grafana rule matches. */
+const PINO_ERROR_LEVEL = 50;
 
 const drainer = { drainOnce: vi.fn() };
-const logError = vi.fn();
+let app: FastifyTypedInstance;
+let lines: string[];
 
-beforeEach(() => {
+beforeEach(async () => {
+  lines = [];
+  app = await createFastify({
+    locale: testLocale,
+    errorReporter: testErrorReporter,
+    logStream: { write: (line: string) => lines.push(line) },
+  });
   vi.useFakeTimers();
   drainer.drainOnce.mockReset();
-  logError.mockReset();
-  drainer.drainOnce.mockResolvedValue({ claimed: 0, sent: 0, failed: 0 });
 });
 
-afterEach(() => {
+afterEach(async () => {
   vi.useRealTimers();
+  await app.close();
 });
 
-interface CreatePollerOverrides {
-  intervalMs?: number;
-  batchSize?: number;
-}
-
-function createPoller(overrides: CreatePollerOverrides = {}) {
-  return new OutboxPoller({
-    drainer: drainer as never,
-    intervalMs: overrides.intervalMs ?? 5000,
-    batchSize: overrides.batchSize ?? 10,
-    logError,
-  });
-}
-
-describe('OutboxPoller', () => {
-  it('drains once per interval tick', async () => {
-    const poller = createPoller({ intervalMs: 1000 });
-    poller.start();
-
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(drainer.drainOnce).toHaveBeenCalledTimes(1);
-    expect(drainer.drainOnce).toHaveBeenCalledWith({ limit: 10 });
-
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(drainer.drainOnce).toHaveBeenCalledTimes(2);
-
-    poller.stop();
-  });
-
-  it('does not tick before the interval elapses', async () => {
-    const poller = createPoller({ intervalMs: 5000 });
-    poller.start();
-
-    await vi.advanceTimersByTimeAsync(4999);
-    expect(drainer.drainOnce).not.toHaveBeenCalled();
-
-    poller.stop();
-  });
-
-  it('stops ticking once stopped', async () => {
-    const poller = createPoller({ intervalMs: 1000 });
-    poller.start();
-
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(drainer.drainOnce).toHaveBeenCalledTimes(1);
-
-    poller.stop();
-    await vi.advanceTimersByTimeAsync(5000);
-    expect(drainer.drainOnce).toHaveBeenCalledTimes(1);
-  });
-
-  it('skips a tick already in flight instead of overlapping it', async () => {
-    let resolveDrain: () => void = () => {};
-    drainer.drainOnce.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveDrain = () => resolve({ claimed: 0, sent: 0, failed: 0 });
-        }),
-    );
-
-    const poller = createPoller({ intervalMs: 1000 });
-    poller.start();
-
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(drainer.drainOnce).toHaveBeenCalledTimes(1);
-
-    // A second interval elapses while the first drain is still pending.
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(drainer.drainOnce).toHaveBeenCalledTimes(1);
-
-    resolveDrain();
-    await vi.advanceTimersByTimeAsync(0);
-    poller.stop();
-  });
-
-  it('logs the failure at error level and continues when a drain tick throws', async () => {
-    drainer.drainOnce.mockRejectedValueOnce(new Error('boom'));
-
-    const poller = createPoller({ intervalMs: 1000 });
-    poller.start();
-
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(logError).toHaveBeenCalledExactlyOnceWith(
-      '[OutboxPoller] drain tick failed: Error',
-    );
-
-    await vi.advanceTimersByTimeAsync(1000);
-    expect(drainer.drainOnce).toHaveBeenCalledTimes(2);
-
-    poller.stop();
-  });
-});
-
-describe('OutboxPoller.stop', () => {
-  it('waits for an in-flight tick before resolving', async () => {
-    let resolveDrain: () => void = () => {};
-    drainer.drainOnce.mockImplementation(
-      () =>
-        new Promise((resolve) => {
-          resolveDrain = () => resolve({ claimed: 0, sent: 0, failed: 0 });
-        }),
-    );
-    const poller = createPoller({ intervalMs: 1000 });
-    poller.start();
-    await vi.advanceTimersByTimeAsync(1000);
-
-    let stopped = false;
-    const stopping = poller.stop().then(() => {
-      stopped = true;
+describe('the outbox poller wiring', () => {
+  it('logs a failed tick at error level on the server logger', async () => {
+    drainer.drainOnce.mockRejectedValueOnce(new Error('secret detail'));
+    const poller = createOutboxPoller({
+      app,
+      drainer,
+      intervalMs: INTERVAL_MS,
+      batchSize: 10,
     });
-    await vi.advanceTimersByTimeAsync(0);
-    expect(stopped).toBe(false);
-
-    resolveDrain();
-    await stopping;
-    expect(stopped).toBe(true);
-  });
-
-  it('resolves immediately when no tick is in flight', async () => {
-    const poller = createPoller();
     poller.start();
-    await expect(poller.stop()).resolves.toBeUndefined();
+    await vi.advanceTimersByTimeAsync(INTERVAL_MS);
+    await poller.stop();
+
+    const entries = lines.map((line) => JSON.parse(line));
+    expect(entries).toContainEqual(
+      expect.objectContaining({
+        level: PINO_ERROR_LEVEL,
+        msg: '[OutboxPoller] drain tick failed: Error',
+      }),
+    );
   });
 });

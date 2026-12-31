@@ -29,6 +29,13 @@ it('passes', () => {
 });
 `;
 
+// Longer than bun's own 5 s limit, in a hook and in a test.
+const SLOW_SUITE = `import { beforeEach, it } from 'bun:test';
+
+beforeEach(() => Bun.sleep(5500));
+it('is slow', () => Bun.sleep(5500));
+`;
+
 const UNLOADABLE_SUITE = `throw new Error('cannot load');
 `;
 
@@ -122,6 +129,12 @@ describe('bun-test.ts', () => {
     expect(stderr).toContain('(fail) outer > throws 50%');
     expect(stderr).toContain(' 2 fail');
     expect(annotations(stdout)).toEqual([]);
+  });
+
+  it('gives a slow hook and a slow test longer than bun does', () => {
+    const { exitCode } = run({ githubActions: false, suite: SLOW_SUITE });
+
+    expect(exitCode).toBe(0);
   });
 
   it('passes with no annotation when every test passes', () => {

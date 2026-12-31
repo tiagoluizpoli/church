@@ -1,0 +1,14 @@
+import type { PrioritySource } from '@/shared/components/home-priority.types';
+import type { HomeSectionProps } from '@/shared/components/home-section-props.types';
+import type { HomeRole } from '@/shared/components/home-widget-registry.types';
+import type { HomeCapacities } from '@/shared/hooks/use-home-capacities.types';
+
+export interface UsePriorityInput extends HomeSectionProps {
+  capacities: HomeCapacities;
+  /** Every Module's candidate sources, as the Home route hands them. */
+  sources: PrioritySource[];
+}
+
+export interface UseSectionPriorityInput extends UsePriorityInput {
+  section: HomeRole;
+}

@@ -1,19 +1,19 @@
-import { shiftRequirement } from '@church/db';
-import { fromDate } from '@church/time';
+import { randomUUID } from 'node:crypto';
+import { assignment, shiftRequirement } from '@church/db';
+import { fromDate } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
-import {
-  ChurchId,
-  EventId,
-  EventTimeBlockId,
-  ShiftId,
-  ShiftRequirementId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import { DrizzleAssignmentRepository } from '@/infrastructure/repositories/drizzle-assignment.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { EventTimeBlockId } from '@/modules/core/domain/branded-ids/event-time-block-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { ShiftId } from '@/modules/scheduling/domain/branded-ids/shift-id';
+import { ShiftRequirementId } from '@/modules/scheduling/domain/branded-ids/shift-requirement-id';
+import { DrizzleAssignmentRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-assignment.repository';
+import { buildUser } from '@/seeds/builders/identity';
 import { buildRole } from '@/seeds/builders/ministry';
-import { buildShift } from '@/seeds/builders/scheduling';
-import { seedRequirement } from '@/tests/application/scheduling-schedule.helpers';
+import { buildAssignment, buildShift } from '@/seeds/builders/scheduling';
+import { buildVolunteer } from '@/seeds/builders/volunteer';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -21,6 +21,7 @@ import {
   schedulingTestDb,
   seedSchedulingPhase3Base,
 } from '@/tests/scheduling-reshape/setup';
+import { seedRequirement } from '@/tests/test-support/scheduling-schedule.helpers';
 
 async function seedEventGraph(churchId: string, ministryId: string) {
   const cycle = await createSchedulingPhase3Cycle({
@@ -282,5 +283,221 @@ describe('DrizzleAssignmentRepository (extra coverage)', () => {
     await expect(
       repo.deleteByEvent({ churchId, eventId: EventId.from(graph.event.id) }),
     ).resolves.toBeUndefined();
+  });
+
+  it("listMoveScopeAssignments returns the scope's active Assignments only", async () => {
+    const seed = await seedSchedulingPhase3Base();
+    const graph = await seedEventGraph(seed.churchAId, seed.ministryAId);
+    const repo = new DrizzleAssignmentRepository({ db: schedulingTestDb });
+    const shiftRow = await buildShift({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      start: fromDate({ date: graph.eventTimeBlock.startTime }),
+      end: fromDate({ date: graph.eventTimeBlock.endTime }),
+    });
+    const roleRow = await buildRole({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      name: 'Greeter',
+    });
+    const requirement = await seedRequirement({
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      shiftId: shiftRow.id,
+      roleId: roleRow.id,
+      peopleNeeded: 2,
+    });
+    const user = await buildUser({
+      db: schedulingTestDb,
+      id: 'user-gone',
+      name: 'Gone',
+      email: 'gone@test.com',
+    });
+    const gone = await buildVolunteer({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      userId: user.id,
+    });
+    const [active] = await Promise.all(
+      (
+        [
+          [seed.adminVolunteerId, 'pending'],
+          [gone.id, 'cancelled'],
+        ] as const
+      ).map(([volunteerId, status]) =>
+        buildAssignment({
+          db: schedulingTestDb,
+          churchId: seed.churchAId,
+          participationId: graph.participation.id,
+          shiftId: shiftRow.id,
+          shiftRequirementId: requirement.id,
+          volunteerId,
+          roleId: roleRow.id,
+          status,
+        }),
+      ),
+    );
+
+    const scope = await repo.listMoveScopeAssignments({
+      churchId: ChurchId.from(seed.churchAId),
+      eventId: EventId.from(graph.event.id),
+    });
+
+    expect(scope.map(({ assignmentId }) => assignmentId)).toEqual([active?.id]);
+  });
+
+  it('keeps a place whose Person deleted their account in the move and cancellation scopes, unnamed', async () => {
+    const seed = await seedSchedulingPhase3Base();
+    const graph = await seedEventGraph(seed.churchAId, seed.ministryAId);
+    const repo = new DrizzleAssignmentRepository({ db: schedulingTestDb });
+    const shiftRow = await buildShift({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      start: fromDate({ date: graph.eventTimeBlock.startTime }),
+      end: fromDate({ date: graph.eventTimeBlock.endTime }),
+    });
+    const roleRow = await buildRole({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      ministryId: seed.ministryAId,
+      name: 'Greeter',
+    });
+    const requirement = await seedRequirement({
+      churchId: seed.churchAId,
+      participationId: graph.participation.id,
+      shiftId: shiftRow.id,
+      roleId: roleRow.id,
+      peopleNeeded: 2,
+    });
+    const user = await buildUser({
+      db: schedulingTestDb,
+      id: 'user-deleted',
+      name: 'Deleted Later',
+      email: 'deleted-later@test.com',
+    });
+    const deleted = await buildVolunteer({
+      db: schedulingTestDb,
+      churchId: seed.churchAId,
+      userId: user.id,
+    });
+    const [, theirs] = await Promise.all(
+      [seed.adminVolunteerId, deleted.id].map((volunteerId) =>
+        buildAssignment({
+          db: schedulingTestDb,
+          churchId: seed.churchAId,
+          participationId: graph.participation.id,
+          shiftId: shiftRow.id,
+          shiftRequirementId: requirement.id,
+          volunteerId,
+          roleId: roleRow.id,
+          status: 'pending',
+        }),
+      ),
+    );
+    const scopeInput = {
+      churchId: ChurchId.from(seed.churchAId),
+      eventId: EventId.from(graph.event.id),
+    };
+    const moveBefore = await repo.listMoveScopeAssignments(scopeInput);
+    const cancelBefore =
+      await repo.listCancellationScopeAssignments(scopeInput);
+
+    await schedulingTestDb
+      .update(assignment)
+      .set({ volunteerId: null })
+      .where(eq(assignment.id, theirs?.id ?? ''));
+    const moveAfter = await repo.listMoveScopeAssignments(scopeInput);
+    const cancelAfter = await repo.listCancellationScopeAssignments(scopeInput);
+
+    // The same places in the same order; the deleted account's names nobody.
+    expect(moveBefore).toHaveLength(2);
+    expect(moveAfter).toEqual(
+      moveBefore.map((row) =>
+        row.assignmentId === theirs?.id
+          ? { ...row, volunteerId: null, volunteerName: null }
+          : row,
+      ),
+    );
+    expect(cancelBefore).toHaveLength(2);
+    expect(cancelAfter).toEqual(
+      cancelBefore.map((row) =>
+        row.assignmentId === theirs?.id
+          ? { ...row, volunteerId: null, userId: null }
+          : row,
+      ),
+    );
+  });
+
+  it('lists people placed at the same moment by placement time, then name', async () => {
+    const seed = await seedSchedulingPhase3Base();
+    const graph = await seedEventGraph(seed.churchAId, seed.ministryAId);
+    const churchId = ChurchId.from(seed.churchAId);
+    const role = await buildRole({
+      db: schedulingTestDb,
+      churchId,
+      ministryId: seed.ministryAId,
+      name: 'Usher',
+    });
+    const shift = await buildShift({
+      db: schedulingTestDb,
+      churchId,
+      participationId: graph.participation.id,
+      eventTimeBlockId: graph.eventTimeBlock.id,
+      start: fromDate({ date: graph.eventTimeBlock.startTime }),
+      end: fromDate({ date: graph.eventTimeBlock.endTime }),
+    });
+    const requirement = await seedRequirement({
+      churchId,
+      participationId: graph.participation.id,
+      shiftId: shift.id,
+      roleId: role.id,
+      peopleNeeded: 5,
+    });
+    // Ids run against the expected order, so an id-only tie break fails.
+    const rows = [
+      { name: 'Zoe', id: '1', at: '10:00' },
+      { name: 'Carla', id: '2', at: '10:00' },
+      { name: 'Bruno', id: '3', at: '10:00' },
+      { name: 'Alice', id: '4', at: '11:00' },
+    ];
+    for (const { name, id, at } of rows) {
+      const account = await buildUser({
+        db: schedulingTestDb,
+        id: randomUUID(),
+        name,
+        email: `${name}-order@test.com`,
+      });
+      const person = await buildVolunteer({
+        db: schedulingTestDb,
+        churchId,
+        userId: account.id,
+      });
+      const booked = await buildAssignment({
+        db: schedulingTestDb,
+        id: `00000000-0000-4000-8000-00000000000${id}`,
+        churchId,
+        participationId: graph.participation.id,
+        shiftId: shift.id,
+        volunteerId: person.id,
+        roleId: role.id,
+        shiftRequirementId: requirement.id,
+        status: 'pending',
+      });
+      await schedulingTestDb
+        .update(assignment)
+        .set({ assignedAt: new Date(`2026-07-01T${at}:00.000Z`) })
+        .where(eq(assignment.id, booked.id));
+    }
+
+    const listed = await new DrizzleAssignmentRepository({
+      db: schedulingTestDb,
+    }).listByShift({ churchId, shiftId: ShiftId.from(shift.id) });
+
+    expect(listed.map(({ id }) => id.slice(-1))).toEqual(['3', '2', '1', '4']);
   });
 });

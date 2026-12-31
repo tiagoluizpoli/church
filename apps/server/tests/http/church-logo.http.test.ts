@@ -9,21 +9,23 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { ChurchSettingsController } from '@/api/controllers/church-settings-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbChurchSettingsManager } from '@/application/db-church-settings-manager';
-import { ChurchId, UserId } from '@/domain/branded-ids';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { ChurchSettingsController } from '@/modules/core/api/controllers/church-settings-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbChurchSettingsManager } from '@/modules/core/application/db-church-settings-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   testDb as db,
   truncateAll,
 } from '@/tests/integration/repositories/setup';
+import { churchMembershipFact } from '@/tests/test-support/church-membership-fact';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
@@ -67,8 +69,6 @@ beforeAll(async () => {
       manager: new DbAuthorityManager({
         actorRepository: actorRepository as never,
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: {} as never,
       }),
     }),
@@ -125,10 +125,12 @@ function signIn(persona: Persona = 'admin') {
     userId: UserId.from(ADMIN),
     activeChurchId: ChurchId.from(CHURCH_A),
     volunteerId: null,
-    churchMembership: {
+    churchMembership: churchMembershipFact({
       churchId: ChurchId.from(CHURCH_A),
-      accessLevel: persona,
-    },
+      memberId: 'member_1',
+      accessRoles: persona === 'admin' ? ['admin'] : [],
+      modulesOn: ['scheduling'],
+    }),
     ministryMemberships: [],
   });
 }
@@ -331,6 +333,26 @@ describe('Church logo', () => {
 
     expect(res.statusCode).toBe(422);
     expect((await getSettings()).json().logoKey).toBeNull();
+  });
+
+  it("answers another Church's stored logo key exactly as one that never existed (#1976)", async () => {
+    signIn();
+    const folder = 'public/churches/22222222-2222-4222-8222-222222222222/logo';
+    const storedKey = `${folder}/${'b'.repeat(64)}.png`;
+    await storage.put({
+      key: storedKey,
+      body: Buffer.from('logo'),
+      contentType: 'image/png',
+      cacheControl: 'no-store',
+    });
+
+    const stored = await restoreLogo(storedKey);
+    const never = await restoreLogo(`${folder}/${'c'.repeat(64)}.png`);
+
+    expect(stored.statusCode).toBe(422);
+    expect(stored.json().error).toBe('LOGO_KEY_INVALID');
+    expect(never.statusCode).toBe(422);
+    expect(never.json()).toEqual(stored.json());
   });
 
   it("refuses to restore a key outside the Church's logo folder", async () => {

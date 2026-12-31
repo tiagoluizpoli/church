@@ -1,56 +1,34 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatDayAndMonth, parseCalendarDay } from '@church/time';
-import {
-  type ProposalDay,
-  type ProposalNeed,
-  type ProposalShift,
-  proposalAdditionKey,
-} from '../../../utils/builder/assignment-proposal.utils';
+import { formatDayAndMonth, parseCalendarDay } from '@lunalabs/time';
+import { proposalAdditionKey } from '../../../utils/builder/assignment-proposal.utils';
 import { dateLabel } from '../../../utils/builder/cycle-builder-date.utils';
 import { LoadTag, PersonToggle } from './proposal-parts';
+import type {
+  DayPick,
+  DayPicks,
+  OpenPlace,
+  OpenPlacesOfInput,
+  PicksByDayInput,
+  ProposalGapTableProps,
+  ProposalVolunteerTableProps,
+  ShiftPlace,
+} from './proposal-side-views.types';
+
+export type {
+  OpenPlace,
+  ProposalVolunteerGroup,
+  SetIncludedInput,
+} from './proposal-side-views.types';
+
 import { Button } from '@/components/ui/button';
-import type { GetAssignmentProposal200AdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { formatTimeOf } from '@/shared/utils/church-time';
 
-type Addition = GetAssignmentProposal200AdditionsItem;
-
 const HEAD = 'h-9 border-b px-3 text-left font-normal';
 const CELL =
   'h-11 border-b border-border/50 px-3 align-middle max-md:h-auto max-md:border-0 max-md:px-0';
-
-export interface ProposalVolunteerGroup {
-  volunteerId: string;
-  name: string;
-  additions: Addition[];
-}
-
-export interface SetIncludedInput {
-  additions: readonly Addition[];
-  include: boolean;
-}
-
-interface DayPick {
-  addition: Addition;
-  shift: ProposalShift;
-}
-
-interface DayPicks {
-  day: string;
-  picks: DayPick[];
-}
-
-interface PicksByDayInput {
-  additions: readonly Addition[];
-  shifts: ReadonlyMap<string, ShiftPlace>;
-}
-
-interface ShiftPlace {
-  day: string;
-  shift: ProposalShift;
-}
 
 /** One chip per church day keeps a busy volunteer's row on one line. */
 function picksByDay({ additions, shifts }: PicksByDayInput): DayPicks[] {
@@ -64,19 +42,6 @@ function picksByDay({ additions, shifts }: PicksByDayInput): DayPicks[] {
     ]);
   }
   return [...days].map(([day, picks]) => ({ day, picks }));
-}
-
-interface ProposalVolunteerTableProps {
-  groups: ProposalVolunteerGroup[];
-  /** Volunteer id → everything they would serve here, existing included. */
-  totals: ReadonlyMap<string, number>;
-  heavyLoad: number;
-  severeLoad: number;
-  days: ProposalDay[];
-  excluded: ReadonlySet<string>;
-  locked: boolean;
-  timeZone: string;
-  onSetIncluded: (input: SetIncludedInput) => void;
 }
 
 /** Who carries the proposal: busiest first, with every pick as a chip and
@@ -210,20 +175,6 @@ export function ProposalVolunteerTable({
   );
 }
 
-export interface OpenPlace {
-  day: string;
-  shift: ProposalShift;
-  need: ProposalNeed;
-  open: number;
-  /** Of those, places the leader reopened by leaving a pick out. */
-  reopened: number;
-}
-
-interface OpenPlacesOfInput {
-  days: ProposalDay[];
-  excluded: ReadonlySet<string>;
-}
-
 /** Places still open after applying, in board order. */
 export function openPlacesOf({
   days,
@@ -240,14 +191,6 @@ export function openPlacesOf({
       }),
     ),
   );
-}
-
-interface ProposalGapTableProps {
-  days: ProposalDay[];
-  excluded: ReadonlySet<string>;
-  timeZone: string;
-  onJumpToDay: (day: string) => void;
-  onShowShifts: () => void;
 }
 
 /** Places still open after applying, in board order. */

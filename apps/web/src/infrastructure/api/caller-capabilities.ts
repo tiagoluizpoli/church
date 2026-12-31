@@ -15,7 +15,7 @@ import { apiClient } from '../../utils/api-client';
 
   export const getCallerCapabilities = () => {
 /**
- * Return the current caller capacities in the Active Church. This is navigation data, not an authorization grant.
+ * Return the current caller capacities in the Active Church. This is navigation data, not an authorization grant. `memberId` is the Church Member id of the caller, null without a Church Membership.
  * @summary Get caller capabilities for the Active Church
  */
 const getCallerCapabilities = (

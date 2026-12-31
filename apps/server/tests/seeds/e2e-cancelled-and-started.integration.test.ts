@@ -11,7 +11,7 @@ import {
   parseCalendarDay,
   parseInstant,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { asc, eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { runE2eJourneyRecipe } from '@/seeds/e2e/journey-recipe';
@@ -39,11 +39,11 @@ describe('cancelled-and-started E2E seed scenario', () => {
     });
     const churchId = scenario.church.id;
 
-    const [sentCycle] = await testDb
+    const [openCycle] = await testDb
       .select({ id: cycle.id, state: cycle.state })
       .from(cycle)
       .where(eq(cycle.churchId, churchId));
-    expect(sentCycle).toEqual({ id: scenario.cycle.id, state: 'sent' });
+    expect(openCycle).toEqual({ id: scenario.cycle.id, state: 'open' });
 
     const blocks = await testDb
       .select({

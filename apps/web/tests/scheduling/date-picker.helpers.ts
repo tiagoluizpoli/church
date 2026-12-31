@@ -50,13 +50,13 @@ export async function fillDatePickerField({
 
   const popover = page.locator('[data-slot="popover-content"]');
   await popover
-    .getByRole('combobox', { name: 'Choose the Month' })
+    .getByRole('combobox', { name: 'Escolha o mês' })
     .selectOption({ value: String(month - 1) });
   await popover
-    .getByRole('combobox', { name: 'Choose the Year' })
+    .getByRole('combobox', { name: 'Escolha o ano' })
     .selectOption({ label: String(year) });
   await popover
-    .getByRole('button', { name: new RegExp(`${dayLabel}$`) })
+    .getByRole('button', { name: new RegExp(`${dayLabel}(, selecionado)?$`) })
     .click();
   // The picker closes on select, but base-ui keeps the popup mounted through its
   // exit animation; a next picker opened before then would make `popover` match two.

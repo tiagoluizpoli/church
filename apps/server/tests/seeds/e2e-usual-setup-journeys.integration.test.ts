@@ -6,7 +6,7 @@ import {
   sector,
   shiftRequirement,
 } from '@church/db';
-import { type CalendarDay, parseCalendarDay } from '@church/time';
+import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { qualifiedRoleIds, type VolunteerIdInput } from './qualified-role-ids';
@@ -17,6 +17,7 @@ import { createLeaderPrepareRecipe } from '@/seeds/e2e/recipes/leader-prepare';
 import { createLiveChangesRecipe } from '@/seeds/e2e/recipes/live-changes';
 import { createVolunteerAvailabilityRecipe } from '@/seeds/e2e/recipes/volunteer-availability';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 /** After the legacy seed's last fixed date (2026-12-28). */
@@ -77,7 +78,7 @@ async function ministryAccessLevels({
   const rows = await testDb
     .select({
       ministryId: ministryMembership.ministryId,
-      accessLevel: ministryMembership.ministryAccessLevel,
+      accessLevel: storedMinistryLevel,
     })
     .from(ministryMembership)
     .where(eq(ministryMembership.volunteerId, volunteerId));

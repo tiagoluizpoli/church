@@ -1,0 +1,18 @@
+language js
+
+// Spec #1543: CASL is the private engine of @lunalabs/permissions, so nothing
+// else names one of its packages. Any string that starts with `@casl/` is
+// flagged, which covers import, import type, export from, import(), require
+// and a mock. Not a `noRestrictedImports` entry: the per-folder overrides in
+// biome.json replace those options. Biome overrides cannot exempt a plugin, so
+// the library is matched on $filename here. Covered by no-casl-import.test.ts.
+or {
+  JsModuleSource(),
+  JsStringLiteralExpression(),
+  JsTemplateExpression(),
+  TsStringLiteralType()
+} as $hit where {
+  $hit <: r"[\"'`]@casl/.*",
+  not $filename <: r".*libs/permissions/src/.*",
+  register_diagnostic(span=$hit, message="Only @lunalabs/permissions imports CASL. Declare a permission in your Module and ask AuthorityService (spec #1543).")
+}

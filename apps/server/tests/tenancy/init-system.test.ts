@@ -1,8 +1,8 @@
 import { unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import * as schema from '@church/db';
-import { createChurch } from '@church/db';
-import { eq } from 'drizzle-orm';
+import { addChurchMember, createChurch } from '@church/db';
+import { asc, eq, isNull } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { runInitSystem } from '@/scripts/init-system';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
@@ -50,16 +50,51 @@ describe('runInitSystem', () => {
     expect(organizations).toHaveLength(1);
     expect(organizations[0]?.slug).toBe('test-church');
     expect(organizations[0]?.id).toBe(churches[0]?.id);
+    // A new Church starts with no paid Module on (spec #1550).
+    expect(await testDb.select().from(schema.churchModule)).toEqual([]);
+
+    // Provisioned with one Operator Action, its reason the script's own.
+    expect(
+      (await testDb.select().from(schema.operatorAction)).map(
+        ({ churchId, kind, reason }) => ({ churchId, kind, reason }),
+      ),
+    ).toEqual([
+      {
+        churchId: organizations[0]?.id,
+        kind: 'church_provisioned',
+        reason: 'Local init-system',
+      },
+    ]);
 
     // Church Membership, not just a Volunteer profile.
     const members = await testDb.select().from(schema.member);
     expect(members).toHaveLength(1);
     expect(members[0]?.organizationId).toBe(organizations[0]?.id);
-    expect(members[0]?.role).toBe('admin');
+    const grants = await testDb.select().from(schema.accessGrant);
+    expect(grants).toMatchObject([
+      { userId: members[0]?.userId, role: 'owner', ministryId: null },
+      {
+        userId: members[0]?.userId,
+        churchId: organizations[0]?.id,
+        role: 'ministry-leader',
+        ministryId: result.ministry.id,
+      },
+    ]);
 
     const links = await testDb.select().from(schema.ministryMembership);
     expect(links).toHaveLength(1);
-    expect(links[0]?.ministryAccessLevel).toBe('leader');
+    expect(links[0]?.ministryId).toBe(result.ministry.id);
+
+    // Like every Ministry, it has Scheduling's part, serving.
+    const parts = await testDb
+      .select({
+        ministryId: schema.ministrySchedulingSettings.ministryId,
+        stopRequestedAt: schema.ministrySchedulingSettings.stopRequestedAt,
+      })
+      .from(schema.ministrySchedulingSettings);
+    expect(parts).toEqual([
+      { ministryId: result.ministry.id, stopRequestedAt: null },
+    ]);
 
     // Provisioned through the Platform Operator operation — a Church
     // Invitation for the admin exists alongside the granted membership.
@@ -122,6 +157,50 @@ describe('runInitSystem', () => {
       .from(schema.invitation)
       .where(eq(schema.invitation.email, 'admin@test.com'));
     expect(invitations).toHaveLength(0);
+    // A run that changes nothing writes no Operator Action.
+    expect(await testDb.select().from(schema.operatorAction)).toEqual([]);
+  });
+
+  it('makes its admin an Admin of a Church that has its Owner, who stays', async () => {
+    const church = await createChurch({
+      db: testDb,
+      name: 'Existing Church',
+      slug: 'test-church',
+    });
+    await testDb.insert(schema.user).values({
+      id: 'standing-owner',
+      email: 'owner@test.com',
+      name: 'Standing Owner',
+      emailVerified: true,
+    });
+    await addChurchMember({
+      db: testDb,
+      churchId: church.id,
+      userId: 'standing-owner',
+      accessLevel: 'admin',
+    });
+    const seedData = {
+      churchName: 'Test Church',
+      churchSlug: 'test-church',
+      adminEmail: 'admin@test.com',
+    };
+    writeFileSync(seedPath, JSON.stringify(seedData));
+
+    await runInitSystem({ seedPath });
+    await runInitSystem({ seedPath });
+
+    const roles = await testDb
+      .select({
+        userId: schema.accessGrant.userId,
+        role: schema.accessGrant.role,
+      })
+      .from(schema.accessGrant)
+      .where(isNull(schema.accessGrant.ministryId))
+      .orderBy(asc(schema.accessGrant.role));
+    expect(roles).toEqual([
+      { userId: 'admin-id', role: 'admin' },
+      { userId: 'standing-owner', role: 'owner' },
+    ]);
   });
 
   it('BT-008: Catastrophic - rollback on failure', async () => {

@@ -7,7 +7,7 @@ import {
 import { loadMinistryWorkspaceIndexJourney } from '@/tests/fixtures/journeys/ministry-workspace-index';
 
 // #900 — the Ministries page end to end: server-side search, status filter
-// and whole-scope counts, then a Ministry's Usual setup. Paging past the
+// and whole-scope counts, then the times a Ministry serves. Paging past the
 // first page is proved at the HTTP seam (ministry-list-summary.http.test.ts).
 const PT = { locale: 'pt-BR' } as const;
 
@@ -74,7 +74,7 @@ test('a ChurchAdmin searches and filters the Ministries page, then opens a Minis
   await openLink(worship.name).click();
   await expect(page).toHaveURL(new RegExp(`/app/ministries/${worship.id}`));
 
-  await page.goto(`/app/ministries/${worship.id}/usual-setup`);
+  await page.goto(`/app/ministries/${worship.id}/settings/scheduling`);
   await expect(
     page.getByRole('region', { name: m.usual_setup_list_label({}, PT) }),
   ).toBeVisible();

@@ -47,6 +47,20 @@ describe('workspace-scope-guard.ts against a seeded tree', () => {
     });
   });
 
+  it('fails on a libs/ env schema that imports the repository root', () => {
+    writeWorkspace('libs/storage', '{"name":"@lunalabs/storage"}');
+    writeFileSync(
+      join(repoDir, 'libs/storage/.env.schema'),
+      '# @import(../../)\n',
+    );
+
+    expect(runGuard()).toEqual({
+      exitCode: 1,
+      stderr:
+        "libs/storage/.env.schema: references '../../'; a libs/ package must stand alone (ADR-0028)\n",
+    });
+  });
+
   it('fails on a package.json it cannot parse instead of skipping it', () => {
     writeWorkspace('apps/web', '{"name":');
 

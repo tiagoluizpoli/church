@@ -3,10 +3,12 @@ import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
 import { AxiosError } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
 
 const getSession = vi.fn();
+const notify = vi.fn();
 const useSession = vi.fn();
 const getVolunteerDashboard = vi.fn();
 const previewChurchInvitation = vi.fn();
@@ -14,10 +16,19 @@ const requestChurchInvitationVerificationCode = vi.fn();
 const redeemChurchInvitation = vi.fn();
 const declineChurchInvitation = vi.fn();
 
+// Home's notice travels outside the URL; the test reads what was left for it.
+vi.mock('@/shared/utils/home-notice', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/shared/utils/home-notice')>();
+  return { ...actual, leaveHomeNotice: vi.fn(actual.leaveHomeNotice) };
+});
+
 vi.mock('@/lib/auth-client', () => ({
   authClient: {
     getSession: (...args: unknown[]) => getSession(...args),
     useSession: () => useSession(),
+    // biome-ignore lint/style/useNamingConvention: the auth client's own property name
+    $store: { notify: (...args: unknown[]) => notify(...args) },
     organization: {
       getActiveMember: vi.fn(),
     },
@@ -60,6 +71,7 @@ const PLAIN_PREVIEW = {
   churchName: 'St. Peter',
   churchAccessLevel: 'admin' as const,
   expiresAt: '2099-01-01T00:00:00.000Z',
+  inviterName: null as string | null,
   ministries: [],
 };
 
@@ -141,6 +153,7 @@ describe('the public Church Invitation join route', () => {
 
   afterEach(() => {
     vi.unstubAllGlobals();
+    vi.useRealTimers();
   });
 
   it('shows a skeleton on first load, then keeps the content during a refetch', async () => {
@@ -180,6 +193,21 @@ describe('the public Church Invitation join route', () => {
       ),
     ).toBeVisible();
     expect(screen.queryByLabelText(m.join_loading())).toBeNull();
+  });
+
+  it('says who invited, by name', async () => {
+    previewChurchInvitation.mockResolvedValue({
+      ...PLAIN_PREVIEW,
+      inviterName: 'Helena Duarte',
+    });
+    renderRoute({ initialPath: INITIAL_PATH, churchTimezone: 'UTC' });
+
+    expect(
+      await screen.findByText(
+        'Helena Duarte convidou você como Administrador.',
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(/Você foi convidado/)).toBeNull();
   });
 
   it('shows a plain first-admin invitation in step 1 with Send code and Decline but no Ministry', async () => {
@@ -281,6 +309,31 @@ describe('the public Church Invitation join route', () => {
       ).not.toBeInTheDocument();
     });
 
+    it('gives a signed-in person a way home instead of "Pode fechar esta página" (#1575)', async () => {
+      useSession.mockReturnValue({
+        isPending: false,
+        data: { user: { email: 'invitee@example.test' } },
+      });
+      declineChurchInvitation.mockResolvedValue({ kind: 'declined' });
+      const user = await openDecline();
+
+      await user.click(
+        await screen.findByRole('button', { name: m.join_decline_confirm() }),
+      );
+
+      expect(
+        await screen.findByText(
+          m.invitation_declined_description({ churchName: 'St. Peter' }),
+        ),
+      ).toBeVisible();
+      expect(screen.queryByText(m.join_declined_description())).toBeNull();
+      expect(
+        await screen.findByRole('button', {
+          name: m.ministry_invitation_continue_home(),
+        }),
+      ).toBeVisible();
+    });
+
     it('shows the unavailable recovery UI when the invitation is gone', async () => {
       declineChurchInvitation.mockRejectedValue(axiosErrorWithStatus(404));
       const user = await openDecline();
@@ -293,6 +346,23 @@ describe('the public Church Invitation join route', () => {
         await screen.findByText(m.redemption_failure_unavailable_title()),
       ).toBeVisible();
       expect(screen.getByRole('link', { name: m.join_log_in() })).toBeVisible();
+    });
+
+    it('on a server error, says so and keeps the invitation actionable (#1581)', async () => {
+      declineChurchInvitation.mockRejectedValue(axiosErrorWithStatus(500));
+      const user = await openDecline();
+
+      await user.click(
+        await screen.findByRole('button', { name: m.join_decline_confirm() }),
+      );
+
+      expect(await screen.findByText(m.common_generic_error())).toBeVisible();
+      expect(
+        screen.queryByText(m.redemption_failure_unavailable_title()),
+      ).toBeNull();
+      expect(
+        screen.getByRole('button', { name: m.join_decline() }),
+      ).toBeVisible();
     });
 
     it('says Too many requests when throttled and keeps the invitation actionable', async () => {
@@ -446,6 +516,16 @@ describe('the public Church Invitation join route', () => {
       'href',
       '/login',
     );
+    // The sentence titles the page, and Entrar is button-sized (#2063).
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: m.redemption_failure_unavailable_title(),
+      }),
+    ).toBeVisible();
+    expect(screen.getByRole('link', { name: m.join_log_in() })).toHaveClass(
+      'min-h-11',
+    );
   });
 
   it('keeps throttling distinct from an unavailable invitation', async () => {
@@ -457,6 +537,50 @@ describe('the public Church Invitation join route', () => {
     expect(
       screen.queryByText(m.redemption_failure_unavailable_title()),
     ).not.toBeInTheDocument();
+  });
+
+  it('on a server error reading a valid invitation, offers a retry instead of the dead-link notice (#1581)', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    previewChurchInvitation
+      .mockRejectedValueOnce(axiosErrorWithStatus(500))
+      .mockRejectedValueOnce(axiosErrorWithStatus(500))
+      .mockResolvedValue(PLAIN_PREVIEW);
+    renderRoute({ initialPath: INITIAL_PATH, churchTimezone: 'UTC' });
+    const user = userEvent.setup();
+
+    expect(
+      await screen.findByText(m.common_generic_error(), undefined, {
+        timeout: 4000,
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByText(m.redemption_failure_unavailable_title()),
+    ).toBeNull();
+    await user.click(screen.getByRole('button', { name: m.common_retry() }));
+
+    expect(
+      await screen.findByRole('button', { name: m.join_send_code() }),
+    ).toBeVisible();
+  });
+
+  it('on a server error sending the code, says so, not "too many requests" (#1581)', async () => {
+    const { default: userEvent } = await import('@testing-library/user-event');
+    previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
+    requestChurchInvitationVerificationCode.mockRejectedValue(
+      axiosErrorWithStatus(500),
+    );
+    renderRoute({ initialPath: INITIAL_PATH, churchTimezone: 'UTC' });
+    const user = userEvent.setup();
+
+    await user.click(
+      await screen.findByRole('button', { name: m.join_send_code() }),
+    );
+
+    expect(await screen.findByText(m.common_generic_error())).toBeVisible();
+    expect(screen.queryByText(m.join_too_many_requests())).toBeNull();
+    expect(
+      screen.getByRole('button', { name: m.join_send_code() }),
+    ).toBeEnabled();
   });
 
   it('moves to step 2 after Send code, keeps the email fixed and starts the resend cooldown', async () => {
@@ -499,6 +623,51 @@ describe('the public Church Invitation join route', () => {
     ).not.toBeInTheDocument();
   });
 
+  it('marks each invalid field, describes it by its error and focuses the first (#1582)', async () => {
+    previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
+    const { user } = await openStepTwo();
+
+    await user.click(screen.getByRole('button', { name: m.join_submit() }));
+
+    const code = screen.getByLabelText(m.join_code_label());
+    await waitFor(() => expect(code).toHaveFocus());
+    expect(code).toHaveAttribute('aria-invalid', 'true');
+    expect(code).toHaveAccessibleDescription(m.join_validation_code());
+    expect(
+      screen.getByLabelText(m.join_name_label()),
+    ).toHaveAccessibleDescription(m.join_validation_name());
+    expect(screen.getByLabelText(m.join_password_label())).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    expect(redeemChurchInvitation).not.toHaveBeenCalled();
+  });
+
+  it('announces a refused code resend under the code field (#1582)', async () => {
+    previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
+    const { user } = await openStepTwo();
+    requestChurchInvitationVerificationCode.mockRejectedValue(
+      axiosErrorWithStatus(429),
+    );
+    // Only Date is faked, so the cooldown ticks over on the next real second.
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(Date.now() + 10 * 60 * 1000);
+
+    await user.click(
+      await screen.findByRole(
+        'button',
+        { name: m.join_resend_code() },
+        { timeout: 3000 },
+      ),
+    );
+
+    const code = screen.getByLabelText(m.join_code_label());
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.join_too_many_requests(),
+    );
+    expect(code).toHaveAccessibleDescription(m.join_too_many_requests());
+  });
+
   it('refuses a password shorter than eight characters without submitting', async () => {
     previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
     const { user } = await openStepTwo();
@@ -525,6 +694,8 @@ describe('the public Church Invitation join route', () => {
       expect.objectContaining({ code: '123456', name: 'New Person' }),
     );
     expect(getSession).toHaveBeenCalled();
+    // Home greets from the session store, which the redemption went around.
+    expect(notify).toHaveBeenCalledWith('$sessionSignal');
   });
 
   it('continues to Home, not the review redirect, once the invitee is signed in after a redeem', async () => {
@@ -563,10 +734,25 @@ describe('the public Church Invitation join route', () => {
     await fillAndJoin({ user });
 
     await waitFor(() => expect(router.state.location.pathname).toBe('/app'));
-    expect(router.state.location.search).toMatchObject({
+    expect(leaveHomeNotice).toHaveBeenCalledWith({
       joinedChurch: 'St. Peter',
       invitedMinistry: 'Worship',
     });
+  });
+
+  it.each([
+    500, 429,
+  ])('when the join request fails with %s, says so and keeps Participar usable (#1578)', async (status) => {
+    previewChurchInvitation.mockResolvedValue(PLAIN_PREVIEW);
+    redeemChurchInvitation.mockRejectedValue(axiosErrorWithStatus(status));
+    const { user } = await openStepTwo();
+
+    await fillAndJoin({ user });
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      status === 429 ? m.join_too_many_requests() : m.common_generic_error(),
+    );
+    expect(screen.getByRole('button', { name: m.join_submit() })).toBeEnabled();
   });
 
   it('after a failed code, clears it and offers a new code', async () => {
@@ -622,6 +808,10 @@ describe('the public Church Invitation join route', () => {
     expect(
       within(notice).getByText(m.redemption_failure_registered_description()),
     ).toBeVisible();
+    // The description doesn't repeat its title (#1582).
+    expect(
+      notice.textContent?.split(m.redemption_failure_registered_title()),
+    ).toHaveLength(2);
     expect(
       within(notice).getByRole('link', { name: m.join_sign_in_to_accept() }),
     ).toHaveAttribute('href', `/app${INITIAL_PATH}/review`);
@@ -642,9 +832,7 @@ describe('the public Church Invitation join route', () => {
 
     const notice = await screen.findByRole('alert');
     expect(
-      within(notice).getByText(
-        m.redemption_failure_registered_paired_description(),
-      ),
+      within(notice).getByText(m.redemption_failure_registered_description()),
     ).toBeVisible();
     expect(
       within(notice).getByRole('link', { name: m.join_sign_in_to_review() }),

@@ -78,7 +78,10 @@ interface CloneInput {
 function cloneChurch({ name }: CloneInput): string {
   const path = join(sandbox, name);
   execFileSync('git', ['clone', '-q', '-b', 'develop', origin, path]);
-  git({ cwd: path, args: ['config', 'worktrunk.default-branch', 'develop'] });
+  git({
+    cwd: path,
+    args: ['config', 'worktrunk.default-branch', 'develop'],
+  });
   return path;
 }
 

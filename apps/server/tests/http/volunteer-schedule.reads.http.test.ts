@@ -5,7 +5,7 @@ import {
   ministryParticipation,
   role,
 } from '@church/db';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -17,26 +17,21 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import { VolunteerScheduleController } from '@/api/controllers/volunteer-schedule-controller';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import {
+  VolunteerScheduleController,
+  VolunteerSchedulingController,
+} from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
 import { buildChurchMembership } from '@/seeds/builders/church';
 import { buildMinistry } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import { buildMinistryMembership } from '@/seeds/builders/volunteer';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -46,6 +41,14 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createRequestAuthorityGuard } from '@/tests/test-support/request-authority';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
@@ -74,11 +77,13 @@ beforeAll(async () => {
   });
   const controllers = [
     new VolunteerScheduleController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager,
       activeChurchResolver,
     }),
-    new VolunteerController({
+    new VolunteerSchedulingController({
+      authorityGuard: createRequestAuthorityGuard(),
       sessionGateway: testSessionGateway(),
       volunteerManager,
       activeChurchResolver,
@@ -181,7 +186,7 @@ async function seedWorld() {
       name,
       startDate: new Date(start),
       endDate: new Date(end),
-      state: 'sent',
+      state: 'open',
     });
     return seeded.id;
   };
@@ -381,6 +386,7 @@ describe('GET /volunteer/schedule reads (database-backed)', () => {
       eventTitle: title,
       shiftId: seeded.shiftId,
       startTime: start,
+      arrivalTime: null,
       endTime: new Date(Date.parse(start) + SHIFT_MS).toISOString(),
       ministryId: owner.id,
       ministryName: owner.name,

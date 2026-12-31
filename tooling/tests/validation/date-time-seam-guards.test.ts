@@ -8,7 +8,7 @@ describe('date-time seam CI guards', () => {
       getDateTimeSeamGuardFailures({
         files: [
           {
-            path: 'packages/core/src/example.ts',
+            path: 'libs/building-blocks/src/example.ts',
             source: '// biome-ignore plugin: bypass the GritQL rule\n',
           },
           {
@@ -19,9 +19,49 @@ describe('date-time seam CI guards', () => {
         ],
       }),
     ).toEqual([
-      'packages/core/src/example.ts: biome-ignore suppresses a date-time seam rule',
+      'libs/building-blocks/src/example.ts: biome-ignore suppresses a date-time seam rule',
       'apps/server/tests/example.test.ts: biome-ignore suppresses a date-time seam rule',
     ]);
+  });
+
+  it.each([
+    'biome-ignore lint/plugin',
+    'biome-ignore lint/plugin/date-time-seam',
+    'biome-ignore lint/style',
+    'biome-ignore lint',
+    'biome-ignore-all lint/plugin',
+    'biome-ignore-all lint',
+    'biome-ignore-start lint/style',
+    'biome-ignore-end lint/style',
+    'biome-ignore lint/suspicious/noDebugger lint/plugin',
+  ])('rejects `%s`, which Biome obeys', (comment) => {
+    expect(
+      getDateTimeSeamGuardFailures({
+        files: [
+          { path: 'apps/server/src/example.ts', source: `// ${comment}: x\n` },
+        ],
+      }),
+    ).toEqual([
+      'apps/server/src/example.ts: biome-ignore suppresses a date-time seam rule',
+    ]);
+  });
+
+  it.each([
+    'biome-ignore lint/style/useNamingConvention',
+    'biome-ignore-all lint/style/useNamingConvention',
+    'biome-ignore lint/plugin/no-whole-config',
+    'biome-ignore lint/suspicious/noExplicitAny',
+  ])('allows `%s`, a comment for another single rule', (comment) => {
+    expect(
+      getDateTimeSeamGuardFailures({
+        files: [
+          {
+            path: 'apps/server/src/example.ts',
+            source: `// ${comment}: lint plugin\n`,
+          },
+        ],
+      }),
+    ).toEqual([]);
   });
 
   it('rejects date-fns locale format tokens in every non-seam source file', () => {
@@ -50,7 +90,7 @@ describe('date-time seam CI guards', () => {
             source: "expect(element.tagName).toBe('P');\n",
           },
           {
-            path: 'packages/time/src/display.ts',
+            path: 'libs/time/src/display.ts',
             source: "format(value, 'PP');\n",
           },
           {

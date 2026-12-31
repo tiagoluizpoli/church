@@ -5,7 +5,7 @@ import {
   sector,
   volunteer,
 } from '@church/db';
-import { type CalendarDay, parseCalendarDay } from '@church/time';
+import { type CalendarDay, parseCalendarDay } from '@lunalabs/time';
 import { verifyPassword } from 'better-auth/crypto';
 import { and, eq, isNull } from 'drizzle-orm';
 import { beforeEach, describe, expect, it } from 'vitest';
@@ -18,6 +18,8 @@ import {
   type SharedPersonas,
 } from '@/seeds/e2e/recipes/shared-personas';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const ANCHOR: CalendarDay = parseCalendarDay({ value: '2026-03-15' });
 
@@ -34,7 +36,7 @@ interface UserIdInput {
 
 async function churchRoleOf({ userId }: UserIdInput): Promise<string[]> {
   const rows = await testDb
-    .select({ role: member.role })
+    .select({ role: storedChurchRole })
     .from(member)
     .where(eq(member.userId, userId));
   return rows.map((row) => row.role);
@@ -74,7 +76,7 @@ describe('E2E shared personas recipe', () => {
     const { church, personas } = await loadSharedPersonas();
 
     expect(await churchRoleOf({ userId: personas.churchAdmin.userId })).toEqual(
-      ['admin'],
+      ['owner'],
     );
     expect(await churchRoleOf({ userId: personas.volunteer.userId })).toEqual([
       'member',
@@ -102,7 +104,7 @@ describe('E2E shared personas recipe', () => {
       churchId: church.id,
     });
     const memberships = await testDb
-      .select({ accessLevel: ministryMembership.ministryAccessLevel })
+      .select({ accessLevel: storedMinistryLevel })
       .from(ministryMembership)
       .where(eq(ministryMembership.volunteerId, activeVolunteer?.id ?? ''));
     expect(memberships).toEqual([{ accessLevel: 'volunteer' }]);

@@ -3,7 +3,8 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
+import type { LightMyRequestResponse } from 'fastify';
 import {
   afterAll,
   afterEach,
@@ -14,12 +15,13 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildEventTemplate } from '@/seeds/builders/planning';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
+import { pdfPayload } from '@/tests/test-support/export-render';
 import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
@@ -110,10 +112,13 @@ function pngSize(png: Buffer) {
   return { width: png.readUInt32BE(16), height: png.readUInt32BE(20) };
 }
 
-function poppler(tool: 'pdftotext' | 'pdfinfo', pdf: Buffer) {
+function poppler(
+  tool: 'pdftotext' | 'pdfinfo',
+  response: LightMyRequestResponse,
+) {
   const dir = mkdtempSync(join(tmpdir(), 'export-wall-'));
   const path = join(dir, 'out.pdf');
-  writeFileSync(path, pdf);
+  writeFileSync(path, pdfPayload(response));
   const args = tool === 'pdftotext' ? ['-raw', path, '-'] : [path];
   return execFileSync(tool, args, { encoding: 'utf8' });
 }
@@ -122,7 +127,7 @@ function poppler(tool: 'pdftotext' | 'pdfinfo', pdf: Buffer) {
 async function wallPages(cycleId?: string) {
   const response = await readWall({ cycleId, format: 'pdf' });
   expect(response.statusCode).toBe(200);
-  return poppler('pdftotext', response.rawPayload)
+  return poppler('pdftotext', response)
     .split('\f')
     .slice(0, -1)
     .map((page) => page.replace(/\s+/g, ' ').trim());
@@ -140,7 +145,7 @@ describe('Mural de cartões (layout=wall)', () => {
       },
     ]);
     expect(pdf.headers['content-type']).toBe('application/pdf');
-    const info = poppler('pdfinfo', pdf.rawPayload);
+    const info = poppler('pdfinfo', pdf);
     expect(info).toMatch(/Pages:\s+1\n/);
     expect(info).toMatch(/Page size:\s+841\.89 x 595\.276 pts \(A4\)/);
     const preview = await app.inject({
@@ -163,8 +168,8 @@ describe('Mural de cartões (layout=wall)', () => {
         'Maternal Professor • Bruno Lima',
         '10h30–12h00 Berçário Professor • Ána Souza',
         'QUA 7 out 19h30–21h00 Maternal Professor • Bruno Lima',
-        'DOM 11 out Não haverá culto',
-        'QUA 14 out Não haverá culto',
+        'DOM 11 out Cancelado',
+        'QUA 14 out Cancelado',
         'SÁB 24 out – DOM 25 out 08h00–12h00 Retiro',
         'sáb 24 out · 08h00–12h00 Berçário Professor • Carla Dias',
         'dom 25 out · 08h00–12h00 Berçário Professor • Carla Dias',
@@ -265,7 +270,7 @@ describe('Mural de cartões (layout=wall)', () => {
       );
     expect(pages[0]).toBe(
       [
-        'Kids Fevereiro 2027 · 01/02/2027 – 28/02/2027 dom 7 fev – sáb 13 fev 1 / 2',
+        'Kids Fevereiro 2027 · 01/02/2027 – 28/02/2027 dom 7 fev – sáb 13 fev Todos servem como Monitor 1 / 2',
         'DOM 7 fev 09h00–12h00',
         ...[1, 2, 3, 4].map((sala) => sectorText(sala, 5)),
         'DOM 7 fev 14h00–17h00',
@@ -282,15 +287,15 @@ describe('Mural de cartões (layout=wall)', () => {
     );
     expect(pages[1]).toBe(
       [
-        'Kids Fevereiro 2027 · 01/02/2027 – 28/02/2027 sáb 13 fev – dom 21 fev 2 / 2',
+        'Kids Fevereiro 2027 · 01/02/2027 – 28/02/2027 sáb 13 fev – dom 21 fev Todos servem como Monitor 2 / 2',
         'SÁB 13 fev 08h00–12h00 Retiro continuação',
         ...sectors(5, 6),
-        'DOM 14 fev Não haverá culto',
+        'DOM 14 fev Cancelado',
         'DOM 21 fev 09h00–12h00',
         ...[1, 2, 3, 4].map((sala) => sectorText(sala, 5)),
         'DOM 21 fev 14h00–17h00',
         ...[1, 2, 3, 4].map((sala) => sectorText(sala, 7)),
-        'DOM 21 fev Não haverá culto',
+        'DOM 21 fev Cancelado',
       ].join(' '),
     );
   });

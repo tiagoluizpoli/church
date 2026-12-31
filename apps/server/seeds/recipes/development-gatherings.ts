@@ -1,7 +1,5 @@
 import { templatePrecedence } from '@church/db';
-import { parseTimeOfDay } from '@church/time';
-import type { EventTemplateId } from '../../src/domain/branded-ids';
-import { toStoredPrecedence } from '../../src/domain/template-precedence';
+import { parseTimeOfDay } from '@lunalabs/time';
 import type { ChurchAddressBlueprint } from '../blueprints/directory/types';
 import type {
   GatheringBlockKey,
@@ -12,6 +10,8 @@ import { churchAddressSeedId } from '../builders/church';
 import { deriveSeedId } from '../builders/derived-id';
 import { buildEventTemplate, buildUsualSetup } from '../builders/planning';
 import type { SeedWriter } from '../recipe';
+import type { EventTemplateId } from '@/modules/core/domain/branded-ids/event-template-id';
+import { toStoredPrecedence } from '@/modules/core/domain/template-precedence';
 
 /** The ids one seeded Ministry exposes to the planning data built on it. */
 export interface SeededMinistryStructure {

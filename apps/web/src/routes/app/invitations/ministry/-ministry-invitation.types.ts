@@ -3,6 +3,7 @@ import type {
   DeclineMinistryInvitation200,
   GetMinistryInvitationStatus200,
 } from '@/infrastructure/api/churchAPI.schemas';
+import type { InvitationRefusal } from '@/shared/utils/invitation-refusal.types';
 
 interface RedeemableKind {
   kind: 'redeemable';
@@ -27,10 +28,9 @@ export type AcceptedStatus = Extract<
   AcceptedKind
 >;
 
-export type AcceptFailure = Exclude<
-  AcceptMinistryInvitation200,
-  HandledAcceptKinds
->;
+export type AcceptFailure =
+  | Exclude<AcceptMinistryInvitation200, HandledAcceptKinds>
+  | InvitationRefusal;
 
 export type ReviewedMinistry = RedeemableStatus['ministries'][number];
 
@@ -38,10 +38,9 @@ interface DeclinedKind {
   kind: 'declined';
 }
 
-export type DeclineFailure = Exclude<
-  DeclineMinistryInvitation200,
-  DeclinedKind
->;
+export type DeclineFailure =
+  | Exclude<DeclineMinistryInvitation200, DeclinedKind>
+  | InvitationRefusal;
 
 export interface AcceptFailureDescription {
   title: string;
@@ -82,6 +81,8 @@ export interface RedeemableInvitationCardProps {
   onRequestDecline: () => void;
   onCancelDecline: () => void;
   onConfirmDecline: () => void;
+  /** The accept or decline request failed outright: nothing changed (#1578). */
+  requestError: unknown;
 }
 
 export interface AcceptedInvitationReviewProps {

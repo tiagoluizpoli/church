@@ -1,6 +1,7 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { screen, waitFor, within } from '@testing-library/react';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { resolvedActiveChurchStatus } from '@/tests/setup/active-church';
 import {
@@ -67,14 +68,24 @@ const REDEEMABLE = {
   email: 'bruno@example.test',
   churchAccessLevel: 'member' as const,
   expiresAt: '2099-01-01T00:00:00.000Z',
+  inviterName: 'Pastor Paulo',
   reviewToken: 'token-1',
 };
+
+/** The server's refusal of an accept. */
+function refusal(status: number, error: string): AxiosError {
+  return new AxiosError(error, 'ERR_BAD_REQUEST', undefined, undefined, {
+    status,
+    data: { error, message: error },
+  } as AxiosResponse);
+}
 
 const CHURCH_OPTION = {
   churchId: 'church-b',
   name: 'St. Peter',
   timezone: 'UTC',
   accessLevel: 'member' as const,
+  isOwner: false,
   availableAreas: ['dashboard' as const],
   lastOpenedAt: null,
 };
@@ -119,6 +130,19 @@ describe('the signed-in Church Invitation review route', () => {
     getNotifications.mockReturnValue(new Promise(() => undefined));
   });
 
+  it('has no inviter line when there is no name to give (#2063)', async () => {
+    getChurchInvitationReviewStatus.mockResolvedValue({
+      ...REDEEMABLE,
+      inviterName: null,
+    });
+    await setup();
+
+    await screen.findByRole('button', { name: m.ministry_invitation_accept() });
+    expect(
+      screen.queryByText(m.ministry_invitation_inviter_label()),
+    ).toBeNull();
+  });
+
   it('shows a shared skeleton while loading', async () => {
     getChurchInvitationReviewStatus.mockReturnValue(new Promise(() => {}));
     renderRoute({ initialPath: PATH });
@@ -140,8 +164,14 @@ describe('the signed-in Church Invitation review route', () => {
         name: m.church_invitation_review_title({ churchName: 'St. Peter' }),
       }),
     ).toBeVisible();
-    expect(screen.getByText('St. Peter', { selector: 'dd' })).toBeVisible();
     expect(screen.getByText(m.join_church_access_admin())).toBeVisible();
+    // Who invited, in the centred column the Ministry invitation has (#2063).
+    expect(
+      screen.getByText('Pastor Paulo').closest('.max-w-xl'),
+    ).not.toBeNull();
+    expect(
+      screen.getByText(m.ministry_invitation_inviter_label()),
+    ).toBeVisible();
     expect(
       screen.getByText(m.church_invitation_review_expires_label()),
     ).toBeVisible();
@@ -149,6 +179,30 @@ describe('the signed-in Church Invitation review route', () => {
     expect(getChurchInvitationReviewStatus).toHaveBeenCalledWith(
       'invitation-1',
     );
+  });
+
+  it('gives a phone the touch size on Aceitar and Recusar', async () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query: string) =>
+        ({
+          matches: false,
+          media: query,
+          addListener: () => {},
+          removeListener: () => {},
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    await setup();
+
+    for (const name of [
+      m.ministry_invitation_accept(),
+      m.ministry_invitation_decline(),
+    ]) {
+      expect(await screen.findByRole('button', { name })).toHaveClass('h-11');
+    }
+    vi.restoreAllMocks();
   });
 
   it('with a resolved Active Church, shows that Church, the sections the caller can reach and the bell', async () => {
@@ -284,6 +338,42 @@ describe('the signed-in Church Invitation review route', () => {
     expect(router.state.location.search).toEqual({ redirect: PATH });
   });
 
+  const statusFailure = (status: number) =>
+    new AxiosError('failed', String(status), undefined, undefined, {
+      status,
+      data: {},
+    } as never);
+
+  it.each([
+    ['a server error', statusFailure(500), m.common_generic_error()],
+    [
+      'too many requests',
+      statusFailure(429),
+      m.ministry_invitation_throttled_title(),
+    ],
+  ])('when the invitation cannot be read because of %s, offers to try again and never calls it unavailable', async (_label, error, title) => {
+    getChurchInvitationReviewStatus.mockRejectedValue(error);
+    const { user } = await setup();
+
+    // After the page's one retry of a server error.
+    expect(await screen.findByText(title, {}, { timeout: 5000 })).toBeVisible();
+    expect(
+      screen.queryByText(
+        m.ministry_invitation_unavailable_signed_in_description(),
+      ),
+    ).toBeNull();
+
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    await user.click(
+      screen.getByRole('button', { name: m.ministry_invitation_retry() }),
+    );
+    expect(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_accept(),
+      }),
+    ).toBeEnabled();
+  });
+
   const UNAVAILABLE_STATES = [
     {
       state: 'an unavailable status',
@@ -293,9 +383,9 @@ describe('the signed-in Church Invitation review route', () => {
         }),
     },
     {
-      state: 'a failed status request',
+      state: 'a refused status request',
       arrange: () =>
-        getChurchInvitationReviewStatus.mockRejectedValue(new Error('gone')),
+        getChurchInvitationReviewStatus.mockRejectedValue(statusFailure(404)),
     },
   ];
 
@@ -320,6 +410,12 @@ describe('the signed-in Church Invitation review route', () => {
     expect(within(page).queryByRole('link', { name: 'Entrar' })).toBeNull();
     expect(within(page).queryByRole('button', { name: 'Entrar' })).toBeNull();
     expect(within(page).queryByText(/Entre com o login/)).toBeNull();
+    expect(
+      screen.getByRole('heading', {
+        level: 1,
+        name: m.ministry_invitation_unavailable_title(),
+      }),
+    ).toBeVisible();
   });
 
   it.each(
@@ -442,11 +538,13 @@ describe('the signed-in Church Invitation review route', () => {
   });
 
   it('on an accept-time identity mismatch, shows the wrong login with the masked email', async () => {
-    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
-    acceptChurchInvitation.mockResolvedValue({
-      kind: 'identity-mismatch',
-      maskedEmail: 'b***@example.test',
-    });
+    getChurchInvitationReviewStatus
+      .mockResolvedValueOnce(REDEEMABLE)
+      .mockResolvedValue({
+        kind: 'identity-mismatch',
+        maskedEmail: 'b***@example.test',
+      });
+    acceptChurchInvitation.mockRejectedValue(refusal(403, 'FORBIDDEN'));
     const { user } = await setup();
 
     await clickAccept(user);
@@ -480,12 +578,28 @@ describe('the signed-in Church Invitation review route', () => {
     ).toBeEnabled();
   });
 
+  it('when the accept request fails, says so and keeps Accept usable (#1578)', async () => {
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    acceptChurchInvitation.mockRejectedValue(
+      new AxiosError('Network Error', 'ERR_NETWORK'),
+    );
+    const { user } = await setup();
+
+    await clickAccept(user);
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      m.common_generic_error(),
+    );
+    expect(
+      screen.getByRole('button', { name: m.ministry_invitation_accept() }),
+    ).toBeEnabled();
+  });
+
   it('on a terminal failure, says to ask for a new invitation, with no sign-in, and disables Accept', async () => {
     getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
-    acceptChurchInvitation.mockResolvedValue({
-      kind: 'terminal-failure',
-      reason: 'INVITATION_UNAVAILABLE',
-    });
+    acceptChurchInvitation.mockRejectedValue(
+      refusal(404, 'INVITATION_UNAVAILABLE'),
+    );
     const { user } = await setup();
 
     await clickAccept(user);
@@ -526,6 +640,53 @@ describe('the signed-in Church Invitation review route', () => {
     expect(
       screen.queryByRole('button', { name: m.ministry_invitation_accept() }),
     ).toBeNull();
+    // #1575: a signed-in person gets a way home, not "Pode fechar esta página".
+    expect(
+      screen.getByText(
+        m.invitation_declined_description({ churchName: 'St. Peter' }),
+      ),
+    ).toBeVisible();
+    expect(screen.queryByText(m.join_declined_description())).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_continue_home(),
+      }),
+    ).toBeVisible();
+  });
+
+  it.each([
+    [500, m.common_generic_error()],
+    [429, m.ministry_invitation_throttled_title()],
+  ])('when the decline fails with %s, says so instead of "not available" (#1581)', async (status, message) => {
+    getChurchInvitationReviewStatus.mockResolvedValue(REDEEMABLE);
+    declineChurchInvitation.mockRejectedValue(
+      new AxiosError('failed', String(status), undefined, undefined, {
+        status,
+        data: {},
+      } as never),
+    );
+    const { user } = await setup();
+
+    await user.click(
+      await screen.findByRole('button', {
+        name: m.ministry_invitation_decline(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    );
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(message);
+    expect(
+      screen.queryByText(m.ministry_invitation_unavailable_title()),
+    ).toBeNull();
+    expect(
+      screen.getByRole('button', {
+        name: m.ministry_invitation_decline_confirm(),
+      }),
+    ).toBeEnabled();
   });
 
   it('cancels the decline confirmation without calling the API', async () => {

@@ -1,12 +1,15 @@
 import { m } from '@church/i18n/messages';
 import { Link } from '@tanstack/react-router';
 import { isAxiosError } from 'axios';
+import { ChevronDownIcon, ChevronUpIcon, FilterIcon } from 'lucide-react';
+import { useState } from 'react';
 import { HeaderStatChip } from '@/components/header-stat-chip';
 import { RowActions } from '@/components/row-actions';
 import { Alert, AlertDescription } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
-import { DataTable } from '@/components/ui/data-table';
+import { DataTable, type DataTableColumn } from '@/components/ui/data-table';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Pending } from '@/components/ui/pending';
@@ -18,6 +21,7 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { Skeleton } from '@/components/ui/skeleton';
+import { CutTooltip } from '@/components/ui/tooltip';
 import {
   WorkspaceIntroPanel,
   WorkspacePage,
@@ -30,11 +34,14 @@ import type {
 } from '@/features/scheduling/components/prepare/schedules-list-page.types';
 import { useScheduleList } from '@/features/scheduling/hooks/use-schedule';
 import type { ScheduleFilters } from '@/features/scheduling/hooks/use-schedule.types';
+import { LG_MEDIA_QUERY, useMediaQuery } from '@/hooks/use-media-query';
 import {
   type ListSchedules200SchedulesItem,
   ListSchedulesPeriod,
   ListSchedulesStage,
 } from '@/infrastructure/api/churchAPI.schemas';
+import { cn } from '@/lib/utils';
+import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 import { useDebouncedSearch } from '@/shared/hooks/use-debounced-search';
 
@@ -78,7 +85,10 @@ function CycleCell({ cycle }: ListSchedules200SchedulesItem) {
     <span className="flex items-baseline gap-2">
       {cycle.name}
       {range ? (
-        <span className="text-muted-foreground text-xs">{range}</span>
+        // The Schedule's own page says the dates, so a narrow table leaves them out.
+        <span className="text-muted-foreground text-xs max-xl:hidden">
+          {range}
+        </span>
       ) : null}
     </span>
   );
@@ -110,20 +120,28 @@ function OpenAction(row: ListSchedules200SchedulesItem) {
       >
         {m.schedule_switch_prepare()}
       </Link>
-      <Link
-        to="/app/schedules/$ministryId/$cycleId/assign"
-        params={params}
-        aria-label={m.schedules_open_assign_label({ name })}
-        className={screenLink}
-      >
-        {m.schedule_switch_assign()}
-      </Link>
+      {row.canAssemble ? (
+        <Link
+          to="/app/schedules/$ministryId/$cycleId/assign"
+          params={params}
+          aria-label={m.schedules_open_assign_label({ name })}
+          className={screenLink}
+        >
+          {m.schedule_switch_assign()}
+        </Link>
+      ) : null}
     </RowActions>
   );
 }
 
 function FilterBar({ filters, options, onChange }: FilterBarProps) {
-  const { isChurchAdmin } = useCallerCapabilities();
+  const { access } = useCallerCapabilities();
+  const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
+  // Who sees the whole Church's Schedules always gets the filter; a leader only with several Ministries.
+  const seesWholeChurch = access.can({
+    permission: 'scheduling:schedules.view',
+    record: { churchId, ministryId: null },
+  });
   const committed = filters.search ?? '';
   const { search, setSearch, commitNow } = useDebouncedSearch({
     committed,
@@ -133,10 +151,17 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
   const ministryId = filters.ministryId ?? ANY;
   const stage = filters.attention ? ATTENTION : (filters.stage ?? ANY);
   const period = filters.period ?? 'current';
+  const [open, setOpen] = useState(false);
+  // What a phone folds and has changed from its default.
+  const activeCount = [
+    ministryId !== ANY,
+    stage !== ANY,
+    period !== 'current',
+  ].filter(Boolean).length;
   return (
     <form
       aria-label={m.schedules_filters_label()}
-      className="flex flex-col gap-3 md:flex-row md:items-end"
+      className="flex flex-col gap-3 md:flex-row md:flex-wrap md:items-end"
       onSubmit={(event) => {
         event.preventDefault();
         commitNow();
@@ -155,116 +180,149 @@ function FilterBar({ filters, options, onChange }: FilterBarProps) {
           className="min-h-11 md:min-h-0"
         />
       </div>
-      {isChurchAdmin || ministries.length > 1 ? (
+      <Button
+        type="button"
+        variant="outline"
+        className="min-h-11 md:hidden"
+        aria-expanded={open}
+        aria-controls="schedules-more-filters"
+        onClick={() => setOpen((value) => !value)}
+      >
+        <FilterIcon className="size-3.5" />
+        {m.my_schedule_filters_button()}
+        {activeCount > 0 ? (
+          <Badge variant="secondary">{activeCount}</Badge>
+        ) : null}
+        {open ? (
+          <ChevronUpIcon className="size-3.5" />
+        ) : (
+          <ChevronDownIcon className="size-3.5" />
+        )}
+      </Button>
+      <div
+        id="schedules-more-filters"
+        className={cn('flex-col gap-3 md:contents', open ? 'flex' : 'hidden')}
+      >
+        {seesWholeChurch || ministries.length > 1 ? (
+          <div className="flex flex-col gap-1">
+            <Label htmlFor="schedules-filter-ministry">
+              {m.schedules_filter()}
+            </Label>
+            <Select
+              value={ministryId}
+              onValueChange={(value) =>
+                onChange({
+                  ...filters,
+                  ministryId: !value || value === ANY ? undefined : value,
+                })
+              }
+            >
+              <SelectTrigger
+                id="schedules-filter-ministry"
+                className="min-h-11 w-full md:min-h-0 md:w-48"
+              >
+                <SelectValue>
+                  {ministries.find((ministry) => ministry.id === ministryId)
+                    ?.name ?? m.schedules_all_ministries()}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value={ANY}>
+                  {m.schedules_all_ministries()}
+                </SelectItem>
+                {ministries.map((ministry) => (
+                  <SelectItem key={ministry.id} value={ministry.id}>
+                    {ministry.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          </div>
+        ) : null}
         <div className="flex flex-col gap-1">
-          <Label htmlFor="schedules-filter-ministry">
-            {m.schedules_filter()}
+          <Label htmlFor="schedules-filter-status">
+            {m.schedules_filter_status()}
           </Label>
           <Select
-            value={ministryId}
+            value={stage}
             onValueChange={(value) =>
               onChange({
                 ...filters,
-                ministryId: !value || value === ANY ? undefined : value,
+                attention: value === ATTENTION || undefined,
+                stage:
+                  !value || value === ANY || value === ATTENTION
+                    ? undefined
+                    : (value as ListSchedulesStage),
               })
             }
           >
             <SelectTrigger
-              id="schedules-filter-ministry"
+              id="schedules-filter-status"
               className="min-h-11 w-full md:min-h-0 md:w-48"
             >
               <SelectValue>
-                {ministries.find((ministry) => ministry.id === ministryId)
-                  ?.name ?? m.schedules_all_ministries()}
+                {stage === ANY
+                  ? m.schedules_filter_any_status()
+                  : stage === ATTENTION
+                    ? m.schedules_filter_needs_attention()
+                    : stageName(stage)}
               </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value={ANY}>
-                {m.schedules_all_ministries()}
+                {m.schedules_filter_any_status()}
               </SelectItem>
-              {ministries.map((ministry) => (
-                <SelectItem key={ministry.id} value={ministry.id}>
-                  {ministry.name}
+              <SelectItem value={ATTENTION}>
+                {m.schedules_filter_needs_attention()}
+              </SelectItem>
+              {Object.values(ListSchedulesStage).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {stageName(value)}
                 </SelectItem>
               ))}
             </SelectContent>
           </Select>
         </div>
-      ) : null}
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="schedules-filter-status">
-          {m.schedules_filter_status()}
-        </Label>
-        <Select
-          value={stage}
-          onValueChange={(value) =>
-            onChange({
-              ...filters,
-              attention: value === ATTENTION || undefined,
-              stage:
-                !value || value === ANY || value === ATTENTION
-                  ? undefined
-                  : (value as ListSchedulesStage),
-            })
-          }
-        >
-          <SelectTrigger
-            id="schedules-filter-status"
-            className="min-h-11 w-full md:min-h-0 md:w-48"
+        <div className="flex flex-col gap-1">
+          <Label htmlFor="schedules-filter-period">
+            {m.schedules_filter_period()}
+          </Label>
+          <Select
+            value={period}
+            onValueChange={(value) =>
+              onChange({
+                ...filters,
+                period: (value as ListSchedulesPeriod | null) ?? undefined,
+              })
+            }
           >
-            <SelectValue>
-              {stage === ANY
-                ? m.schedules_filter_any_status()
-                : stage === ATTENTION
-                  ? m.schedules_filter_needs_attention()
-                  : stageName(stage)}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value={ANY}>
-              {m.schedules_filter_any_status()}
-            </SelectItem>
-            <SelectItem value={ATTENTION}>
-              {m.schedules_filter_needs_attention()}
-            </SelectItem>
-            {Object.values(ListSchedulesStage).map((value) => (
-              <SelectItem key={value} value={value}>
-                {stageName(value)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-      <div className="flex flex-col gap-1">
-        <Label htmlFor="schedules-filter-period">
-          {m.schedules_filter_period()}
-        </Label>
-        <Select
-          value={period}
-          onValueChange={(value) =>
-            onChange({
-              ...filters,
-              period: (value as ListSchedulesPeriod | null) ?? undefined,
-            })
-          }
-        >
-          <SelectTrigger
-            id="schedules-filter-period"
-            className="min-h-11 w-full md:min-h-0 md:w-40"
-          >
-            <SelectValue>{periodName(period)}</SelectValue>
-          </SelectTrigger>
-          <SelectContent>
-            {Object.values(ListSchedulesPeriod).map((value) => (
-              <SelectItem key={value} value={value}>
-                {periodName(value)}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+            <SelectTrigger
+              id="schedules-filter-period"
+              className="min-h-11 w-full md:min-h-0 md:w-40"
+            >
+              <SelectValue>{periodName(period)}</SelectValue>
+            </SelectTrigger>
+            <SelectContent>
+              {Object.values(ListSchedulesPeriod).map((value) => (
+                <SelectItem key={value} value={value}>
+                  {periodName(value)}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
       </div>
     </form>
   );
+}
+
+function scheduleColumns(): DataTableColumn[] {
+  return [
+    { id: 'ministry', name: m.schedules_filter(), isRowHeader: true },
+    { id: 'cycle', name: m.schedules_column_cycle() },
+    { id: 'status', name: m.schedules_filter_status() },
+    { id: 'actions', name: m.people_column_actions() },
+  ];
 }
 
 /** The caller's Schedules in server order: actionable stages first, Past behind the Period filter. */
@@ -273,8 +331,10 @@ export function SchedulesListPage({
   onFiltersChange,
 }: SchedulesListPageProps) {
   const query = useScheduleList({ filters });
-  const data =
-    query.isError && !query.isFetchNextPageError ? undefined : query.data;
+  const showStatus = useMediaQuery(LG_MEDIA_QUERY);
+  // A failed background refresh keeps the loaded list, as the prepare page does;
+  // only a read that never loaded shows the error.
+  const { data } = query;
   const rows = data?.pages.flatMap((page) => page.schedules) ?? [];
   const counts = data?.pages[0]?.counts;
   const options = data?.pages[0]?.options;
@@ -285,6 +345,10 @@ export function SchedulesListPage({
     filters.search || filters.ministryId || filters.stage || filters.attention,
   );
   const period = filters.period ?? 'current';
+  // Too narrow for all four from md to lg: the stage is on the Schedule's own page.
+  const columns = scheduleColumns().filter(
+    (column) => column.id !== 'status' || showStatus,
+  );
   // A new filter set shows the previous rows only as placeholder data.
   const loading = query.isLoading || query.isPlaceholderData;
   // The server defaults to current, so the default period stays off the request.
@@ -364,7 +428,7 @@ export function SchedulesListPage({
                   {[0, 1, 2].map((row) => (
                     <Skeleton
                       key={row}
-                      className="h-20 w-full md:mt-px md:h-[48px]"
+                      className="h-20 w-full md:mt-px md:h-12"
                     />
                   ))}
                 </Pending>
@@ -393,25 +457,19 @@ export function SchedulesListPage({
               <CardContent className="space-y-3">
                 <DataTable<ListSchedules200SchedulesItem>
                   aria-label={m.schedules_title()}
-                  columns={[
-                    {
-                      id: 'ministry',
-                      name: m.schedules_filter(),
-                      isRowHeader: true,
-                    },
-                    { id: 'cycle', name: m.schedules_column_cycle() },
-                    { id: 'status', name: m.schedules_filter_status() },
-                    { id: 'actions', name: m.people_column_actions() },
-                  ]}
+                  columns={columns}
                   items={rows}
                   rowId={({ item }) => rowIdOf(item)}
                   renderCell={({ item, column }) => {
                     switch (column.id) {
                       case 'ministry':
                         return (
-                          <span className="font-medium">
-                            {item.ministry.name}
-                          </span>
+                          <CutTooltip
+                            content={item.ministry.name}
+                            className="min-w-24 font-medium"
+                          >
+                            <span data-cut>{item.ministry.name}</span>
+                          </CutTooltip>
                         );
                       case 'cycle':
                         return <CycleCell {...item} />;

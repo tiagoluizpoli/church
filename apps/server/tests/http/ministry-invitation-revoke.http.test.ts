@@ -15,7 +15,7 @@ import {
   resetClock,
   setTestClock,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -27,18 +27,20 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { MinistryController } from '@/api/controllers/ministry-controller';
-import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
+import { createFastify } from '@/main/fastify/setup';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryController } from '@/modules/core/api/controllers/ministry-controller';
+import { DbMinistryInvitationManager } from '@/modules/core/application/db-ministry-invitation-manager';
 import {
   revokeChurchOffer,
   revokeMinistryHalf,
-} from '@/application/invitation-revocation';
-import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import { DrizzleRedemptionRepository } from '@/infrastructure/repositories';
-import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+} from '@/modules/core/application/invitation-revocation';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -92,9 +94,9 @@ async function buildApp({ wrapRepo }: BuildAppInput = {}) {
         repo: wrapRepo(harness.ministryInvitationRepository),
         roleRepository: harness.roleRepository,
         ministryRepository: harness.ministryRepository,
+        churchAccessRepository: harness.churchAccessRepository,
         authorityManager: harness.authorityManager,
         unitOfWork: harness.unitOfWork,
-        outboxRepository: harness.outboxRepository,
         notifications: harness.notifications,
         config: appConfig,
       })
@@ -171,7 +173,8 @@ async function churchOffer(input: ChurchOfferInput) {
     id: input.id,
     organizationId: CHURCH_A,
     email: input.email,
-    role: input.role ?? 'member',
+    betterAuthRole: 'member',
+    offeredAccessRole: input.role === 'admin' ? 'admin' : null,
     status: input.status ?? 'pending',
     expiresAt: input.expiresAt ?? FUTURE,
     inviterId: fx.userIds.admin,
@@ -425,7 +428,7 @@ describe('POST /ministries/:ministryId/invitations/:invitationId/revoke — auth
       Array(responses.length).fill(404),
     );
     expect(new Set(responses.map((res) => res.body)).size).toBe(1);
-    expect(unmanaged.json().error).toBe('MINISTRY_NOT_FOUND');
+    expect(unmanaged.json().error).toBe('NOT_FOUND');
     // A malformed id fails validation (#1221).
     expect(malformed.statusCode).toBe(422);
     expect(malformed.json().error).toBe('VALIDATION_ERROR');
@@ -605,7 +608,24 @@ describe('POST .../revoke — shared Church offer', () => {
     expect((await revoke(fx.worshipId, id)).statusCode).toBe(204);
     expect(await churchRow('ci-admin')).toMatchObject({
       ...revokedBy('admin'),
+      offeredAccessRole: 'admin',
+    });
+  });
+
+  it('keeps a pending Administrador offer when a leader revokes its last half (#1597)', async () => {
+    await churchOffer({
+      id: 'ci-admin-leader',
+      email: 'leader-half@revoke.test',
       role: 'admin',
+    });
+    const id = await ministryOffer({ churchInvitationId: 'ci-admin-leader' });
+    signIn('worshipLeader');
+
+    expect((await revoke(fx.worshipId, id)).statusCode).toBe(204);
+    expect(await invitationRow(id)).toMatchObject(revokedBy('worshipLeader'));
+    expect(await churchRow('ci-admin-leader')).toMatchObject({
+      status: 'pending',
+      offeredAccessRole: 'admin',
     });
   });
 

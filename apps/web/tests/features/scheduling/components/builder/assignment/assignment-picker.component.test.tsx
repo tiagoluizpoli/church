@@ -259,4 +259,33 @@ describe('AssignmentPicker', () => {
     expect(screen.queryByText('Unqualified Volunteer')).not.toBeInTheDocument();
     expect(screen.getByText('Qualified Volunteer')).toBeInTheDocument();
   });
+
+  it('opens as a drawer headed by its title on a phone', () => {
+    vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: false,
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    renderWithProviders(
+      <AssignmentPicker
+        open
+        title="Grace Hopper"
+        onOpenChange={vi.fn()}
+        trigger={<button type="button">Add</button>}
+        volunteers={[]}
+        onSelect={vi.fn()}
+      />,
+    );
+
+    expect(
+      screen.getByRole('dialog', { name: 'Grace Hopper' }),
+    ).toHaveAttribute('data-testid', 'assignment-picker');
+    expect(document.querySelector('[data-slot="drawer-content"]')).toBeTruthy();
+    expect(screen.getByRole('textbox')).not.toHaveFocus();
+    vi.restoreAllMocks();
+  });
 });

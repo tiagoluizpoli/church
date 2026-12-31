@@ -62,7 +62,14 @@ describe('rollback workflow', () => {
       environment,
     );
 
-    expect(group).toBe(deployJob?.concurrency?.group);
+    // The development deploy job names its target through the checks job.
+    expect(group).toBe(
+      deployJob?.concurrency?.group.replace(
+        // biome-ignore lint/suspicious/noTemplateCurlyInString: a GitHub Actions expression, not a template
+        '${{ needs.checks.outputs.environment }}',
+        environment,
+      ),
+    );
     expect(job.concurrency?.['cancel-in-progress']).toBe(false);
   });
 

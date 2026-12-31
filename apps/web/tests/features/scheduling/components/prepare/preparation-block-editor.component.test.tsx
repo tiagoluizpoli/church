@@ -19,7 +19,7 @@ import {
   SHIFT,
   SHIFT_ID,
 } from './preparation-block.fixtures';
-import type { PreparationBlock } from '@/features/scheduling/components/prepare/preparation-block.utils';
+import type { PreparationBlock } from '@/features/scheduling/components/prepare/preparation-block.utils.types';
 import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { startHangingRefetch } from '@/tests/setup/refetch';
@@ -481,7 +481,7 @@ it('shows authoritative response and Assignment counts linked to the affected sa
     }),
   );
   const user = userEvent.setup();
-  renderRoute({
+  const { router } = renderRoute({
     initialPath: EDITOR_PATH,
     churchTimezone: 'America/Sao_Paulo',
   });
@@ -512,6 +512,12 @@ it('shows authoritative response and Assignment counts linked to the affected sa
   expect(
     document.getElementById(`preparation-shift-${SHIFT_ID}`),
   ).toHaveTextContent('22:00');
+  // The link stays on this page, so the unsaved form isn't asked about. A native
+  // anchor doesn't reach the memory history, so push what the browser would.
+  const hash = `preparation-shift-${SHIFT_ID}`;
+  act(() => router.history.push(`${EDITOR_PATH}#${hash}`));
+  await waitFor(() => expect(router.state.location.hash).toBe(hash));
+  expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   expect(stage).toHaveValue(3);
   expect(
     screen.getByRole('radio', { name: m.shift_split_mode_equal() }),
@@ -533,18 +539,16 @@ it('warns before leaving an unsaved form, keeps edits when staying, and cancels 
     screen.getByRole('button', { name: m.usual_setup_cancel() }),
   );
   expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-    m.prepare_block_leave_title(),
+    m.leave_guard_title(),
   );
-  await user.click(
-    screen.getByRole('button', { name: m.prepare_block_stay() }),
-  );
+  await user.click(screen.getByRole('button', { name: m.leave_guard_stay() }));
   expect(stage).toHaveValue(29);
   expect(router.state.location.pathname).toBe(EDITOR_PATH);
   await user.click(
     screen.getByRole('button', { name: m.usual_setup_cancel() }),
   );
   await user.click(
-    screen.getByRole('button', { name: m.prepare_block_leave() }),
+    screen.getByRole('button', { name: m.leave_guard_confirm() }),
   );
   await waitFor(() =>
     expect(router.state.location.pathname).toBe(
@@ -568,15 +572,13 @@ it('guards the X close like Cancel: warns when dirty, leaves clean', async () =>
   );
   await user.click(close);
   expect(await screen.findByRole('alertdialog')).toHaveTextContent(
-    m.prepare_block_leave_title(),
+    m.leave_guard_title(),
   );
-  await user.click(
-    screen.getByRole('button', { name: m.prepare_block_stay() }),
-  );
+  await user.click(screen.getByRole('button', { name: m.leave_guard_stay() }));
   expect(router.state.location.pathname).toBe(EDITOR_PATH);
   await user.click(close);
   await user.click(
-    screen.getByRole('button', { name: m.prepare_block_leave() }),
+    screen.getByRole('button', { name: m.leave_guard_confirm() }),
   );
   await waitFor(() =>
     expect(router.state.location.pathname).toBe(
@@ -597,7 +599,7 @@ it('gives the narrow editor view a page heading', async () => {
   ).toBeInTheDocument();
 });
 
-it('keeps a published participation editable for an Event added to the Sent Cycle', async () => {
+it('keeps a published participation editable for an Event added to the Open Cycle', async () => {
   api.getCycleParticipation.mockResolvedValue({
     dayMarkers: ['2027-01-03'],
     totals: { blocks: 1, needsAttention: 0 },
@@ -831,7 +833,7 @@ it('keeps the draft visible and disables controls while a save is pending', asyn
   });
   await screen.findByRole('alertdialog');
   expect(
-    screen.getByRole('button', { name: m.prepare_block_leave() }),
+    screen.getByRole('button', { name: m.leave_guard_confirm() }),
   ).toBeDisabled();
   expect(router.state.location.pathname).toBe(EDITOR_PATH);
   await act(async () => {

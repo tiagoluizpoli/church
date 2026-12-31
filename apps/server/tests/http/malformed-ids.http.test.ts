@@ -1,21 +1,27 @@
 import { appConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
-import { EventController } from '@/api/controllers/event-controller';
-import { EventGroupController } from '@/api/controllers/event-group-controller';
-import { MinistryController } from '@/api/controllers/ministry-controller';
-import { MinistryRoleController } from '@/api/controllers/ministry-role-controller';
-import { PeopleController } from '@/api/controllers/people-controller';
-import { ScheduleExportController } from '@/api/controllers/schedule-export-controller';
-import { SectorController } from '@/api/controllers/sector-controller';
-import { SwapRequestController } from '@/api/controllers/swap-request-controller';
-import { UsualSetupController } from '@/api/controllers/usual-setup-controller';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { MinistryController } from '@/modules/core/api/controllers/ministry-controller';
+import { MinistryRoleController } from '@/modules/core/api/controllers/ministry-role-controller';
+import { PeopleController } from '@/modules/core/api/controllers/people-controller';
+import { SectorController } from '@/modules/core/api/controllers/sector-controller';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { EventGroupController } from '@/modules/scheduling/api/controllers/event-group-controller';
+import { ScheduleExportController } from '@/modules/scheduling/api/controllers/schedule-export-controller';
+import { SwapRequestController } from '@/modules/scheduling/api/controllers/swap-request-controller';
+import { UsualSetupController } from '@/modules/scheduling/api/controllers/usual-setup-controller';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import {
+  createRequestAuthorityGuard,
+  servingActor,
+} from '@/tests/test-support/request-authority';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -29,6 +35,7 @@ vi.mock('@/main/di/server-auth', () => ({
   },
 }));
 
+const VOLUNTEER_ID = '33333333-3333-4333-8333-333333333333';
 const CHURCH_ID = '11111111-1111-4111-8111-111111111111';
 const ID = '22222222-2222-4222-8222-222222222222';
 const BAD = 'not-a-uuid';
@@ -43,8 +50,12 @@ const activeChurchResolver = {
   resolve: vi.fn().mockResolvedValue({
     status: 'resolved',
     churchId: CHURCH_ID,
-    volunteerId: '33333333-3333-4333-8333-333333333333',
-    hasVolunteerMembership: true,
+    volunteerId: VOLUNTEER_ID,
+    actor: servingActor({
+      churchId: ChurchId.from(CHURCH_ID),
+      userId: UserId.from('user-1'),
+      volunteerId: VolunteerId.from(VOLUNTEER_ID),
+    }),
     autoSelected: false,
   }),
 };
@@ -54,6 +65,7 @@ const none = {} as never;
 const deps = {
   activeChurchResolver: activeChurchResolver as never,
   authorityGuard: none,
+  schedulingAuthority: none,
 };
 
 /** [family, method, url, the malformed field]. */
@@ -167,19 +179,17 @@ const ROUTES = [
     `/volunteer/availability-checks/${BAD}/answer`,
     'checkId',
   ],
-  ['event', 'GET', `/events?ministryId=${BAD}`, 'ministryId'],
-  ['event', 'GET', `/events/schedule-builder?eventId=${BAD}`, 'eventId'],
-  [
-    'event',
-    'GET',
-    `/events/schedule-builder?eventId=${ID}&ministryId=${BAD}`,
-    'ministryId',
-  ],
   [
     'people',
     'DELETE',
     `/people/user-1/ministry-memberships/${BAD}`,
     'membershipId',
+  ],
+  [
+    'people',
+    'DELETE',
+    `/people/user-1/ownership-transfer/${BAD}`,
+    'transferId',
   ],
   ['event-group', 'GET', `/ministries/${BAD}/event-groups`, 'ministryId'],
   ['event-group', 'PUT', `/ministries/${BAD}/event-groups`, 'ministryId'],
@@ -309,17 +319,16 @@ beforeAll(async () => {
     new SwapRequestController({
       sessionGateway: testSessionGateway(),
       ...deps,
+      // These routes ask who serves before they read the input.
+      authorityGuard: createRequestAuthorityGuard(),
       swapRequestManager: none,
     }),
-    new VolunteerController({
+    new VolunteerSchedulingController({
       sessionGateway: testSessionGateway(),
       ...deps,
+      // These routes ask who serves before they read the input.
+      authorityGuard: createRequestAuthorityGuard(),
       volunteerManager: none,
-    }),
-    new EventController({
-      sessionGateway: testSessionGateway(),
-      ...deps,
-      eventManager: none,
     }),
     new PeopleController({
       sessionGateway: testSessionGateway(),
@@ -327,6 +336,7 @@ beforeAll(async () => {
       config: appConfig,
       peopleListManager: none,
       churchAccessManager: none,
+      ownershipTransferManager: none,
       ministryMembershipManager: none,
     }),
     new EventGroupController({

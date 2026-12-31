@@ -2,43 +2,28 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { ChevronDown, CircleDashed, Minus, Plus } from 'lucide-react';
 import { type KeyboardEvent, memo, useMemo, useRef, useState } from 'react';
-import {
-  type ProposalCoverage,
-  type ProposalDay,
-  type ProposalExistingAssignee,
-  type ProposalNeed,
-  type ProposalShift,
-  proposalAdditionKey,
-} from '../../../utils/builder/assignment-proposal.utils';
+import { proposalAdditionKey } from '../../../utils/builder/assignment-proposal.utils';
 import { dateLabel } from '../../../utils/builder/cycle-builder-date.utils';
 import { CoverageMeter, PickNotes, ReasonPopover } from './proposal-parts';
+import type {
+  ExistingNameProps,
+  PickRowProps,
+  ProposalShiftTableProps,
+  RovingColumn,
+  RowsOfInput,
+  ShiftRow,
+  ShiftRowContent,
+} from './proposal-shift-table.types';
+import { DeletedAccountName } from '@/components/deleted-account-name';
 import { Checkbox } from '@/components/ui/checkbox';
-import type { GetAssignmentProposal200AdditionsItem } from '@/infrastructure/api/churchAPI.schemas';
 import { STRUCK } from '@/lib/struck';
 import { cn } from '@/lib/utils';
 import { formatTimeOf } from '@/shared/utils/church-time';
 
-type Addition = GetAssignmentProposal200AdditionsItem;
-
-interface RowPlace {
-  /** For a pick, its `proposalAdditionKey`. */
-  key: string;
-  need: ProposalNeed;
-  firstInNeed: boolean;
-  lastInShift: boolean;
-}
-
-type ShiftRowContent =
-  | { kind: 'existing'; assignee: ProposalExistingAssignee }
-  | { kind: 'addition'; addition: Addition }
-  | { kind: 'open'; count: number };
-
-type ShiftRow = RowPlace & ShiftRowContent;
-
-interface RowsOfInput {
-  shift: ProposalShift;
-  /** Normalised filter text; empty keeps every row. */
-  query: string;
+/** Who already holds the place; a deleted account (spec #1545) reads so. */
+function ExistingName({ assignee }: ExistingNameProps) {
+  if (assignee.volunteerId === null) return <DeletedAccountName />;
+  return assignee.name ?? m.builder_ui_the_volunteer();
 }
 
 /** Case- and accent-insensitive, so "joao" finds "João". */
@@ -99,27 +84,9 @@ const CELL =
 const HEAD = 'h-9 border-b px-3 font-normal';
 const COLUMNS = 5;
 
-type RovingColumn = 'day' | 'why' | 'include';
-
 function columnOf(id: string): RovingColumn {
   if (id.startsWith('day:')) return 'day';
   return id.endsWith(':why') ? 'why' : 'include';
-}
-
-interface PickRowProps {
-  row: ShiftRow;
-  dayLabel: string;
-  shiftLabel: string;
-  isExcluded: boolean;
-  ordinal: number | undefined;
-  total: number;
-  heavyLoad: number;
-  severeLoad: number;
-  locked: boolean;
-  /** Which of this row's controls holds the table's single tab stop. */
-  activeControl: RovingColumn | null;
-  onToggle: (addition: Addition) => void;
-  onActivate: (id: string) => void;
 }
 
 /** Memoised: toggling one pick re-renders that row, not all 150. */
@@ -196,13 +163,15 @@ const PickRow = memo(function PickRow({
               isExcluded && STRUCK,
             )}
           >
-            {row.kind === 'existing'
-              ? (row.assignee.name ?? m.builder_ui_the_volunteer())
-              : row.kind === 'addition'
-                ? row.addition.volunteerName
-                : row.count === 1
-                  ? m.builder_proposal_gap_one()
-                  : m.builder_proposal_gap_many({ count: row.count })}
+            {row.kind === 'existing' ? (
+              <ExistingName assignee={row.assignee} />
+            ) : row.kind === 'addition' ? (
+              row.addition.volunteerName
+            ) : row.count === 1 ? (
+              m.builder_proposal_gap_one()
+            ) : (
+              m.builder_proposal_gap_many({ count: row.count })
+            )}
           </span>
           {status && (
             <span className="min-w-0 truncate text-muted-foreground">
@@ -267,25 +236,6 @@ const PickRow = memo(function PickRow({
     </tr>
   );
 });
-
-interface ProposalShiftTableProps {
-  days: ProposalDay[];
-  coverageByDay: ReadonlyMap<string, ProposalCoverage>;
-  folded: ReadonlySet<string>;
-  onToggleDay: (day: string) => void;
-  /** Normalised filter text (`normaliseQuery`); empty shows everything. */
-  query: string;
-  excluded: ReadonlySet<string>;
-  ordinals: ReadonlyMap<string, number>;
-  /** Volunteer id → everything they would serve here. */
-  totals: ReadonlyMap<string, number>;
-  heavyLoad: number;
-  severeLoad: number;
-  locked: boolean;
-  timeZone: string;
-  /** Stable across renders, so memoised rows stay memoised. */
-  onToggle: (addition: Addition) => void;
-}
 
 /**
  * One line per place on desktop under a sticky header per day and per

@@ -188,6 +188,11 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     .getByRole('button', { name: m.builder_proposal_discard({}, ptBR) })
     .click();
   await expect(proposalDialog).toBeHidden();
+  // Closing gives focus back to what opened the surface.
+  const proposalButton = page.getByRole('button', {
+    name: m.builder_proposal_open({}, ptBR),
+  });
+  await expect(proposalButton).toBeFocused();
   await expect(requirement).toContainText(`0/${peopleNeeded}`);
   await expect(secondRequirement).toContainText(
     `0/${journey.worshipSecond.peopleNeeded}`,
@@ -203,6 +208,7 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     page.getByText(m.builder_proposal_applied({ count: 3 }, ptBR)),
   ).toBeVisible();
   await expect(proposalDialog).toBeHidden();
+  await expect(proposalButton).toBeFocused();
   const chips = (cell: typeof requirement) =>
     cell.getByTestId('assignment-chip');
   await expect(chips(requirement)).toHaveCount(2);
@@ -268,6 +274,8 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
   await expect(
     page.getByRole('button', { name: m.builder_ui_publish({}, ptBR) }),
   ).toHaveCount(0);
+  // With its opener gone, focus goes to the page heading.
+  await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
 
   const [worshipStateResponse, careStateResponse] = await Promise.all([
     page.request.get(
@@ -337,7 +345,7 @@ test('DL4-US4 leader applies a proposal over realistic availability, publishes b
     return body.affectedVolunteerCount;
   };
   const otherName = journey.personas.other.name;
-  const sendLabel = m.builder_send_updates({ count: 1 }, { locale: 'pt-BR' });
+  const sendLabel = m.builder_send_updates_one({}, { locale: 'pt-BR' });
   await choose({ from: volunteerName, name: otherName });
   await expect.poll(affectedCount).toBe(1);
   await expect(page.getByRole('button', { name: sendLabel })).toBeVisible();

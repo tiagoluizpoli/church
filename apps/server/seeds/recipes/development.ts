@@ -1,14 +1,14 @@
 import { addChurchMember } from '@church/db';
+import type { ObjectStorage } from '@lunalabs/file-storage';
 import {
   addCalendarDays,
   type CalendarDay,
   type Instant,
   parseTimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
 import { hashPassword } from 'better-auth/crypto';
-import type { ObjectStorage } from '../../src/domain/contracts/infrastructure/object-storage';
-import type { NotificationKind } from '../../src/domain/notification-kinds';
+import type { NotificationKind } from '../../src/main/di/notification-kinds.types';
 import { SEED_PERSONA_PASSWORD } from '../blueprints/credentials';
 import { DEVELOPMENT_BLUEPRINT } from '../blueprints/development';
 import type {
@@ -59,6 +59,7 @@ import {
 import { loadDevelopmentInbox } from './development-inbox';
 import { loadDevelopmentInvitations } from './development-invitations';
 import { loadDevelopmentSwapBoard } from './development-swap-board';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 
 export interface CreateDevelopmentRecipeInput {
   /** The day date-sensitive data is derived from; fixed for reproduction. */
@@ -72,7 +73,7 @@ export interface DevelopmentRecipeResult {
   church: SeededChurchSummary;
   secondChurch: SeededChurchSummary;
   keyPersonas: readonly KeyPersona[];
-  /** The previous complete month before the anchor's, sent and published. */
+  /** The previous complete month before the anchor's, opened and published. */
   historicalCycle: SeededHistoricalCycle;
   /** Kids' published Cycle for the month after the anchor's, holding the Swap requests. */
   swapBoardCycle: SeededHistoricalCycle;
@@ -295,6 +296,7 @@ interface LoadChurchDirectoryInput {
   passwordHash: string;
   userIdByEmail: Map<string, string>;
   objectStorage?: ObjectStorage;
+  anchor: CalendarDay;
 }
 
 /** One loaded Church directory, as the planning data built on it needs it. */
@@ -310,6 +312,7 @@ async function loadChurchDirectory({
   passwordHash,
   userIdByEmail,
   objectStorage,
+  anchor,
 }: LoadChurchDirectoryInput): Promise<SeededChurchDirectory> {
   const { church, adminInvitationId } = await buildProvisionedChurch({
     db,
@@ -322,6 +325,7 @@ async function loadChurchDirectory({
       kind: 'church-admin-invitation',
       parentIds: [blueprint.church.slug],
     }),
+    trialStartDay: anchor,
   });
   await buildChurchSettings({
     db,
@@ -529,6 +533,23 @@ function firstLeader({ ministry }: MinistryLeaderInput): Person {
   return leader;
 }
 
+interface FirstLeaderUserIdInput extends MinistryLeaderInput {
+  userIdByEmail: Map<string, string>;
+}
+
+function firstLeaderUserId({
+  ministry,
+  userIdByEmail,
+}: FirstLeaderUserIdInput): UserId {
+  const { email } = firstLeader({ ministry });
+  const id = requireId({
+    ids: userIdByEmail,
+    key: email,
+    description: `User ${email}`,
+  });
+  return UserId.from(id);
+}
+
 interface NoonBeforeAnchorInput {
   anchor: CalendarDay;
   timeZone: string;
@@ -625,9 +646,15 @@ async function loadMemberInbox({
           ministryId: structure.ministryId,
           ministryName: ministryBlueprint.name,
           actorName: firstLeader({ ministry: ministryBlueprint }).name,
-          ministryAccessLevel: membership.ministryAccessLevel,
+          ministryAccessLevel: 'volunteer',
           roleNames: [...roleNames],
         },
+      },
+      named: {
+        actor: firstLeaderUserId({
+          ministry: ministryBlueprint,
+          userIdByEmail,
+        }),
       },
       createdAt: addedAt,
       readAt:
@@ -772,6 +799,9 @@ async function loadMinistryStates({
         message: removal.message,
       },
     },
+    named: {
+      actor: firstLeaderUserId({ ministry: removal.ministry, userIdByEmail }),
+    },
     createdAt: removedAt,
   });
 
@@ -859,12 +889,14 @@ export function createDevelopmentRecipe({
         passwordHash,
         userIdByEmail,
         objectStorage,
+        anchor,
       });
       const { church: secondChurch } = await loadChurchDirectory({
         db,
         blueprint: blueprint.second,
         passwordHash,
         userIdByEmail,
+        anchor,
       });
       const { church } = primary;
 
@@ -953,6 +985,30 @@ export function createDevelopmentRecipe({
         states: blueprint.ministryStates,
         ministries: primary.ministries,
         volunteerIdByEmail: primary.volunteerIdByEmail,
+      });
+
+      const secondAdminId = await buildPersonUser({
+        context: { db, churchId: church.id, passwordHash, userIdByEmail },
+        person: blueprint.secondPrimaryAdmin,
+      });
+      await buildNewChurchMemberships({
+        db,
+        churchId: church.id,
+        accessLevel: 'admin',
+        memberships: [
+          {
+            userId: secondAdminId,
+            id: deriveSeedId({
+              kind: 'church-membership',
+              parentIds: [church.id, secondAdminId],
+            }),
+          },
+        ],
+      });
+      // No Church Membership at all: signs in to the no-Church screens.
+      await buildPersonUser({
+        context: { db, churchId: church.id, passwordHash, userIdByEmail },
+        person: blueprint.withoutChurch,
       });
 
       for (const persona of blueprint.keyPersonas) {

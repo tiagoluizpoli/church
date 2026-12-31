@@ -1,10 +1,10 @@
 import { allowedOrigins, DESKTOP_ORIGIN } from '@church/auth/allowed-origins';
-import { DomainError } from '@church/core';
 import { env } from '@church/env/server';
 import { m } from '@church/i18n/messages';
 import fastifyCors from '@fastify/cors';
 import swagger from '@fastify/swagger';
 import swaggerUi from '@fastify/swagger-ui';
+import { DomainError } from '@lunalabs/building-blocks';
 import apiReference from '@scalar/fastify-api-reference';
 import Fastify from 'fastify';
 import {
@@ -17,45 +17,9 @@ import {
 } from 'fastify-type-provider-zod';
 import pino from 'pino';
 import PinoPretty from 'pino-pretty';
-import {
-  originErrorResponses,
-  requestValidationErrorResponses,
-} from '../../api/dtos/error-response.dto';
-import { connectionErrorCode } from '../../api/utils/connection-error';
-import { debugEndpointsEnabled } from '../../api/utils/debug-endpoints';
-import { declareRefusals } from '../../api/utils/declare-refusals';
-import { registerE2eTargetHeader } from '../../api/utils/e2e-target-header';
-import {
-  archiveBlockers,
-  conflictingCycles,
-  domainErrorMessage,
-  existingInvitation,
-  flaggedBlocks,
-  headcountFloors,
-  invalidEvents,
-  outsideEvents,
-  publishedShiftIds,
-  remindAvailableAt,
-  shiftResponses,
-  templateCollisions,
-  upcomingAssignments,
-  validationField,
-  validationReason,
-} from '../../api/utils/error-messages';
-import { errorStatus } from '../../api/utils/error-table';
-import { RefusalError } from '../../api/utils/refusal-error';
-import { refuse } from '../../api/utils/refuse';
-import { requestLocale } from '../../api/utils/request-locale';
-import { ChurchId, UserId, VolunteerId } from '../../domain/branded-ids';
-import { HardConstraintError } from '../../domain/conflict/errors/hard-constraint-error';
-import {
-  redactUrl,
-  serializeError,
-  serializeRequest,
-} from '../../infrastructure/privacy/privacy';
-import { AuthBackendUnavailableError } from '../../infrastructure/services/auth-backend-unavailable-error';
 import { auth } from '../di/server-auth';
 import { fastifyOtel } from '../instrumentation';
+import { domainErrorMessage, errorStatus } from './error-catalog';
 import { requestId } from './request-id';
 import type {
   CreateFastifyInput,
@@ -63,7 +27,50 @@ import type {
   LoggingOptionsInput,
   ReportUnexpectedInput,
   SendServiceUnavailableInput,
+  SignedOutMeanwhileInput,
 } from './setup.types';
+import { registerE2eTargetHeader } from '@/modules/core/api/utils/e2e-target-header';
+import {
+  archiveBlockers,
+  archiveRemovable,
+  conflictingCycles,
+  existingInvitation,
+  invalidEvents,
+  outsideEvents,
+  templateCollisions,
+  validationField,
+  validationReason,
+} from '@/modules/core/api/utils/error-messages';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import {
+  redactUrl,
+  serializeError,
+  serializeRequest,
+} from '@/modules/core/infrastructure/privacy/privacy';
+import { AuthBackendUnavailableError } from '@/modules/core/infrastructure/services/auth-backend-unavailable-error';
+import {
+  flaggedBlocks,
+  headcountFloors,
+  publishedShiftIds,
+  remindAvailableAt,
+  shiftResponses,
+  upcomingAssignments,
+} from '@/modules/scheduling/api/utils/scheduling-error-messages';
+import { HardConstraintError } from '@/modules/scheduling/domain/conflict/errors/hard-constraint-error';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import {
+  originErrorResponses,
+  requestValidationErrorResponses,
+} from '@/shared/api/dtos/error-response.dto';
+import { connectionErrorCode } from '@/shared/api/utils/connection-error';
+import { debugEndpointsEnabled } from '@/shared/api/utils/debug-endpoints';
+import { declareRefusals } from '@/shared/api/utils/declare-refusals';
+import { headersFromRequest } from '@/shared/api/utils/headers';
+import { RefusalError } from '@/shared/api/utils/refusal-error';
+import { refuse } from '@/shared/api/utils/refuse';
+import { requestLocale } from '@/shared/api/utils/request-locale';
 
 // moduleResolution:bundler cannot expose call signatures for CJS export= packages.
 // Cast to a concrete factory type so TypeScript knows the return value is a FastifyInstance.
@@ -129,7 +136,8 @@ export async function createFastify({
   locale: localeSettings,
   errorReporter,
   logStream,
-}: CreateFastifyInput) {
+  sessionGateway,
+}: CreateFastifyInput): Promise<FastifyTypedInstance> {
   const isTest = env.NODE_ENV === 'test';
   const isProd = env.NODE_ENV === 'production';
 
@@ -154,7 +162,8 @@ export async function createFastify({
       'X-Requested-With',
       'traceparent',
     ],
-    exposedHeaders: ['x-request-id'],
+    // `date` lets the web count server deadlines on a device with a wrong clock.
+    exposedHeaders: ['x-request-id', 'date'],
     credentials: true,
     maxAge: 86400,
   });
@@ -280,12 +289,20 @@ export async function createFastify({
     });
   }
 
-  app.setErrorHandler((error, request, reply) => {
+  app.setErrorHandler(async (error, request, reply) => {
     const { locale } = request;
     const url = redactUrl({ url: request.url });
     const genericError = m.common_generic_error({}, { locale });
+    if (await signedOutMeanwhile({ sessionGateway, error, request })) {
+      request.log.warn(
+        { err: error, url },
+        'Session gone while the request ran: answering 401',
+      );
+      return refuse({ reply, request, code: 'UNAUTHORIZED' });
+    }
     if (error instanceof RefusalError) {
-      return refuse({ reply, request, code: error.code });
+      const { code, sentence } = error;
+      return refuse({ reply, request, code, sentence });
     }
     if (error instanceof DomainError) {
       const status = errorStatus({ code: error.code }) ?? 500;
@@ -305,6 +322,7 @@ export async function createFastify({
           : validationReason(error);
       const field = validationField(error);
       const blockers = archiveBlockers(error);
+      const removable = archiveRemovable(error);
       const existing = existingInvitation(error);
       const assignments = upcomingAssignments(error);
       const cycles = conflictingCycles(error);
@@ -322,6 +340,7 @@ export async function createFastify({
         ...(reason && { reason }),
         ...(field && { field }),
         ...(blockers && { blockers }),
+        ...(removable && { removable }),
         ...(existing && { existingInvitation: existing }),
         ...(assignments && { assignments }),
         ...(cycles && { conflictingCycles: cycles }),
@@ -437,4 +456,24 @@ export async function createFastify({
   });
 
   return app;
+}
+
+/**
+ * Whether a signed-in request failed because its account was deleted while
+ * it waited: its session is gone now. Unknown when the auth backend is the
+ * failure or does not answer; the error is then answered as it is.
+ */
+async function signedOutMeanwhile({
+  sessionGateway,
+  error,
+  request,
+}: SignedOutMeanwhileInput): Promise<boolean> {
+  if (!sessionGateway || !request.userId) return false;
+  // An outage is no deleted account, and a lookup would only add to its load.
+  if (error instanceof AuthBackendUnavailableError) return false;
+  if (connectionErrorCode({ error })) return false;
+  const session = await sessionGateway
+    .lookup({ headers: headersFromRequest(request) })
+    .catch(() => undefined);
+  return session === null;
 }

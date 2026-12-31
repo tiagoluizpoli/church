@@ -3,6 +3,13 @@
 import { Menu as MenuPrimitive } from '@base-ui/react/menu';
 import { CheckIcon, ChevronRightIcon } from 'lucide-react';
 import type * as React from 'react';
+import type {
+  DropdownMenuCheckboxItemProps,
+  DropdownMenuItemProps,
+  DropdownMenuLabelProps,
+  DropdownMenuRadioItemProps,
+  DropdownMenuSubTriggerProps,
+} from './dropdown-menu.types';
 import { cn } from '@/lib/utils';
 
 function DropdownMenu({ ...props }: MenuPrimitive.Root.Props) {
@@ -24,14 +31,16 @@ function DropdownMenuContent({
   sideOffset = 4,
   className,
   style,
+  container,
   ...props
 }: MenuPrimitive.Popup.Props &
+  Pick<MenuPrimitive.Portal.Props, 'container'> &
   Pick<
     MenuPrimitive.Positioner.Props,
     'align' | 'alignOffset' | 'side' | 'sideOffset'
   >) {
   return (
-    <MenuPrimitive.Portal>
+    <MenuPrimitive.Portal container={container}>
       {/* `pointer-events: auto` (class + inline, belt-and-suspenders) undoes
        * vaul's `document.body.style.pointerEvents = 'none'` while a
        * `MobileDrawer` is open — that inline style on `body` cascades by
@@ -64,10 +73,6 @@ function DropdownMenuGroup({ ...props }: MenuPrimitive.Group.Props) {
   return <MenuPrimitive.Group data-slot="dropdown-menu-group" {...props} />;
 }
 
-type DropdownMenuLabelProps = MenuPrimitive.GroupLabel.Props & {
-  inset?: boolean;
-};
-
 function DropdownMenuLabel({
   className,
   inset,
@@ -86,11 +91,6 @@ function DropdownMenuLabel({
   );
 }
 
-type DropdownMenuItemProps = MenuPrimitive.Item.Props & {
-  inset?: boolean;
-  variant?: 'default' | 'destructive';
-};
-
 function DropdownMenuItem({
   className,
   inset,
@@ -103,7 +103,7 @@ function DropdownMenuItem({
       data-inset={inset}
       data-variant={variant}
       className={cn(
-        "group/dropdown-menu-item radius-control relative flex cursor-default select-none items-center gap-2 px-2.5 py-2 text-xs outline-hidden focus:bg-accent focus:text-accent-foreground active:bg-accent active:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-inset:pl-7 data-[variant=destructive]:text-destructive data-disabled:opacity-50 data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:active:bg-destructive/10 data-[variant=destructive]:focus:text-destructive dark:data-[variant=destructive]:focus:bg-destructive/20 dark:data-[variant=destructive]:active:bg-destructive/20 [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 data-[variant=destructive]:*:[svg]:text-destructive",
+        "group/dropdown-menu-item radius-control relative flex cursor-default select-none items-center gap-2 px-2.5 py-2 text-xs outline-hidden focus:bg-accent focus:text-accent-foreground active:bg-accent active:text-accent-foreground not-data-[variant=destructive]:focus:**:text-accent-foreground data-disabled:pointer-events-none data-inset:pl-7 data-[variant=destructive]:text-destructive data-disabled:opacity-50 data-[variant=destructive]:focus:bg-destructive/10 data-[variant=destructive]:active:bg-destructive/10 data-[variant=destructive]:focus:text-destructive [&_svg:not([class*='size-'])]:size-4 [&_svg]:pointer-events-none [&_svg]:shrink-0 data-[variant=destructive]:*:[svg]:text-destructive",
         className,
       )}
       {...props}
@@ -114,10 +114,6 @@ function DropdownMenuItem({
 function DropdownMenuSub({ ...props }: MenuPrimitive.SubmenuRoot.Props) {
   return <MenuPrimitive.SubmenuRoot data-slot="dropdown-menu-sub" {...props} />;
 }
-
-type DropdownMenuSubTriggerProps = MenuPrimitive.SubmenuTrigger.Props & {
-  inset?: boolean;
-};
 
 function DropdownMenuSubTrigger({
   className,
@@ -153,7 +149,7 @@ function DropdownMenuSubContent({
     <DropdownMenuContent
       data-slot="dropdown-menu-sub-content"
       className={cn(
-        'radius-floating data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 w-auto min-w-[96px] bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-closed:animate-out data-open:animate-in',
+        'radius-floating data-[side=bottom]:slide-in-from-top-2 data-[side=left]:slide-in-from-right-2 data-[side=right]:slide-in-from-left-2 data-[side=top]:slide-in-from-bottom-2 data-open:fade-in-0 data-open:zoom-in-95 data-closed:fade-out-0 data-closed:zoom-out-95 w-auto min-w-24 bg-popover text-popover-foreground shadow-lg ring-1 ring-foreground/10 duration-100 data-closed:animate-out data-open:animate-in',
         className,
       )}
       align={align}
@@ -164,10 +160,6 @@ function DropdownMenuSubContent({
     />
   );
 }
-
-type DropdownMenuCheckboxItemProps = MenuPrimitive.CheckboxItem.Props & {
-  inset?: boolean;
-};
 
 function DropdownMenuCheckboxItem({
   className,
@@ -208,10 +200,6 @@ function DropdownMenuRadioGroup({ ...props }: MenuPrimitive.RadioGroup.Props) {
     />
   );
 }
-
-type DropdownMenuRadioItemProps = MenuPrimitive.RadioItem.Props & {
-  inset?: boolean;
-};
 
 function DropdownMenuRadioItem({
   className,

@@ -1,6 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { existsSync, renameSync, writeFileSync } from 'node:fs';
+import { existsSync, readdirSync, renameSync, writeFileSync } from 'node:fs';
 import { basename, dirname, join } from 'node:path';
 import {
   machineScopedWorktree,
@@ -452,9 +452,23 @@ interface RootInput {
 /** Package value files present in this worktree (ADR-0005: packages never
  * hold values; the root `.env.local` does). */
 function presentPackageValueFiles(input: RootInput): string[] {
-  return PACKAGE_VALUE_FILES.filter((file) =>
-    existsSync(join(input.root, file)),
-  );
+  return [
+    ...PACKAGE_VALUE_FILES.filter((file) => existsSync(join(input.root, file))),
+    ...presentLibValueFiles(input),
+  ];
+}
+
+/** Any `.env*` value file beside a libs/ package's schema; `.env.schema` holds none. */
+function presentLibValueFiles(input: RootInput): string[] {
+  const libs = join(input.root, 'libs');
+  if (!existsSync(libs)) return [];
+  return readdirSync(libs, { withFileTypes: true })
+    .filter((entry) => entry.isDirectory())
+    .flatMap((entry) =>
+      readdirSync(join(libs, entry.name))
+        .filter((file) => file.startsWith('.env') && file !== '.env.schema')
+        .map((file) => `libs/${entry.name}/${file}`),
+    );
 }
 
 interface WriteAtomicallyInput {
@@ -511,9 +525,12 @@ export function valueFilePaths(input: CwdInput): string[] {
   const context = worktreeContext(input);
 
   return [
-    ...[LOCAL_ENV_FILE, LEGACY_ENV_FILE, ...PACKAGE_VALUE_FILES].map((file) =>
-      join(context.root, file),
-    ),
+    ...[
+      LOCAL_ENV_FILE,
+      LEGACY_ENV_FILE,
+      ...PACKAGE_VALUE_FILES,
+      ...presentLibValueFiles({ root: context.root }),
+    ].map((file) => join(context.root, file)),
     sharedValuesPath({ commonDir: context.commonDir }),
   ];
 }

@@ -17,20 +17,13 @@ import {
   vi,
 } from 'vitest';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
 import { buildSector } from '@/seeds/builders/ministry';
 import { buildAssignment } from '@/seeds/builders/scheduling';
 import {
   buildAvailabilityCheck,
   buildUnavailableShift,
 } from '@/seeds/builders/unavailable-shift';
-import {
-  createSchedulingManagers,
-  seedRequirement,
-  seedRole,
-  seedShift,
-  seedVolunteerMembership,
-} from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   createSchedulingPhase3Cycle,
   createSchedulingPhase3EventGraph,
@@ -42,6 +35,13 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import {
+  createSchedulingManagers,
+  seedRequirement,
+  seedRole,
+  seedShift,
+  seedVolunteerMembership,
+} from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -53,7 +53,10 @@ const mockGetSession = vi.mocked(
 );
 
 const activeChurchResolver = { resolve: vi.fn() };
-const authorityGuard = { decideManageMinistry: vi.fn() };
+const authorityGuard = {
+  decidePermissionAnywhere: vi.fn(),
+  decideMinistryPermission: vi.fn(),
+};
 
 let app: FastifyTypedInstance;
 
@@ -70,6 +73,7 @@ beforeAll(async () => {
     availabilityCheckManager: {} as never,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: authorityGuard as never,
+    schedulingAuthority: authorityGuard as never,
   });
   await app.register(
     async (instance) => {
@@ -109,13 +113,14 @@ async function seedBase() {
     volunteerId: seed.adminVolunteerId,
     autoSelected: false,
   });
-  authorityGuard.decideManageMinistry.mockResolvedValue({ allowed: true });
+  authorityGuard.decidePermissionAnywhere.mockResolvedValue({ allowed: true });
+  authorityGuard.decideMinistryPermission.mockResolvedValue({ allowed: true });
   const cycle = await createSchedulingPhase3Cycle({
     churchId: seed.churchAId,
     name: 'September 2026',
     startDate: new Date('2026-09-01T00:00:00.000Z'),
     endDate: new Date('2026-10-01T00:00:00.000Z'),
-    state: 'sent',
+    state: 'open',
   });
   return { seed, cycle };
 }

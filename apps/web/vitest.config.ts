@@ -35,6 +35,9 @@ export default defineConfig({
     ],
   },
   test: {
+    // Own module cache per workspace: the shared root default is cleared
+    // under parallel runs (#1672). Resolved from this package's root.
+    fsModuleCachePath: 'node_modules/.vitest-cache',
     globals: true,
     // Caps Vitest's worker count instead of forking per CPU core. Turbo
     // already runs multiple packages concurrently (--concurrency=2 for

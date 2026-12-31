@@ -23,7 +23,7 @@ describe('no-access route (F10)', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     getSession.mockResolvedValue({
-      data: { user: { id: 'u1' }, session: {} },
+      data: { user: { id: 'u1', email: 'marta@example.test' }, session: {} },
     });
   });
 
@@ -32,6 +32,26 @@ describe('no-access route (F10)', () => {
 
     expect(await screen.findByText(m.no_access_title())).toBeVisible();
     expect(screen.getByText(m.no_access_generic_body())).toBeVisible();
+  });
+
+  it('shows in the centred full-screen panel, the focus on its heading (#1987)', async () => {
+    renderRoute({ initialPath: '/app/no-access' });
+
+    const panel = await screen.findByRole('region', {
+      name: m.no_access_title(),
+    });
+    expect(panel).toHaveClass('mx-auto', 'text-center');
+    expect(
+      screen.getByRole('heading', { level: 1, name: m.no_access_title() }),
+    ).toHaveFocus();
+  });
+
+  it('puts the panel inside the main landmark', async () => {
+    renderRoute({ initialPath: '/app/no-access' });
+
+    expect(await screen.findByRole('main')).toHaveTextContent(
+      m.no_access_title(),
+    );
   });
 
   it('names the former Church when redirected here with removedFrom', async () => {
@@ -43,6 +63,27 @@ describe('no-access route (F10)', () => {
         m.no_access_removed_from({ churchName: 'Igreja Central' }),
       ),
     ).toBeVisible();
+  });
+
+  it.each([
+    '/app/no-access',
+    '/app/no-access?removedFrom=Igreja+Central',
+  ])('says which e-mail is signed in, at %s (#2009)', async (initialPath) => {
+    renderRoute({ initialPath });
+
+    expect(
+      await screen.findByText(
+        m.no_access_signed_in_as({ email: 'marta@example.test' }),
+      ),
+    ).toBeVisible();
+  });
+
+  it('links to My account, so a person with no Church can still delete it', async () => {
+    renderRoute({ initialPath: '/app/no-access' });
+
+    expect(
+      await screen.findByRole('link', { name: m.account_page_title() }),
+    ).toHaveAttribute('href', '/app/account');
   });
 
   it('signs out and navigates to /login when the Sign out button is clicked', async () => {

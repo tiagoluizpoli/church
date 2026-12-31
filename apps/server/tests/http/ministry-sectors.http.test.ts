@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto';
-import { NotFoundError } from '@church/core';
-import { ministry, sector } from '@church/db';
+import { event, eventTimeBlock, ministry, sector } from '@church/db';
 import { m } from '@church/i18n/messages';
+import { NotFoundError } from '@lunalabs/building-blocks';
 import {
   addCalendarDays,
   type Instant,
@@ -9,7 +9,7 @@ import {
   parseInstant,
   parseTimeOfDay,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -20,21 +20,24 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { SectorController } from '@/api/controllers/sector-controller';
-import { UsualSetupController } from '@/api/controllers/usual-setup-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbMinistryManager } from '@/application/db-ministry-manager';
-import { DbSectorManager } from '@/application/db-sector-manager';
-import { ChurchId, MinistryId, SectorId } from '@/domain/branded-ids';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleSectorRepository } from '@/infrastructure/repositories/drizzle-sector.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
-import { DrizzleUsualSetupRepository } from '@/infrastructure/repositories/drizzle-usual-setup.repository';
-import { DrizzleVolunteerRepository } from '@/infrastructure/repositories/drizzle-volunteer.repository';
+import { permissionCatalog } from '@/main/di/permission-catalog';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { SectorController } from '@/modules/core/api/controllers/sector-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
+import { DbSectorManager } from '@/modules/core/application/db-sector-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { SectorId } from '@/modules/core/domain/branded-ids/sector-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleSectorRepository } from '@/modules/core/infrastructure/repositories/drizzle-sector.repository';
+import { UsualSetupController } from '@/modules/scheduling/api/controllers/usual-setup-controller';
+import { DrizzleSchedulingArchiveBlockers } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-archive-blockers';
+import { DrizzleUsualSetupRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-usual-setup.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -55,7 +58,8 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
-import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -63,6 +67,8 @@ import {
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -79,7 +85,7 @@ let app: FastifyTypedInstance;
 
 beforeAll(async () => {
   const db = schedulingTestDb;
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -88,20 +94,20 @@ beforeAll(async () => {
   // Active Church selection are seams.
   const authorityGuard = new AuthorityGuard({
     manager: new DbAuthorityManager({
+      permissionCatalog,
       actorRepository: new DrizzleAuthorityActorResolver({ db }),
       scopeRepository: {} as never,
-      eventRepository: {} as never,
-      eventTimeBlockRepository: {} as never,
       ministryRepository: ministryRepo,
     }),
   });
   const ministryManager = new DbMinistryManager({
     ministryRepo,
-    volunteerRepo: new DrizzleVolunteerRepository({ db }),
     invitationRepo: {} as never,
+    churchAccessRepository: {} as never,
     unitOfWork: new DrizzleUnitOfWork({ db }),
     sectorRepo: {} as never,
     roleRepo: {} as never,
+    servedModules: buildDrizzleServedModules({ db }),
   });
   // The competing UsualSetup write path, for the archive race proof.
   const usualSetupController = new UsualSetupController({
@@ -118,6 +124,9 @@ beforeAll(async () => {
       sectorRepository: new DrizzleSectorRepository({ db }),
       ministryRepository: ministryRepo,
       unitOfWork: new DrizzleUnitOfWork({ db }),
+      archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard,
@@ -625,7 +634,7 @@ async function seedRequirement(
       peopleNeeded: 1,
     });
   }
-  return { cycle, event, block };
+  return { cycle, event, block, participation };
 }
 
 async function seedUsualSetup(sectorId: string) {
@@ -651,7 +660,7 @@ async function seedUsualSetup(sectorId: string) {
     ministryId: fixture.worshipId,
     sourceTemplateTimeBlockId: block.id,
     id: randomUUID(),
-    serves: false,
+    serves: true,
     shiftSplit: { kind: 'equal', count: 1 },
     headcounts: [
       { shiftIndex: 0, sectorId, roleId: fixture.roleId, peopleNeeded: 2 },
@@ -726,6 +735,79 @@ describe('POST /ministries/:ministryId/sectors/:sectorId/archive', () => {
       })),
     });
     expect((await storedSector(fixture.stageId))?.archivedAt).toBeNull();
+  });
+
+  it('archives a Sector used only by a cancelled Event, its blocks still active', async () => {
+    const cancelled = await seedRequirement(fixture.stageId, {
+      title: 'Cancelled',
+      start: parseInstant({ value: '2026-06-20T12:00:00Z' }),
+      end: parseInstant({ value: '2026-06-20T14:00:00Z' }),
+    });
+    await schedulingTestDb
+      .update(event)
+      .set({ status: 'cancelled' })
+      .where(eq(event.id, cancelled.event.id));
+    signIn('admin');
+
+    expect((await archive(fixture.worshipId, fixture.stageId)).statusCode).toBe(
+      204,
+    );
+  });
+
+  it('counts only the live block of an Event, naming it alone, until that one is cancelled too', async () => {
+    const db = schedulingTestDb;
+    const live = await seedRequirement(fixture.stageId, {
+      title: 'Sunday',
+      start: parseInstant({ value: '2026-06-20T12:00:00Z' }),
+      end: parseInstant({ value: '2026-06-20T16:00:00Z' }),
+    });
+    const span = {
+      start: parseInstant({ value: '2026-06-20T14:00:00Z' }),
+      end: parseInstant({ value: '2026-06-20T16:00:00Z' }),
+    };
+    const cancelledBlock = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: live.event.id,
+      ...span,
+      status: 'cancelled',
+    });
+    const cancelledShift = await buildShift({
+      db,
+      churchId: CHURCH_A,
+      participationId: live.participation.id,
+      eventTimeBlockId: cancelledBlock.id,
+      ...span,
+    });
+    await buildShiftRequirement({
+      db,
+      churchId: CHURCH_A,
+      participationId: live.participation.id,
+      shiftId: cancelledShift.id,
+      roleId: fixture.roleId,
+      sectorId: fixture.stageId,
+      peopleNeeded: 1,
+    });
+    signIn('admin');
+
+    const refused = await archive(fixture.worshipId, fixture.stageId);
+
+    expect(refused.statusCode).toBe(409);
+    expect(
+      refused
+        .json()
+        .blockers.map(
+          (blocker: { eventTimeBlockId: string }) => blocker.eventTimeBlockId,
+        ),
+    ).toEqual([live.block.id]);
+
+    await db
+      .update(eventTimeBlock)
+      .set({ status: 'cancelled' })
+      .where(eq(eventTimeBlock.id, live.block.id));
+    expect((await archive(fixture.worshipId, fixture.stageId)).statusCode).toBe(
+      204,
+    );
   });
 
   it('refuses with a UsualSetup location for a retained headcount without any upcoming Event', async () => {
@@ -858,8 +940,8 @@ describe('archive racing a UsualSetup write', () => {
     const block = await seedUsualSetup(fixture.stageId);
     signIn('admin');
     const guard = gate(
-      DrizzleSectorRepository.prototype,
-      'listArchiveBlockers',
+      DrizzleSchedulingArchiveBlockers.prototype,
+      'listSectorArchiveBlockers',
     );
 
     const archived = archive(fixture.worshipId, fixture.babiesId);
@@ -891,8 +973,14 @@ describe('DbSectorManager on an archived Ministry', () => {
     const db = schedulingTestDb;
     const manager = new DbSectorManager({
       sectorRepository: new DrizzleSectorRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       unitOfWork: new DrizzleUnitOfWork({ db }),
+      archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     });
     const scope = {
       churchId: ChurchId.from(CHURCH_A),

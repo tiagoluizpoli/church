@@ -15,6 +15,8 @@ export interface DeduplicateSuggestionGroupsInput {
 export interface MoveTarget {
   id: string;
   sectorName: string;
+  /** No place left: listed, marked and not pickable (#1637). */
+  full: boolean;
 }
 /** A board shift×role whose people the picker ranks only once it opens. */
 export interface ShiftRolePickerSource {
@@ -54,12 +56,19 @@ export interface AssignmentPickerBaseProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   trigger: ReactElement;
+  /** Heads the drawer a phone opens. */
+  title?: string;
   hasAssignment?: boolean;
   onSelect: (volunteerId: string) => void;
   onSelectSuggestion?: (suggestion: SuggestedVolunteer) => void;
   onRemove?: () => void;
   moveTargets?: MoveTarget[];
   onMove?: (shiftRequirementId: string) => void;
+}
+/** What the trigger of a phone's picker carries while its drawer is mounted. */
+export interface OpenPickerTriggerProps
+  extends Omit<ClosedPickerTriggerProps, 'aria-expanded'> {
+  'aria-expanded': boolean;
 }
 /** What a closed picker's trigger carries, so it reads as the trigger it becomes. */
 export interface ClosedPickerTriggerProps {

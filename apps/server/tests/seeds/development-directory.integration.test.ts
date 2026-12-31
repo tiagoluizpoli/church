@@ -1,8 +1,12 @@
 import { appConfig } from '@church/app-config';
 import {
+  accessGrant,
   account,
+  actuallyServes,
   assignment,
   availabilityCheck,
+  bill,
+  billedMonth,
   church,
   churchAddress,
   churchContact,
@@ -23,9 +27,9 @@ import {
   ministryMembershipRole,
   ministryMembershipTeam,
   ministryParticipation,
+  operatorAction,
   organization,
   outboxMessage,
-  participationEventTimeBlockInclusion,
   role,
   sector,
   shift,
@@ -34,10 +38,11 @@ import {
   team,
   templateTimeBlock,
   user,
+  usuallyServes,
   usualSetup,
   volunteer,
 } from '@church/db';
-import { parseCalendarDay } from '@church/time';
+import { parseCalendarDay } from '@lunalabs/time';
 import { verifyPassword } from 'better-auth/crypto';
 import {
   and,
@@ -53,12 +58,13 @@ import {
 } from 'drizzle-orm';
 import { beforeAll, describe, expect, it } from 'vitest';
 import { expectAssignmentRequirementsToAgree } from './assignment-requirement-contract';
-import { NOTIFICATION_KIND_OPTIONS } from '@/domain/notification-kinds';
+import { NOTIFICATION_KIND_OPTIONS } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
 import {
   SEED_PERSONA_PASSWORD,
   SEED_PLATFORM_OPERATOR_ID,
 } from '@/seeds/blueprints/credentials';
+import { deriveSeedId } from '@/seeds/builders/derived-id';
 import { verifyDevelopmentGraph } from '@/seeds/development/verify';
 import { runSeedRecipe, type SeedWriter } from '@/seeds/recipe';
 import {
@@ -66,10 +72,14 @@ import {
   type DevelopmentRecipeResult,
 } from '@/seeds/recipes/development';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
+import { churchesWithoutOneOwner } from '@/tests/test-support/churches-without-one-owner';
+import { churchesWithoutSchedulingOn } from '@/tests/test-support/churches-without-scheduling-on';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { countStatementsOf } from '@/tests/test-support/statement-count';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 const ANCHOR = parseCalendarDay({ value: '2026-03-15' });
 /**
@@ -132,6 +142,12 @@ async function activeMembershipCounts({
     .orderBy(ministry.name);
 }
 
+/** Whether the raw row `mv` of `ministry_membership` belongs to a leader of that Ministry. */
+const leadsInRaw = sql`exists (select 1 from access_grant g
+  join volunteer holder on holder.user_id = g.user_id
+  where holder.id = mv.volunteer_id and g.ministry_id = mv.ministry_id
+    and g.role = 'ministry-leader')`;
+
 interface LeaderCountInput extends ChurchIdInput {
   ministryName: string;
 }
@@ -148,7 +164,7 @@ async function ministryLeaderCount({
       and(
         eq(ministry.churchId, churchId),
         eq(ministry.name, ministryName),
-        eq(ministryMembership.ministryAccessLevel, 'leader'),
+        eq(storedMinistryLevel, 'leader'),
         eq(ministryMembership.status, 'active'),
       ),
     );
@@ -319,6 +335,16 @@ describe('development seed recipe', () => {
     expect(loadStatements).toBeLessThanOrEqual(SEED_STATEMENT_BUDGET);
   });
 
+  it('issues no Bill: the billing-states recipe holds the Bills (spec #1551)', async () => {
+    const [bills] = await testDb.select({ value: count() }).from(bill);
+    const [months] = await testDb.select({ value: count() }).from(billedMonth);
+
+    expect({ bills: bills?.value, months: months?.value }).toEqual({
+      bills: 0,
+      months: 0,
+    });
+  });
+
   it('provisions the primary Church in America/Sao_Paulo and a second Church', async () => {
     const churches = await testDb
       .select({ id: organization.id, timezone: church.timezone })
@@ -333,6 +359,29 @@ describe('development seed recipe', () => {
       ]),
     );
     expect(seeded.anchor).toBe(ANCHOR);
+  });
+
+  it("records one Operator Action per seeded Church, its id derived from the Church's", async () => {
+    const rows = await testDb
+      .select({
+        id: operatorAction.id,
+        churchId: operatorAction.churchId,
+        kind: operatorAction.kind,
+        reason: operatorAction.reason,
+      })
+      .from(operatorAction);
+
+    expect(rows).toHaveLength(2);
+    expect(rows).toEqual(
+      expect.arrayContaining(
+        [seeded.church.id, seeded.secondChurch.id].map((churchId) => ({
+          id: deriveSeedId({ kind: 'operator-action', parentIds: [churchId] }),
+          churchId,
+          kind: 'church_provisioned',
+          reason: 'Seed: development recipe',
+        })),
+      ),
+    );
   });
 
   it('gives the primary Church a website and an accent colour, the second Church neither', async () => {
@@ -581,6 +630,19 @@ describe('development seed recipe', () => {
     ]);
   });
 
+  it("gives every Ministry Scheduling's part, serving with no Prep or Wrap-up time", async () => {
+    const ministries = await queryCount({
+      query: sql`select count(*) as value from ministry`,
+    });
+    const servingParts = await queryCount({
+      query: sql`select count(*) as value from ministry_scheduling_settings
+        where stop_requested_at is null and prep_minutes = 0 and wrap_up_minutes = 0`,
+    });
+
+    expect(ministries).toBe(6);
+    expect(servingParts).toBe(6);
+  });
+
   it("declares each primary Ministry's Roles and Sectors", async () => {
     const roles = await testDb
       .select({ ministry: ministry.name, role: role.name })
@@ -656,7 +718,8 @@ describe('development seed recipe', () => {
       ministry: string;
       level: string;
     }>(sql`
-      select u.email, m.name as ministry, mv.ministry_access_level::text as level
+      select u.email, m.name as ministry, 
+        case when ${leadsInRaw} then 'leader' else 'volunteer' end as level
       from ${ministryMembership} mv
       join ${ministry} m on m.id = mv.ministry_id
       join ${volunteer} v on v.id = mv.volunteer_id
@@ -677,7 +740,7 @@ describe('development seed recipe', () => {
     expect(
       await queryCount({
         query: sql`select count(*) as value from ${ministryMembership} mv
-          where mv.ministry_access_level = 'volunteer'
+          where not ${leadsInRaw}
             and not exists (select 1 from ${ministryMembershipRole} q where q.ministry_membership_id = mv.id)`,
       }),
     ).toBe(0);
@@ -749,7 +812,7 @@ describe('development seed recipe', () => {
       .where(
         and(
           eq(member.organizationId, seeded.secondChurch.id),
-          eq(member.role, 'admin'),
+          eq(storedChurchRole, 'owner'),
         ),
       );
     expect(secondAdmin?.value).toBe(1);
@@ -797,6 +860,53 @@ describe('development seed recipe', () => {
         volunteerHere: false,
         volunteersElsewhere: true,
       },
+    ]);
+  });
+
+  it('gives every Church with an admin exactly one Owner', async () => {
+    expect(await churchesWithoutOneOwner()).toEqual([]);
+  });
+
+  it('leaves Volunteer Scheduling on in both Churches', async () => {
+    expect(await churchesWithoutSchedulingOn()).toEqual([]);
+  });
+
+  it('gives Igreja Semente a second ChurchAdmin who did not redeem its provisioning invitation', async () => {
+    const admins = await testDb
+      .select({ email: user.email, role: storedChurchRole })
+      .from(member)
+      .innerJoin(user, eq(user.id, member.userId))
+      .where(
+        and(
+          eq(member.organizationId, seeded.church.id),
+          ne(storedChurchRole, 'member'),
+        ),
+      )
+      .orderBy(asc(user.email));
+    expect(admins).toEqual([
+      { email: 'helena.duarte@igreja-semente.test', role: 'owner' },
+      { email: 'silvia.tavares@igreja-semente.test', role: 'admin' },
+    ]);
+
+    const silviaInvitations = await testDb
+      .select({ value: count() })
+      .from(invitation)
+      .where(eq(invitation.email, 'silvia.tavares@igreja-semente.test'));
+    expect(silviaInvitations[0]?.value).toBe(0);
+  });
+
+  it('keeps a signed-in User who belongs to no Church', async () => {
+    const churchless = await testDb.execute<{
+      email: string;
+      memberships: number;
+      volunteers: number;
+    }>(sql`
+      select u.email,
+        (select count(*)::int from ${member} cm where cm.user_id = u.id) as memberships,
+        (select count(*)::int from ${volunteer} v where v.user_id = u.id) as volunteers
+      from ${user} u where u.email = 'lucia.fontes@exemplo.test'`);
+    expect(churchless.rows).toEqual([
+      { email: 'lucia.fontes@exemplo.test', memberships: 0, volunteers: 0 },
     ]);
   });
 
@@ -939,29 +1049,40 @@ describe('development seed recipe', () => {
         ministry: ministry.name,
         template: eventTemplate.name,
         startTime: templateTimeBlock.startTime,
-        serves: usualSetup.serves,
+        serves: usuallyServes.serves,
         shiftSplit: usualSetup.shiftSplit,
         headcounts: usualSetup.headcounts,
       })
-      .from(usualSetup)
-      .innerJoin(ministry, eq(ministry.id, usualSetup.ministryId))
+      .from(usuallyServes)
+      .leftJoin(
+        usualSetup,
+        and(
+          eq(usualSetup.ministryId, usuallyServes.ministryId),
+          eq(
+            usualSetup.sourceTemplateTimeBlockId,
+            usuallyServes.templateTimeBlockId,
+          ),
+        ),
+      )
+      .innerJoin(ministry, eq(ministry.id, usuallyServes.ministryId))
       .innerJoin(
         templateTimeBlock,
-        eq(templateTimeBlock.id, usualSetup.sourceTemplateTimeBlockId),
+        eq(templateTimeBlock.id, usuallyServes.templateTimeBlockId),
       )
       .innerJoin(
         eventTemplate,
         eq(eventTemplate.id, templateTimeBlock.templateId),
       )
-      .where(eq(usualSetup.churchId, seeded.church.id))
+      .where(eq(usuallyServes.churchId, seeded.church.id))
       .orderBy(ministry.name, eventTemplate.name, templateTimeBlock.order);
 
     const readable = profiles.map((profile) => ({
       ministry: profile.ministry,
       block: `${profile.template} ${profile.startTime.slice(0, 5)}`,
       serves: profile.serves,
-      shiftSplit: profile.shiftSplit,
-      headcounts: profile.headcounts.map((headcount) =>
+      // A block not served keeps no staffing row: it reads as one empty Shift.
+      shiftSplit: profile.shiftSplit ?? { kind: 'equal', count: 1 },
+      headcounts: (profile.headcounts ?? []).map((headcount) =>
         [
           headcount.peopleNeeded,
           names.get(headcount.roleId),
@@ -1028,7 +1149,7 @@ describe('development seed recipe', () => {
     ]);
   });
 
-  it("materializes the previous complete month and Kids' next month as sent Cycles, none in the anchor's", async () => {
+  it("materializes the previous complete month and Kids' next month as open Cycles, none in the anchor's", async () => {
     const cycles = await testDb
       .select({
         churchId: cycle.churchId,
@@ -1050,13 +1171,13 @@ describe('development seed recipe', () => {
         churchId: seeded.church.id,
         startDate: '2026-02-01',
         endDate: '2026-02-28',
-        state: 'sent',
+        state: 'open',
       },
       {
         churchId: seeded.church.id,
         startDate: '2026-04-01',
         endDate: '2026-04-30',
-        state: 'sent',
+        state: 'open',
       },
     ]);
   });
@@ -1139,15 +1260,19 @@ describe('development seed recipe', () => {
         ministry: ministry.name,
         state: ministryParticipation.state,
         participations: countDistinct(ministryParticipation.id),
-        inclusions: count(participationEventTimeBlockInclusion.id),
+        inclusions: count(actuallyServes.eventTimeBlockId),
       })
       .from(ministryParticipation)
       .innerJoin(ministry, eq(ministry.id, ministryParticipation.ministryId))
       .leftJoin(
-        participationEventTimeBlockInclusion,
-        eq(
-          participationEventTimeBlockInclusion.participationId,
-          ministryParticipation.id,
+        eventTimeBlock,
+        eq(eventTimeBlock.eventId, ministryParticipation.eventId),
+      )
+      .leftJoin(
+        actuallyServes,
+        and(
+          eq(actuallyServes.eventTimeBlockId, eventTimeBlock.id),
+          eq(actuallyServes.ministryId, ministryParticipation.ministryId),
         ),
       )
       .innerJoin(event, eq(event.id, ministryParticipation.eventId))
@@ -1182,9 +1307,8 @@ describe('development seed recipe', () => {
     ]);
 
     const kidsAtEight = await queryCount({
-      query: sql`select count(*) as value from ${participationEventTimeBlockInclusion} i
-        join ${ministryParticipation} p on p.id = i.participation_id
-        join ${ministry} m on m.id = p.ministry_id
+      query: sql`select count(*) as value from ${actuallyServes} i
+        join ${ministry} m on m.id = i.ministry_id
         join ${eventTimeBlock} s on s.id = i.event_time_block_id
         where m.name = 'Kids'
           and to_char(s.start_time at time zone 'America/Sao_Paulo', 'HH24:MI') = '08:00'`,
@@ -1809,7 +1933,7 @@ describe('development seed recipe', () => {
     // At the anchor's noon in America/Sao_Paulo, the reseed's own "now".
     const anchorNoon = '2026-03-15T15:00:00Z';
     const offers = await testDb.execute<InvitationOfferRow>(sql`
-      select ci.email, ci.role as "churchAccess", ci.status as "churchStatus",
+      select ci.email, coalesce(ci.offered_access_role, 'member') as "churchAccess", ci.status as "churchStatus",
         m.name as ministry, mi.ministry_access_level::text as level,
         mi.status::text as "ministryStatus",
         (select array_agg(r.name order by r.name) from ${ministryInvitationRole} mir
@@ -2040,7 +2164,7 @@ describe('development seed recipe', () => {
       join ${ministryParticipation} p on p.event_id = e.id
       join ${ministry} m on m.id = p.ministry_id
       left join ${assignment} a on a.participation_id = p.id
-      where c.start_date = '2026-04-01' and c.end_date = '2026-04-30' and c.state = 'sent'
+      where c.start_date = '2026-04-01' and c.end_date = '2026-04-30' and c.state = 'open'
       group by m.name, p.state`);
     expect(rows.rows).toEqual([
       {
@@ -2255,9 +2379,9 @@ describe('development seed recipe', () => {
       label: 'a Kids Ministry leader is demoted',
       problem: 'Kids',
       break: async ({ tx }: SeedTransactionInput) => {
-        await tx.execute(sql`update ${ministryMembership} set ministry_access_level = 'volunteer'
-          where id = (select mv.id from ${ministryMembership} mv join ${ministry} m on m.id = mv.ministry_id
-            where m.name = 'Kids' and mv.ministry_access_level = 'leader' order by mv.id limit 1)`);
+        await tx.execute(sql`delete from ${accessGrant}
+          where id = (select g.id from ${accessGrant} g join ${ministry} m on m.id = g.ministry_id
+            where m.name = 'Kids' and g.role = 'ministry-leader' order by g.id limit 1)`);
       },
     },
     {
@@ -2274,7 +2398,7 @@ describe('development seed recipe', () => {
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`delete from ${ministryMembership}
           where id = (select mv.id from ${ministryMembership} mv join ${ministry} m on m.id = mv.ministry_id
-            where m.name = 'Intercessão' and mv.ministry_access_level = 'volunteer' order by mv.id limit 1)`);
+            where m.name = 'Intercessão' and not ${leadsInRaw} order by mv.id limit 1)`);
       },
     },
     {
@@ -2315,12 +2439,12 @@ describe('development seed recipe', () => {
       problem: 'UsualSetup',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(
-          sql`update ${usualSetup} set serves = true where serves = false`,
+          sql`update ${usuallyServes} set serves = true where serves = false`,
         );
       },
     },
     {
-      label: 'the historical Cycle is not sent',
+      label: 'the historical Cycle is not open',
       problem: 'Cycle',
       break: async ({ tx }: SeedTransactionInput) => {
         await tx.execute(sql`update ${cycle} set state = 'draft'`);

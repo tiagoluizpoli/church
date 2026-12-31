@@ -2,7 +2,12 @@ import { m } from '@church/i18n/messages';
 import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
-import { Dialog, DialogContent, DialogFooter } from '@/components/ui/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogFooter,
+  DialogHeader,
+} from '@/components/ui/dialog';
 
 describe('Dialog shared defaults', () => {
   it('names the corner and footer close controls from the catalog', () => {
@@ -17,6 +22,25 @@ describe('Dialog shared defaults', () => {
     expect(
       screen.getAllByRole('button', { name: m.shell_close() }),
     ).toHaveLength(2);
+  });
+});
+
+describe('Dialog close button on a phone', () => {
+  it('is 44px, and the title stays clear of it', () => {
+    render(
+      <Dialog open>
+        <DialogContent data-testid="content">
+          <DialogHeader>Título</DialogHeader>
+        </DialogContent>
+      </Dialog>,
+    );
+
+    expect(screen.getByRole('button', { name: m.shell_close() })).toHaveClass(
+      'max-md:size-11',
+    );
+    expect(screen.getByTestId('content')).toHaveClass(
+      'max-md:*:data-[slot=dialog-header]:pr-10',
+    );
   });
 });
 

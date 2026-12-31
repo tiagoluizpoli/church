@@ -8,10 +8,15 @@ import {
   pickerLocale,
   today,
   toPickerDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { CalendarIcon, XIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { DateAfter, DateBefore } from 'react-day-picker';
+import { enUS, ptBR } from 'react-day-picker/locale';
+import type {
+  DatePickerFieldProps,
+  PickerDateOfInput,
+} from './date-picker-field.types';
 import { Button } from '@/components/ui/button';
 import { Calendar } from '@/components/ui/calendar';
 import { useFormControlSize } from '@/components/ui/form-control-size';
@@ -21,6 +26,9 @@ import {
   PopoverTrigger,
 } from '@/components/ui/popover';
 import { cn } from '@/lib/utils';
+
+// DayPicker's own locales carry the screen reader labels; date-fns ones don't.
+const PICKER_LOCALES = { en: enUS, 'pt-BR': ptBR };
 
 const CURRENT_YEAR = Number(
   today({ instant: now(), timeZone: 'UTC' }).slice(0, 4),
@@ -35,36 +43,9 @@ const CALENDAR_END_MONTH = toPickerDate({
   day: parseCalendarDay({ value: `${CURRENT_YEAR + 30}-12-31` }),
 });
 
-interface PickerDateOfInput {
-  /** `yyyy-MM-dd` */
-  value: string;
-}
-
 /** The widget-local Date react-day-picker models this CalendarDay with. */
 function pickerDateOf({ value }: PickerDateOfInput): Date {
   return toPickerDate({ day: parseCalendarDay({ value }) });
-}
-
-export interface DatePickerFieldProps {
-  id?: string;
-  value: string;
-  onChange: (date: string) => void;
-  placeholder?: string;
-  disabled?: boolean;
-  /** When provided, a value shows a clear (×) control that resets this
-   * field alone — independent of any surrounding form's own save/apply
-   * step. Omit for date fields that don't need an individual reset. */
-  onClear?: () => void;
-  /** Same `yyyy-MM-dd` shape as `value`. When set, days outside
-   * `[minDate, maxDate]` are disabled in the calendar grid — an invalid
-   * pick is never clickable, so there's nothing to validate after the
-   * fact. Either bound may be omitted to leave that side open-ended. */
-  minDate?: string;
-  maxDate?: string;
-  'aria-labelledby'?: string;
-  'aria-invalid'?: boolean;
-  'aria-describedby'?: string;
-  'data-testid'?: string;
 }
 
 /** shadcn's standard Calendar+Popover date picker (see shadcn `date-picker-demo`),
@@ -170,6 +151,7 @@ export function DatePickerField({
             startMonth={CALENDAR_START_MONTH}
             endMonth={CALENDAR_END_MONTH}
             {...pickerLocale({ locale: getLocale() })}
+            locale={PICKER_LOCALES[getLocale()]}
             selected={selected}
             defaultMonth={selected}
             disabled={

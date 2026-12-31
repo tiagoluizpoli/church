@@ -60,6 +60,19 @@ describe('the sign-in route (login)', () => {
     expect(router.state.location.pathname).toBe('/login');
   });
 
+  it('says the session ended when that is why they are here (#2009)', async () => {
+    getSession.mockResolvedValue({ data: null });
+
+    renderRoute({
+      initialPath: '/login?redirect=%2Fapp%2Faccount&notice=session-expired',
+      churchTimezone: 'UTC',
+    });
+
+    expect(
+      await screen.findByText(m.auth_session_expired_notice()),
+    ).toBeVisible();
+  });
+
   it('redirects an already-authenticated visitor onward to Home by default', async () => {
     getSession.mockResolvedValue({ data: { user: { id: 'u1' } } });
     getVolunteerDashboard.mockResolvedValue({

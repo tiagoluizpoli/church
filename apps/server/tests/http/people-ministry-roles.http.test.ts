@@ -14,7 +14,7 @@ import {
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { m } from '@church/i18n/messages';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import pg from 'pg';
 import {
@@ -27,31 +27,33 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { PeopleController } from '@/api/controllers/people-controller';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import { DbChurchAccessManager } from '@/application/db-church-access-manager';
-import { DbMinistryMembershipManager } from '@/application/db-ministry-membership-manager';
-import { DbMinistryRoleManager } from '@/application/db-ministry-role-manager';
-import { DbPeopleListManager } from '@/application/db-people-list-manager';
-import { UndoWindows } from '@/application/undo-windows';
-import { ChurchId, MinistryId, RoleId } from '@/domain/branded-ids';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleChurchAccessRepository } from '@/infrastructure/repositories/drizzle-church-access.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryMembershipRepository } from '@/infrastructure/repositories/drizzle-ministry-membership.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleOutboxRepository } from '@/infrastructure/repositories/drizzle-outbox.repository';
-import { DrizzlePeopleListRepository } from '@/infrastructure/repositories/drizzle-people-list.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { PeopleController } from '@/modules/core/api/controllers/people-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbChurchAccessManager } from '@/modules/core/application/db-church-access-manager';
+import { DbMinistryMembershipManager } from '@/modules/core/application/db-ministry-membership-manager';
+import { DbMinistryRoleManager } from '@/modules/core/application/db-ministry-role-manager';
+import { DbPeopleListManager } from '@/modules/core/application/db-people-list-manager';
+import { UndoWindows } from '@/modules/core/application/undo-windows';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzleOutboxRepository } from '@/modules/core/infrastructure/repositories/drizzle-outbox.repository';
+import { DrizzlePeopleListRepository } from '@/modules/core/infrastructure/repositories/drizzle-people-list.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { VolunteerSchedulingController } from '@/modules/scheduling/api/controllers/volunteer-schedule-controller';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { DrizzleSchedulingArchiveBlockers } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -80,7 +82,8 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
-import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -90,8 +93,13 @@ import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availabilit
 import { createChurchNotificationsSpy } from '@/tests/test-support/church-notifications-spy';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
+import { testOwnershipTransferManager } from '@/tests/test-support/ownership-transfer-manager';
 import { PrepareControllers } from '@/tests/test-support/prepare-controllers';
+import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
+import { storedMinistryLevel } from '@/tests/test-support/stored-ministry-level';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -120,9 +128,10 @@ beforeAll(async () => {
   const authorityManager = new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: {} as never,
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
   });
   const unitOfWork = new DrizzleUnitOfWork({ db });
   const churchAccessRepository = new DrizzleChurchAccessRepository({ db });
@@ -132,19 +141,27 @@ beforeAll(async () => {
     peopleListManager: new DbPeopleListManager({
       peopleListRepository: new DrizzlePeopleListRepository({ db }),
       authorityManager,
+      ownershipTransferManager: testOwnershipTransferManager({
+        db,
+        authorityManager,
+      }),
       config: appConfig,
+      grantableRoles: ['admin', 'finance'],
     }),
     churchAccessManager: new DbChurchAccessManager({
       authorityManager,
       churchAccessRepository,
       unitOfWork,
+      grantableRoles: ['admin', 'finance'],
     }),
+    ownershipTransferManager: {} as never,
     ministryMembershipManager: new DbMinistryMembershipManager({
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
       authorityManager,
       churchAccessRepository,
       membershipRepository: new DrizzleMinistryMembershipRepository({ db }),
       roleRepository: new DrizzleRoleRepository({ db }),
-      availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
+      membershipChanges: buildDrizzleMembershipChanges({ db, notifications }),
       notifications,
       undoWindows: new UndoWindows({
         outboxRepository: new DrizzleOutboxRepository({ db }),
@@ -157,9 +174,15 @@ beforeAll(async () => {
     config: appConfig,
   });
   roleManager = new DbMinistryRoleManager({
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
     roleRepository: new DrizzleRoleRepository({ db }),
     unitOfWork,
+    archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
+    churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+    churchAccessRepository,
   });
   const scheduling = createSchedulingManagers();
   // The Assign board's own authority is not under test here; its qualification locking is.
@@ -169,15 +192,21 @@ beforeAll(async () => {
     assignmentManager: scheduling.assignmentManager,
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: {
-      decideManageMinistry: async () => ({ allowed: true }),
-      decideManageAnyMinistry: async () => ({ allowed: true }),
-      decideManageParticipation: async () => ({ allowed: true }),
-      decideManageShift: async () => ({ allowed: true }),
+      decideMinistryPermission: async () => ({ allowed: true }),
+      decidePermissionAnywhere: async () => ({ allowed: true }),
     } as never,
+    schedulingAuthority: {
+      decideParticipationPermission: async () => ({ allowed: true }),
+      decideShiftPermission: async () => ({ allowed: true }),
+    },
     config: appConfig,
   });
   // The Volunteer's own check links and the leader's Ask/Remind, behind the same stubbed area gate.
-  const volunteer = new VolunteerController({
+  const volunteer = new VolunteerSchedulingController({
+    authorityGuard: {
+      decidePermissionAnywhere: async () => ({ allowed: true }),
+      decidePermission: async () => ({ allowed: true }),
+    } as never,
     sessionGateway: testSessionGateway(),
     volunteerManager: scheduling.volunteerManager,
     activeChurchResolver: activeChurchResolver as never,
@@ -194,7 +223,10 @@ beforeAll(async () => {
         db,
       }),
       cycleRepository: new DrizzleCycleRepository({ db }),
-      ministryRepository: new DrizzleMinistryRepository({ db }),
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
       churchRepository: new DrizzleChurchRepository({ db }),
       availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
       notifications,
@@ -203,8 +235,10 @@ beforeAll(async () => {
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: {
-      decideManageMinistry: async () => ({ allowed: true }),
+      decidePermissionAnywhere: async () => ({ allowed: true }),
+      decideMinistryPermission: async () => ({ allowed: true }),
     } as never,
+    schedulingAuthority: {} as never,
   });
   await app.register(
     async (instance) => {
@@ -298,6 +332,8 @@ interface Fixture {
   keys: string;
   /** Archived; held by nobody. */
   drums: string;
+  /** Active, needed by no Shift: what a volunteer keeps when dropping a used Role. */
+  bass: string;
   teacher: string;
   foreignRole: string;
 }
@@ -327,7 +363,6 @@ beforeEach(async () => {
         status: 'resolved',
         churchId: CHURCH_A,
         volunteerId,
-        hasVolunteerMembership: volunteerId !== null,
         autoSelected: false,
       };
     },
@@ -364,6 +399,7 @@ beforeEach(async () => {
     guitar: await newRole(worship, 'Guitar'),
     keys: await newRole(worship, 'Keys'),
     drums: await newRole(worship, 'Drums'),
+    bass: await newRole(worship, 'Bass'),
     teacher: await newRole(kids, 'Teacher'),
     foreignRole: await newRole(bMinistry, 'Foreign', CHURCH_B),
   };
@@ -476,7 +512,7 @@ async function openShift({
       name: 'Novembro',
       startDate: '2026-11-01' as never,
       endDate: '2026-11-30' as never,
-      state: 'sent',
+      state: 'open',
     })
   ).id;
   const at = (value: string) => parseInstant({ value });
@@ -868,14 +904,16 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
       expect(await audits()).toEqual([]);
     });
 
-    it('lets a held archived Role be kept alone, removed, and then never granted again', async () => {
+    it('refuses keeping only a held archived Role, lets it be removed, and never grants it again', async () => {
       const keepArchivedOnly = await editRoles({
         as: 'ada',
         member: 'val',
         membership: valWorship(),
         roleIds: [f.keys],
       });
-      expect(keepArchivedOnly.statusCode).toBe(200);
+      expect(keepArchivedOnly.statusCode).toBe(409);
+      expect(keepArchivedOnly.json().error).toBe('MINISTRY_ROLE_REQUIRED');
+      expect(await heldRoles(valWorship())).toEqual([f.vocals, f.keys].sort());
       const removeArchived = await editRoles({
         as: 'ada',
         member: 'val',
@@ -898,7 +936,7 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
         message: m.error_invalid_ministry_role({}, { locale: 'en' }),
       });
       expect(await heldRoles(valWorship())).toEqual([f.guitar]);
-      expect(await audits()).toHaveLength(2);
+      expect(await audits()).toHaveLength(1);
     });
 
     it('refuses an archived, other-Ministry, other-Church or unknown Role without naming it', async () => {
@@ -1131,7 +1169,7 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
         as: 'ada',
         member: 'val',
         membership: valWorship(),
-        roleIds: [f.keys],
+        roleIds: [f.keys, f.bass],
       });
 
     it('serializes concurrent Role edits so each audit starts from the previous result', async () => {
@@ -1213,7 +1251,7 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
       })) as Awaited<ReturnType<typeof editRoles>>[];
 
       expect(edited?.statusCode).toBe(200);
-      expect(await heldRoles(valWorship())).toEqual([f.keys]);
+      expect(await heldRoles(valWorship())).toEqual([f.bass, f.keys].sort());
       expect(created?.statusCode).toBe(409);
       expect(created?.json()).toMatchObject({
         error: 'HARD_CONSTRAINT_VIOLATION',
@@ -1324,8 +1362,8 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
               await client.query('BEGIN');
               await client.query(lockChurch);
               await client.query(
-                `UPDATE ministry_membership SET ministry_access_level = 'volunteer' WHERE id = $1`,
-                [memberships.get(`lea:${f.worship}`)],
+                `DELETE FROM access_grant WHERE user_id = 'lea' AND ministry_id = $1`,
+                [f.worship],
               );
               await client.query('COMMIT');
             } finally {
@@ -1354,10 +1392,10 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
         steps: [
           () =>
             app.inject({
-              method: 'PATCH',
-              url: `/api/v1/people/${memberId('ben')}/church-access`,
+              method: 'DELETE',
+              url: `/api/v1/people/${memberId('ben')}/access-roles`,
               headers: { [USER_HEADER]: 'ada' },
-              payload: { accessLevel: 'member' },
+              payload: { role: 'admin', ministryId: null },
             }),
           () =>
             changeAccess({
@@ -1381,10 +1419,10 @@ describe('PUT /people/:memberId/ministry-memberships/:membershipId/roles', () =>
         steps: [
           () =>
             app.inject({
-              method: 'PATCH',
-              url: `/api/v1/people/${memberId('ben')}/church-access`,
+              method: 'DELETE',
+              url: `/api/v1/people/${memberId('ben')}/access-roles`,
               headers: { [USER_HEADER]: 'ada' },
-              payload: { accessLevel: 'member' },
+              payload: { role: 'admin', ministryId: null },
             }),
           () =>
             editRoles({
@@ -1532,13 +1570,146 @@ function changeAccess({
 const levelOf = async (membershipId: string) =>
   (
     await db
-      .select({ level: ministryMembership.ministryAccessLevel })
+      .select({ level: storedMinistryLevel })
       .from(ministryMembership)
       .where(eq(ministryMembership.id, membershipId))
   )[0]?.level;
 
 describe('PATCH /people/:memberId/ministry-memberships/:membershipId/access', () => {
   const ws = (key: string) => memberships.get(`${key}:${f.worship}`) ?? '';
+
+  // A leader stepping down is the one level change they may make (#1544).
+  it('refuses a leader any level change of somebody else with one 403, wherever the target is', async () => {
+    const targets = [
+      // In the Ministry they lead: a volunteer and a peer leader.
+      { member: 'val', membership: ws('val') },
+      { member: 'pia', membership: ws('pia') },
+      // In a Ministry they don't lead, then one that doesn't exist.
+      { member: 'kim', membership: memberships.get(`kim:${f.kids}`) ?? '' },
+      { member: 'val', membership: crypto.randomUUID() },
+    ];
+    for (const target of targets) {
+      const before = await levelOf(target.membership);
+      const res = await changeAccess({
+        as: 'lea',
+        ...target,
+        accessLevel: before === 'leader' ? 'volunteer' : 'leader',
+      });
+      expect(res.statusCode).toBe(403);
+      expect(res.json()).toMatchObject({ error: 'FORBIDDEN' });
+      expect(await levelOf(target.membership)).toBe(before);
+    }
+    // The body is read before the caller's permission is asked.
+    const invalid = await changeAccess({
+      as: 'lea',
+      member: 'val',
+      membership: ws('val'),
+      accessLevel: 'owner',
+    });
+    expect(invalid.statusCode).toBe(422);
+    expect(await audits()).toEqual([]);
+  });
+
+  describe('a leader stepping down', () => {
+    it('is refused with no active Role and saved with one, telling nobody', async () => {
+      const refused = await changeAccess({
+        as: 'lea',
+        member: 'lea',
+        membership: ws('lea'),
+        accessLevel: 'volunteer',
+      });
+      expect(refused.statusCode).toBe(409);
+      expect(refused.json().error).toBe('MINISTRY_ROLE_REQUIRED');
+      expect(await levelOf(ws('lea'))).toBe('leader');
+      expect(await audits()).toEqual([]);
+
+      const res = await changeAccess({
+        as: 'lea',
+        member: 'lea',
+        membership: ws('lea'),
+        accessLevel: 'volunteer',
+        roleIds: [f.guitar],
+      });
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toMatchObject({
+        ministryAccessLevel: 'volunteer',
+        changed: true,
+      });
+      expect(await levelOf(ws('lea'))).toBe('volunteer');
+      expect(await heldRoles(ws('lea'))).toEqual([f.guitar]);
+      expect(await audits()).toMatchObject([
+        {
+          actorId: 'lea',
+          subjectId: 'lea',
+          action: 'ministry_access_changed',
+          details: {
+            beforeAccessLevel: 'leader',
+            afterAccessLevel: 'volunteer',
+          },
+        },
+      ]);
+      expect(notifications.enqueue).not.toHaveBeenCalled();
+    });
+
+    it('keeps a leader who steps down from one Ministry leading another', async () => {
+      const res = await changeAccess({
+        as: 'kim',
+        member: 'kim',
+        membership: memberships.get(`kim:${f.kids}`) ?? '',
+        accessLevel: 'volunteer',
+      });
+      expect(res.statusCode).toBe(200);
+      expect(await levelOf(memberships.get(`kim:${f.kids}`) ?? '')).toBe(
+        'volunteer',
+      );
+      expect(await levelOf(ws('kim'))).toBe('volunteer');
+    });
+
+    it('never lets a leader make themselves leader, nor change their level otherwise', async () => {
+      for (const [membership, accessLevel] of [
+        // Where they only volunteer.
+        [ws('kim'), 'leader'],
+        // Where they already lead, with other Roles.
+        [memberships.get(`kim:${f.kids}`) ?? '', 'leader'],
+      ] as const) {
+        const before = await levelOf(membership);
+        const res = await changeAccess({
+          as: 'kim',
+          member: 'kim',
+          membership,
+          accessLevel,
+          roleIds: [],
+        });
+        expect(res.statusCode, membership).toBe(403);
+        expect(await levelOf(membership)).toBe(before);
+      }
+      expect(await audits()).toEqual([]);
+    });
+  });
+
+  it.each([
+    ['the Owner', 'ada'],
+    ['an Admin', 'adm'],
+  ])('lets %s make themselves leader by a level change', async (_, as) => {
+    await person({ key: 'adm', access: 'admin' });
+    await serves({
+      key: as,
+      ministryId: f.kids,
+      level: 'volunteer',
+      roleIds: [f.teacher],
+    });
+    const own = memberships.get(`${as}:${f.kids}`) ?? '';
+
+    const res = await changeAccess({
+      as,
+      member: as,
+      membership: own,
+      accessLevel: 'leader',
+    });
+
+    expect(res.statusCode).toBe(200);
+    expect(await levelOf(own)).toBe('leader');
+  });
 
   it('lets an admin without a Volunteer profile promote a volunteer, keeping Roles and recording one audit', async () => {
     const res = await changeAccess({
@@ -2012,7 +2183,7 @@ async function membershipRow(id: string) {
     .select({
       status: ministryMembership.status,
       leftAt: ministryMembership.leftAt,
-      ministryAccessLevel: ministryMembership.ministryAccessLevel,
+      ministryAccessLevel: storedMinistryLevel,
     })
     .from(ministryMembership)
     .where(eq(ministryMembership.id, id));
@@ -2248,7 +2419,7 @@ describe('DELETE /people/:memberId/ministry-memberships/:membershipId', () => {
       expect(res.statusCode).toBe(200);
       expect(await membershipRow(ws('pia'))).toMatchObject({
         status: 'inactive',
-        ministryAccessLevel: 'leader',
+        ministryAccessLevel: 'volunteer',
       });
     });
 
@@ -2340,7 +2511,7 @@ describe('DELETE /people/:memberId/ministry-memberships/:membershipId', () => {
       .where(eq(volunteerTable.userId, 'val'));
     expect(profile).toEqual({ leftAt: null });
     const [churchMembership] = await db
-      .select({ role: member.role })
+      .select({ role: storedChurchRole })
       .from(member)
       .where(eq(member.id, memberId('val')));
     expect(churchMembership).toEqual({ role: 'member' });
@@ -2811,7 +2982,7 @@ describe('Roles changed while a Schedule asks for availability', () => {
       name: 'Março',
       startDate: '2027-03-01' as never,
       endDate: '2027-03-28' as never,
-      state: 'sent',
+      state: 'open',
     });
     const event = await buildEvent({
       db,
@@ -2978,7 +3149,7 @@ describe('Roles changed while a Schedule asks for availability', () => {
       as: 'ada',
       member: 'val',
       membership: ws('val'),
-      roleIds: [f.keys],
+      roleIds: [f.keys, f.bass],
     });
 
     expect(res.statusCode).toBe(200);
@@ -3063,7 +3234,7 @@ describe('Roles changed while a Schedule asks for availability', () => {
       as: 'ada',
       member: 'val',
       membership: ws('val'),
-      roleIds: [f.keys],
+      roleIds: [f.keys, f.bass],
     });
     expect(await liveCheckOf('val')).toEqual([]);
     // A later edit, so the two audits sort by when they were written.
@@ -3112,7 +3283,7 @@ describe('Roles changed while a Schedule asks for availability', () => {
       as: 'ada',
       member: 'val',
       membership: ws('val'),
-      roleIds: [f.keys],
+      roleIds: [f.keys, f.bass],
     });
 
     expect([gained.statusCode, lost.statusCode]).toEqual([200, 200]);
@@ -3336,7 +3507,7 @@ const checksOf = (membershipId: string) =>
     .where(eq(availabilityCheck.ministryMembershipId, membershipId));
 
 /**
- * val's Worship checks: a pending one with a saved answer in November (sent),
+ * val's Worship checks: a pending one with a saved answer in November (open),
  * a confirmed one in December (draft) and a confirmed one in a past October.
  */
 async function answeredChecks() {
@@ -3391,7 +3562,7 @@ async function answeredChecks() {
     await buildConfirmedAvailabilityCheck({
       db,
       churchId: CHURCH_A,
-      cycleId: await cycleOf('Outubro', '2026-10', 'past-from-sent'),
+      cycleId: await cycleOf('Outubro', '2026-10', 'past-from-open'),
       ministryMembershipId: valWs,
       id: crypto.randomUUID(),
       confirmedAt: parseInstant({ value: '2026-09-20T09:00:00.000Z' }),
@@ -3405,7 +3576,7 @@ interface PreparingInput {
   month?: string;
 }
 
-/** A Worship Schedule still preparing in its own Sent Cycle: one Shift needing Vocals and Guitar. */
+/** A Worship Schedule still preparing in its own Open Cycle: one Shift needing Vocals and Guitar. */
 async function preparing({
   name = 'Fevereiro',
   month = '2027-02',
@@ -3417,7 +3588,7 @@ async function preparing({
     name,
     startDate: `${month}-01` as never,
     endDate: `${month}-28` as never,
-    state: 'sent',
+    state: 'open',
   });
   const event = await buildEvent({
     db,

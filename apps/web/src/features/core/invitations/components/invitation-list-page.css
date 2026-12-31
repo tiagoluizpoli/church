@@ -1,0 +1,17 @@
+/* The invitations table (DESIGN.md, Lists & Tables): e-mail and grant are cut only when the table has no
+   room. Loaded with the route chunk. */
+.invitations-table .invitations-email {
+  min-width: 6rem;
+}
+.invitations-table .invitations-grants {
+  min-width: 6rem;
+}
+
+@media (pointer: coarse) {
+  .invitations-table .invitations-grants > div {
+    flex-wrap: wrap;
+  }
+  .invitations-table .invitations-grants > div > * {
+    height: auto;
+  }
+}

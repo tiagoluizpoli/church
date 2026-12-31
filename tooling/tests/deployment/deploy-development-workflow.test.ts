@@ -6,10 +6,13 @@ import { workflow as ci, ROOT } from '../env/ci-workflow';
 /**
  * #881: the wiring the deploy command relies on — which push deploys, which
  * check it waits for, and how deployments to the environment serialize.
+ * #1567: develop-modules deploys the same way to the modules target, until
+ * the #1534 landing removes it.
  */
 
 interface DeployJob {
   name?: string;
+  outputs?: Record<string, string>;
   needs?: string[];
   if?: string;
   concurrency?: { group: string; 'cancel-in-progress': boolean };
@@ -32,26 +35,37 @@ const deploy = Bun.YAML.parse(
 const ciTriggers = (ci as unknown as { on: { push: { branches: string[] } } })
   .on;
 
-// A GitHub Actions expression over the job's `needs`.
-const EXPRESSION = (path: string) => `$${'{{'} needs.${path} }}`;
+// A GitHub Actions expression.
+const EXPRESSION = (path: string) => `$${'{{'} ${path} }}`;
+const TARGET = EXPRESSION('needs.checks.outputs.environment');
 
 function runs(job: DeployJob): string {
   return job.steps.map((step) => step.run ?? '').join('\n');
 }
 
 describe('deploy-development workflow', () => {
-  it('deploys only pushes to develop', () => {
+  it('deploys only pushes to develop and develop-modules', () => {
     expect(Object.keys(deploy.on)).toEqual(['push']);
-    expect(deploy.on.push.branches).toEqual(['develop']);
+    expect(deploy.on.push.branches).toEqual(['develop', 'develop-modules']);
   });
 
-  it('waits for a check that CI actually runs on a develop push', () => {
-    const waited = runs(deploy.jobs.checks).match(/--check="([^"]+)"/)?.[1];
+  it('maps develop to development and develop-modules to modules', () => {
+    expect(deploy.jobs.checks.outputs?.environment).toBe(
+      EXPRESSION(
+        "github.ref_name == 'develop-modules' && 'modules' || 'development'",
+      ),
+    );
+  });
+
+  it('waits for a check that CI actually runs on a push of either branch', () => {
+    const commands = runs(deploy.jobs.checks);
+    const waited = commands.match(/--check="([^"]+)"/)?.[1];
     const fastGate = ci.jobs['fast-gate'];
 
     expect(waited).toBe(fastGate?.name);
+    expect(commands).toContain('--branch="$GITHUB_REF_NAME"');
     expect(fastGate?.if).toBe("github.event_name == 'push'");
-    expect(ciTriggers.push.branches).toContain('develop');
+    expect(ciTriggers.push.branches).toEqual(['develop', 'develop-modules']);
   });
 
   it('deploys after the checks select the revision and the images exist', () => {
@@ -59,29 +73,42 @@ describe('deploy-development workflow', () => {
 
     expect(job.needs).toEqual(['checks', 'images']);
     expect(job.if).toBe("needs.checks.outputs.deploy == 'true'");
-    expect(job.environment?.name).toBe('development');
+    expect(job.environment?.name).toBe(TARGET);
   });
 
-  it('serializes development deployments without cancelling a running one', () => {
+  it('serializes each target without cancelling a running deployment', () => {
+    // deploy-development for develop, deploy-modules for develop-modules.
     expect(deploy.jobs.deploy.concurrency).toEqual({
-      group: 'deploy-development',
+      group: `deploy-${TARGET}`,
       'cancel-in-progress': false,
     });
   });
 
-  it('rolls out the built digests with the development Mailpit overlay', () => {
+  it('rolls out the built digests to the target, with its Mailpit overlay', () => {
     const job = deploy.jobs.deploy;
     const commands = runs(job);
     const rollout = job.steps.find((step) =>
       step.run?.includes('deploy:rollout'),
     );
-
-    expect(commands).toContain('-f deployment/compose.mailpit.yml');
-    expect(rollout?.run).toContain('--environment=development');
-    expect(rollout?.env?.SERVER_IMAGE).toBe(
-      EXPRESSION('images.outputs.server'),
+    const compose = job.steps.find((step) =>
+      step.run?.includes('docker compose'),
     );
-    expect(rollout?.env?.WEB_IMAGE).toBe(EXPRESSION('images.outputs.web'));
+
+    // development keeps its own Mailpit; modules sends into development's.
+    expect(compose?.env?.OVERLAY).toBe(
+      EXPRESSION(
+        "needs.checks.outputs.environment == 'modules' && 'compose.shared-mailpit.yml' || 'compose.mailpit.yml'",
+      ),
+    );
+    expect(compose?.run).toContain('-f "deployment/$OVERLAY"');
+    expect(rollout?.env?.TARGET).toBe(TARGET);
+    expect(rollout?.run).toContain('--environment="$TARGET"');
+    expect(rollout?.env?.SERVER_IMAGE).toBe(
+      EXPRESSION('needs.images.outputs.server'),
+    );
+    expect(rollout?.env?.WEB_IMAGE).toBe(
+      EXPRESSION('needs.images.outputs.web'),
+    );
     expect(commands).not.toMatch(/seed|provision/);
   });
 });

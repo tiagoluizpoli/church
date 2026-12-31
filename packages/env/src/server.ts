@@ -18,6 +18,13 @@ export const env = createEnv({
     CHURCH_ENVIRONMENT: z
       .enum(['local', 'development', 'staging', 'production'])
       .default('local'),
+    /** Who takes payments (spec #1551): off issues nothing. Never inferred
+     * from a key; unset is refused in a deployed environment and is the fake
+     * locally and in tests (the server's startup selection decides). */
+    BILLING_PROVIDER: z.enum(['off', 'fake', 'asaas']).optional(),
+    /** Asaas's API key and webhook token; required by `asaas` at startup. */
+    ASAAS_API_KEY: z.string().optional(),
+    ASAAS_WEBHOOK_TOKEN: z.string().optional(),
     SMTP_HOST: z.string().default('localhost'),
     SMTP_PORT: z.coerce.number().int().min(1).default(1025),
     SMTP_SECURE: z.stringbool().default(false),
@@ -44,6 +51,13 @@ export const env = createEnv({
     TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
     OUTBOX_POLL_INTERVAL_MS: z.coerce.number().int().min(1000).default(5000),
     OUTBOX_DRAIN_BATCH_SIZE: z.coerce.number().int().min(1).default(10),
+    /** How often Cycles whose last day is over are marked Past. Cycles end at
+     * a Church's midnight; a minute late is close enough. */
+    ELAPSED_CYCLE_POLL_INTERVAL_MS: z.coerce
+      .number()
+      .int()
+      .min(1000)
+      .default(60_000),
     /** The undo window's length (UI: Desfazer), set by the Platform Operator
      * per environment; a restart applies it. Digits only: "2.5", "1e1" or
      * " 10" fail startup instead of being coerced. */

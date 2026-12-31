@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import {
   afterAll,
   afterEach,
@@ -9,26 +9,26 @@ import {
   it,
   vi,
 } from 'vitest';
-import { VolunteerController } from '@/api/controllers/volunteer-controller';
-import { DbVolunteerManager } from '@/application/db-volunteer-manager';
-import {
-  ChurchId,
-  MinistryId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import { Assignment } from '@/domain/entities/assignment';
-import { Church } from '@/domain/entities/church';
-import { Event } from '@/domain/entities/event';
-import { Ministry } from '@/domain/entities/ministry';
-import { MinistryParticipation } from '@/domain/entities/ministry-participation';
-import { Role } from '@/domain/entities/role';
-import { Shift } from '@/domain/entities/shift';
-import { ShiftRequirement } from '@/domain/entities/shift-requirement';
+import { inboxKinds } from '@/main/di/notification-kinds';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { VolunteerController } from '@/modules/core/api/controllers/volunteer-controller';
+import { memberNotificationSchemas } from '@/modules/core/api/dtos/member-notification.dto';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import { Church } from '@/modules/core/domain/entities/church';
+import { Event } from '@/modules/core/domain/entities/event';
+import { Ministry } from '@/modules/core/domain/entities/ministry';
+import { Role } from '@/modules/core/domain/entities/role';
+import { Assignment } from '@/modules/scheduling/domain/entities/assignment';
+import { MinistryParticipation } from '@/modules/scheduling/domain/entities/ministry-participation';
+import { Shift } from '@/modules/scheduling/domain/entities/shift';
+import { ShiftRequirement } from '@/modules/scheduling/domain/entities/shift-requirement';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { passThroughInboxPage } from '@/tests/test-support/inbox-page-rewording';
 import {
   createAssignmentRepositoryFake,
   createAuthorityManagerFake,
@@ -47,7 +47,12 @@ import {
   createUnitOfWorkFake,
   createVolunteerRepositoryFake,
 } from '@/tests/test-support/repository-contract-fakes';
+import {
+  createRequestAuthorityGuard,
+  servingActor,
+} from '@/tests/test-support/request-authority';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
+import { buildVolunteerManagers } from '@/tests/test-support/volunteer-managers';
 
 vi.mock('@/main/di/server-auth', () => ({
   auth: { api: { getSession: vi.fn() } },
@@ -78,7 +83,7 @@ beforeAll(async () => {
       props: { name: 'Church', slug: 'church', timezone: 'America/Sao_Paulo' },
     }),
   );
-  const manager = new DbVolunteerManager({
+  const { volunteerHomeManager: manager } = buildVolunteerManagers({
     volunteerRepo,
     assignmentRepo,
     eventRepo,
@@ -87,6 +92,7 @@ beforeAll(async () => {
     participationRepo,
     roleRepo,
     notificationRepo,
+    notificationKinds: passThroughInboxPage,
     swapRequestRepo: createSwapRequestRepositoryFake(),
     unavailableShiftRepo: createUnavailableShiftRepositoryFake(),
     cycleRepo: createCycleRepositoryFake(),
@@ -97,14 +103,16 @@ beforeAll(async () => {
     config: appConfig,
   });
   const controller = new VolunteerController({
+    authorityGuard: createRequestAuthorityGuard(),
     sessionGateway: testSessionGateway(),
-    volunteerManager: manager,
+    memberNotifications: memberNotificationSchemas({ inboxKinds }),
+    volunteerHomeManager: manager,
     activeChurchResolver: {
       resolve: vi.fn().mockResolvedValue({
         status: 'resolved',
         churchId,
         volunteerId,
-        hasVolunteerMembership: true,
+        actor: servingActor({ churchId, userId, volunteerId }),
         autoSelected: false,
       }),
     } as never,
@@ -246,7 +254,9 @@ describe('volunteer dashboard next assignment', () => {
     );
     participationRepo.listByIds.mockResolvedValue(participations);
     eventRepo.listByIds.mockResolvedValue(events);
-    shiftRepo.listByIds.mockResolvedValue(shifts);
+    shiftRepo.listArrivalShifts.mockResolvedValue(
+      shifts.map((shift) => ({ shift, prepMinutes: 0, firstInBlock: true })),
+    );
     shiftRepo.listRequirementsByIds.mockResolvedValue(requirements);
     roleRepo.listByIds.mockResolvedValue([
       new Role({ id: 'role', props: { churchId, ministryId, name: 'Singer' } }),
@@ -397,7 +407,9 @@ function arrange({ events, items }: ArrangeInput) {
   );
   participationRepo.listByIds.mockResolvedValue(participations);
   eventRepo.listByIds.mockResolvedValue(eventEntities);
-  shiftRepo.listByIds.mockResolvedValue(shifts);
+  shiftRepo.listArrivalShifts.mockResolvedValue(
+    shifts.map((shift) => ({ shift, prepMinutes: 0, firstInBlock: true })),
+  );
   shiftRepo.listRequirementsByIds.mockResolvedValue(
     items.map(
       (item) =>

@@ -1,8 +1,13 @@
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatRecency, parseInstant } from '@church/time';
+import { formatRecency, parseInstant } from '@lunalabs/time';
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Link,
+  Navigate,
+  useNavigate,
+} from '@tanstack/react-router';
 import {
   ArrowLeft,
   ArrowRight,
@@ -18,12 +23,13 @@ import { Badge } from '@/components/ui/badge';
 import { Button, buttonVariants } from '@/components/ui/button';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
-import { RetryAlert } from '@/features/scheduling/components/planning-admin/retry-alert';
 import type { ListActiveChurchOptions200ChurchesItem } from '@/infrastructure/api/churchAPI.schemas';
 import { cn } from '@/lib/utils';
 import { ChurchBanner } from '@/shared/components/church-banner';
 import { ChurchOpeningScreen } from '@/shared/components/church-opening-screen';
+import { RetryAlert } from '@/shared/components/retry-alert';
 import { useChooseChurch } from '@/shared/hooks/use-choose-church';
+import { DocumentTitle } from '@/shared/hooks/use-document-title';
 import { useSignOut } from '@/shared/hooks/use-sign-out';
 import { releaseBootOpening } from '@/shared/utils/church-opening';
 import { removedFromSearchSchema } from '@/shared/utils/membership-removal';
@@ -56,8 +62,9 @@ function ChurchCard({
   disabled,
   onOpen,
 }: ChurchCardProps) {
-  const role =
-    church.accessLevel === 'admin'
+  const role = church.isOwner
+    ? m.access_role_owner()
+    : church.accessLevel === 'admin'
       ? m.select_church_access_admin()
       : m.select_church_access_member();
   const lastOpened = church.lastOpenedAt
@@ -171,6 +178,11 @@ function SelectChurchRoute() {
         ? m.select_church_intro_named({ name: userName })
         : m.select_church_intro();
 
+  // With no Church there is nothing to choose: say so, as the Active Church guard does.
+  if (optionsQuery.isSuccess && churches.length === 0) {
+    return <Navigate to="/app/no-access" search={{ removedFrom }} replace />;
+  }
+
   if (chooseChurch.opening) {
     return (
       <ChurchOpeningScreen
@@ -213,6 +225,7 @@ function SelectChurchRoute() {
       </header>
 
       <main className="w-full px-(--workspace-pad-x) pt-6 pb-16 md:pt-10">
+        <DocumentTitle name={m.select_church_title()} />
         <h1 className="max-w-3xl text-balance font-semibold text-3xl tracking-[-0.02em] md:text-4xl">
           {m.select_church_title()}
         </h1>

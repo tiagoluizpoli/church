@@ -5,8 +5,8 @@ import {
   ministry,
   ministryInvitation,
 } from '@church/db';
-import { parseInstant, resetClock, setTestClock, toDate } from '@church/time';
-import { eq, sql } from 'drizzle-orm';
+import { parseInstant, resetClock, setTestClock, toDate } from '@lunalabs/time';
+import { and, eq, sql } from 'drizzle-orm';
 import {
   afterAll,
   afterEach,
@@ -17,26 +17,30 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { MinistryController } from '@/api/controllers/ministry-controller';
-import { DbMinistryManager } from '@/application/db-ministry-manager';
-import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
-import type { MinistryInvitationRepository } from '@/domain/contracts/infrastructure/ministry-invitation.repository';
-import { DrizzleRedemptionRepository } from '@/infrastructure/repositories';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryController } from '@/modules/core/api/controllers/ministry-controller';
+import { DbMinistryManager } from '@/modules/core/application/db-ministry-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { MinistryInvitationRepository } from '@/modules/core/domain/contracts/infrastructure/ministry-invitation.repository';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry, buildRole } from '@/seeds/builders/ministry';
 import {
   buildCycle,
   buildEvent,
+  buildEventTimeBlock,
   buildMinistryParticipation,
 } from '@/seeds/builders/scheduling';
 import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -44,6 +48,7 @@ import {
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { buildDrizzleServedModules } from '@/tests/test-support/served-modules';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -84,11 +89,12 @@ async function buildApp({ wrapRepo = (repo) => repo }: BuildAppInput = {}) {
     config: appConfig,
     ministryManager: new DbMinistryManager({
       ministryRepo: harness.ministryRepository,
-      volunteerRepo: harness.volunteerRepository,
       invitationRepo: wrapRepo(harness.ministryInvitationRepository),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
       unitOfWork: harness.unitOfWork,
       sectorRepo: {} as never,
       roleRepo: {} as never,
+      servedModules: buildDrizzleServedModules({ db }),
     }),
     ministryInvitationManager: harness.manager,
     activeChurchResolver: activeChurchResolver as never,
@@ -241,7 +247,8 @@ async function churchOffer(input: ChurchOfferInput) {
     id: input.id,
     organizationId: input.churchId ?? CHURCH_A,
     email: input.email,
-    role: input.role ?? 'member',
+    betterAuthRole: 'member',
+    offeredAccessRole: input.role === 'admin' ? 'admin' : null,
     status: input.status ?? 'pending',
     expiresAt: input.expiresAt ?? FUTURE,
     inviterId: fx.userIds.worshipLeader,
@@ -405,7 +412,7 @@ describe('POST /ministries/:ministryId/archive — shared Church offers', () => 
     expect((await archive(fx.worshipId)).statusCode).toBe(204);
     expect(await churchRow('ci-admin')).toMatchObject({
       ...archivedBy('admin'),
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
   });
 
@@ -455,7 +462,7 @@ describe('POST /ministries/:ministryId/archive — refusals and rollback', () =>
       name: 'Next',
       startDate: '2030-01-01' as never,
       endDate: '2030-12-31' as never,
-      state: 'sent',
+      state: 'open',
     });
     const eventRow = await buildEvent({
       db,
@@ -466,13 +473,20 @@ describe('POST /ministries/:ministryId/archive — refusals and rollback', () =>
       end: parseInstant({ value: '2030-02-01T14:00:00.000Z' }),
       status: 'scheduled',
     });
+    const block = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: eventRow.id,
+      start: parseInstant({ value: '2030-02-01T12:00:00.000Z' }),
+      end: parseInstant({ value: '2030-02-01T14:00:00.000Z' }),
+    });
     await buildMinistryParticipation({
       db,
       churchId: CHURCH_A,
       ministryId: fx.worshipId,
       eventId: eventRow.id,
       state: 'preparing',
-      eventTimeBlockIds: [],
+      eventTimeBlockIds: [block.id],
     });
     await churchOffer({ id: 'ci-blocked', email: 'blocked@archive.test' });
     await ministryOffer({ churchInvitationId: 'ci-blocked' });
@@ -645,29 +659,71 @@ describe('POST /ministries/:ministryId/archive — concurrency', () => {
     ).toEqual([]);
   });
 
-  it('keeps a shared Church offer for a sibling minted while the archive is in flight', async () => {
+  /** A pending Worship half on a Church offer, and an invite of the same address to Kids. */
+  async function siblingOffer() {
     const email = 'sibling@archive.test';
     await churchOffer({ id: 'ci-sibling', email });
     const worshipHalf = await ministryOffer({
       churchInvitationId: 'ci-sibling',
     });
+    const mintSibling = () =>
+      harness.manager.mint({
+        churchId: ChurchId.from(CHURCH_A),
+        ministryId: MinistryId.from(fx.kidsId),
+        inviterId: UserId.from(fx.userIds.admin),
+        email,
+        ministryAccessLevel: 'volunteer',
+        roleIds: [fx.helperId as never],
+      });
+    const pendingOfferIds = async () => {
+      const rows = await db
+        .select({ id: churchInvitation.id })
+        .from(churchInvitation)
+        .where(
+          and(
+            eq(churchInvitation.email, email),
+            eq(churchInvitation.status, 'pending'),
+          ),
+        )
+        .orderBy(churchInvitation.id);
+      return rows.map((row) => row.id);
+    };
+    return { worshipHalf, mintSibling, pendingOfferIds };
+  }
+
+  it('gives a sibling mint that waited on the archive its own Church offer', async () => {
+    const { worshipHalf, mintSibling, pendingOfferIds } = await siblingOffer();
     signIn('admin');
     const held = await heldArchive();
 
-    const minted = await harness.manager.mint({
-      churchId: ChurchId.from(CHURCH_A),
-      ministryId: MinistryId.from(fx.kidsId),
-      inviterId: UserId.from(fx.userIds.admin),
-      email,
-      ministryAccessLevel: 'volunteer',
-      roleIds: [fx.helperId as never],
-    });
+    const minting = mintSibling();
+    await untilLockWait();
     held.release();
 
-    expect((await held.done).statusCode).toBe(204);
+    const [archived, minted] = await Promise.all([held.done, minting]);
+    expect(archived.statusCode).toBe(204);
+    expect(await invitationRow(worshipHalf)).toMatchObject(archivedBy('admin'));
+    expect(await churchRow('ci-sibling')).toMatchObject(archivedBy('admin'));
+    expect(minted.churchInvitationId).not.toBe('ci-sibling');
+    expect(await pendingOfferIds()).toEqual([minted.churchInvitationId]);
+    expect(await invitationRow(minted.id)).toMatchObject({
+      ...STILL_PENDING,
+      ministryId: fx.kidsId,
+      churchInvitationId: minted.churchInvitationId,
+    });
+  });
+
+  it('keeps a shared Church offer for a sibling minted before the archive', async () => {
+    const { worshipHalf, mintSibling, pendingOfferIds } = await siblingOffer();
+    signIn('admin');
+
+    const minted = await mintSibling();
+    expect((await archive(fx.worshipId)).statusCode).toBe(204);
+
     expect(minted.churchInvitationId).toBe('ci-sibling');
     expect(await invitationRow(worshipHalf)).toMatchObject(archivedBy('admin'));
     expect(await churchRow('ci-sibling')).toMatchObject(STILL_PENDING);
+    expect(await pendingOfferIds()).toEqual(['ci-sibling']);
     expect(await invitationRow(minted.id)).toMatchObject(STILL_PENDING);
   });
 

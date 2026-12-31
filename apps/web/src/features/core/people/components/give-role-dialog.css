@@ -1,0 +1,21 @@
+/* Dar perfil (DESIGN.md, Sheets & Overlays), loaded with the person's route and out of the entry
+   stylesheet's budget. */
+
+@media (min-width: 48rem) {
+  /* Three across, like the options above; many Ministries scroll the list, not the dialog. */
+  .give-role-places {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    max-height: 10rem;
+    overflow-y: auto;
+    /* Room for the cards' focus rings inside the scroll box. */
+    width: calc(100% + 0.5rem);
+    margin: -0.25rem;
+    padding: 0.25rem;
+  }
+}
+/* A role that can't be given has a muted card and name; every line stays readable. */
+.give-role-option[data-unavailable],
+.give-role-option[data-unavailable]:hover {
+  background-color: color-mix(in oklab, var(--muted) 45%, transparent);
+  cursor: not-allowed;
+}

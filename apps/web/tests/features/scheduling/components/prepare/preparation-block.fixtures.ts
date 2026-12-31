@@ -1,6 +1,6 @@
 import type {
   GetCycleParticipation200EventsItem,
-  ListSchedules200SchedulesItem,
+  GetSchedule200,
   GetCycleParticipation200EventsItemEventTimeBlocksItem as PreparationBlock,
   GetCycleParticipation200EventsItemEventTimeBlocksItemShiftsItemRequirementsItem as PreparationRequirement,
   GetCycleParticipation200EventsItemEventTimeBlocksItemShiftsItem as PreparationShift,
@@ -16,7 +16,7 @@ export const SECTORS = [
   { id: 'sector-door', name: 'Door' },
 ];
 export const ROLES = [{ id: 'role-singer', name: 'Singer' }];
-export const SCHEDULE: ListSchedules200SchedulesItem = {
+export const SCHEDULE: GetSchedule200 = {
   affectedVolunteerCount: 0,
   ministry: { id: MINISTRY_ID, name: 'Worship' },
   cycle: {
@@ -24,12 +24,14 @@ export const SCHEDULE: ListSchedules200SchedulesItem = {
     name: 'January 2027',
     startDate: '2027-01-01',
     endDate: '2027-01-31',
-    state: 'sent',
+    state: 'open',
   },
   stage: 'to_prepare',
   lateMarkCount: 0,
   openSwapRequestCount: 0,
   gapCount: 0,
+  canAssemble: true,
+  assignedCount: 1,
 };
 export const REQUIREMENT: PreparationRequirement = {
   id: 'requirement-1',

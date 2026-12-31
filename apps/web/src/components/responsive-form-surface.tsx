@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import { type ReactNode, useRef } from 'react';
 import {
   Dialog,
+  DialogBody,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -21,6 +22,7 @@ import {
 import { FormControlSizeProvider } from '@/components/ui/form-control-size';
 import { ScrollArea } from '@/components/ui/scroll-area';
 import { useMediaQuery } from '@/hooks/use-media-query';
+import { useReturnFocus } from '@/hooks/use-return-focus';
 
 export interface ResponsiveFormSurfaceProps {
   open: boolean;
@@ -39,6 +41,9 @@ export interface ResponsiveFormSurfaceProps {
   /** A 42rem form dialog, for one group that wraps (such as Roles chips), so
    * it stays landscape on a desktop. Ignored with `wide` or `reviewSummary`. */
   medium?: boolean;
+  /** On a phone the sheet keeps its tallest height, so what was tapped doesn't
+   * move when the content under it changes. A desktop dialog stays centred. */
+  holdsPhoneHeight?: boolean;
   /** With `wide`, a preview dialog as large as the screen allows, at a fixed
    * height, so it never resizes while its content reloads. */
   fill?: boolean;
@@ -63,6 +68,7 @@ export function ResponsiveFormSurface({
   reviewBodyLabel,
   wide = false,
   medium = false,
+  holdsPhoneHeight = false,
   fill = false,
   closeDisabled = false,
   closeLabel,
@@ -73,6 +79,7 @@ export function ResponsiveFormSurface({
   // A review opens on its title, not with a focus ring on its first control.
   const titleRef = useRef<HTMLHeadingElement>(null);
   const wideForm = wide && !reviewSummary;
+  const returnFocus = useReturnFocus({ open });
   // `closeDisabled` holds for every way out (Escape, overlay, swipe), not just ×.
   const requestOpenChange = (next: boolean) => {
     if (closeDisabled && !next) return;
@@ -83,6 +90,7 @@ export function ResponsiveFormSurface({
     return (
       <Dialog open={open} onOpenChange={requestOpenChange}>
         <DialogContent
+          {...returnFocus}
           initialFocus={reviewSummary ? titleRef : undefined}
           closeDisabled={closeDisabled}
           closeLabel={closeLabel}
@@ -122,13 +130,7 @@ export function ResponsiveFormSurface({
               <DialogTitle
                 ref={titleRef}
                 tabIndex={reviewSummary ? -1 : undefined}
-                className={
-                  reviewSummary
-                    ? 'font-semibold text-base outline-none'
-                    : wideForm
-                      ? 'font-semibold text-base'
-                      : undefined
-                }
+                className={reviewSummary ? 'outline-none' : undefined}
               >
                 {title}
               </DialogTitle>
@@ -163,14 +165,16 @@ export function ResponsiveFormSurface({
           ) : wideForm ? (
             <ScrollArea
               observeContent
-              className="min-h-0 flex-1 border-y"
-              viewportClassName="relative px-6 py-4"
+              // Under a max-height-only dialog the viewport's `h-full` never resolves, so it
+              // grows past this box over the footer; a nested flex column bounds it instead.
+              className="flex min-h-0 flex-1 flex-col border-y"
+              viewportClassName="relative min-h-0 flex-1 px-6 py-4"
             >
               {children}
             </ScrollArea>
-          ) : (
-            children
-          )}
+          ) : children ? (
+            <DialogBody>{children}</DialogBody>
+          ) : null}
           {footer ? (
             <DialogFooter
               className={
@@ -188,12 +192,16 @@ export function ResponsiveFormSurface({
   return (
     <Drawer open={open} onOpenChange={requestOpenChange} showSwipeHandle>
       <DrawerContent
+        {...returnFocus}
         data-testid={dataTestId}
         className={
           reviewSummary
             ? // Stops below the toast band (top: 80px), so toasts never cover it.
               'data-[swipe-axis=y]:[--drawer-content-max-height:calc(100dvh-9.5rem)]'
-            : undefined
+            : holdsPhoneHeight
+              ? // A bottom sheet grows upwards: hold it at its tallest instead.
+                'data-[swipe-axis=y]:[--drawer-content-height:calc(100dvh-6rem)]'
+              : undefined
         }
       >
         <DrawerClose
@@ -210,11 +218,8 @@ export function ResponsiveFormSurface({
               : 'text-left'
           }
         >
-          <DrawerTitle
-            className={
-              reviewSummary ? 'pr-12 font-semibold text-base' : undefined
-            }
-          >
+          {/* Clear of the ×; both sides, so a centred title stays centred. */}
+          <DrawerTitle className={reviewSummary ? 'pr-12' : 'px-12'}>
             {title}
           </DrawerTitle>
           {description ? (
@@ -237,7 +242,7 @@ export function ResponsiveFormSurface({
               {children}
             </section>
           ) : (
-            <div className="overflow-auto px-4 pb-4">{children}</div>
+            <div className="overflow-auto px-4 pt-3 pb-4">{children}</div>
           )}
           {footer ? (
             <DrawerFooter

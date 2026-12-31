@@ -36,6 +36,8 @@ const POLL_INTERVAL_MS = 50;
 const POLL_TIMEOUT_MS = 30_000;
 const POOL_CLOSE_RACE_DATABASE_COUNT = 10;
 const POOL_CLOSE_RACE_ITERATIONS = 10;
+// 100 databases created and 200 drops: about 7s alone, over 30s beside the other suites.
+const POOL_CLOSE_RACE_TIMEOUT_MS = 120_000;
 const POOL_CLOSE_RACE_DATABASES = Array.from(
   { length: POOL_CLOSE_RACE_DATABASE_COUNT },
   (_, index) =>
@@ -163,11 +165,15 @@ async function appliedMigrations(input: DatabaseInput): Promise<number> {
   return result.rows[0].count;
 }
 
-/** Rows across every application table: bootstrap must not seed data. */
+/**
+ * Rows across every application table: bootstrap must not seed data. The Price
+ * Table and the Terms of Use versions are platform data their migrations write
+ * (spec #1550), counted apart.
+ */
 async function applicationRows(input: DatabaseInput): Promise<number> {
   const tables = await queryDatabase({
     database: input.database,
-    sql: "select tablename from pg_tables where schemaname = 'public'",
+    sql: "select tablename from pg_tables where schemaname = 'public' and tablename not in ('price_table', 'terms_version')",
   });
   expect(tables.rowCount).toBeGreaterThan(0);
 
@@ -209,6 +215,18 @@ describe('provisionDatabases', () => {
         journal.entries.length,
       );
       expect(await applicationRows({ database })).toBe(0);
+      const prices = await queryDatabase({
+        database,
+        sql: 'select price_reais from price_table order by member_range',
+      });
+      expect(prices.rows.map((row) => row.price_reais)).toEqual([
+        50, 99, 139, 188, 267, 376,
+      ]);
+      const terms = await queryDatabase({
+        database,
+        sql: 'select version from terms_version',
+      });
+      expect(terms.rows.map((row) => row.version)).toEqual(['1']);
     }
   });
 
@@ -375,7 +393,7 @@ describe('provisionDatabases', () => {
     });
     await queryDatabase({
       database: INT_DATABASE,
-      sql: "update drizzle.__drizzle_migrations set hash = 'other-branch' where id = (select max(id) from drizzle.__drizzle_migrations)",
+      sql: "update drizzle.__drizzle_migrations set hash = 'other-branch', created_at = created_at + 1 where id = (select max(id) from drizzle.__drizzle_migrations)",
     });
 
     const failure = await cloneDatabasesFromTemplate({
@@ -387,6 +405,33 @@ describe('provisionDatabases', () => {
     expect((failure as DatabaseProvisioningError).message).toContain(
       'migrated by another branch',
     );
+    expect(await databaseExists({ database: WORKER_DATABASE })).toBe(false);
+  });
+
+  it('names a migration edited after it was applied and says to drop the database', async () => {
+    await provisionDatabases({
+      databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],
+    });
+    await queryDatabase({
+      database: INT_DATABASE,
+      sql: "update drizzle.__drizzle_migrations set hash = 'before-the-edit' where id = (select max(id) from drizzle.__drizzle_migrations)",
+    });
+
+    const failure = await cloneDatabasesFromTemplate({
+      templateUrl: databaseUrlFor({ database: INT_DATABASE }),
+      databaseNames: [WORKER_DATABASE],
+    }).catch((error: unknown) => error);
+
+    const { message } = failure as DatabaseProvisioningError;
+    const { tag } = journal.entries.at(-1) as { tag: string };
+    expect(message).toContain(`Edited after it was applied: ${tag}.`);
+    expect(message).toContain(
+      `Drop this worktree's database "${INT_DATABASE}"`,
+    );
+    expect(message).toContain('bun run db:bootstrap');
+    expect(message).toContain('Missing from the template: none.');
+    expect(message).toContain('Applied but unknown to this branch: none.');
+    expect(message).not.toContain('another branch');
     expect(await databaseExists({ database: WORKER_DATABASE })).toBe(false);
   });
 
@@ -472,6 +517,64 @@ describe('provisionDatabases', () => {
     }
   });
 
+  it('keeps the template closed to new sessions while cloning it, then reopens it', async () => {
+    await provisionDatabases({
+      databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],
+    });
+    const occupant = new pg.Client({
+      connectionString: databaseUrlFor({ database: INT_DATABASE }),
+    });
+    await occupant.connect();
+    const observer = new pg.Client({
+      connectionString: databaseUrlFor({ database: 'postgres' }),
+    });
+    await observer.connect();
+    const allowsConnections = async () => {
+      const { rows } = await observer.query<{ datallowconn: boolean }>(
+        'select datallowconn from pg_database where datname = $1',
+        [INT_DATABASE],
+      );
+      return rows[0]?.datallowconn;
+    };
+    try {
+      const cloning = cloneDatabasesFromTemplate({
+        templateUrl: databaseUrlFor({ database: INT_DATABASE }),
+        databaseNames: [WORKER_DATABASE],
+      });
+      // The occupant holds the attempt in PostgreSQL's wait for sessions to leave.
+      await until({ read: () => workerCreateStart({ observer }) });
+
+      // A preloaded TimescaleDB restarts a scheduler only on a template that takes connections.
+      expect(await allowsConnections()).toBe(false);
+      await occupant.end();
+      await expect(cloning).resolves.toEqual([
+        { database: WORKER_DATABASE, replaced: false },
+      ]);
+      expect(await allowsConnections()).toBe(true);
+    } finally {
+      await observer.end();
+    }
+  });
+
+  it('reopens a template that a killed clone left closed', async () => {
+    await provisionDatabases({
+      databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],
+    });
+    await adminPool.query(
+      `alter database "${INT_DATABASE}" allow_connections false`,
+    );
+
+    const results = await cloneDatabasesFromTemplate({
+      templateUrl: databaseUrlFor({ database: INT_DATABASE }),
+      databaseNames: [WORKER_DATABASE],
+    });
+
+    expect(results).toEqual([{ database: WORKER_DATABASE, replaced: false }]);
+    expect(await appliedMigrations({ database: INT_DATABASE })).toBe(
+      journal.entries.length,
+    );
+  });
+
   it('names the template and what to stop when it is in use', async () => {
     await provisionDatabases({
       databaseUrls: [databaseUrlFor({ database: INT_DATABASE })],
@@ -499,27 +602,31 @@ describe('provisionDatabases', () => {
     }
   });
 
-  it('survives force-drops that race a closing query pool', async () => {
-    for (
-      let iteration = 0;
-      iteration < POOL_CLOSE_RACE_ITERATIONS;
-      iteration++
-    ) {
-      await Promise.all(
-        POOL_CLOSE_RACE_DATABASES.map(async (database) => {
-          await dropDatabase({ admin: adminPool, database });
-          await adminPool.query(`create database "${database}"`);
-          await queryDatabase({
-            database,
-            sql: 'select 1',
-            racePoolClose: async () => {
-              await dropDatabase({ admin: adminPool, database });
-            },
-          });
-        }),
-      );
-    }
-  });
+  it(
+    'survives force-drops that race a closing query pool',
+    async () => {
+      for (
+        let iteration = 0;
+        iteration < POOL_CLOSE_RACE_ITERATIONS;
+        iteration++
+      ) {
+        await Promise.all(
+          POOL_CLOSE_RACE_DATABASES.map(async (database) => {
+            await dropDatabase({ admin: adminPool, database });
+            await adminPool.query(`create database "${database}"`);
+            await queryDatabase({
+              database,
+              sql: 'select 1',
+              racePoolClose: async () => {
+                await dropDatabase({ admin: adminPool, database });
+              },
+            });
+          }),
+        );
+      }
+    },
+    POOL_CLOSE_RACE_TIMEOUT_MS,
+  );
 
   describeCreatingRoles(
     'as a non-superuser role that owns only what it creates',

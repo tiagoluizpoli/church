@@ -84,7 +84,12 @@ test('J10 admin cancellation: impact, typed gate, N9 and N10, closed SwapRequest
   const dialog = page.getByTestId('event-cancel-dialog');
   const impact = dialog.getByTestId('event-cancel-impact');
   await expect(impact).toContainText(m.event_cancel_volunteers_one({}, locale));
-  await expect(impact).toContainText(m.event_cancel_ministries_one({}, locale));
+  await expect(impact).toContainText(
+    m.event_cancel_serves_one(
+      { ministries: journey.ministries.worship.name },
+      locale,
+    ),
+  );
   await expect(impact).toContainText(
     m.event_cancel_swap_requests_one({}, locale),
   );

@@ -24,6 +24,25 @@ The app holds Church Members' personal data: names, emails, availability and Min
 
 - **Error events are kept 30 days everywhere** (2026-11-30, owner decision, [#920](https://github.com/tiagoluizpoli/church/issues/920)). This replaces "error events 90 days" for production and staging. GlitchTip's retention applies to the whole instance, and one instance serves every environment, so development's 30 days sets the floor. Keeping 90 days for production and staging would need a second GlitchTip for development.
 
+- **Billing's report tags** (2026-12-23, Kit, [#1551](https://github.com/tiagoluizpoli/church/issues/1551)).
+  A payment anomaly report (a Bill paid twice, money moved on a Bill that owes nothing, a charge
+  we never kept naming a Bill it can't be kept for) and a missing-price report name the Bill for
+  the Platform Operator, who may find no Church id once the Church is deleted. Four tags pass, each only in its form: `billing_bill` (the Bill's id, a
+  UUID), `billing_charge` (the provider's charge id: a UUID, or Asaas's `pay_` id),
+  `billing_bill_month` (the Bill's month, its 1st) and `billing_anomaly` (`paid-twice`,
+  `forgiven-bill-payment`, `church-gone`, `other-customer` or `other-amount`). None names the
+  payer. A value in another form is dropped.
+
+- **Billing's invoice reports** (2026-12-24, Kit, [#1955](https://github.com/tiagoluizpoli/church/issues/1955)).
+  A run of the invoice jobs sends one report for everything it found of a kind, so the Bills can't be
+  tags. The report's `billing_invoices` context names them: `kind` (`refused`, `late`,
+  `valid-on-unpaid-bill`, `two-live` or `unknown`), `total`, and at most 100 `bills`, each a UUID. An
+  `unknown` report has `references` instead: our own reference at the provider, `church-nfse-` and a
+  UUID. Anything else in the context is dropped, so no payer, refusal text or PDF link passes. These
+  reports also set their fingerprint, in one form only: `billing-invoices`, the kind and the run's
+  time, so each is an issue of its own and alerts. Both pass only from the server: a browser report
+  through the tunnel keeps neither.
+
 ## Consequences
 
 - An error report says who was affected only as an id. Finding the person means looking that id up in the app's own database.

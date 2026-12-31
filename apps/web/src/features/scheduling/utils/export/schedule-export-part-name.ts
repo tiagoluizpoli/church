@@ -2,7 +2,7 @@ import { exportFiles } from '@church/domain-rules/schedule-export-per';
 import { exportPartName as sharedExportPartName } from '@church/domain-rules/schedule-export-wording';
 import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
-import { formatDaySpanShort, parseCalendarDay } from '@church/time';
+import { formatDaySpanShort, parseCalendarDay } from '@lunalabs/time';
 import type {
   ExportFileGroupsInput,
   ExportPartNameInput,

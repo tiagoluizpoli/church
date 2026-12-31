@@ -58,7 +58,6 @@ function directoryPage(names: string[]) {
       id: `m-${name}`,
       churchId: 'church-1',
       name,
-      defaultDirection: 'all_out',
       sectorCount: 1,
       roleCount: 1,
       needsReview: false,

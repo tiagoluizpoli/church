@@ -1,39 +1,18 @@
 import { useMemo, useState } from 'react';
 import { answerStateRank } from '../utils/builder/cycle-builder-answer-state.utils';
 import { isActiveAssignment } from '../utils/scheduling-rules';
-import type { AssigneeMembership } from '@/utils/format-assignee-role-label';
+import type {
+  AvailabilityStatus,
+  UseVolunteerPoolInput,
+  VolunteerPoolItem,
+} from './use-volunteer-pool.types';
 
-export type AvailabilityStatus =
-  | 'available'
-  | 'partial'
-  | 'unanswered'
-  | 'not_asked'
-  | 'unavailable'
-  | 'no_response';
-
-export interface PoolVolunteer {
-  volunteerId: string;
-  volunteerName: string;
-  status: AvailabilityStatus;
-  conflictReason?: string;
-  membership?: AssigneeMembership;
-  /**
-   * Role names this volunteer is qualified for, already resolved from ids so
-   * the card stays presentational. Empty when the member has no qualifications.
-   */
-  qualifiedRoleNames?: string[];
-  /**
-   * ISO instant of this volunteer's most recent serving assignment, carried
-   * straight off the wire. Absent when they have never served.
-   */
-  lastServedAt?: string;
-}
-
-interface PoolAssignment {
-  volunteerId: string;
-  roleId: string;
-  status: string;
-}
+export type {
+  AvailabilityStatus,
+  PoolVolunteer,
+  UseVolunteerPoolInput,
+  VolunteerPoolItem,
+} from './use-volunteer-pool.types';
 
 const NO_RESPONSE_RANK = 4;
 
@@ -41,15 +20,6 @@ function availabilityRank(status: AvailabilityStatus): number {
   if (status === 'partial') return answerStateRank('unanswered');
   if (status === 'no_response') return NO_RESPONSE_RANK;
   return answerStateRank(status);
-}
-
-export interface VolunteerPoolItem extends PoolVolunteer {
-  workloadCount: number;
-}
-
-export interface UseVolunteerPoolInput {
-  volunteers: PoolVolunteer[];
-  assignments: PoolAssignment[];
 }
 
 /**
@@ -72,7 +42,8 @@ export function useVolunteerPool({
   const workload = useMemo(() => {
     const map = new Map<string, number>();
     for (const a of assignments) {
-      if (!isActiveAssignment({ status: a.status })) continue;
+      // A place a deleted account holds (spec #1545) is nobody's workload.
+      if (!isActiveAssignment({ status: a.status }) || !a.volunteerId) continue;
       map.set(a.volunteerId, (map.get(a.volunteerId) ?? 0) + 1);
     }
     return map;
@@ -81,6 +52,7 @@ export function useVolunteerPool({
   const sortedFilteredVolunteers = useMemo<VolunteerPoolItem[]>(() => {
     const name = nameFilter.trim().toLowerCase();
 
+    // list-order: ranks by the answer across Shifts and Cycle workload computed here
     return volunteers
       .filter((v) => {
         if (name && !v.volunteerName.toLowerCase().includes(name)) return false;

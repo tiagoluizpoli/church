@@ -27,6 +27,29 @@ describe('AssignmentChip (T100)', () => {
     expect(screen.getByText('John Doe')).toBeVisible();
   });
 
+  it('reads Conta excluída, muted, for a place whose Person deleted their account', () => {
+    overwriteGetLocale(() => 'pt-BR');
+    render(<AssignmentChip volunteerName={null} readOnly />);
+
+    const name = screen.getByText('Conta excluída');
+    expect(name).toBeVisible();
+    expect(name).toHaveClass('text-muted-foreground');
+    expect(screen.queryByRole('link')).toBeNull();
+    expect(screen.getByTestId('assignment-chip')).toBeVisible();
+  });
+
+  it('puts no button inside its button: a leader’s badge is text', () => {
+    render(
+      <AssignmentChip
+        volunteerName="John Doe"
+        volunteerMembership={{ ministryAccessLevel: 'leader' }}
+      />,
+    );
+    const chip = screen.getByTestId('assignment-chip');
+    expect(screen.getByTestId('assignee-role-badge')).toBeVisible();
+    expect(chip.querySelector('button')).toBeNull();
+  });
+
   describe('conflict badge', () => {
     it('shows a navy double-booked badge', () => {
       render(

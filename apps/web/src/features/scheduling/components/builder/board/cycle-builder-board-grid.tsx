@@ -2,6 +2,7 @@ import { m } from '@church/i18n/messages';
 import { getLocale } from '@church/i18n/runtime';
 import { CalendarDays } from 'lucide-react';
 import {
+  type CSSProperties,
   memo,
   useEffect,
   useLayoutEffect,
@@ -23,6 +24,7 @@ import {
   isActiveAssignment,
   isCancelledEvent,
 } from '../../../utils/scheduling-rules';
+import { PickerSlotContext } from '../assignment/assignment-picker-index';
 import type {
   BoardCellHandlers,
   BoardCellProps,
@@ -89,6 +91,7 @@ const BoardCell = memo(function BoardCell({
   isFocused,
   railIsBeside,
   handlers,
+  readOnly = false,
 }: BoardCellProps) {
   const assignments = useMemo(
     () =>
@@ -103,6 +106,7 @@ const BoardCell = memo(function BoardCell({
   const eventTimeBlockLabel =
     shift.label ??
     `${timeLabel({ instant: shift.startTime, timeZone })} – ${timeLabel({ instant: shift.endTime, timeZone })}`;
+  const dateText = dateLabel({ day: date, locale: getLocale() });
   const focusOnRequirement = () =>
     handlers.onFocusRequirement({
       key: focusKey({ shiftRequirementId: requirement.id }),
@@ -110,7 +114,7 @@ const BoardCell = memo(function BoardCell({
         roleLabel,
         eventTimeBlockLabel,
         eventTitle,
-        dateText: dateLabel({ day: date, locale: getLocale() }),
+        dateText,
       }),
       shiftId: shift.shiftId,
       shiftRequirementId: requirement.id,
@@ -119,31 +123,36 @@ const BoardCell = memo(function BoardCell({
       eventTimeBlockLabel,
     });
   return (
-    <CycleBuilderCell
-      currentInstant={currentInstant}
-      shift={shift}
-      shiftRequirementId={requirement.id}
-      roleId={requirement.roleId}
-      roleLabel={roleLabel}
-      displayRoleLabel={roleName}
-      peopleNeeded={requirement.peopleNeeded}
-      assignments={assignments}
-      eventTimeBlockLabel={eventTimeBlockLabel}
-      selectedVolunteerId={selectedVolunteerId}
-      selectedVolunteerName={selectedVolunteerName}
-      isFocused={isFocused}
-      railIsBeside={railIsBeside}
-      onFocus={focusOnRequirement}
-      onToggleFocus={() =>
-        isFocused ? handlers.onClearFocus() : focusOnRequirement()
-      }
-      onSelect={handlers.onSelectAssignment}
-      onRemove={handlers.onRemoveAssignment}
-      onMove={handlers.onMoveAssignment}
-      failedWrites={failedWrites}
-      onRetryFailedWrite={handlers.onRetryFailedWrite}
-      onDismissFailedWrite={handlers.onDismissFailedWrite}
-    />
+    <PickerSlotContext.Provider
+      value={`${eventTimeBlockLabel} · ${eventTitle} · ${dateText}`}
+    >
+      <CycleBuilderCell
+        currentInstant={currentInstant}
+        shift={shift}
+        shiftRequirementId={requirement.id}
+        roleId={requirement.roleId}
+        roleLabel={roleLabel}
+        displayRoleLabel={roleName}
+        peopleNeeded={requirement.peopleNeeded}
+        assignments={assignments}
+        eventTimeBlockLabel={eventTimeBlockLabel}
+        selectedVolunteerId={selectedVolunteerId}
+        selectedVolunteerName={selectedVolunteerName}
+        isFocused={isFocused}
+        railIsBeside={railIsBeside}
+        isEditable={!readOnly}
+        onFocus={focusOnRequirement}
+        onToggleFocus={() =>
+          isFocused ? handlers.onClearFocus() : focusOnRequirement()
+        }
+        onSelect={handlers.onSelectAssignment}
+        onRemove={handlers.onRemoveAssignment}
+        onMove={handlers.onMoveAssignment}
+        failedWrites={failedWrites}
+        onRetryFailedWrite={handlers.onRetryFailedWrite}
+        onDismissFailedWrite={handlers.onDismissFailedWrite}
+      />
+    </PickerSlotContext.Provider>
   );
 });
 
@@ -175,6 +184,7 @@ export function CycleBuilderBoardGrid({
   onClearFilters,
   dragScroll,
   blockAvailability,
+  readOnly,
 }: CycleBuilderBoardGridProps) {
   // The board's callbacks change on each of its renders; the cells get stable
   // ones that call the latest, so a memoised cell re-renders only for its data.
@@ -241,8 +251,9 @@ export function CycleBuilderBoardGrid({
     };
   }, [dragScroll.viewportRef]);
   const gridStyle = {
-    gridTemplateColumns: `repeat(${Math.max(columns.length, 1)}, minmax(320px, 1fr))`,
-  };
+    // A variable, not the property: the phone rule in `cycle-builder.css` overrides it.
+    '--board-columns': `repeat(${Math.max(columns.length, 1)}, minmax(320px, 1fr))`,
+  } as CSSProperties;
 
   return (
     // 23.75rem = 380px. Widened from 320px so the AE card's three columns each
@@ -260,10 +271,11 @@ export function CycleBuilderBoardGrid({
       onLostPointerCapture={dragScroll.onLostPointerCapture}
       onClickCapture={dragScroll.onClickCapture}
     >
-      <CardContent className="workspace-panel min-w-0">
+      <CardContent className="workspace-panel builder-board-content min-w-0">
         <ScrollArea
           className="min-w-0 pb-3"
           viewportClassName={cn(
+            'builder-board-viewport',
             edge.start && edge.end
               ? 'builder-board-fade-both'
               : edge.start
@@ -277,14 +289,18 @@ export function CycleBuilderBoardGrid({
           viewportTestId="cycle-board-viewport"
           scrollbarOrientation="horizontal"
         >
-          <div className={columns.length > 0 ? 'min-w-[960px]' : ''}>
+          {/* Three 320px days need 960px; forced on one or two, it cut them off. */}
+          <div className={columns.length >= 3 ? 'md:min-w-[960px]' : ''}>
             {columns.length === 0 ? (
               <BoardEmptyState
                 isFiltered={!filtersAreDefault}
                 onClearFilters={onClearFilters}
               />
             ) : null}
-            <div className="grid items-start gap-3 text-xs" style={gridStyle}>
+            <div
+              className="builder-board-grid grid items-start gap-3 text-xs"
+              style={gridStyle}
+            >
               {columns.map((date) => (
                 <section
                   key={date}
@@ -392,7 +408,7 @@ export function CycleBuilderBoardGrid({
                                       ].map((sectorKey) => (
                                         <fieldset
                                           key={sectorKey}
-                                          className="space-y-2"
+                                          className="min-w-0 space-y-2"
                                         >
                                           <legend className="px-1 font-semibold text-foreground">
                                             {
@@ -447,6 +463,7 @@ export function CycleBuilderBoardGrid({
                                                   isFocused={focusedKey === key}
                                                   railIsBeside={railIsBeside}
                                                   handlers={handlers}
+                                                  readOnly={readOnly}
                                                 />
                                               );
                                             })}

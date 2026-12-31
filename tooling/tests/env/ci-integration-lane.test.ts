@@ -25,7 +25,7 @@ const INTEGRATION_DATABASE = 'church_unspecified_int';
  * Postgres service's own database (migrated by setup-church-ci), or a
  * `db:setup-test` step beside the job's E2E database. */
 const INTEGRATION_PROVISIONING: Record<string, 'service' | 'setup-step'> = {
-  'develop-fast': 'service',
+  'develop-integration': 'service',
   'fast-gate': 'service',
   'release-integration': 'service',
 };
@@ -34,8 +34,9 @@ const RUNS_INTEGRATION = new RegExp(
   [
     // A root or turbo integration task.
     String.raw`\btest:integration\b`,
-    // Affected validation, unless it is limited to browser journeys.
-    'validate:affected(?!.*--only-e2e)',
+    // Affected validation, unless it is limited to browser journeys or to a
+    // lane without integration tests.
+    'validate:affected(?!.*--(?:only-e2e|lane (?:checks|unit)\\b))',
     // A root script that chains integration and E2E.
     String.raw`bun run (validate|test)\s*$`,
   ].join('|'),

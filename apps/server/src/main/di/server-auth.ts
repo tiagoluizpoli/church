@@ -2,13 +2,13 @@ import { appConfig } from '@church/app-config';
 import { createAuth } from '@church/auth';
 import { db } from '@church/db';
 import { env } from '@church/env/server';
-import type { EmailSender } from '../../domain/contracts/infrastructure/email-sender';
-import { createPasswordResetMailer } from '../../infrastructure/services/password-reset-mailer';
 import type {
   CreateServerAuthInput,
   ServerAuthOptions,
 } from './server-auth.types';
 import { serverEmailSender } from './server-email-sender';
+import type { EmailSender } from '@/modules/core/domain/contracts/infrastructure/email-sender';
+import { createPasswordResetMailer } from '@/modules/core/infrastructure/services/password-reset-mailer';
 
 const MS_PER_SECOND = 1000;
 

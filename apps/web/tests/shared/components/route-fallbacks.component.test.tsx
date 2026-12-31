@@ -33,7 +33,7 @@ const page = vi.hoisted(() => ({
   myScheduleCrash: null as Error | null,
 }));
 
-vi.mock('@/features/home/components/home-page', () => ({
+vi.mock('@/features/core/home/components/home-page', () => ({
   HomePage: () => {
     if (page.homeCrash) {
       throw page.homeCrash;
@@ -42,7 +42,7 @@ vi.mock('@/features/home/components/home-page', () => ({
   },
 }));
 
-vi.mock('@/features/volunteers/components/my-schedule-page', () => ({
+vi.mock('@/features/scheduling/volunteers/components/my-schedule-page', () => ({
   MySchedulePage: () => {
     if (page.myScheduleCrash) {
       throw page.myScheduleCrash;

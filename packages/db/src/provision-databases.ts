@@ -183,8 +183,8 @@ async function cloneDatabase(
     admin.query(`create database "${database}" template "${templateDatabase}"`);
   try {
     // CREATE DATABASE waits 5 seconds for other sessions to leave; a server
-    // background worker (a TimescaleDB scheduler) can stay on a new template
-    // that long, so it gets one more wait before the template counts as in use.
+    // background worker can stay on a new template that long, so it gets one
+    // more wait before the template counts as in use.
     await create().catch((error: unknown) => {
       if ((error as PostgresError).code !== OBJECT_IN_USE) throw error;
       return create();
@@ -215,6 +215,20 @@ async function markDatabase(input: MarkDatabaseInput): Promise<void> {
   // Safe to interpolate: managed names are [a-z0-9_], marks [a-z0-9:-].
   const mark = machineMark({ machine });
   await admin.query(`comment on database "${database}" is '${mark}'`);
+}
+
+interface TemplateConnectionsInput {
+  admin: pg.Client;
+  templateDatabase: string;
+  allow: boolean;
+}
+
+async function allowTemplateConnections(
+  input: TemplateConnectionsInput,
+): Promise<void> {
+  await input.admin.query(
+    `alter database "${input.templateDatabase}" allow_connections ${input.allow}`,
+  );
 }
 
 interface LockInput {
@@ -267,27 +281,43 @@ export async function cloneDatabasesFromTemplate(
     });
     await withStep({
       step: 'verify',
-      run: () =>
-        assertTemplateMatchesBranch({ templateUrl: input.templateUrl }),
+      run: async () => {
+        // Reopens a template that a killed clone left closed.
+        await allowTemplateConnections({
+          admin,
+          templateDatabase,
+          allow: true,
+        });
+        await assertTemplateMatchesBranch({ templateUrl: input.templateUrl });
+      },
     });
     const clones: ClonedDatabase[] = [];
 
-    for (const database of input.databaseNames) {
-      clones.push(
-        await withStep({
-          step: 'create',
-          database,
-          run: async () => {
-            const clone = await cloneDatabase({
-              admin,
-              templateDatabase,
-              database,
-            });
-            await markDatabase({ ...input, admin, database });
-            return clone;
-          },
-        }),
-      );
+    // A preloaded TimescaleDB restarts its scheduler on the template of every
+    // CREATE DATABASE, and that scheduler joins the template, then waits for
+    // the CREATE to end while the CREATE waits for it to leave (55006). It
+    // skips a template that refuses connections; sessions already on it stay.
+    await allowTemplateConnections({ admin, templateDatabase, allow: false });
+    try {
+      for (const database of input.databaseNames) {
+        clones.push(
+          await withStep({
+            step: 'create',
+            database,
+            run: async () => {
+              const clone = await cloneDatabase({
+                admin,
+                templateDatabase,
+                database,
+              });
+              await markDatabase({ ...input, admin, database });
+              return clone;
+            },
+          }),
+        );
+      }
+    } finally {
+      await allowTemplateConnections({ admin, templateDatabase, allow: true });
     }
 
     return clones;
@@ -300,6 +330,7 @@ export async function cloneDatabasesFromTemplate(
 interface ExpectedMigration {
   /** Ledger identity: drizzle records `created_at` and a content hash. */
   key: string;
+  createdAt: string;
   label: string;
 }
 
@@ -315,6 +346,7 @@ function expectedMigrations(): ExpectedMigration[] {
   return readMigrationFiles({ migrationsFolder: MIGRATIONS_FOLDER }).map(
     (migration) => ({
       key: `${migration.folderMillis}:${migration.hash}`,
+      createdAt: String(migration.folderMillis),
       label: tags.get(migration.folderMillis) ?? String(migration.folderMillis),
     }),
   );
@@ -369,9 +401,18 @@ async function assertTemplateMatchesBranch(
   const expected = expectedMigrations();
   const appliedSet = new Set(applied);
   const expectedKeys = new Set(expected.map((migration) => migration.key));
-  const missing = expected.filter((m) => !appliedSet.has(m.key));
-  const unexpected = applied.filter((key) => !expectedKeys.has(key));
-  if (missing.length === 0 && unexpected.length === 0) return;
+  const absent = expected.filter((m) => !appliedSet.has(m.key));
+  const unknown = applied.filter((key) => !expectedKeys.has(key));
+  if (absent.length === 0 && unknown.length === 0) return;
+
+  // Same `created_at`, other hash: this branch's migration, changed since.
+  const unknownTimes = new Set(unknown.map((key) => key.split(':')[0]));
+  const edited = absent.filter((m) => unknownTimes.has(m.createdAt));
+  const editedTimes = new Set(edited.map((m) => m.createdAt));
+  const missing = absent.filter((m) => !editedTimes.has(m.createdAt));
+  const unexpected = unknown.filter(
+    (key) => !editedTimes.has(key.split(':')[0] ?? ''),
+  );
 
   throw new Error(
     [
@@ -379,7 +420,16 @@ async function assertTemplateMatchesBranch(
       `Expected ${expected.length} migrations, template has applied ${applied.length}.`,
       `Missing from the template: ${missing.map((m) => m.label).join(', ') || 'none'}.`,
       `Applied but unknown to this branch: ${unexpected.length === 0 ? 'none' : `${unexpected.length} (migrated by another branch)`}.`,
-      'Remediation: run `bun run db:bootstrap` to apply missing migrations; if the template is ahead of or diverged from this branch, recreate it from a branch-matching setup. Shared databases are never downgraded.',
+      ...(edited.length === 0
+        ? []
+        : [
+            `Edited after it was applied: ${edited.map((m) => m.label).join(', ')}. Drop this worktree's database "${databaseNameFromUrl(input.templateUrl)}" and run \`bun run db:bootstrap\` again.`,
+          ]),
+      ...(missing.length === 0 && unexpected.length === 0
+        ? []
+        : [
+            'Remediation: run `bun run db:bootstrap` to apply missing migrations; if the template is ahead of or diverged from this branch, recreate it from a branch-matching setup. Shared databases are never downgraded.',
+          ]),
     ].join('\n'),
   );
 }

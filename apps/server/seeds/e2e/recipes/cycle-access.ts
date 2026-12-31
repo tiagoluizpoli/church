@@ -22,7 +22,7 @@ const RECIPE_NAME = E2E_JOURNEY_RECIPE_NAMES.cycleAccess;
 const CYCLE_NAME = 'Ciclo de Acesso';
 
 /**
- * The planning-admin Church with one sent Cycle (#329: the role
+ * The planning-admin Church with one open Cycle (#329: the role
  * guard matrix and the breadcrumb accessibility scan). Both only read the
  * cycle, through its planning page and the Worship cycle builder.
  */
@@ -58,7 +58,7 @@ export function createCycleAccessRecipe({
       name: CYCLE_NAME,
       startDate: window.startDate,
       endDate: window.endDate,
-      state: 'sent',
+      state: 'open',
     });
     return {
       anchor,

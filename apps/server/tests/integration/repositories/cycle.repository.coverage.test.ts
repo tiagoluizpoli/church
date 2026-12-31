@@ -1,7 +1,9 @@
-import { NotFoundError } from '@church/core';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { parseCalendarDay } from '@lunalabs/time';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, CycleId } from '@/domain/branded-ids';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -41,16 +43,16 @@ describe('DrizzleCycleRepository (extra coverage)', () => {
       repo.updateState({
         churchId: ChurchId.from(seed.churchAId),
         cycleId: CycleId.from('99999999-9999-4999-8999-999999999999'),
-        state: 'sent',
+        state: 'open',
       }),
     ).rejects.toThrow(NotFoundError);
   });
 
   describe('findAnchors', () => {
     const day = (value: string) => new Date(`${value}T00:00:00.000Z`);
-    const today = day('2026-11-17');
+    const today = parseCalendarDay({ value: '2026-11-17' });
 
-    it('picks the running Sent Cycle and the earliest later non-Past one, Drafts included', async () => {
+    it('picks the running Open Cycle and the earliest later non-Past one, Drafts included', async () => {
       const seed = await seedSchedulingPhase3Base();
       const repo = new DrizzleCycleRepository({ db: schedulingTestDb });
       const churchId = ChurchId.from(seed.churchAId);
@@ -58,7 +60,7 @@ describe('DrizzleCycleRepository (extra coverage)', () => {
         name: string,
         start: string,
         end: string,
-        state: 'draft' | 'sent' | 'past',
+        state: 'draft' | 'open' | 'past',
       ) =>
         repo.create({
           churchId,
@@ -68,8 +70,8 @@ describe('DrizzleCycleRepository (extra coverage)', () => {
           state,
         });
       await create('October', '2026-10-01', '2026-10-31', 'past');
-      await create('November', '2026-11-01', '2026-11-30', 'sent');
-      await create('January', '2027-01-01', '2027-01-31', 'sent');
+      await create('November', '2026-11-01', '2026-11-30', 'open');
+      await create('January', '2027-01-01', '2027-01-31', 'open');
       await create('December', '2026-12-01', '2026-12-31', 'draft');
       // Another Church's earlier upcoming Cycle never leaks in.
       await repo.create({
@@ -77,7 +79,7 @@ describe('DrizzleCycleRepository (extra coverage)', () => {
         name: 'Other',
         startDate: day('2026-11-20'),
         endDate: day('2026-11-25'),
-        state: 'sent',
+        state: 'open',
       });
 
       const anchors = await repo.findAnchors({ churchId, today });
@@ -94,7 +96,7 @@ describe('DrizzleCycleRepository (extra coverage)', () => {
         name: string,
         start: string,
         end: string,
-        state: 'draft' | 'sent' | 'past',
+        state: 'draft' | 'open' | 'past',
       ) =>
         repo.create({
           churchId,
@@ -105,7 +107,7 @@ describe('DrizzleCycleRepository (extra coverage)', () => {
         });
       await create('November', '2026-11-01', '2026-11-30', 'draft');
       await create('December', '2026-12-01', '2026-12-31', 'past');
-      await create('January', '2027-01-01', '2027-01-31', 'sent');
+      await create('January', '2027-01-01', '2027-01-31', 'open');
 
       const anchors = await repo.findAnchors({ churchId, today });
 

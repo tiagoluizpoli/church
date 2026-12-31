@@ -54,6 +54,20 @@ describe('CycleBuilderHeader (B-4)', () => {
     expect(screen.queryByText('Cycle board')).not.toBeInTheDocument();
   });
 
+  it('names the Ministry beside the cycle', () => {
+    render(
+      <CycleBuilderHeader
+        ministryName="Kids"
+        cycleName="Julho 2026"
+        counts={counts}
+      />,
+    );
+
+    expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(
+      'Schedule · Kids · Julho 2026',
+    );
+  });
+
   it('falls back to a plain description when the cycle has no dates set', () => {
     render(<CycleBuilderHeader cycleName="Julho 2026" counts={counts} />);
 

@@ -6,7 +6,7 @@ import {
   JOURNEY_MAP,
   type JourneyMapping,
 } from './journey-map';
-import { isProductionSourcePath } from './production-path';
+import { isJourneyMappablePath } from './production-path';
 
 const REPO_ROOT = resolve(import.meta.dir, '../..');
 const WEB_ROOT = join(REPO_ROOT, 'apps/web');
@@ -109,7 +109,7 @@ export function getDeadMappingFailures({
   paths: string[];
 }): string[] {
   const productionPaths = paths.filter((changedPath) =>
-    isProductionSourcePath({ changedPath }),
+    isJourneyMappablePath({ changedPath }),
   );
   return [
     ...new Set(journeyMap.map(({ sourcePathPrefix }) => sourcePathPrefix)),
@@ -125,9 +125,17 @@ export function getDeadMappingFailures({
 }
 
 // The files a mapping may name, repo-root-relative: each app's source and
-// seeds, plus the web page.
+// seeds, each libs/ package's source, plus the web page.
 export function discoverProductionPaths(): string[] {
-  const sourceRoots = ['apps/web/src', 'apps/server/src', 'apps/server/seeds'];
+  const libSourceRoots = existsSync(join(REPO_ROOT, 'libs'))
+    ? readdirSync(join(REPO_ROOT, 'libs')).map((name) => `libs/${name}/src`)
+    : [];
+  const sourceRoots = [
+    'apps/web/src',
+    'apps/server/src',
+    'apps/server/seeds',
+    ...libSourceRoots,
+  ];
   const sources = sourceRoots
     .filter((root) => existsSync(join(REPO_ROOT, root)))
     .flatMap((root) =>
@@ -143,7 +151,7 @@ export function discoverProductionPaths(): string[] {
         ),
     );
   return [...sources, 'apps/web/index.html'].filter((changedPath) =>
-    isProductionSourcePath({ changedPath }),
+    isJourneyMappablePath({ changedPath }),
   );
 }
 

@@ -10,27 +10,30 @@ import {
 } from '@church/db';
 import { eq } from 'drizzle-orm';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { DbRedemptionManager } from '@/application/db-redemption-manager';
-import { DbVolunteerTransferManager } from '@/application/db-volunteer-transfer-manager';
-import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
-import { ChurchId, MinistryId, RoleId, UserId } from '@/domain/branded-ids';
-import {
-  DrizzleInvitationVerificationCodeRepository,
-  DrizzleRedemptionRepository,
-  DrizzleSecurityLogRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-  DrizzleVolunteerTransferRepository,
-} from '@/infrastructure/repositories';
-import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
-import { ConsoleRedemptionFailureLog } from '@/infrastructure/services/console-redemption-failure-log';
+import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { DbRedemptionManager } from '@/modules/core/application/db-redemption-manager';
+import { DbVolunteerTransferManager } from '@/modules/core/application/db-volunteer-transfer-manager';
+import { InvitationVerificationCodeManager } from '@/modules/core/application/invitation-verification-code-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
+import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
+import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { DrizzleVolunteerTransferRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer-transfer.repository';
+import { BetterAuthRedemptionIdentityGateway } from '@/modules/core/infrastructure/services/better-auth-redemption-identity-gateway';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import { ConsoleRedemptionFailureLog } from '@/modules/core/infrastructure/services/console-redemption-failure-log';
 import { provisionChurch } from '@/scripts/provision-church';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
@@ -38,6 +41,7 @@ import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
 import { RedemptionControllers } from '@/tests/test-support/redemption-controllers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
@@ -86,13 +90,17 @@ beforeEach(async () => {
       config: appConfig,
     });
   const redemptionManager = new DbRedemptionManager({
+    churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
     churchRepository,
     identityGateway: gateway,
     invitationRepository: ministryInvitationRepository,
     invitationVerificationCodeManager: new InvitationVerificationCodeManager({
       churchIdentity: nullChurchIdentity,
       repository: verificationCodeRepository,
-      emailSender: new CaptureEmailSender({ appName: 'Church' }),
+      emailSender: new CaptureEmailSender({
+        appName: 'Church',
+        templates: emailTemplates,
+      }),
       generateCode: () => '123456',
       verificationCodeSecret: 'test-secret',
       config: appConfig,
@@ -105,12 +113,14 @@ beforeEach(async () => {
     securityLogRepository,
     unitOfWork,
     failureLog: new ConsoleRedemptionFailureLog(),
-    availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+    membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
   });
   const controller = new RedemptionControllers({
     sessionGateway: testSessionGateway(),
     redemptionManager,
     volunteerTransferManager: new DbVolunteerTransferManager({
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db: testDb }),
       churchRepository,
       identityGateway: gateway,
       invitationRepository: ministryInvitationRepository,
@@ -121,7 +131,7 @@ beforeEach(async () => {
       volunteerTransferRepository: new DrizzleVolunteerTransferRepository({
         db: testDb,
       }),
-      availabilityOpener: buildDrizzleAvailabilityOpener({ db: testDb }),
+      membershipChanges: buildDrizzleMembershipChanges({ db: testDb }),
     }),
     config: appConfig,
   });
@@ -229,6 +239,7 @@ describe('public Church Invitation decline over HTTP', () => {
       churchSlug: `plain-grace-${crypto.randomUUID().slice(0, 8)}`,
       adminEmail: 'first-admin@fixture.test',
       operatorUserId: fixture.adminA,
+      reason: 'Test: provision a second Church',
       reportRedemptionPath: false,
     });
 
@@ -311,7 +322,11 @@ describe('public Church Invitation decline over HTTP', () => {
       payload,
       remoteAddress: '203.0.113.78',
     });
-    for (let i = 0; i < appConfig.redemptionRateLimit.maxRequests; i++) {
+    for (
+      let i = 0;
+      i < appConfig.redemptionRateLimit.perPerson.maxRequests;
+      i++
+    ) {
       last = await app.inject({
         method: 'POST',
         url,
@@ -329,7 +344,11 @@ describe('public Church Invitation decline over HTTP', () => {
       '/api/v1/redemption/church/00000000-0000-4000-8000-000000000000/decline';
     const remoteAddress = '203.0.113.77';
     let last = await post({ url, remoteAddress });
-    for (let i = 0; i < appConfig.redemptionRateLimit.maxRequests; i++) {
+    for (
+      let i = 0;
+      i < appConfig.redemptionRateLimit.perPerson.maxRequests;
+      i++
+    ) {
       last = await post({ url, remoteAddress });
     }
 

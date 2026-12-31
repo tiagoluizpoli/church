@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import { screen, waitFor } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import { activeChurchApiMock } from '@/tests/setup/active-church';
 import { callerCapabilitiesApiMock } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
@@ -101,11 +102,9 @@ describe('_active-church index route', () => {
     );
   });
 
-  it('shows the Church-only warning carried in navigation state as a banner', async () => {
-    renderRoute({
-      initialPath: '/app?joinedChurch=St.%20Peter&invitedMinistry=Youth',
-      churchTimezone: 'UTC',
-    });
+  it('shows the Church-only warning left for Home as a banner', async () => {
+    leaveHomeNotice({ joinedChurch: 'St. Peter', invitedMinistry: 'Youth' });
+    renderRoute({ initialPath: '/app', churchTimezone: 'UTC' });
 
     expect(
       await screen.findByText(
@@ -119,10 +118,8 @@ describe('_active-church index route', () => {
   });
 
   it('shows membership-removed and access-denied banners, not toasts', async () => {
-    renderRoute({
-      initialPath: '/app?removedFrom=Old+Church&accessDenied=true',
-      churchTimezone: 'UTC',
-    });
+    leaveHomeNotice({ removedFrom: 'Old Church', accessDenied: true });
+    renderRoute({ initialPath: '/app', churchTimezone: 'UTC' });
 
     expect(
       await screen.findByText(
@@ -134,10 +131,8 @@ describe('_active-church index route', () => {
   });
 
   it('announces the Ministry just joined', async () => {
-    renderRoute({
-      initialPath: '/app?joinedMinistry=Care',
-      churchTimezone: 'UTC',
-    });
+    leaveHomeNotice({ joinedMinistry: 'Care' });
+    renderRoute({ initialPath: '/app', churchTimezone: 'UTC' });
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
@@ -147,15 +142,45 @@ describe('_active-church index route', () => {
   });
 
   it('announces a declined Ministry Invitation', async () => {
-    renderRoute({
-      initialPath: '/app?invitationDeclined=true',
-      churchTimezone: 'UTC',
-    });
+    leaveHomeNotice({ invitationDeclined: true });
+    renderRoute({ initialPath: '/app', churchTimezone: 'UTC' });
 
     await waitFor(() =>
       expect(toastSuccess).toHaveBeenCalledWith(
         m.ministry_invitation_declined_toast(),
       ),
     );
+  });
+
+  it('shows a notice once: a reload does not bring it back', async () => {
+    leaveHomeNotice({ removedFrom: 'Old Church' });
+    const first = renderRoute({ initialPath: '/app', churchTimezone: 'UTC' });
+    const removed = m.no_access_removed_from({ churchName: 'Old Church' });
+    expect(await screen.findByText(removed)).toBeVisible();
+    first.unmount();
+
+    renderRoute({ initialPath: '/app', churchTimezone: 'UTC' });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /, Any$/ }),
+    ).toBeVisible();
+    expect(screen.queryByText(removed)).not.toBeInTheDocument();
+  });
+
+  it('names no Church and shows no notice from a link', async () => {
+    renderRoute({
+      initialPath:
+        '/app?removedFrom=Fake+Church&accessDenied=true&joinedMinistry=Fake',
+      churchTimezone: 'UTC',
+    });
+
+    expect(
+      await screen.findByRole('heading', { level: 1, name: /, Any$/ }),
+    ).toBeVisible();
+    expect(screen.queryByText(/Fake/)).not.toBeInTheDocument();
+    expect(
+      screen.queryByText(m.switch_church_access_denied()),
+    ).not.toBeInTheDocument();
+    expect(toastSuccess).not.toHaveBeenCalled();
   });
 });

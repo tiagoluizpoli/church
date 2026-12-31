@@ -11,8 +11,10 @@ import type {
  * from one journey key, so concurrent Playwright tests never share a mutable
  * row. `roots` (from `resolveJourneyRoots`) is known before `load` runs,
  * which is what lets a reload replace whatever a failed or retried attempt
- * left behind. `load` must write nothing that does not hang from the roots;
- * the recipe contract suite checks it for every registered recipe.
+ * left behind. `load` must write nothing that does not hang from the roots,
+ * except its Churches' Operator Actions, which outlive them (P3, #1554) and
+ * which a reload does not write twice; the recipe contract suite checks it
+ * for every registered recipe.
  */
 export interface E2eJourneyRecipe<TResult> extends SeedRecipe<TResult> {
   name: E2eJourneyRecipeName;

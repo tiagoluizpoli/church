@@ -240,6 +240,26 @@ describe('dead mapping guard', () => {
     );
   });
 
+  it('keeps a mapping that names a libs/ source file', () => {
+    expect(
+      getDeadMappingFailures({
+        journeyMap: [at('libs/file-storage/src/'), at('libs/time/tests/')],
+        paths: [
+          'libs/file-storage/src/s3-client.ts',
+          'libs/time/tests/now.test.ts',
+        ],
+      }),
+    ).toEqual([
+      'libs/time/tests/: dead JOURNEY_MAP sourcePathPrefix: no production path matches it',
+    ]);
+  });
+
+  it('discovers libs/ source files as mappable paths', () => {
+    expect(discoverProductionPaths()).toContain(
+      'libs/file-storage/src/s3-object-storage.ts',
+    );
+  });
+
   it('passes the real map', () => {
     expect(
       getDeadMappingFailures({

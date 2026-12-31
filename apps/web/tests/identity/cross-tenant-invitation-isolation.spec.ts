@@ -64,7 +64,7 @@ test.describe('#68 — cross-tenant isolation of the identity surface', () => {
 
       expect(res.status()).toBe(404);
       const body = (await res.json()) as NotFoundBody;
-      expect(body.error).toBe('MINISTRY_NOT_FOUND');
+      expect(body.error).toBe('NOT_FOUND');
       assertNoChurchBLeak({ journey, body });
     } finally {
       await churchACtx.dispose();
@@ -99,7 +99,7 @@ test.describe('#68 — cross-tenant isolation of the identity surface', () => {
 
       expect(res.status()).toBe(404);
       const body = (await res.json()) as NotFoundBody;
-      expect(body.error).toBe('MINISTRY_NOT_FOUND');
+      expect(body.error).toBe('NOT_FOUND');
       assertNoChurchBLeak({ journey, body });
     } finally {
       await churchACtx.dispose();

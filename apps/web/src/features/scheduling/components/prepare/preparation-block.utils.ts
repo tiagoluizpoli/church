@@ -4,12 +4,28 @@ import {
   compareInstants,
   millisecondsBetween,
   parseInstant,
-  type TimeOfDay,
   toInstant,
-} from '@church/time';
+} from '@lunalabs/time';
+import type {
+  EqualSpansInput,
+  PreparationBlockInput,
+  PreparationGridShift,
+  PreparationMinimumsInput,
+  PreparationSpan,
+  PreparationSplitInput,
+  ResolveTimeInput,
+  RevealOffsetInput,
+  SameSpanInput,
+  SeedShiftCountsInput,
+} from './preparation-block.utils.types';
+
+export type {
+  PreparationBlock,
+  PreparationGridShift,
+} from './preparation-block.utils.types';
+
 import {
   type HeadcountGridMinimums,
-  type HeadcountGridShift,
   type HeadcountGridValues,
   headcountGridKey,
 } from '@/features/scheduling/components/headcount-grid/headcount-grid';
@@ -22,29 +38,8 @@ import {
   toShiftSplit,
   toShiftSplitDraft,
 } from '@/features/scheduling/components/shift-split-editor/shift-split.utils';
-import type {
-  GetCycleParticipation200EventsItemEventTimeBlocksItem,
-  SaveEventTimeBlockPreparationBodyShiftSplit,
-} from '@/infrastructure/api/churchAPI.schemas';
+import type { SaveEventTimeBlockPreparationBodyShiftSplit } from '@/infrastructure/api/churchAPI.schemas';
 import { churchTimeOfDay, dayOf } from '@/shared/utils/church-time';
-
-export type PreparationBlock =
-  GetCycleParticipation200EventsItemEventTimeBlocksItem;
-
-interface PreparationSplitInput {
-  draft: ShiftSplitDraft;
-  block: PreparationBlock;
-  timeZone: string;
-}
-
-interface ResolveTimeInput {
-  time: TimeOfDay;
-  block: PreparationBlock;
-  timeZone: string;
-  end?: boolean;
-  startTime?: TimeOfDay;
-  savedInstant?: string;
-}
 
 function resolveTime({
   time,
@@ -127,21 +122,6 @@ function preparationManualSpans({
   });
 }
 
-interface PreparationBlockInput {
-  block: PreparationBlock;
-  timeZone: string;
-}
-
-interface PreparationSpan {
-  startTime: string;
-  endTime: string;
-}
-
-interface EqualSpansInput {
-  block: PreparationBlock;
-  count: number;
-}
-
 function equalSpans({ block, count }: EqualSpansInput): PreparationSpan[] {
   const start = parseInstant({ value: block.eventTimeBlock.startTime });
   const end = parseInstant({ value: block.eventTimeBlock.endTime });
@@ -154,11 +134,6 @@ function equalSpans({ block, count }: EqualSpansInput): PreparationSpan[] {
         ? end
         : addMilliseconds({ instant: start, milliseconds: (index + 1) * step }),
   }));
-}
-
-interface SameSpanInput {
-  left: PreparationSpan;
-  right: PreparationSpan;
 }
 
 function sameSpan({ left, right }: SameSpanInput): boolean {
@@ -258,10 +233,6 @@ export function initialPreparationDraft({
   };
 }
 
-export interface PreparationGridShift extends HeadcountGridShift {
-  savedShiftId?: string;
-}
-
 /** Match absolute spans, so a new Shift never inherits another Shift's floor. */
 export function preparationGridShifts({
   draft,
@@ -286,11 +257,6 @@ export function preparationGridShifts({
   });
 }
 
-interface PreparationMinimumsInput {
-  block: PreparationBlock;
-  shifts: PreparationGridShift[];
-}
-
 export function preparationMinimums({
   block,
   shifts,
@@ -308,13 +274,6 @@ export function preparationMinimums({
       );
     }),
   );
-}
-
-interface SeedShiftCountsInput {
-  values: HeadcountGridValues;
-  /** The Shifts shown before the split changed. */
-  from: HeadcountGridShift[];
-  to: HeadcountGridShift[];
 }
 
 /**
@@ -338,16 +297,6 @@ export function seedShiftCounts({
       seeded[`${shift.key}${key.slice(source.key.length)}`] = value;
   }
   return seeded;
-}
-
-interface VerticalSpan {
-  top: number;
-  bottom: number;
-}
-
-interface RevealOffsetInput {
-  target: VerticalSpan;
-  view: VerticalSpan;
 }
 
 /** How far to scroll so the target's top is in view and as much of it below as fits. */

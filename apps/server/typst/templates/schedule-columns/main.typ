@@ -70,7 +70,7 @@
       text(weight: "bold", fill: des, {
         text(size: 6.5pt, upper(weekday(s.day))); linebreak(); text(size: 8pt, date(s.day))
         v(3pt)
-        text(size: 7.5pt, t.noService.split(" ").map(w => [#w]).join(linebreak()))
+        text(size: 7.5pt, t.cancelled.split(" ").map(w => [#w]).join(linebreak()))
       }))
   } else {
     table.cell(fill: acc, stroke: (left: sector-edge), { when(s); linebreak(); when-detail(s) })

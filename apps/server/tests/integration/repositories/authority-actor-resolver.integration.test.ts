@@ -1,22 +1,27 @@
 import * as schema from '@church/db';
 import { clearPublicTables } from '@church/db/clear-public-tables';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { AuthorityService } from '@/domain/authority/authority-service';
-import type { AuthorityResource } from '@/domain/authority/types';
-import {
-  ChurchId,
-  MinistryId,
-  RoleId,
-  TeamId,
-  UserId,
-  VolunteerId,
-} from '@/domain/branded-ids';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
+import { permissionCatalog } from '@/main/di/permission-catalog';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { AuthorityService } from '@/modules/core/domain/authority/authority-service';
+import type {
+  AuthorityActor,
+  AuthorityDecision,
+} from '@/modules/core/domain/authority/types';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { TeamId } from '@/modules/core/domain/branded-ids/team-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { VolunteerId } from '@/modules/core/domain/branded-ids/volunteer-id';
+import type { CorePermissionQuestion } from '@/modules/core/domain/permissions/core-access';
+import { corePermissionCatalog } from '@/modules/core/domain/permissions/core-permission-catalog';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { buildMinistry, buildRole, buildTeam } from '@/seeds/builders/ministry';
@@ -24,6 +29,10 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import {
+  asTxContext,
+  DrizzleTransactionContext,
+} from '@/shared/infrastructure/repositories/drizzle-transaction-context';
 
 const DATABASE_URL = getIntegrationDatabaseUrl();
 const pool = new pg.Pool({ connectionString: DATABASE_URL, max: 2 });
@@ -35,6 +44,8 @@ const leaderUserId = UserId.from('authority-leader-user');
 const volunteerUserId = UserId.from('authority-volunteer-user');
 const strandedUserId = UserId.from('authority-stranded-user');
 const retiredUserId = UserId.from('authority-retired-user');
+const adminMemberId = 'authority-admin-member';
+const retiredMemberId = 'authority-retired-member';
 const ministryId = MinistryId.from('33333333-3333-4333-8333-a33333333331');
 const teamId = TeamId.from('55555555-5555-4555-8555-a55555555551');
 const roleId = RoleId.from('66666666-6666-4666-8666-a66666666661');
@@ -98,6 +109,7 @@ async function seed(): Promise<void> {
     db: testDb,
     churchId,
     userId: adminUserId,
+    id: adminMemberId,
     accessLevel: 'admin',
   });
   await buildChurchMembership({
@@ -116,6 +128,7 @@ async function seed(): Promise<void> {
     db: testDb,
     churchId,
     userId: retiredUserId,
+    id: retiredMemberId,
     accessLevel: 'member',
   });
   // strandedUserId deliberately gets no Church Membership and no Volunteer row.
@@ -183,6 +196,28 @@ async function seed(): Promise<void> {
   });
 }
 
+interface AskInput {
+  actor: AuthorityActor;
+  question: CorePermissionQuestion;
+}
+
+const ask = (input: AskInput): AuthorityDecision =>
+  AuthorityService.decide({ catalog: corePermissionCatalog, ...input });
+
+const changesCalendar = {
+  permission: 'core:calendar.change',
+  record: { churchId },
+} as const;
+const changesStructure = {
+  permission: 'core:ministry-structure.change',
+  record: { churchId, ministryId },
+} as const;
+const ownDashboard = (volunteerId: VolunteerId) =>
+  ({
+    permission: 'core:own-dashboard.view',
+    record: { churchId, volunteerId },
+  }) as const;
+
 describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () => {
   beforeEach(async () => {
     await resetDb();
@@ -197,19 +232,20 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     });
 
     expect(actor.volunteerId).toBeNull();
-    expect(actor.churchMembership).toEqual({ churchId, accessLevel: 'admin' });
+    expect(actor.churchMembership).toEqual({
+      churchId,
+      memberId: adminMemberId,
+      accessRoles: ['owner'],
+      modulesOn: ['scheduling'],
+      modulesLocked: [],
+      modulesLockWaiting: [],
+    });
     expect(actor.ministryMemberships).toEqual([]);
 
-    const churchResource: AuthorityResource = { type: 'church', churchId };
-    const manage = AuthorityService.authorize({
+    const manage = ask({ actor, question: changesCalendar });
+    const participate = ask({
       actor,
-      action: 'manage',
-      resource: churchResource,
-    });
-    const participate = AuthorityService.authorize({
-      actor,
-      action: 'participate',
-      resource: { type: 'ministry', churchId, ministryId },
+      question: ownDashboard(memberVolunteerId),
     });
 
     expect(manage).toEqual({ allowed: true });
@@ -217,6 +253,67 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
       allowed: false,
       reason: 'INSUFFICIENT_ACCESS_LEVEL',
     });
+  });
+
+  it('reads the Modules that are on with the Church Membership: no record means off', async () => {
+    const resolver = new DrizzleAuthorityActorResolver({ db: testDb });
+    const modulesOn = async () =>
+      (
+        await resolver.resolveActor({
+          userId: adminUserId,
+          activeChurchId: churchId,
+        })
+      ).churchMembership?.modulesOn;
+
+    expect(await modulesOn()).toEqual(['scheduling']);
+    await testDb
+      .update(schema.churchModule)
+      .set({ isOn: false })
+      .where(eq(schema.churchModule.churchId, churchId));
+    expect(await modulesOn()).toEqual([]);
+    await testDb
+      .delete(schema.churchModule)
+      .where(eq(schema.churchModule.churchId, churchId));
+    expect(await modulesOn()).toEqual([]);
+  });
+
+  it('decides inside a transaction from the current state, after a change made since the request began', async () => {
+    const actorRepository = new DrizzleAuthorityActorResolver({ db: testDb });
+    const manager = new DbAuthorityManager({
+      permissionCatalog,
+      actorRepository,
+      scopeRepository: {} as never,
+      ministryRepository: {} as never,
+    });
+    // The caller as the request resolved it, while Scheduling was still on.
+    const actor = await actorRepository.resolveActor({
+      userId: adminUserId,
+      activeChurchId: churchId,
+    });
+    await testDb
+      .update(schema.churchModule)
+      .set({ isOn: false })
+      .where(eq(schema.churchModule.churchId, churchId));
+    const request = {
+      churchId,
+      userId: adminUserId,
+      actor,
+      question: {
+        permission: 'scheduling:schedules.change',
+        record: { churchId, ministryId },
+      },
+    } as const;
+
+    const outside = await manager.decidePermission(request);
+    const inside = await testDb.transaction((tx) =>
+      manager.decidePermission({
+        ...request,
+        tx: asTxContext(new DrizzleTransactionContext({ tx })),
+      }),
+    );
+
+    expect(outside).toEqual({ allowed: true });
+    expect(inside).toEqual({ allowed: false, reason: 'MODULE_OFF' });
   });
 
   it('resolves a Ministry leader with zero Roles, allowed to manage their Ministry', async () => {
@@ -231,19 +328,59 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
       {
         churchId,
         ministryId,
-        ministryName: 'Authority Ministry',
         accessLevel: 'leader',
         qualifiedRoleIds: [],
       },
     ]);
 
-    const decision = AuthorityService.authorize({
-      actor,
-      action: 'manage',
-      resource: { type: 'ministry', churchId, ministryId },
-    });
+    const decision = ask({ actor, question: changesStructure });
 
     expect(decision).toEqual({ allowed: true });
+  });
+
+  it('keeps leadership to the Ministry they lead, where they also volunteer in one that somebody else leads', async () => {
+    const otherMinistryId = MinistryId.from(
+      '33333333-3333-4333-8333-a33333333332',
+    );
+    await buildMinistry({
+      db: testDb,
+      id: otherMinistryId,
+      churchId,
+      name: 'Other Ministry',
+    });
+    for (const [volunteerId, ministryAccessLevel] of [
+      [leaderVolunteerId, 'volunteer'],
+      [memberVolunteerId, 'leader'],
+    ] as const) {
+      await buildMinistryMembership({
+        db: testDb,
+        churchId,
+        ministryId: otherMinistryId,
+        volunteerId,
+        ministryAccessLevel,
+        roleIds: [],
+      });
+    }
+    const resolver = new DrizzleAuthorityActorResolver({ db: testDb });
+    const levelsOf = async (userId: UserId) => {
+      const { ministryMemberships } = await resolver.resolveActor({
+        userId,
+        activeChurchId: churchId,
+      });
+      return ministryMemberships.map((fact) => [
+        fact.ministryId,
+        fact.accessLevel,
+      ]);
+    };
+
+    expect(await levelsOf(leaderUserId)).toEqual([
+      [ministryId, 'leader'],
+      [otherMinistryId, 'volunteer'],
+    ]);
+    expect(await levelsOf(volunteerUserId)).toEqual([
+      [ministryId, 'volunteer'],
+      [otherMinistryId, 'leader'],
+    ]);
   });
 
   it("resolves a rank-and-file volunteer's own Role qualification and lets them participate in their own resource only", async () => {
@@ -258,39 +395,18 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
       {
         churchId,
         ministryId,
-        ministryName: 'Authority Ministry',
         accessLevel: 'volunteer',
         qualifiedRoleIds: [roleId],
       },
     ]);
 
-    const ownResource: AuthorityResource = {
-      type: 'ministry',
-      churchId,
-      ministryId,
-      ownerVolunteerId: memberVolunteerId,
-    };
-    const someoneElsesResource: AuthorityResource = {
-      type: 'ministry',
-      churchId,
-      ministryId,
-      ownerVolunteerId: leaderVolunteerId,
-    };
-
-    expect(
-      AuthorityService.authorize({
-        actor,
-        action: 'participate',
-        resource: ownResource,
-      }),
-    ).toEqual({ allowed: true });
-    expect(
-      AuthorityService.authorize({
-        actor,
-        action: 'participate',
-        resource: someoneElsesResource,
-      }),
-    ).toEqual({ allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' });
+    expect(ask({ actor, question: ownDashboard(memberVolunteerId) })).toEqual({
+      allowed: true,
+    });
+    expect(ask({ actor, question: ownDashboard(leaderVolunteerId) })).toEqual({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
   });
 
   it('never resolves a retired Volunteer profile, even though Church Membership survives retirement', async () => {
@@ -301,13 +417,19 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     });
 
     expect(actor.volunteerId).toBeNull();
-    expect(actor.churchMembership).toEqual({ churchId, accessLevel: 'member' });
+    expect(actor.churchMembership).toEqual({
+      churchId,
+      memberId: retiredMemberId,
+      accessRoles: [],
+      modulesOn: ['scheduling'],
+      modulesLocked: [],
+      modulesLockWaiting: [],
+    });
     expect(actor.ministryMemberships).toEqual([]);
 
-    const decision = AuthorityService.authorize({
+    const decision = ask({
       actor,
-      action: 'participate',
-      resource: { type: 'ministry', churchId, ministryId },
+      question: ownDashboard(retiredVolunteerId),
     });
 
     expect(decision).toEqual({
@@ -327,11 +449,7 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     expect(actor.churchMembership).toBeNull();
     expect(actor.ministryMemberships).toEqual([]);
 
-    const decision = AuthorityService.authorize({
-      actor,
-      action: 'manage',
-      resource: { type: 'church', churchId },
-    });
+    const decision = ask({ actor, question: changesCalendar });
 
     expect(decision).toEqual({
       allowed: false,
@@ -340,21 +458,17 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
   });
   it('parked Team leadership grants no Ministry management authority', async () => {
     await testDb
-      .update(schema.ministryMembership)
-      .set({ ministryAccessLevel: 'volunteer' })
-      .where(eq(schema.ministryMembership.volunteerId, leaderVolunteerId));
+      .delete(schema.accessGrant)
+      .where(eq(schema.accessGrant.userId, leaderUserId));
     const resolver = new DrizzleAuthorityActorResolver({ db: testDb });
     const actor = await resolver.resolveActor({
       userId: leaderUserId,
       activeChurchId: churchId,
     });
-    expect(
-      AuthorityService.authorize({
-        actor,
-        action: 'manage',
-        resource: { type: 'ministry', churchId, ministryId },
-      }),
-    ).toEqual({ allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' });
+    expect(ask({ actor, question: changesStructure })).toEqual({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
     expect('teamMemberships' in actor).toBe(false);
   });
   it('inactive Ministry Membership does not grant management or serving access', async () => {
@@ -368,13 +482,10 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
       activeChurchId: churchId,
     });
     expect(actor.ministryMemberships).toEqual([]);
-    expect(
-      AuthorityService.authorize({
-        actor,
-        action: 'participate',
-        resource: { type: 'church', churchId },
-      }),
-    ).toEqual({ allowed: false, reason: 'INSUFFICIENT_ACCESS_LEVEL' });
+    expect(ask({ actor, question: ownDashboard(leaderVolunteerId) })).toEqual({
+      allowed: false,
+      reason: 'INSUFFICIENT_ACCESS_LEVEL',
+    });
   });
   it('facts in the previous Church grant nothing in a different Active Church', async () => {
     const resolver = new DrizzleAuthorityActorResolver({ db: testDb });
@@ -387,10 +498,12 @@ describe('DrizzleAuthorityActorResolver + AuthorityService (integration)', () =>
     expect(actor.volunteerId).toBeNull();
     expect(actor.ministryMemberships).toEqual([]);
     expect(
-      AuthorityService.authorize({
+      ask({
         actor,
-        action: 'manage',
-        resource: { type: 'ministry', churchId: otherChurchId, ministryId },
+        question: {
+          permission: 'core:ministry-structure.change',
+          record: { churchId: otherChurchId, ministryId },
+        },
       }),
     ).toEqual({ allowed: false, reason: 'NO_CHURCH_MEMBERSHIP' });
   });

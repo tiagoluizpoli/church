@@ -2,10 +2,10 @@ import {
   compareCalendarDays,
   isCalendarDay,
   parseCalendarDay,
-} from '@church/time';
+} from '@lunalabs/time';
 import { createFileRoute } from '@tanstack/react-router';
-import { NotificationsPage } from '@/features/notifications/components/notifications-page';
-import type { NotificationFilters } from '@/features/notifications/lib/notification-filters.types';
+import { NotificationsPage } from '@/features/core/notifications/components/notifications-page';
+import type { NotificationFilters } from '@/features/core/notifications/lib/notification-filters.types';
 import type { GetNotificationsCategory } from '@/infrastructure/api/churchAPI.schemas';
 
 const CATEGORIES: readonly string[] = [
@@ -14,6 +14,8 @@ const CATEGORIES: readonly string[] = [
   'swaps',
   'ministries',
   'events',
+  'church',
+  'billing',
 ] satisfies readonly GetNotificationsCategory[];
 const UUID =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;

@@ -1,6 +1,6 @@
 import { constants } from 'node:os';
 // Dependency-free, like everything worktree bootstrap loads before install.
-import { now } from '../../packages/time/src/now';
+import { now } from '../../libs/time/src/now';
 import {
   EXECUTION_PURPOSES,
   type ExecutionPurpose,

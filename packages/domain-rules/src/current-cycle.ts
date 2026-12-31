@@ -1,4 +1,4 @@
-import { type CalendarDay, type Instant, today } from '@church/time';
+import { type CalendarDay, type Instant, today } from '@lunalabs/time';
 
 /**
  * Whether a Cycle is the current one, the same on the server and in the

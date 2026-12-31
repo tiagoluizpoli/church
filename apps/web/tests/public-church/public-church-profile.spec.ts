@@ -35,7 +35,7 @@ test.describe('Public Church Profile', () => {
       .getByRole('listitem')
       .filter({ hasText: journey.movedEvent.title })
       .first();
-    // One move: the as-sent time struck through, then the current one.
+    // One move: the as-opened time struck through, then the current one.
     await expect(moved.locator('s')).toHaveCount(1);
     await expect(moved).toContainText('→');
 

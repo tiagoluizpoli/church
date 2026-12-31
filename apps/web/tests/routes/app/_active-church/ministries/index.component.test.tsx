@@ -79,7 +79,6 @@ function ministry(
     id,
     churchId: 'church-1',
     name,
-    defaultDirection: 'all_out',
     createdAt: '2026-11-01T00:00:00Z',
     updatedAt: '2026-11-01T00:00:00Z',
   };
@@ -223,6 +222,14 @@ describe('/app/ministries', () => {
     ).getAllByRole('listitem');
     const [kids, empty, worship] = items;
     expect(kids).toHaveTextContent('1 setor · 1 função');
+    // Marked in words, not by colour alone, with the filter's wording.
+    expect(kids).toHaveTextContent('Precisa de revisão');
+    expect(m.ministries_filter_review()).toBe('Precisa de revisão');
+    expect(empty).not.toHaveTextContent('Precisa de revisão');
+    const table = screen.getByRole('grid', { name: m.nav_ministries() });
+    expect(within(table).getByRole('row', { name: /kids/ })).toHaveTextContent(
+      'Precisa de revisão',
+    );
     // Revisar is the row's other action, so it lives in the ⋯ menu after the eye.
     await userEvent.setup().click(
       within(kids as HTMLElement).getByRole('button', {
@@ -233,8 +240,9 @@ describe('/app/ministries', () => {
       await screen.findByRole('menuitem', {
         name: m.ministries_review_label({ name: 'kids' }),
       }),
-    ).toHaveAttribute('href', '/app/ministries/m-kids/usual-setup');
-    expect(empty).toHaveTextContent(m.ministries_no_sectors());
+    ).toHaveAttribute('href', '/app/ministries/m-kids/settings/scheduling');
+    // A phone shows the functions of a Ministry without Sectors too (#2063).
+    expect(empty).toHaveTextContent(`${m.ministries_no_sectors()} · 0 funções`);
     expect(
       within(empty as HTMLElement).queryByRole('button', {
         name: m.ministry_members_actions_label({ name: 'Empty' }),
@@ -246,6 +254,57 @@ describe('/app/ministries', () => {
         name: m.ministry_members_actions_label({ name: 'Worship' }),
       }),
     ).toBeNull();
+  });
+
+  it('shows no chip for a count of 0 (#2063)', async () => {
+    signInAs(callerCapabilitiesFixture({ isChurchAdmin: true }));
+    listMinistryDirectory.mockResolvedValue({
+      ...page({ ministries: [ministry('m-kids', 'kids')] }),
+      counts: { total: 1, review: 0, noSectors: 0 },
+    });
+
+    renderList();
+    await rowNames();
+
+    expect(screen.getByTestId('ministries-total-chip')).toHaveTextContent('1');
+    expect(screen.queryByTestId('ministries-review-chip')).toBeNull();
+    expect(screen.queryByTestId('ministries-no-sectors-chip')).toBeNull();
+  });
+
+  it('leaves "needs review" out while Scheduling is off, also from a saved link to that filter', async () => {
+    listMinistryDirectory.mockResolvedValue({
+      ...page({ ministries: [ministry('m-kids', 'kids')] }),
+      counts: { total: 1, review: 0, noSectors: 0 },
+    });
+    signInAs(
+      callerCapabilitiesFixture({ isChurchAdmin: true, schedulingOff: true }),
+    );
+    renderList('/app/ministries?status=review');
+
+    expect(await rowNames()).toEqual(['kids']);
+    expect(listMinistryDirectory).not.toHaveBeenCalledWith(
+      expect.objectContaining({ status: 'review' }),
+    );
+    expect(screen.getByTestId('ministries-total-chip')).toBeVisible();
+    expect(screen.queryByTestId('ministries-review-chip')).toBeNull();
+    expect(
+      screen.getByText(m.ministries_description_scheduling_off()),
+    ).toBeVisible();
+    const status = screen.getByRole('combobox', {
+      name: m.ministries_filter_status(),
+    });
+    expect(status).toHaveTextContent(m.ministries_filter_all());
+
+    await userEvent.click(status);
+    expect(
+      await screen.findByRole('option', {
+        name: m.ministries_filter_no_sectors(),
+      }),
+    ).toBeVisible();
+    expect(
+      screen.queryByRole('option', { name: m.ministries_filter_review() }),
+    ).toBeNull();
+    expect(screen.queryByText(m.ministries_filter_review())).toBeNull();
   });
 
   it('sends search and status to the server, keeps them in the URL and shows the server counts', async () => {

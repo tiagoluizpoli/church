@@ -3,7 +3,7 @@ import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { appConfig } from '@church/app-config';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import {
   afterAll,
   afterEach,
@@ -14,8 +14,9 @@ import {
   it,
   vi,
 } from 'vitest';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import { resetSchedulingPhase3Db } from '@/tests/scheduling-reshape/setup';
+import { pdfPayload } from '@/tests/test-support/export-render';
 import { buildScheduleExportApp } from '@/tests/test-support/schedule-export-app';
 import {
   EXPORT_CHURCH_A,
@@ -208,7 +209,7 @@ describe('from/to on the export data and file', () => {
     expect(response.statusCode).toBe(200);
     const dir = mkdtempSync(join(tmpdir(), 'export-range-'));
     const path = join(dir, 'out.pdf');
-    writeFileSync(path, response.rawPayload);
+    writeFileSync(path, pdfPayload(response));
     const text = execFileSync('pdftotext', ['-layout', path, '-'], {
       encoding: 'utf8',
     }).replace(/\s+/g, ' ');

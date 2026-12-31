@@ -1,14 +1,13 @@
 import { appConfig } from '@church/app-config';
-import { parseInstant } from '@church/time';
-import { DbAvailabilityCheckManager } from '@/application/db-availability-check-manager';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import { DrizzleAvailabilityCheckRepository } from '@/infrastructure/repositories/drizzle-availability-check.repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleCycleRepository } from '@/infrastructure/repositories/drizzle-cycle.repository';
-import type { AnyDrizzleDb } from '@/infrastructure/repositories/drizzle-db.types';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryParticipationRepository } from '@/infrastructure/repositories/drizzle-ministry-participation.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { parseInstant } from '@lunalabs/time';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DbAvailabilityCheckManager } from '@/modules/scheduling/application/db-availability-check-manager';
+import type { SchedulingNotificationRequestSchemas } from '@/modules/scheduling/domain/scheduling-notification-kinds';
+import { DrizzleAvailabilityCheckRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-availability-check.repository';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
 import { buildSector } from '@/seeds/builders/ministry';
 import {
   buildCycle,
@@ -23,11 +22,13 @@ import {
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
 import type { SeedWriter } from '@/seeds/recipe';
+import type { AnyDrizzleDb } from '@/shared/infrastructure/repositories/drizzle-db.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
 
 export interface BuildAvailabilityCheckManagerInput {
   db: AnyDrizzleDb;
-  notifications: IChurchNotifications;
+  notifications: IChurchNotifications<SchedulingNotificationRequestSchemas>;
 }
 
 /** The real availability check manager (Ask, Remind, answers list), wired as the root does. */
@@ -39,7 +40,10 @@ export function buildAvailabilityCheckManager({
     participationRepository: new DrizzleMinistryParticipationRepository({ db }),
     availabilityCheckRepository: new DrizzleAvailabilityCheckRepository({ db }),
     cycleRepository: new DrizzleCycleRepository({ db }),
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
     churchRepository: new DrizzleChurchRepository({ db }),
     availabilityOpener: buildDrizzleAvailabilityOpener({ db }),
     notifications,
@@ -59,7 +63,7 @@ export interface SeedAskableScheduleInput {
 }
 
 /**
- * A Sent March 2027 Cycle whose one Event has the Ministry preparing a
+ * An Open March 2027 Cycle whose one Event has the Ministry preparing a
  * Schedule with one Shift needing `roleId`, and one Volunteer holding it:
  * ready to be asked.
  */
@@ -87,7 +91,7 @@ export async function seedAskableSchedule({
     name: 'Março',
     startDate: '2027-03-01' as never,
     endDate: '2027-03-28' as never,
-    state: 'sent',
+    state: 'open',
   });
   const event = await buildEvent({
     db,

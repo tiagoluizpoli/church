@@ -1,0 +1,26 @@
+/* The phone sheet's scrolling body: the edge fade of dialog-list-fade.css (its keyframes are loaded
+   beside this) at every width, so a cut row reads as "there is more". The padding keeps a focused or
+   revealed row clear of the faded edges. */
+/* A low screen (lying down, or large text) gives the sheet almost all of it, or the list is a
+   sliver between the handle and the footer. */
+@media (max-height: 30rem) {
+  .mobile-drawer-content {
+    max-height: calc(100dvh - 1rem);
+  }
+}
+.mobile-drawer-body {
+  scroll-padding-block: 2.5rem;
+}
+@supports (animation-timeline: scroll()) {
+  .mobile-drawer-body {
+    mask-image: linear-gradient(
+      to bottom,
+      transparent,
+      #000 var(--dialog-list-fade-top),
+      #000 calc(100% - var(--dialog-list-fade-bottom)),
+      transparent
+    );
+    animation: dialog-list-more linear both;
+    animation-timeline: scroll(self);
+  }
+}

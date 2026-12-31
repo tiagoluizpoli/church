@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { now } from '@church/time';
+import { now } from '@lunalabs/time';
 import {
   replaceEqualDeep,
   useMutation,
@@ -22,7 +22,9 @@ import {
 import type {
   ApplyOptimisticInput,
   AssignedCountEventTimeBlock,
+  AssignmentDetailsOfInput,
   CreateCycleAssignmentParams,
+  CycleBuilderAssignmentDetails,
   CycleBuilderData,
   CycleBuilderOptimisticContext,
   MoveCycleAssignmentParams,
@@ -85,6 +87,19 @@ function sumAssignedCount(
   }, 0);
 }
 
+/** A place a deleted account holds (spec #1545) has no name or membership. */
+function detailsOf({
+  volunteerId,
+  volunteerNames,
+  volunteerMemberships,
+}: AssignmentDetailsOfInput): CycleBuilderAssignmentDetails {
+  if (volunteerId === null) return {};
+  return {
+    volunteerName: volunteerNames.get(volunteerId),
+    membership: volunteerMemberships.get(volunteerId),
+  };
+}
+
 function mapCycleBuilderData(
   data: Awaited<ReturnType<typeof adminApi.getCycleBuilderData>>,
 ): CycleBuilderData {
@@ -106,8 +121,11 @@ function mapCycleBuilderData(
       eventTimeBlockItem.shifts.flatMap((shiftItem) =>
         shiftItem.assignments.map((assignment) => ({
           ...assignment,
-          volunteerName: volunteerNames.get(assignment.volunteerId),
-          membership: volunteerMemberships.get(assignment.volunteerId),
+          ...detailsOf({
+            volunteerId: assignment.volunteerId,
+            volunteerNames,
+            volunteerMemberships,
+          }),
         })),
       ),
     ),
@@ -141,8 +159,11 @@ function mapCycleBuilderData(
           requirements: shiftItem.requirements,
           assignments: shiftItem.assignments.map((assignment) => ({
             ...assignment,
-            volunteerName: volunteerNames.get(assignment.volunteerId),
-            membership: volunteerMemberships.get(assignment.volunteerId),
+            ...detailsOf({
+              volunteerId: assignment.volunteerId,
+              volunteerNames,
+              volunteerMemberships,
+            }),
           })),
           eligibleVolunteerCount: eligibleVolunteers.length,
           eligibleVolunteers,
@@ -219,28 +240,34 @@ export function useCycleBuilder({
   const query = useQuery({
     queryKey: [...CYCLE_BUILDER_QUERY_KEY, cycleId, ministryId],
     queryFn: () => adminApi.getCycleBuilderData(cycleId, { ministryId }),
+    meta: { showsOwnError: true },
     refetchOnWindowFocus: true,
     refetchInterval: 30_000,
   });
 
+  const refreshSentState = () =>
+    Promise.all([
+      queryClient.invalidateQueries({
+        queryKey: [...CYCLE_BUILDER_QUERY_KEY, cycleId, ministryId],
+      }),
+      queryClient.invalidateQueries({ queryKey: ['prepare-schedules'] }),
+      queryClient.invalidateQueries({
+        queryKey: ['prepare-cycle-participation', ministryId, cycleId],
+      }),
+    ]);
   const sendUpdates = useMutation({
     mutationFn: () => adminApi.sendScheduleUpdates(cycleId, { ministryId }),
     onSuccess: async () => {
-      await Promise.all([
-        queryClient.invalidateQueries({
-          queryKey: [...CYCLE_BUILDER_QUERY_KEY, cycleId, ministryId],
-        }),
-        queryClient.invalidateQueries({ queryKey: ['prepare-schedules'] }),
-        queryClient.invalidateQueries({
-          queryKey: ['prepare-cycle-participation', ministryId, cycleId],
-        }),
-      ]);
+      await refreshSentState();
       toast.success(m.schedule_updates_sent());
     },
-    onError: (error) =>
+    // Another tab may have sent them already: refresh so the button goes.
+    onError: (error) => {
+      void refreshSentState();
       toast.error(
         builderErrorMessage({ error, fallback: m.schedule_updates_failed() }),
-      ),
+      );
+    },
   });
 
   const queryKey = [...CYCLE_BUILDER_QUERY_KEY, cycleId, ministryId];

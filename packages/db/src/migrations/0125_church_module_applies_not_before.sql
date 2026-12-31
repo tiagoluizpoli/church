@@ -1,0 +1,6 @@
+-- rollback-compatible: it adds a nullable column the previous application neither reads nor writes; the extended check accepts every row that application writes, the column left null or left behind on a row it clears.
+ALTER TABLE "church_module" DROP CONSTRAINT "church_module_off_waiting_check";--> statement-breakpoint
+DROP INDEX "church_module_off_waiting_idx";--> statement-breakpoint
+ALTER TABLE "church_module" ADD COLUMN "off_applies_not_before" timestamp with time zone;--> statement-breakpoint
+CREATE INDEX "church_module_off_waiting_idx" ON "church_module" USING btree ("off_latest_at","church_id","module","off_applies_not_before") WHERE "church_module"."off_requested_at" is not null;--> statement-breakpoint
+ALTER TABLE "church_module" ADD CONSTRAINT "church_module_off_waiting_check" CHECK (("church_module"."off_requested_at" is null) = ("church_module"."off_latest_at" is null) and ("church_module"."off_requested_at" is null or "church_module"."is_on") and ("church_module"."off_applies_not_before" is null or "church_module"."off_latest_at" is null or "church_module"."off_applies_not_before" <= "church_module"."off_latest_at"));

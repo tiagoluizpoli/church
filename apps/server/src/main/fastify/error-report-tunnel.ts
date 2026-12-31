@@ -1,11 +1,11 @@
-import { isRateLimited } from '../../api/utils/rate-limit';
-import type { EnvelopeRefusal } from '../../domain/contracts/infrastructure/error-report-tunnel';
+import type { RegisterErrorReportTunnelInput } from './error-report-tunnel.types';
 import {
   envelopeUrl,
   forwardEnvelope,
   parseErrorEnvelope,
-} from '../../infrastructure/services/error-report-tunnel';
-import type { RegisterErrorReportTunnelInput } from './error-report-tunnel.types';
+} from '@/modules/core/infrastructure/services/error-report-tunnel';
+import { isRateLimited } from '@/shared/api/utils/rate-limit';
+import type { EnvelopeRefusal } from '@/shared/domain/contracts/infrastructure/error-report-tunnel';
 
 const ACCEPTED = 202;
 const BAD_REQUEST = 400;

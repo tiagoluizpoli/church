@@ -27,7 +27,7 @@ function ScrollArea({
         data-testid={viewportTestId}
         tabIndex={viewportTabIndex}
         className={cn(
-          'size-full rounded-[inherit] outline-none transition-[color,box-shadow] focus-visible:outline-1 focus-visible:ring-[3px] focus-visible:ring-ring/50',
+          'size-full rounded-[inherit] outline-none transition-[color,box-shadow] focus-visible:outline-1 focus-visible:ring-3 focus-visible:ring-ring/50',
           viewportClassName,
         )}
       >

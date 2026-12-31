@@ -10,6 +10,7 @@ const getDirectories = (source) => {
 
 const apps = getDirectories('./apps');
 const packages = getDirectories('./packages').map((pkg) => `pkg-${pkg}`);
+const libs = getDirectories('./libs').map((lib) => `lib-${lib}`);
 
 export default {
   extends: ['@commitlint/config-conventional'],
@@ -32,6 +33,10 @@ export default {
         'bump',
       ],
     ],
-    'scope-enum': [2, 'always', ['root', 'multiple', ...apps, ...packages]],
+    'scope-enum': [
+      2,
+      'always',
+      ['root', 'multiple', ...apps, ...packages, ...libs],
+    ],
   },
 };

@@ -3,15 +3,15 @@ import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
-import type { TransactionContext } from '@/domain/contracts/infrastructure/transaction-context';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleSchedulingScopeResolver } from '@/infrastructure/auth/drizzle-scheduling-scope-resolver';
-import { DrizzleEventRepository } from '@/infrastructure/repositories/drizzle-event.repository';
-import { DrizzleEventTimeBlockRepository } from '@/infrastructure/repositories/drizzle-event-time-block.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleSchedulingScopeResolver } from '@/modules/core/infrastructure/auth/drizzle-scheduling-scope-resolver';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import type { TransactionContext } from '@/shared/domain/contracts/infrastructure/transaction-context';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   seedSchedulingPhase3Base,
@@ -30,9 +30,10 @@ async function inOneConnectionTransaction<T>(
   const manager = new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: new DrizzleSchedulingScopeResolver({ db }),
-    eventRepository: new DrizzleEventRepository({ db }),
-    eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db }),
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
   });
   try {
     return await new DrizzleUnitOfWork({ db }).run((tx) => work(manager, tx));
@@ -54,11 +55,13 @@ describe("DbAuthorityManager inside the caller's transaction", () => {
 
     const [decision, invitations] = await inOneConnectionTransaction(
       async (manager, tx) => [
-        await manager.decideAuthority({
+        await manager.decidePermission({
           churchId,
           userId,
-          action: 'manage',
-          resource: { type: 'church', churchId },
+          question: {
+            permission: 'core:calendar.change',
+            record: { churchId },
+          },
           scope: 'object',
           tx,
         }),

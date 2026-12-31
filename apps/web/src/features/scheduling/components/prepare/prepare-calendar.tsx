@@ -7,7 +7,7 @@ import {
   now,
   parseCalendarDay,
   today,
-} from '@church/time';
+} from '@lunalabs/time';
 import { ChevronLeftIcon, ChevronRightIcon } from 'lucide-react';
 import { memo, type PointerEvent, useEffect, useRef, useState } from 'react';
 import { toCalendarDateString } from '../participation-prepare.utils';

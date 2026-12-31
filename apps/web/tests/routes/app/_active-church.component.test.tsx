@@ -3,6 +3,7 @@ import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { formatInstantOf } from '@/shared/utils/church-time';
+import { leaveHomeNotice } from '@/shared/utils/home-notice';
 import {
   activeChurchApiMock,
   resolvedActiveChurchStatus,
@@ -22,6 +23,13 @@ const { getActiveChurchStatus, listActiveChurchOptions, selectActiveChurch } =
 const listCycles = vi.fn();
 
 const reloadInto = vi.hoisted(() => vi.fn());
+// Home's notice travels outside the URL; the test reads what was left for it.
+vi.mock('@/shared/utils/home-notice', async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import('@/shared/utils/home-notice')>();
+  return { ...actual, leaveHomeNotice: vi.fn(actual.leaveHomeNotice) };
+});
+
 vi.mock('@/shared/utils/reload-into', () => ({ reloadInto }));
 
 vi.mock('@/lib/auth-client', () => ({
@@ -35,7 +43,7 @@ vi.mock('@/utils/api-instances', async () => ({
   adminApi: {
     // The server always answers with counts and the next suggestion.
     listCycles: async (...args: unknown[]) => ({
-      counts: { draft: 0, sent: 0, past: 0 },
+      counts: { draft: 0, open: 0, past: 0 },
       pastMatching: 0,
       currentCycleId: null,
       next: { startDate: '2027-01-01', endDate: '2027-01-31', isDue: false },
@@ -133,6 +141,7 @@ describe('the Active Church guard (_active-church)', () => {
             name: 'Igreja Central',
             timezone: 'America/Sao_Paulo',
             accessLevel: 'admin',
+            isOwner: false,
             availableAreas: ['dashboard', 'scheduling'],
             lastOpenedAt: null,
           },
@@ -141,6 +150,7 @@ describe('the Active Church guard (_active-church)', () => {
             name: 'Tokyo Church',
             timezone: 'Asia/Tokyo',
             accessLevel: 'admin',
+            isOwner: false,
             availableAreas: ['dashboard', 'scheduling'],
             lastOpenedAt: null,
           },
@@ -254,6 +264,22 @@ describe('the Active Church guard (_active-church)', () => {
     expect(listCycles).not.toHaveBeenCalled();
   });
 
+  it('hands /select-church the page the visitor was opening, so choosing a Church lands there', async () => {
+    getSession.mockResolvedValue({
+      data: { user: { id: 'u1' }, session: { activeOrganizationId: null } },
+    });
+    getActiveChurchStatus.mockResolvedValue({ status: 'selection_required' });
+
+    const { router } = renderCycles();
+
+    await waitFor(() => {
+      expect(router.state.location.pathname).toBe('/app/select-church');
+    });
+    expect(router.state.location.search).toMatchObject({
+      redirect: '/app/cycles',
+    });
+  });
+
   it('forwards the former Church name to /select-church when the active Membership was removed and several remain', async () => {
     getSession.mockResolvedValue({
       data: {
@@ -271,7 +297,10 @@ describe('the Active Church guard (_active-church)', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app/select-church');
     });
-    expect(router.state.location.search).toEqual({ removedFrom: 'Old Church' });
+    expect(router.state.location.search).toEqual({
+      removedFrom: 'Old Church',
+      redirect: '/app/cycles',
+    });
   });
 
   it('forwards the former Church name to /no-access when the active Membership was removed and none remain', async () => {
@@ -318,7 +347,8 @@ describe('the Active Church guard (_active-church)', () => {
     await waitFor(() => {
       expect(router.state.location.pathname).toBe('/app');
     });
-    expect(router.state.location.search).toEqual({ removedFrom: 'Old Church' });
+    expect(router.state.location.search).toEqual({});
+    expect(leaveHomeNotice).toHaveBeenCalledWith({ removedFrom: 'Old Church' });
     expect(listCycles).not.toHaveBeenCalled();
   });
 
@@ -391,6 +421,43 @@ describe('the Active Church guard (_active-church)', () => {
         redirect: '/app/cycles',
       });
       expect(listCycles).not.toHaveBeenCalled();
+    });
+
+    it('keeps an email link’s own query and hash through the question and past it', async () => {
+      getSession.mockResolvedValue({
+        data: {
+          user: { id: 'u1' },
+          session: { activeOrganizationId: 'church-1' },
+        },
+      });
+      getActiveChurchStatus.mockResolvedValue(
+        resolvedActiveChurchStatus({ churchId: 'church-1' }),
+      );
+      listActiveChurchOptions.mockResolvedValue({
+        churches: [
+          { churchId: 'church-1', name: 'Igreja Central' },
+          { churchId: 'church-2', name: 'Comunidade Esperança' },
+        ],
+      });
+
+      const { router } = renderRoute({
+        initialPath:
+          '/app/schedules?cycleId=c1&ministryIds=m1,m2&church=church-2#today',
+      });
+
+      await waitFor(() => {
+        expect(router.state.location.pathname).toBe(
+          '/app/switch-church-confirm',
+        );
+      });
+      const { redirect } = router.state.location.search as { redirect: string };
+      const destination = new URL(redirect, 'https://church.local');
+      expect(destination.pathname).toBe('/app/schedules');
+      expect([...destination.searchParams]).toEqual([
+        ['cycleId', 'c1'],
+        ['ministryIds', 'm1,m2'],
+      ]);
+      expect(destination.hash).toBe('#today');
     });
 
     it('auto-selects the target Church when no Active Church exists yet and the link is verified', async () => {
@@ -498,7 +565,8 @@ describe('the Active Church guard (_active-church)', () => {
       await waitFor(() => {
         expect(router.state.location.pathname).toBe('/app');
       });
-      expect(router.state.location.search).toEqual({ accessDenied: true });
+      expect(router.state.location.search).toEqual({});
+      expect(leaveHomeNotice).toHaveBeenCalledWith({ accessDenied: true });
       expect(selectActiveChurch).not.toHaveBeenCalled();
       expect(listCycles).not.toHaveBeenCalled();
     });

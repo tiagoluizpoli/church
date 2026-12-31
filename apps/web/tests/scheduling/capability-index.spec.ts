@@ -1,5 +1,5 @@
 import { m } from '@church/i18n/messages';
-import { addCalendarDays, parseCalendarDay } from '@church/time';
+import { addCalendarDays, parseCalendarDay } from '@lunalabs/time';
 import { expect, test } from '@playwright/test';
 import {
   assignPreparePath,
@@ -17,7 +17,7 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
 }, testInfo) => {
   const journey = loadMinistryWorkspaceIndexJourney({ testInfo });
   const { worship, care } = journey.ministries;
-  // The Schedule list indexes sent Cycles. Build one through this journey's
+  // The Schedule list indexes open Cycles. Build one through this journey's
   // own admin, keeping the leader's capabilities and Ministry ownership intact.
   const admin = await newPersonaRequest({ persona: journey.personas.admin });
   const day = addCalendarDays({
@@ -44,10 +44,10 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
     },
   );
   expect(eventResponse.status()).toBe(201);
-  const sendResponse = await admin.post(
-    `/api/v1/admin/cycles/${cycle.id}/send`,
+  const openResponse = await admin.post(
+    `/api/v1/admin/cycles/${cycle.id}/open`,
   );
-  expect(sendResponse.ok()).toBeTruthy();
+  expect(openResponse.ok()).toBeTruthy();
   await admin.dispose();
   await signInPersonaPage({ page, persona: journey.personas.ministryLeader });
 
@@ -58,7 +58,7 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
       name: m.schedules_title({}, { locale: 'pt-BR' }),
     }),
   ).toBeVisible();
-  // Each row links both screens of its Schedule, one click each: Horários and Montar escala.
+  // Nobody has set the Ministry's Horários yet: the row offers them, not Montar escala.
   const name = `${worship.name} · ${cycleName}`;
   const worshipSchedule = page.getByRole('link', {
     name: m.schedules_open_prepare_label({ name }, { locale: 'pt-BR' }),
@@ -73,11 +73,7 @@ test('a Ministry leader sees only their led Ministry workspace', async ({
     cycleId: cycle.id,
   });
   await expect(worshipSchedule).toHaveCount(1);
-  await expect(worshipAssign).toHaveCount(1);
-  await expect(worshipAssign).toHaveAttribute(
-    'href',
-    `${assignPreparePath({ ministryId: worship.id, cycleId: cycle.id })}/assign`,
-  );
+  await expect(worshipAssign).toHaveCount(0);
   await expect(page.locator(`a[href^="${carePath}"]`)).toHaveCount(0);
   await worshipSchedule.click();
   await expect(page).toHaveURL(

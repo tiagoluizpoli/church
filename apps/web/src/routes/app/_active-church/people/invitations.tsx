@@ -1,11 +1,10 @@
 import { createFileRoute, useRouter } from '@tanstack/react-router';
 import { useCallback } from 'react';
 import { z } from 'zod';
-import { InvitationListPage } from '@/features/invitations/components/invitation-list-page';
-import type { InvitationFilters } from '@/features/invitations/invitation-queries';
-import { invitationStatusParam } from '@/features/invitations/invitation-status';
+import { InvitationListPage } from '@/features/core/invitations/components/invitation-list-page';
+import type { InvitationFilters } from '@/features/core/invitations/invitation-queries';
+import { invitationStatusParam } from '@/features/core/invitations/invitation-status';
 import { CapabilityGate } from '@/shared/components/capability-gate';
-import { isAdminOrLeader } from '@/shared/hooks/use-caller-capabilities';
 
 export const Route = createFileRoute('/app/_active-church/people/invitations')({
   validateSearch: (search) =>
@@ -46,7 +45,12 @@ function InvitationsPage() {
     [navigate, router],
   );
   return (
-    <CapabilityGate allow={isAdminOrLeader} refusal="no-access">
+    <CapabilityGate
+      allow={(access) =>
+        access.heldAnywhere({ permission: 'core:invitations.view' })
+      }
+      refusal="no-access"
+    >
       <InvitationListPage filters={filters} onFiltersChange={onFiltersChange} />
     </CapabilityGate>
   );

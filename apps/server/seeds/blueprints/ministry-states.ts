@@ -34,7 +34,7 @@ export interface MinistryLevelChangeBlueprint {
 
 /**
  * The Ministry Membership states the Membros tab and the member inbox show
- * that the schedules don't: loaded after the sent Cycle, so its trail of
+ * that the schedules don't: loaded after the open Cycle, so its trail of
  * availability and publish notices never includes them.
  */
 export interface MinistryStatesBlueprint {

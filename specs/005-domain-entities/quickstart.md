@@ -10,13 +10,13 @@
 ### 1. Create the core package (Entity base + DomainError base)
 
 ```bash
-mkdir -p packages/core/src
+mkdir -p packages/building-blocks/src
 ```
 
 ```bash
-cat > packages/core/package.json << 'EOF'
+cat > packages/building-blocks/package.json << 'EOF'
 {
-  "name": "@church/core",
+  "name": "@church/building-blocks",
   "type": "module",
   "exports": {
     ".": {
@@ -48,7 +48,7 @@ mkdir -p packages/api/tests/contract
 
 ### 3. Add core dependency to API package
 
-Add `"@church/core": "workspace:*"` to `packages/api/package.json` dependencies.
+Add `"@church/building-blocks": "workspace:*"` to `packages/api/package.json` dependencies.
 
 ### 4. Install dependencies
 
@@ -58,10 +58,10 @@ bun install
 
 ## File Structure
 
-### packages/core/ (shared base classes)
+### packages/building-blocks/ (shared base classes)
 
 ```text
-packages/core/
+packages/building-blocks/
 ├── package.json
 ├── tsconfig.json
 ├── src/
@@ -126,7 +126,7 @@ cd packages/api && bunx tsc --noEmit
 cd packages/api && bun test
 
 # Type-check core package
-cd packages/core && bunx tsc --noEmit
+cd packages/building-blocks && bunx tsc --noEmit
 
 # Verify domain has no direct Drizzle imports
 grep -r "@church/db\|@base-fullstack-template/db\|drizzle-orm" packages/api/src/domain/

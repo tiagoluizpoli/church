@@ -23,7 +23,6 @@ const listSchedules = vi.fn();
 const getCallerCapabilities = vi.fn();
 const listMinistries = vi.fn();
 const listCycles = vi.fn();
-const listEvents = vi.fn();
 const getCycleParticipation = vi.fn();
 const getSession = vi.fn().mockResolvedValue({ data: { user: { id: 'u1' } } });
 
@@ -38,7 +37,7 @@ vi.mock('@/utils/api-instances', async () => ({
             name: 'Outubro 2026',
             startDate: '2026-10-01',
             endDate: '2026-10-31',
-            state: 'sent',
+            state: 'open',
             eventCount: 0,
             eventTimeBlockCount: 0,
             includedEventTimeBlockCount: 0,
@@ -53,7 +52,6 @@ vi.mock('@/utils/api-instances', async () => ({
       }),
     listMinistries: (...args: unknown[]) => listMinistries(...args),
     listCycles: (...args: unknown[]) => listCycles(...args),
-    listEvents: (...args: unknown[]) => listEvents(...args),
     getCycleParticipation: (...args: unknown[]) =>
       getCycleParticipation(...args),
   },
@@ -82,6 +80,11 @@ vi.mock('@/components/ui/sonner', () => ({
   Toaster: () => null,
 }));
 
+const toastError = vi.hoisted(() => vi.fn());
+vi.mock('sonner', () => ({
+  toast: { error: toastError, success: vi.fn(), info: vi.fn() },
+}));
+
 function renderPrepareIndex(initialPath = '/app/schedules') {
   return renderRoute({ initialPath, churchTimezone: 'UTC' });
 }
@@ -97,12 +100,13 @@ function schedule(
       name: 'Outubro 2026',
       startDate: '2026-10-01',
       endDate: '2026-10-31',
-      state: 'sent',
+      state: 'open',
     },
     stage: 'to_prepare',
     lateMarkCount: 0,
     openSwapRequestCount: 0,
     gapCount: 0,
+    canAssemble: true,
     ...overrides,
   };
 }
@@ -133,6 +137,7 @@ function page(
 
 beforeEach(() => {
   listSchedules.mockReset();
+  toastError.mockClear();
   getCallerCapabilities.mockResolvedValue(
     callerCapabilitiesFixture({ isChurchAdmin: true }),
   );
@@ -183,6 +188,27 @@ describe('Schedules list', () => {
       expect(
         screen.queryByRole('combobox', { name: m.schedules_filter() }),
       ).not.toBeInTheDocument();
+  });
+
+  it('leaves the stage column to the Schedule page when the table is narrow', async () => {
+    const matchMedia = vi.spyOn(window, 'matchMedia').mockImplementation(
+      (query) =>
+        ({
+          matches: query !== '(min-width: 64rem)',
+          media: query,
+          addEventListener: () => {},
+          removeEventListener: () => {},
+        }) as unknown as MediaQueryList,
+    );
+    listSchedules.mockResolvedValue(page([schedule()]));
+    renderPrepareIndex();
+    await scheduleList();
+    expect(
+      screen.queryByRole('columnheader', {
+        name: m.schedules_filter_status(),
+      }),
+    ).not.toBeInTheDocument();
+    matchMedia.mockRestore();
   });
 
   it('shows the server stage counts in the header', async () => {
@@ -248,6 +274,19 @@ describe('Schedules list', () => {
     expect(within(row).queryByRole('button')).not.toBeInTheDocument();
   });
 
+  it('offers only Horários when there is nothing to assemble', async () => {
+    listSchedules.mockResolvedValue(
+      page([schedule({ stage: 'not_serving', canAssemble: false })]),
+    );
+    renderPrepareIndex();
+    const row = await scheduleItem(/Kids · Outubro/);
+    const links = within(row).getAllByRole('link');
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAccessibleName(
+      m.schedules_open_prepare_label({ name: 'Kids · Outubro 2026' }),
+    );
+  });
+
   it('shows a late-mark count on the Schedule row', async () => {
     listSchedules.mockResolvedValue(page([schedule({ lateMarkCount: 2 })]));
     renderPrepareIndex();
@@ -255,6 +294,24 @@ describe('Schedules list', () => {
     expect(
       within(row).getByText(m.schedule_late_mark_count({ count: 2 })),
     ).toBeVisible();
+  });
+
+  it('words one late mark and one person to notify in the singular', async () => {
+    listSchedules.mockResolvedValue(
+      page([
+        schedule({
+          stage: 'published',
+          lateMarkCount: 1,
+          affectedVolunteerCount: 1,
+        }),
+      ]),
+    );
+    renderPrepareIndex();
+    const row = await scheduleItem(/Kids · Outubro/);
+    expect(
+      within(row).getByText(m.schedule_late_mark_count_one()),
+    ).toBeVisible();
+    expect(within(row).getByText(m.schedules_unsent_one())).toBeVisible();
   });
 
   it.each([
@@ -292,9 +349,7 @@ describe('Schedules list', () => {
   it('opens the selected Schedule directly on row activation', async () => {
     listSchedules.mockResolvedValue(page([schedule()]));
     listMinistries.mockResolvedValue({
-      ministries: [
-        { id: 'ministry-1', name: 'Kids', defaultDirection: 'all_out' },
-      ],
+      ministries: [{ id: 'ministry-1', name: 'Kids' }],
     });
     getCycleParticipation.mockResolvedValue({ events: [] });
     const user = userEvent.setup();
@@ -324,6 +379,8 @@ describe('Schedules list', () => {
     });
     renderPrepareIndex();
     expect(await screen.findByText(message())).toBeVisible();
+    // One failure, one message: no pop-up on top of the page's own.
+    expect(toastError).not.toHaveBeenCalled();
     expect(screen.queryByText(m.schedules_empty())).not.toBeInTheDocument();
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(
@@ -350,6 +407,25 @@ describe('Schedules list', () => {
     expect(
       screen.queryByRole('status', { name: m.schedules_loading() }),
     ).not.toBeInTheDocument();
+  });
+
+  it('keeps the loaded rows when a background refresh fails', async () => {
+    listSchedules.mockResolvedValue(page([schedule()]));
+    const { queryClient } = renderPrepareIndex();
+    const name = m.schedules_open_prepare_label({
+      name: 'Kids · Outubro 2026',
+    });
+    expect(
+      (await scheduleList()).getByRole('link', { name }),
+    ).toBeInTheDocument();
+
+    listSchedules.mockRejectedValue(new Error('Network Error'));
+    await act(() => queryClient.refetchQueries());
+
+    expect(
+      (await scheduleList()).getByRole('link', { name }),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(m.schedules_error())).not.toBeInTheDocument();
   });
 
   it('keeps a failed read distinct from empty and retries into the real list', async () => {
@@ -609,7 +685,6 @@ describe('Schedules list', () => {
       }),
     ).toHaveAttribute('href', '/app/schedules/ministry-1/cycle-1');
     expect(listCycles).not.toHaveBeenCalled();
-    expect(listEvents).not.toHaveBeenCalled();
   });
 });
 
@@ -620,8 +695,8 @@ describe('Cycle-ready picker entry (N2)', () => {
   it('lists only the named Ministries the caller still leads and keeps the Cycle on selection', async () => {
     listMinistries.mockResolvedValue({
       ministries: [
-        { id: 'ministry-1', name: 'Greeters', defaultDirection: 'all_out' },
-        { id: 'ministry-2', name: 'Kids', defaultDirection: 'all_out' },
+        { id: 'ministry-1', name: 'Greeters' },
+        { id: 'ministry-2', name: 'Kids' },
       ],
     });
     renderRoute({
@@ -645,9 +720,7 @@ describe('Cycle-ready picker entry (N2)', () => {
 
   it('says so when the caller no longer leads any named Ministry', async () => {
     listMinistries.mockResolvedValue({
-      ministries: [
-        { id: 'ministry-2', name: 'Kids', defaultDirection: 'all_out' },
-      ],
+      ministries: [{ id: 'ministry-2', name: 'Kids' }],
     });
 
     renderRoute({ initialPath: pickerPath, churchTimezone: 'UTC' });
@@ -660,9 +733,7 @@ describe('Cycle-ready picker entry (N2)', () => {
   it('offers a retry after a failed load', async () => {
     listMinistries.mockRejectedValueOnce(new Error('network'));
     listMinistries.mockResolvedValue({
-      ministries: [
-        { id: 'ministry-1', name: 'Greeters', defaultDirection: 'all_out' },
-      ],
+      ministries: [{ id: 'ministry-1', name: 'Greeters' }],
     });
     const user = userEvent.setup();
     renderRoute({ initialPath: pickerPath, churchTimezone: 'UTC' });

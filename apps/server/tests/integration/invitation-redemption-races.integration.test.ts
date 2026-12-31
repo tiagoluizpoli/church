@@ -5,12 +5,14 @@ import {
   member,
   ministryInvitation,
   ministryMembership,
+  outboxMessage,
   session,
   user,
   volunteer,
 } from '@church/db';
 import { getIntegrationDatabaseUrl } from '@church/db/integration-database-url';
 import { env } from '@church/env/server';
+import { fromDate, parseCalendarDay, parseInstant } from '@lunalabs/time';
 import { makeSignature } from 'better-auth/crypto';
 import { and, eq, sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
@@ -24,36 +26,61 @@ import {
   it,
   vi,
 } from 'vitest';
-import { DbRedemptionManager } from '@/application/db-redemption-manager';
-import { InvitationVerificationCodeManager } from '@/application/invitation-verification-code-manager';
-import {
-  ChurchId,
-  ChurchInvitationId,
-  MinistryId,
-  MinistryInvitationId,
-  RoleId,
-  UserId,
-} from '@/domain/branded-ids';
-import { InvitationNotPendingError } from '@/domain/errors/invitation-not-pending';
-import { InviteeAlreadyChurchMemberError } from '@/domain/errors/invitee-already-church-member';
-import {
-  DrizzleInvitationVerificationCodeRepository,
-  DrizzleRedemptionRepository,
-  DrizzleSecurityLogRepository,
-  DrizzleUnitOfWork,
-  DrizzleVolunteerRepository,
-} from '@/infrastructure/repositories';
-import { BetterAuthRedemptionIdentityGateway } from '@/infrastructure/services/better-auth-redemption-identity-gateway';
-import { CaptureEmailSender } from '@/infrastructure/services/capture-email-sender';
+import { emailTemplates } from '@/main/di/email-templates';
 import { auth, createServerAuth } from '@/main/di/server-auth';
+import { DbPlanningEventManager } from '@/modules/core/application/db-planning-event-manager';
+import { DbRedemptionManager } from '@/modules/core/application/db-redemption-manager';
+import { InvitationVerificationCodeManager } from '@/modules/core/application/invitation-verification-code-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { ChurchInvitationId } from '@/modules/core/domain/branded-ids/church-invitation-id';
+import { CycleId } from '@/modules/core/domain/branded-ids/cycle-id';
+import { EventId } from '@/modules/core/domain/branded-ids/event-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { MinistryInvitationId } from '@/modules/core/domain/branded-ids/ministry-invitation-id';
+import { RoleId } from '@/modules/core/domain/branded-ids/role-id';
+import { UndoKey } from '@/modules/core/domain/branded-ids/undo-key';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { AddChurchMemberInsteadError } from '@/modules/core/domain/errors/add-church-member-instead';
+import { InvitationNotPendingError } from '@/modules/core/domain/errors/invitation-not-pending';
+import { InviteeAlreadyChurchMemberError } from '@/modules/core/domain/errors/invitee-already-church-member';
+import { MinistryGrantWithoutChurchMembershipError } from '@/modules/core/domain/errors/ministry-grant-without-church-membership';
+import { CycleEventGenerator } from '@/modules/core/domain/services/planning/cycle-event-generator';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleCycleRepository } from '@/modules/core/infrastructure/repositories/drizzle-cycle.repository';
+import { DrizzleEventTemplateRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-template.repository';
+import { DrizzleEventTimeBlockRepository } from '@/modules/core/infrastructure/repositories/drizzle-event-time-block.repository';
+import { DrizzleInvitationVerificationCodeRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-verification-code.repository';
+import { DrizzleMinistryMembershipRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-membership.repository';
+import { DrizzlePlanningEventRepository } from '@/modules/core/infrastructure/repositories/drizzle-planning-event.repository';
+import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
+import { DrizzleSecurityLogRepository } from '@/modules/core/infrastructure/repositories/drizzle-security-log.repository';
+import { DrizzleTemplatePrecedenceRepository } from '@/modules/core/infrastructure/repositories/drizzle-template-precedence.repository';
+import { DrizzleVolunteerRepository } from '@/modules/core/infrastructure/repositories/drizzle-volunteer.repository';
+import { BetterAuthRedemptionIdentityGateway } from '@/modules/core/infrastructure/services/better-auth-redemption-identity-gateway';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import { DrizzleMinistryParticipationRepository } from '@/modules/scheduling/infrastructure/repositories/drizzle-ministry-participation.repository';
+import { buildMinistryInvitation } from '@/seeds/builders/ministry';
+import {
+  buildCycle,
+  buildEvent,
+  buildEventTimeBlock,
+  buildMinistryParticipations,
+} from '@/seeds/builders/scheduling';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
-import { buildDrizzleAvailabilityOpener } from '@/tests/test-support/availability-opener';
+import { buildDrizzleCalendarChanges } from '@/tests/test-support/calendar-changes';
 import { nullChurchIdentity } from '@/tests/test-support/church-identity-snapshotter';
+import {
+  restoreWatchedCalls,
+  watchCall,
+} from '@/tests/test-support/held-calls';
 import {
   seedTwoChurchIdentityFixture,
   type TwoChurchIdentityFixture,
 } from '@/tests/test-support/identity-fixtures';
+import { buildDrizzleMembershipChanges } from '@/tests/test-support/membership-changes';
 import { createMinistryInvitationTestHarness } from '@/tests/test-support/ministry-invitation-test-harness';
+import { storedChurchRole } from '@/tests/test-support/stored-church-role';
 
 /**
  * Real redemption (Better Auth included) racing real management revokes.
@@ -82,6 +109,7 @@ const verificationCodeRepository =
     config: appConfig,
   });
 const redemptionManager = new DbRedemptionManager({
+  churchAccessRepository: new DrizzleChurchAccessRepository({ db: testDb }),
   churchRepository: harness.churchRepository,
   identityGateway: new BetterAuthRedemptionIdentityGateway({
     auth,
@@ -91,7 +119,10 @@ const redemptionManager = new DbRedemptionManager({
   invitationVerificationCodeManager: new InvitationVerificationCodeManager({
     churchIdentity: nullChurchIdentity,
     repository: verificationCodeRepository,
-    emailSender: new CaptureEmailSender({ appName: 'Church' }),
+    emailSender: new CaptureEmailSender({
+      appName: 'Church',
+      templates: emailTemplates,
+    }),
     generateCode: () => '123456',
     verificationCodeSecret: 'test-secret',
     config: appConfig,
@@ -101,7 +132,19 @@ const redemptionManager = new DbRedemptionManager({
   unitOfWork: new DrizzleUnitOfWork({ db: raceDb }),
   verificationCodeRepository,
   failureLog: { record: () => {} },
-  availabilityOpener: buildDrizzleAvailabilityOpener({ db: raceDb }),
+  membershipChanges: buildDrizzleMembershipChanges({ db: raceDb }),
+});
+
+const planningEventManager = new DbPlanningEventManager({
+  cycleEventGenerator: new CycleEventGenerator(),
+  calendarChanges: buildDrizzleCalendarChanges({ db: raceDb }),
+  cycleRepository: new DrizzleCycleRepository({ db: raceDb }),
+  eventRepository: new DrizzlePlanningEventRepository({ db: raceDb }),
+  precedenceRepository: new DrizzleTemplatePrecedenceRepository({ db: raceDb }),
+  templateRepository: new DrizzleEventTemplateRepository({ db: raceDb }),
+  churchRepository: harness.churchRepository,
+  unitOfWork: new DrizzleUnitOfWork({ db: raceDb }),
+  eventTimeBlockRepository: new DrizzleEventTimeBlockRepository({ db: raceDb }),
 });
 
 let fixture: TwoChurchIdentityFixture;
@@ -116,6 +159,7 @@ beforeEach(async () => {
 });
 
 afterEach(() => {
+  restoreWatchedCalls();
   vi.restoreAllMocks();
 });
 
@@ -475,7 +519,7 @@ describe('acceptance versus Church revoke', () => {
     };
     expect(await churchRow(offer.churchInvitationId)).toMatchObject({
       status: 'accepted',
-      role: 'admin',
+      offeredAccessRole: 'admin',
       ...untouched,
     });
     expect(await ministryRow(offer.worshipId)).toMatchObject({
@@ -533,7 +577,7 @@ describe('Church-only acceptance races', () => {
 
   async function rolesOf(userId: UserId) {
     const rows = await testDb
-      .select({ role: member.role })
+      .select({ role: storedChurchRole })
       .from(member)
       .where(
         and(eq(member.userId, userId), eq(member.organizationId, churchId)),
@@ -592,7 +636,7 @@ describe('Church-only acceptance races', () => {
       InviteeAlreadyChurchMemberError,
     );
     expect(await rolesOf(invitee.userId)).toEqual(['member']);
-    expect((await churchRow(churchInvitationId))?.role).toBe('member');
+    expect((await churchRow(churchInvitationId))?.offeredAccessRole).toBeNull();
   });
 
   it('answers offer-changed to an acceptance that waited on a winning raise, granting nothing', async () => {
@@ -629,11 +673,11 @@ describe('Church-only acceptance races', () => {
     expect(await rolesOf(invitee.userId)).toEqual([]);
     expect(await churchRow(churchInvitationId)).toMatchObject({
       status: 'pending',
-      role: 'admin',
+      offeredAccessRole: 'admin',
     });
   });
 
-  it('lets an acceptance win over a pair that waits: a member, with the new half still pending', async () => {
+  it('lets an acceptance win over a pair that waits: a member, whom ADR-0019 has added rather than invited', async () => {
     const { churchInvitationId, invitee, reviewToken } = await setup();
     const accepted = parkAcceptanceAfterRecording();
 
@@ -655,9 +699,18 @@ describe('Church-only acceptance races', () => {
     accepted.open();
 
     await expect(accepting).resolves.toMatchObject({ kind: 'full-success' });
-    const half = await pairing;
+    await expect(pairing).rejects.toBeInstanceOf(AddChurchMemberInsteadError);
     expect(await rolesOf(invitee.userId)).toEqual(['member']);
-    expect(await ministryRow(half.id)).toMatchObject({ status: 'pending' });
+    expect(
+      await testDb
+        .select({ id: ministryInvitation.id })
+        .from(ministryInvitation)
+        .where(eq(ministryInvitation.churchId, churchId)),
+    ).toEqual([]);
+    const messages = await testDb.select().from(outboxMessage);
+    expect(
+      messages.filter((row) => JSON.stringify(row).includes(INVITEE_EMAIL)),
+    ).toEqual([]);
     expect(await membershipMinistries(invitee.userId)).toEqual([]);
   });
 
@@ -787,5 +840,198 @@ describe('Church-only acceptance races', () => {
       manualBy(adminId),
     );
     expect(await rolesOf(invitee.userId)).toEqual([]);
+  });
+});
+
+describe('acceptance versus a direct add into the same Ministry', () => {
+  it('waits for the add and leaves the person one active membership', async () => {
+    const userId = UserId.from(fixture.leaderOfMinistryTwoA);
+    const ministryId = MinistryId.from(fixture.ministryOneA);
+    const offer = await buildMinistryInvitation({
+      db: testDb,
+      churchId,
+      ministryId,
+      inviteeUserId: userId,
+      inviterId: adminId,
+      expiresAt: new Date(Date.now() + 60 * 60_000),
+      ministryAccessLevel: 'leader',
+    });
+    const [church] = await testDb
+      .select({ memberId: member.id })
+      .from(member)
+      .where(
+        and(eq(member.userId, userId), eq(member.organizationId, churchId)),
+      )
+      .limit(1);
+    const memberships = new DrizzleMinistryMembershipRepository({ db: raceDb });
+    const unitOfWork = new DrizzleUnitOfWork({ db: raceDb });
+    let accepting: Promise<unknown> | undefined;
+
+    await unitOfWork.run(async (tx) => {
+      const target = await memberships.lockAddTarget({
+        churchId,
+        memberId: church?.memberId ?? '',
+        ministryId,
+        tx,
+      });
+      if (!target) throw new Error('Nobody to add');
+      await memberships.addMembership({
+        churchId,
+        actorId: adminId,
+        target,
+        accessLevel: 'volunteer',
+        roleIds: [],
+        undo: {
+          undoKey: UndoKey.from(crypto.randomUUID()),
+          endsAt: fromDate({ date: new Date() }),
+        },
+        tx,
+      });
+      accepting = redemptionManager.acceptPendingMinistryInvitation({
+        churchId,
+        ministryInvitationId: MinistryInvitationId.from(offer.id),
+        userId,
+        acceptedAt: new Date(),
+      });
+      await Promise.race([untilLockWait(), accepting]);
+    });
+    await accepting;
+
+    const held = await membershipMinistries(userId);
+    expect(held.filter((id) => id === ministryId)).toHaveLength(1);
+  });
+});
+
+describe('signed-in decline of a multi-Ministry offer', () => {
+  it('rejects the Church Invitation and every Ministry half, like the public decline', async () => {
+    const offer = await sharedOffer({ halves: 2 });
+    const invitee = await signedInInvitee();
+
+    await expect(
+      redemptionManager.declineInvitation({
+        ministryInvitationId: offer.worshipId,
+        userId: invitee.userId,
+        sessionCookie: invitee.sessionCookie,
+      }),
+    ).resolves.toEqual({ kind: 'declined' });
+
+    expect(await churchRow(offer.churchInvitationId)).toMatchObject({
+      status: 'rejected',
+    });
+    expect(await ministryRow(offer.worshipId)).toMatchObject({
+      status: 'rejected',
+    });
+    expect(await ministryRow(offer.secondId as string)).toMatchObject({
+      status: 'rejected',
+    });
+  });
+
+  it('never grants a Ministry half to someone who is not a Church member', async () => {
+    const offer = await sharedOffer({ halves: 1 });
+    const invitee = await signedInInvitee();
+
+    await expect(
+      redemptionManager.acceptPendingMinistryInvitation({
+        churchId,
+        ministryInvitationId: offer.worshipId,
+        userId: invitee.userId,
+        acceptedAt: new Date(),
+      }),
+    ).rejects.toBeInstanceOf(MinistryGrantWithoutChurchMembershipError);
+
+    expect(await ministryRow(offer.worshipId)).toMatchObject({
+      status: 'pending',
+    });
+    expect(await membershipMinistries(invitee.userId)).toEqual([]);
+  });
+});
+
+describe('acceptance versus an Event change', () => {
+  it('waits for the change of an Event both Ministries serve, instead of a deadlock', async () => {
+    const offer = await sharedOffer({ halves: 2 });
+    const invitee = await signedInInvitee();
+    const reviewToken = await reviewedToken({
+      redemptionManager,
+      ministryInvitationId: offer.worshipId,
+      userId: invitee.userId,
+    });
+    const sunday = parseCalendarDay({ value: '2099-10-18' });
+    const cycle = await buildCycle({
+      db: testDb,
+      churchId,
+      name: 'Outubro',
+      startDate: sunday,
+      endDate: parseCalendarDay({ value: '2099-10-31' }),
+      state: 'open',
+    });
+    const start = parseInstant({ value: '2099-10-18T12:00:00Z' });
+    const end = parseInstant({ value: '2099-10-18T14:00:00Z' });
+    const event = await buildEvent({
+      db: testDb,
+      churchId,
+      cycleId: cycle.id,
+      title: 'Culto',
+      start,
+      end,
+      status: 'scheduled',
+    });
+    const block = await buildEventTimeBlock({
+      db: testDb,
+      churchId,
+      eventId: event.id,
+      label: 'Celebração',
+      start,
+      end,
+    });
+    // The acceptance locks Ministry by Ministry, the cancellation row by row
+    // in Participation id order: opposite here on purpose.
+    const ministryIds = [fixture.ministryOneA, fixture.ministryTwoA].sort();
+    await buildMinistryParticipations({
+      db: testDb,
+      churchId,
+      participations: ministryIds.map((ministryId, index) => ({
+        id: `${index === 0 ? 'ffffffff' : '00000000'}-0000-4000-8000-000000000000`,
+        ministryId,
+        eventId: event.id,
+        state: 'preparing',
+        eventTimeBlockIds: [block.id],
+      })),
+    });
+    const firstLocked = watchCall({
+      prototype: DrizzleMinistryParticipationRepository.prototype,
+      method: 'lockMinistrySchedules',
+      label: 'locked',
+      events: [],
+      hold: 'after',
+    });
+
+    const accepting = redemptionManager.acceptExistingMember({
+      ministryInvitationId: offer.worshipId,
+      userId: invitee.userId,
+      sessionCookie: invitee.sessionCookie,
+      idempotencyKey: crypto.randomUUID(),
+      reviewToken,
+    });
+    await parked({ gate: firstLocked.reached, work: accepting });
+    const cancelling = planningEventManager.confirmCancellation({
+      modulesOn: ['scheduling'],
+      churchId,
+      cycleId: CycleId.from(cycle.id),
+      eventId: EventId.from(event.id),
+      scope: { kind: 'event' },
+      actingUserId: adminId,
+    });
+    await untilLockWait();
+    firstLocked.release();
+    const settled = await Promise.allSettled([accepting, cancelling]);
+
+    expect(
+      settled.map((side) =>
+        side.status === 'rejected' ? String(side.reason.cause) : 'done',
+      ),
+    ).toEqual(['done', 'done']);
+    expect((await membershipMinistries(invitee.userId)).sort()).toEqual(
+      ministryIds,
+    );
   });
 });

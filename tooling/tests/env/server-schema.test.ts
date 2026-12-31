@@ -65,6 +65,7 @@ function serverValue(input: ServerValueInput): string {
     encoding: 'utf8',
     env: {
       PATH: process.env.PATH,
+      DO_NOT_TRACK: '1',
       CHURCH_EXEC_PURPOSE: 'e2e',
       ...input.processEnv,
     },

@@ -1,10 +1,15 @@
 import { m } from '@church/i18n/messages';
-import { formatWeekdayOfIndex, type Locale } from '@church/time';
-import type { UpdateEventTemplateBodyRecurrence as Recurrence } from '@/infrastructure/api/churchAPI.schemas';
-
-type Weekday = 0 | 1 | 2 | 3 | 4 | 5 | 6;
-type Ordinal = 1 | 2 | 3 | 4 | 5 | 'last';
-type MonthlyEntry = Extract<Recurrence, { kind: 'monthly' }>['entries'][number];
+import { formatWeekdayOfIndex } from '@lunalabs/time';
+import type {
+  DescribeRecurrenceInput,
+  EntriesInput,
+  LocaleInput,
+  Ordinal,
+  TextInput,
+  Weekday,
+  WeekdayInput,
+  WeekdaysInput,
+} from './recurrence-phrase.types';
 
 const MONDAY = 1;
 const FRIDAY = 5;
@@ -18,34 +23,7 @@ const ORDINAL_MESSAGES = {
   last: [m.recurrence_ordinal_last_m, m.recurrence_ordinal_last_f],
 } as const;
 
-interface DescribeRecurrenceInput {
-  recurrence: Recurrence;
-  /** Nth weekdays a weekly Recurrence loses to a winning template ("Todo domingo, exceto o 1º"). */
-  exceptOrdinals?: Ordinal[];
-  locale: Locale;
-}
-
 // pt-BR weekdays Monday–Friday are feminine ("segunda-feira"), the rest masculine.
-interface WeekdayInput {
-  weekday: Weekday;
-}
-
-interface LocaleInput {
-  locale: Locale;
-}
-
-interface TextInput extends LocaleInput {
-  text: string;
-}
-
-interface WeekdaysInput extends LocaleInput {
-  weekdays: Weekday[];
-}
-
-interface EntriesInput extends LocaleInput {
-  entries: MonthlyEntry[];
-}
-
 function isFeminine({ weekday }: WeekdayInput) {
   return weekday >= MONDAY && weekday <= FRIDAY;
 }
@@ -59,6 +37,7 @@ function lowerFirst({ text, locale }: TextInput) {
 }
 
 function sortedUnique<T>(values: T[]) {
+  // list-order: weekdays and ordinals of one recurrence, in calendar order
   return [...new Set(values)].sort((left, right) =>
     left < right ? -1 : left > right ? 1 : 0,
   );

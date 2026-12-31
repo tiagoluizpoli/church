@@ -186,6 +186,28 @@ describe('Invitation page', () => {
     ).toBeInTheDocument();
   });
 
+  it('says "Expirou em" once the day has passed (#2063)', async () => {
+    getInvitation.mockResolvedValue(invitation({ displayStatus: 'expired' }));
+    open();
+
+    await screen.findByRole('heading', { level: 1, name: 'ana@example.com' });
+    expect(fact('Expirou em')).toHaveTextContent('20/11/2026 13:00');
+    expect(fact(m.invitation_fact_expires())).toBeNull();
+  });
+
+  it.each([
+    ['revoked', 'canceled'],
+    ['accepted', 'accepted'],
+    ['declined', 'rejected'],
+  ] as const)('says nothing about expiry on a %s invitation (#2063)', async (displayStatus, status) => {
+    getInvitation.mockResolvedValue(invitation({ status, displayStatus }));
+    open();
+
+    await screen.findByRole('heading', { level: 1, name: 'ana@example.com' });
+    expect(fact(m.invitation_fact_expires())).toBeNull();
+    expect(fact('Expirou em')).toBeNull();
+  });
+
   it('says plainly when the email state is unknown and the invitation was never resent', async () => {
     getInvitation.mockResolvedValue(
       invitation({
@@ -200,9 +222,8 @@ describe('Invitation page', () => {
     expect(fact(m.invitations_fact_email())).toHaveTextContent(
       m.invitations_email_unavailable(),
     );
-    expect(fact(m.invitation_fact_last_resent())).toHaveTextContent(
-      m.invitation_never_resent(),
-    );
+    // No resend, no line for one (#2063).
+    expect(fact(m.invitation_fact_last_resent())).toBeNull();
   });
 
   it('never shows a leader the Church-wide access level, nor actions they cannot take', async () => {
@@ -249,7 +270,11 @@ describe('Invitation page', () => {
 
     await screen.findByRole('heading', { level: 1, name: 'ana@example.com' });
     expect(fact(m.invitations_fact_closure())).toHaveTextContent(
-      `${m.invitations_revoked_by_on({ name: 'Ana Admin', date: '05/11/2026 10:00' })} · ${m.invitations_revoke_reason_manual()}`,
+      /Revogado por Ana Admin em 05\/11\/2026 10:00$/,
+    );
+    // How it ended comes before every other fact.
+    expect(screen.getAllByRole('term')[0]).toHaveTextContent(
+      m.invitations_fact_closure(),
     );
     expect(
       screen.getByText(m.invitations_status_revoked()),
@@ -260,6 +285,64 @@ describe('Invitation page', () => {
     expect(
       screen.queryByRole('button', { name: m.invitations_revoke() }),
     ).toBeNull();
+  });
+
+  it('names a sender and a closer who deleted their accounts as Conta excluída', async () => {
+    getInvitation.mockResolvedValue(
+      invitation({
+        invitedBy: { id: null, name: null },
+        status: 'canceled',
+        displayStatus: 'revoked',
+        closure: {
+          actor: { id: null, name: null },
+          at: '2026-11-05T10:00:00Z',
+          reason: 'manual',
+        },
+        canResend: false,
+        canRevoke: false,
+      }),
+    );
+    open();
+
+    await screen.findByRole('heading', { level: 1, name: 'ana@example.com' });
+    const inviter = fact(m.invitations_fact_inviter());
+    expect(inviter).toHaveTextContent(m.person_deleted_account());
+    expect(
+      within(inviter as HTMLElement).getByText(m.person_deleted_account()),
+    ).toHaveClass('text-muted-foreground');
+    expect(within(inviter as HTMLElement).queryByRole('link')).toBeNull();
+    expect(fact(m.invitations_fact_closure())).toHaveTextContent(
+      /Revogado por Conta excluída em 05\/11\/2026 10:00$/,
+    );
+  });
+
+  it('titles an invitation, and its breadcrumb, Conta excluída when its addressee deleted their account', async () => {
+    getInvitation.mockResolvedValue(
+      invitation({
+        email: '',
+        status: 'canceled',
+        displayStatus: 'revoked',
+        canResend: false,
+        canRevoke: false,
+      }),
+    );
+    open();
+
+    expect(
+      await screen.findByRole('heading', {
+        level: 1,
+        name: m.person_deleted_account(),
+      }),
+    ).toBeVisible();
+    expect(
+      JSON.parse(
+        screen.getByTestId('breadcrumb-overrides').textContent ?? '[]',
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        { segment: OFFER_ID, label: m.person_deleted_account() },
+      ]),
+    );
   });
 
   it('shows an invitation revoked at rollout as replaced by direct add, with no actor', async () => {
@@ -425,6 +508,29 @@ describe('Invitation page', () => {
     expect(
       screen.queryByRole('button', { name: m.invitations_revoke() }),
     ).toBeNull();
+  });
+
+  it('keeps the cancel confirmation open while it is cancelling', async () => {
+    const user = userEvent.setup();
+    getInvitation.mockResolvedValue(invitation());
+    revokeMinistryInvitation.mockReturnValue(new Promise(() => {}));
+    open();
+
+    await user.click(
+      await screen.findByRole('button', { name: m.invitations_revoke() }),
+    );
+    const dialog = await screen.findByRole('alertdialog');
+    expect(dialog).toHaveTextContent(m.invitations_revoke_description());
+    await user.click(
+      within(dialog).getByRole('button', {
+        name: m.invitations_revoke_confirm(),
+      }),
+    );
+    await within(dialog).findByRole('button', {
+      name: m.invitations_revoking(),
+    });
+    await user.keyboard('{Escape}');
+    expect(screen.getByRole('alertdialog')).toBeVisible();
   });
 
   it('invalidates the Convites list after an action', async () => {

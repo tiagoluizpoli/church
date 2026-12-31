@@ -1,10 +1,10 @@
 import { m } from '@church/i18n/messages';
 import {
   enumerateCalendarDays,
-  formatCalendarDay,
+  formatShortWeekdayDate,
   parseCalendarDay,
   weekdayIndex,
-} from '@church/time';
+} from '@lunalabs/time';
 import { expect, test } from '@playwright/test';
 import { fillDatePickerField } from './date-picker.helpers';
 import { planningMonth } from './planning-month.helpers';
@@ -100,7 +100,11 @@ test('a ChurchAdmin lets a 1st-Sunday template win over the weekly Sunday one an
   const monthly = cards.filter({ hasText: monthlyName });
   await expect(monthly).toHaveCount(1);
   await expect(monthly).toContainText(
-    formatCalendarDay({ day: parseCalendarDay({ value: firstSunday }) }),
+    formatShortWeekdayDate({
+      day: parseCalendarDay({ value: firstSunday }),
+      locale: 'pt-BR',
+      withYear: false,
+    }),
   );
   await expect(
     monthly.getByTestId('planning-event-time-block-item'),

@@ -7,7 +7,7 @@ import type { z } from 'zod';
  * #253: proves every step of an E2E journey ran against the database target
  * `playwright.config.ts` pinned for the run (`CHURCH_E2E_TARGET_FINGERPRINT`).
  * The server stamps its resolved target on every response
- * (apps/server/src/api/utils/e2e-target-header.ts); a server script logs it
+ * (apps/server/src/modules/core/api/utils/e2e-target-header.ts); a server script logs it
  * as its preflight line (packages/db/src/e2e-database-url.ts). The original
  * failure — an invitation provisioned in one database and redeemed in
  * another — fails here, naming the step, instead of as INVITATION_NOT_FOUND.

@@ -1,17 +1,29 @@
-import type {
-  CycleBuilderData,
-  CycleBuilderShiftSummary,
-} from '../../hooks/use-cycle-builder';
+import type { CycleBuilderShiftSummary } from '../../hooks/use-cycle-builder';
 import { isActiveAssignment } from '../scheduling-rules';
 import { isStaffedEventTimeBlock } from '../shift-verdict';
+import type {
+  CoverageOfInput,
+  DatedAssignment,
+  GroupProposalByDayInput,
+  IncludedShiftsInput,
+  PercentOfInput,
+  ProposalAddition,
+  ProposalCoverage,
+  ProposalDay,
+  ScheduleLoad,
+  ScheduleOrdinalsInput,
+} from './assignment-proposal.utils.types';
 import { churchDayOf } from './cycle-builder-date.utils';
 import { countCoveredPlaces } from './cycle-builder-staffing.utils';
-import type {
-  GetAssignmentProposal200,
-  GetAssignmentProposal200AdditionsItem,
-} from '@/infrastructure/api/churchAPI.schemas';
 
-type ProposalAddition = GetAssignmentProposal200AdditionsItem;
+export type {
+  ProposalCoverage,
+  ProposalDay,
+  ProposalExistingAssignee,
+  ProposalNeed,
+  ProposalShift,
+  ScheduleLoad,
+} from './assignment-proposal.utils.types';
 
 /** The load tag never starts below a volunteer's 4th Assignment here. */
 export const HEAVY_LOAD_ORDINAL = 4;
@@ -21,44 +33,6 @@ export function proposalAdditionKey({
   volunteerId,
 }: ProposalAddition): string {
   return `${shiftRequirementId}:${volunteerId}`;
-}
-
-export interface ProposalExistingAssignee {
-  assignmentId: string;
-  volunteerId: string;
-  name?: string;
-}
-
-export interface ProposalNeed {
-  requirementId: string;
-  roleName: string;
-  sectorName: string;
-  existing: ProposalExistingAssignee[];
-  additions: ProposalAddition[];
-  remaining: number;
-}
-
-export interface ProposalShift {
-  shiftId: string;
-  eventTitle: string;
-  startTime: string;
-  endTime: string;
-  needs: ProposalNeed[];
-}
-
-export interface ProposalDay {
-  /** CalendarDay in the Church Timezone. */
-  day: string;
-  /** Every staffed Shift of the day: the coverage denominator. */
-  dayShifts: CycleBuilderShiftSummary[];
-  /** Shifts the proposal touches: additions or places still open. */
-  shifts: ProposalShift[];
-}
-
-interface GroupProposalByDayInput {
-  data: CycleBuilderData;
-  proposal: GetAssignmentProposal200;
-  timeZone: string;
 }
 
 /** Board order (Event → time block → Shift, as the server sends it), folded
@@ -132,18 +106,6 @@ export function groupProposalByDay({
   return [...days.values()].filter(({ shifts }) => shifts.length > 0);
 }
 
-export interface ProposalCoverage {
-  required: number;
-  before: number;
-  after: number;
-}
-
-interface CoverageOfInput {
-  shifts: readonly CycleBuilderShiftSummary[];
-  /** The additions that would be written. */
-  additions: readonly ProposalAddition[];
-}
-
 /** Covered places before and after the additions, capped per requirement so
  * overstaffing one Sector never fills another's places. */
 export function coverageOf({
@@ -174,17 +136,8 @@ export function coverageOf({
   return { required, before, after };
 }
 
-interface PercentOfInput {
-  covered: number;
-  required: number;
-}
-
 export function percentOf({ covered, required }: PercentOfInput): number {
   return required === 0 ? 0 : Math.round((covered / required) * 100);
-}
-
-interface IncludedShiftsInput {
-  data: CycleBuilderData;
 }
 
 export function includedShifts({
@@ -195,29 +148,6 @@ export function includedShifts({
       isStaffedEventTimeBlock(block) ? block.shifts : [],
     ),
   );
-}
-
-interface ScheduleOrdinalsInput {
-  data: CycleBuilderData;
-  /** The additions that would be written. */
-  additions: readonly ProposalAddition[];
-}
-
-interface DatedAssignment {
-  volunteerId: string;
-  startTime: string;
-  additionKey?: string;
-}
-
-export interface ScheduleLoad {
-  /** Addition key → its place among its volunteer's Assignments here. */
-  ordinals: Map<string, number>;
-  /** The ordinal from which a pick is tagged. */
-  heavyLoad: number;
-  /** The load from which the tag turns strong. */
-  severeLoad: number;
-  /** Volunteer id → everything they would serve here once applied. */
-  totals: Map<string, number>;
 }
 
 /** For each addition: its place, by start time, among everything its
@@ -234,7 +164,10 @@ export function scheduleOrdinals({
     ...shifts.flatMap(({ startTime, assignments }) =>
       assignments
         .filter(isActiveAssignment)
-        .map(({ volunteerId }) => ({ volunteerId, startTime })),
+        // A deleted account's place (spec #1545) is nobody's load.
+        .flatMap(({ volunteerId }) =>
+          volunteerId ? [{ volunteerId, startTime }] : [],
+        ),
     ),
     ...additions.map((addition) => ({
       volunteerId: addition.volunteerId,
@@ -252,6 +185,7 @@ export function scheduleOrdinals({
   const ordinals = new Map<string, number>();
   for (const entries of byVolunteer.values()) {
     // ISO instants from one API compare chronologically as strings.
+    // list-order: merges the board's places with this proposal's additions by start
     entries.sort((left, right) =>
       left.startTime.localeCompare(right.startTime),
     );
@@ -267,6 +201,7 @@ export function scheduleOrdinals({
   );
   // The usual load is that of people who serve more than once: a crowd of
   // one-off helpers would otherwise drag the median to 1 and flag everyone.
+  // list-order: counts computed here, sorted for their median
   const loads = [...totals.values()].sort((left, right) => left - right);
   const regular = loads.filter((load) => load > 1);
   const usual = regular.length > 0 ? regular : loads;

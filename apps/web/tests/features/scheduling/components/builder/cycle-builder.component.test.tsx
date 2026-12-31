@@ -1,7 +1,7 @@
 import type { AppConfig } from '@church/app-config';
 import { m } from '@church/i18n/messages';
 import { overwriteGetLocale } from '@church/i18n/runtime';
-import { parseInstant, resetClock, setTestClock } from '@church/time';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { AxiosError, AxiosHeaders } from 'axios';
@@ -23,15 +23,27 @@ import * as cellParts from '@/features/scheduling/components/builder/board/cycle
 import { CycleBuilder } from '@/features/scheduling/components/builder/cycle-builder';
 import type { LeaderSwapRequest } from '@/features/scheduling/components/builder/swap-request/swap-request-balloon.types';
 import type { CycleBuilderData } from '@/features/scheduling/hooks/use-cycle-builder.types';
+import type { CreateAssignmentAnswer } from '@/features/scheduling/hooks/use-cycle-builder-actions.types';
 import { dateLabel } from '@/features/scheduling/utils/builder/cycle-builder-date.utils';
-import { startsIn } from '@/features/volunteers/lib/assignment-day-label';
+import { startsIn } from '@/features/scheduling/volunteers/lib/assignment-day-label';
 import { LG_MEDIA_QUERY } from '@/hooks/use-media-query';
 import { waitForDialogFocus } from '@/tests/setup/dialog';
 import { renderWithProviders } from '@/tests/setup/render';
+import { atViewportWidth } from '@/tests/setup/viewport';
 import { adminApi } from '@/utils/api-instances';
 import * as volunteerInitials from '@/utils/format-volunteer-initials';
 
 beforeEachLocale(() => overwriteGetLocale(() => 'en'));
+
+// A leader who may change everything; the locked and past boards are their own tests.
+const boardAccess = vi.hoisted(() => ({
+  changesSchedule: true,
+  changesAvailability: true,
+  resolvesSwaps: true,
+}));
+vi.mock('@/features/scheduling/hooks/use-board-access', () => ({
+  useBoardAccess: () => boardAccess,
+}));
 
 const parked = vi.hoisted(() => ({ auditPanel: true }));
 
@@ -96,7 +108,13 @@ vi.mock('@dnd-kit/core', async (importOriginal) => {
 });
 
 vi.mock('sonner', () => ({
-  toast: { success: vi.fn(), error: vi.fn(), info: vi.fn(), dismiss: vi.fn() },
+  toast: {
+    success: vi.fn(),
+    error: vi.fn(),
+    info: vi.fn(),
+    warning: vi.fn(),
+    dismiss: vi.fn(),
+  },
 }));
 
 const builderData: CycleBuilderData = {
@@ -238,13 +256,14 @@ afterEach(() => {
 });
 
 interface RenderBuilderInput {
-  createAssignment?: () => Promise<unknown>;
-  moveAssignment?: () => Promise<unknown>;
+  createAssignment?: () => Promise<CreateAssignmentAnswer>;
+  moveAssignment?: () => Promise<CreateAssignmentAnswer>;
   data?: CycleBuilderData;
   swapRequests?: LeaderSwapRequest[];
   selectedSwapRequestId?: string;
   onSelectSwapRequest?: (id: string | undefined) => void;
   onSendUpdates?: () => void;
+  churchTimezone?: string;
 }
 
 /** Stands in for the route's Publicar, which reads the Schedule summary. */
@@ -260,9 +279,14 @@ function renderBuilder({
   selectedSwapRequestId,
   onSelectSwapRequest,
   onSendUpdates = vi.fn(),
+  churchTimezone,
 }: RenderBuilderInput = {}) {
-  const mutateAsync = vi.fn(createAssignment ?? (() => Promise.resolve({})));
-  const move = vi.fn(moveAssignment ?? (() => Promise.resolve({})));
+  const mutateAsync = vi.fn(
+    createAssignment ?? (() => Promise.resolve({ warnings: [] })),
+  );
+  const move = vi.fn(
+    moveAssignment ?? (() => Promise.resolve({ warnings: [] })),
+  );
   const onOpenExport = vi.fn();
   renderWithProviders(
     <CycleBuilder
@@ -286,6 +310,7 @@ function renderBuilder({
       selectedSwapRequestId={selectedSwapRequestId}
       onSelectSwapRequest={onSelectSwapRequest}
     />,
+    { churchTimezone },
   );
   return { mutateAsync, move, onOpenExport };
 }
@@ -340,6 +365,11 @@ function setupDragGeometry() {
     });
 }
 
+const expectDragOverSide = () =>
+  expect(screen.getByTestId('cycle-requirement-side')).toHaveClass(
+    'border-primary',
+  );
+
 describe('moving assignments', () => {
   it('keeps volunteer presentation flat while its drag moves over one target', async () => {
     setupDragGeometry();
@@ -359,9 +389,7 @@ describe('moving assignments', () => {
       expect(screen.getAllByTestId('volunteer-card')).toHaveLength(2),
     );
     fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
-    await screen.findByText(
-      /was moved over droppable area cycle-requirement:side/,
-    );
+    await waitFor(expectDragOverSide);
     formatName.mockClear();
     fireEvent.pointerMove(document, { clientX: 121, clientY: 10 });
     fireEvent.pointerMove(document, { clientX: 122, clientY: 10 });
@@ -391,9 +419,7 @@ describe('moving assignments', () => {
     fireEvent.pointerMove(document, { clientX: 20, clientY: 10 });
     await waitFor(() => expect(source).toHaveAttribute('aria-pressed', 'true'));
     fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
-    await screen.findByText(
-      /was moved over droppable area cycle-requirement:side/,
-    );
+    await waitFor(expectDragOverSide);
     pickerRenders.mockClear();
     fireEvent.pointerMove(document, { clientX: 121, clientY: 10 });
     fireEvent.pointerMove(document, { clientX: 122, clientY: 10 });
@@ -439,6 +465,7 @@ describe('moving assignments', () => {
               next.assignments[0].shiftRequirementId =
                 input.body.shiftRequirementId;
               setBoard(next);
+              return { warnings: [] };
             },
           }}
         />
@@ -452,9 +479,7 @@ describe('moving assignments', () => {
     fireEvent.pointerMove(document, { clientX: 20, clientY: 10 });
     await waitFor(() => expect(source).toHaveAttribute('aria-pressed', 'true'));
     fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
-    await screen.findByText(
-      /was moved over droppable area cycle-requirement:side/,
-    );
+    await waitFor(expectDragOverSide);
     fireEvent.pointerUp(document, { clientX: 120, clientY: 10 });
     await waitFor(() =>
       expect(move).toHaveBeenCalledWith({
@@ -515,12 +540,18 @@ describe('moving assignments', () => {
     fireEvent.pointerMove(document, { clientX: 20, clientY: 10 });
     await waitFor(() => expect(source).toHaveAttribute('aria-pressed', 'true'));
     fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
-    await screen.findByText(
-      /was moved over droppable area cycle-requirement:side/,
-    );
+    await waitFor(expectDragOverSide);
     fireEvent.pointerMove(document, { clientX: destinationX, clientY: 10 });
-    await screen.findByText(/is no longer over a droppable area/);
+    // A refused slot takes the drop, so it is never painted as a target.
+    await waitFor(() =>
+      expect(screen.getByTestId('cycle-requirement-side')).not.toHaveClass(
+        'border-primary',
+      ),
+    );
     fireEvent.pointerUp(document, { clientX: destinationX, clientY: 10 });
+    expect(
+      await screen.findAllByText(m.builder_ui_move_refused_elsewhere()),
+    ).not.toHaveLength(0);
     expect(move).not.toHaveBeenCalled();
     expect(
       within(
@@ -560,6 +591,56 @@ describe('moving assignments', () => {
   });
 });
 
+describe('CycleBuilder move with every other place full (#1637)', () => {
+  function boardWithFullSide() {
+    const data = structuredClone(builderData);
+    const shift = data.events[0].eventTimeBlocks[0].shifts[0];
+    shift.requirements.push({
+      id: 'side',
+      roleId: 'role-1',
+      sectorName: 'Side',
+      peopleNeeded: 0,
+    });
+    shift.assignments.push(existingAssignment);
+    data.assignments.push(existingAssignment);
+    return data;
+  }
+
+  it('keeps Move, with the full place marked, disabled and reachable', async () => {
+    const { move } = renderBuilder({ data: boardWithFullSide() });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId('assignment-chip'));
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    const target = screen.getByRole('button', { name: /Side\s*Full/ });
+
+    expect(target).toHaveAttribute('aria-disabled', 'true');
+    target.focus();
+    expect(target).toHaveFocus();
+    await user.keyboard('{Enter}');
+    await user.click(target);
+    expect(move).not.toHaveBeenCalled();
+  });
+
+  it('keeps the grip and refuses a drop on the full place', async () => {
+    setupDragGeometry();
+    const { move } = renderBuilder({ data: boardWithFullSide() });
+    const source = screen.getByRole('button', {
+      name: 'Drag Grace Hopper to another sector',
+    });
+
+    fireEvent.pointerDown(source, { button: 0, clientX: 10, clientY: 10 });
+    fireEvent.pointerMove(document, { clientX: 20, clientY: 10 });
+    await waitFor(() => expect(source).toHaveAttribute('aria-pressed', 'true'));
+    fireEvent.pointerMove(document, { clientX: 120, clientY: 10 });
+    fireEvent.pointerUp(document, { clientX: 120, clientY: 10 });
+
+    // dnd-kit swallows clicks for 50 ms after a drag; the next test clicks.
+    await new Promise((resolve) => setTimeout(resolve, 60));
+    expect(move).not.toHaveBeenCalled();
+  });
+});
+
 describe('CycleBuilder rail selection wiring (#217)', () => {
   // apps/web/tests/scheduling/builder-reverse-highlight.spec.ts (moved down):
   // the override/unqualified/none tiers already have direct cell-level proof
@@ -584,6 +665,46 @@ describe('CycleBuilder rail selection wiring (#217)', () => {
     await user.click(selectShift);
 
     expect(cell).toHaveAttribute('data-selected-fit', 'none');
+  });
+});
+
+describe('CycleBuilder pick on a stacked layout', () => {
+  async function pickFirstPerson(width: number) {
+    atViewportWidth(width);
+    const user = userEvent.setup();
+    renderBuilder();
+    const selectShift = screen.getAllByTestId('volunteer-select-shift')[0];
+    await user.click(selectShift);
+    return { user, selectShift };
+  }
+
+  it('takes the focus to the Shifts, and Escape or Cancelar brings it back', async () => {
+    const { user, selectShift } = await pickFirstPerson(390);
+
+    const line = screen.getByTestId('pick-shift-line');
+    const assign = document.querySelector('[data-pick-assign]');
+    expect(assign).toHaveFocus();
+
+    await user.keyboard('{Escape}');
+    expect(line).not.toBeInTheDocument();
+    expect(selectShift).toHaveFocus();
+    expect(selectShift).toHaveAttribute('aria-pressed', 'false');
+
+    await user.click(selectShift);
+    await user.click(
+      within(screen.getByTestId('pick-shift-line')).getByRole('button', {
+        name: m.builder_ui_cancel(),
+      }),
+    );
+    expect(screen.queryByTestId('pick-shift-line')).toBeNull();
+    expect(selectShift).toHaveFocus();
+  });
+
+  it('shows no line where the list sits beside the board', async () => {
+    const { selectShift } = await pickFirstPerson(1440);
+
+    expect(screen.queryByTestId('pick-shift-line')).toBeNull();
+    expect(selectShift).toHaveFocus();
   });
 });
 
@@ -800,8 +921,8 @@ describe('Unavailable assignment confirmation', () => {
     const user = userEvent.setup();
     const { mutateAsync } = renderBuilder({ data: unavailableData() });
     await assignGraceHopper();
-    expect(screen.getByRole('dialog')).toHaveTextContent('Grace Hopper');
-    expect(screen.getByRole('dialog')).toHaveTextContent('Kids shift');
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Grace Hopper');
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('Kids shift');
     expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
     expect(mutateAsync).not.toHaveBeenCalled();
     await user.click(
@@ -891,6 +1012,114 @@ describe('CycleBuilder assignment announcements (B-3)', () => {
         'Could not assign Grace Hopper to Morning service: Assignment failed',
       ),
     );
+  });
+});
+
+describe('CycleBuilder Wrap-up warning (#1740)', () => {
+  beforeEach(() => {
+    vi.mocked(toast.success).mockClear();
+    vi.mocked(toast.warning).mockClear();
+  });
+
+  const wrapUpAnswer: CreateAssignmentAnswer = {
+    warnings: [
+      {
+        type: 'UNAVAILABLE',
+        details: 'Volunteer is marked unavailable for this shift',
+      },
+      {
+        type: 'WRAP_UP',
+        details: 'in Louvor',
+        ministryName: 'Louvor',
+        until: '2026-08-02T14:30:00.000Z',
+      },
+      {
+        type: 'WRAP_UP',
+        details: 'in Mídia',
+        ministryName: 'Mídia',
+        until: '2026-08-02T15:05:00.000Z',
+      },
+    ],
+  };
+
+  it.each([
+    [
+      'pt-BR',
+      'Grace Hopper ainda está no tempo de encerramento de Louvor até 11:30. ' +
+        'Grace Hopper ainda está no tempo de encerramento de Mídia até 12:05.',
+    ],
+    [
+      'en',
+      "Grace Hopper is still in Louvor's wrap-up time until 11:30. " +
+        "Grace Hopper is still in Mídia's wrap-up time until 12:05.",
+    ],
+  ] as const)('replaces the success toast with one warning toast naming every window, in %s', async (locale, text) => {
+    overwriteGetLocale(() => locale);
+    renderBuilder({
+      createAssignment: () => Promise.resolve(wrapUpAnswer),
+      churchTimezone: 'America/Sao_Paulo',
+    });
+
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: m.builder_ui_add() }));
+    await user.click(await screen.findByTestId('suggestion-option'));
+
+    await waitFor(() =>
+      expect(screen.getByTestId('cycle-builder-announcer')).toHaveTextContent(
+        text,
+      ),
+    );
+    expect(toast.warning).toHaveBeenCalledTimes(1);
+    expect(toast.warning).toHaveBeenCalledWith(
+      text,
+      expect.objectContaining({ duration: expect.any(Number) }),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('warns after a move, in the same toast place', async () => {
+    const data = structuredClone(builderData);
+    const shift = data.events[0].eventTimeBlocks[0].shifts[0];
+    shift.requirements.push({
+      id: 'side',
+      roleId: 'role-1',
+      sectorName: 'Side',
+      peopleNeeded: 1,
+    });
+    shift.assignments.push(existingAssignment);
+    data.assignments.push(existingAssignment);
+    renderBuilder({
+      data,
+      moveAssignment: () => Promise.resolve(wrapUpAnswer),
+    });
+    const user = userEvent.setup();
+
+    await user.click(screen.getByTestId('assignment-chip'));
+    await user.click(screen.getByRole('button', { name: 'Move' }));
+    await user.click(screen.getByRole('button', { name: 'Side' }));
+
+    await waitFor(() => expect(toast.warning).toHaveBeenCalledTimes(1));
+    expect(toast.warning).toHaveBeenCalledWith(
+      expect.stringContaining("Louvor's wrap-up time"),
+      expect.objectContaining({ duration: expect.any(Number) }),
+    );
+    expect(toast.success).not.toHaveBeenCalled();
+  });
+
+  it('keeps the success toast when the answer has only other warnings', async () => {
+    renderBuilder({
+      createAssignment: () =>
+        Promise.resolve({ warnings: wrapUpAnswer.warnings.slice(0, 1) }),
+    });
+
+    await assignGraceHopper();
+
+    await waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith(
+        'Assigned Grace Hopper to Morning service',
+      ),
+    );
+    expect(toast.warning).not.toHaveBeenCalled();
   });
 });
 
@@ -1929,6 +2158,41 @@ describe('Swap requests on the board', () => {
   const soon = () =>
     startsIn({ startTime: request.startsAt, timeZone: 'UTC' }) ?? '';
 
+  it('offers no change on a locked board, and reads the request only', async () => {
+    Object.assign(boardAccess, {
+      changesSchedule: false,
+      changesAvailability: false,
+      resolvesSwaps: false,
+    });
+    try {
+      renderBuilder({
+        data,
+        swapRequests: [request],
+        selectedSwapRequestId: request.id,
+        onSelectSwapRequest: vi.fn(),
+      });
+      expect(
+        await screen.findByTestId('swap-request-balloon'),
+      ).toHaveTextContent('Family trip that weekend');
+      for (const name of [
+        m.swap_board_keep_action({ name: 'Grace' }),
+        m.swap_board_cover_action({ name: 'Grace' }),
+        m.swap_board_mark(),
+        m.builder_ui_add(),
+        m.builder_proposal_open(),
+        m.builder_ui_publish(),
+      ])
+        expect(screen.queryByRole('button', { name, hidden: true })).toBeNull();
+      expect(screen.queryByTestId('volunteer-pool')).toBeNull();
+    } finally {
+      Object.assign(boardAccess, {
+        changesSchedule: true,
+        changesAvailability: true,
+        resolvesSwaps: true,
+      });
+    }
+  });
+
   it('keeps context-only consumers quiet on unrelated renders and updates them for swap changes', () => {
     const requests = [request];
     const onSelectSwapRequest = vi.fn();
@@ -2091,6 +2355,68 @@ describe('Swap requests on the board', () => {
       }),
     );
     expect(tag).toHaveTextContent('Carlos Lima');
+  });
+
+  it('names a looking leader who deleted their account as Conta excluída', () => {
+    renderBuilder({
+      data,
+      swapRequests: [
+        {
+          ...request,
+          looking: {
+            name: null,
+            isMine: false,
+            since: '2026-08-01T11:00:00.000Z',
+            shared: false,
+          },
+        },
+      ],
+    });
+
+    const tag = screen.getByTestId('swap-request-tag');
+    expect(tag).toHaveAccessibleName(
+      m.swap_board_tag_label_other({
+        name: 'Grace Hopper',
+        soon: soon(),
+        looker: m.person_deleted_account(),
+      }),
+    );
+    expect(tag).toHaveTextContent(m.person_deleted_account());
+    expect(tag).not.toHaveTextContent('null');
+  });
+
+  it('reads an outcome covered and resolved by People who deleted their accounts', async () => {
+    vi.spyOn(adminApi, 'getMinistrySwapRequest').mockResolvedValue({
+      ...request,
+      status: 'covered',
+      shiftId: 'shift-gone',
+      roleId: 'role-1',
+      sectorId: 'sector-1',
+      coveredBy: null,
+      resolvedBy: null,
+      resolvedAt: '2026-08-01T11:00:00.000Z',
+    } as never);
+    renderBuilder({
+      data,
+      swapRequests: [],
+      selectedSwapRequestId: 'request-1',
+      onSelectSwapRequest: vi.fn(),
+    });
+
+    const outcome = await screen.findByTestId('swap-request-outcome');
+    const deleted = m.person_deleted_account();
+    // Covered, not left open: someone took the place.
+    expect(
+      within(outcome).getByText(
+        m.swap_board_outcome_covered({ name: deleted }),
+      ),
+    ).toBeVisible();
+    expect(
+      within(outcome).queryByText(m.swap_board_outcome_left_open()),
+    ).toBeNull();
+    // The covered line and the "by" line both name the deleted account.
+    expect(within(outcome).getAllByText(new RegExp(deleted))).toHaveLength(2);
+    expect(outcome).not.toHaveTextContent('null');
   });
 
   describe('Manter', () => {

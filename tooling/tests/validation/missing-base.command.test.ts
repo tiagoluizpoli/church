@@ -232,7 +232,7 @@ describe('seed acknowledgements with a missing PR base', () => {
     createUnrelatedBranch({ name: 'feature/lower' });
     commitFile({
       message: 'feat: a\n\nSeed-Impact: none - test',
-      path: 'apps/server/src/infrastructure/repositories/drizzle-a.ts',
+      path: 'apps/server/src/modules/core/infrastructure/repositories/drizzle-a.ts',
     });
     stubGh({
       script: `echo '{"baseRefName":"feature/lower","state":"OPEN"}'`,

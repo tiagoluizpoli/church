@@ -5,15 +5,18 @@ import * as React from 'react';
 import type { CommandItem, CommandPaletteProps } from './command-palette.types';
 import { MobileDrawer } from './mobile-drawer';
 import { useMediaQuery } from '@/hooks/use-media-query';
-import {
-  isAdminOrLeader,
-  useCallerCapabilities,
-} from '@/shared/hooks/use-caller-capabilities';
+import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
+import { isModuleOff } from '@/shared/utils/module-state';
 
 const BASE_COMMANDS: CommandItem[] = [
   { label: () => m.nav_home(), to: '/app', icon: Home },
-  { label: () => m.nav_availability(), to: '/app/availability', icon: Clock },
 ];
+
+const AVAILABILITY_COMMAND: CommandItem = {
+  label: () => m.nav_availability(),
+  to: '/app/availability',
+  icon: Clock,
+};
 
 const SCHEDULING_COMMAND: CommandItem = {
   label: () => m.shell_search_scheduling(),
@@ -25,9 +28,15 @@ export function CommandPalette({ open, onOpenChange }: CommandPaletteProps) {
   const isDesktop = useMediaQuery('(min-width: 768px)');
   const [query, setQuery] = React.useState('');
   const inputRef = React.useRef<HTMLInputElement>(null);
-  const commands: CommandItem[] = isAdminOrLeader(useCallerCapabilities())
-    ? [...BASE_COMMANDS, SCHEDULING_COMMAND]
-    : BASE_COMMANDS;
+  const { access, modulesOn } = useCallerCapabilities();
+  const schedulingOff = isModuleOff({ module: 'scheduling', modulesOn });
+  const commands: CommandItem[] = [
+    ...BASE_COMMANDS,
+    ...(schedulingOff ? [] : [AVAILABILITY_COMMAND]),
+    ...(access.heldAnywhere({ permission: 'scheduling:schedules.view' })
+      ? [SCHEDULING_COMMAND]
+      : []),
+  ];
 
   // Handle global escape key to close command palette
   React.useEffect(() => {

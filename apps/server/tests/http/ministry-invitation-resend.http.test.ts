@@ -15,7 +15,7 @@ import {
   resetClock,
   setTestClock,
   toDate,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -27,14 +27,17 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { MinistryController } from '@/api/controllers/ministry-controller';
-import { DbMinistryInvitationManager } from '@/application/db-ministry-invitation-manager';
-import { ChurchId, MinistryId, UserId } from '@/domain/branded-ids';
-import type { IChurchNotifications } from '@/domain/contracts/application/church-notifications';
-import { DrizzleRedemptionRepository } from '@/infrastructure/repositories';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryController } from '@/modules/core/api/controllers/ministry-controller';
+import { DbMinistryInvitationManager } from '@/modules/core/application/db-ministry-invitation-manager';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { MinistryId } from '@/modules/core/domain/branded-ids/ministry-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import type { IChurchNotifications } from '@/modules/core/domain/contracts/application/church-notifications';
+import type { CoreNotificationRequestSchemas } from '@/modules/core/domain/notification-kinds';
+import { DrizzleRedemptionRepository } from '@/modules/core/infrastructure/repositories/drizzle-redemption.repository';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
@@ -75,7 +78,7 @@ type Persona = ManagementPersona;
 
 interface BuildAppInput {
   config?: AppConfig;
-  notifications?: IChurchNotifications;
+  notifications?: IChurchNotifications<CoreNotificationRequestSchemas>;
 }
 
 /** Real managers, repositories and AuthorityService; only session and Active Church are seams. */
@@ -87,9 +90,9 @@ async function buildApp({ config = appConfig, notifications }: BuildAppInput) {
         repo: harness.ministryInvitationRepository,
         roleRepository: harness.roleRepository,
         ministryRepository: harness.ministryRepository,
+        churchAccessRepository: harness.churchAccessRepository,
         authorityManager: harness.authorityManager,
         unitOfWork: harness.unitOfWork,
-        outboxRepository: harness.outboxRepository,
         notifications,
         config,
       })
@@ -166,7 +169,8 @@ async function churchOffer(input: ChurchOfferInput) {
     id: input.id,
     organizationId: CHURCH_A,
     email: input.email,
-    role: input.role ?? 'member',
+    betterAuthRole: 'member',
+    offeredAccessRole: input.role === 'admin' ? 'admin' : null,
     status: input.status ?? 'pending',
     expiresAt: input.expiresAt ?? FUTURE,
     inviterId: fx.userIds.admin,
@@ -402,7 +406,7 @@ describe('POST /ministries/:ministryId/invitations/:invitationId/resend — auth
       Array(responses.length).fill(404),
     );
     expect(new Set(responses.map((res) => res.body)).size).toBe(1);
-    expect(unmanaged.json().error).toBe('MINISTRY_NOT_FOUND');
+    expect(unmanaged.json().error).toBe('NOT_FOUND');
     // A malformed id fails validation (#1221).
     expect(malformed.statusCode).toBe(422);
     expect(malformed.json().error).toBe('VALIDATION_ERROR');
@@ -479,7 +483,7 @@ describe('POST .../resend — lifecycle', () => {
     const res = await resend(fx.worshipId, id);
 
     expect(res.statusCode).toBe(404);
-    expect(res.json().error).toBe('MINISTRY_NOT_FOUND');
+    expect(res.json().error).toBe('NOT_FOUND');
     expect(await snapshot()).toEqual(before);
   });
 });
@@ -520,7 +524,7 @@ describe('POST .../resend — shared Church offer', () => {
     expect(res.json().expiresAt).toBe(expected.toISOString());
     const parent = await churchRow('ci-shared');
     expect(parent).toMatchObject({
-      role: 'admin',
+      offeredAccessRole: 'admin',
       status: 'pending',
       expiresAt: expected,
     });
@@ -574,6 +578,52 @@ describe('POST .../resend — shared Church offer', () => {
         },
       }),
     ]);
+  });
+
+  it('lets a leader re-send only their own half of a live Administrador offer, restarting nothing (#1597)', async () => {
+    await churchOffer({
+      id: 'ci-admin',
+      email: 'admin@resend.test',
+      role: 'admin',
+    });
+    const target = await ministryOffer({ churchInvitationId: 'ci-admin' });
+    const parentBefore = await churchRow('ci-admin');
+    signIn('worshipLeader');
+
+    expect((await resend(fx.worshipId, target)).statusCode).toBe(200);
+
+    expect(await churchRow('ci-admin')).toEqual(parentBefore);
+    expect(await invitationRow(target)).toMatchObject({
+      expiresAt: FUTURE,
+      resendCount: 1,
+    });
+    expect(await outboxRows()).toEqual([
+      expect.objectContaining({
+        kind: 'invitation.chained',
+        payload: expect.objectContaining({ ministryInvitationId: target }),
+      }),
+    ]);
+  });
+
+  it("never revives an expired Administrador offer from a leader's resend (#1597)", async () => {
+    await churchOffer({
+      id: 'ci-admin-old',
+      email: 'old-admin@resend.test',
+      role: 'admin',
+      expiresAt: PAST,
+    });
+    const target = await ministryOffer({
+      churchInvitationId: 'ci-admin-old',
+      expiresAt: PAST,
+    });
+    signIn('worshipLeader');
+    const before = await snapshot();
+
+    const res = await resend(fx.worshipId, target);
+
+    expect(res.statusCode).toBe(409);
+    expect(res.json().error).toBe('INVITATION_NOT_PENDING');
+    expect(await snapshot()).toEqual(before);
   });
 
   it('uses the injected lifetimes: Ministry for a standalone offer, Church for a paired one', async () => {

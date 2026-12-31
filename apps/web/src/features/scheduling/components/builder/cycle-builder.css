@@ -120,12 +120,27 @@
     top: 0;
     align-self: start;
     width: calc(var(--spacing) * 95);
-    height: calc(100dvh - var(--app-topbar-h) - var(--workspace-pad-y) * 2);
+    height: var(--workspace-visible-h);
   }
   .builder-rail-list {
     flex: 1 1 0;
     min-height: 0;
     height: auto;
+  }
+}
+/* A narrow list (a phone) can't hold the name beside the status and the action: they take a row
+   under it, so the name stays whole. */
+.builder-rail-list {
+  container-type: inline-size;
+}
+@container (width < 20rem) {
+  .builder-rail-card {
+    flex-wrap: wrap;
+  }
+  .builder-rail-card-side {
+    flex-basis: 100%;
+    flex-direction: row;
+    align-items: center;
   }
 }
 .builder-rail-count {
@@ -167,5 +182,39 @@
       oklch(68.1% 0.162 75.834) 50%,
       transparent
     );
+  }
+}
+
+/* The title keeps one line while the row has room: the numbers beside it wrap first. */
+@media (width >= 1280px) {
+  .builder-intro .workspace-section-header {
+    flex-shrink: 0;
+  }
+  .builder-intro .workspace-section-header + div {
+    min-width: 0;
+  }
+}
+
+.builder-board-grid {
+  grid-template-columns: var(--board-columns);
+}
+
+/* A phone shows one whole day at a time, snapping from one to the next. */
+@media (width < 768px) {
+  .builder-board-viewport {
+    scroll-snap-type: x mandatory;
+    -webkit-mask-image: none;
+    mask-image: none;
+  }
+  .builder-board-grid {
+    grid-template-columns: none;
+    grid-auto-flow: column;
+    grid-auto-columns: 100%;
+  }
+  .builder-board-grid > section {
+    scroll-snap-align: start;
+  }
+  .builder-board-content {
+    padding-inline: 0;
   }
 }

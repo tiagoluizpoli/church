@@ -1,5 +1,5 @@
-import type { FastifyTypedInstance } from './setup.types';
-import type { FastifyController } from '@/api/contracts/fastify-controller';
+import type { FastifyController } from '@/shared/api/contracts/fastify-controller';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 
 export interface RegisterControllersParams {
   app: FastifyTypedInstance;

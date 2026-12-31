@@ -9,6 +9,9 @@ export const LG_MEDIA_QUERY = '(min-width: 64rem)';
 /** Tailwind's `xl` breakpoint, for the layout choices JS makes alongside `xl:` classes. */
 export const XL_MEDIA_QUERY = '(min-width: 80rem)';
 
+/** A finger rather than a mouse, whatever the width. */
+export const TOUCH_MEDIA_QUERY = '(pointer: coarse)';
+
 export function useMediaQuery(query: string): boolean {
   const [matches, setMatches] = useState(
     () => window.matchMedia(query).matches,

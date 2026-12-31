@@ -1,5 +1,5 @@
 import { ministry, role, sector } from '@church/db';
-import { parseInstant } from '@church/time';
+import { parseInstant } from '@lunalabs/time';
 import { eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -10,16 +10,15 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { MinistryMembersController } from '@/api/controllers/ministry-members-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbMinistryMembersListManager } from '@/application/db-ministry-members-list-manager';
-import { encodePeopleListCursor } from '@/domain/people-list-cursor';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleMinistryMembersRepository } from '@/infrastructure/repositories/drizzle-ministry-members.repository';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryMembersController } from '@/modules/core/api/controllers/ministry-members-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryMembersListManager } from '@/modules/core/application/db-ministry-members-list-manager';
+import { encodePeopleListCursor } from '@/modules/core/domain/people-list-cursor';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleMinistryMembersRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry-members.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -31,12 +30,14 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { InMemoryObjectStorage } from '@/tests/test-support/in-memory-object-storage';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -62,18 +63,20 @@ beforeAll(async () => {
     locale: testLocale,
     errorReporter: testErrorReporter,
   });
-  const ministryRepository = new DrizzleMinistryRepository({ db });
+  const ministryRepository = new DrizzleMinistryRepository({
+    db,
+    reviewAnswers: [],
+  });
   const authorityManager = new DbAuthorityManager({
     actorRepository: new DrizzleAuthorityActorResolver({ db }),
     scopeRepository: {} as never,
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
     ministryRepository,
   });
   // Real manager, repository and AuthorityService; only session and Active Church are seams.
   const controller = new MinistryMembersController({
     sessionGateway: testSessionGateway(),
     ministryMembersListManager: new DbMinistryMembersListManager({
+      objectStorage: new InMemoryObjectStorage(),
       ministryMembersRepository: new DrizzleMinistryMembersRepository({ db }),
       config: PEOPLE_CONFIG,
     }),
@@ -447,6 +450,21 @@ describe('GET /ministries/:ministryId/members', () => {
     ).toEqual(['m-val-a1']);
     expect((await members({ query: '?search=%25' })).items).toEqual([]);
     expect((await members({ query: '?search=_' })).items).toEqual([]);
+  });
+
+  it('ignores accents in a search', async () => {
+    signIn('admin');
+    await person({
+      key: 'acc',
+      name: 'Sílvia Conceição',
+      memberships: [{ ministryId: worshipId, level: 'volunteer' }],
+    });
+    for (const search of ['silvia', 'S%C3%ADlvia', 'conceicao']) {
+      expect(
+        ids((await members({ query: `?search=${search}` })).items),
+        search,
+      ).toEqual(['m-acc-a1']);
+    }
   });
 
   it('filters by level and by a held Role, and combines the filters', async () => {

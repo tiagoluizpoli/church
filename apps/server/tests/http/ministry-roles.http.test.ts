@@ -2,6 +2,8 @@ import { randomUUID } from 'node:crypto';
 import {
   assignment,
   cycle,
+  event,
+  eventTimeBlock,
   ministry,
   ministryMembershipRole,
   role,
@@ -12,7 +14,7 @@ import {
   parseInstant,
   parseTimeOfDay,
   setTestClock,
-} from '@church/time';
+} from '@lunalabs/time';
 import { eq, sql } from 'drizzle-orm';
 import {
   afterAll,
@@ -23,17 +25,19 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { MinistryRoleController } from '@/api/controllers/ministry-role-controller';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbMinistryRoleManager } from '@/application/db-ministry-role-manager';
-import type { RoleRepository } from '@/domain/contracts/infrastructure/role.repository';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzleRoleRepository } from '@/infrastructure/repositories/drizzle-role.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { MinistryRoleController } from '@/modules/core/api/controllers/ministry-role-controller';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbMinistryRoleManager } from '@/modules/core/application/db-ministry-role-manager';
+import type { ArchiveBlockerAnswer } from '@/modules/core/domain/contracts/infrastructure/archive-blocker-answer';
+import type { RoleRepository } from '@/modules/core/domain/contracts/infrastructure/role.repository';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchAccessRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-access.repository';
+import { DrizzleChurchModuleRepository } from '@/modules/core/infrastructure/repositories/drizzle-church-module.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzleRoleRepository } from '@/modules/core/infrastructure/repositories/drizzle-role.repository';
+import { DrizzleSchedulingArchiveBlockers } from '@/modules/scheduling/infrastructure/repositories/drizzle-scheduling-archive-blockers';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -56,13 +60,15 @@ import {
   buildVolunteer,
   buildVolunteerWithMembership,
 } from '@/seeds/builders/volunteer';
-import { createSchedulingManagers } from '@/tests/application/scheduling-schedule.helpers';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { createSchedulingManagers } from '@/tests/test-support/scheduling-schedule.helpers';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 
 vi.mock('@/main/di/server-auth', () => ({
@@ -81,7 +87,7 @@ const roleRepository = new DrizzleRoleRepository({ db });
 let app: FastifyTypedInstance;
 
 beforeAll(async () => {
-  const ministryRepo = new DrizzleMinistryRepository({ db });
+  const ministryRepo = new DrizzleMinistryRepository({ db, reviewAnswers: [] });
   app = await createFastify({
     locale: testLocale,
     errorReporter: testErrorReporter,
@@ -94,14 +100,15 @@ beforeAll(async () => {
       ministryRepository: ministryRepo,
       roleRepository,
       unitOfWork: new DrizzleUnitOfWork({ db }),
+      archiveBlockerAnswers: [new DrizzleSchedulingArchiveBlockers({ db })],
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     }),
     activeChurchResolver: activeChurchResolver as never,
     authorityGuard: new AuthorityGuard({
       manager: new DbAuthorityManager({
         actorRepository: new DrizzleAuthorityActorResolver({ db }),
         scopeRepository: {} as never,
-        eventRepository: {} as never,
-        eventTimeBlockRepository: {} as never,
         ministryRepository: ministryRepo,
       }),
     }),
@@ -653,9 +660,9 @@ async function seedPlanning() {
   ).id;
 }
 
-async function seedSentPlanning() {
+async function seedOpenPlanning() {
   await seedPlanning();
-  await db.update(cycle).set({ state: 'sent' }).where(eq(cycle.id, cycleId));
+  await db.update(cycle).set({ state: 'open' }).where(eq(cycle.id, cycleId));
 }
 
 async function isArchived(roleId: string) {
@@ -768,6 +775,76 @@ describe('POST /ministries/:ministryId/roles/:roleId/archive', () => {
     expect(await isArchived(fixture.singerId)).toBe(false);
   });
 
+  it('archives a Role used only by a cancelled Event, its blocks still active', async () => {
+    const cancelled = await planEvent({
+      title: 'Cancelled',
+      start: '2026-11-22T12:00:00Z',
+      end: '2026-11-22T14:00:00Z',
+    });
+    await requireRole({ planned: cancelled, roleId: fixture.singerId });
+    await db
+      .update(event)
+      .set({ status: 'cancelled' })
+      .where(eq(event.id, cancelled.eventId));
+    signIn('admin');
+
+    const res = await archive(fixture.worshipId, fixture.singerId);
+
+    expect(res.statusCode).toBe(204);
+    expect(await isArchived(fixture.singerId)).toBe(true);
+  });
+
+  it('counts only the live block of an Event, naming it alone, until that one is cancelled too', async () => {
+    const live = await planEvent({
+      title: 'Sunday',
+      start: '2026-11-22T12:00:00Z',
+      end: '2026-11-22T16:00:00Z',
+    });
+    const cancelledStart = parseInstant({ value: '2026-11-22T14:00:00Z' });
+    const cancelledEnd = parseInstant({ value: '2026-11-22T16:00:00Z' });
+    const cancelledBlock = await buildEventTimeBlock({
+      db,
+      churchId: CHURCH_A,
+      eventId: live.eventId,
+      start: cancelledStart,
+      end: cancelledEnd,
+      status: 'cancelled',
+    });
+    const cancelledShift = await buildShift({
+      db,
+      churchId: CHURCH_A,
+      participationId: live.participationId,
+      eventTimeBlockId: cancelledBlock.id,
+      start: cancelledStart,
+      end: cancelledEnd,
+    });
+    await requireRole({ planned: live, roleId: fixture.singerId });
+    await requireRole({
+      planned: { ...live, shiftId: cancelledShift.id },
+      roleId: fixture.singerId,
+    });
+    signIn('admin');
+
+    const refused = await archive(fixture.worshipId, fixture.singerId);
+
+    expect(refused.statusCode).toBe(409);
+    expect(
+      refused
+        .json()
+        .blockers.map(
+          (blocker: { eventTimeBlockId: string }) => blocker.eventTimeBlockId,
+        ),
+    ).toEqual([live.eventTimeBlockId]);
+
+    await db
+      .update(eventTimeBlock)
+      .set({ status: 'cancelled' })
+      .where(eq(eventTimeBlock.id, live.eventTimeBlockId));
+    expect(
+      (await archive(fixture.worshipId, fixture.singerId)).statusCode,
+    ).toBe(204);
+  });
+
   it('refuses while only a retained UsualSetup headcount uses it', async () => {
     const blockId = await templateBlockId();
     await buildUsualSetup({
@@ -819,7 +896,7 @@ describe('POST /ministries/:ministryId/roles/:roleId/archive', () => {
 });
 
 describe('archived Roles in fresh use', () => {
-  beforeEach(seedSentPlanning);
+  beforeEach(seedOpenPlanning);
 
   it('refuses an archived Role for a new requirement or UsualSetup headcount as not found', async () => {
     const upcoming = await planEvent({
@@ -894,7 +971,7 @@ async function untilLockWait() {
 }
 
 describe('archive racing fresh use', () => {
-  beforeEach(seedSentPlanning);
+  beforeEach(seedOpenPlanning);
 
   async function upcomingEvent() {
     return planEvent({
@@ -955,16 +1032,23 @@ describe('archive racing fresh use', () => {
     const paused = gate();
     const archiveLocked = gate();
     // The archive pauses holding its Role lock, before reading blockers.
-    const pausingRepository: RoleRepository = Object.create(roleRepository);
-    pausingRepository.listArchiveBlockers = async (input) => {
+    const schedulingAnswer = new DrizzleSchedulingArchiveBlockers({ db });
+    const pausingAnswer: ArchiveBlockerAnswer = Object.create(schedulingAnswer);
+    pausingAnswer.listRoleArchiveBlockers = async (input) => {
       archiveLocked.open();
       await paused.wait;
-      return roleRepository.listArchiveBlockers(input);
+      return schedulingAnswer.listRoleArchiveBlockers(input);
     };
     const archiving = new DbMinistryRoleManager({
-      ministryRepository: new DrizzleMinistryRepository({ db }),
-      roleRepository: pausingRepository,
+      ministryRepository: new DrizzleMinistryRepository({
+        db,
+        reviewAnswers: [],
+      }),
+      roleRepository,
       unitOfWork: new DrizzleUnitOfWork({ db }),
+      archiveBlockerAnswers: [pausingAnswer],
+      churchModuleRepository: new DrizzleChurchModuleRepository({ db }),
+      churchAccessRepository: new DrizzleChurchAccessRepository({ db }),
     }).archive({
       churchId: CHURCH_A as never,
       ministryId: fixture.worshipId as never,

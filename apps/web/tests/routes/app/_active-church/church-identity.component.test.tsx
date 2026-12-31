@@ -10,6 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { AxiosError, type AxiosResponse } from 'axios';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type {
+  GetChurchAddressUsageBody,
   GetChurchSettings200,
   UpdateChurchSettingsBody,
 } from '@/infrastructure/api/churchAPI.schemas';
@@ -31,9 +32,9 @@ const restoreChurchLogo = vi.fn();
 
 const lookupCep = vi.fn();
 
-vi.mock('@/features/church-settings/cep-client', async (importOriginal) => ({
+vi.mock('@/shared/church-settings/cep-client', async (importOriginal) => ({
   ...(await importOriginal<
-    typeof import('@/features/church-settings/cep-client')
+    typeof import('@/shared/church-settings/cep-client')
   >()),
   lookupCep: (...args: unknown[]) => lookupCep(...args),
 }));
@@ -46,7 +47,7 @@ const maps = vi.hoisted(() => ({
   onDrag: undefined as undefined | ((pin: unknown) => void),
 }));
 
-vi.mock('@/features/church-settings/google-maps', () => ({
+vi.mock('@/features/core/church-settings/google-maps', () => ({
   isMapsEnabled: () => maps.enabled,
   createPlaceSearch: () => ({
     suggest: (input: string) => maps.suggest(input),
@@ -130,16 +131,24 @@ interface FieldErrorFixture {
   message: string;
 }
 
-function refusedSave(fieldErrors: FieldErrorFixture[]): AxiosError {
+interface RefusedSaveInput {
+  fieldErrors: FieldErrorFixture[];
+  status?: number;
+}
+
+function refusedSave({
+  fieldErrors,
+  status = 422,
+}: RefusedSaveInput): AxiosError {
   return new AxiosError(
     'Unprocessable',
     'ERR_BAD_REQUEST',
     undefined,
     undefined,
     {
-      status: 422,
+      status,
       data: {
-        error: 'VALIDATION_ERROR',
+        error: status === 404 ? 'NOT_FOUND' : 'VALIDATION_ERROR',
         message: 'Algumas informações enviadas são inválidas.',
         fieldErrors,
       },
@@ -227,6 +236,18 @@ describe('Church Identity screen', () => {
     );
   });
 
+  it('offers a retry, not "no access", when what the caller may do cannot be read', async () => {
+    const user = userEvent.setup();
+    getCallerCapabilities.mockRejectedValueOnce(new Error('down'));
+    renderSettings();
+
+    expect(await screen.findByText(m.shell_capabilities_error())).toBeVisible();
+    expect(screen.queryByText(m.shell_no_access())).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: m.common_retry() }));
+    expect(await nameField()).toBeVisible();
+  });
+
   it('refuses a Member who is not a ChurchAdmin without reading the settings', async () => {
     getCallerCapabilities.mockResolvedValue(
       callerCapabilitiesFixture({ ledMinistries: 1 }),
@@ -263,6 +284,16 @@ describe('Church Identity screen', () => {
       screen.getByRole('link', { name: m.nav_event_templates() }),
     ).toHaveAttribute('href', '/app/event-templates');
     expect(saveBar()).not.toBeInTheDocument();
+  });
+
+  it('makes "Ver página pública" 44px high on a phone only', async () => {
+    renderSettings();
+    await nameField();
+
+    // The test `matchMedia` answers yes to the phone query.
+    expect(
+      screen.getByRole('link', { name: m.church_settings_view_public_page() }),
+    ).toHaveClass('h-11');
   });
 
   it('counts an emptied website out of the public items', async () => {
@@ -306,6 +337,30 @@ describe('Church Identity screen', () => {
     await waitFor(() => expect(saveBar()).not.toBeInTheDocument());
   });
 
+  it('sends a save made after the session ended to sign in, not "could not save"', async () => {
+    const user = userEvent.setup();
+    const onSessionExpired = vi.fn();
+    updateChurchSettings.mockRejectedValue(
+      new AxiosError('Unauthorized', 'ERR_BAD_REQUEST', undefined, undefined, {
+        status: 401,
+        data: { error: 'UNAUTHORIZED' },
+      } as AxiosResponse),
+    );
+    renderRoute({
+      initialPath: '/app/church-identity',
+      churchTimezone: 'UTC',
+      onSessionExpired,
+    });
+
+    await user.type(await nameField(), ' Viva');
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+
+    await waitFor(() => expect(onSessionExpired).toHaveBeenCalledTimes(1));
+    expect(toastError).not.toHaveBeenCalled();
+  });
+
   it('keeps unsaved edits when the settings are read again in the background', async () => {
     const user = userEvent.setup();
     const { queryClient } = renderSettings();
@@ -319,6 +374,22 @@ describe('Church Identity screen', () => {
 
     expect(await nameField()).toHaveValue('Igreja Semente Viva');
     expect(saveBar()).toBeInTheDocument();
+  });
+
+  it('never sends back the old link after another admin changed it while edits were unsaved', async () => {
+    const user = userEvent.setup();
+    const { queryClient } = renderSettings();
+    await user.type(await nameField(), ' Viva');
+    getChurchSettings.mockResolvedValue({ ...SAVED, slug: 'semente-nova' });
+    await act(() => queryClient.invalidateQueries());
+
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+
+    await waitFor(() => expect(updateChurchSettings).toHaveBeenCalled());
+    expect(updateChurchSettings.mock.calls[0]?.[0]).not.toHaveProperty('slug');
+    expect(screen.queryByRole('alertdialog')).not.toBeInTheDocument();
   });
 
   it('takes a background read of the settings while nothing is unsaved', async () => {
@@ -375,20 +446,25 @@ describe('Church Identity screen', () => {
     expect(updateChurchSettings).not.toHaveBeenCalled();
   });
 
-  it('marks, counts and reopens every refused field after a failed save, and clears each error on edit', async () => {
+  it.each([
+    422, 404,
+  ])('marks, counts and reopens every refused field after a save refused with %i, and clears each error on edit', async (status) => {
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'name',
-          code: 'CHURCH_NAME_LENGTH',
-          message: 'O nome deve ter entre 2 e 80 caracteres.',
-        },
-        {
-          field: 'website',
-          code: 'CHURCH_WEBSITE_HTTPS_ONLY',
-          message: 'Use um endereço que comece com https://.',
-        },
-      ]),
+      refusedSave({
+        status,
+        fieldErrors: [
+          {
+            field: 'name',
+            code: 'CHURCH_NAME_LENGTH',
+            message: 'O nome deve ter entre 2 e 80 caracteres.',
+          },
+          {
+            field: 'website',
+            code: 'CHURCH_WEBSITE_HTTPS_ONLY',
+            message: 'Use um endereço que comece com https://.',
+          },
+        ],
+      }),
     );
     const user = userEvent.setup();
     renderSettings();
@@ -927,13 +1003,15 @@ describe('Church Identity screen', () => {
 
     it("shows the server's refusal of a slug taken meanwhile", async () => {
       updateChurchSettings.mockRejectedValue(
-        refusedSave([
-          {
-            field: 'slug',
-            code: 'CHURCH_SLUG_TAKEN',
-            message: m.error_church_settings_slug_taken(),
-          },
-        ]),
+        refusedSave({
+          fieldErrors: [
+            {
+              field: 'slug',
+              code: 'CHURCH_SLUG_TAKEN',
+              message: m.error_church_settings_slug_taken(),
+            },
+          ],
+        }),
       );
       const user = userEvent.setup();
       renderSettings();
@@ -1023,6 +1101,63 @@ async function fillNewAddress(user: ReturnType<typeof userEvent.setup>) {
   await user.click(await screen.findByRole('option', { name: 'SP' }));
   return dialog;
 }
+
+describe('Church Identity header', () => {
+  it('only informs: the page actions sit outside the title box', async () => {
+    renderSettings();
+    const title = await screen.findByRole('heading', { level: 1 });
+    const box = title.closest('section') as HTMLElement;
+
+    expect(within(box).queryByRole('button')).toBeNull();
+    expect(within(box).queryByRole('link')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: m.church_settings_view_public_page() }),
+    ).toBeVisible();
+    expect(
+      screen.getByRole('button', { name: m.church_settings_collapse_all() }),
+    ).toBeVisible();
+  });
+});
+
+describe('Church Identity leave guard', () => {
+  it('asks before leaving with unsaved edits, stays, then discards', async () => {
+    const user = userEvent.setup();
+    const { router } = renderSettings();
+    await user.type(await nameField(), ' Nova');
+
+    void router.navigate({ to: '/app/people' });
+    const leave = await screen.findByRole('alertdialog', {
+      name: m.leave_guard_title(),
+    });
+    await user.click(
+      within(leave).getByRole('button', { name: m.leave_guard_stay() }),
+    );
+    expect(router.state.location.pathname).toBe('/app/church-identity');
+    expect(await nameField()).toHaveValue('Igreja Semente Nova');
+
+    void router.navigate({ to: '/app/people' });
+    await user.click(
+      within(
+        await screen.findByRole('alertdialog', {
+          name: m.leave_guard_title(),
+        }),
+      ).getByRole('button', { name: m.leave_guard_confirm() }),
+    );
+    await waitFor(() =>
+      expect(router.state.location.pathname).toBe('/app/people'),
+    );
+  });
+
+  it('leaves without asking when nothing changed', async () => {
+    const { router } = renderSettings();
+    await nameField();
+
+    await router.navigate({ to: '/app/people' });
+
+    expect(router.state.location.pathname).toBe('/app/people');
+    expect(screen.queryByRole('alertdialog')).toBeNull();
+  });
+});
 
 describe('Church Settings addresses', () => {
   async function openNewAddress(user: ReturnType<typeof userEvent.setup>) {
@@ -1503,7 +1638,7 @@ describe('Church Settings addresses', () => {
 
   it('says so when every provider fails and keeps manual entry usable', async () => {
     const { CepLookupFailed } = await import(
-      '@/features/church-settings/cep-client'
+      '@/shared/church-settings/cep-client'
     );
     lookupCep.mockRejectedValue(new CepLookupFailed());
     const user = userEvent.setup();
@@ -1727,11 +1862,17 @@ describe('Church Settings addresses', () => {
     renderSettings();
     await nameField();
 
+    const blocked = screen.getByRole('button', {
+      name: m.church_settings_address_delete({ name: 'Templo' }),
+    });
+    expect(blocked).toBeDisabled();
+    // The reason is on screen and read with the button, not a hover title.
+    expect(blocked).toHaveAccessibleDescription(
+      m.church_settings_address_delete_main_blocked(),
+    );
     expect(
-      screen.getByRole('button', {
-        name: m.church_settings_address_delete({ name: 'Templo' }),
-      }),
-    ).toBeDisabled();
+      screen.getByText(m.church_settings_address_delete_main_blocked()),
+    ).toBeVisible();
     await user.click(
       screen.getByRole('button', {
         name: m.church_settings_address_delete({ name: 'Casa do Marcos' }),
@@ -1789,7 +1930,7 @@ describe('Church Settings addresses', () => {
     );
 
     const dialog = await screen.findByRole('dialog');
-    expect(getChurchAddressUsage).toHaveBeenCalledWith('a2');
+    expect(getChurchAddressUsage).toHaveBeenCalledWith({ addressIds: ['a2'] });
     expect(
       within(dialog).getByText(
         m.church_settings_address_in_use_template({ name: 'Domingo' }),
@@ -1797,7 +1938,11 @@ describe('Church Settings addresses', () => {
     ).toBeVisible();
     expect(
       within(dialog).getByText(
-        m.church_settings_address_in_use_event({ title: 'Culto de março' }),
+        // Church time (UTC in this suite) tells same-named Events apart.
+        m.church_settings_address_in_use_event({
+          title: 'Culto de março',
+          when: '01/03/2099 22:00',
+        }),
       ),
     ).toBeVisible();
     expect(
@@ -1826,22 +1971,244 @@ describe('Church Settings addresses', () => {
     );
   });
 
+  it('asks again for a replacement when the chosen replacement is deleted too', async () => {
+    const user = userEvent.setup();
+    const ANEXO = {
+      ...CASA,
+      id: 'a3',
+      label: 'Anexo',
+      street: 'Avenida Brasil',
+    };
+    withAddresses(SEDE, CASA, ANEXO);
+    getChurchAddressUsage.mockImplementation(
+      async ({ addressIds }: GetChurchAddressUsageBody) =>
+        addressIds.includes('a2')
+          ? { templates: [{ id: 't1', name: 'Domingo' }], events: [] }
+          : { templates: [], events: [] },
+    );
+    renderSettings();
+    await nameField();
+
+    await user.click(
+      screen.getByRole('button', {
+        name: m.church_settings_address_delete({ name: 'Casa do Marcos' }),
+      }),
+    );
+    const first = await screen.findByRole('dialog');
+    await user.click(
+      within(first).getByRole('combobox', {
+        name: m.church_settings_address_replacement_label(),
+      }),
+    );
+    await user.click(await screen.findByRole('option', { name: 'Anexo' }));
+    await user.click(
+      within(first).getByRole('button', {
+        name: m.church_settings_address_in_use_confirm(),
+      }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+
+    await user.click(
+      screen.getByRole('button', {
+        name: m.church_settings_address_delete({ name: 'Anexo' }),
+      }),
+    );
+    const second = await screen.findByRole('dialog');
+    expect(getChurchAddressUsage).toHaveBeenLastCalledWith({
+      addressIds: ['a3', 'a2'],
+    });
+    expect(
+      within(second).getByText(
+        m.church_settings_address_in_use_template({ name: 'Domingo' }),
+      ),
+    ).toBeVisible();
+    await user.click(
+      within(second).getByRole('button', {
+        name: m.church_settings_address_in_use_confirm(),
+      }),
+    );
+    await user.click(
+      await screen.findByRole('button', { name: m.church_settings_save() }),
+    );
+
+    await waitFor(() =>
+      expect(updateChurchSettings).toHaveBeenCalledWith(
+        expect.objectContaining({
+          addressReplacements: [
+            { addressId: 'a2', replacementAddressId: 'a1' },
+            { addressId: 'a3', replacementAddressId: 'a1' },
+          ],
+        }),
+      ),
+    );
+  });
+
+  it('names the deleted address whose replacement the server refused, and counts it', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    getChurchAddressUsage.mockResolvedValue({
+      templates: [{ id: 't1', name: 'Domingo' }],
+      events: [],
+    });
+    updateChurchSettings.mockRejectedValue(
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'addressReplacements.0.replacementAddressId',
+            code: 'INVALID',
+            message: 'Valor inválido.',
+          },
+        ],
+      }),
+    );
+    renderSettings();
+    await nameField();
+    await user.click(
+      screen.getByRole('button', {
+        name: m.church_settings_address_delete({ name: 'Casa do Marcos' }),
+      }),
+    );
+    await user.click(
+      within(await screen.findByRole('dialog')).getByRole('button', {
+        name: m.church_settings_address_in_use_confirm(),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', {
+        name: new RegExp(m.church_settings_section_address()),
+      }),
+    );
+
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+
+    expect(
+      await screen.findByText(
+        m.church_settings_address_replacement_refused({
+          name: 'Casa do Marcos',
+        }),
+      ),
+    ).toBeVisible();
+    expect(
+      screen.getByText(m.church_settings_section_errors_one()),
+    ).toBeInTheDocument();
+  });
+
+  const saveAfterToggle = async (user: ReturnType<typeof userEvent.setup>) => {
+    await nameField();
+    await user.click(
+      screen.getByRole('switch', {
+        name: m.church_settings_address_public_toggle({
+          name: 'Casa do Marcos',
+        }),
+      }),
+    );
+    await user.click(
+      screen.getByRole('button', { name: m.church_settings_save() }),
+    );
+  };
+
+  it('says a private Main Address still shows its bairro and city publicly', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    renderSettings();
+    const toggle = await screen.findByRole('switch', {
+      name: m.church_settings_address_public_toggle({ name: 'Templo' }),
+    });
+    expect(
+      screen.queryByText(m.church_settings_address_main_private_hint()),
+    ).toBeNull();
+
+    await user.click(toggle);
+
+    expect(
+      screen.getByText(m.church_settings_address_main_private_hint()),
+    ).toBeVisible();
+    expect(toggle).toHaveAccessibleDescription(
+      m.church_settings_address_main_private_hint(),
+    );
+  });
+
+  it('says the limit next to each list the server refused as too long', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    updateChurchSettings.mockRejectedValue(
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'contacts',
+            code: 'CONTACTS_TOO_MANY',
+            message: m.error_church_settings_contacts_too_many(),
+          },
+          {
+            field: 'addresses',
+            code: 'ADDRESSES_TOO_MANY',
+            message: m.error_church_settings_addresses_too_many(),
+          },
+          {
+            field: 'socialLinks',
+            code: 'SOCIAL_LINKS_TOO_MANY',
+            message: m.error_church_settings_social_links_too_many(),
+          },
+        ],
+      }),
+    );
+    renderSettings();
+    await saveAfterToggle(user);
+
+    for (const message of [
+      m.error_church_settings_contacts_too_many(),
+      m.error_church_settings_addresses_too_many(),
+      m.error_church_settings_social_links_too_many(),
+    ]) {
+      expect(await screen.findByText(message)).toBeVisible();
+    }
+    expect(
+      screen.getAllByText(m.church_settings_section_errors_one()),
+    ).toHaveLength(3);
+  });
+
+  it('says on the row when another admin removed the address meanwhile', async () => {
+    const user = userEvent.setup();
+    withAddresses(SEDE, CASA);
+    updateChurchSettings.mockRejectedValue(
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'addresses.1.id',
+            code: 'INVALID',
+            message: m.error_church_settings_invalid(),
+          },
+        ],
+      }),
+    );
+    renderSettings();
+    await saveAfterToggle(user);
+
+    expect(
+      await screen.findByText(m.church_settings_address_row_gone()),
+    ).toBeVisible();
+  });
+
   it('marks the refused row, counts the errors in the section and reopens it', async () => {
     const user = userEvent.setup();
     withAddresses(SEDE, CASA);
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'addresses.1.street',
-          code: 'ADDRESS_REQUIRED',
-          message: 'Preencha este campo.',
-        },
-        {
-          field: 'addresses.1.cep',
-          code: 'ADDRESS_CEP_INVALID',
-          message: 'O CEP deve ter 8 dígitos.',
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'addresses.1.street',
+            code: 'ADDRESS_REQUIRED',
+            message: 'Preencha este campo.',
+          },
+          {
+            field: 'addresses.1.cep',
+            code: 'ADDRESS_CEP_INVALID',
+            message: 'O CEP deve ter 8 dígitos.',
+          },
+        ],
+      }),
     );
     renderSettings();
     await nameField();
@@ -1896,6 +2263,40 @@ const SOCIAL_PRELOADED = [
   },
 ] as const;
 
+/** The open window, once it has taken focus: typing earlier would lose keys. */
+async function openedWindow() {
+  const dialog = await screen.findByRole('dialog');
+  await waitFor(() =>
+    expect(dialog.contains(document.activeElement)).toBe(true),
+  );
+  return within(dialog);
+}
+
+/** The window a line's pencil or an add button opens. */
+async function openWindow(
+  user: ReturnType<typeof userEvent.setup>,
+  button: string,
+) {
+  await user.click(await screen.findByRole('button', { name: button }));
+  return openedWindow();
+}
+
+/** Stages what the open window holds into the form. */
+async function confirmWindow(
+  user: ReturnType<typeof userEvent.setup>,
+  button = m.church_settings_address_confirm_edit(),
+) {
+  await user.click(
+    within(screen.getByRole('dialog')).getByRole('button', { name: button }),
+  );
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+}
+
+const editLink = (name: string) => m.church_settings_social_edit({ name });
+const editContact = (position: number) =>
+  m.church_settings_contact_edit({ position });
+const LINK = () => ({ name: m.church_settings_social_url() });
+
 async function addNetwork(
   user: ReturnType<typeof userEvent.setup>,
   label: string,
@@ -1904,6 +2305,7 @@ async function addNetwork(
     await screen.findByRole('button', { name: m.church_settings_social_add() }),
   );
   await user.click(await screen.findByRole('menuitem', { name: label }));
+  await openedWindow();
 }
 
 describe('Church Settings social links', () => {
@@ -1916,14 +2318,17 @@ describe('Church Settings social links', () => {
 
     await addNetwork(user, 'Instagram');
 
-    expect(screen.getByRole('textbox', { name: 'Link 1' })).toHaveValue(
+    expect(screen.getByRole('textbox', LINK())).toHaveValue(
       'https://instagram.com/',
     );
-    expect(screen.getByRole('combobox', { name: 'Rede 1' })).toHaveTextContent(
-      'Instagram',
-    );
+    expect(
+      screen.getByRole('combobox', {
+        name: m.church_settings_social_network(),
+      }),
+    ).toHaveTextContent('Instagram');
+    await user.type(screen.getByRole('textbox', LINK()), 'semente');
+    await confirmWindow(user, m.church_settings_address_confirm_add());
     expect(saveBar()).toBeInTheDocument();
-    await user.type(screen.getByRole('textbox', { name: 'Link 1' }), 'semente');
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );
@@ -1948,8 +2353,10 @@ describe('Church Settings social links', () => {
     await screen.findByText(m.church_settings_social_empty());
 
     await addNetwork(user, m.church_settings_social_paste());
-    const url = screen.getByRole('textbox', { name: 'Link 1' });
-    const network = screen.getByRole('combobox', { name: 'Rede 1' });
+    const url = screen.getByRole('textbox', LINK());
+    const network = screen.getByRole('combobox', {
+      name: m.church_settings_social_network(),
+    });
     expect(url).toHaveValue('');
     expect(network).toHaveTextContent(
       m.church_settings_social_network_unknown(),
@@ -1977,30 +2384,37 @@ describe('Church Settings social links', () => {
       ],
     });
     renderSettings();
-    const url = await screen.findByRole('textbox', { name: 'Link 1' });
-    const pick = async (row: number, label: string) => {
+    await nameField();
+    const url = () => screen.getByRole('textbox', LINK());
+    const pick = async (label: string) => {
       await user.click(
-        screen.getByRole('combobox', { name: `Rede ${String(row)}` }),
+        screen.getByRole('combobox', {
+          name: m.church_settings_social_network(),
+        }),
       );
       await user.click(await screen.findByRole('option', { name: label }));
     };
+    await openWindow(user, editLink('Telegram'));
 
-    await pick(1, 'Telegram');
-    expect(url).toHaveValue('https://t.me/semente');
+    await pick('Telegram');
+    expect(url()).toHaveValue('https://t.me/semente');
 
-    await pick(1, 'Instagram');
-    expect(url).toHaveValue('https://instagram.com/semente');
-    await pick(1, 'YouTube');
-    expect(url).toHaveValue('https://youtube.com/@semente');
+    await pick('Instagram');
+    expect(url()).toHaveValue('https://instagram.com/semente');
+    await pick('YouTube');
+    expect(url()).toHaveValue('https://youtube.com/@semente');
 
-    await pick(2, 'Facebook');
-    expect(screen.getByRole('textbox', { name: 'Link 2' })).toHaveValue(
-      'https://example.com/x',
+    await user.clear(url());
+    await pick('Kwai');
+    expect(url()).toHaveValue('https://kwai.com/@');
+    await confirmWindow(user);
+
+    await openWindow(
+      user,
+      editLink(m.church_settings_social_untitled({ position: 2 })),
     );
-
-    await user.clear(url);
-    await pick(1, 'Kwai');
-    expect(url).toHaveValue('https://kwai.com/@');
+    await pick('Facebook');
+    expect(url()).toHaveValue('https://example.com/x');
   });
 
   it('allows several links on one network with descriptions, and counts them as public', async () => {
@@ -2009,13 +2423,17 @@ describe('Church Settings social links', () => {
     await screen.findByText(m.church_settings_social_empty());
 
     await addNetwork(user, 'YouTube');
+    await user.type(screen.getByRole('textbox', LINK()), 'igreja');
+    await confirmWindow(user, m.church_settings_address_confirm_add());
     await addNetwork(user, 'YouTube');
-    await user.type(screen.getByRole('textbox', { name: 'Link 1' }), 'igreja');
-    await user.type(screen.getByRole('textbox', { name: 'Link 2' }), 'pastor');
+    await user.type(screen.getByRole('textbox', LINK()), 'pastor');
     await user.type(
-      screen.getByRole('textbox', { name: 'Descrição 2' }),
+      screen.getByRole('textbox', {
+        name: m.church_settings_social_description(),
+      }),
       'Canal do pastor',
     );
+    await confirmWindow(user, m.church_settings_address_confirm_add());
 
     expect(
       screen.getByTestId('church-settings-public-count'),
@@ -2062,14 +2480,9 @@ describe('Church Settings social links', () => {
         name: m.church_settings_social_move_down({ name: 'Instagram' }),
       }),
     );
-    expect(
-      screen
-        .getAllByRole('textbox', { name: /^Link \d$/ })
-        .map((i) => (i as HTMLInputElement).value),
-    ).toEqual([
-      'https://youtube.com/@semente',
-      'https://instagram.com/semente',
-    ]);
+    const [first, second] = screen.getAllByTestId('church-social-row');
+    expect(first).toHaveTextContent('https://youtube.com/@semente');
+    expect(second).toHaveTextContent('https://instagram.com/semente');
 
     await user.click(
       screen.getByRole('button', {
@@ -2101,23 +2514,32 @@ describe('Church Settings social links', () => {
       socialLinks: SOCIAL_PRELOADED,
     });
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'socialLinks.0.url',
-          code: 'SOCIAL_LINK_UNSUPPORTED',
-          message: 'Rede não suportada, fale com o suporte.',
-        },
-        {
-          field: 'socialLinks.1.url',
-          code: 'SOCIAL_LINK_USE_CONTACT',
-          message:
-            'Links wa.me são números de telefone: adicione como Contato.',
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'socialLinks.0.url',
+            code: 'SOCIAL_LINK_UNSUPPORTED',
+            message: 'Rede não suportada, fale com o suporte.',
+          },
+          {
+            field: 'socialLinks.1.url',
+            code: 'SOCIAL_LINK_USE_CONTACT',
+            message:
+              'Links wa.me são números de telefone: adicione como Contato.',
+          },
+        ],
+      }),
     );
     renderSettings();
     await nameField();
-    await user.type(screen.getByRole('textbox', { name: 'Descrição 1' }), ' x');
+    await openWindow(user, editLink('Instagram'));
+    await user.type(
+      screen.getByRole('textbox', {
+        name: m.church_settings_social_description(),
+      }),
+      ' x',
+    );
+    await confirmWindow(user);
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );
@@ -2133,6 +2555,18 @@ describe('Church Settings social links', () => {
     expect(
       screen.getByText(m.church_settings_section_errors_many({ count: 2 })),
     ).toBeInTheDocument();
+
+    // The window marks the refused field; applying a change clears the row.
+    await openWindow(user, editLink('Instagram'));
+    expect(screen.getByRole('textbox', LINK())).toHaveAttribute(
+      'aria-invalid',
+      'true',
+    );
+    await user.type(screen.getByRole('textbox', LINK()), '1');
+    await confirmWindow(user);
+    expect(
+      screen.queryByText('Rede não suportada, fale com o suporte.'),
+    ).toBeNull();
   });
 });
 
@@ -2245,23 +2679,33 @@ describe('Church Contacts section', () => {
     await user.click(
       screen.getByRole('button', { name: m.church_settings_contacts_add() }),
     );
+    const dialog = await openedWindow();
+    const add = dialog.getByRole('button', {
+      name: m.church_settings_address_confirm_add(),
+    });
+    // No line without a value.
+    expect(add).toBeDisabled();
     await user.type(
-      within(rows()[0]).getByRole('textbox', {
+      dialog.getByRole('textbox', {
         name: m.church_settings_contact_phone_label(),
       }),
       '11987654321',
     );
     await user.type(
-      within(rows()[0]).getByRole('textbox', {
+      dialog.getByRole('textbox', {
         name: m.church_settings_contact_description_label(),
       }),
       'Secretaria',
     );
     await user.click(
-      within(rows()[0]).getByRole('checkbox', {
+      dialog.getByRole('checkbox', {
         name: m.church_settings_contact_whatsapp(),
       }),
     );
+    await confirmWindow(user, m.church_settings_address_confirm_add());
+    expect(rows()[0]).toHaveTextContent('11987654321');
+    expect(rows()[0]).toHaveTextContent('Celular · WhatsApp · Secretaria');
+    expect(within(rows()[0] as HTMLElement).queryByRole('textbox')).toBeNull();
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );
@@ -2291,9 +2735,10 @@ describe('Church Contacts section', () => {
     renderSettings();
     await nameField();
 
+    const dialog = await openWindow(user, editContact(1));
     await user.click(
-      within(rows()[0]).getByRole('combobox', {
-        name: new RegExp(m.church_settings_contact_kind_label()),
+      dialog.getByRole('combobox', {
+        name: m.church_settings_contact_kind_label(),
       }),
     );
     await user.click(
@@ -2303,12 +2748,12 @@ describe('Church Contacts section', () => {
     );
 
     expect(
-      within(rows()[0]).queryByRole('checkbox', {
+      dialog.queryByRole('checkbox', {
         name: m.church_settings_contact_whatsapp(),
       }),
     ).not.toBeInTheDocument();
     expect(
-      within(rows()[0]).getByRole('textbox', {
+      dialog.getByRole('textbox', {
         name: m.church_settings_contact_email_label(),
       }),
     ).toBeInTheDocument();
@@ -2327,7 +2772,7 @@ describe('Church Contacts section', () => {
     ).toHaveTextContent('1');
     expect(
       screen.getByTestId('church-preview-admin-contacts'),
-    ).toHaveTextContent('+5511987654321');
+    ).toHaveTextContent('(11) 98765-4321');
 
     await user.click(publicSwitch);
     await user.click(
@@ -2354,7 +2799,7 @@ describe('Church Contacts section', () => {
     ).toHaveTextContent('0');
     expect(
       screen.getByTestId('church-preview-public-contacts'),
-    ).toHaveTextContent('+5511987654321');
+    ).toHaveTextContent('(11) 98765-4321');
   });
 
   it('making a contact private again needs no confirmation', async () => {
@@ -2439,41 +2884,46 @@ describe('Church Contacts section', () => {
       contacts: [PHONE, { ...PHONE, value: '+5511912345678' }],
     });
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'contacts.1.value',
-          code: 'CONTACT_PHONE_INVALID',
-          message: 'Informe um telefone brasileiro válido, com DDD.',
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'contacts.1.value',
+            code: 'CONTACT_PHONE_INVALID',
+            message: 'Informe um telefone brasileiro válido, com DDD.',
+          },
+        ],
+      }),
     );
     renderSettings();
     await nameField();
-    const second = () =>
-      within(rows()[1]).getByRole('textbox', {
+    const phone = () =>
+      screen.getByRole('textbox', {
         name: m.church_settings_contact_phone_label(),
       });
+    const retype = async (position: number) => {
+      await openWindow(user, editContact(position));
+      await user.type(phone(), '9');
+      await confirmWindow(user);
+    };
 
-    await user.type(second(), '9');
+    await retype(2);
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );
 
+    // The line says what is wrong without opening anything.
     expect(
-      await screen.findByText(
+      await within(rows()[1] as HTMLElement).findByText(
         'Informe um telefone brasileiro válido, com DDD.',
       ),
     ).toBeInTheDocument();
-    expect(second()).toHaveAttribute('aria-invalid', 'true');
-    expect(
-      within(rows()[0]).getByRole('textbox', {
-        name: m.church_settings_contact_phone_label(),
-      }),
-    ).not.toHaveAttribute('aria-invalid');
+    expect(rows()[0]).not.toHaveTextContent('Informe um telefone');
+    await openWindow(user, editContact(2));
+    expect(phone()).toHaveAttribute('aria-invalid', 'true');
+    await user.type(phone(), '0');
+    await confirmWindow(user);
 
-    await user.type(second(), '0');
-
-    expect(second()).not.toHaveAttribute('aria-invalid');
+    expect(rows()[1]).not.toHaveTextContent('Informe um telefone');
   });
 
   it('clears only the edited row of a list, keeping the other rows marked', async () => {
@@ -2483,30 +2933,36 @@ describe('Church Contacts section', () => {
       contacts: [PHONE, { ...PHONE, value: '+5511912345678' }],
     });
     updateChurchSettings.mockRejectedValue(
-      refusedSave(
-        [0, 1].map((row) => ({
+      refusedSave({
+        fieldErrors: [0, 1].map((row) => ({
           field: `contacts.${row}.value`,
           code: 'CONTACT_PHONE_INVALID',
           message: `Telefone ${row} inválido.`,
         })),
-      ),
+      }),
     );
     renderSettings();
     await nameField();
-    const phone = (row: number) =>
-      within(rows()[row] as HTMLElement).getByRole('textbox', {
-        name: m.church_settings_contact_phone_label(),
-      });
-    await user.type(phone(1), '9');
+    const retype = async (position: number) => {
+      await openWindow(user, editContact(position));
+      await user.type(
+        screen.getByRole('textbox', {
+          name: m.church_settings_contact_phone_label(),
+        }),
+        '9',
+      );
+      await confirmWindow(user);
+    };
+    await retype(2);
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );
     await screen.findByText('Telefone 0 inválido.');
 
-    await user.type(phone(0), '1');
+    await retype(1);
 
-    expect(phone(0)).not.toHaveAttribute('aria-invalid');
-    expect(phone(1)).toHaveAttribute('aria-invalid', 'true');
+    expect(screen.queryByText('Telefone 0 inválido.')).toBeNull();
+    expect(screen.getByText('Telefone 1 inválido.')).toBeInTheDocument();
   });
 });
 
@@ -2547,6 +3003,41 @@ describe('Church Settings legal profile', () => {
     expect(
       screen.getByTestId('church-settings-admin-only-count'),
     ).toHaveTextContent('1');
+  });
+
+  it('masks a saved CNPJ with letters and opens a keyboard that types them', async () => {
+    getChurchSettings.mockResolvedValue({
+      ...SAVED,
+      legalProfile: { ...LEGAL, cnpj: '12ABC34501DE35' },
+    });
+    renderSettings();
+
+    const cnpj = await screen.findByRole('textbox', {
+      name: m.church_settings_legal_cnpj_label(),
+    });
+    expect(cnpj).toHaveValue('12.ABC.345/01DE-35');
+    expect(cnpj).not.toHaveAttribute('inputmode');
+    expect(cnpj).toHaveAttribute('autocapitalize', 'characters');
+  });
+
+  it('previews a CNPJ typed in small letters as visitors will read it', async () => {
+    const user = userEvent.setup();
+    getChurchSettings.mockResolvedValue({
+      ...SAVED,
+      legalProfile: { ...LEGAL, cnpj: '', isPublic: true },
+    });
+    renderSettings();
+
+    await user.type(
+      await screen.findByRole('textbox', {
+        name: m.church_settings_legal_cnpj_label(),
+      }),
+      '12abc34501de35',
+    );
+
+    expect(
+      screen.getByText('CNPJ 12.ABC.345/01DE-35', { exact: false }),
+    ).toBeInTheDocument();
   });
 
   it('moves the legal profile between the header chips with the Público toggle, and saves it', async () => {
@@ -2616,13 +3107,15 @@ describe('Church Settings legal profile', () => {
   it('marks the refused CNPJ, counts it on the section and clears it on edit', async () => {
     const user = userEvent.setup();
     updateChurchSettings.mockRejectedValue(
-      refusedSave([
-        {
-          field: 'legalProfile.cnpj',
-          code: 'CNPJ_TAKEN',
-          message: 'Este CNPJ já está cadastrado; fale com o suporte.',
-        },
-      ]),
+      refusedSave({
+        fieldErrors: [
+          {
+            field: 'legalProfile.cnpj',
+            code: 'CNPJ_TAKEN',
+            message: 'Este CNPJ já está cadastrado; fale com o suporte.',
+          },
+        ],
+      }),
     );
     renderSettings();
     await user.type(
@@ -2702,7 +3195,7 @@ describe('Contact Groups', () => {
 
     const [church, helena, louvor] = groupBlocks();
     expect(church).toHaveTextContent(m.church_settings_preview_group_church());
-    expect(church).toHaveTextContent('+5511987654321');
+    expect(church).toHaveTextContent('(11) 98765-4321');
     expect(helena).toHaveTextContent('Instagram');
     expect(louvor).toHaveTextContent('louvor@igreja.org');
     expect(groupBlocks()).toHaveLength(3);
@@ -2714,13 +3207,15 @@ describe('Contact Groups', () => {
     renderSettings();
     await nameField();
 
-    const field = screen.getAllByRole('combobox', {
-      name: new RegExp(`^${m.church_settings_group_label()} 2$`),
-    });
+    await openWindow(user, editContact(2));
     expect(
       document.querySelectorAll(`option[value="Pastora Helena"]`).length,
     ).toBeGreaterThan(0);
-    await user.type(field[0] as HTMLElement, 'Jovens');
+    await user.type(
+      screen.getByRole('combobox', { name: m.church_settings_group_label() }),
+      'Jovens',
+    );
+    await confirmWindow(user);
     await user.click(
       screen.getByRole('button', { name: m.church_settings_save() }),
     );

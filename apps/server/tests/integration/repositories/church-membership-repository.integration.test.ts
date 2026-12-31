@@ -5,8 +5,9 @@ import { eq } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import { beforeEach, describe, expect, it } from 'vitest';
-import { ChurchId, UserId } from '@/domain/branded-ids';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
+import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
+import { UserId } from '@/modules/core/domain/branded-ids/user-id';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import { insertChurchAddress } from '@/tests/test-support/church-address';
@@ -139,6 +140,7 @@ describe('DrizzleChurchMembershipRepository (integration)', () => {
         expect.objectContaining({
           churchId: churchAId,
           accessLevel: 'member',
+          isOwner: false,
           churchName: 'Membership Church A',
           timezone: 'UTC',
           logoKey: null,
@@ -148,6 +150,7 @@ describe('DrizzleChurchMembershipRepository (integration)', () => {
         expect.objectContaining({
           churchId: churchBId,
           accessLevel: 'admin',
+          isOwner: true,
           churchName: 'Membership Church B',
           timezone: 'UTC',
           lastOpenedAt: null,

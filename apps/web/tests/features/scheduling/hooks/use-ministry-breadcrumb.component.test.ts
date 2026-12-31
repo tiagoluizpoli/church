@@ -2,9 +2,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { renderHook, waitFor } from '@testing-library/react';
 import { createElement } from 'react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { useMinistryList } from '@/features/ministries/ministry-queries';
 import { useMinistryBreadcrumb } from '@/features/scheduling/hooks/use-ministry-breadcrumb';
 import { CallerCapabilitiesScopeProvider } from '@/shared/components/caller-capabilities-scope';
+import { useMinistryList } from '@/shared/queries/ministry-queries';
 import { adminApi } from '@/utils/api-instances';
 
 vi.mock('@/utils/api-instances', () => ({
@@ -53,7 +53,6 @@ describe('useMinistryBreadcrumb', () => {
           id: 'ministry-1',
           churchId: 'church-1',
           name: 'Greeters',
-          defaultDirection: 'all_out',
           sectorCount: 0,
           roleCount: 0,
           needsReview: false,
@@ -83,7 +82,6 @@ describe('useMinistryBreadcrumb', () => {
             id: 'ministry-1',
             churchId: 'church-1',
             name: 'Greeters',
-            defaultDirection: 'all_out',
             sectorCount: 0,
             roleCount: 0,
             needsReview: false,
@@ -156,7 +154,6 @@ describe('useMinistryBreadcrumb', () => {
           id: 'ministry-1',
           churchId: 'church-1',
           name: 'Greeters',
-          defaultDirection: 'all_out',
           sectorCount: 0,
           roleCount: 0,
           needsReview: false,

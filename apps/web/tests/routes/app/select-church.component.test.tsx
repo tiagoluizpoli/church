@@ -1,12 +1,14 @@
 import { m } from '@church/i18n/messages';
 import { screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { AxiosError, type AxiosResponse } from 'axios';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { authClient } from '@/lib/auth-client';
 import {
   activeChurchApiMock,
   resolvedActiveChurchStatus,
 } from '@/tests/setup/active-church';
+import { callerCapabilitiesFixture } from '@/tests/setup/caller-capabilities';
 import type { ChildrenProps } from '@/tests/setup/children-props';
 import { renderRoute } from '@/tests/setup/render-route';
 
@@ -40,6 +42,26 @@ vi.mock('@/components/theme-provider', () => ({
 vi.mock('@/components/ui/sonner', () => ({
   Toaster: () => null,
 }));
+
+interface ChurchChoice {
+  churchId: string;
+}
+
+interface ChurchOptionInput extends ChurchChoice {
+  name: string;
+}
+
+function church({ churchId, name }: ChurchOptionInput) {
+  return {
+    churchId,
+    name,
+    timezone: 'UTC',
+    accessLevel: 'member',
+    isOwner: false,
+    availableAreas: ['dashboard'],
+    lastOpenedAt: null,
+  };
+}
 
 function renderSelectChurch(initialPath = '/app/select-church') {
   return renderRoute({ initialPath });
@@ -84,6 +106,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Igreja Central',
           timezone: 'UTC',
           accessLevel: 'admin',
+          isOwner: false,
           availableAreas: ['dashboard'],
           lastOpenedAt: null,
         },
@@ -107,6 +130,7 @@ describe('select-church route (church lobby)', () => {
         name: `Igreja ${churchId}`,
         timezone: 'UTC',
         accessLevel: 'member',
+        isOwner: false,
         availableAreas: ['dashboard'],
         logoUrl: index === 0 ? 'https://files.test/a.png' : null,
         accentColor: null,
@@ -142,6 +166,7 @@ describe('select-church route (church lobby)', () => {
         name: 'Igreja Central',
         timezone: 'UTC',
         accessLevel: 'member',
+        isOwner: false,
         availableAreas: ['dashboard'],
         logoUrl: null,
         accentColor: null,
@@ -160,10 +185,15 @@ describe('select-church route (church lobby)', () => {
   });
 
   it('clears cached caller capabilities when signing out from the selector', async () => {
-    listActiveChurchOptions.mockResolvedValue({ churches: [] });
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [church({ churchId: 'church-a', name: 'Igreja Central' })],
+    });
     const { queryClient } = renderSelectChurch();
     const queryKey = ['caller-capabilities', 'u1', 'church-a'];
-    queryClient.setQueryData(queryKey, { isChurchAdmin: true });
+    queryClient.setQueryData(
+      queryKey,
+      callerCapabilitiesFixture({ churchId: 'church-a', isChurchAdmin: true }),
+    );
     const user = userEvent.setup();
     await user.click(
       await screen.findByRole('button', { name: m.user_menu_sign_out() }),
@@ -184,6 +214,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Igreja Central',
           timezone: 'America/Sao_Paulo',
           accessLevel: 'admin',
+          isOwner: false,
           availableAreas: ['dashboard', 'scheduling'],
           lastOpenedAt: null,
         },
@@ -192,6 +223,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Comunidade Esperança',
           timezone: 'UTC',
           accessLevel: 'member',
+          isOwner: false,
           availableAreas: ['dashboard'],
           lastOpenedAt: null,
         },
@@ -216,6 +248,27 @@ describe('select-church route (church lobby)', () => {
     ).not.toHaveLength(0);
   });
 
+  it("calls the Owner by that role on the Church's card", async () => {
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [
+        {
+          ...church({ churchId: 'church-a', name: 'Igreja Central' }),
+          accessLevel: 'admin',
+          isOwner: true,
+        },
+      ],
+    });
+
+    renderSelectChurch();
+
+    expect(
+      await screen.findAllByText(new RegExp(`^${m.access_role_owner()} · `)),
+    ).not.toHaveLength(0);
+    expect(
+      screen.queryByText(new RegExp(`^${m.select_church_access_admin()} · `)),
+    ).toBeNull();
+  });
+
   it('selects a Church and reloads the app into the dashboard', async () => {
     const user = userEvent.setup();
     listActiveChurchOptions.mockResolvedValue({
@@ -225,6 +278,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Igreja Central',
           timezone: 'America/Sao_Paulo',
           accessLevel: 'admin',
+          isOwner: false,
           availableAreas: ['dashboard', 'scheduling'],
           lastOpenedAt: null,
         },
@@ -259,6 +313,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Igreja Central',
           timezone: 'America/Sao_Paulo',
           accessLevel: 'admin',
+          isOwner: false,
           availableAreas: ['dashboard', 'scheduling'],
           lastOpenedAt: null,
         },
@@ -276,6 +331,60 @@ describe('select-church route (church lobby)', () => {
     expect(router.state.location.pathname).toBe('/app/select-church');
   });
 
+  describe('when the Membership in the chosen Church has just ended (#1976)', () => {
+    const CHOSEN = church({ churchId: 'church-a', name: 'Igreja Central' });
+    const LEFT = church({ churchId: 'church-b', name: 'Comunidade' });
+    const ALSO_LEFT = church({ churchId: 'church-c', name: 'Igreja Viva' });
+
+    beforeEach(() => {
+      selectActiveChurch.mockImplementation(
+        async ({ churchId }: ChurchChoice) => {
+          if (churchId !== CHOSEN.churchId) {
+            return resolvedActiveChurchStatus({ churchId });
+          }
+          throw new AxiosError('refused', '404', undefined, undefined, {
+            status: 404,
+            data: { error: 'NOT_FOUND', message: 'Não encontramos.' },
+          } as AxiosResponse);
+        },
+      );
+    });
+
+    async function choose(left: ReturnType<typeof church>[]) {
+      listActiveChurchOptions
+        .mockResolvedValueOnce({ churches: [CHOSEN, ...left] })
+        .mockResolvedValue({ churches: left });
+      renderSelectChurch();
+      await userEvent.click(await findOpenButton(CHOSEN.name));
+    }
+
+    it('opens the one Church left', async () => {
+      await choose([LEFT]);
+
+      await waitFor(() =>
+        expect(reloadInto).toHaveBeenCalledWith({ destination: '/app' }),
+      );
+      expect(selectActiveChurch).toHaveBeenLastCalledWith({
+        churchId: LEFT.churchId,
+      });
+    });
+
+    it.each([
+      ['several Churches are', [LEFT, ALSO_LEFT]],
+      ['no Church is', []],
+    ])('says the switch failed when %s left', async (_, left) => {
+      await choose(left);
+
+      expect(
+        await screen.findByText(m.select_church_switch_error()),
+      ).toBeInTheDocument();
+      expect(selectActiveChurch).toHaveBeenCalledExactlyOnceWith({
+        churchId: CHOSEN.churchId,
+      });
+      expect(reloadInto).not.toHaveBeenCalled();
+    });
+  });
+
   it('keeps the current Active Church and stays on the selector when saving a switch fails', async () => {
     const user = userEvent.setup();
     getSession.mockResolvedValue({
@@ -291,6 +400,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Igreja Central',
           timezone: 'America/Sao_Paulo',
           accessLevel: 'admin',
+          isOwner: false,
           availableAreas: ['dashboard', 'scheduling'],
           lastOpenedAt: null,
         },
@@ -299,6 +409,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Comunidade Esperança',
           timezone: 'UTC',
           accessLevel: 'member',
+          isOwner: false,
           availableAreas: ['dashboard'],
           lastOpenedAt: null,
         },
@@ -338,6 +449,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Igreja Central',
           timezone: 'America/Sao_Paulo',
           accessLevel: 'admin',
+          isOwner: false,
           availableAreas: ['dashboard', 'scheduling'],
           lastOpenedAt: null,
         },
@@ -367,6 +479,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Comunidade Esperança',
           timezone: 'UTC',
           accessLevel: 'member',
+          isOwner: false,
           availableAreas: ['dashboard'],
           lastOpenedAt: null,
         },
@@ -379,7 +492,7 @@ describe('select-church route (church lobby)', () => {
       resolvedActiveChurchStatus({ churchId: 'church-b' }),
     );
 
-    renderSelectChurch('/app/select-church?redirect=%2Fapp%2Fcycles');
+    renderSelectChurch('/app/select-church?redirect=%2Fapp%2Fschedules');
     await user.click(await findOpenButton('Comunidade Esperança'));
 
     await waitFor(() => {
@@ -395,6 +508,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Comunidade Esperança',
           timezone: 'UTC',
           accessLevel: 'member',
+          isOwner: false,
           availableAreas: ['dashboard'],
           lastOpenedAt: null,
         },
@@ -418,6 +532,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Igreja Central',
           timezone: 'UTC',
           accessLevel: 'member',
+          isOwner: false,
           availableAreas: ['dashboard'],
           lastOpenedAt: null,
         },
@@ -426,6 +541,7 @@ describe('select-church route (church lobby)', () => {
           name: 'Comunidade Esperança',
           timezone: 'UTC',
           accessLevel: 'member',
+          isOwner: false,
           availableAreas: ['dashboard'],
           lastOpenedAt: null,
         },
@@ -492,8 +608,19 @@ describe('select-church route (church lobby)', () => {
     });
   });
 
-  it('shows no removal notice on a plain, unprompted visit', async () => {
+  it('says there is no access, not a choice, to a person with no Church (#2009)', async () => {
     listActiveChurchOptions.mockResolvedValue({ churches: [] });
+
+    const { router } = renderSelectChurch();
+
+    expect(await screen.findByText(m.no_access_title())).toBeVisible();
+    expect(router.state.location.pathname).toBe('/app/no-access');
+  });
+
+  it('shows no removal notice on a plain, unprompted visit', async () => {
+    listActiveChurchOptions.mockResolvedValue({
+      churches: [church({ churchId: 'church-a', name: 'Igreja Central' })],
+    });
 
     renderSelectChurch();
 

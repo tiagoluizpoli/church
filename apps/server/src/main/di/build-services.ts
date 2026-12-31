@@ -1,21 +1,22 @@
 import { availableParallelism } from 'node:os';
 import { env } from '@church/env/server';
-import { BetterAuthRedemptionIdentityGateway } from '../../infrastructure/services/better-auth-redemption-identity-gateway';
-import { BetterAuthSessionGateway } from '../../infrastructure/services/better-auth-session-gateway';
-import { CaptureEmailSender } from '../../infrastructure/services/capture-email-sender';
-import { HttpWebShell } from '../../infrastructure/services/http-web-shell';
-import { OtelTracing } from '../../infrastructure/services/otel-tracing';
-import { SentryErrorReporter } from '../../infrastructure/services/sentry-error-reporter';
-import { S3ObjectStorage } from '../../infrastructure/storage/s3-object-storage';
-import { TypstCliRenderer } from '../../infrastructure/typst/typst-cli-renderer';
+import { TypstCliRenderer } from '@lunalabs/document-rendering';
+import { S3ObjectStorage } from '@lunalabs/file-storage';
+import type { BuildServicesInput, Services } from './build-services.types';
+import { auth, createServerAuth, useResetMailSender } from './server-auth';
+import { serverEmailSender } from './server-email-sender';
+import { BetterAuthRedemptionIdentityGateway } from '@/modules/core/infrastructure/services/better-auth-redemption-identity-gateway';
+import { BetterAuthSessionGateway } from '@/modules/core/infrastructure/services/better-auth-session-gateway';
+import { CaptureEmailSender } from '@/modules/core/infrastructure/services/capture-email-sender';
+import { HttpWebShell } from '@/modules/core/infrastructure/services/http-web-shell';
+import { SentryErrorReporter } from '@/modules/core/infrastructure/services/sentry-error-reporter';
 import {
   TYPST_BINARY,
   TYPST_FONTS_DIR,
   TYPST_TEMPLATES_DIR,
-} from '../../infrastructure/typst/typst-paths';
-import type { BuildServicesInput, Services } from './build-services.types';
-import { auth, createServerAuth, useResetMailSender } from './server-auth';
-import { serverEmailSender } from './server-email-sender';
+  TYPST_VERSION,
+} from '@/modules/scheduling/infrastructure/typst/typst-paths';
+import { OtelTracing } from '@/shared/infrastructure/services/otel-tracing';
 
 export function buildServices({ overrides }: BuildServicesInput): Services {
   const redemptionIdentityGateway =
@@ -51,6 +52,7 @@ export function buildServices({ overrides }: BuildServicesInput): Services {
       objectStorage,
       config: {
         binary: TYPST_BINARY,
+        version: TYPST_VERSION,
         fontsDir: TYPST_FONTS_DIR,
         templatesDir: TYPST_TEMPLATES_DIR,
         timeoutMs: 10_000,

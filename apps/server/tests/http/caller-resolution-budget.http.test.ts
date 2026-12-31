@@ -1,5 +1,5 @@
 import { appConfig } from '@church/app-config';
-import { member, ministryMembership } from '@church/db';
+import { accessGrant, revokeMinistryLeader } from '@church/db';
 import { and, eq } from 'drizzle-orm';
 import {
   afterAll,
@@ -10,23 +10,21 @@ import {
   it,
   vi,
 } from 'vitest';
-import { AuthorityGuard } from '@/api/auth/authority-guard';
-import { CallerCapabilitiesController } from '@/api/controllers/caller-capabilities-controller';
-import { InvitationController } from '@/api/controllers/invitation-controller';
-import { PeopleController } from '@/api/controllers/people-controller';
-import { DbActiveChurchResolver } from '@/application/db-active-church-resolver';
-import { DbAuthorityManager } from '@/application/db-authority-manager';
-import { DbInvitationListManager } from '@/application/db-invitation-list-manager';
-import { DbPeopleListManager } from '@/application/db-people-list-manager';
-import { DrizzleAuthorityActorResolver } from '@/infrastructure/auth/drizzle-authority-actor-resolver';
-import { DrizzleChurchMembershipRepository } from '@/infrastructure/auth/drizzle-church-membership-repository';
-import { DrizzleChurchRepository } from '@/infrastructure/repositories/drizzle-church.repository';
-import { DrizzleInvitationListRepository } from '@/infrastructure/repositories/drizzle-invitation-list.repository';
-import { DrizzleMinistryRepository } from '@/infrastructure/repositories/drizzle-ministry.repository';
-import { DrizzlePeopleListRepository } from '@/infrastructure/repositories/drizzle-people-list.repository';
-import { DrizzleUnitOfWork } from '@/infrastructure/repositories/drizzle-unit-of-work';
 import { createFastify } from '@/main/fastify/setup';
-import type { FastifyTypedInstance } from '@/main/fastify/types';
+import { AuthorityGuard } from '@/modules/core/api/auth/authority-guard';
+import { CallerCapabilitiesController } from '@/modules/core/api/controllers/caller-capabilities-controller';
+import { InvitationController } from '@/modules/core/api/controllers/invitation-controller';
+import { PeopleController } from '@/modules/core/api/controllers/people-controller';
+import { DbActiveChurchResolver } from '@/modules/core/application/db-active-church-resolver';
+import { DbAuthorityManager } from '@/modules/core/application/db-authority-manager';
+import { DbInvitationListManager } from '@/modules/core/application/db-invitation-list-manager';
+import { DbPeopleListManager } from '@/modules/core/application/db-people-list-manager';
+import { DrizzleAuthorityActorResolver } from '@/modules/core/infrastructure/auth/drizzle-authority-actor-resolver';
+import { DrizzleChurchMembershipRepository } from '@/modules/core/infrastructure/auth/drizzle-church-membership-repository';
+import { DrizzleChurchRepository } from '@/modules/core/infrastructure/repositories/drizzle-church.repository';
+import { DrizzleInvitationListRepository } from '@/modules/core/infrastructure/repositories/drizzle-invitation-list.repository';
+import { DrizzleMinistryRepository } from '@/modules/core/infrastructure/repositories/drizzle-ministry.repository';
+import { DrizzlePeopleListRepository } from '@/modules/core/infrastructure/repositories/drizzle-people-list.repository';
 import { buildChurch, buildChurchMembership } from '@/seeds/builders/church';
 import { buildUser } from '@/seeds/builders/identity';
 import {
@@ -37,12 +35,15 @@ import {
   buildMinistryMembership,
   buildVolunteer,
 } from '@/seeds/builders/volunteer';
+import type { FastifyTypedInstance } from '@/shared/api/contracts/fastify-typed-instance.types';
+import { DrizzleUnitOfWork } from '@/shared/infrastructure/repositories/drizzle-unit-of-work';
 import {
   resetSchedulingPhase3Db,
   schedulingTestDb,
 } from '@/tests/scheduling-reshape/setup';
 import { testErrorReporter } from '@/tests/test-support/error-report-capture';
 import { testLocale } from '@/tests/test-support/fastify-locale';
+import { testOwnershipTransferManager } from '@/tests/test-support/ownership-transfer-manager';
 import { testSessionGateway } from '@/tests/test-support/session-gateway';
 import { compareStatementCounts } from '@/tests/test-support/statement-count';
 
@@ -71,9 +72,10 @@ beforeAll(async () => {
   const authorityManager = new DbAuthorityManager({
     actorRepository,
     scopeRepository: {} as never,
-    eventRepository: {} as never,
-    eventTimeBlockRepository: {} as never,
-    ministryRepository: new DrizzleMinistryRepository({ db }),
+    ministryRepository: new DrizzleMinistryRepository({
+      db,
+      reviewAnswers: [],
+    }),
   });
   const authorityGuard = new AuthorityGuard({ manager: authorityManager });
   const activeChurchResolver = new DbActiveChurchResolver({
@@ -93,9 +95,15 @@ beforeAll(async () => {
       peopleListManager: new DbPeopleListManager({
         peopleListRepository: new DrizzlePeopleListRepository({ db }),
         authorityManager,
+        ownershipTransferManager: testOwnershipTransferManager({
+          db,
+          authorityManager,
+        }),
         config: appConfig,
+        grantableRoles: ['admin', 'finance'],
       }),
       churchAccessManager: {} as never,
+      ownershipTransferManager: {} as never,
       ministryMembershipManager: {} as never,
       activeChurchResolver,
       authorityGuard,
@@ -217,10 +225,13 @@ describe('caller resolution statement budget', () => {
     }
     const [smallCapabilities] = small;
     const [largeCapabilities] = large;
-    expect(smallCapabilities?.response.json().ledMinistries).toEqual([
-      { ministryId: worshipId, name: 'Worship' },
-    ]);
-    expect(largeCapabilities?.response.json().ledMinistries).toHaveLength(5);
+    expect(smallCapabilities?.response.json().rules.held[0]).toMatchObject({
+      permission: 'core:ministries.view',
+      conditions: [{ ministryId: worshipId }],
+    });
+    expect(
+      largeCapabilities?.response.json().rules.held[0].conditions,
+    ).toHaveLength(5);
     expect(small[2]?.response.json().items).toHaveLength(1);
     expect({
       small: small.map(({ statements }) => statements),
@@ -231,23 +242,23 @@ describe('caller resolution statement budget', () => {
   it('reflects a leader demoted between requests on the very next one', async () => {
     signIn(LEADER);
     const before = await app.inject({ method: 'GET', url: CAPABILITIES });
-    expect(before.json().ledMinistries).toEqual([
-      { ministryId: worshipId, name: 'Worship' },
-    ]);
+    expect(before.json().rules.held[0]).toMatchObject({
+      permission: 'core:ministries.view',
+      conditions: [{ ministryId: worshipId }],
+    });
     expect((await app.inject({ method: 'GET', url: PEOPLE })).statusCode).toBe(
       200,
     );
 
-    await db
-      .update(ministryMembership)
-      .set({ ministryAccessLevel: 'volunteer' })
-      .where(eq(ministryMembership.volunteerId, leaderVolunteerId));
+    await revokeMinistryLeader({
+      db,
+      churchId: CHURCH,
+      ministryIds: [worshipId],
+      userId: LEADER,
+    });
 
     const after = await app.inject({ method: 'GET', url: CAPABILITIES });
-    expect(after.json()).toMatchObject({
-      isChurchAdmin: false,
-      ledMinistries: [],
-    });
+    expect(after.json().rules.held).toEqual([]);
     expect((await app.inject({ method: 'GET', url: PEOPLE })).statusCode).toBe(
       403,
     );
@@ -259,18 +270,18 @@ describe('caller resolution statement budget', () => {
   it('reflects a removed ChurchAdmin access on the very next request', async () => {
     signIn(ADMIN);
     const before = await app.inject({ method: 'GET', url: CAPABILITIES });
-    expect(before.json()).toMatchObject({ isChurchAdmin: true });
+    expect(before.json().rules.held).toContainEqual(
+      expect.objectContaining({ permission: 'core:church-settings.view' }),
+    );
 
     await db
-      .update(member)
-      .set({ role: 'member' })
-      .where(and(eq(member.organizationId, CHURCH), eq(member.userId, ADMIN)));
+      .delete(accessGrant)
+      .where(
+        and(eq(accessGrant.churchId, CHURCH), eq(accessGrant.userId, ADMIN)),
+      );
 
     const after = await app.inject({ method: 'GET', url: CAPABILITIES });
-    expect(after.json()).toMatchObject({
-      isChurchAdmin: false,
-      ledMinistries: [],
-    });
+    expect(after.json().rules.held).toEqual([]);
     expect((await app.inject({ method: 'GET', url: PEOPLE })).statusCode).toBe(
       403,
     );

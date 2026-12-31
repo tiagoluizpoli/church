@@ -1,11 +1,12 @@
 /**
- * A workspace's `test:unit:related` script: `vitest related` over the changed
- * files, then the workspace's whole `test:unit` suite when no test imports
- * them (a type-only change, an unimported module, a `seeds/` file), so the
- * no-docker tier never narrows a workspace to zero tests. A real failure
+ * Runs a workspace's plain `test:unit:related` script (`vitest related`) over
+ * the changed files, then the workspace's whole `test:unit` suite when no test
+ * imports them (a type-only change, an unimported module, a `seeds/` file), so
+ * the no-docker tier never narrows a workspace to zero tests. A real failure
  * exits with the related run's code and is never rerun.
  *
- * Usage: `bun tooling/validation/vitest-related.ts [vitest flags] -- <files>`.
+ * Usage: `bun tooling/validation/vitest-related.ts <workspace name> <files...>`
+ * from the repository root.
  */
 
 interface NeedsWholeSuiteInput {
@@ -22,8 +23,17 @@ export function needsWholeSuite({
 }
 
 if (import.meta.main) {
+  const [workspaceName = '', ...files] = Bun.argv.slice(2);
+  const turboTask = (task: string) => [
+    'bunx',
+    'turbo',
+    task,
+    '--filter',
+    workspaceName,
+    '--only',
+  ];
   const related = Bun.spawn(
-    ['bunx', 'vitest', 'related', '--run', ...Bun.argv.slice(2)],
+    [...turboTask('test:unit:related'), '--', ...files],
     { stderr: 'inherit', stdout: 'pipe' },
   );
   let output = '';
@@ -38,7 +48,7 @@ if (import.meta.main) {
     console.log(
       'No unit test imports the changed files; running the whole suite.',
     );
-    const wholeSuite = Bun.spawn(['bun', 'run', 'test:unit'], {
+    const wholeSuite = Bun.spawn(turboTask('test:unit'), {
       stderr: 'inherit',
       stdout: 'inherit',
     });

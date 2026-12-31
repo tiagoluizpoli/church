@@ -1,22 +1,38 @@
-import { NotFoundError } from '@church/core';
 import {
   churchSlugHistory,
   createChurch,
   invitation,
+  operatorAction,
   organization,
   user,
 } from '@church/db';
+import { NotFoundError } from '@lunalabs/building-blocks';
+import { parseInstant, resetClock, setTestClock } from '@lunalabs/time';
 import { count, eq } from 'drizzle-orm';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
-import { ChurchSlugTakenError } from '@/domain/errors/church-slug-taken';
+import { ChurchSlugTakenError } from '@/modules/core/domain/errors/church-slug-taken';
 import {
+  type ProvisionChurchInput,
   provisionChurch,
   repairChurchInvitation,
 } from '@/scripts/provision-church';
 import { testDb, truncateAll } from '@/tests/integration/repositories/setup';
 
 const OPERATOR_USER_ID = 'operator-1';
+const REASON = 'Test: provision a Church';
+/** 15:00 UTC on 21 December 2026. */
+const NOW = parseInstant({ value: '2026-12-21T15:00:00.000Z' });
+
+const operatorActions = () => testDb.select().from(operatorAction);
+
+const churchesNamed = async (name: string) => {
+  const [row] = await testDb
+    .select({ value: count() })
+    .from(organization)
+    .where(eq(organization.name, name));
+  return row?.value;
+};
 
 async function seedOperator(): Promise<void> {
   await testDb.insert(user).values({
@@ -40,6 +56,7 @@ describe('provisionChurch', () => {
       churchSlug: 'first-church',
       adminEmail: 'admin@first-church.test',
       operatorUserId: OPERATOR_USER_ID,
+      reason: REASON,
     });
 
     expect(result.church.slug).toBe('first-church');
@@ -55,7 +72,7 @@ describe('provisionChurch', () => {
     expect(invitationRow).toMatchObject({
       organizationId: result.church.id,
       email: 'admin@first-church.test',
-      role: 'admin',
+      offeredAccessRole: 'admin',
       status: 'pending',
       inviterId: OPERATOR_USER_ID,
     });
@@ -67,6 +84,7 @@ describe('provisionChurch', () => {
       churchName: 'Igreja Batista Esperança',
       adminEmail: 'admin@esperanca.test',
       operatorUserId: OPERATOR_USER_ID,
+      reason: REASON,
     });
 
     expect(result.church.slug).toBe('igreja-batista-esperanca');
@@ -79,6 +97,7 @@ describe('provisionChurch', () => {
         churchName: 'Admin',
         adminEmail: 'admin@admin.test',
         operatorUserId: OPERATOR_USER_ID,
+        reason: REASON,
       }),
     ).rejects.toThrow('is reserved by the platform');
   });
@@ -99,6 +118,7 @@ describe('provisionChurch', () => {
         churchName: 'Old Name',
         adminEmail: 'admin@old-name.test',
         operatorUserId: OPERATOR_USER_ID,
+        reason: REASON,
       }),
     ).rejects.toBeInstanceOf(ChurchSlugTakenError);
   });
@@ -110,6 +130,7 @@ describe('provisionChurch', () => {
       churchSlug: 'based-church',
       adminEmail: 'admin@based-church.test',
       operatorUserId: OPERATOR_USER_ID,
+      reason: REASON,
       baseUrl: 'https://church.example.com',
     });
 
@@ -128,6 +149,7 @@ describe('provisionChurch', () => {
       churchSlug: 'pinned-church',
       adminEmail: 'admin@pinned-church.test',
       operatorUserId: OPERATOR_USER_ID,
+      reason: REASON,
       invitationId,
       reportRedemptionPath: false,
     });
@@ -148,6 +170,7 @@ describe('provisionChurch', () => {
       churchSlug: 'taken-slug',
       adminEmail: 'admin@taken-church.test',
       operatorUserId: OPERATOR_USER_ID,
+      reason: REASON,
     });
 
     await expect(
@@ -157,6 +180,7 @@ describe('provisionChurch', () => {
         churchSlug: 'taken-slug',
         adminEmail: 'admin@impostor-church.test',
         operatorUserId: OPERATOR_USER_ID,
+        reason: REASON,
       }),
     ).rejects.toBeInstanceOf(ChurchSlugTakenError);
 
@@ -181,6 +205,7 @@ describe('provisionChurch', () => {
         churchSlug: 'bad-email-church',
         adminEmail: 'not-an-email',
         operatorUserId: OPERATOR_USER_ID,
+        reason: REASON,
       }),
     ).rejects.toBeInstanceOf(z.ZodError);
 
@@ -199,6 +224,7 @@ describe('provisionChurch', () => {
         churchSlug: 'orphan-church',
         adminEmail: 'admin@orphan-church.test',
         operatorUserId: 'no-such-operator',
+        reason: REASON,
       }),
     ).rejects.toBeInstanceOf(NotFoundError);
 
@@ -207,6 +233,122 @@ describe('provisionChurch', () => {
       .from(organization)
       .where(eq(organization.slug, 'orphan-church'));
     expect(organizationRows[0]?.value).toBe(0);
+  });
+});
+
+describe("provisionChurch's Operator Action", () => {
+  beforeEach(async () => {
+    await truncateAll();
+    await seedOperator();
+    setTestClock({ instant: NOW });
+  });
+
+  afterEach(() => {
+    resetClock();
+  });
+
+  const provisionFirst = (overrides: Partial<ProvisionChurchInput> = {}) =>
+    provisionChurch({
+      db: testDb,
+      churchName: 'First Church',
+      churchSlug: 'first-church',
+      adminEmail: 'admin@first-church.test',
+      operatorUserId: OPERATOR_USER_ID,
+      reason: REASON,
+      reportRedemptionPath: false,
+      ...overrides,
+    });
+
+  it('writes one record of the new Church, with its reason and no email', async () => {
+    const { church, invitationId } = await provisionFirst();
+
+    const rows = await operatorActions();
+    expect(rows).toEqual([
+      {
+        id: expect.any(String),
+        at: new Date(NOW),
+        operatorId: OPERATOR_USER_ID,
+        churchId: church.id,
+        churchName: 'First Church',
+        kind: 'church_provisioned',
+        reason: REASON,
+        before: {},
+        after: {
+          churchId: church.id,
+          name: 'First Church',
+          slug: 'first-church',
+          invitationId,
+        },
+      },
+    ]);
+    const facts = rows.map(({ before, after }) => ({ before, after }));
+    expect(JSON.stringify(facts)).not.toContain('@');
+  });
+
+  it('writes no record when the change fails after it, and no Church', async () => {
+    const { invitationId } = await provisionFirst();
+
+    // The second invitation reuses the first one's id: its insert fails last.
+    await expect(
+      provisionChurch({
+        db: testDb,
+        churchName: 'Second Church',
+        churchSlug: 'second-church',
+        adminEmail: 'admin@second-church.test',
+        operatorUserId: OPERATOR_USER_ID,
+        reason: REASON,
+        invitationId,
+        reportRedemptionPath: false,
+      }),
+    ).rejects.toThrow();
+
+    expect(await churchesNamed('Second Church')).toBe(0);
+    expect(
+      (await operatorActions()).map(({ churchName }) => churchName),
+    ).toEqual(['First Church']);
+  });
+
+  it.each([
+    ['a blank reason', '   '],
+    ['a reason over 500 characters', 'x'.repeat(501)],
+  ])('creates no Church when the record cannot be written: %s', async (_case, reason) => {
+    await expect(provisionFirst({ reason })).rejects.toThrow();
+
+    expect(await churchesNamed('First Church')).toBe(0);
+    const [invitations] = await testDb
+      .select({ value: count() })
+      .from(invitation);
+    expect(invitations?.value).toBe(0);
+    expect(await operatorActions()).toEqual([]);
+  });
+
+  it('keeps the record, with the Church id and name, after the Church is deleted (P3)', async () => {
+    const { church } = await provisionFirst();
+
+    await testDb.delete(organization).where(eq(organization.id, church.id));
+
+    expect(await churchesNamed('First Church')).toBe(0);
+    expect(
+      (await operatorActions()).map(({ churchId, churchName }) => ({
+        churchId,
+        churchName,
+      })),
+    ).toEqual([{ churchId: church.id, churchName: 'First Church' }]);
+  });
+
+  it('keeps one record when a seed provisions the same Church again under the same record id', async () => {
+    const pinned = {
+      id: '0b6a8a54-8a0e-4c6e-9b1e-3f1c2d4e5a60',
+      operatorActionId: '0b6a8a54-8a0e-4c6e-9b1e-3f1c2d4e5a61',
+    };
+    const { church } = await provisionFirst(pinned);
+    await testDb.delete(organization).where(eq(organization.id, church.id));
+
+    await provisionFirst(pinned);
+
+    expect((await operatorActions()).map(({ id }) => id)).toEqual([
+      pinned.operatorActionId,
+    ]);
   });
 });
 
@@ -223,6 +365,7 @@ describe('repairChurchInvitation', () => {
       churchSlug: 'typo-church',
       adminEmail: 'admni@typo-church.test',
       operatorUserId: OPERATOR_USER_ID,
+      reason: REASON,
     });
 
     const repaired = await repairChurchInvitation({
@@ -277,6 +420,7 @@ describe('repairChurchInvitation', () => {
       churchSlug: 'already-redeemed-church',
       adminEmail: 'admin@already-redeemed-church.test',
       operatorUserId: OPERATOR_USER_ID,
+      reason: REASON,
     });
 
     await testDb
@@ -300,6 +444,7 @@ describe('repairChurchInvitation', () => {
       churchSlug: 'bad-repair-church',
       adminEmail: 'admni@bad-repair-church.test',
       operatorUserId: OPERATOR_USER_ID,
+      reason: REASON,
     });
 
     await expect(

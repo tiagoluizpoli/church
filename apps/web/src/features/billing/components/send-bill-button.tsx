@@ -5,9 +5,11 @@ import { useState } from 'react';
 import { toast } from 'sonner';
 import { billPaymentQuery } from '../billing-queries';
 import { billDay, billMonth, billPastDue } from './bill-text';
+import { PAYMENT_SITE } from './payment-site';
 import type { SendBillButtonProps } from './send-bill-button.types';
 import { Button } from '@/components/ui/button';
 import { Spinner } from '@/components/ui/spinner';
+import type { GetBillPayment200 } from '@/infrastructure/api/churchAPI.schemas';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilities-scope';
 import { useTimezone } from '@/shared/hooks/use-timezone';
@@ -22,7 +24,7 @@ const CHURCH_NAME_STALE_MS = 60_000;
  * is none. Where neither works the text shows, to copy by hand. Not offered
  * without the Church's name: a bare payment link looks like a scam.
  */
-export function SendBillButton({ bill, pageUrl, label }: SendBillButtonProps) {
+export function SendBillButton({ bill, payment, label }: SendBillButtonProps) {
   const { churchTimezone: timeZone } = useTimezone();
   const queryClient = useQueryClient();
   /** The text neither shared nor copied, to copy by hand. */
@@ -38,25 +40,38 @@ export function SendBillButton({ bill, pageUrl, label }: SendBillButtonProps) {
       churches.find((option) => option.churchId === churchId),
   });
   if (!church) return null;
-  const textWith = (url: string) =>
-    (billPastDue({ dueOn: bill.dueOn, timeZone })
-      ? m.billing_pay_send_text_overdue
-      : m.billing_pay_send_text)({
+  /** Null where the provider gives no page. */
+  const textOf = ({ cardPageUrl: url, provider }: GetBillPayment200) => {
+    if (!url) return null;
+    const isPastDue = billPastDue({ dueOn: bill.dueOn, timeZone });
+    const site = PAYMENT_SITE[provider]?.();
+    const parts = {
       church: church.name,
       month: billMonth(bill.month),
       amount: formatCentavos({ centavos: bill.totalCentavos }),
       due: billDay(bill.dueOn),
       url,
-    });
-  /** The page's address, or null once the person was told why there is none. */
-  const readPageUrl = async (): Promise<string | null> => {
+    };
+    if (!site) {
+      return isPastDue
+        ? m.billing_pay_send_text_overdue(parts)
+        : m.billing_pay_send_text(parts);
+    }
+    return isPastDue
+      ? m.billing_pay_send_text_overdue_at({ ...parts, site })
+      : m.billing_pay_send_text_at({ ...parts, site });
+  };
+  /** The text, or null once the person was told why there is none. */
+  const readText = async (): Promise<string | null> => {
     setIsReading(true);
     try {
-      const { cardPageUrl } = await queryClient.fetchQuery(
-        billPaymentQuery({ churchId, billId: bill.id }),
+      const text = textOf(
+        await queryClient.fetchQuery(
+          billPaymentQuery({ churchId, billId: bill.id }),
+        ),
       );
-      if (!cardPageUrl) toast.error(m.billing_pay_send_no_page());
-      return cardPageUrl;
+      if (!text) toast.error(m.billing_pay_send_no_page());
+      return text;
     } catch (error) {
       toast.error(requestErrorMessage(error));
       return null;
@@ -66,9 +81,9 @@ export function SendBillButton({ bill, pageUrl, label }: SendBillButtonProps) {
   };
   const send = async () => {
     setUncopied(null);
-    const url = pageUrl ?? (await readPageUrl());
-    if (!url) return;
-    const text = textWith(url);
+    // Read before the first wait: a phone shares only straight from the press.
+    const text = payment ? textOf(payment) : await readText();
+    if (!text) return;
     // Undefined on a browser with no share sheet, whatever its type says.
     if (typeof navigator.share === 'function') {
       try {

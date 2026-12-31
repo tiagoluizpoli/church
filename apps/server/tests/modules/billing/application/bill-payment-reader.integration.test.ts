@@ -84,6 +84,7 @@ describe('one payable charge per Bill', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       billId,
+      provider: 'fake',
       totalCentavos: APRIL_TOTAL,
       pix: {
         copyPaste: `FAKE-PIX-${chargeId}`,

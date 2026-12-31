@@ -165,6 +165,7 @@ const BOLETO = {
 
 const PAYMENT: GetBillPayment200 = {
   billId: bill().id,
+  provider: 'asaas',
   totalCentavos: 9900,
   pix: { copyPaste: 'PIX-COPIA-E-COLA-1790', qrImagePngBase64: 'iVBORw0KGgo=' },
   boleto: BOLETO,
@@ -1219,7 +1220,7 @@ describe('a panel that is loading or failed (#1984)', () => {
 
 describe('Enviar para quem paga, inside Pagar agora (#2007)', () => {
   const CHURCH_NAME = 'Ministério Semente';
-  const TEXT = `${CHURCH_NAME}: fatura de Novembro 2026, R$\u00a099,00, vence em 10/11. Para pagar: ${PAYMENT.cardPageUrl}`;
+  const TEXT = `${CHURCH_NAME}: fatura de Novembro 2026, R$\u00a099,00, vence em 10/11. Para pagar no site do Asaas: ${PAYMENT.cardPageUrl}`;
 
   const stub = (name: 'share' | 'clipboard', value: unknown) =>
     Object.defineProperty(navigator, name, { value, configurable: true });
@@ -1371,7 +1372,7 @@ describe('Enviar para quem paga, inside Pagar agora (#2007)', () => {
 
     expect(writeText).toHaveBeenCalledWith(
       expect.stringMatching(
-        /^Ministério Semente: bill for November 2026, .*99.*, due on .+\. To pay: https:\/\/sandbox\.asaas\.com\/i\/1790$/,
+        /^Ministério Semente: bill for November 2026, .*99.*, due on .+\. To pay on the Asaas website: https:\/\/sandbox\.asaas\.com\/i\/1790$/,
       ),
     );
     expect(
@@ -1475,12 +1476,42 @@ describe('the Pagar agora dialog', () => {
     ).toBeVisible();
     await user.click(within(dialog).getByRole('tab', { name: 'Cartão' }));
     expect(
-      within(dialog).getByRole('link', { name: 'Pagar com cartão' }),
+      within(dialog).getByRole('link', {
+        name: 'Pagar no site do Asaas (abre em uma nova aba)',
+      }),
     ).toHaveAttribute('href', PAYMENT.cardPageUrl);
     expect(dialog).toHaveTextContent(
       `Aguardando pagamento${m.billing_pay_next()}`,
     );
     expect(paymentReads).toEqual([bill().id]);
+  });
+
+  it('names the payment company on Cartão', async () => {
+    const user = userEvent.setup();
+    open();
+    const named = await openDialog(user);
+    await user.click(await within(named).findByRole('tab', { name: 'Cartão' }));
+    expect(named).toHaveTextContent(
+      'Você coloca os dados do cartão no site do Asaas, a empresa que recebe os pagamentos por nós.',
+    );
+  });
+
+  it('stays generic on Cartão with a provider that has no name to give', async () => {
+    const user = userEvent.setup();
+    payment = { ...PAYMENT, provider: 'fake' };
+    open();
+    const generic = await openDialog(user);
+    await user.click(
+      await within(generic).findByRole('tab', { name: 'Cartão' }),
+    );
+    expect(generic).toHaveTextContent(
+      'O pagamento com cartão é feito em outra página.',
+    );
+    expect(
+      within(generic).getByRole('link', {
+        name: 'Pagar com cartão (abre em uma nova aba)',
+      }),
+    ).toHaveAttribute('href', PAYMENT.cardPageUrl);
   });
 
   it('shows no Baixar boleto nor Pagar com cartão when the provider gives neither', async () => {
@@ -1518,7 +1549,9 @@ describe('the Pagar agora dialog', () => {
     expect(within(dialog).queryByRole('tab', { name: 'Boleto' })).toBeNull();
     await user.click(within(dialog).getByRole('tab', { name: 'Cartão' }));
     expect(
-      within(dialog).getByRole('link', { name: 'Pagar com cartão' }),
+      within(dialog).getByRole('link', {
+        name: 'Pagar no site do Asaas (abre em uma nova aba)',
+      }),
     ).toHaveAttribute('href', PAYMENT.cardPageUrl);
   });
 

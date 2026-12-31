@@ -4,6 +4,7 @@ import type { ChargeRepository } from '@/modules/billing/domain/contracts/infras
 import type {
   PaymentInstructions,
   PaymentProvider,
+  PaymentProviderName,
 } from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 
@@ -30,6 +31,7 @@ export type BillReceiptOutcome =
 export interface BillPaymentReady {
   kind: 'ready';
   billId: string;
+  provider: PaymentProviderName;
   totalCentavos: number;
   instructions: PaymentInstructions;
 }

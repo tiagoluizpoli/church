@@ -13,6 +13,7 @@ import type {
   PayWaysProps,
 } from './pay-ways.types';
 import { PaymentCode } from './payment-code';
+import { PAYMENT_SITE } from './payment-site';
 import { PixSection } from './pix-section';
 import { buttonVariants } from '@/components/ui/button';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -62,10 +63,13 @@ function BoletoWay({ boleto: { line, pdfUrl }, lockOn }: BoletoWayProps) {
   );
 }
 
-function CardWay({ pageUrl }: CardWayProps) {
+function CardWay({ pageUrl, provider }: CardWayProps) {
+  const site = PAYMENT_SITE[provider]?.();
   return (
     <div className={WAY}>
-      <p className="text-pretty">{m.billing_pay_card_how()}</p>
+      <p className="text-pretty">
+        {site ? m.billing_pay_card_how_at({ site }) : m.billing_pay_card_how()}
+      </p>
       <a
         href={pageUrl}
         target="_blank"
@@ -74,7 +78,11 @@ function CardWay({ pageUrl }: CardWayProps) {
           className: 'min-h-11 text-sm md:min-h-0 md:text-xs',
         })}
       >
-        <ExternalLink aria-hidden /> {m.billing_pay_card()}
+        <ExternalLink aria-hidden />
+        <span>
+          {site ? m.billing_pay_card_at({ site }) : m.billing_pay_card()}{' '}
+          <span className="sr-only">{m.billing_pay_card_new_tab()}</span>
+        </span>
       </a>
     </div>
   );
@@ -82,7 +90,7 @@ function CardWay({ pageUrl }: CardWayProps) {
 
 /** One way to pay at a time, Pix first. A way the provider gives nothing for isn't offered. */
 export function PayWays({ payment, lockOn }: PayWaysProps) {
-  const { pix, boleto, cardPageUrl } = payment;
+  const { pix, boleto, cardPageUrl, provider } = payment;
   const pixWay = <PixSection pix={pix} note={m.billing_pay_pix_how()} />;
   if (!boleto && !cardPageUrl) return pixWay;
   return (
@@ -115,7 +123,7 @@ export function PayWays({ payment, lockOn }: PayWaysProps) {
       ) : null}
       {cardPageUrl ? (
         <TabsContent value="card" className={PANEL}>
-          <CardWay pageUrl={cardPageUrl} />
+          <CardWay pageUrl={cardPageUrl} provider={provider} />
         </TabsContent>
       ) : null}
     </Tabs>

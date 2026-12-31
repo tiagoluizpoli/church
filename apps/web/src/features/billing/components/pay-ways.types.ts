@@ -13,4 +13,5 @@ export interface BoletoWayProps {
 
 export interface CardWayProps {
   pageUrl: string;
+  provider: GetBillPayment200['provider'];
 }

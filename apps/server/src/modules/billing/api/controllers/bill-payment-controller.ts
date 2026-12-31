@@ -59,7 +59,7 @@ export class BillPaymentController implements FastifyController {
           operationId: 'getBillPayment',
           summary: "How to pay one of the Active Church's Bills",
           description:
-            "The payment instructions of the Bill's payable charge: the Pix copy-and-paste code and QR image, the boleto's line, PDF and last day, and the card page when the provider has one, with the Bill's total in centavos. Once the boleto's last day has passed (the Pix QR lasts as long), the charge is cancelled at the provider and replaced by one due today, with no fine or interest. A Pix Automático charge is Pix only: `boleto` is null and the charge is never replaced here. A Bill that isn't unpaid, or whose charge isn't created yet, is refused as `BILL_NOT_PAYABLE`. A Bill of another Church is not found. Only who may see the Church's bills: the Owner and Finance.",
+            "The payment instructions of the Bill's payable charge: the Pix copy-and-paste code and QR image, the boleto's line, PDF and last day, and the card page when the provider has one, with the Bill's total in centavos and the provider of that charge. Once the boleto's last day has passed (the Pix QR lasts as long), the charge is cancelled at the provider and replaced by one due today, with no fine or interest. A Pix Automático charge is Pix only: `boleto` is null and the charge is never replaced here. A Bill that isn't unpaid, or whose charge isn't created yet, is refused as `BILL_NOT_PAYABLE`. A Bill of another Church is not found. Only who may see the Church's bills: the Owner and Finance.",
           params: billPaymentParamsSchema,
           response: {
             200: billPaymentResponseSchema,
@@ -90,8 +90,13 @@ export class BillPaymentController implements FastifyController {
         if (outcome.kind === 'not-payable') {
           throw new RefusalError({ code: 'BILL_NOT_PAYABLE' });
         }
-        const { totalCentavos, instructions } = outcome;
-        return reply.send({ billId, totalCentavos, ...instructions });
+        const { provider, totalCentavos, instructions } = outcome;
+        return reply.send({
+          billId,
+          provider,
+          totalCentavos,
+          ...instructions,
+        });
       },
     );
     app.get(

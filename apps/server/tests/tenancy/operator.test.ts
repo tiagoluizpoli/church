@@ -1036,6 +1036,7 @@ describe('operator commands', () => {
       expect(await billStateOf(BILL_ID)).toEqual({
         status: 'paid',
         paidOn: '2027-03-15',
+        paidWith: 'pix',
         paidLearntAt: '2027-03-16T13:00:00.000Z',
         backToUnpaid: false,
       });

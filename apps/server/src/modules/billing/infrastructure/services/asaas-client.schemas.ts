@@ -64,6 +64,7 @@ export const asaasPaymentSchema = z.object({
   confirmedDate: z.string().nullish(),
   invoiceUrl: z.string().nullish(),
   bankSlipUrl: z.string().nullish(),
+  transactionReceiptUrl: z.string().nullish(),
   daysAfterDueDateToRegistrationCancellation: z.number().nullish(),
   refunds: z.array(asaasRefundSchema).nullish(),
 });

@@ -34,6 +34,8 @@ export const appConfigSchema = z.object({
   passwordReset: z.object({ ttlMs: positiveInt }),
   /** Where a person writes about their data; the Account deletion screen and email name it. */
   privacyEmail: z.email(),
+  /** Where a church writes about a bill that looks wrong; null shows no address. */
+  supportEmail: z.email().nullable(),
   /** The names an Account deletion leaves in the logs, kept for a year (spec #1545). */
   logNames: z.object({
     /** How often the `logs.clear-expired-names` timed job runs. */
@@ -309,6 +311,8 @@ export const appConfig = appConfigSchema.parse({
   passwordReset: { ttlMs: HOUR_MS },
   // shortcut: a placeholder address; the real one comes with the platform domain (#1371), before launch.
   privacyEmail: 'privacidade@church.local',
+  // shortcut: the owner's own address; the real one comes with the platform domain (#1371), before launch.
+  supportEmail: 'tiagoluizpoli@gmail.com',
   logNames: { clearIntervalMs: DAY_MS, clearBatchSize: 500 },
   redemptionRateLimit: {
     perPerson: { windowMs: MINUTE_MS, maxRequests: 30 },

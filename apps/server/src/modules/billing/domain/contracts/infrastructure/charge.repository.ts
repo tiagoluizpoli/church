@@ -1,5 +1,6 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type {
+  PaidWith,
   PaymentProviderName,
   ProviderChargeStatus,
   ProviderCustomerReference,
@@ -116,6 +117,10 @@ export interface FindPayableChargeInput {
   tx?: TransactionContext;
 }
 
+export interface FindPaidChargeInput {
+  billId: string;
+}
+
 export interface SetChargeStateInput {
   chargeId: string;
   state: ProviderChargeStatus;
@@ -142,6 +147,7 @@ export interface AddHistoryInput {
 export interface MarkBillPaidInput {
   billId: string;
   paidOn: CalendarDay;
+  paidWith: PaidWith | null;
   learntAt: Instant;
   tx: TransactionContext;
 }
@@ -229,6 +235,11 @@ export interface ChargeRepository {
   findPayableCharge(
     input: FindPayableChargeInput,
   ): Promise<StoredCharge | null>;
+  /**
+   * The charge that paid the Bill: the one still paid first, then the newest
+   * whose money went back in part or is disputed; null with none.
+   */
+  findPaidCharge(input: FindPaidChargeInput): Promise<StoredCharge | null>;
   /**
    * Writes the state and its read's moment, unless the charge holds a newer
    * read's: false then. A cancelled charge keeps when it was first learnt

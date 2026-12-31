@@ -9,10 +9,13 @@ import { useCallerCapabilitiesScope } from '@/shared/components/caller-capabilit
 import { useCallerCapabilities } from '@/shared/hooks/use-caller-capabilities';
 
 /** Dados de cobrança: the saved Billing Profile, or the prefill marked not saved. */
-export function BillingProfilePanel({ profile }: BillingProfilePanelProps) {
+export function BillingProfilePanel({
+  profile,
+  isAskedAbove,
+}: BillingProfilePanelProps) {
   const titleId = useId();
   const [editing, setEditing] = useState(false);
-  const { access } = useCallerCapabilities();
+  const { access } = useCallerCapabilities({ onlyWatches: true });
   const churchId = useCallerCapabilitiesScope()?.churchId ?? '';
   const mayChange = access.can({
     permission: 'billing:bills.change',
@@ -54,7 +57,7 @@ export function BillingProfilePanel({ profile }: BillingProfilePanelProps) {
               <Badge variant="secondary">{m.billing_profile_not_saved()}</Badge>
             )}
           </div>
-          {mayChange ? (
+          {mayChange && (saved || known || !isAskedAbove) ? (
             <Button
               variant="outline"
               className="min-h-11 shrink-0 md:min-h-0"

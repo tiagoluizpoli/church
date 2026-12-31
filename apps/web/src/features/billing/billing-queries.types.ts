@@ -7,6 +7,8 @@ export interface UseNextBillInput {
   changes: PreviewNextBillBody['changes'];
   /** Only for who may see the Church's bills. */
   enabled: boolean;
+  /** The page has just read it: mounting doesn't read it again. */
+  onlyWatches?: boolean;
 }
 
 export interface NextBillQueryInput {
@@ -36,6 +38,10 @@ export interface UseBillPaymentInput {
   billId: string;
 }
 
+export interface BillPaymentQueryInput extends UseBillPaymentInput {
+  churchId: string | undefined;
+}
+
 export interface UseBillStatusInput {
   billId: string;
 }
@@ -43,4 +49,9 @@ export interface UseBillStatusInput {
 export interface UseBillingInput {
   /** False reads nothing; read by default. */
   enabled?: boolean;
+}
+
+export interface UseBillingProfileInput extends UseBillingInput {
+  /** The page has just read it: mounting doesn't read it again. */
+  onlyWatches?: boolean;
 }

@@ -163,6 +163,22 @@ export const billingRows = defineRowGroup<BillingTargets>({
     },
     {
       method: 'GET',
+      route: '/api/v1/billing/bills/{billId}/receipt',
+      operationId: 'getBillReceipt',
+      target: 'an unpaid Bill of Igreja Semente, with no receipt yet',
+      arrange: issueUnchargedBill,
+      request: () => ({ params: { billId: UNCHARGED_BILL_ID } }),
+      expected: {
+        ...BILLS_EXPECTED,
+        // Past the permission: a Bill nobody paid has no receipt.
+        churchOwner: denied(409, 'BILL_RECEIPT_NOT_AVAILABLE'),
+        financeOnly: denied(409, 'BILL_RECEIPT_NOT_AVAILABLE'),
+        // Igreja Colheita's Owner: another Church's Bill isn't found.
+        secondChurchAdmin: denied(404, 'NOT_FOUND'),
+      },
+    },
+    {
+      method: 'GET',
       route: '/api/v1/billing/bills/{billId}/status',
       operationId: 'getBillStatus',
       target: 'an unpaid Bill of Igreja Semente',

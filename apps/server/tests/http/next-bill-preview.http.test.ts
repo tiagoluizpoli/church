@@ -41,6 +41,7 @@ import {
   neverTurnedOn,
 } from '@/tests/test-support/church-modules';
 import { insertDueBill } from '@/tests/test-support/overdue-bills';
+import { LAUNCH_PRICES, rangePricesOf } from '@/tests/test-support/price-table';
 import {
   startUserHeaderApp,
   type UserHeaderApp,
@@ -103,6 +104,13 @@ const DECEMBER_BILL = {
   notes: [],
   runningTrials: [{ module: 'scheduling', lastDay: '2026-11-30' }],
   turningOff: [],
+  listPrices: [
+    {
+      module: 'scheduling',
+      isOn: true,
+      rangePrices: rangePricesOf(LAUNCH_PRICES),
+    },
+  ],
   totalCentavos: 5000,
 };
 

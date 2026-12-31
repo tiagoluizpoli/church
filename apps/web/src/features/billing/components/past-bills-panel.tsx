@@ -6,21 +6,26 @@ import { BillStandingBadge } from './bill-standing-badge';
 import { billMonth } from './bill-text';
 import type { BillPanelProps, ChurchBill, ViewedBill } from './bills.types';
 import { PastBillWindow } from './past-bill-window';
-import { PayNowRowAction } from './pay-now-dialog';
+import { PayNowDialog, PayNowRowAction } from './pay-now-dialog';
 import { RowActions, RowViewAction } from '@/components/row-actions';
 import { Button } from '@/components/ui/button';
 import { DataTable } from '@/components/ui/data-table';
 import { Pending } from '@/components/ui/pending';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Spinner } from '@/components/ui/spinner';
+import {
+  LG_MEDIA_QUERY,
+  useMediaQuery,
+  XL_MEDIA_QUERY,
+} from '@/hooks/use-media-query';
 import { formatCentavos } from '@/shared/billing/format-centavos';
 import { RetryAlert } from '@/shared/components/retry-alert';
 
 /**
  * Faturas anteriores (spec #1551, section 10): the Bills before this month,
- * latest first as the server orders them, each opened by its eye, with Pagar
- * agora in the ⋯ menu of a row that can be paid; its dialog holds the boleto and the provider's page (Kit,
- * 2026-12-22).
+ * latest first as the server orders them, each opened by its eye. One that can
+ * be paid has Pagar agora in its window and in its row's ⋯ menu; that dialog
+ * holds the boleto and the provider's page (Kit, 2026-12-22).
  */
 export function PastBillsPanel({ nameOf }: BillPanelProps) {
   const titleId = useId();
@@ -29,7 +34,11 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
   const showsInvoices = query.data?.pages.some(
     (page) => page.showsServiceInvoices,
   );
+  // Narrower, the row's window has them, so the eye stays on the screen.
+  const fitsModules = useMediaQuery(XL_MEDIA_QUERY);
+  const fitsInvoices = useMediaQuery(LG_MEDIA_QUERY);
   const [viewed, setViewed] = useState<ViewedBill | null>(null);
+  const [paying, setPaying] = useState<ChurchBill | null>(null);
   const actionsOf = (bill: ChurchBill) => (
     <RowActions className="max-md:ml-auto md:w-full">
       <RowViewAction
@@ -70,10 +79,12 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
                 name: m.billing_past_column_month(),
                 isRowHeader: true,
               },
-              { id: 'modules', name: m.billing_past_column_modules() },
+              ...(fitsModules
+                ? [{ id: 'modules', name: m.billing_past_column_modules() }]
+                : []),
               { id: 'amount', name: m.billing_past_column_amount() },
               { id: 'status', name: m.billing_past_column_status() },
-              ...(showsInvoices
+              ...(showsInvoices && fitsInvoices
                 ? [{ id: 'invoice', name: m.billing_invoice_title() }]
                 : []),
               { id: 'actions', name: m.billing_past_column_actions() },
@@ -162,8 +173,15 @@ export function PastBillsPanel({ nameOf }: BillPanelProps) {
           isOpen={viewed.isOpen}
           showsServiceInvoices={showsInvoices ?? false}
           nameOf={nameOf}
+          onPay={() => {
+            setViewed({ ...viewed, isOpen: false });
+            setPaying(viewed.bill);
+          }}
           onClose={() => setViewed({ ...viewed, isOpen: false })}
         />
+      ) : null}
+      {paying ? (
+        <PayNowDialog bill={paying} onClose={() => setPaying(null)} />
       ) : null}
     </section>
   );

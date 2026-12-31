@@ -71,3 +71,7 @@ export interface FakeInstructionTransitionInput {
   set: FakeChargeUpdate;
   type: FakePaymentEventType;
 }
+
+export interface FakeAmountInput {
+  cents: number;
+}

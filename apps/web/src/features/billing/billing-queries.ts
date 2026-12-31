@@ -6,9 +6,11 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import type {
+  BillPaymentQueryInput,
   ChangedBill,
   NextBillQueryInput,
   UseBillingInput,
+  UseBillingProfileInput,
   UseBillPaymentInput,
   UseBillStatusInput,
   UseChangedBillInput,
@@ -51,12 +53,16 @@ function nextBillQuery({ churchId, changes }: NextBillQueryInput) {
 }
 
 /** The Active Church's Billing Profile, or its prefill marked not saved. */
-export function useBillingProfile({ enabled = true }: UseBillingInput = {}) {
+export function useBillingProfile({
+  enabled = true,
+  onlyWatches = false,
+}: UseBillingProfileInput = {}) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
   return useQuery({
     enabled,
     queryKey: [...BILLING_PROFILE_KEY, churchId],
     queryFn: () => billingApi.getBillingProfile(),
+    refetchOnMount: !onlyWatches,
     meta: { showsOwnError: true },
   });
 }
@@ -71,9 +77,17 @@ export function useMemberRange() {
 }
 
 /** The next Bill as the Modules stand, or as `changes` would leave them. */
-export function useNextBill({ changes, enabled }: UseNextBillInput) {
+export function useNextBill({
+  changes,
+  enabled,
+  onlyWatches = false,
+}: UseNextBillInput) {
   const churchId = useCallerCapabilitiesScope()?.churchId;
-  return useQuery({ ...nextBillQuery({ churchId, changes }), enabled });
+  return useQuery({
+    ...nextBillQuery({ churchId, changes }),
+    enabled,
+    refetchOnMount: !onlyWatches,
+  });
 }
 
 /** What one Module switch does to the next Bill, read again each time it is asked. */
@@ -136,19 +150,24 @@ export function useBills() {
 }
 
 /**
- * Pagar agora's instructions, read each time the dialog opens: the server may
- * replace a charge whose boleto ran out.
+ * A Bill's payment instructions, never kept: the server may replace a charge
+ * whose boleto ran out.
  */
-export function useBillPayment({ billId }: UseBillPaymentInput) {
-  const churchId = useCallerCapabilitiesScope()?.churchId;
-  return useQuery({
+export function billPaymentQuery({ churchId, billId }: BillPaymentQueryInput) {
+  return {
     queryKey: [...BILL_PAYMENT_KEY, churchId, billId],
     queryFn: () => billingApi.getBillPayment(billId),
     staleTime: 0,
     gcTime: 0,
     retry: false,
     meta: { showsOwnError: true },
-  });
+  };
+}
+
+/** Pagar agora's instructions, read each time the dialog opens. */
+export function useBillPayment({ billId }: UseBillPaymentInput) {
+  const churchId = useCallerCapabilitiesScope()?.churchId;
+  return useQuery(billPaymentQuery({ churchId, billId }));
 }
 
 /**
@@ -193,6 +212,15 @@ export function useServiceInvoiceDownload() {
       void queryClient.invalidateQueries({ queryKey: BILLING_KEY });
       void queryClient.invalidateQueries({ queryKey: BILLS_KEY });
     },
+  });
+}
+
+/** Baixar comprovante: asked on each click, as the nota fiscal is. */
+export function useBillReceipt() {
+  return useMutation({
+    mutationFn: (billId: string) => billingApi.getBillReceipt(billId),
+    gcTime: 0,
+    networkMode: 'always',
   });
 }
 

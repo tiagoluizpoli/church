@@ -492,7 +492,7 @@ describe('what is paid today', () => {
       { turningOff: TURNING_OFF, free: { lastDay: null } },
       /Desligando.*Sem custo durante a cortesia, funciona até 31\/12\s?Cancelar desligamento$/,
     ],
-    ['locked', { locked: true }, /Só leitura.*R\$\s99\/mês$/],
+    ['locked', { locked: true }, /Só para consulta.*R\$\s99\/mês$/],
     [
       'off, never tried',
       { isOn: false, trial: null },
@@ -521,7 +521,7 @@ describe('turning off with no price', () => {
     [
       'its last day, while locked',
       { turningOff: TURNING_OFF, locked: true },
-      'Continua só para leitura até 31/12 e depois desliga.',
+      'Continua só para consulta até 31/12 e depois desliga.',
     ],
     [
       'the latest time, when an Event holds it',

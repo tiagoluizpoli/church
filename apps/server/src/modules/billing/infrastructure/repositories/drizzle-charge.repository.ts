@@ -29,6 +29,7 @@ import type {
   FindChargeInput,
   FindChurchBillInput,
   FindCustomerInput,
+  FindPaidChargeInput,
   FindPayableChargeInput,
   ListCancelledChargesInput,
   ListChargeableBillsInput,
@@ -54,6 +55,7 @@ import type {
   ChargeRowInput,
   DrizzleChargeRepositoryInput,
 } from './drizzle-charge.repository.types';
+import { PAYING_CHARGE_FIRST, WAS_PAID } from './paid-charge-conditions';
 import { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
 import { getClient } from '@/modules/core/infrastructure/repositories/helpers';
 import {
@@ -319,6 +321,19 @@ export class DrizzleChargeRepository implements ChargeRepository {
     return row ? storedChargeOf({ row }) : null;
   }
 
+  async findPaidCharge({
+    billId,
+  }: FindPaidChargeInput): Promise<StoredCharge | null> {
+    // list-order: PAYING_CHARGE_FIRST ends in the id
+    const [row] = await this.db
+      .select(CHARGE_COLUMNS)
+      .from(charge)
+      .where(and(eq(charge.billId, billId), WAS_PAID))
+      .orderBy(...PAYING_CHARGE_FIRST)
+      .limit(1);
+    return row ? storedChargeOf({ row }) : null;
+  }
+
   async setChargeState({
     chargeId,
     state,
@@ -389,6 +404,7 @@ export class DrizzleChargeRepository implements ChargeRepository {
   async markBillPaid({
     billId,
     paidOn,
+    paidWith,
     learntAt,
     tx,
   }: MarkBillPaidInput): Promise<void> {
@@ -397,6 +413,7 @@ export class DrizzleChargeRepository implements ChargeRepository {
       .set({
         status: 'paid',
         paidOn: toDateColumn({ day: paidOn }),
+        paidWith,
         paidLearntAt: toDate({ instant: learntAt }),
       })
       .where(eq(bill.id, billId));

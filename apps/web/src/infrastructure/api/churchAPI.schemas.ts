@@ -6239,6 +6239,32 @@ export type PreviewNextBill200TurningOffItem = {
   day: string | null;
 };
 
+export type PreviewNextBill200ListPricesItemRangePricesItem = {
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     */
+  from: number;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  upTo: number | null;
+  /**
+     * @minimum -9007199254740991
+     * @maximum 9007199254740991
+     * @nullable
+     */
+  priceReais: number | null;
+};
+
+export type PreviewNextBill200ListPricesItem = {
+  module: string;
+  isOn: boolean;
+  rangePrices: PreviewNextBill200ListPricesItemRangePricesItem[];
+};
+
 export type PreviewNextBill200NoBillReason = typeof PreviewNextBill200NoBillReason[keyof typeof PreviewNextBill200NoBillReason];
 
 
@@ -6264,6 +6290,7 @@ export type PreviewNextBill200 = {
   notes: PreviewNextBill200NotesItem[];
   runningTrials: PreviewNextBill200RunningTrialsItem[];
   turningOff: PreviewNextBill200TurningOffItem[];
+  listPrices: PreviewNextBill200ListPricesItem[];
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991
@@ -6325,6 +6352,18 @@ export const GetBilling200CurrentBillStanding = {
   paid: 'paid',
   'nothing-to-pay': 'nothing-to-pay',
   'no-payer': 'no-payer',
+} as const;
+
+/**
+ * @nullable
+ */
+export type GetBilling200CurrentBillPaidWith = typeof GetBilling200CurrentBillPaidWith[keyof typeof GetBilling200CurrentBillPaidWith] | null;
+
+
+export const GetBilling200CurrentBillPaidWith = {
+  pix: 'pix',
+  boleto: 'boleto',
+  card: 'card',
 } as const;
 
 /**
@@ -6412,8 +6451,11 @@ export type GetBilling200CurrentBill = {
      */
   paidOn: string | null;
   /** @nullable */
+  paidWith: GetBilling200CurrentBillPaidWith;
+  /** @nullable */
   forgivenReason: GetBilling200CurrentBillForgivenReason;
   canPay: boolean;
+  canOpenReceipt: boolean;
   /** @nullable */
   serviceInvoice: GetBilling200CurrentBillServiceInvoice;
   lines: GetBilling200CurrentBillLinesItem[];
@@ -6592,6 +6634,18 @@ export const ListBills200BillsItemStanding = {
 /**
  * @nullable
  */
+export type ListBills200BillsItemPaidWith = typeof ListBills200BillsItemPaidWith[keyof typeof ListBills200BillsItemPaidWith] | null;
+
+
+export const ListBills200BillsItemPaidWith = {
+  pix: 'pix',
+  boleto: 'boleto',
+  card: 'card',
+} as const;
+
+/**
+ * @nullable
+ */
 export type ListBills200BillsItemForgivenReason = typeof ListBills200BillsItemForgivenReason[keyof typeof ListBills200BillsItemForgivenReason] | null;
 
 
@@ -6671,8 +6725,11 @@ export type ListBills200BillsItem = {
      */
   paidOn: string | null;
   /** @nullable */
+  paidWith: ListBills200BillsItemPaidWith;
+  /** @nullable */
   forgivenReason: ListBills200BillsItemForgivenReason;
   canPay: boolean;
+  canOpenReceipt: boolean;
   /** @nullable */
   serviceInvoice: ListBills200BillsItemServiceInvoice;
   lines: ListBills200BillsItemLinesItem[];
@@ -6859,6 +6916,57 @@ export const GetBillPayment503Error = {
 
 export type GetBillPayment503 = {
   error: GetBillPayment503Error;
+  message: string;
+};
+
+export type GetBillReceipt200 = {
+  /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
+  billId: string;
+  receiptUrl: string;
+};
+
+export type GetBillReceipt401 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillReceipt403 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillReceipt404 = {
+  error: string;
+  message: string;
+};
+
+export type GetBillReceipt409 = {
+  error: 'ACTIVE_CHURCH_SELECTION_REQUIRED';
+  message: string;
+} | {
+  error: string;
+  message: string;
+};
+
+export type GetBillReceipt422 = {
+  error: 'VALIDATION_ERROR';
+  message: string;
+  issues: unknown[];
+} | {
+  error: string;
+  message: string;
+  [key: string]: unknown;
+};
+
+export type GetBillReceipt503Error = typeof GetBillReceipt503Error[keyof typeof GetBillReceipt503Error];
+
+
+export const GetBillReceipt503Error = {
+  SERVICE_UNAVAILABLE: 'SERVICE_UNAVAILABLE',
+} as const;
+
+export type GetBillReceipt503 = {
+  error: GetBillReceipt503Error;
   message: string;
 };
 

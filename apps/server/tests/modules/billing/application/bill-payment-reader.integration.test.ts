@@ -92,12 +92,49 @@ describe('one payable charge per Bill', () => {
       // 2027-04-10 + 365 days, through 29/02/2028.
       boleto: {
         line: `FAKE-BOLETO-${chargeId}`,
-        pdfUrl: null,
+        pdfUrl: expect.stringMatching(/^data:application\/pdf;base64,/),
         validUntil: '2028-04-09',
       },
       cardPageUrl: `https://payments.fake.invalid/charges/${chargeId}`,
     });
     expect(await chargesOf(billId)).toHaveLength(1);
+  });
+
+  it('gives the receipt of a paid Bill only, and says so in the Bill (getBillReceipt)', async () => {
+    const { billId, chargeId } = await chargedApril();
+    at('2027-04-05 10:00');
+    const receipt = () =>
+      app().call({
+        as: OWNER,
+        church: CHURCH,
+        method: 'GET',
+        path: `/billing/bills/${billId}/receipt`,
+      });
+    const canOpenReceipt = async () => {
+      const read = await app().call({
+        as: OWNER,
+        church: CHURCH,
+        method: 'GET',
+        path: '/billing',
+      });
+      return read.json().currentBill.canOpenReceipt;
+    };
+    const early = await receipt();
+    expect(early.statusCode).toBe(409);
+    expect(early.json()).toMatchObject({ error: 'BILL_RECEIPT_NOT_AVAILABLE' });
+    expect(await canOpenReceipt()).toBe(false);
+    await deliver((await fake.confirm({ chargeId })).eventId);
+    await tick('2027-04-05 10:02');
+
+    const response = await receipt();
+
+    expect(response.statusCode).toBe(200);
+    expect(response.headers['cache-control']).toBe('private, no-store');
+    expect(response.json()).toEqual({
+      billId,
+      receiptUrl: (await fake.getCharge({ chargeId }))?.receiptUrl,
+    });
+    expect(await canOpenReceipt()).toBe(true);
   });
 
   it('refuses a paid Bill as BILL_NOT_PAYABLE', async () => {

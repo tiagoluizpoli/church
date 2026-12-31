@@ -265,6 +265,22 @@ describe('AsaasPaymentProvider', () => {
       }
     });
 
+    it.each([
+      ['PIX', 'RECEIVED', 'pix'],
+      ['BOLETO', 'CONFIRMED', 'boleto'],
+      ['CREDIT_CARD', 'CONFIRMED', 'card'],
+      // Never guessed: the type as created, one we don't know, and money taken by hand.
+      ['UNDEFINED', 'RECEIVED', null],
+      ['TRANSFER', 'RECEIVED', null],
+      ['BOLETO', 'RECEIVED_IN_CASH', null],
+    ])('reads what a charge was paid with: %s, %s', async (type, status, paidWith) => {
+      const { chargeId } = await charge();
+      expect((await provider.getCharge({ chargeId }))?.paidWith).toBeNull();
+      server.pay(chargeId, status, type);
+
+      expect((await provider.getCharge({ chargeId }))?.paidWith).toBe(paidWith);
+    });
+
     it("reads a part refunded as refunded in part, still the Bill's live charge", async () => {
       const first = await charge();
       server.pay(first.chargeId);

@@ -35,6 +35,7 @@ export interface ChurchBillView
     | 'status'
     | 'hasPayer'
     | 'hasPayableCharge'
+    | 'paidThrough'
     | 'payerAttachedAt'
     | 'firstChargeAt'
     | 'backToUnpaidAt'
@@ -42,6 +43,8 @@ export interface ChurchBillView
   standing: BillStanding;
   /** Pagar agora is offered. */
   canPay: boolean;
+  /** Paid, and its provider can be asked for the receipt. */
+  canOpenReceipt: boolean;
   /** Its Service Invoice; null with none and none coming. */
   serviceInvoice: BillInvoiceView | null;
 }

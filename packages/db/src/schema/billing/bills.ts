@@ -26,6 +26,9 @@ export const BILL_STATUSES = [
 /** Why a Bill is forgiven; the Church never sees a Waiver's own reason. */
 export const BILL_FORGIVEN_REASONS = ['below_minimum', 'waived'] as const;
 
+/** What a Bill was paid with. */
+export const BILL_PAID_WITH = ['pix', 'boleto', 'card'] as const;
+
 export const BILL_LINE_KINDS = ['full', 'pro-rated'] as const;
 
 export const PAYMENT_HISTORY_KINDS = [
@@ -92,6 +95,8 @@ export const bill = pgTable(
     status: text('status', { enum: BILL_STATUSES }).notNull(),
     /** The day the payer paid. */
     paidOn: date('paid_on', { mode: 'date' }),
+    /** What it was paid with; null when the provider doesn't say. A reopened Bill keeps it, so read it only on a paid one. */
+    paidWith: text('paid_with', { enum: BILL_PAID_WITH }),
     /** When we learnt it was paid. */
     paidLearntAt: timestamp('paid_learnt_at', {
       withTimezone: true,
@@ -136,6 +141,10 @@ export const bill = pgTable(
     check(
       'bill_status_check',
       sql`${table.status} in ('unpaid', 'paid', 'nothing-to-pay', 'forgiven')`,
+    ),
+    check(
+      'bill_paid_with_check',
+      sql`${table.paidWith} is null OR ${table.paidWith} in ('pix', 'boleto', 'card')`,
     ),
     check(
       'bill_forgiven_reason_check',

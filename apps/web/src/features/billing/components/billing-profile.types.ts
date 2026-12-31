@@ -8,6 +8,8 @@ import type { CepAddress } from '@/shared/church-settings/cep-client.types';
 export interface BillingPageProps {
   /** A Module's name on screen. */
   nameOf: (module: string) => string;
+  /** Faixa de preço, from Módulos: what sets the amounts, and every price. */
+  priceRange?: ReactNode;
   /** Panels from other features, which the route places at the foot of the page. */
   children?: ReactNode;
 }
@@ -20,10 +22,16 @@ export interface MissingProfileAlertProps {
 export interface AddProfileButtonProps {
   /** Tells what holds the button to stay while its dialog is open. */
   onEditingChange?: (editing: boolean) => void;
+  /** The screen's one main button, where nothing can be paid without the details. */
+  isMain?: boolean;
+  /** "Adicionar" alone, beside words that already say what. */
+  isShort?: boolean;
 }
 
 export interface BillingProfilePanelProps {
   profile: GetBillingProfile200;
+  /** Something above already asks for the details: the empty panel doesn't again. */
+  isAskedAbove: boolean;
 }
 
 export interface BillingProfileDialogProps {
@@ -102,3 +110,8 @@ export interface MaskedDocumentInput {
   /** Uppercase, no mask. */
   document: string;
 }
+
+export type AsksForProfileInput = Pick<
+  GetBillingProfile200,
+  'saved' | 'paidModuleOn' | 'courtesyHidesAlert'
+>;

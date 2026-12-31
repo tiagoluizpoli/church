@@ -233,6 +233,15 @@ Review with the accountant, before it:
 - `simpleNationalType` and `simpleNationalIbsCbsTaxRegime` in the Asaas account;
 - the IBS/CBS codes in our `optionalCodes`: which to send, and from when.
 
+## Simulating a payment on a developer's machine
+
+`bun run billing:simulate-payment <church slug> [yyyy-MM]` pays that month's
+Bill (this month's when omitted) in the worktree's development database, as if
+the payer had. Leave Pagar agora open meanwhile: the running server applies the
+payment within a minute and the window turns to "Pagamento confirmado". The
+boleto and the comprovante are test PDFs then. `bun run db:seed:billing-states`
+puts the test Churches back as they were.
+
 ## Simulating a Service Invoice
 
 `operator simulate-invoice --environment <env> --church <slug or id> --month

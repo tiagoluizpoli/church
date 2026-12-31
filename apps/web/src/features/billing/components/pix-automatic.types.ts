@@ -9,6 +9,8 @@ export type PixAutomaticState = GetBilling200['pixAutomatic'];
 
 export interface PixSectionProps {
   pix: StartPixAutomatic200['pix'];
+  /** A line under the title. */
+  note?: string;
 }
 
 export interface PaymentMethodPanelProps {

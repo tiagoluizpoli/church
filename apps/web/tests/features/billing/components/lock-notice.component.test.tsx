@@ -195,6 +195,7 @@ beforeEach(() => {
         notes: [],
         runningTrials: [],
         turningOff: [],
+        listPrices: [],
         totalCentavos: 0,
       }),
     ),
@@ -416,6 +417,32 @@ describe('the banner for the Owner and Finance', () => {
     expect(
       within(dialog).getByText(m.billing_profile_dialog_description_unsaved()),
     ).toBeVisible();
+  });
+
+  it('shows Pagar agora as busy until its window is on screen', async () => {
+    let answer = () => {};
+    const asked = new Promise<void>((resolve) => {
+      answer = resolve;
+    });
+    mswServer.use(
+      http.get(`${API}/billing/profile`, async () => {
+        await asked;
+        return HttpResponse.json(profile);
+      }),
+    );
+    openCorePage();
+    const pay = within(await banner()).getByRole('button', {
+      name: m.billing_pay_now(),
+    });
+    await userEvent.click(pay);
+    await waitFor(() => expect(pay).toHaveAttribute('aria-disabled', 'true'));
+    expect(screen.queryByRole('dialog')).toBeNull();
+
+    answer();
+    await screen.findByTestId('pay-now-dialog');
+    await waitFor(() =>
+      expect(pay).not.toHaveAttribute('aria-disabled', 'true'),
+    );
   });
 
   it('goes away after paying, without a reload', async () => {

@@ -9,7 +9,10 @@ import type {
   NoBillReason,
 } from '@/modules/billing/domain/services/bill/next-bill.types';
 import type { ChurchId } from '@/modules/core/domain/branded-ids/church-id';
-import type { IModuleSwitchBilling } from '@/modules/core/domain/contracts/application/module-switch-billing';
+import type {
+  IModuleSwitchBilling,
+  ModuleListPrice,
+} from '@/modules/core/domain/contracts/application/module-switch-billing';
 import type { ChurchRepository } from '@/modules/core/domain/contracts/infrastructure/church.repository';
 import type { ChurchModuleRepository } from '@/modules/core/domain/contracts/infrastructure/church-module.repository';
 import type { ErrorReporter } from '@/shared/domain/contracts/infrastructure/error-reporter';
@@ -42,12 +45,20 @@ export interface WaitingTurnOff {
   day: CalendarDay | null;
 }
 
+/** What a paid Module costs today at every Member Range, on or off. */
+export interface NextBillListPrice
+  extends Pick<ModuleListPrice, 'module' | 'rangePrices'> {
+  /** With the asked changes made. */
+  isOn: boolean;
+}
+
 export type PreviewNextBillOutcome =
   | {
       kind: 'previewed';
       bill: NextBill;
       runningTrials: RunningTrial[];
       turningOff: WaitingTurnOff[];
+      listPrices: NextBillListPrice[];
       /** Why next month gets no Bill; null when one is issued, at R$ 0 too. */
       noBillReason: NoBillReason | null;
       /** Only when `locked`: the overdue Bills, all to be paid for one to come after all. */

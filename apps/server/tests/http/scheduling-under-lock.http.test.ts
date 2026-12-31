@@ -957,7 +957,9 @@ describe('archiving a Role or Sector in a Configuração padrão under the Lock'
 
   it('says the schedule is read-only, never to turn it on, never "unpaid"', () => {
     const sentence = m.error_scheduling_read_only();
-    expect(sentence).toBe('A escala está em modo somente leitura agora.');
+    expect(sentence).toBe(
+      'A escala está só para consulta agora: dá para ver, mas não mudar nada.',
+    );
     expect(sentence).not.toMatch(/lig|pag|fatura|atras/i);
   });
 

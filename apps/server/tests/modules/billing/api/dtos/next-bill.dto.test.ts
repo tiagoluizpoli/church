@@ -19,6 +19,13 @@ const billWith = (line: object) => ({
   notes: [{ module: 'scheduling', locked: true }],
   runningTrials: [],
   turningOff: [],
+  listPrices: [
+    {
+      module: 'scheduling',
+      isOn: true,
+      rangePrices: [{ from: 151, upTo: 500, priceReais: 99 }],
+    },
+  ],
   totalCentavos: 6387,
 });
 

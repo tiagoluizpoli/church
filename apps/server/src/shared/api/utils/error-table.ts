@@ -37,6 +37,10 @@ export const CORE_ERROR_TABLE: Record<CoreErrorCode, ErrorEntry> = {
     status: 409,
     message: m.error_bill_not_payable,
   },
+  BILL_RECEIPT_NOT_AVAILABLE: {
+    status: 409,
+    message: m.error_bill_receipt_not_available,
+  },
   SERVICE_INVOICE_NOT_AVAILABLE: {
     status: 409,
     message: m.error_service_invoice_not_available,

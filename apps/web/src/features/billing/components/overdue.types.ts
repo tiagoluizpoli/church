@@ -18,9 +18,15 @@ export interface OverduePayWindow {
   trigger: HTMLElement;
 }
 
-export type OpenOverduePay = (opened: OverduePayWindow) => void;
+export interface OverduePayControl {
+  open: (opened: OverduePayWindow) => void;
+  /** The Bill whose window was asked for and isn't on screen yet. */
+  openingBillId?: string;
+}
 
 export interface OverduePayFlowProps extends OverduePayWindow {
+  /** A window is on screen: the button stops waiting. */
+  onShown: () => void;
   onClose: () => void;
 }
 

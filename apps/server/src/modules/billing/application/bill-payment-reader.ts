@@ -3,6 +3,7 @@ import type { IBillCharger } from '../domain/contracts/application/bill-charger'
 import type {
   BillPaymentOutcome,
   BillPaymentReaderDependencies,
+  BillReceiptOutcome,
   IBillPaymentReader,
   InstructionsOfInput,
   ReadBillPaymentInput,
@@ -16,6 +17,7 @@ import type {
 import { PaymentProviderError } from '../domain/errors/payment-provider-error';
 
 const NOT_PAYABLE: BillPaymentOutcome = { kind: 'not-payable' };
+const NO_RECEIPT: BillReceiptOutcome = { kind: 'not-available' };
 
 /**
  * Pagar agora (spec #1551 section 12): a Church's own Bill's payment
@@ -71,6 +73,21 @@ export class BillPaymentReader implements IBillPaymentReader {
     }
     const { totalCentavos } = bill;
     return { kind: 'ready', billId, totalCentavos, instructions };
+  }
+
+  async openReceipt({
+    churchId,
+    billId,
+  }: ReadBillPaymentInput): Promise<BillReceiptOutcome> {
+    const { chargeRepository: repository, paymentProvider: provider } = this;
+    const bill = await repository.findChurchBill({ churchId, billId });
+    if (!bill) return { kind: 'not-found' };
+    if (bill.status !== 'paid') return NO_RECEIPT;
+    const charge = await repository.findPaidCharge({ billId });
+    if (charge?.provider !== provider.provider) return NO_RECEIPT;
+    const read = await provider.getCharge({ chargeId: charge.reference });
+    if (!read?.receiptUrl) return NO_RECEIPT;
+    return { kind: 'ready', receiptUrl: read.receiptUrl };
   }
 
   /** Null when the charge stopped being payable: its state is applied first. */

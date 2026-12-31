@@ -22,7 +22,7 @@ export interface GetBillingStandingInput {
   logError: (message: string) => void;
 }
 
-/** An overdue Bill on the Faturamento ruler: Vencimento, Aviso, Último aviso, Só leitura. */
+/** An overdue Bill on the Faturamento ruler: Vencimento, Aviso, Último aviso, Só para consulta. */
 export interface OverdueBillView extends GraceDates {
   billId: string;
   /** The month it covers: its 1st. */

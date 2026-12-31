@@ -17,6 +17,16 @@ export type BillPaymentOutcome =
   | { kind: 'not-found' }
   | { kind: 'not-payable' };
 
+export type BillReceiptOutcome =
+  | {
+      kind: 'ready';
+      /** The provider's receipt, read now. Never stored and never logged. */
+      receiptUrl: string;
+    }
+  | { kind: 'not-found' }
+  /** The Bill isn't paid, or its provider has no receipt of it. */
+  | { kind: 'not-available' };
+
 export interface BillPaymentReady {
   kind: 'ready';
   billId: string;
@@ -27,10 +37,13 @@ export interface BillPaymentReady {
 /**
  * Pagar agora (spec #1551 section 12, `getBillPayment`): the payment
  * instructions of a Church's Bill's payable charge. Once its boleto and Pix
- * QR have run out, the charge is replaced by one due today (Q10).
+ * QR have run out, the charge is replaced by one due today (Q10). Once paid,
+ * the provider's receipt (comprovante) of it.
  */
 export interface IBillPaymentReader {
   read(input: ReadBillPaymentInput): Promise<BillPaymentOutcome>;
+  /** Asks the provider for a fresh link. */
+  openReceipt(input: ReadBillPaymentInput): Promise<BillReceiptOutcome>;
 }
 
 export interface BillPaymentReaderDependencies {

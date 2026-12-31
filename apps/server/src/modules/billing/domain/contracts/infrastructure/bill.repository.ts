@@ -1,5 +1,9 @@
 import type { CalendarDay, Instant } from '@lunalabs/time';
 import type { BillingProfile } from '@/modules/billing/domain/billing-profile';
+import type {
+  PaidWith,
+  PaymentProviderName,
+} from '@/modules/billing/domain/contracts/infrastructure/payment-provider';
 import type { StoredBillStatus } from '@/modules/billing/domain/services/bill/bill-standing.types';
 import type { IssuedBill } from '@/modules/billing/domain/services/bill/issued-bill.types';
 import type { BilledThisMonth } from '@/modules/billing/domain/services/bill/next-bill.types';
@@ -86,11 +90,15 @@ export interface ChurchBillSummary {
   status: StoredBillStatus;
   /** The day its payment counts, in the Church's time zone; null with none. */
   paidOn: CalendarDay | null;
+  /** What it was paid with; null with no payment, or when unknown. */
+  paidWith: PaidWith | null;
   forgivenReason: 'below_minimum' | 'waived' | null;
   /** It has a payer snapshot. */
   hasPayer: boolean;
   /** It has a payable charge at the provider. */
   hasPayableCharge: boolean;
+  /** The provider of a charge of it that was paid; null with none. */
+  paidThrough: PaymentProviderName | null;
   /** When a payer was given to it after issue; null when issued with one, or with none. */
   payerAttachedAt: Instant | null;
   /** When its first charge was created; null with none. */

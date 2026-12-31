@@ -277,9 +277,13 @@ export class AsaasDocsServer {
       .map(({ id }) => id);
   }
 
-  /** The payer paid by Pix today: RECEIVED (Pix has no CONFIRMED step). */
-  pay(chargeId: string, status = 'RECEIVED'): void {
+  /**
+   * The payer paid by Pix today: RECEIVED (Pix has no CONFIRMED step). The
+   * type stays as created unless given: Asaas doesn't document it changing.
+   */
+  pay(chargeId: string, status = 'RECEIVED', billingType?: string): void {
     const payment = this.payment(chargeId);
+    payment.billingType = billingType ?? payment.billingType;
     payment.status = status;
     payment.paymentDate = this.today();
     this.emit(
@@ -846,6 +850,11 @@ export class AsaasDocsServer {
         payment.daysAfterDueDateToRegistrationCancellation,
       invoiceUrl: `https://sandbox.asaas.com/i/${shortId}`,
       bankSlipUrl: `https://sandbox.asaas.com/b/pdf/${shortId}`,
+      // https://docs.asaas.com/docs/webhook-para-cobrancas: a paid charge's.
+      transactionReceiptUrl:
+        payment.paymentDate === null
+          ? null
+          : `https://sandbox.asaas.com/comprovantes/${shortId}`,
       refunds:
         payment.refunds.length === 0
           ? null

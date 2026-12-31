@@ -13184,7 +13184,8 @@ paths:
         covers, or the pro-rated rest of this month) in centavos rounded line by
         line, notes for Modules still in their Trial on that 1st, the last day
         of every Trial running today (`runningTrials`), the day every waiting
-        turn-off applies (`turningOff`), and the total. A month that gets no
+        turn-off applies (`turningOff`), what every paid Module costs today at
+        each Member Range (`listPrices`), and the total. A month that gets no
         Bill answers why in `noBillReason`, with no line: a Courtesy, no paid
         Module on, only locked ones (with how many Bills are overdue, in
         `overdueBills`), or only ones that go off before the 1st. Changes
@@ -13352,6 +13353,44 @@ paths:
                         - module
                         - day
                       additionalProperties: false
+                  listPrices:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        module:
+                          type: string
+                        isOn:
+                          type: boolean
+                        rangePrices:
+                          type: array
+                          items:
+                            type: object
+                            properties:
+                              from:
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              upTo:
+                                nullable: true
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                              priceReais:
+                                nullable: true
+                                type: integer
+                                minimum: -9007199254740991
+                                maximum: 9007199254740991
+                            required:
+                              - from
+                              - upTo
+                              - priceReais
+                            additionalProperties: false
+                      required:
+                        - module
+                        - isOn
+                        - rangePrices
+                      additionalProperties: false
                   totalCentavos:
                     type: integer
                     minimum: -9007199254740991
@@ -13376,6 +13415,7 @@ paths:
                   - notes
                   - runningTrials
                   - turningOff
+                  - listPrices
                   - totalCentavos
                 additionalProperties: false
         "401":
@@ -13556,6 +13596,13 @@ paths:
                         type: string
                         format: date
                         pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                      paidWith:
+                        nullable: true
+                        type: string
+                        enum:
+                          - pix
+                          - boleto
+                          - card
                       forgivenReason:
                         nullable: true
                         type: string
@@ -13563,6 +13610,8 @@ paths:
                           - below_minimum
                           - waived
                       canPay:
+                        type: boolean
+                      canOpenReceipt:
                         type: boolean
                       serviceInvoice:
                         nullable: true
@@ -13630,8 +13679,10 @@ paths:
                       - totalCentavos
                       - standing
                       - paidOn
+                      - paidWith
                       - forgivenReason
                       - canPay
+                      - canOpenReceipt
                       - serviceInvoice
                       - lines
                     additionalProperties: false
@@ -13934,6 +13985,13 @@ paths:
                           type: string
                           format: date
                           pattern: ^(?:(?:\d\d[2468][048]|\d\d[13579][26]|\d\d0[48]|[02468][048]00|[13579][26]00)-02-29|\d{4}-(?:(?:0[13578]|1[02])-(?:0[1-9]|[12]\d|3[01])|(?:0[469]|11)-(?:0[1-9]|[12]\d|30)|(?:02)-(?:0[1-9]|1\d|2[0-8])))$
+                        paidWith:
+                          nullable: true
+                          type: string
+                          enum:
+                            - pix
+                            - boleto
+                            - card
                         forgivenReason:
                           nullable: true
                           type: string
@@ -13941,6 +13999,8 @@ paths:
                             - below_minimum
                             - waived
                         canPay:
+                          type: boolean
+                        canOpenReceipt:
                           type: boolean
                         serviceInvoice:
                           nullable: true
@@ -14008,8 +14068,10 @@ paths:
                         - totalCentavos
                         - standing
                         - paidOn
+                        - paidWith
                         - forgivenReason
                         - canPay
+                        - canOpenReceipt
                         - serviceInvoice
                         - lines
                       additionalProperties: false
@@ -14366,6 +14428,167 @@ paths:
                   - pix
                   - boleto
                   - cardPageUrl
+                additionalProperties: false
+        "401":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "403":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "404":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+        "409":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - ACTIVE_CHURCH_SELECTION_REQUIRED
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: false
+        "422":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                anyOf:
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                        enum:
+                          - VALIDATION_ERROR
+                      message:
+                        type: string
+                      issues:
+                        type: array
+                        items: {}
+                    required:
+                      - error
+                      - message
+                      - issues
+                    additionalProperties: false
+                  - type: object
+                    properties:
+                      error:
+                        type: string
+                      message:
+                        type: string
+                    required:
+                      - error
+                      - message
+                    additionalProperties: {}
+        "503":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  error:
+                    type: string
+                    enum:
+                      - SERVICE_UNAVAILABLE
+                  message:
+                    type: string
+                required:
+                  - error
+                  - message
+                additionalProperties: false
+  /api/v1/billing/bills/{billId}/receipt:
+    get:
+      operationId: getBillReceipt
+      summary: Open a paid Bill's payment receipt (comprovante)
+      tags:
+        - billing
+      description: "The link of the provider's receipt of the Bill's payment, asked of
+        the provider for this answer. It is never stored, logged or cached
+        (`Cache-Control: no-store`): open it at once and ask again next time. A
+        Bill that isn't paid, whose provider has no receipt of it or can't be
+        asked (billing is off), is refused as `BILL_RECEIPT_NOT_AVAILABLE`. A
+        Bill of another Church is not found. Only who may see the Church's
+        bills: the Owner and Finance."
+      parameters:
+        - schema:
+            type: string
+            format: uuid
+            pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+          in: path
+          name: billId
+          required: true
+      responses:
+        "200":
+          description: Default Response
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  billId:
+                    type: string
+                    format: uuid
+                    pattern: ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$
+                  receiptUrl:
+                    type: string
+                required:
+                  - billId
+                  - receiptUrl
                 additionalProperties: false
         "401":
           description: Default Response

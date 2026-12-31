@@ -1,6 +1,7 @@
 import { m } from '@church/i18n/messages';
 import type {
   AddressLineInput,
+  AsksForProfileInput,
   BillingProfileDraft,
   BodyOfInput,
   CepField,
@@ -134,3 +135,10 @@ export function maskedDocument({ document }: MaskedDocumentInput): string {
   }
   return formatCnpj({ cnpj: document });
 }
+
+/** A paid Module is on with nobody to charge, and no Courtesy holds the question back. */
+export const asksForProfile = ({
+  saved,
+  paidModuleOn,
+  courtesyHidesAlert,
+}: AsksForProfileInput) => !saved && paidModuleOn && !courtesyHidesAlert;

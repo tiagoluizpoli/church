@@ -13,6 +13,8 @@ export const billReceiptResponseSchema = z.object({
 
 export const billPaymentResponseSchema = z.object({
   billId: z.uuid(),
+  /** The company that handles this Bill's charge: whoever pays is told its name. */
+  provider: z.enum(['asaas', 'fake']),
   /** What the payer pays, in centavos: the Bill's total. */
   totalCentavos: z.number().int(),
   pix: z.object({

@@ -6843,6 +6843,14 @@ export type GetBillStatus503 = {
   message: string;
 };
 
+export type GetBillPayment200Provider = typeof GetBillPayment200Provider[keyof typeof GetBillPayment200Provider];
+
+
+export const GetBillPayment200Provider = {
+  asaas: 'asaas',
+  fake: 'fake',
+} as const;
+
 export type GetBillPayment200Pix = {
   copyPaste: string;
   qrImagePngBase64: string;
@@ -6862,6 +6870,7 @@ export type GetBillPayment200Boleto = {
 export type GetBillPayment200 = {
   /** @pattern ^([0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-8][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$ */
   billId: string;
+  provider: GetBillPayment200Provider;
   /**
      * @minimum -9007199254740991
      * @maximum 9007199254740991

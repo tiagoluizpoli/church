@@ -72,7 +72,8 @@ export class BillPaymentReader implements IBillPaymentReader {
       if (!instructions) return NOT_PAYABLE;
     }
     const { totalCentavos } = bill;
-    return { kind: 'ready', billId, totalCentavos, instructions };
+    const { provider } = charge;
+    return { kind: 'ready', billId, provider, totalCentavos, instructions };
   }
 
   async openReceipt({

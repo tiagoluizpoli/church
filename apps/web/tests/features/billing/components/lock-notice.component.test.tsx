@@ -242,6 +242,7 @@ beforeEach(() => {
       if (paidOnRead) state = 'paid';
       return HttpResponse.json({
         billId: 'b1',
+        provider: 'asaas',
         totalCentavos: 9900,
         pix: { copyPaste: 'PIX', qrImagePngBase64: 'iVBORw0KGgo=' },
         boleto: null,

@@ -126,7 +126,7 @@ export function PayNowDialog({
               </div>
             </div>
             {data.cardPageUrl ? (
-              <SendBillButton bill={bill} pageUrl={data.cardPageUrl} />
+              <SendBillButton bill={bill} payment={data} />
             ) : null}
           </>
         ) : undefined

@@ -4,7 +4,7 @@
 # from the Dokploy environment as single-quoted literals (bcrypt hashes contain $).
 services:
   ntfy:
-    image: binwiederhier/ntfy:v2.38.4
+    image: binwiederhier/ntfy:v2.41.0
     command: serve
     restart: unless-stopped
     environment:
@@ -25,7 +25,7 @@ services:
       timeout: 10s
       retries: 3
   uptime-kuma:
-    image: louislam/uptime-kuma:2.5.13-slim
+    image: louislam/uptime-kuma:2.5.14-slim
     restart: unless-stopped
     # Tailnet only: host networking bound to the VPS tailnet address. Docker's
     # published ports go through FORWARD, which drops tailnet traffic here.
@@ -40,7 +40,7 @@ services:
   # Same config as the homelab's (homelab.compose.yml), held equal by
   # tooling/tests/deployment/observability-compose.test.ts.
   alloy:
-    image: grafana/alloy:v1.22.0
+    image: grafana/alloy:v1.23.0
     restart: unless-stopped
     mem_limit: 256m
     network_mode: host

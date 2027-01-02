@@ -26,11 +26,13 @@ import { DAY_MS } from '../../libs/time/src/utc-calendar';
  */
 
 // modules: develop-modules' deploy target until the #1534 landing removes it.
+// pilot: Igreja da Restauração's public test site on the VPS.
 const ENVIRONMENTS = [
   'development',
   'staging',
   'production',
   'modules',
+  'pilot',
 ] as const;
 type Environment = (typeof ENVIRONMENTS)[number];
 

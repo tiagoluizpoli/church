@@ -35,6 +35,12 @@ const deploy = Bun.YAML.parse(
 const ciTriggers = (ci as unknown as { on: { push: { branches: string[] } } })
   .on;
 
+const DEPLOYED_BRANCHES = [
+  'develop',
+  'develop-modules',
+  'feat/pilot-church-seed',
+];
+
 // A GitHub Actions expression.
 const EXPRESSION = (path: string) => `$${'{{'} ${path} }}`;
 const TARGET = EXPRESSION('needs.checks.outputs.environment');
@@ -44,20 +50,20 @@ function runs(job: DeployJob): string {
 }
 
 describe('deploy-development workflow', () => {
-  it('deploys only pushes to develop and develop-modules', () => {
+  it('deploys only pushes to develop, develop-modules and the pilot branch', () => {
     expect(Object.keys(deploy.on)).toEqual(['push']);
-    expect(deploy.on.push.branches).toEqual(['develop', 'develop-modules']);
+    expect(deploy.on.push.branches).toEqual(DEPLOYED_BRANCHES);
   });
 
-  it('maps develop to development and develop-modules to modules', () => {
+  it('maps develop to development, develop-modules to modules and the pilot branch to pilot', () => {
     expect(deploy.jobs.checks.outputs?.environment).toBe(
       EXPRESSION(
-        "github.ref_name == 'develop-modules' && 'modules' || 'development'",
+        "github.ref_name == 'develop-modules' && 'modules' || github.ref_name == 'feat/pilot-church-seed' && 'pilot' || 'development'",
       ),
     );
   });
 
-  it('waits for a check that CI actually runs on a push of either branch', () => {
+  it('waits for a check that CI actually runs on a push of each branch', () => {
     const commands = runs(deploy.jobs.checks);
     const waited = commands.match(/--check="([^"]+)"/)?.[1];
     const fastGate = ci.jobs['fast-gate'];
@@ -65,7 +71,7 @@ describe('deploy-development workflow', () => {
     expect(waited).toBe(fastGate?.name);
     expect(commands).toContain('--branch="$GITHUB_REF_NAME"');
     expect(fastGate?.if).toBe("github.event_name == 'push'");
-    expect(ciTriggers.push.branches).toEqual(['develop', 'develop-modules']);
+    expect(ciTriggers.push.branches).toEqual(DEPLOYED_BRANCHES);
   });
 
   it('deploys after the checks select the revision and the images exist', () => {
@@ -94,10 +100,10 @@ describe('deploy-development workflow', () => {
       step.run?.includes('docker compose'),
     );
 
-    // development keeps its own Mailpit; modules sends into development's.
+    // development keeps its own Mailpit; modules and pilot share their host's.
     expect(compose?.env?.OVERLAY).toBe(
       EXPRESSION(
-        "needs.checks.outputs.environment == 'modules' && 'compose.shared-mailpit.yml' || 'compose.mailpit.yml'",
+        "needs.checks.outputs.environment == 'development' && 'compose.mailpit.yml' || 'compose.shared-mailpit.yml'",
       ),
     );
     expect(compose?.run).toContain('-f "deployment/$OVERLAY"');

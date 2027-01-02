@@ -692,11 +692,14 @@ describe('deploy rollout', () => {
     expect(result.output).not.toContain('rejected');
   });
 
-  it('deploys the modules target: a development runtime on its own database and backups', async () => {
-    state.environment = 'modules';
-    state.compose.env = composeEnv('development', 'church_modules');
+  it.each([
+    'modules',
+    'pilot',
+  ])('deploys the %s target: a development runtime on its own database and backups', async (environment) => {
+    state.environment = environment;
+    state.compose.env = composeEnv('development', `church_${environment}`);
 
-    const result = await runDeploy(rolloutArgs({ environment: 'modules' }));
+    const result = await runDeploy(rolloutArgs({ environment }));
 
     expect(result.exitCode).toBe(0);
     expect(downstreamCalls()).toEqual([
@@ -706,8 +709,8 @@ describe('deploy rollout', () => {
     ]);
     const record = requests.find((r) => r.path === RECORDS && r.body);
     expect(JSON.parse(record?.body ?? '{}')).toMatchObject({
-      environment: 'verified-modules',
-      payload: { environment: 'modules' },
+      environment: `verified-${environment}`,
+      payload: { environment },
     });
   });
 

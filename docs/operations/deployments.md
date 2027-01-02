@@ -206,6 +206,22 @@ The target is seeded with the development recipe. When a migration cannot
 apply to its data, reseed it: see
 [the modules target](environment-reset.md#the-modules-target).
 
+## The pilot target
+
+A test site for Igreja da Restauração on the VPS. A push to `feat/pilot-church-seed`
+deploys it the way `develop-modules` deploys `modules`: runtime
+`CHURCH_ENVIRONMENT=development`, role and database `church_pilot`, bucket
+`church-pilot`, backups under `pilot/pre-deployment`, verified rollouts in
+`verified-pilot`. It has no Mailpit of its own: every email goes to staging's
+inbox, and its Resend key is a placeholder, so none reaches a real person.
+
+A deployment never seeds. To load the Church, or replace it along with
+everything done in it, run `bun run db:seed:pilot-church:deployed` from a
+checkout on the tailnet, with the pilot compose's runtime variables in the
+process environment and `DATABASE_URL` pointing at the VPS's tailnet address.
+It reads the people's names from `pilot-church-people.json` in the shared Git
+directory, so they never enter the repository or an image.
+
 ## Running it by hand
 
 From a checkout of the revision, with the variables above in the shell:

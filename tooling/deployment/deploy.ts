@@ -58,17 +58,21 @@ import { parseArgs } from 'node:util';
  */
 
 // modules: develop-modules' deploy target until the #1534 landing removes it.
+// pilot: Igreja da Restauração's public test site on the VPS.
 const ENVIRONMENTS = [
   'development',
   'staging',
   'production',
   'modules',
+  'pilot',
 ] as const;
 type Environment = (typeof ENVIRONMENTS)[number];
 
-/** The CHURCH_ENVIRONMENT a target runs as: modules runs the development app. */
+/** The CHURCH_ENVIRONMENT a target runs as: modules and pilot run the development app. */
 function runtimeEnvironment(environment: Environment): string {
-  return environment === 'modules' ? 'development' : environment;
+  return environment === 'modules' || environment === 'pilot'
+    ? 'development'
+    : environment;
 }
 
 const REVISION = /^[0-9a-f]{40}$/;

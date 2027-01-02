@@ -7,7 +7,8 @@ on:
     # (#881). Not master: only
     # release PRs land there, already fully validated by the Release Gate,
     # and releases deploy from a published release, not from this run.
-    branches: [develop, develop-modules]
+    # feat/pilot-church-seed deploys the pilot target the same way.
+    branches: [develop, develop-modules, feat/pilot-church-seed]
   pull_request:
     # spec/**: a ticket's draft PR into its spec branch runs the Develop Gate
     # as the ticket's full check (docs/agents/tooling.md, "Ticket PR into its

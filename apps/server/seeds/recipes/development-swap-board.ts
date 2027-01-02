@@ -31,6 +31,8 @@ import {
 import { UserId } from '@/modules/core/domain/branded-ids/user-id';
 
 const KIDS = 'Kids';
+/** The Volunteer persona, whose own next Shift people and tests open. */
+const VOLUNTEER_PERSONA = 'rafael.moura@igreja-semente.test';
 /** The default undo window (UI: Desfazer) the seeded closes waited out. */
 const UNDO_WINDOW_MS = 10_000;
 const NO_HISTORY: HistoryBlueprint = {
@@ -200,6 +202,12 @@ export async function loadDevelopmentSwapBoard({
     target: coveredTarget,
     email: replacement.email,
     assignedAt: coveredAt,
+  });
+  // Rotation alone does not reach him in a month of four Sundays.
+  ledger.place({
+    target: auxiliarOf(chronological.at(-1)),
+    email: VOLUNTEER_PERSONA,
+    assignedAt,
   });
   staffByRotation({ ledger, shifts, history: NO_HISTORY, assignedAt });
 

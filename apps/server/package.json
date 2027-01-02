@@ -17,6 +17,8 @@
     "export:openapi": "CHURCH_EXEC_PURPOSE=development varlock run --path . -- bun run src/scripts/export-openapi.ts",
     "db:reseed:dev": "CHURCH_EXEC_PURPOSE=development varlock run --path . -- bun seeds/development/reseed-dev.ts",
     "db:seed:billing-states": "CHURCH_EXEC_PURPOSE=development varlock run --path . -- bun seeds/development/load-billing-states.ts",
+    "db:seed:pilot-church": "CHURCH_EXEC_PURPOSE=development varlock run --path . -- bun seeds/development/load-pilot-church.ts",
+    "db:seed:pilot-church:deployed": "CHURCH_EXEC_PURPOSE=deployment varlock run --path . -- bun seeds/development/load-pilot-church.ts --deployed",
     "billing:simulate-payment": "CHURCH_EXEC_PURPOSE=development varlock run --path . -- bun seeds/development/simulate-payment.ts",
     "operator": "CHURCH_EXEC_PURPOSE=deployment varlock run --path . -- bun src/scripts/operator.ts",
     "environment:reset": "CHURCH_EXEC_PURPOSE=deployment varlock run --path . -- bun seeds/deployment/reset-environment.ts",

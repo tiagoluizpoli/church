@@ -290,7 +290,7 @@ async function addPlainChurchMembership({
   });
 }
 
-interface LoadChurchDirectoryInput {
+export interface LoadChurchDirectoryInput {
   db: SeedWriter;
   blueprint: ChurchDirectoryBlueprint;
   passwordHash: string;
@@ -300,13 +300,13 @@ interface LoadChurchDirectoryInput {
 }
 
 /** One loaded Church directory, as the planning data built on it needs it. */
-interface SeededChurchDirectory {
+export interface SeededChurchDirectory {
   church: SeededChurchSummary;
   ministries: Map<string, SeededMinistryIds>;
   volunteerIdByEmail: Map<string, string>;
 }
 
-async function loadChurchDirectory({
+export async function loadChurchDirectory({
   db,
   blueprint,
   passwordHash,
